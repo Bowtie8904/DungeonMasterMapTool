@@ -1,6 +1,8 @@
 package dmmt.ui;
 
 import dmmt.fx.Icons;
+import dmmt.handout.HandoutSnapshot;
+import dmmt.handout.RecentHandouts;
 import dmmt.log.Log;
 import dmmt.model.Tuning;
 import lombok.Getter;
@@ -130,21 +132,14 @@ public final class HandoutWindow {
         remoteFilePaste = paste;
     }
 
-    public record Snapshot(List<Image> images, int rotation, boolean mirrored, boolean shown, List<Integer> showOnly) {
-        public Snapshot {
-            images = List.copyOf(images);
-            showOnly = showOnly == null ? null : List.copyOf(showOnly);
-        }
-    }
-
-    public Snapshot snapshot() {
+    public HandoutSnapshot snapshot() {
         List<Integer> subset = showOnly == null ? null : java.util.stream.IntStream.range(0, images.size())
                 .filter(i -> showOnly.contains(images.get(i))).boxed().toList();
-        return new Snapshot(images, rotation, mirrored, shown, subset);
+        return new HandoutSnapshot(images, rotation, mirrored, shown, subset);
     }
 
     /** Apply accepted session state without generating another user operation. Selection stays local. */
-    public void applySnapshot(Snapshot snapshot) {
+    public void applySnapshot(HandoutSnapshot snapshot) {
         images.clear();
         images.addAll(snapshot.images());
         selection.retainAll(images);

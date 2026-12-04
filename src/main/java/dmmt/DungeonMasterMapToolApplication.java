@@ -24,7 +24,7 @@ import dmmt.ui.AudioControls;
 import dmmt.ui.ControlSection;
 import dmmt.ui.ControlVisibility;
 import dmmt.ui.HandoutWindow;
-import dmmt.ui.RecentHandouts;
+import dmmt.handout.RecentHandouts;
 import dmmt.ui.SettingsWindow;
 import dmmt.fx.Icons;
 import dmmt.ui.MapBrowser;
@@ -458,6 +458,12 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         LOG.info("Application stopped.");
     }
 
+    /** The recent handouts store next to the settings file, like the map and audio libraries. */
+    static RecentHandouts openRecentHandouts(Path settingsFile) {
+        return new RecentHandouts(AppSettings.resolveConfiguredFolder(settingsFile, RecentHandouts.DEFAULT_FOLDER,
+                RecentHandouts.DEFAULT_FOLDER));
+    }
+
     void openHandoutWindow(Stage owner) {
         if (remoteHandoutLibrary != null && remoteHandoutLibrary.store() == null) {
             status("Preparing host recent handouts; open the board again when preparation finishes.");
@@ -474,7 +480,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             handoutWindow = new HandoutWindow(owner, appIcons(), playerWindow::playerOutputVisible,
                     this::handoutsChanged, this::handoutsChanged,
                     remoteWorkspace.remoteWorkspaceReplica != null ? null : remoteHandoutLibrary != null
-                            ? remoteHandoutLibrary.store() : RecentHandouts.open(preferences.getFile()));
+                            ? remoteHandoutLibrary.store() : openRecentHandouts(preferences.getFile()));
             if (remoteWorkspace.remoteWorkspaceReplica != null) {
                 handoutWindow.remoteStatus(true, "Loading host handouts...");
                 handoutWindow.remoteFilePaste(files -> replicaLinks.handouts.pasteFiles(
