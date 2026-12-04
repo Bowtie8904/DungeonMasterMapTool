@@ -459,7 +459,7 @@ class RemoteEditorIntegrationTest {
             var f = clientFixture();
             try {
                 var tile = new javafx.scene.control.Spinner<Double>(0.1, 10, 1, 0.05);
-                set(f.host.app, "tileInchesSpinner", tile);
+                f.host.app.controls.tileInchesSpinner = tile;
                 ((AppSettings) get(f.client, "preferences")).putDouble("player.tileInches", 2);
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
                 assertEquals(2, ((AppSettings) get(f.host.app, "preferences")).getDouble("player.tileInches", 0));
@@ -1118,7 +1118,7 @@ class RemoteEditorIntegrationTest {
                 api.add("ui.settings", new javafx.scene.control.Button("Settings"));
                 set(f.app, "controlApi", api);
                 assertEquals(1, api.describe(List.of("audio.play")).size());
-                invoke(f.app, "registerAudioApiControls");
+                f.app.controls.registerAudioApiControls();
                 assertTrue(api.describe(List.of("audio.play")).isEmpty());
                 assertEquals(1, api.describe(List.of("ui.settings")).size());
             } finally {

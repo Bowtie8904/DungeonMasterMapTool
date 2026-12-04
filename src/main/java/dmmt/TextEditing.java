@@ -131,7 +131,7 @@ final class TextEditing {
     void fitTextBox(DmProject.TextBox box) {
         double cell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
         int emptySize = editingTextId != null && editingTextId.equals(box.getId())
-                ? textEditor.typingSize() : app.textSizeSpinner.getValue();
+                ? textEditor.typingSize() : app.controls.textSizeSpinner.getValue();
         app.renderer.fitTextBox(box, Tuning.TEXT_AUTO_MAX_CELLS.get() * cell, emptySize);
     }
 
@@ -356,8 +356,8 @@ final class TextEditing {
                 .id("text-" + UUID.randomUUID())
                 .x(worldX)
                 .y(worldY)
-                .backgroundColor(toRgba(app.textBackgroundPicker.getValue()))
-                .borderColor(toRgba(app.textBorderPicker.getValue()))
+                .backgroundColor(toRgba(app.controls.textBackgroundPicker.getValue()))
+                .borderColor(toRgba(app.controls.textBorderPicker.getValue()))
                 .build();
         textStartX = worldX;
         textStartY = worldY;
@@ -388,7 +388,7 @@ final class TextEditing {
         syncTextControls(box);
         syncTextStyleControls(DungeonMasterMapToolApplication.clampFontSize(Tuning.ROOM_LABEL_FONT_SIZE.get()), Tuning.ROOM_LABEL_TEXT_COLOR.get());
         beginTextEdit(box, true);
-        app.updateSelectionControls();
+        app.controls.updateSelectionControls();
     }
 
     void updateTextDraft(double worldX, double worldY) {
@@ -425,19 +425,19 @@ final class TextEditing {
         app.state.setSelectedTextId(box.getId());
         app.renderer.setEditingTextBoxId(box.getId());
         textEditor.setBoxColors(box.getBackgroundColor(), box.getBorderColor());
-        int typingSize = isNew && box.isRoomLabel() ? Tuning.ROOM_LABEL_FONT_SIZE.get() : app.textSizeSpinner.getValue();
-        textEditor.show(box.getRuns(), typingSize, OverlayEditing.toHex(app.textColorPicker.getValue()));
+        int typingSize = isNew && box.isRoomLabel() ? Tuning.ROOM_LABEL_FONT_SIZE.get() : app.controls.textSizeSpinner.getValue();
+        textEditor.show(box.getRuns(), typingSize, OverlayEditing.toHex(app.controls.textColorPicker.getValue()));
         if (box.isAutoSize()) {
             fitTextBox(box);
         }
-        app.syncingControls = true;
+        app.controls.syncingControls = true;
         try {
-            app.textAutoSizeToggle.setSelected(box.isAutoSize());
-            app.textPlayerToggle.setSelected(box.isPlayerVisible());
+            app.controls.textAutoSizeToggle.setSelected(box.isAutoSize());
+            app.controls.textPlayerToggle.setSelected(box.isPlayerVisible());
         } finally {
-            app.syncingControls = false;
+            app.controls.syncingControls = false;
         }
-        app.updateSelectionControls();
+        app.controls.updateSelectionControls();
         updateTextEditorPlacement();
         syncTextStyleControls(textEditor.typingSize(), textEditor.typingColor());
         app.status("Editing text — Esc or click outside to finish. Change size and color with the Text controls.");
@@ -513,12 +513,12 @@ final class TextEditing {
     void setTextLayerVisible(boolean visible) {
         commitTextEdit();
         app.state.getProject().setTextLayerVisible(visible);
-        if (app.textLayerToggle != null && app.textLayerToggle.isSelected() != visible) {
-            app.syncingControls = true;
+        if (app.controls.textLayerToggle != null && app.controls.textLayerToggle.isSelected() != visible) {
+            app.controls.syncingControls = true;
             try {
-                app.textLayerToggle.setSelected(visible);
+                app.controls.textLayerToggle.setSelected(visible);
             } finally {
-                app.syncingControls = false;
+                app.controls.syncingControls = false;
             }
         }
         if (!visible) {
@@ -577,10 +577,10 @@ final class TextEditing {
 
     DmProject.TextSettings currentTextSettings() {
         return DmProject.TextSettings.builder()
-                .fontSize(app.textSizeSpinner.getValue())
-                .textColor(OverlayEditing.toHex(app.textColorPicker.getValue()))
-                .backgroundColor(toRgba(app.textBackgroundPicker.getValue()))
-                .borderColor(toRgba(app.textBorderPicker.getValue()))
+                .fontSize(app.controls.textSizeSpinner.getValue())
+                .textColor(OverlayEditing.toHex(app.controls.textColorPicker.getValue()))
+                .backgroundColor(toRgba(app.controls.textBackgroundPicker.getValue()))
+                .borderColor(toRgba(app.controls.textBorderPicker.getValue()))
                 .build();
     }
 
@@ -609,43 +609,43 @@ final class TextEditing {
                     .borderColor(app.preferences.get(PREF_TEXT_BORDER, DmProject.TRANSPARENT))
                     .build();
         }
-        app.syncingControls = true;
+        app.controls.syncingControls = true;
         try {
-            app.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(settings.getFontSize()));
-            app.textColorPicker.setValue(CanvasMapRenderer.parseColor(settings.getTextColor()));
-            app.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(settings.getBackgroundColor()));
-            app.textBorderPicker.setValue(CanvasMapRenderer.parseColor(settings.getBorderColor()));
+            app.controls.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(settings.getFontSize()));
+            app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(settings.getTextColor()));
+            app.controls.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(settings.getBackgroundColor()));
+            app.controls.textBorderPicker.setValue(CanvasMapRenderer.parseColor(settings.getBorderColor()));
         } finally {
-            app.syncingControls = false;
+            app.controls.syncingControls = false;
         }
     }
 
     /** Shows the selected box's style in the controls without treating it as a user change. */
     void syncTextControls(DmProject.TextBox box) {
-        app.syncingControls = true;
+        app.controls.syncingControls = true;
         try {
             if (!box.getRuns().isEmpty()) {
                 DmProject.TextRun last = box.getRuns().get(box.getRuns().size() - 1);
-                app.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(last.getFontSize()));
-                app.textColorPicker.setValue(CanvasMapRenderer.parseColor(last.getColor()));
+                app.controls.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(last.getFontSize()));
+                app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(last.getColor()));
             }
-            app.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(box.getBackgroundColor()));
-            app.textBorderPicker.setValue(CanvasMapRenderer.parseColor(box.getBorderColor()));
-            app.textAutoSizeToggle.setSelected(box.isAutoSize());
-            app.textPlayerToggle.setSelected(box.isPlayerVisible());
+            app.controls.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(box.getBackgroundColor()));
+            app.controls.textBorderPicker.setValue(CanvasMapRenderer.parseColor(box.getBorderColor()));
+            app.controls.textAutoSizeToggle.setSelected(box.isAutoSize());
+            app.controls.textPlayerToggle.setSelected(box.isPlayerVisible());
         } finally {
-            app.syncingControls = false;
+            app.controls.syncingControls = false;
         }
-        app.updateSelectionControls();
+        app.controls.updateSelectionControls();
     }
 
     void syncTextStyleControls(int size, String color) {
-        app.syncingControls = true;
+        app.controls.syncingControls = true;
         try {
-            app.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(size));
-            app.textColorPicker.setValue(CanvasMapRenderer.parseColor(color));
+            app.controls.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(size));
+            app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(color));
         } finally {
-            app.syncingControls = false;
+            app.controls.syncingControls = false;
         }
     }
 

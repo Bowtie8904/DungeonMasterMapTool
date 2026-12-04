@@ -83,7 +83,7 @@ final class AtmosphereControls {
         lightTintValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.syncingControls) {
+            if (app.controls.syncingControls) {
                 return;
             }
             app.state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(newValue.doubleValue()));
@@ -92,7 +92,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.syncingControls) {
+            if (!changing && !app.controls.syncingControls) {
                 commitLightTint();
             }
         });
@@ -104,7 +104,7 @@ final class AtmosphereControls {
         });
         FontIcon icon = Icons.icon(MaterialDesignP.PALETTE_OUTLINE);
         icon.getStyleClass().add("muted-icon");
-        HBox box = app.row(icon, slider, value);
+        HBox box = app.controls.row(icon, slider, value);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
@@ -131,7 +131,7 @@ final class AtmosphereControls {
         brightCoreValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.syncingControls) {
+            if (app.controls.syncingControls) {
                 return;
             }
             app.state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(newValue.doubleValue()));
@@ -140,7 +140,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.syncingControls) {
+            if (!changing && !app.controls.syncingControls) {
                 commitBrightCore();
             }
         });
@@ -152,7 +152,7 @@ final class AtmosphereControls {
         });
         FontIcon icon = Icons.icon(MaterialDesignW.WHITE_BALANCE_SUNNY);
         icon.getStyleClass().add("muted-icon");
-        HBox box = app.row(icon, slider, value);
+        HBox box = app.controls.row(icon, slider, value);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
@@ -177,7 +177,7 @@ final class AtmosphereControls {
         ambientBrightnessValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(formatAmbientBrightness(newValue.doubleValue()));
-            if (app.syncingControls) {
+            if (app.controls.syncingControls) {
                 return;
             }
             app.state.getProject().getLighting().putAmbientBrightness(app.state.getProject().getLighting().getTimeOfDayPreset(), newValue.doubleValue());
@@ -186,7 +186,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.syncingControls) {
+            if (!changing && !app.controls.syncingControls) {
                 commitAmbientBrightness();
             }
         });
@@ -198,7 +198,7 @@ final class AtmosphereControls {
         });
         FontIcon icon = Icons.icon(MaterialDesignB.BRIGHTNESS_6);
         icon.getStyleClass().add("muted-icon");
-        HBox box = app.row(icon, slider, value);
+        HBox box = app.controls.row(icon, slider, value);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
@@ -219,7 +219,7 @@ final class AtmosphereControls {
         value.textProperty().bind(app.brushSize.asString("%.1f t"));
         FontIcon icon = Icons.icon(MaterialDesignB.BRUSH);
         icon.getStyleClass().add("muted-icon");
-        HBox box = app.row(icon, slider, value);
+        HBox box = app.controls.row(icon, slider, value);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
@@ -262,7 +262,7 @@ final class AtmosphereControls {
         });
         FontIcon icon = Icons.icon(MaterialDesignB.BLUR);
         icon.getStyleClass().add("muted-icon");
-        HBox box = app.row(icon, slider, value);
+        HBox box = app.controls.row(icon, slider, value);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
@@ -293,7 +293,7 @@ final class AtmosphereControls {
         });
         FontIcon icon = Icons.icon(MaterialDesignB.BLUR_LINEAR);
         icon.getStyleClass().add("muted-icon");
-        HBox box = app.row(fade, icon, slider, value);
+        HBox box = app.controls.row(fade, icon, slider, value);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
@@ -306,7 +306,7 @@ final class AtmosphereControls {
         weatherBox.setMaxWidth(Double.MAX_VALUE);
         Icons.tooltip(weatherBox, "Ambient weather for this map, shown to DM and players above the map and below fog and text.");
         weatherBox.setOnAction(e -> {
-            if (!app.syncingControls && weatherBox.getValue() != null) {
+            if (!app.controls.syncingControls && weatherBox.getValue() != null) {
                 changeWeather(weatherBox.getValue().key(), currentWeather().getIntensity());
             }
         });
@@ -326,7 +326,7 @@ final class AtmosphereControls {
         weatherIntensityValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.syncingControls) {
+            if (app.controls.syncingControls) {
                 return;
             }
             app.state.getProject().getWeather().setIntensity(newValue.doubleValue());
@@ -335,7 +335,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.syncingControls) {
+            if (!changing && !app.controls.syncingControls) {
                 commitWeatherIntensity();
             }
         });
@@ -345,7 +345,7 @@ final class AtmosphereControls {
                 commitWeatherIntensity();
             }
         });
-        HBox box = app.row(weatherBox, slider, value);
+        HBox box = app.controls.row(weatherBox, slider, value);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
@@ -379,7 +379,7 @@ final class AtmosphereControls {
         lightningIntervalValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(String.format(java.util.Locale.ROOT, "%.1f s", newValue.doubleValue()));
-            if (app.syncingControls) {
+            if (app.controls.syncingControls) {
                 return;
             }
             currentWeather().setLightningIntervalSeconds(newValue.doubleValue());
@@ -388,7 +388,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.syncingControls) {
+            if (!changing && !app.controls.syncingControls) {
                 commitLightningInterval();
             }
         });
@@ -400,7 +400,7 @@ final class AtmosphereControls {
         });
         slider.setDisable(true);
         value.setText(String.format(java.util.Locale.ROOT, "%.1f s", slider.getValue()));
-        return app.row(label, slider, value);
+        return app.controls.row(label, slider, value);
     }
 
     void commitLightningInterval() {
@@ -416,7 +416,7 @@ final class AtmosphereControls {
 
     void setLightningInterval(double seconds) {
         currentWeather().setLightningIntervalSeconds(WeatherEffects.clampLightningInterval(seconds));
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
     }
 
     void changeWeather(String typeKey, double intensity) {
@@ -453,7 +453,7 @@ final class AtmosphereControls {
         DmProject.WeatherState weather = currentWeather();
         weather.setType(WeatherType.from(typeKey).key());
         weather.setIntensity(WeatherEffects.clampIntensity(intensity));
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
     }
 
     static String formatAmbientBrightness(double brightness) {
@@ -480,7 +480,7 @@ final class AtmosphereControls {
 
     void setAmbientBrightness(String presetName, double brightness) {
         app.state.getProject().getLighting().putAmbientBrightness(presetName, brightness);
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
     }
 
     void commitLightTint() {
@@ -500,7 +500,7 @@ final class AtmosphereControls {
 
     void setLightTint(double value) {
         app.state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(value));
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
     }
 
     void commitBrightCore() {
@@ -520,7 +520,7 @@ final class AtmosphereControls {
 
     void setBrightCore(double value) {
         app.state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(value));
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
     }
 
     static Ikon timeOfDayIcon(TimeOfDayPreset preset) {
@@ -548,6 +548,6 @@ final class AtmosphereControls {
 
     void setTimeOfDay(String presetName) {
         app.state.getProject().getLighting().setTimeOfDayPreset(presetName);
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
     }
 }

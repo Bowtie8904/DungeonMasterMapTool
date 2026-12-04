@@ -497,8 +497,8 @@ final class WallPortalEditing {
 
     void setWallLayerVisible(boolean visible) {
         app.renderer.setWallLayerVisible(visible);
-        if (app.wallLayerToggle != null && app.wallLayerToggle.isSelected() != visible) {
-            app.wallLayerToggle.setSelected(visible);
+        if (app.controls.wallLayerToggle != null && app.controls.wallLayerToggle.isSelected() != visible) {
+            app.controls.wallLayerToggle.setSelected(visible);
         }
         app.canvas.updateCanvasCursor();
         app.status(visible ? "Wall layer shown (walls, doors and windows)." : "Wall layer hidden — doors and windows can't be clicked until it is shown again.");

@@ -276,9 +276,12 @@ class DmControlApiTest {
                 Field state = app.getClass().getDeclaredField("state");
                 state.setAccessible(true);
                 ((dmmt.app.editor.EditorState) state.get(app)).setProject(DmProject.builder().build());
-                Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
+                Field controlsField = app.getClass().getDeclaredField("controls");
+                controlsField.setAccessible(true);
+                Object controls = controlsField.get(app);
+                Method create = controls.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
                 create.setAccessible(true);
-                create.invoke(app, owner);
+                create.invoke(controls, owner);
                 Field registry = app.getClass().getDeclaredField("dmControlVisibility");
                 registry.setAccessible(true);
                 DmControlApi api = new DmControlApi((ControlVisibility) registry.get(app));
@@ -288,9 +291,9 @@ class DmControlApiTest {
                 expected.addAll(Set.of("online.measure.distance", "online.measure.radius", "online.measure.cone",
                         "online.measure.rect", "online.measure.color"));
                 assertEquals(expected, api.describe().stream().map(d -> (String) d.get("id")).collect(Collectors.toSet()));
-                Field measureColorField = app.getClass().getDeclaredField("measureColorPicker");
+                Field measureColorField = controls.getClass().getDeclaredField("measureColorPicker");
                 measureColorField.setAccessible(true);
-                ColorPicker measureColor = (ColorPicker) measureColorField.get(app);
+                ColorPicker measureColor = (ColorPicker) measureColorField.get(controls);
                 Field settingsField = app.getClass().getDeclaredField("preferences");
                 settingsField.setAccessible(true);
                 AppSettings settings = (AppSettings) settingsField.get(app);

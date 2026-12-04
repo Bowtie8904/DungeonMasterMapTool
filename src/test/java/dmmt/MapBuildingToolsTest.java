@@ -778,13 +778,13 @@ class MapBuildingToolsTest {
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
             assertFalse(f.project.getFog().isEnabled());
             assertTrue(f.app.editorHistory.undoEntries().isEmpty(), "text creation commits when editing finishes");
-            ToggleButton visibility = (ToggleButton) get(f.app, "textPlayerToggle");
+            ToggleButton visibility = (ToggleButton) f.app.controls.textPlayerToggle;
             assertFalse(visibility.isVisible());
             assertFalse(visibility.isManaged());
             assertTrue(visibility.isDisabled());
             assertThrows(dmmt.api.LocalApiServer.ApiException.class,
                     () -> f.api.execute("text.players", Map.of()));
-            invoke(f.app, "applySectionVisibility");
+            f.app.controls.applySectionVisibility();
             assertFalse(visibility.isVisible());
             f.app.textEditing.commitTextEdit(); // Empty new names are discarded like ordinary text.
             assertTrue(f.project.getTextBoxes().isEmpty());
@@ -1372,7 +1372,7 @@ class MapBuildingToolsTest {
             assertCentered(label, cx, cy);
             f.app.textEditing.commitTextEdit();
             f.api.execute("text.add", Map.of());
-            assertEquals(72, ((javafx.scene.control.Spinner<?>) get(f.app, "textSizeSpinner")).getValue());
+            assertEquals(72, ((javafx.scene.control.Spinner<?>) f.app.controls.textSizeSpinner).getValue());
             assertEquals(ordinary, f.project.getLastTextSettings());
         });
     }
@@ -1614,7 +1614,7 @@ class MapBuildingToolsTest {
                 set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
             }
             Stage owner = new Stage();
-            javafx.scene.Node panel = (javafx.scene.Node) invoke(app, "createControlsPanel", owner);
+            javafx.scene.Node panel = (javafx.scene.Node) app.controls.createControlsPanel(owner);
             owner.close();
             app.textEditing.textEditor = new dmmt.ui.TextBoxEditor();
             javafx.scene.Node editor = ((dmmt.ui.TextBoxEditor) app.textEditing.textEditor).node();

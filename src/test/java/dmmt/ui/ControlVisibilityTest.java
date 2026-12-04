@@ -87,9 +87,10 @@ class ControlVisibilityTest {
                 DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
                 DmProject project = DmProject.builder().build();
                 ((dmmt.app.editor.EditorState) field(app, "state")).setProject(project);
-                Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
+                Object controls = field(app, "controls");
+                Method create = controls.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
                 create.setAccessible(true);
-                create.invoke(app, new Stage());
+                create.invoke(controls, new Stage());
                 ControlVisibility visibility = (ControlVisibility) field(app, "dmControlVisibility");
                 Set<String> expected = AppSettings.SIDEBAR_CONTROLS.stream()
                         .filter(control -> !Set.of("tokens", "session", "online").contains(control.sectionId()))
@@ -98,9 +99,9 @@ class ControlVisibilityTest {
                         "online.measure.rect", "online.measure.hint", "online.measure.color"));
                 assertEquals(expected, visibility.registeredIds());
                 AppSettings settings = (AppSettings) field(app, "preferences");
-                Node diagonal = (Node) field(app, "screenInchesSpinner");
-                Node tile = (Node) field(app, "tileInchesSpinner");
-                Slider zoom = (Slider) field(app, "playerZoomSlider");
+                Node diagonal = (Node) field(field(app, "controls"), "screenInchesSpinner");
+                Node tile = (Node) field(field(app, "controls"), "tileInchesSpinner");
+                Slider zoom = (Slider) field(field(app, "controls"), "playerZoomSlider");
                 assertFalse(diagonal.isManaged());
                 assertTrue(tile.isManaged());
                 double before = zoom.getValue();
@@ -108,9 +109,9 @@ class ControlVisibilityTest {
                 String projectBefore = project.toString();
                 settings.setHiddenControls(Set.of("player.diagonal", "player.zoom", "lighting.candle",
                         "fog.brushSize", "effects.brushSize"));
-                Method apply = app.getClass().getDeclaredMethod("applySectionVisibility");
+                Method apply = controls.getClass().getDeclaredMethod("applySectionVisibility");
                 apply.setAccessible(true);
-                apply.invoke(app);
+                apply.invoke(controls);
                 assertFalse(diagonal.isManaged());
                 assertFalse(diagonal.getParent().isManaged());
                 assertTrue(tile.isManaged());
@@ -121,7 +122,7 @@ class ControlVisibilityTest {
                 assertEquals(projectBefore, project.toString());
                 for (String id : expected) {
                     settings.setHiddenControls(Set.of(id));
-                    apply.invoke(app);
+                    apply.invoke(controls);
                     for (var entry : ((java.util.Map<?, ?>) field(visibility, "controls")).entrySet()) {
                         Node node = (Node) entry.getKey();
                         assertEquals(!id.equals(entry.getValue()), node.isManaged(), entry.getValue().toString());
@@ -129,27 +130,27 @@ class ControlVisibilityTest {
                     }
                 }
                 settings.setHiddenControls(expected);
-                apply.invoke(app);
-                for (Object section : ((java.util.Map<?, ?>) field(app, "dmSections")).values()) {
+                apply.invoke(controls);
+                for (Object section : ((java.util.Map<?, ?>) field(field(app, "controls"), "dmSections")).values()) {
                     if ("chat".equals(((ControlSection) section).id()) || "files".equals(((ControlSection) section).id())) continue;
                     VBox body = (VBox) ((ControlSection) section).getChildren().get(1);
                     assertTrue(body.getChildren().stream().noneMatch(Node::isManaged));
                 }
                 settings.setHiddenControls(Set.of());
-                apply.invoke(app);
+                apply.invoke(controls);
                 assertTrue(diagonal.isManaged());
                 assertTrue(zoom.getParent().isManaged());
-                var sections = (java.util.Map<?, ?>) field(app, "dmSections");
+                var sections = (java.util.Map<?, ?>) field(field(app, "controls"), "dmSections");
                 ControlSection lighting = (ControlSection) sections.get("lighting");
                 lighting.railButton().setSelected(true);
                 settings.setHiddenControls(Set.of("lighting.candle"));
                 settings.setHiddenSections(Set.of("lighting"));
-                apply.invoke(app);
+                apply.invoke(controls);
                 assertFalse(lighting.railButton().isManaged());
                 assertFalse(lighting.railButton().isVisible());
                 assertFalse(lighting.railButton().isSelected());
                 settings.setHiddenSections(Set.of());
-                apply.invoke(app);
+                apply.invoke(controls);
                 assertTrue(lighting.railButton().isManaged());
                 assertFalse(lighting.railButton().isSelected());
                 assertEquals(Set.of("lighting.candle"), settings.hiddenControls());

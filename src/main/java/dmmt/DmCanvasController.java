@@ -144,7 +144,7 @@ final class DmCanvasController {
                 app.onlineController.server().dmMeasurement(deleteHit, true);
             } else {
                 measureDraft = new dmmt.online.OnlineMeasurement("dm-" + java.util.UUID.randomUUID(), "dm", measureMode,
-                        point.x(), point.y(), point.x(), point.y(), OverlayEditing.toHex(app.measureColorPicker.getValue()));
+                        point.x(), point.y(), point.x(), point.y(), OverlayEditing.toHex(app.controls.measureColorPicker.getValue()));
                 measureDraftPublished = false;
                 measureLastSend = 0;
                 measurementMapKey = app.onlineController.mapKey();
@@ -275,15 +275,15 @@ final class DmCanvasController {
         app.dmCanvas.setOnScroll(event -> {
             app.groupSelection.finishNudge();
             if (event.isControlDown()) {
-                if (event.getDeltaY() != 0 && app.playerZoomSlider != null) {
+                if (event.getDeltaY() != 0 && app.controls.playerZoomSlider != null) {
                     double delta = Math.log(Tuning.PLAYER_ZOOM_WHEEL_FACTOR.get()) / Math.log(2);
-                    double oldStep = app.playerZoomSlider.getValue();
+                    double oldStep = app.controls.playerZoomSlider.getValue();
                     CanvasMapRenderer.WorldRect box = app.playerViewport.getPlayerViewportRect();
                     CanvasMapRenderer.WorldPoint cursor = app.renderer.screenToWorld(
                             event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(),
                             app.state.getProject().getViews().getDmCamera());
-                    app.playerZoomSlider.setValue(oldStep + (event.getDeltaY() > 0 ? delta : -delta));
-                    double ratio = Math.pow(2, oldStep - app.playerZoomSlider.getValue());
+                    app.controls.playerZoomSlider.setValue(oldStep + (event.getDeltaY() > 0 ? delta : -delta));
+                    double ratio = Math.pow(2, oldStep - app.controls.playerZoomSlider.getValue());
                     boolean inside = box != null && cursor.x() >= box.x() && cursor.x() <= box.x() + box.width()
                             && cursor.y() >= box.y() && cursor.y() <= box.y() + box.height();
                     if (inside) {
@@ -1103,7 +1103,7 @@ final class DmCanvasController {
         app.state.setActiveTool(tool == null ? EditorTool.SELECT : tool);
         if (app.state.getActiveTool().isAoeTool()) {
             app.state.setSelectedOverlayId(null);
-            app.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
+            app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
         }
         if (app.state.getActiveTool() != EditorTool.SELECT) {
             setMeasureMode(null);
@@ -1124,7 +1124,7 @@ final class DmCanvasController {
         app.fogEditing.fogBeforeSnapshot = null;
         app.overlayEditing.draftOverlay = null;
         app.wallEditing.draftWall = null;
-        app.toolButtons.forEach((key, button) -> button.setSelected(key == app.state.getActiveTool()));
+        app.controls.toolButtons.forEach((key, button) -> button.setSelected(key == app.state.getActiveTool()));
         if (pingArmed) {
             setPingArmed(false);
         }
@@ -1187,9 +1187,9 @@ final class DmCanvasController {
             setActiveTool(EditorTool.SELECT);
             app.status("Measure: drag on the map. Shapes stay until you click their x. Esc leaves the tool.");
         }
-        if (app.measureGroup != null) {
-            app.measureGroup.getToggles().stream().filter(t -> t.getUserData().equals(kind)).findFirst()
-                    .ifPresentOrElse(app.measureGroup::selectToggle, () -> app.measureGroup.selectToggle(null));
+        if (app.controls.measureGroup != null) {
+            app.controls.measureGroup.getToggles().stream().filter(t -> t.getUserData().equals(kind)).findFirst()
+                    .ifPresentOrElse(app.controls.measureGroup::selectToggle, () -> app.controls.measureGroup.selectToggle(null));
         }
         updateToolChip();
         updateCanvasCursor();
@@ -1484,8 +1484,8 @@ final class DmCanvasController {
             setActiveTool(EditorTool.SELECT);
         }
         laserToolActive = active;
-        if (app.laserToggle != null && app.laserToggle.isSelected() != active) {
-            app.laserToggle.setSelected(active);
+        if (app.controls.laserToggle != null && app.controls.laserToggle.isSelected() != active) {
+            app.controls.laserToggle.setSelected(active);
         }
         if (active) {
             app.status("Laser pointer: move the mouse to point at the map.");
@@ -1510,8 +1510,8 @@ final class DmCanvasController {
             setMeasureMode(null);
         }
         pingArmed = armed;
-        if (app.pingToggle != null && app.pingToggle.isSelected() != armed) {
-            app.pingToggle.setSelected(armed);
+        if (app.controls.pingToggle != null && app.controls.pingToggle.isSelected() != armed) {
+            app.controls.pingToggle.setSelected(armed);
         }
         if (armed) {
             app.status("Ping mode: click the map to ping players.");

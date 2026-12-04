@@ -291,7 +291,7 @@ final class LightEditing {
         Button button = Icons.button(icon, "Set the selected lights to \"" + name + "\": " + effect
                 + " (select lights first by clicking one or dragging a box around them)", () -> setSelectedLightsReveal(mode));
         button.setDisable(true);
-        app.lightRevealButtons.add(button);
+        app.controls.lightRevealButtons.add(button);
         return button;
     }
 
@@ -299,7 +299,7 @@ final class LightEditing {
         Button button = Icons.button(icon, text + " (select lights first by clicking one or dragging a box around them)",
                 () -> setSelectedLightsEnabled(on));
         button.setDisable(true);
-        app.lightRevealButtons.add(button);
+        app.controls.lightRevealButtons.add(button);
         return button;
     }
 

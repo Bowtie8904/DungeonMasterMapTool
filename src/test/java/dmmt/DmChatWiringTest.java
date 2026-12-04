@@ -58,17 +58,15 @@ class DmChatWiringTest {
                 DmProject project = DmProject.builder().build();
                 new FogService().ensureMask(project);
                 app.state.setProject(project);
-                Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
-                create.setAccessible(true);
                 stage[0] = new Stage();
-                Region controls = (Region) create.invoke(app, stage[0]);
+                Region controls = app.controls.createControlsPanel(stage[0]);
                 stage[0].setScene(new Scene(new StackPane(controls), 1000, 800));
                 stage[0].show();
                 set(app, "primaryStage", stage[0]);
                 AppSettings settings = (AppSettings) get(app, "preferences");
                 DmChatView chat = (DmChatView) get(app, "chatView");
                 ControlSection chatSection = (ControlSection) get(app, "chatSection");
-                var sections = (Map<?, ?>) get(app, "dmSections");
+                var sections = (Map<?, ?>) app.controls.dmSections;
                 assertSame(chat, chatSection.body().getChildren().getFirst(), "the WebView chat replaces the native panel");
                 assertNull(chat.url(), "not hosting: placeholder");
 
@@ -76,17 +74,17 @@ class DmChatWiringTest {
                 set(app, "onlineController", controller[0]);
                 Campaign campaign = controller[0].store().create("Chat");
                 controller[0].start(campaign);
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 String firstUrl = controller[0].server().dmChatUrl();
                 assertEquals(firstUrl, chat.url(), "hosting loads dmChatUrl()");
                 assertTrue(chatSection.railButton().isVisible());
 
                 settings.setHiddenControls(Set.of("online.chat"));
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertNull(chat.url(), "online.chat off: no page");
                 assertFalse(chatSection.railButton().isVisible());
                 settings.setHiddenControls(Set.of());
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertEquals(firstUrl, chat.url());
 
                 // Rail flyout: shown only while the chat section is open; the page stays loaded either way.
@@ -137,10 +135,10 @@ class DmChatWiringTest {
 
                 // Stop hosting: placeholder; a new session loads its new URL.
                 controller[0].stop();
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertNull(chat.url());
                 controller[0].start(controller[0].store().create("Second"));
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertNotNull(chat.url());
                 assertNotEquals(firstUrl, chat.url());
                 assertEquals(controller[0].server().dmChatUrl(), chat.url());

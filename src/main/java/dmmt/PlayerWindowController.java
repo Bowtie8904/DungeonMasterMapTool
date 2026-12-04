@@ -195,8 +195,8 @@ final class PlayerWindowController {
             if (app.remoteHandoutLink == null) app.handoutWindow.playerWindowChanged();
             else app.handoutWindow.refreshPlayerAvailability();
         }
-        if (app.playerWindowToggle != null) {
-            app.playerWindowToggle.setSelected(playerOutputVisible());
+        if (app.controls.playerWindowToggle != null) {
+            app.controls.playerWindowToggle.setSelected(playerOutputVisible());
         }
         updatePlayerOutputStatus();
     }
@@ -220,7 +220,7 @@ final class PlayerWindowController {
         if (app.remotePlayerLink == null) app.status("The host player-output controls are not available yet.");
         else app.remotePlayerLink.control(action, enabled, screenIndex);
         syncPlayerWindowToggle();
-        if (app.scaleTestToggle != null) app.scaleTestToggle.setSelected(
+        if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(
                 remotePlayerOutput() != null && remotePlayerOutput().scaleTest());
         refreshPlayerScreenSelector();
     }
@@ -229,14 +229,14 @@ final class PlayerWindowController {
         app.showScaleTestSquare = state.output().scaleTest();
         syncPlayerWindowToggle();
         refreshPlayerScreenSelector();
-        if (app.scaleTestToggle != null) app.scaleTestToggle.setSelected(app.showScaleTestSquare);
-        if (app.screenInchesSpinner != null) {
-            boolean wasSyncing = app.syncingControls;
-            app.syncingControls = true;
+        if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
+        if (app.controls.screenInchesSpinner != null) {
+            boolean wasSyncing = app.controls.syncingControls;
+            app.controls.syncingControls = true;
             try {
-                app.screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
+                app.controls.screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
             } finally {
-                app.syncingControls = wasSyncing;
+                app.controls.syncingControls = wasSyncing;
             }
         }
     }
@@ -452,15 +452,15 @@ final class PlayerWindowController {
         }
         Screen screen = resolveSelectedPlayerScreen();
         Rectangle2D bounds = screen.getBounds();
-        double diagonal = app.screenInchesSpinner == null || app.screenInchesSpinner.getValue() == null
-                ? Tuning.PLAYER_DIAGONAL_FALLBACK.get() : app.screenInchesSpinner.getValue();
+        double diagonal = app.controls.screenInchesSpinner == null || app.controls.screenInchesSpinner.getValue() == null
+                ? Tuning.PLAYER_DIAGONAL_FALLBACK.get() : app.controls.screenInchesSpinner.getValue();
         return Math.hypot(bounds.getWidth(), bounds.getHeight()) / Math.max(1, diagonal);
     }
 
     /** Keeps the player camera zoom so that one map tile measures the configured number of inches. */
     void applyPlayerScale() {
         if (app.remoteWorkspace.remoteWorkspaceReplica != null || playerStage == null
-                || app.tileInchesSpinner == null || app.tileInchesSpinner.getValue() == null) {
+                || app.controls.tileInchesSpinner == null || app.controls.tileInchesSpinner.getValue() == null) {
             return;
         }
         double ppi = playerPixelsPerInch();
@@ -473,7 +473,7 @@ final class PlayerWindowController {
     void applyScaleTo(DmProject.CameraState camera, DmProject target, double ppi) {
         double cell = Math.max(1, target.getMap().getGrid().getPixelsPerCell());
         double step = app.clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
-        double zoom = app.clamp(ppi * app.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
+        double zoom = app.clamp(ppi * app.controls.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
                 Math.min(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()), Math.max(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()));
         if (Math.abs(camera.getZoom() - zoom) > 1e-4) {
             camera.setZoom(zoom);
@@ -507,15 +507,15 @@ final class PlayerWindowController {
         }
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
-            boolean wasSyncing = app.syncingControls;
-            app.syncingControls = true;
+            boolean wasSyncing = app.controls.syncingControls;
+            app.controls.syncingControls = true;
             try {
                 app.playerScreenSelector.getItems().setAll(output == null ? List.of("Loading host monitors...")
                         : output.monitors().stream().map(m -> "Host " + m.label()).toList());
                 app.playerScreenSelector.setDisable(output == null);
                 if (output != null) app.playerScreenSelector.getSelectionModel().select(output.screenIndex());
             } finally {
-                app.syncingControls = wasSyncing;
+                app.controls.syncingControls = wasSyncing;
             }
             return;
         }
@@ -537,7 +537,7 @@ final class PlayerWindowController {
     }
 
     void rememberSelectedPlayerScreenIndex() {
-        if (app.playerScreenSelector == null || app.syncingControls) {
+        if (app.playerScreenSelector == null || app.controls.syncingControls) {
             return;
         }
         int selected = app.playerScreenSelector.getSelectionModel().getSelectedIndex();
@@ -641,7 +641,7 @@ final class PlayerWindowController {
             app.remoteWorkspace.requestRemoteWorkspaceCommit();
             updatePlayerOutputStatus();
             app.statusFailure("Could not freeze player view: " + ex.getMessage(), ex);
-            app.syncControlsFromProject();
+            app.controls.syncControlsFromProject();
         }
     }
 
@@ -662,16 +662,16 @@ final class PlayerWindowController {
 
     void applyPlayerGridSetting() {
         app.showPlayerGrid = app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PLAYER_SHOW_GRID, false);
-        if (app.playerGridToggle != null) {
-            app.playerGridToggle.setSelected(app.showPlayerGrid);
+        if (app.controls.playerGridToggle != null) {
+            app.controls.playerGridToggle.setSelected(app.showPlayerGrid);
         }
-        if (app.gridOpacitySlider != null) {
-            boolean wasSyncing = app.syncingControls;
-            app.syncingControls = true;
+        if (app.controls.gridOpacitySlider != null) {
+            boolean wasSyncing = app.controls.syncingControls;
+            app.controls.syncingControls = true;
             try {
-                app.gridOpacitySlider.setValue(Tuning.GRID_OPACITY.get());
+                app.controls.gridOpacitySlider.setValue(Tuning.GRID_OPACITY.get());
             } finally {
-                app.syncingControls = wasSyncing;
+                app.controls.syncingControls = wasSyncing;
             }
         }
     }

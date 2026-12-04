@@ -65,12 +65,12 @@ class TokenSupportTest
             api.execute("tokens.browser", Map.of());
             var settings = (dmmt.service.AppSettings)get(f.app, "preferences");
             settings.setHiddenSections(Set.of("tokens"));
-            invoke(f.app, "applySectionVisibility");
+            f.app.controls.applySectionVisibility();
             assertSame(maps, sidebar.getChildren().get(1));
             assertFalse(((javafx.scene.Node)get(f.app, "tokenBrowserToggle")).isManaged());
             settings.setHiddenSections(Set.of());
             settings.setHiddenControls(Set.of("tokens.create"));
-            invoke(f.app, "applySectionVisibility");
+            f.app.controls.applySectionVisibility();
             assertFalse(visibility.registeredNodes().get("tokens.create").getFirst().isVisible());
             assertEquals(9, api.describe().stream().filter(row -> row.get("id").toString().startsWith("tokens.")).count());
             assertTrue(api.keyImage("tokens.browser", null).length > 100);
@@ -88,7 +88,7 @@ class TokenSupportTest
             var sidebar = (javafx.scene.layout.VBox)invoke(f.app, "createLibrarySidebar");
             assertSame(get(f.app, "tokenBrowser"), sidebar.getChildren().get(1));
 
-            ((javafx.scene.control.ToggleButton)get(f.app, "sessionToggle")).fire();
+            ((javafx.scene.control.ToggleButton)f.app.controls.sessionToggle).fire();
             assertEquals("tokens", settings.get("ui.library.lastTab", null));
             ((javafx.scene.control.ToggleButton)get(f.app, "mapBrowserToggle")).fire();
             assertEquals("maps", settings.get("ui.library.lastTab", null));
@@ -708,7 +708,7 @@ class TokenSupportTest
             set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
         }
         Stage owner = new Stage();
-        var panel = (javafx.scene.Node)invoke(app, "createControlsPanel", owner);
+        var panel = (javafx.scene.Node)app.controls.createControlsPanel(owner);
         owner.close();
         var editor = new dmmt.ui.TextBoxEditor();
         app.textEditing.textEditor = editor;

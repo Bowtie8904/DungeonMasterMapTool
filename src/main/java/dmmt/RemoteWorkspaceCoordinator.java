@@ -257,7 +257,7 @@ final class RemoteWorkspaceCoordinator {
                 if (app.applicationStatusBar != null && app.audioStatusSection != null) app.applicationStatusBar.getChildren().remove(app.audioStatusSection);
                 app.audioControls = null;
                 app.audioStatusSection = null;
-                app.registerAudioApiControls();
+                app.controls.registerAudioApiControls();
                 app.remoteOnlyAudioControls = false;
             } else app.attachAudioControls();
         }
@@ -282,8 +282,8 @@ final class RemoteWorkspaceCoordinator {
         app.state.setActiveTool(local.tool());
         app.canvas.laserToolActive = local.laserTool();
         app.canvas.pingArmed = local.pingTool();
-        if (app.laserToggle != null) app.laserToggle.setSelected(app.canvas.laserToolActive);
-        if (app.pingToggle != null) app.pingToggle.setSelected(app.canvas.pingArmed);
+        if (app.controls.laserToggle != null) app.controls.laserToggle.setSelected(app.canvas.laserToolActive);
+        if (app.controls.pingToggle != null) app.controls.pingToggle.setSelected(app.canvas.pingArmed);
         app.canvas.updateToolChip();
         app.canvas.updateCanvasCursor();
         app.state.setSelectedTokenId(local.tokenId());
@@ -296,18 +296,18 @@ final class RemoteWorkspaceCoordinator {
         remoteEditLabel = null;
         remoteViewStamp = null;
         displayedRemoteHistory = null;
-        if (app.undoButton != null) {
-            app.undoButton.setTooltip(new javafx.scene.control.Tooltip("Undo (Ctrl+Z)"));
-            app.redoButton.setTooltip(new javafx.scene.control.Tooltip("Redo (Ctrl+Y)"));
-            app.undoButton.setDisable(false);
-            app.redoButton.setDisable(false);
+        if (app.controls.undoButton != null) {
+            app.controls.undoButton.setTooltip(new javafx.scene.control.Tooltip("Undo (Ctrl+Z)"));
+            app.controls.redoButton.setTooltip(new javafx.scene.control.Tooltip("Redo (Ctrl+Y)"));
+            app.controls.undoButton.setDisable(false);
+            app.controls.redoButton.setDisable(false);
         }
         app.lightingEngine.reset();
         app.editorHistory.feedback().clear();
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
         app.playerWindow.refreshPlayerScreenSelector();
         app.playerWindow.syncPlayerWindowToggle();
-        if (app.scaleTestToggle != null) app.scaleTestToggle.setSelected(app.showScaleTestSquare);
+        if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
         app.multiLevel.updateLevelSwitcher();
         app.mapSession.updateWindowTitle();
         if (app.mapBrowser != null) {
@@ -324,19 +324,19 @@ final class RemoteWorkspaceCoordinator {
 
     void refreshRemoteSettings() {
         SettingsWindow.refresh(app.preferences);
-        app.applySectionVisibility();
+        app.controls.applySectionVisibility();
         app.playerWindow.applyPlayerGridSetting();
         app.atmosphere.syncWeatherIndoorsToggle();
-        app.applyApiUrlOptionVisibility();
+        app.controls.applyApiUrlOptionVisibility();
         app.playerWindow.refreshPlayerScreenSelector();
-        boolean wasSyncing = app.syncingControls;
-        app.syncingControls = true;
+        boolean wasSyncing = app.controls.syncingControls;
+        app.controls.syncingControls = true;
         try {
-            if (app.screenInchesSpinner != null) app.screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
-            if (app.tileInchesSpinner != null) app.tileInchesSpinner.getValueFactory().setValue(
+            if (app.controls.screenInchesSpinner != null) app.controls.screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
+            if (app.controls.tileInchesSpinner != null) app.controls.tileInchesSpinner.getValueFactory().setValue(
                     app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, 1.0));
         } finally {
-            app.syncingControls = wasSyncing;
+            app.controls.syncingControls = wasSyncing;
         }
         app.synchronizeAudioControls();
     }
@@ -480,7 +480,7 @@ final class RemoteWorkspaceCoordinator {
             app.fogEditing.roomBarrier = null;
             app.fogEditing.roomPreview = null;
             app.renderer.invalidatePlayerLayerCaches();
-            app.syncControlsFromProject();
+            app.controls.syncControlsFromProject();
             if (app.mapBrowser != null) app.mapBrowser.remoteContext(shown.contextId());
             remoteViewStamp = remoteViewStamp();
         } finally {
@@ -549,15 +549,15 @@ final class RemoteWorkspaceCoordinator {
             app.mapSession.flushRemoteSave();
         }
         var accepted = remoteWorkspaceReplica.accepted();
-        if (app.undoButton != null && accepted != null) {
+        if (app.controls.undoButton != null && accepted != null) {
             var history = accepted.history();
             if (!history.equals(displayedRemoteHistory)) {
                 displayedRemoteHistory = history;
-                app.undoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Undo", history.undo())));
-                app.redoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Redo", history.redo())));
+                app.controls.undoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Undo", history.undo())));
+                app.controls.redoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Redo", history.redo())));
             }
-            app.undoButton.setDisable(!remoteEditsReady() || history.undo() == null);
-            app.redoButton.setDisable(!remoteEditsReady() || history.redo() == null);
+            app.controls.undoButton.setDisable(!remoteEditsReady() || history.undo() == null);
+            app.controls.redoButton.setDisable(!remoteEditsReady() || history.redo() == null);
         }
     }
 
@@ -608,7 +608,7 @@ final class RemoteWorkspaceCoordinator {
                         case WINDOW -> { if (request.enabled()) app.playerWindow.openPlayerWindow(); else app.playerWindow.closePlayerWindow(); }
                         case SCALE_TEST -> {
                             app.showScaleTestSquare = request.enabled();
-                            if (app.scaleTestToggle != null) app.scaleTestToggle.setSelected(app.showScaleTestSquare);
+                            if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
                         }
                         case SCREEN -> {
                             app.preferences.putInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, request.screenIndex());
@@ -761,7 +761,7 @@ final class RemoteWorkspaceCoordinator {
         flushRemoteWorkspaceCommit();
         if (remoteControlsPending) {
             remoteControlsPending = false;
-            app.syncControlsFromProject();
+            app.controls.syncControlsFromProject();
         }
     }
 
@@ -773,7 +773,7 @@ final class RemoteWorkspaceCoordinator {
         return app.canvas.interactionInProgress() || app.groupSelection.draggingGroup || app.groupSelection.nudgeStartPositions != null || app.textEditing.editingTextId != null
                 || app.overlayEditing.overlayStyleBefore != null
                 || java.util.stream.Stream.of(app.atmosphere.ambientBrightnessSlider, app.atmosphere.lightTintSlider, app.atmosphere.brightCoreSlider,
-                        app.atmosphere.weatherIntensitySlider, app.atmosphere.lightningIntervalSlider, app.playerZoomSlider, app.overlayAlphaSlider)
+                        app.atmosphere.weatherIntensitySlider, app.atmosphere.lightningIntervalSlider, app.controls.playerZoomSlider, app.controls.overlayAlphaSlider)
                 .anyMatch(slider -> slider != null && slider.isValueChanging());
     }
 
@@ -807,7 +807,7 @@ final class RemoteWorkspaceCoordinator {
         if (app.fogEditing.fogDragging) {
             targets.add("fog:geometry");
         }
-        if (app.playerViewport.draggingPlayerViewport || (app.playerZoomSlider != null && app.playerZoomSlider.isValueChanging())) {
+        if (app.playerViewport.draggingPlayerViewport || (app.controls.playerZoomSlider != null && app.controls.playerZoomSlider.isValueChanging())) {
             targets.add("views:playerCamera");
             targets.add("views:playerZoomStep");
         }
@@ -909,7 +909,7 @@ final class RemoteWorkspaceCoordinator {
         if (remoteWorkspaceGestureInProgress()) {
             remoteControlsPending = true;
         } else {
-            app.syncControlsFromProject();
+            app.controls.syncControlsFromProject();
         }
         remoteViewStamp = remoteViewStamp();
     }

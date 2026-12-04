@@ -280,7 +280,7 @@ final class OnlinePlayController {
                 if (app.onlinePanel != null) app.onlinePanel.refresh();
                 updateOnlinePausedBanner();
                 updateFearOverlay();
-                app.applySectionVisibility();
+                app.controls.applySectionVisibility();
                 app.onlineMaps.updateOnlineMapControls();
                 if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
             }
@@ -350,7 +350,7 @@ final class OnlinePlayController {
                 app.tokenEditing.focusTokenOnMap(tokenId);
             }
             @Override public void mapAdversariesChanged() {
-                app.updateOnlineSidebarVisibility();
+                app.controls.updateOnlineSidebarVisibility();
             }
             @Override public int foreignActorTokens(dmmt.online.Campaign campaign) {
                 return app.state.getProject() == null ? 0 : (int) app.state.getProject().getTokens().stream()
@@ -373,16 +373,16 @@ final class OnlinePlayController {
             }
             @Override public void campaignSelected(dmmt.online.Campaign campaign) {
                 app.tokenEditing.refreshActorTokenResources(campaign);
-                app.updateOnlineSidebarVisibility();
+                app.controls.updateOnlineSidebarVisibility();
                 String id = campaign == null ? null : campaign.getId();
                 if (java.util.Objects.equals(app.canvas.colorCampaignId, id)) return;
                 app.canvas.colorCampaignId = id;
                 app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
-                if (app.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
-                    app.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
+                if (app.controls.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
+                    app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
                 }
-                if (app.measureColorPicker != null) {
-                    app.measureColorPicker.setValue(Color.web(campaign == null
+                if (app.controls.measureColorPicker != null) {
+                    app.controls.measureColorPicker.setValue(Color.web(campaign == null
                             ? dmmt.online.Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
                 }
             }
@@ -403,13 +403,13 @@ final class OnlinePlayController {
     HBox createOnlinePausedBanner() {
         Label label = new Label("Online game paused — players can't move tokens.");
         label.getStyleClass().add("image-unlock-banner-label");
-        app.onlinePausedHint = new Label();
-        app.onlinePausedHint.getStyleClass().add("tool-chip-hint");
+        app.controls.onlinePausedHint = new Label();
+        app.controls.onlinePausedHint.getStyleClass().add("tool-chip-hint");
         Button resume = new Button("Resume", Icons.icon(MaterialDesignP.PLAY));
         resume.setOnAction(e -> {
             if (app.onlineController != null) app.onlineController.setPaused(false);
         });
-        HBox banner = new HBox(new FontIcon(MaterialDesignP.PAUSE_CIRCLE_OUTLINE), label, app.onlinePausedHint, resume);
+        HBox banner = new HBox(new FontIcon(MaterialDesignP.PAUSE_CIRCLE_OUTLINE), label, app.controls.onlinePausedHint, resume);
         banner.getStyleClass().addAll("image-unlock-banner", "online-paused-banner");
         banner.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         banner.setVisible(false);
@@ -421,7 +421,7 @@ final class OnlinePlayController {
         boolean paused = app.onlineController != null && app.onlineController.running() && app.onlineController.paused();
         app.onlinePausedBanner.setVisible(paused);
         KeyCode key = onlinePauseKey();
-        app.onlinePausedHint.setText(key == null ? "" : "(" + key.getName() + ")");
+        app.controls.onlinePausedHint.setText(key == null ? "" : "(" + key.getName() + ")");
     }
 
     /** Shows the GM's Fear count only while a campaign is actively hosted. */

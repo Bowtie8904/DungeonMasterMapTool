@@ -188,7 +188,7 @@ final class RemoteSessionCoordinator {
         boolean active = remoteSessionActive();
         if (active != sessionWasActive) {
             sessionWasActive = active;
-            app.applySectionVisibility();
+            app.controls.applySectionVisibility();
             if (active) revealRemoteSessionTab();
         }
     }
@@ -233,9 +233,9 @@ final class RemoteSessionCoordinator {
 
     /** Brings the Session tab to the front, re-showing the sidebar if it was collapsed. */
     void revealRemoteSessionTab() {
-        if (app.sessionToggle == null) return;
+        if (app.controls.sessionToggle == null) return;
         if (app.sidebarToggle != null && !app.sidebarToggle.isSelected()) app.sidebarToggle.setSelected(true);
-        app.sessionToggle.setSelected(true);
+        app.controls.sessionToggle.setSelected(true);
         app.sessionPanel.show();
     }
 

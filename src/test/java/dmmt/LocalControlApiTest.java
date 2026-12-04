@@ -104,7 +104,7 @@ class LocalControlApiTest {
     void opacityCommandsCommitMouseReleaseUndoOnceAndNeverTriggerPointerActions() throws Exception {
         onFx(() -> {
             Fixture fixture = fixture();
-            Slider slider = (Slider) get(fixture.app(), "overlayAlphaSlider");
+            Slider slider = (Slider) fixture.app().controls.overlayAlphaSlider;
             slider.getParent().setOnMousePressed(event -> fail("API gesture must not bubble to pointer actions"));
             fixture.api().execute("effects.opacity", Map.of("value", "0.8"));
             assertEquals(.8, fixture.selected().getAlpha(), 1e-9);
@@ -215,9 +215,7 @@ class LocalControlApiTest {
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             DmProject project = DmProject.builder().build();
             app.state.setProject(project);
-            Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
-            create.setAccessible(true);
-            create.invoke(app, owner);
+            app.controls.createControlsPanel(owner);
             DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
             set(app, "controlApi", api);
             project.getOverlays().add(DmProject.OverlayShape.builder()

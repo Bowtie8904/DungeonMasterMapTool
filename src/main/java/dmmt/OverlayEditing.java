@@ -374,23 +374,23 @@ final class OverlayEditing {
     }
 
     void syncOverlayControls(DmProject.OverlayShape shape) {
-        app.syncingControls = true;
+        app.controls.syncingControls = true;
         try {
-            app.overlayColorPicker.setValue(Color.web(shape.getColor()));
-            app.overlayAlphaSlider.setValue(shape.getAlpha());
-            app.overlayPlayerToggle.setSelected(shape.isPlayerVisible());
+            app.controls.overlayColorPicker.setValue(Color.web(shape.getColor()));
+            app.controls.overlayAlphaSlider.setValue(shape.getAlpha());
+            app.controls.overlayPlayerToggle.setSelected(shape.isPlayerVisible());
             overlayTexture = OverlayTextures.normalize(shape.getTexture());
-            app.overlayTextureBox.setValue(overlayTexture);
+            app.controls.overlayTextureBox.setValue(overlayTexture);
             overlayBorder = shape.isBorder();
-            app.overlayBorderToggle.setSelected(overlayBorder);
+            app.controls.overlayBorderToggle.setSelected(overlayBorder);
             overlayEmitsLight = shape.isEmitsLight();
-            app.overlayLightToggle.setSelected(overlayEmitsLight);
+            app.controls.overlayLightToggle.setSelected(overlayEmitsLight);
             overlayAboveTokens = OverlayTextures.isAboveTokens(shape);
-            app.overlayAboveToggle.setSelected(overlayAboveTokens);
+            app.controls.overlayAboveToggle.setSelected(overlayAboveTokens);
             overlayAlpha = shape.getAlpha();
             overlayPlayerVisible = shape.isPlayerVisible();
         } finally {
-            app.syncingControls = false;
+            app.controls.syncingControls = false;
         }
     }
 
@@ -474,16 +474,16 @@ final class OverlayEditing {
     }
 
     void updateEffectStyleControls() {
-        if (app.overlayTextureBox == null) {
+        if (app.controls.overlayTextureBox == null) {
             return;
         }
         DmProject.OverlayShape selected = findOverlay(app.state.getSelectedOverlayId());
         boolean pen = app.state.getActiveTool() == EditorTool.AOE_PEN || app.state.getActiveTool() == EditorTool.AOE_LINE
                 || selected != null && ("pen".equals(selected.getType()) || "line".equals(selected.getType()));
-        app.overlayTextureBox.setDisable(pen);
-        app.overlayBorderToggle.setDisable(pen);
-        app.overlayLightToggle.setDisable(pen);
-        app.overlayAboveToggle.setDisable(pen);
+        app.controls.overlayTextureBox.setDisable(pen);
+        app.controls.overlayBorderToggle.setDisable(pen);
+        app.controls.overlayLightToggle.setDisable(pen);
+        app.controls.overlayAboveToggle.setDisable(pen);
     }
 
     static String toHex(Color color) {

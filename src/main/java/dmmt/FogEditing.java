@@ -66,7 +66,7 @@ final class FogEditing {
 
     void setFogEnabled(boolean enabled) {
         app.state.getProject().getFog().setEnabled(enabled);
-        app.syncControlsFromProject();
+        app.controls.syncControlsFromProject();
     }
 
     RoomFillService.Result roomAt(double worldX, double worldY) {
