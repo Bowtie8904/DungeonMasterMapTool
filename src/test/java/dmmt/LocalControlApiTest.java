@@ -2,10 +2,10 @@ package dmmt;
 
 import dmmt.api.DmControlApi;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.render.WeatherType;
 import dmmt.service.AppSettings;
 import dmmt.service.FogService;
-import dmmt.service.Tuning;
 import dmmt.ui.ControlVisibility;
 import javafx.application.Platform;
 import javafx.scene.control.ComboBox;

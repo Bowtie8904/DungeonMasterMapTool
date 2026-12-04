@@ -1,7 +1,7 @@
 package dmmt.render;
 
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import dmmt.ui.Icons;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
 import javafx.geometry.VPos;

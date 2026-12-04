@@ -1,6 +1,6 @@
 package dmmt.render;
 
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import javafx.scene.paint.Color;
 
 import java.util.Locale;

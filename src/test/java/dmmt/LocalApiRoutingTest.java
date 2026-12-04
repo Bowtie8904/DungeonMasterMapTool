@@ -150,7 +150,7 @@ class LocalApiRoutingTest {
                 return null;
             });
         } finally {
-            dmmt.service.Tuning.apply(key -> null);
+            dmmt.model.Tuning.apply(key -> null);
         }
     }
 
@@ -276,10 +276,10 @@ class LocalApiRoutingTest {
                         app.stop();
                         return null;
                     });
-                    dmmt.service.Tuning.apply(key -> null);
+                    dmmt.model.Tuning.apply(key -> null);
                 }
-                assertFalse(dmmt.service.Tuning.API_ENABLED.requiresRestart());
-                assertFalse(dmmt.service.Tuning.API_PORT.requiresRestart());
+                assertFalse(dmmt.model.Tuning.API_ENABLED.requiresRestart());
+                assertFalse(dmmt.model.Tuning.API_PORT.requiresRestart());
             }
 
             private static void applyApiSettings(DungeonMasterMapToolApplication app, boolean enabled, int port) {

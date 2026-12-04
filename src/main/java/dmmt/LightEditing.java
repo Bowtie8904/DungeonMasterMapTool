@@ -6,7 +6,7 @@ import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import dmmt.ui.Dialogs;
 import dmmt.ui.Icons;
 import javafx.scene.control.Button;

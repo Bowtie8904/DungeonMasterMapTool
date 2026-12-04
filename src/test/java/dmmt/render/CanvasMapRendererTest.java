@@ -1,9 +1,9 @@
 package dmmt.render;
 
+import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
 import dmmt.lighting.LightingEngine;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;

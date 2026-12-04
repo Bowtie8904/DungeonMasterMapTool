@@ -1,7 +1,7 @@
 package dmmt.lighting;
 
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 
 /**
  * Global ambient lighting presets. Darkness is the overlay alpha used in the player view. Darkness and ambient

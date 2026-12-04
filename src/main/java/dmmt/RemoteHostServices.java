@@ -2,6 +2,7 @@ package dmmt;
 
 import dmmt.app.AppPreferences;
 import com.fasterxml.jackson.databind.JsonNode;
+import dmmt.model.Tuning;
 import dmmt.online.Campaign;
 import dmmt.remote.RemoteActorLights;
 import dmmt.remote.RemoteAssetStore;
@@ -18,7 +19,6 @@ import dmmt.remote.RemoteTokens;
 import dmmt.remote.RemoteWorkspaceHost;
 import dmmt.service.JsonMappers;
 import dmmt.service.RecentMaps;
-import dmmt.service.Tuning;
 import dmmt.ui.HandoutWindow;
 import dmmt.ui.RecentHandouts;
 import java.io.IOException;

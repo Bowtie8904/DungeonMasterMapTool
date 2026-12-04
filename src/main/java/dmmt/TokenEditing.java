@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.app.editor.EditorState;
 import dmmt.model.FogMask;
@@ -8,7 +9,6 @@ import dmmt.log.Log;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
 import dmmt.ui.Dialogs;
 import javafx.application.Platform;
 import javafx.geometry.Pos;

@@ -1,7 +1,7 @@
 package dmmt.ui;
 
+import dmmt.model.Tuning;
 import dmmt.service.MapLibraryService.Entry;
-import dmmt.service.Tuning;
 import javafx.animation.PauseTransition;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;

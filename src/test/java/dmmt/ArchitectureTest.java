@@ -1,5 +1,7 @@
 package dmmt;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -44,19 +46,9 @@ class ArchitectureTest {
 
     @Test
     void modelDependsOnNothingAboveIt() {
-        freeze(noClasses().that().resideInAPackage("dmmt.model..")
-                .should().dependOnClassesThat().resideInAnyPackage(
-                        "dmmt.service..", "dmmt.lighting..", "dmmt.render..", "dmmt.ui..", "dmmt.online..",
-                        "dmmt.remote..", "dmmt.api..", "dmmt.audio..")
-                .as("dmmt.model depends on no other application package"));
-    }
-
-    @Test
-    void modelDoesNotDependOnTheUpperLayers() {
         noClasses().that().resideInAPackage("dmmt.model..")
-                .should().dependOnClassesThat().resideInAnyPackage(
-                        "dmmt.render..", "dmmt.ui..", "dmmt.online..", "dmmt.remote..", "dmmt.api..", "dmmt.audio..")
-                .as("dmmt.model depends on none of render, ui, online, remote, api and audio")
+                .should().dependOnClassesThat(resideInAPackage("dmmt..").and(resideOutsideOfPackage("dmmt.model..")))
+                .as("dmmt.model depends on no other application package")
                 .check(classes);
     }
 

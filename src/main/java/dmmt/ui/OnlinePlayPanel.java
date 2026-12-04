@@ -2,13 +2,13 @@ package dmmt.ui;
 
 import dmmt.log.Log;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.online.ActorTokenResources;
 import dmmt.online.Campaign;
 import dmmt.online.CampaignStore;
 import dmmt.online.OnlineSessionController;
 import dmmt.online.OnlineSessionServer;
 import dmmt.online.PasswordHasher;
-import dmmt.service.Tuning;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;

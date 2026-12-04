@@ -1,11 +1,11 @@
 package dmmt;
 
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import dmmt.service.AppSettings;
 import dmmt.service.FogService;
-import dmmt.service.Tuning;
 import dmmt.ui.ControlSection;
 import dmmt.ui.DmChatView;
 import javafx.application.Platform;

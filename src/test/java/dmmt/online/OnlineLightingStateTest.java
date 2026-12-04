@@ -2,7 +2,7 @@ package dmmt.online;
 
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.io.TempDir;

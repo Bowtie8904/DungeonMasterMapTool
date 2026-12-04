@@ -2,8 +2,8 @@ package dmmt.render;
 
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.Tuning;
 import dmmt.service.FogService;
-import dmmt.service.Tuning;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.PixelFormat;

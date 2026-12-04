@@ -524,7 +524,7 @@ class RemoteEditorIntegrationTest {
             assertEquals(80, ((dmmt.render.CanvasMapRenderer.LaserPoint) receivedClient.getLast()).x());
             assertEquals(1, ((java.util.List<?>) f.host.app.playerWindow.laserTrail).size());
             var hostSettings = (AppSettings) f.host.app.preferences;
-            int priorTrail = dmmt.service.Tuning.LASER_TRAIL_MS.get();
+            int priorTrail = dmmt.model.Tuning.LASER_TRAIL_MS.get();
             try {
                 hostSettings.applyEdit("laser.trailMs", "0");
                 Thread.sleep(2);

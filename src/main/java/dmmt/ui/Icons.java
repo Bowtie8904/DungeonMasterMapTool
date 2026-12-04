@@ -1,7 +1,7 @@
 package dmmt.ui;
 
 import dmmt.api.ControlTooltips;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;

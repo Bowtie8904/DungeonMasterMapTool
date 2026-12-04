@@ -1,9 +1,9 @@
 package dmmt;
 
 import dmmt.app.AppPreferences;
+import dmmt.model.Tuning;
 import dmmt.remote.RemotePlayerSession;
 import dmmt.render.WeatherType;
-import dmmt.service.Tuning;
 import dmmt.ui.ControlSection;
 import dmmt.ui.Icons;
 import javafx.scene.control.Button;

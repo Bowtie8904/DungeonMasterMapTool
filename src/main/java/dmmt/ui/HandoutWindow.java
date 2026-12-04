@@ -1,7 +1,7 @@
 package dmmt.ui;
 
 import dmmt.log.Log;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import lombok.Getter;
 import dmmt.ui.HandoutLayout.Rect;
 import dmmt.ui.HandoutLayout.Size;

@@ -1,6 +1,7 @@
 package dmmt.remote;
 
 import dmmt.log.Log;
+import dmmt.model.Tuning;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,7 +12,6 @@ import dmmt.audio.*;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
 import dmmt.service.JsonMappers;
-import dmmt.service.Tuning;
 import dmmt.ui.AudioControls;
 
 import java.io.IOException;

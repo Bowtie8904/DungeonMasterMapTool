@@ -1,6 +1,6 @@
 package dmmt.render;
 
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
