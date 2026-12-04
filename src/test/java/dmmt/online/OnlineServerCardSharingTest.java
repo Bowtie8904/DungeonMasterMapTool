@@ -124,7 +124,6 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
             assertEquals(2, target.path("inventory").get(0).path("qty").asInt());
             assertEquals(image, target.path("inventory").get(0).path("image").asText());
             assertEquals(2, source.path("inventoryRevision").asInt());
-            assertEquals("sheetInventory", inbox.next("sheetInventory").path("type").asText());
             var stale = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/source"))
                     .header("Cookie", cookie).PUT(HttpRequest.BodyPublishers.ofString(original.toString())).build(),
                     HttpResponse.BodyHandlers.ofString());

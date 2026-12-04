@@ -58,7 +58,7 @@ export class Connection {
 
   private url(): string {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const params = new URLSearchParams({ 'sheet-sync': '1' });
+    const params = new URLSearchParams();
     const dm = dmSheetAuthorization();
     if (dm) params.set('dm-sheet', dm);
     return `${proto}//${location.host}/ws?${params}`;

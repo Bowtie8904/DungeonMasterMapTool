@@ -3140,9 +3140,8 @@ effect weapons, and effect resources whose IDs are not local IDs. Summons remain
 legacy shape fills `entities`. Remove a legacy field only after its owner reads generic state and
 migration/compatibility tests cover the removal.
 
-The browser treats `automationState` as host-authoritative when merging save conflicts. Host partial
-feature-state messages (`sheetFeature`) carry it beside `usage` and `resources`, and the browser applies it
-like them (`applyFeatureState`). The host otherwise stores it as part of the opaque sheet JSON.
+The browser treats `automationState` as host-authoritative when merging save conflicts. The host
+otherwise stores it as part of the opaque sheet JSON.
 
 **Period resets.** Saved counters reset at exactly the moments v1 `usage` resets, driven only by the `per`
 each counter records (written from its declaration when a `use` spends it), never by a source's name:
@@ -3159,7 +3158,7 @@ A refreshed counter is removed from its record (`resetAutomationCounters` in aut
 `SavedAutomationState.resetCounters`), as v1 removes the `usage` entry, so a counter spent before this rule
 existed recovers at its next reset. Legacy mirror records are rebuilt from `usage` (the host refreshes them
 too); invalid or newer saved state is left unchanged. The host counts refreshed v2 counters in the scene/session
-chat report and sends the refreshed state in the `sheetFeature` message.
+chat report and notifies the owner's sheets with `sheetChanged`, after which they reload.
 
 On a rest, v2 `resource` declarations follow v1's rest rules for `resetOn` and `longRestLoss`
 (`periodResourceResets` in runtime.ts, applied by `applyPeriodResourceResets` in dispatch.ts): on a long rest

@@ -8,6 +8,10 @@
 }, {
   "step" : "batch",
   "player" : [ {
+    "type" : "sheetChanged",
+    "actorId" : "batch-hero",
+    "version" : "<id-1>"
+  }, {
     "type" : "linkedActors",
     "full" : true,
     "actors" : [ {
@@ -37,43 +41,10 @@
     } ],
     "removed" : [ ]
   }, {
-    "type" : "sheetFeature",
-    "actorId" : "batch-hero",
-    "featureRevision" : 1,
-    "hp" : {
-      "on" : 0,
-      "slots" : 6
-    },
-    "stress" : {
-      "on" : 0,
-      "slots" : 6
-    },
-    "hope" : {
-      "on" : 4,
-      "slots" : 6
-    },
-    "effects" : [ ],
-    "automationState" : {
-      "version" : 1,
-      "sources" : {
-        "feature-1" : {
-          "source" : {
-            "kind" : "feature",
-            "name" : "Rally"
-          },
-          "state" : {
-            "usedToday" : true
-          }
-        }
-      }
-    },
-    "spectralBlocked" : false,
-    "pendingDeathRoll" : null
-  }, {
-    "id" : "<id-1>",
+    "id" : "<id-2>",
     "type" : "chat",
     "ts" : "<time>",
-    "fromId" : "<id-2>",
+    "fromId" : "<id-3>",
     "from" : "Hero",
     "text" : "ACTION USED\nRally\nHero\n• gained 1 Fear",
     "actorId" : "batch-hero",
@@ -85,10 +56,10 @@
     "automationRolls" : [ ]
   } ],
   "dm" : [ {
-    "id" : "<id-1>",
+    "id" : "<id-2>",
     "type" : "chat",
     "ts" : "<time>",
-    "fromId" : "<id-2>",
+    "fromId" : "<id-3>",
     "from" : "Hero",
     "text" : "ACTION USED\nRally\nHero\n• gained 1 Fear",
     "actorId" : "batch-hero",
@@ -156,6 +127,6 @@
       "spectralBlocked" : false,
       "featureRevision" : 1
     },
-    "version" : "<id-3>"
+    "version" : "<id-1>"
   }
 } ]

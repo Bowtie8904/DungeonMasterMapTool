@@ -877,7 +877,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
             assertEquals(3, afterRestart.path("effects").size());
 
             assertNull(server.endScene());
-            JsonNode state = nextInbox.next("sheetFeature");
+            JsonNode state = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
             assertFalse(state.path("usage").has("scene"));
             assertTrue(state.path("usage").has("session"));
             assertEquals(1, state.path("featureRevision").asInt());
@@ -922,8 +922,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         try {
             inbox.next("hello");
             assertNull(server.endScene());
-            JsonNode state = inbox.next("sheetFeature");
-            // The browser receives the refreshed counters with the usage.
+            JsonNode state = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
             JsonNode counters = state.path("automationState").path("sources").path("feat-1").path("counters");
             assertFalse(counters.has("action-a"));
             assertTrue(counters.has("source"));

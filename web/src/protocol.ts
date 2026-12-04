@@ -375,33 +375,6 @@ export interface RollMessage {
   rewardClaimed?: boolean;
 }
 
-export interface FeatureSheetMessage {
-  type: 'sheetFeature';
-  actorId: string;
-  featureRevision: number;
-  hp?: import('./daggerheart/data').Track;
-  stress?: import('./daggerheart/data').Track;
-  hope?: import('./daggerheart/data').Track;
-  scars?: number;
-  permanentHp?: number;
-  longRestRevision?: number;
-  vitalityBenefits?: Array<'hp' | 'stress' | 'thresholds'>;
-  vitalityEffectRemoved?: boolean;
-  spectralBlocked?: boolean;
-  deathNarrative?: string;
-  pendingDeathRoll?: { id: number; ts: number } | null;
-  inventoryRevision?: number;
-  compendiumRevision?: number;
-  inventory?: import('./daggerheart/data').CharacterSheet['inventory'];
-  loadout?: import('./daggerheart/data').CharacterSheet['loadout'];
-  vault?: import('./daggerheart/data').CharacterSheet['vault'];
-  armorTrack?: import('./daggerheart/data').Track;
-  effects?: import('./daggerheart/engine').ActiveEffect[];
-  usage?: import('./daggerheart/data').CharacterSheet['usage'];
-  resources?: Record<string, number>;
-  automationState?: import('./daggerheart/data').CharacterSheet['automationState'];
-}
-
 export interface Countdown {
   id: string;
   name: string;
@@ -498,8 +471,6 @@ export type ServerMessage =
   | { type: 'sheetChanged'; actorId: string; version?: string }
   | Hello
   | { type: 'cardStock'; actorId: string }
-  | { type: 'sheetInventory'; actorId: string; inventory: Partial<import('./daggerheart/data').CharacterSheet> }
-  | FeatureSheetMessage
   | LinkedActorsMessage
   | { type: 'roster'; dmColor?: string; players: Array<{ playerId: string; playerName: string; color?: string; chatIdentity?: string; pronouns?: string; connections: number; pingMs: number }> }
   | { type: 'measurements'; mapKey: string; items: Measurement[] }

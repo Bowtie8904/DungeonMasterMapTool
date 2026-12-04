@@ -1,6 +1,6 @@
 import { applyLinkedActors, type LinkedActors } from '../../daggerheart/v2-host';
 import type { SheetHandle } from '../sheet-host';
-import { ignoreMessage, type MessageHandlerGroup } from '../message-router';
+import type { MessageHandlerGroup } from '../message-router';
 
 /** What the sheet and catalog messages need from the App shell. */
 export interface SheetHandlersHost {
@@ -29,8 +29,5 @@ export function sheetHandlers(app: SheetHandlersHost) {
       for (const handle of app.sheets.handles.values())
         void handle.save.flush().then(() => handle.save.refresh()).catch(report);
     },
-    // The player page takes no action on these.
-    sheetInventory: ignoreMessage,
-    sheetFeature: ignoreMessage,
   } satisfies MessageHandlerGroup;
 }

@@ -26,6 +26,10 @@
 }, {
   "step" : "blaze of glory",
   "player" : [ {
+    "type" : "sheetChanged",
+    "actorId" : "dying",
+    "version" : "<id-1>"
+  }, {
     "type" : "linkedActors",
     "full" : true,
     "actors" : [ {
@@ -55,37 +59,19 @@
     } ],
     "removed" : [ ]
   }, {
-    "type" : "sheetFeature",
-    "actorId" : "dying",
-    "featureRevision" : 1,
-    "hp" : {
-      "on" : 6,
-      "slots" : 6
-    },
-    "stress" : {
-      "on" : 2,
-      "slots" : 6
-    },
-    "hope" : {
-      "on" : 2,
-      "slots" : 6
-    },
-    "effects" : [ ],
-    "pendingDeathRoll" : null
-  }, {
-    "id" : "<id-1>",
+    "id" : "<id-2>",
     "type" : "chat",
     "ts" : "<time>",
-    "fromId" : "<id-2>",
+    "fromId" : "<id-3>",
     "from" : "Aria",
     "text" : "ACTION USED\nDeath move - Blaze of Glory\nAria\n• Aria: Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.",
     "deathMoveReport" : true
   } ],
   "dm" : [ {
-    "id" : "<id-1>",
+    "id" : "<id-2>",
     "type" : "chat",
     "ts" : "<time>",
-    "fromId" : "<id-2>",
+    "fromId" : "<id-3>",
     "from" : "Aria",
     "text" : "ACTION USED\nDeath move - Blaze of Glory\nAria\n• Aria: Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.",
     "deathMoveReport" : true
