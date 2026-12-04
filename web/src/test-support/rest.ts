@@ -1,17 +1,18 @@
-// Test support for the rest tests: a character holding the live catalog copies of catalog entries, rested with given picks and
-// dice, and the comparable state a rest leaves.
+// Test support for the rest tests: a character holding copies of test catalog entries (src/test/resources/test-catalogs), rested
+// with given picks and dice, and the comparable state a rest leaves.
 import { expect } from 'vitest';
-import { liveCatalogText } from './catalog-fixtures';
+import { testCatalog } from './test-catalogs';
 import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncDerived, type RestKind } from '../daggerheart/engine';
 import { restSlots, restPassives, type RestOptions } from '../daggerheart/rest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { sheetSources } from '../daggerheart/automation/dispatch';
+import { sharedJoin, sharedText } from '../daggerheart/text-catalog';
+import { trackNoun } from '../automation/text-source';
 
 export const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'weapons'];
-export const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);
-export const hasRules = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+export const catalogFiles = CATEGORIES.map(category => testCatalog(category));
 
 export type Slot = 'heritage' | 'feature' | 'card' | 'armor' | 'weapon' | 'item' | 'consumable';
 export interface Pick { slot: Slot; category: string; id: string; feature?: string }
@@ -37,34 +38,37 @@ export function place(c: CharacterSheet, pick: Pick, entry: CompendiumEntry): vo
   }
 }
 
-/** A character holding the live catalog copies of the picks. */
+/** A character holding the test catalog copies of the picks. */
 export function sheet(picks: Pick[], setup: (c: CharacterSheet) => void = () => undefined): CharacterSheet {
   const c = emptyCharacter('Rester');
   c.mancer = { done: true };
   c.level = 5;
   c.traits = c.traits.map(trait => ({ ...trait, mod: trait.name === 'Instinct' ? 2 : 1, spellcast: trait.name === 'Instinct' }));
   c.hp.slots = 6; c.stress.slots = 6; c.hope.slots = 6; c.armorTrack.slots = 4;
-  for (const pick of picks) place(c, pick, lookup(liveFiles, pick));
+  for (const pick of picks) place(c, pick, lookup(catalogFiles, pick));
   setup(c);
   syncAutomationState(c);
   syncDerived(c);
   return c;
 }
 
-/**
- * The rest dialog as the rest snapshots pin it: each slot lists the moves other than the core moves an empty sheet offers, then
- * how many core moves it keeps; the passive benefits come with their default state.
- */
-export function restView(c: CharacterSheet, kind: RestKind): { slots: string[]; passives: Array<[string, boolean]> } {
-  const core = new Set(restSlots(sheet([]), kind).flatMap(slot => slot.moves.map(move => move.label)));
-  return {
-    slots: restSlots(c, kind).map(slot => {
-      const own = slot.moves.filter(move => !core.has(move.label)).map(move => move.label);
-      return `${slot.label}: ${[...own, `${slot.moves.length - own.length} core moves`].join(' | ')}`;
-    }),
-    passives: restPassives(c, kind).map(item => [item.label, item.defaultOn]),
-  };
+/** The name of the picked entry (or feature). */
+export const nameOf = (pick: Pick): string => lookup(catalogFiles, pick).name;
+
+/** The label of rule `ruleId` of the picked entry (or feature), as its rest line names it. */
+export function ruleLabel(pick: Pick, ruleId: string): string {
+  const rule = (lookup(catalogFiles, pick).automation as unknown as { rules: Array<{ id: string; label?: string }> }).rules.find(item => item.id === ruleId);
+  expect(rule?.label, `${pick.id}/${ruleId}`).toBeTruthy();
+  return rule!.label!;
 }
+
+/** A rest rule's report line: its title (source and label), then its lines (none: the rule was used). */
+export const ruleLine = (source: string, label: string, ...lines: string[]): string => sharedText('rest.ruleLine',
+  { title: sharedText('rest.ruleTitle', { source, label }), lines: lines.join(sharedJoin('rest.lineJoin')) || sharedText('report.used') });
+
+/** The report part of a change of a core track. */
+export const trackChange = (operation: 'clear' | 'gain' | 'mark', amount: number, track: string): string =>
+  sharedText(`report.${operation}`, { amount, resource: trackNoun(track, amount) });
 
 /** Rolls a fixed cycle of faces, whatever the dice expression. */
 export const dice = (...faces: number[]) => { let i = 0; return () => faces[i++ % faces.length]; };
@@ -105,12 +109,12 @@ export function state(c: CharacterSheet) {
     shortRestsInRow: c.shortRestsInRow, longRestRevision: c.longRestRevision };
 }
 
-/** Picks the moves named by label in each sheet's own move IDs. */
+/** Picks the moves named by ID or label (empty: no move), checking each is offered in its slot. */
 export function picksFor(c: CharacterSheet, kind: RestKind, labels: string[], options: RestOptions = {}, allies: boolean[] = []) {
   const slots = restSlots(c, kind, options);
   return labels.map((label, i) => {
     if (!label) return { move: '' };
-    const move = slots[i].moves.find(item => item.label === label);
+    const move = slots[i].moves.find(item => item.id === label || item.label === label);
     expect(move, `${label} in ${slots[i].label}`).toBeTruthy();
     return { move: move!.id, ...allies[i] && { ally: true } };
   });

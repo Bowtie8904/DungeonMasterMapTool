@@ -1,89 +1,89 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { type RestKind } from './engine';
 import { availableMoves, resolveRest, restPassives, restSlots } from './rest';
 import { restStart } from './rest-rules';
 import { syncAutomationState } from './automation-state';
-
-// Automation rest choices and downtime actions in the rest dialog. The live catalog entries are rested and their dialog, report lines and
-// sheet are pinned by snapshot. The rest's order (extra-move benefits, moves and their benefits, the other benefits, the rest's own
-// loss, expiry and resets, then the noRecovery benefits) is checked on one sheet holding a benefit of every point.
-
-import { dice, optionsFor, picksFor, restView, sheet, state, uses, type Pick } from '../test-support/rest';
+import { sharedPlural, sharedText } from './text-catalog';
+import { dice, lookup, catalogFiles, nameOf, optionsFor, picksFor, ruleLabel, ruleLine, sheet, trackChange, uses, type Pick } from '../test-support/rest';
 import { withTexts } from '../test-support/automation-texts';
 
-const warlock = { slot: 'feature', category: 'classes', id: 'warlock', feature: 'Favor' } as const;
+// Automation rest choices and downtime actions in the rest dialog, on test catalog entries (one per mechanism). The rest's order
+// (extra-move benefits, moves and their benefits, the other benefits, the rest's own loss, expiry and resets, then the rest.ended
+// benefits) is checked on one sheet holding a benefit of every point.
 
-/** Rests the live sheet with the picks and dice and returns the sheet, the result and what the snapshot pins. */
-function rest(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
-  setup?: (c: CharacterSheet) => void } = {}) {
-  const c = sheet(picks, options.setup);
-  const view = restView(c, kind);
-  const o = optionsFor(c, kind, options.switches ?? {});
-  const slots = restSlots(c, kind, o).map(slot => slot.label);
-  const r = resolveRest(c, kind, picksFor(c, kind, moves, o), o, dice(...options.faces ?? [3, 5, 2]));
-  return { c, r, snapshot: { view, slots, lines: r.lines, dice: r.dice, state: state(c) } };
-}
+const BREW = { slot: 'consumable', category: 'consumables', id: 'test-downtime-brew' } as const;
+const PURGE = { slot: 'item', category: 'items', id: 'test-purge-charm' } as const;
+const REPAIR = { slot: 'armor', category: 'armor', id: 'test-repair-downtime-armor' } as const;
+const KIT = { slot: 'item', category: 'items', id: 'test-ingredient-kit' } as const;
+const CONDITIONS = { slot: 'armor', category: 'armor', id: 'test-rest-condition-armor' } as const;
+const MENDING = { slot: 'heritage', category: 'communities', id: 'test-community', feature: 'Test Rest Mending' } as const;
+const VIGIL = { slot: 'item', category: 'items', id: 'test-vigil-periapt' } as const;
+const POTION = { slot: 'consumable', category: 'consumables', id: 'test-extra-move-potion' } as const;
+const EXTRA_MOVE = { slot: 'heritage', category: 'ancestries', id: 'test-rest-ancestry', feature: 'Test Extra Move' } as const;
 
 /** An instance of an effect a source applied. */
-const pushEffect = (c: CharacterSheet, name: string, source: string, text: string, automation?: unknown) => {
-  c.effects.push({ id: `e-${name}`, key: name, name, kind: 'debuff', stacking: 'replaceKey', until: 'manual', text, source,
-    ...automation ? { automation } : {} } as never);
+const pushEffect = (c: CharacterSheet, name: string, source: string) => {
+  c.effects.push({ id: `e-${name}`, key: name, name, kind: 'debuff', stacking: 'replaceKey', until: 'manual', text: 'x', source } as never);
 };
-const vitreous = (c: CharacterSheet) => pushEffect(c, 'Vitreous Cracked', 'Resonant Harness', '-5',
-  { rules: [{ id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'thresholds', value: -5 }] }] });
-const residue = (c: CharacterSheet) => pushEffect(c, 'Psychic Residue', 'Witherroot Charm', 'Disadvantage.');
+/** The downtime move of the picked entry's rule `ruleId` in the first slot. */
+const moveOf = (c: CharacterSheet, pick: Pick, ruleId: string) => availableMoves(c, 'short').find(move => move.id.endsWith(`|${ruleId}`)
+  && move.label.startsWith(`${nameOf(pick)}: `));
 
-describe('v2 downtime actions in the rest dialog', () => {
-  it('runs every newly live downtime move as its v1 original did', () => {
-    const cases: Array<{ pick: Pick; setup?: (c: CharacterSheet) => void; kind?: RestKind }> = [
-      { pick: warlock, setup: c => { c.resources = { favor: 1 }; } },
-      { pick: { slot: 'consumable', category: 'consumables', id: 'arcane-stuffing' } },
-      { pick: { slot: 'consumable', category: 'consumables', id: 'gyre-cap' } },
-      { pick: { slot: 'consumable', category: 'consumables', id: 'martyrs-grass' }, setup: c => { c.stress.on = 4; } },
-      { pick: { slot: 'consumable', category: 'consumables', id: 'mucin-of-slipperiness' } },
-      { pick: { slot: 'item', category: 'items', id: 'paragons-chain' } },
-      { pick: { slot: 'item', category: 'items', id: 'alconite-crystal' }, setup: c => { c.resources = { alconite: 0 }; } },
-      { pick: { slot: 'item', category: 'items', id: 'superior-alconite-crystal' }, setup: c => { c.resources = { superior_alconite: 0 }; } },
-      { pick: { slot: 'item', category: 'items', id: 'croakroot-pad' } },
-      { pick: { slot: 'item', category: 'items', id: 'quill-of-memory' } },
-      { pick: { slot: 'item', category: 'items', id: 'tome-of-ancient-knowledge' } },
-      { pick: { slot: 'item', category: 'items', id: 'minor-stamina-potion-recipe' } },
-      { pick: { slot: 'item', category: 'items', id: 'vial-of-darksmoke-recipe' } },
-      { pick: { slot: 'card', category: 'domain-cards', id: 'forager' } },
-      { pick: { slot: 'armor', category: 'armor', id: 'resonant-harness' }, setup: vitreous },
-      { pick: { slot: 'item', category: 'items', id: 'witherroot-charm' }, setup: residue },
-    ];
-    for (const item of cases) for (const kind of [item.kind ?? 'short', 'long'] as const) {
-      const v2 = sheet([item.pick], item.setup);
-      const own = restSlots(v2, kind)[0].moves.filter(move => move.id.startsWith('act:'));
-      expect(own.length, item.pick.id).toBeGreaterThan(0);
-      expect(rest([item.pick], kind, [own[0].label], { setup: item.setup }).snapshot).toMatchSnapshot(`${item.pick.id} ${kind}`);
-    }
+describe('downtime actions in the rest dialog', () => {
+  it('runs the steps of a downtime action and reports them under its source and label', () => {
+    // An effect until the next rest and the item used up.
+    const brewer = sheet([BREW]);
+    const brew = moveOf(brewer, BREW, 'action-brew')!;
+    expect(brew.label).toBe(`${nameOf(BREW)}: ${ruleLabel(BREW, 'action-brew')}`);
+    const r = resolveRest(brewer, 'short', [{ move: brew.id }], {}, dice(2));
+    expect(r.lines).toEqual([ruleLine(nameOf(BREW), ruleLabel(BREW, 'action-brew'), sharedText('report.effect.gained', { effect: 'Test Brew Effect' }))]);
+    expect(brewer.effects.map(effect => [effect.name, effect.until, effect.source])).toEqual([['Test Brew Effect', 'rest', nameOf(BREW)]]);
+    expect(brewer.inventory[0].qty).toBe(1);
+    // A let, a clear of a whole track, a report reading the let and a debuff on the resting character.
+    const c = emptyCharacter('Sleeper');
+    c.mancer = { done: true };
+    c.stress.slots = 6; c.stress.on = 4;
+    c.features.push({ source: 'Test', name: 'Slumber', text: '', automation: withTexts({ rules: [{ id: 'action-sleep', label: 'Sleep',
+      trigger: { type: 'action', timing: 'downtime' }, steps: [{ type: 'let', as: 'reportAmount', value: 3 },
+        { type: 'change', operation: 'clear', resource: { track: 'stress' }, amount: 'all' },
+        { type: 'report', text: 'Slept {amount}.', values: { amount: { expr: 'results.reportAmount' } } },
+        { type: 'applyEffect', effect: { key: 'Groggy', name: 'Groggy', kind: 'debuff', duration: 'rest', stacking: 'replaceKey', text: 'Groggy.' } }] }] },
+      'Slumber') } as never);
+    syncAutomationState(c);
+    const sleep = availableMoves(c, 'short').find(move => move.id === 'act:feat:Slumber|action-sleep')!;
+    expect(resolveRest(c, 'short', [{ move: sleep.id }]).lines).toEqual([ruleLine('Slumber', 'Sleep', trackChange('clear', 4, 'stress'), 'Slept 3.',
+      sharedText('report.effect.afflicted', { effect: 'Groggy' }))]);
+    expect(c.stress.on).toBe(0);
+    expect(c.effects.map(effect => [effect.name, effect.kind])).toEqual([['Groggy', 'debuff']]);
   });
 
-  it('rolls a downtime table as v1 did (the repeat line shows its evaluated dice)', () => {
-    const kit = { slot: 'item', category: 'items', id: 'potioncraft-kit' } as const;
-    const v2 = sheet([kit]);
-    const move = restSlots(v2, 'short')[0].moves.find(item => item.id.startsWith('act:'))!;
-    const { r, snapshot } = rest([kit], 'short', [move.label], { faces: [3, 1, 6, 4, 2, 5] });
-    expect(r.lines).toContain('Potioncraft Kit: 1d4+2 = 3; 3 results');
-    expect(snapshot).toMatchSnapshot();
+  it('rolls a downtime table: the repeat roll with its evaluated dice, then one result per count', () => {
+    const c = sheet([KIT]);
+    const move = moveOf(c, KIT, 'action-ingredients')!;
+    const r = resolveRest(c, 'short', [{ move: move.id }], {}, dice(3, 1, 6, 4, 2, 5));
+    const table = (lookup(catalogFiles, KIT).automation as unknown as { rules: Array<{ steps: Array<{ table: { outcomes: string[] } }> }> })
+      .rules[0].steps[0].table;
+    const name = nameOf(KIT);
+    // The repeat dice add the Instinct of the sheet (2).
+    expect(r.lines).toEqual([ruleLine(name, ruleLabel(KIT, 'action-ingredients')),
+      sharedPlural('rest.table.repeat', 3, { source: name, dice: '1d4+2', result: '3', count: 3 }),
+      ...[1, 6, 4].map(face => sharedText('rest.table.result', { source: name, dice: '1d6', result: String(face), text: table.outcomes[face - 1] }))]);
+    expect(r.dice!.map(die => [die.line, die.expression, die.value])).toEqual([[1, '1d4+2', 3], [2, '1d6', 1], [3, '1d6', 6], [4, '1d6', 4]]);
   });
 
   it('offers a move only while its requirement is met and refuses it once it is not', () => {
-    const harness = { slot: 'armor', category: 'armor', id: 'resonant-harness' } as const;
-    const v2 = sheet([harness]);
-    expect(availableMoves(v2, 'short').some(move => move.id.startsWith('act:'))).toBe(false);
-    vitreous(v2);
-    const move = availableMoves(v2, 'short').find(item => item.id.startsWith('act:'))!;
-    expect(move.label).toBe('Resonant Harness: Repair Vitreous armor');
-    resolveRest(v2, 'short', [{ move: move.id }]);
-    expect(v2.effects.some(effect => effect.name === 'Vitreous Cracked')).toBe(false);
-    expect(() => resolveRest(v2, 'short', [{ move: move.id }])).toThrow('that move is not available');
+    const c = sheet([REPAIR]);
+    expect(moveOf(c, REPAIR, 'action-repair')).toBeUndefined();
+    pushEffect(c, 'Test Cracked', nameOf(REPAIR));
+    const move = moveOf(c, REPAIR, 'action-repair')!;
+    expect(move.label).toBe(`${nameOf(REPAIR)}: ${ruleLabel(REPAIR, 'action-repair')}`);
+    const r = resolveRest(c, 'short', [{ move: move.id }]);
+    expect(r.lines).toEqual([ruleLine(nameOf(REPAIR), ruleLabel(REPAIR, 'action-repair'), sharedText('report.effect.ended', { effect: 'Test Cracked' }))]);
+    expect(c.effects.some(effect => effect.name === 'Test Cracked')).toBe(false);
+    expect(() => resolveRest(c, 'short', [{ move: move.id }])).toThrow('that move is not available');
   });
 
-  it('lists and runs the downtime actions of an active v2 effect (the hook of a party grant)', () => {
+  it('lists and runs the downtime actions of an active effect (the hook of a party grant)', () => {
     const c = emptyCharacter('Granted');
     c.mancer = { done: true };
     c.level = 3;
@@ -97,23 +97,22 @@ describe('v2 downtime actions in the rest dialog', () => {
     const move = availableMoves(c, 'short').find(item => item.label === 'Martial Preparation: Prepare');
     expect(move).toBeTruthy();
     const result = resolveRest(c, 'short', [{ move: move!.id }]);
-    expect(result.lines).toContain('Martial Preparation: Prepare: cleared 1 Stress');
+    expect(result.lines).toContain(ruleLine('Martial Preparation', 'Prepare', trackChange('clear', 1, 'stress')));
     expect(c.stress.on).toBe(1);
   });
 
   it('consumes a consumable downtime move and offers none once it is used up', () => {
-    const tea = { slot: 'consumable', category: 'consumables', id: 'gyre-cap' } as const;
-    const v2 = sheet([tea], c => { c.inventory[0].qty = 1; });
-    const move = availableMoves(v2, 'short').find(item => item.id.startsWith('act:'))!;
-    resolveRest(v2, 'short', [{ move: move.id }]);
-    expect(v2.inventory[0].qty).toBe(0);
-    expect(v2.effects.map(effect => effect.name)).toContain('Gyre Cap Tea');
-    expect(availableMoves(v2, 'short').some(item => item.id.startsWith('act:'))).toBe(false);
+    const c = sheet([BREW], c => { c.inventory[0].qty = 1; });
+    const move = moveOf(c, BREW, 'action-brew')!;
+    resolveRest(c, 'short', [{ move: move.id }]);
+    expect(c.inventory[0].qty).toBe(0);
+    expect(c.effects.map(effect => effect.name)).toContain('Test Brew Effect');
+    expect(moveOf(c, BREW, 'action-brew')).toBeUndefined();
   });
 });
 
 describe('rest-created effects and limited uses', () => {
-  it('keeps a rest-duration v2 effect a downtime move applies until the next rest, expiring it then', () => {
+  it('keeps a rest-duration effect a downtime move applies until the next rest, expiring it then', () => {
     const c = emptyCharacter('Brewer');
     c.mancer = { done: true };
     c.level = 3;
@@ -131,68 +130,85 @@ describe('rest-created effects and limited uses', () => {
     expect(second.lines).toContain('The brew wears off.');
   });
 
-  it("spends Witherroot Charm's long-rest use with its purge and refreshes it on a long rest", () => {
-    const charm = { slot: 'item', category: 'items', id: 'witherroot-charm' } as const;
-    const { c } = rest([charm], 'short', ['Witherroot Charm: Purge the charm'], { setup: residue });
-    expect(uses(c)).toEqual({ 'item:Witherroot Charm': 1 });
-    expect(c.effects.some(effect => effect.name === 'Psychic Residue')).toBe(false);
+  it('spends a long-rest use with a downtime move and refreshes it on a long rest', () => {
+    const c = sheet([PURGE], c => pushEffect(c, 'Test Residue', 'Test'));
+    const move = moveOf(c, PURGE, 'action-purge')!;
+    resolveRest(c, 'short', [{ move: move.id }]);
+    expect(uses(c)).toEqual({ [`item:${nameOf(PURGE)}`]: 1 });
+    expect(c.effects.some(effect => effect.name === 'Test Residue')).toBe(false);
+    // Spent, the move is not offered until a long rest refreshes it.
+    expect(moveOf(c, PURGE, 'action-purge')).toBeUndefined();
     resolveRest(c, 'long', []);
     expect(uses(c)).toEqual({});
+    expect(moveOf(c, PURGE, 'action-purge')).toBeDefined();
   });
 });
 
-describe('v2 rest choices in the rest dialog', () => {
-  const sigil = { slot: 'armor', category: 'armor', id: 'dormant-sigil-armor' } as const;
-  const bastion = { slot: 'armor', category: 'armor', id: 'patchwork-bastion' } as const;
-  const troll = { slot: 'armor', category: 'armor', id: 'trollhide-cuirass' } as const;
-  const frost = { slot: 'heritage', category: 'communities', id: 'frostborne', feature: 'Hardy' } as const;
-  const anlace = { slot: 'weapon', category: 'weapons', id: 'blessed-anlace' } as const;
-  const bedroll = { slot: 'item', category: 'items', id: 'premium-bedroll' } as const;
-  const periapt = { slot: 'item', category: 'items', id: 'insomniacs-periapt' } as const;
-  const sanctuary = { slot: 'item', category: 'items', id: 'temporal-sanctuary' } as const;
-  const pendant = { slot: 'item', category: 'items', id: 'timekeepers-pendant' } as const;
-  const trance = { slot: 'heritage', category: 'ancestries', id: 'elf', feature: 'Celestial Trance' } as const;
-
-  it('applies every newly live rest choice as its v1 original did, on and off', () => {
-    const wounded = (c: CharacterSheet) => { c.hp.on = 3; c.stress.on = 3; c.armorTrack.on = 2; };
-    for (const pick of [sigil, bastion, troll, frost, anlace, bedroll, periapt, sanctuary, pendant, trance] as Pick[])
-      for (const kind of ['short', 'long'] as const) {
-        expect(rest([pick], kind, ['', ''], { setup: wounded }).snapshot).toMatchSnapshot(`${pick.id} ${kind} wounded`);
-        expect(rest([pick], kind, ['', ''], { setup: c => { c.hp.on = 0; c.stress.on = 0; c.armorTrack.on = 0; } }).snapshot)
-          .toMatchSnapshot(`${pick.id} ${kind} unhurt`);
-        const v2 = sheet([pick], wounded);
-        for (const passive of restPassives(v2, kind))
-          expect(rest([pick], kind, ['', ''], { setup: wounded, switches: { [passive.label]: !passive.defaultOn } }).snapshot)
-            .toMatchSnapshot(`${pick.id} ${kind} ${passive.label} ${!passive.defaultOn}`);
-      }
+describe('rest choices in the rest dialog', () => {
+  it('reads a choice\'s condition on the sheet after the moves, or on the rest start, and lets the player switch it off', () => {
+    const patch = (amount: number) => ruleLine(nameOf(CONDITIONS), ruleLabel(CONDITIONS, 'rest-patch'), trackChange('clear', amount, 'armor'));
+    const calm = (amount: number) => ruleLine(nameOf(CONDITIONS), ruleLabel(CONDITIONS, 'rest-calm'), trackChange('clear', amount, 'stress'));
+    for (const kind of ['short', 'long'] as const) {
+      const fresh = sheet([CONDITIONS]);
+      expect(restPassives(fresh, kind).map(item => [item.label, item.defaultOn])).toEqual([
+        [`${nameOf(CONDITIONS)}: ${ruleLabel(CONDITIONS, 'rest-patch')}`, true], [`${nameOf(CONDITIONS)}: ${ruleLabel(CONDITIONS, 'rest-calm')}`, true]]);
+      // Marked Armor: the patch clears one more, the calm (no Armor marked as the rest started) does not apply.
+      const marked = sheet([CONDITIONS], c => { c.armorTrack.on = 2; c.stress.on = 2; });
+      expect(resolveRest(marked, kind, [], {}, dice(1)).lines).toEqual([patch(1)]);
+      expect([marked.armorTrack.on, marked.stress.on]).toEqual([1, 2]);
+      // Repairing all Armor first: the patch finds none marked, the calm still reads the start.
+      const repaired = sheet([CONDITIONS], c => { c.armorTrack.on = 1; c.stress.on = 2; });
+      expect(resolveRest(repaired, 'long', picksFor(repaired, 'long', ['repair-all']), {}, dice(1)).lines.slice(1)).toEqual([]);
+      // Unmarked as the rest started: the calm clears 1 Stress.
+      const unmarked = sheet([CONDITIONS], c => { c.armorTrack.on = 0; c.stress.on = 2; });
+      expect(resolveRest(unmarked, kind, [], {}, dice(1)).lines).toEqual([calm(1)]);
+      expect(unmarked.stress.on).toBe(1);
+      // Switched off, neither applies.
+      const off = sheet([CONDITIONS], c => { c.armorTrack.on = 0; c.stress.on = 2; });
+      const o = optionsFor(off, kind, Object.fromEntries(restPassives(off, kind).map(item => [item.label, false])));
+      expect(resolveRest(off, kind, [], o, dice(1)).lines).toEqual([]);
+      expect(off.stress.on).toBe(2);
+    }
   });
 
-  it('resolves v1\'s rest order: extra moves, moves, the other benefits, the resets, then noRecovery', () => {
-    // Patchwork Bastion clears a marked Armor Slot only after the moves (Repair Armor first), Dormant Sigil reads the Armor marked as
-    // the rest started, the Elf's and the sanctuary's extra moves take a slot each, and the Periapt reads HP and Stress after the
-    // rest's resets.
-    const picks = [bastion, frost, bedroll, periapt, sanctuary, trance] as Pick[];
-    const setup = (c: CharacterSheet) => { c.hp.on = 2; c.stress.on = 2; c.armorTrack.on = 1; c.hope.on = 2; };
-    const v2 = sheet(picks, setup);
-    expect(restSlots(v2, 'short', optionsFor(v2, 'short', { 'Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move': true })))
-      .toHaveLength(4);
+  it('resolves the rest order: extra moves, moves, the other benefits, the resets, then rest.ended', () => {
+    // The armor's patch clears a marked Armor Slot only after the moves (Repair Armor first), the potion and the ancestry feature
+    // add a slot each, and the vigil reads HP and Stress after the rest's resets.
+    const picks = [CONDITIONS, MENDING, VIGIL, POTION, EXTRA_MOVE] as Pick[];
+    const setup = (c: CharacterSheet) => { c.hp.on = 2; c.stress.on = 2; c.armorTrack.on = 2; c.hope.on = 2; };
+    const potion = `${nameOf(POTION)}: ${ruleLabel(POTION, 'rest-drink')}`;
+    const drink = ruleLine(nameOf(POTION), ruleLabel(POTION, 'rest-drink'));
+    const mending = (amount: number) => ruleLine(nameOf(MENDING), ruleLabel(MENDING, 'rest-recovery'), trackChange('clear', amount, 'hp'));
+    const patch = ruleLine(nameOf(CONDITIONS), ruleLabel(CONDITIONS, 'rest-patch'), trackChange('clear', 1, 'armor'));
     for (const kind of ['short', 'long'] as const) {
-      const moves = kind === 'short' ? ['Repair Armor (1d4+Tier Armor Slots)', 'Clear Stress (1d4+Tier)', 'Prepare (alone): gain 1 Hope', 'Tend to Wounds (1d4+Tier HP)']
-        : ['Repair All Armor', 'Clear All Stress', 'Prepare (alone): gain 1 Hope', 'Work on a Project'];
-      expect(rest(picks, kind, moves, { setup, switches: { 'Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move': true } }).snapshot)
-        .toMatchSnapshot(`all ${kind}`);
-      // Nothing cleared: the Periapt's benefit applies after the resets (its effect outlives this rest).
-      const { c, snapshot } = rest(picks, kind, ['Prepare (alone): gain 1 Hope'], { setup: c => { setup(c); c.hp.on = 0; c.stress.on = 0; c.armorTrack.on = 0; } });
-      expect(c.effects.map(effect => effect.name)).toContain('Attack and Damage +2');
-      expect(snapshot).toMatchSnapshot(`nothing cleared ${kind}`);
+      const c = sheet(picks, setup);
+      const o = optionsFor(c, kind, { [potion]: true });
+      expect(restSlots(c, kind, o)).toHaveLength(4);
+      const moves = kind === 'short' ? ['repair', 'stress', 'prepare', 'tend'] : ['stress-all', 'prepare', 'project', ''];
+      const r = resolveRest(c, kind, picksFor(c, kind, moves, o), o, dice(1));
+      if (kind === 'short') {
+        // The potion first, the four moves, then the heritage's and the armor's benefits (source order); the vigil does not apply.
+        expect(r.lines[0]).toBe(drink);
+        expect(r.lines.slice(5)).toEqual([mending(1), patch]);
+        expect([c.hp.on, c.stress.on, c.armorTrack.on, c.hope.on]).toEqual([0, 1, 0, 3]);
+      } else {
+        // No move clears HP or Armor: the mending clears 1 HP and the patch a marked Armor Slot after the moves.
+        expect(r.lines[0]).toBe(drink);
+        expect(r.lines.slice(4)).toEqual([mending(1), patch]);
+        expect([c.hp.on, c.stress.on, c.armorTrack.on, c.hope.on]).toEqual([1, 0, 1, 3]);
+      }
+      expect(c.effects.map(effect => effect.name)).not.toContain('Test Vigil Effect');
+      // Nothing cleared: the vigil applies after the resets (its effect outlives this rest) and reports last.
+      const calm = sheet(picks, c => { setup(c); c.hp.on = 0; c.stress.on = 0; c.armorTrack.on = 0; });
+      const quiet = resolveRest(calm, kind, picksFor(calm, kind, ['prepare']), {}, dice(1));
+      expect(calm.effects.map(effect => [effect.name, effect.until])).toEqual([['Test Vigil Effect', 'rest']]);
+      expect(quiet.lines.at(-1)).toBe(ruleLine(nameOf(VIGIL), ruleLabel(VIGIL, 'rest-vigil'), sharedText('report.effect.gained', { effect: 'Test Vigil Effect' })));
+      expect(quiet.lines).toContain(mending(0));
     }
-    // Dormant Sigil's switch reads the Armor marked as the rest started, not after the moves.
-    expect(rest([sigil], 'long', ['Repair All Armor'], { setup: c => { c.armorTrack.on = 1; c.stress.on = 2; } }).snapshot).toMatchSnapshot('sigil marked');
-    expect(rest([sigil], 'long', ['Repair All Armor'], { setup: c => { c.armorTrack.on = 0; c.stress.on = 2; } }).snapshot).toMatchSnapshot('sigil unmarked');
   });
 
   it('reads the rest start every rest event receives', () => {
-    const v2 = sheet([sigil], c => { c.hp.on = 2; c.stress.on = 1; c.armorTrack.on = 3; c.hope.on = 4; });
-    expect(restStart(v2)).toEqual({ hp: 2, stress: 1, armor: 3, hope: 4 });
+    const c = sheet([CONDITIONS], c => { c.hp.on = 2; c.stress.on = 1; c.armorTrack.on = 3; c.hope.on = 4; });
+    expect(restStart(c)).toEqual({ hp: 2, stress: 1, armor: 3, hope: 4 });
   });
 });
