@@ -1,5 +1,6 @@
 // The dice pools a v2 source shows on the sheet (`presentation.dicePools`): each die with its face and its actions.
 import { el } from '../../core/dom';
+import { sharedText } from '../text-catalog';
 import { inlineMessage } from '../../automation-v2/widgets';
 import { v2RunAction } from './sheet-actions';
 import { dicePoolLayout, dicePoolViews, hasDicePools, type PoolView } from '../dice-pool-v2';
@@ -22,13 +23,13 @@ export function v2DicePoolBoxes(ctx: SheetCtx, automation: unknown): { label: st
   const current = (box: HTMLElement) => box.isConnected && c.effects === effects;
   void dicePoolViews(c, automation, opts.gmFear?.() ?? 0)
     .then(views => views.forEach((view, i) => { if (boxes[i] && current(boxes[i])) boxes[i].replaceChildren(...v2PoolDice(ctx, view)); }))
-    .catch((error: Error) => boxes.forEach(box => { if (current(box)) box.replaceChildren(inlineMessage(`Automation v2 dice are unavailable: ${error.message}`)); }));
+    .catch((error: Error) => boxes.forEach(box => { if (current(box)) box.replaceChildren(inlineMessage(sharedText('sheet.error.dice', { problem: error.message }))); }));
   return boxes.map((box, i) => ({ label: pools[i].label, box }));
 }
 
 export function v2PoolDice(ctx: SheetCtx, view: PoolView): HTMLElement[] {
   const { c, opts } = ctx;
-  if (!view.dice.length) return [el('span', { class: 'muted' }, 'No dice rolled')];
+  if (!view.dice.length) return [el('span', { class: 'muted' }, sharedText('sheet.dicePool.empty'))];
   return view.dice.map(die => el('span', { class: 'dh-pool-die' }, el('strong', {}, String(die.face)), ...die.actions.map(action => {
     const button = el('button', { type: 'button', class: `dh-die-action dh-die-${action.rule.id}`, title: action.title, ariaLabel: action.label }, action.text);
     button.disabled = !!action.pending || !!action.blocker || ctx.v2.readOnly?.() === true;
@@ -39,7 +40,7 @@ export function v2PoolDice(ctx: SheetCtx, view: PoolView): HTMLElement[] {
         const message = await v2RunAction(c, ctx.v2, { sourceKey: die.sourceKey, ruleId: action.rule.id, changed: action.label, rowLabel: view.label });
         if (message) opts.onLog?.(`${view.label}: ${message}`);
       } catch (error) {
-        opts.onLog?.(`Could not use ${action.label}: ${(error as Error).message}`);
+        opts.onLog?.(sharedText('sheet.error.couldNotUse', { label: action.label, problem: (error as Error).message }));
       }
       ctx.render(false);
     });

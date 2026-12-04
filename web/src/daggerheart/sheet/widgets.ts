@@ -1,6 +1,7 @@
 // Small building blocks of the character sheet that need nothing but their arguments: track pips, tags, weapon and armor
 // badges, cards, vital boxes and feature cards.
 import { el } from '../../core/dom';
+import { sharedText } from '../text-catalog';
 import type { Armor, Feature, Track, Weapon } from '../data';
 import { actionButtonText } from '../engine';
 import { rich } from '../rich';
@@ -15,10 +16,10 @@ export function pips(track: Track, kind: string, color: string, round = false, o
   for (let i = 0; i < (availableOnly ? Math.min(track.slots, track.total - scars) : track.total); i++) {
     const locked = i >= track.slots || i < permanent + temporary;
     const scarred = i >= track.total - scars;
-    const b = el('button', { type: 'button', disabled: !interactive || locked && (!onSlotEdit || i < permanent + temporary), class: `pip${round ? ' round' : ''}${locked ? ' locked' : ''}${scarred ? ' scarred' : ''}${i < permanent ? ' permanent-hp' : ''}`, title: i < permanent ? 'Permanently marked HP — cannot be healed' : scarred ? 'Crossed out by a permanent scar' : onSlotEdit ? (i >= track.slots ? `Enable ${kind} slots through ${i + 1}` : `Disable ${kind} slot ${i + 1} and later slots`) : locked ? 'Locked - gained through advancement' : '' }, i < permanent ? '×' : scarred ? 'X' : '');
+    const b = el('button', { type: 'button', disabled: !interactive || locked && (!onSlotEdit || i < permanent + temporary), class: `pip${round ? ' round' : ''}${locked ? ' locked' : ''}${scarred ? ' scarred' : ''}${i < permanent ? ' permanent-hp' : ''}`, title: i < permanent ? sharedText('sheet.pips.permanentHp') : scarred ? sharedText('sheet.pips.scarred') : onSlotEdit ? (i >= track.slots ? sharedText('sheet.pips.enableSlots', { kind, slot: i + 1 }) : sharedText('sheet.pips.disableSlots', { kind, slot: i + 1 })) : locked ? sharedText('sheet.pips.locked') : '' }, i < permanent ? '×' : scarred ? 'X' : '');
     b.setAttribute('aria-label', `${kind} ${i + 1}`);
     if (i >= permanent && i < permanent + temporary) {
-      b.title = 'Marked HP locked by Volatile Toxins until your next rest';
+      b.title = sharedText('sheet.pips.lockedUntilRest');
       b.textContent = 'X';
     }
     b.addEventListener('click', () => {
@@ -43,12 +44,12 @@ export function pips(track: Track, kind: string, color: string, round = false, o
 export const tag = (text: string, cls = '') => el('span', { class: `tag ${cls}`.trim() }, text);
 
 export function weaponBadges(w: Weapon): HTMLElement {
-  return el('div', { class: 'badges' }, tag(w.damageType, w.damageType), tag(w.slot), tag(w.trait), tag(w.range), tag(w.damage), tag(`${w.hands}H`), tag(`T${w.tier}`));
+  return el('div', { class: 'badges' }, tag(w.damageType, w.damageType), tag(w.slot), tag(w.trait), tag(w.range), tag(w.damage), tag(sharedText('sheet.badge.hands', { hands: w.hands })), tag(sharedText('sheet.badge.tier', { tier: w.tier })));
 }
 
 export function armorBadges(a: Armor): HTMLElement {
   const base = a.major !== undefined && a.severe !== undefined ? [tag(`${a.major} / ${a.severe}`)] : [];
-  return el('div', { class: 'badges' }, tag(`Score ${a.score}`), ...base, tag(`T${a.tier}`));
+  return el('div', { class: 'badges' }, tag(sharedText('sheet.badge.armorScore', { score: a.score })), ...base, tag(sharedText('sheet.badge.tier', { tier: a.tier })));
 }
 
 /**
@@ -66,13 +67,13 @@ export function offersActions(automation: Automation | undefined): boolean {
  * generic word.
  */
 export function hopeUseText(f: Feature): string {
-  return f.automation?.texts?.button ?? 'Use';
+  return f.automation?.texts?.button ?? sharedText('sheet.feature.use');
 }
 
 export function featureCard(f: Feature, onUse?: () => void): HTMLElement {
   const name = el('div', { class: 'ft' }, el('span', { class: 'feature-name' }, f.name));
   if (onUse) {
-    const b = el('button', { class: 'small', type: 'button', textContent: actionButtonText(hopeUseText(f), { source: f.name }, `${f.cost ?? 0} Hope`) });
+    const b = el('button', { class: 'small', type: 'button', textContent: actionButtonText(hopeUseText(f), { source: f.name }, sharedText('sheet.feature.hopeCost', { cost: f.cost ?? 0 })) });
     b.addEventListener('click', onUse);
     name.append(b);
   }

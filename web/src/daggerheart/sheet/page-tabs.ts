@@ -1,5 +1,6 @@
 // The tab bar and the page the selected tab shows.
 import { el } from '../../core/dom';
+import { sharedText } from '../text-catalog';
 import { isTransformationEffect, transformationLabel } from '../engine';
 import { companionRules } from '../companion';
 import { dicePoolEffectKeys, isPoolDie } from '../dice-pool-v2';
@@ -14,7 +15,7 @@ import { effectsPage } from './pages/effects';
 import { bgPage } from './pages/background';
 
 const PAGES: Array<[Page, string]> = [
-  ['char', 'Character'], ['companion', 'Companion'], ['beastform', 'Beastform'], ['cards', 'Domain Cards'], ['equip', 'Equipment'], ['loot', 'Loot'], ['bg', 'Background'], ['effects', 'Effects'],
+  ['char', 'sheet.tab.character'], ['companion', 'sheet.tab.companion'], ['beastform', 'sheet.tab.beastform'], ['cards', 'sheet.tab.cards'], ['equip', 'sheet.tab.equipment'], ['loot', 'sheet.tab.loot'], ['bg', 'sheet.tab.background'], ['effects', 'sheet.tab.effects'],
 ];
 
 export function tabs(ctx: SheetCtx): HTMLElement {
@@ -28,7 +29,7 @@ export function tabs(ctx: SheetCtx): HTMLElement {
     const poolKeys = dicePoolEffectKeys(c);
     const effectCount = c.effects.filter(e => !isPoolDie(e, poolKeys)).length;
     const count = id === 'effects' && effectCount ? ` (${effectCount})` : '';
-    const b = el('button', { class: 'tab', type: 'button' }, (id === 'beastform' ? transformationLabel(c)! : label) + count);
+    const b = el('button', { class: 'tab', type: 'button' }, (id === 'beastform' ? transformationLabel(c)! : sharedText(label)) + count);
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', String(id === ctx.state.page));
     b.addEventListener('click', () => { ctx.state.page = id; ctx.render(false); });

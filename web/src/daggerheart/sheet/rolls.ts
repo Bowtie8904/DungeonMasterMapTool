@@ -58,7 +58,7 @@ export class SheetRolls {
     details?: SheetRollInput, submit: Submit = this.sheet.opts.onRoll) {
     const { c, opts } = this.sheet;
     return (r: RollRequest): boolean | Promise<boolean> => {
-      if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
+      if (c.pendingDeathRoll) { opts.onLog?.(sharedText('sheet.blocked.pendingRisk')); return false; }
       const ref = Math.random().toString(36).slice(2, 12);
       const full: RollRequest = { ...r, ref, source: r.source ?? source, ...(rollSource ? { rollSource } : {}), ...(weapon ? { weapon } : {}), ...(opts.actorId ? { actorId: opts.actorId } : {}) };
       onRef?.(ref);
@@ -114,12 +114,12 @@ export class SheetRolls {
     const bonus = rollBonus(c, targets, w, false, v2.rollInput(targets));
     if (linkedBonus) {
       bonus.value += linkedBonus;
-      bonus.contributions.push({ label: 'Rage Up', expression: String(linkedBonus), rollSource: linkedSource });
-      bonus.names.push('Rage Up');
+      bonus.contributions.push({ label: sharedText('sheet.roll.rageUp'), expression: String(linkedBonus), rollSource: linkedSource });
+      bonus.names.push(sharedText('sheet.roll.rageUp'));
     }
     const sendDamage = this.send(tags.join(','), w.name, source, undefined, { tags, weapon: w, ...(source && { rollSource: source }) },
       action ? request => action.submit(request) : opts.onRoll);
-    openRollDialog({ host: root, character: c, label: w.generated === 'feature' ? damageRollLabel(title) : `${title} damage`, trait: [], bonus,
+    openRollDialog({ host: root, character: c, label: w.generated === 'feature' ? damageRollLabel(title) : sharedText('sheet.roll.weaponDamage', { weapon: title }), trait: [], bonus,
       onRoll: sendDamage, onSent: () => { after?.(); this.sheet.render(); }, targets, weapon: w, critical, proficiencyBonus, halfProficiency: !!action,
       v2, onClose: hooks?.onClose, v2Pending: hooks?.pending });
   }
@@ -172,7 +172,7 @@ export class SheetRolls {
     const weapon = request.weapon !== undefined && request.origin
       ? this.v2FeatureWeapon(request.origin.source, request.weapon, sourceName ?? requestedBy?.name ?? title,
         request.weaponEffect !== undefined ? { rule: request.origin.rule, key: request.weaponEffect } : undefined) : undefined;
-    if (request.weapon !== undefined && !weapon) return Promise.reject(new Error('The damage of this attack is no longer available.'));
+    if (request.weapon !== undefined && !weapon) return Promise.reject(new Error(sharedText('sheet.requestedRoll.damageGone')));
     // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule; a rule of an
     // effect the action applies is named with the effect's key, and the button runs it on the applied effect.
     if (weapon && request.origin && request.weapon !== undefined) targets.push(v2WeaponTag(request.origin.source, request.weapon),
@@ -212,17 +212,17 @@ export class SheetRolls {
           const result = await send(outgoing);
           sent = result;
           if (!result) {
-            void noticeDialog('The requested roll was rejected or could not be sent. The action was cancelled and nothing was applied.', title);
+            void noticeDialog(sharedText('sheet.requestedRoll.rejected'), title);
             finish(undefined);
             return false;
           }
           if (!done) timeout = setTimeout(() => {
-            void noticeDialog('The requested roll was not received before the timeout. The action was cancelled.', title);
+            void noticeDialog(sharedText('sheet.requestedRoll.timeout'), title);
             finish(undefined);
           }, 30000);
           return true;
         } catch (error) {
-          void noticeDialog(`The requested roll could not be sent: ${(error as Error).message}. The action was cancelled and nothing was applied.`, title);
+          void noticeDialog(sharedText('sheet.requestedRoll.failed', { problem: (error as Error).message }), title);
           finish(undefined);
           return false;
         }
@@ -238,11 +238,11 @@ export class SheetRolls {
   private async performChatRoll(request: Parameters<NonNullable<SheetCore['v2']['performChatRoll']>>[0], rollSource?: RollSource,
     sourceLabel?: string, prefixPaid = false): Promise<boolean> {
     const { c, opts } = this.sheet;
-    if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
+    if (c.pendingDeathRoll) { opts.onLog?.(sharedText('sheet.blocked.pendingRisk')); return false; }
     // The run commits its cost only after the roll was sent, so an unsent roll spent nothing more; only costs up to an earlier
     // requested roll of the run may already be paid.
-    const paidBefore = 'Its costs up to the requested roll were already paid; nothing more was spent.';
-    const notSent = prefixPaid ? `Not connected. ${paidBefore}` : 'Not connected. Nothing was spent.';
+    const notSent = sharedText(prefixPaid ? 'sheet.notConnected.chatRollPaid' : 'sheet.notConnected.chatRoll');
+    const unsent = () => sharedText(prefixPaid ? 'sheet.notConnected.rollNotSentPaid' : 'sheet.notConnected.rollNotSent');
     const legacyKey = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
     // Rolls made for a feature action are tagged `featureAction:<key>:<action>`, which roll triggers select.
     const actionTag = request.action !== undefined && legacyKey ? [`featureAction:${legacyKey}:${request.action}`] : [];
@@ -255,7 +255,7 @@ export class SheetRolls {
       const sent = await this.send(tags.join(','), undefined, rollSource, undefined,
         { tags, ...(rollSource && { rollSource }) })({ label: request.label.slice(0, 80), expression, ...consequence,
         contributions: [{ label: `${sourceLabel ?? rollSource?.name ?? request.label} ${expression}`.slice(0, 120), expression }] });
-      if (!sent) opts.onLog?.(prefixPaid ? `Not connected. The roll was not sent. ${paidBefore}` : 'Not connected. The roll was not sent and nothing was spent.');
+      if (!sent) opts.onLog?.(unsent());
       return sent;
     }
     if (request.spent !== undefined) {
@@ -272,7 +272,7 @@ export class SheetRolls {
       });
       // The amount is already chosen, so a retry offers the same roll.
       while (!await post())
-        if (!await confirmDialog(notSent, request.label, 'Try again')) return false;
+        if (!await confirmDialog(notSent, request.label, sharedText('sheet.notConnected.retry'))) return false;
       return true;
     }
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
@@ -287,7 +287,7 @@ export class SheetRolls {
         { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],
     });
     const sent = await post();
-    if (!sent) opts.onLog?.(prefixPaid ? `Not connected. The roll was not sent. ${paidBefore}` : 'Not connected. The roll was not sent and nothing was spent.');
+    if (!sent) opts.onLog?.(unsent());
     return sent;
   }
 
@@ -303,7 +303,7 @@ export class SheetRolls {
       const equipped = request.weapon === undefined ? undefined : request.weapon === companionWeapon(c)?.name ? companionWeapon(c)
         : activeWeapons(c).find(weapon => weapon.name === request.weapon);
       if (request.weapon !== undefined && !equipped) {
-        opts.onLog?.(`${request.weapon} is no longer equipped.`);
+        opts.onLog?.(sharedText('sheet.roll.weaponUnequipped', { weapon: request.weapon }));
         resolve(false);
         return;
       }
@@ -338,10 +338,10 @@ export class SheetRolls {
           await opts.onRoll({ ...roll, ...request.recipient !== undefined && { toId: request.recipient } }) };
         if (equipped) this.weaponDamage(equipped, request.critical === true, ['damage'], after, undefined, request.attackFear, 0, 0,
           request.halfProficiency ? halfProficiency : undefined, undefined, undefined, hooks);
-        else this.weaponDamage(this.featureWeapon(sourceLabel ?? rollSource?.name ?? 'Damage', spec), request.critical === true,
+        else this.weaponDamage(this.featureWeapon(sourceLabel ?? rollSource?.name ?? sharedText('sheet.roll.damageFallback'), spec), request.critical === true,
           request.spell ? ['damage', 'spelldamage'] : ['damage'], after, rollSource,
           request.attackFear, 0, 0, undefined, undefined, undefined, hooks);
-      }, (error: Error) => { opts.onLog?.(`Could not use ${sourceLabel ?? 'this action'}: ${error.message}`); resolve(false); });
+      }, (error: Error) => { opts.onLog?.(sharedText('sheet.error.couldNotUse', { label: sourceLabel ?? sharedText('sheet.error.thisAction'), problem: error.message })); resolve(false); });
     });
   }
 

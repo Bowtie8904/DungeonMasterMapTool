@@ -1,6 +1,7 @@
 // Evasion, armor, damage thresholds, HP and Stress with their source tooltips; the Hope and Proficiency tracks; the
 // trait sidebar; and the minimised window's strip.
 import { signed } from '../../core/util/format';
+import { sharedText } from '../text-catalog';
 import { el } from '../../core/dom';
 import { TRAIT_ACTIONS, TRAIT_ORDER } from '../data';
 import { StatSource, derivedStats, statBreakdown, withDerivedValues, traitTotal } from '../engine';
@@ -23,7 +24,7 @@ export function hopePips(ctx: SheetCtx, compact = false): HTMLElement {
     if (slot) {
       slot.classList.add('companion-hope');
       slot.textContent = '\u2726';
-      slot.title = `${option.name} - ${c.companion!.name}${slot.classList.contains('scarred') ? ' (crossed out by a scar)' : ''}`;
+      slot.title = sharedText(slot.classList.contains('scarred') ? 'sheet.vitals.companionHopeScarred' : 'sheet.vitals.companionHope', { option: option.name, companion: c.companion!.name });
       slot.setAttribute('aria-label', slot.title);
     }
   }
@@ -42,21 +43,21 @@ export function proficiencyPips(ctx: SheetCtx): HTMLElement {
 
 export function traits(ctx: SheetCtx): HTMLElement {
   const { c } = ctx;
-  const traits = el('div', { class: 'traits', title: 'Click a trait to roll it. Circular marks are updated automatically by level-ups (marked traits cannot be raised again this tier).' });
+  const traits = el('div', { class: 'traits', title: sharedText('sheet.traits.title') });
   for (const name of TRAIT_ORDER) {
     const t = c.traits.find((x) => x.name === name)!;
     const mark = el('span', {
       class: `trait-mark${t.marked ? ' marked' : ''}`,
       role: 'img',
-      title: 'Updated automatically by level-ups; marked traits cannot be raised again this tier.',
+      title: sharedText('sheet.traits.markTitle'),
     });
-    mark.setAttribute('aria-label', `${name}: ${t.marked ? 'marked' : 'unmarked'}`);
+    mark.setAttribute('aria-label', sharedText(t.marked ? 'sheet.traits.marked' : 'sheet.traits.unmarked', { trait: name }));
     mark.addEventListener('click', (e) => e.stopPropagation());
     const th2 = el('div', { class: 'th' }, el('span', { class: 'nm' }, name));
-    if (t.spellcast) th2.append(el('span', { class: 'spell', title: 'Subclass Spellcast trait' }, '\u2726'));
+    if (t.spellcast) th2.append(el('span', { class: 'spell', title: sharedText('sheet.traits.spellcast') }, '\u2726'));
     const total = traitTotal(c, name);
-    const md = ctx.canEdit() ? numberEdit(ctx, `${name} base modifier`, t.mod, value => { setManualStat(c, `trait.${name}`, value); }, 99)
-      : el('span', { class: 'md', title: total !== t.mod ? `Base ${signed(t.mod)}, modified by equipment and effects` : '' }, signed(total));
+    const md = ctx.canEdit() ? numberEdit(ctx, sharedText('sheet.traits.baseAria', { trait: name }), t.mod, value => { setManualStat(c, `trait.${name}`, value); }, 99)
+      : el('span', { class: 'md', title: total !== t.mod ? sharedText('sheet.traits.modified', { base: signed(t.mod) }) : '' }, signed(total));
     md.classList.add('md');
     if (!ctx.canEdit() && total !== t.mod) md.style.color = total > t.mod ? 'var(--hope, #4a9)' : 'var(--hp, #c55)';
     const tile = el('div', { class: 'trait' }, mark, th2, md, el('span', { class: 'vb' }, TRAIT_ACTIONS[name]));
@@ -74,25 +75,25 @@ export function miniStrip(ctx: SheetCtx): HTMLElement {
 export function buildMiniStrip(ctx: SheetCtx): HTMLElement {
   const { c, opts } = ctx;
   const interactive = opts.readOnly?.() !== true;
-  const resources = el('div', { class: 'mini-resources', role: 'group', ariaLabel: 'Character resources' },
-    vital('HP', pips(c.hp, 'hp', 'var(--hp)', false, ctx.render, 0, c.permanentHp, hpHealingFloor(c) - (c.permanentHp ?? 0), undefined, interactive, true)),
-    vital('Stress', pips(c.stress, 'stress', 'var(--stress)', false, ctx.render, 0, 0, 0, undefined, interactive, true)),
-    vital('Armor', pips(c.armorTrack, 'armor', 'var(--armor)', false, ctx.render, 0, 0, 0, undefined, interactive, true)),
-    vital('Hope', hopePips(ctx, true)));
+  const resources = el('div', { class: 'mini-resources', role: 'group', ariaLabel: sharedText('sheet.mini.resourcesAria') },
+    vital(sharedText('sheet.vital.hp'), pips(c.hp, 'hp', 'var(--hp)', false, ctx.render, 0, c.permanentHp, hpHealingFloor(c) - (c.permanentHp ?? 0), undefined, interactive, true)),
+    vital(sharedText('sheet.vital.stress'), pips(c.stress, 'stress', 'var(--stress)', false, ctx.render, 0, 0, 0, undefined, interactive, true)),
+    vital(sharedText('sheet.vital.armor'), pips(c.armorTrack, 'armor', 'var(--armor)', false, ctx.render, 0, 0, 0, undefined, interactive, true)),
+    vital(sharedText('sheet.vital.hope'), hopePips(ctx, true)));
   const strip = el('div', { class: 'mini-strip' });
-  const evasion = el('div', { class: 'mini-evasion', title: 'Evasion' },
-    el('span', { class: 'nm' }, 'Evasion'), el('span', { class: 'md' }, String(derivedStats(c).evasion)));
-  const group = el('div', { class: 'mini-traits', role: 'group', ariaLabel: 'Traits' });
+  const evasion = el('div', { class: 'mini-evasion', title: sharedText('sheet.vital.evasion') },
+    el('span', { class: 'nm' }, sharedText('sheet.vital.evasion')), el('span', { class: 'md' }, String(derivedStats(c).evasion)));
+  const group = el('div', { class: 'mini-traits', role: 'group', ariaLabel: sharedText('sheet.traitsAria') });
   for (const name of TRAIT_ORDER) {
     const base = c.traits.find((x) => x.name === name)!.mod;
     const total = traitTotal(c, name);
     const md = el('span', { class: 'md' }, signed(total));
     if (total !== base) md.style.color = total > base ? 'var(--hope, #4a9)' : 'var(--hp, #c55)';
-    const tile = el('button', { type: 'button', class: 'mini-trait', title: `Roll ${name}`, disabled: opts.readOnly?.() === true }, el('span', { class: 'nm' }, name), md);
+    const tile = el('button', { type: 'button', class: 'mini-trait', title: sharedText('sheet.traits.roll', { trait: name }), disabled: opts.readOnly?.() === true }, el('span', { class: 'nm' }, name), md);
     tile.addEventListener('click', () => ctx.rolls.duality(name, name, [`trait:${name}`]));
     group.append(tile);
   }
-  const damage = iconButton('shield', 'Take damage: calculate HP to mark and mitigation', () => ctx.dialogs.damage(document.body));
+  const damage = iconButton('shield', sharedText('sheet.vitals.takeDamage'), () => ctx.dialogs.damage(document.body));
   damage.classList.add('mini-damage');
   damage.disabled = opts.readOnly?.() === true;
   strip.append(evasion, damage, el('span', { class: 'mini-sep', ariaHidden: 'true' }), group);
@@ -111,7 +112,7 @@ export function vitals(ctx: SheetCtx): HTMLElement {
     const row = (r: StatSource) => r.problem
       ? el('div', { class: 'sr problem', title: r.problem }, el('span', {}, `${r.label}: ${r.problem}`), el('b', {}, '⚠'))
       : el('div', { class: 'sr' }, el('span', {}, r.label), el('b', {}, signed(r.value)));
-    const tooltip = el('div', { class: 'stat-tooltip', role: 'tooltip' }, ...rows.map(row), el('div', { class: 'sr tot' }, el('span', {}, note || 'Total'), el('b', {}, String(total))));
+    const tooltip = el('div', { class: 'stat-tooltip', role: 'tooltip' }, ...rows.map(row), el('div', { class: 'sr tot' }, el('span', {}, note || sharedText('sheet.vitals.total')), el('b', {}, String(total))));
     if (rows.some(r => r.problem)) v.classList.add('src-problem');
     tooltip.id = `stat-source-${Math.random().toString(36).slice(2)}`;
     v.setAttribute('aria-describedby', tooltip.id);
@@ -123,8 +124,8 @@ export function vitals(ctx: SheetCtx): HTMLElement {
     v.addEventListener('blur', hide);
     return v;
   };
-  const thresholds = vital('Thresholds', el('div', { class: 'thresholds' }, thr(`< ${th.major}`, 'Minor'), sep(), thr(String(th.major), 'Major'), sep(), thr(String(th.severe), 'Severe')), 'v-th');
-  const damageButton = iconButton('shield', 'Take damage: calculate HP to mark and mitigation', () => ctx.dialogs.damage());
+  const thresholds = vital(sharedText('sheet.vitals.thresholds'), el('div', { class: 'thresholds' }, thr(`< ${th.major}`, sharedText('sheet.vitals.minor')), sep(), thr(String(th.major), sharedText('sheet.vitals.major')), sep(), thr(String(th.severe), sharedText('sheet.vitals.severe'))), 'v-th');
+  const damageButton = iconButton('shield', sharedText('sheet.vitals.takeDamage'), () => ctx.dialogs.damage());
   damageButton.classList.add('dh-dmg-btn');
   damageButton.addEventListener('click', (e) => e.stopPropagation());
   thresholds.querySelector('.lbl')?.append(damageButton);
@@ -132,13 +133,13 @@ export function vitals(ctx: SheetCtx): HTMLElement {
     'section', { class: 'vitals' },
     el(
       'div', { class: 'v-left' },
-      withSources(vital('Evasion', ctx.canEdit() ? numberEdit(ctx, 'Evasion base value', c.evasion, value => { setManualStat(c, 'evasion', value); })
+      withSources(vital(sharedText('sheet.vital.evasion'), ctx.canEdit() ? numberEdit(ctx, sharedText('sheet.vitals.evasionBaseAria'), c.evasion, value => { setManualStat(c, 'evasion', value); })
         : el('div', { class: 'big' }, String(th.evasion)), 'v-e'), srcs.evasion, th.evasion),
-      withSources(vital('Armor', pips(c.armorTrack, 'armor', 'var(--armor)', false, () => refreshActions(ctx), 0, 0, 0, slotEditor(ctx, 'armor')), 'v-a'), srcs.armor, th.armorSlots, 'Armor slots'),
+      withSources(vital(sharedText('sheet.vital.armor'), pips(c.armorTrack, 'armor', 'var(--armor)', false, () => refreshActions(ctx), 0, 0, 0, slotEditor(ctx, 'armor')), 'v-a'), srcs.armor, th.armorSlots, sharedText('sheet.vitals.armorSlots')),
       withSources(thresholds,
-        [...srcs.major.map((r) => ({ ...r, label: `${r.label} (major)` })), ...srcs.severe.map((r) => ({ ...r, label: `${r.label} (severe)` }))], `${th.major} / ${th.severe}`, 'Total (major / severe)'),
-      vital('HP', pips(c.hp, 'hp', 'var(--hp)', false, ctx.render, 0, c.permanentHp, hpHealingFloor(c) - (c.permanentHp ?? 0), slotEditor(ctx, 'hp')), 'v-hp'),
-      vital('Stress', pips(c.stress, 'stress', 'var(--stress)', false, ctx.render, 0, 0, 0, slotEditor(ctx, 'stress')), 'v-st'),
+        [...srcs.major.map((r) => ({ ...r, label: sharedText('sheet.vitals.majorSource', { label: r.label }) })), ...srcs.severe.map((r) => ({ ...r, label: sharedText('sheet.vitals.severeSource', { label: r.label }) }))], `${th.major} / ${th.severe}`, sharedText('sheet.vitals.totalThresholds')),
+      vital(sharedText('sheet.vital.hp'), pips(c.hp, 'hp', 'var(--hp)', false, ctx.render, 0, c.permanentHp, hpHealingFloor(c) - (c.permanentHp ?? 0), slotEditor(ctx, 'hp')), 'v-hp'),
+      vital(sharedText('sheet.vital.stress'), pips(c.stress, 'stress', 'var(--stress)', false, ctx.render, 0, 0, 0, slotEditor(ctx, 'stress')), 'v-st'),
     ),
   );
 }

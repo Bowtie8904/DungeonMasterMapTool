@@ -1,6 +1,7 @@
 // The core dialogs a sheet opens from several places (header buttons, v2 actions, chat): death moves, Help an Ally and
 // incoming damage.
 import { openDeathDialog } from '../death-view';
+import { sharedText } from '../text-catalog';
 import { openHelpAlly, type V2HelpChoice } from '../help-ally';
 import { openDamageDialog } from '../damage-view';
 import { sheetSources } from '../../automation-v2/dispatch';
@@ -14,7 +15,7 @@ export class SheetDialogs {
   death(initial?: string): void {
     const { c, opts } = this.sheet;
     openDeathDialog(document.body, c, async (move, extras) => {
-      if (!opts.onDeathMove) throw new Error('Not connected. The death move was not made.');
+      if (!opts.onDeathMove) throw new Error(sharedText('sheet.notConnected.deathMove'));
       await opts.onDeathMove(move, extras);
     }, opts.onDeathOptions, initial);
   }
@@ -26,7 +27,7 @@ export class SheetDialogs {
   help(choice?: Pick<V2HelpChoice, 'source' | 'rule'>): Promise<void> {
     const { c, opts, root, v2 } = this.sheet;
     const open = (choices: V2HelpChoice[], die: number) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help) => {
-      if (!opts.onHelpAlly) throw new Error('Not connected. The ally was not helped.');
+      if (!opts.onHelpAlly) throw new Error(sharedText('sheet.notConnected.helpAlly'));
       await opts.onHelpAlly(target, help);
     }, choice, { choices, die, send: async (target, selected) => {
       const message = await v2HelpAlly(c, v2, selected, target);
@@ -46,8 +47,8 @@ export class SheetDialogs {
       opts.onChange?.();
       this.sheet.render();
       if (severity >= 3 && opts.onDamageTaken) {
-        void opts.onDamageTaken(severity).catch((e: Error) => opts.onLog?.(`Could not expire damage-linked effects: ${e.message}`));
+        void opts.onDamageTaken(severity).catch((e: Error) => opts.onLog?.(sharedText('sheet.error.damageLinkedEffects', { problem: e.message })));
       }
-    }, undefined, opts.onIncomingDamage, (label, value) => opts.onLog?.(`${label}\nWard Die: 1d8 = ${value}\nIncoming damage reduced by ${value}.${value === 8 ? ' The Rune Ward trinket is destroyed.' : ''}`));
+    }, undefined, opts.onIncomingDamage, (label, value) => opts.onLog?.(sharedText(value === 8 ? 'sheet.wardDie.destroyed' : 'sheet.wardDie.report', { label, value })));
   }
 }

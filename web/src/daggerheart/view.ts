@@ -43,7 +43,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.v2Party && { party: opts.v2Party },
     ...opts.v2Actors && { actors: opts.v2Actors },
     ...opts.v2SelfUses && { selfUses: opts.v2SelfUses },
-    rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
+    rollBlocker: () => c.pendingDeathRoll ? sharedText('sheet.blocked.pendingRisk') : undefined,
     ...opts.actorId && { actorId: opts.actorId },
   };
   const state = initialViewState();
@@ -63,7 +63,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     },
   };
   // A v2 help rule's button opens the core Help an Ally dialog with it selected.
-  v2.helpAlly = choice => { void ctx.dialogs.help(choice).catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); };
+  v2.helpAlly = choice => { void ctx.dialogs.help(choice).catch((e: Error) => opts.onLog?.(sharedText('sheet.error.helpAlly', { problem: e.message }))); };
   // A v2 death-move action opens the core death-move dialog with its move chosen.
   v2.deathMove = move => ctx.dialogs.death(move);
   opts.v2WatchSaves?.(previous => { void v2WatchRules(c, v2, previous).catch(error => console.warn('Watch rules:', error)); });
@@ -173,9 +173,9 @@ function renderPage(ctx: SheetCtx, ready: boolean, readOnly: boolean, save: bool
   opts.onEditControl?.(editControl);
   root.classList.toggle('edit-mode', ctx.canEdit());
   // One derived-value memo scope for the page build: building only reads the sheet (handlers run later).
-  root.replaceChildren(...withDerivedValues(c, () => [...(opts.onEditControl ? [] : [el('div', { class: 'sheet-title' }, el('h2', {}, 'Daggerheart sheet'), editControl)]), header(ctx), ...(c.mancer?.done === false ? [startBanner(ctx)] : c.transformation === 'Shapeshifter' && !c.ancestryFeature ? [ancestryBanner(ctx)] : [
+  root.replaceChildren(...withDerivedValues(c, () => [...(opts.onEditControl ? [] : [el('div', { class: 'sheet-title' }, el('h2', {}, sharedText('sheet.title')), editControl)]), header(ctx), ...(c.mancer?.done === false ? [startBanner(ctx)] : c.transformation === 'Shapeshifter' && !c.ancestryFeature ? [ancestryBanner(ctx)] : [
     el('div', { class: 'sheet-layout' },
-      el('aside', { class: 'sheet-sidebar', ariaLabel: 'Traits' }, traits(ctx)),
+      el('aside', { class: 'sheet-sidebar', ariaLabel: sharedText('sheet.traitsAria') }, traits(ctx)),
       el('div', { class: 'sheet-main' }, tabs(ctx), pages(ctx))),
   ])]));
   ctx.layout.observeCards('.cards, .cards > .dcard, .cards > .feat');

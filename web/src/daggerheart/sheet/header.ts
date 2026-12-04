@@ -1,6 +1,7 @@
 // The sheet header: portrait, name and identity, rest, death-move and Help an Ally buttons, level and tier, Hope,
 // Proficiency and the header resources of v2 sources; and the banners shown instead of the pages before the sheet is ready.
 import { el } from '../../core/dom';
+import { sharedText } from '../text-catalog';
 import { editTokenArtwork } from '../../token-artwork';
 import { multiclassesOf, tierOf } from '../data';
 import { activeFeatures } from '../engine';
@@ -25,19 +26,19 @@ import { hopePips, proficiencyPips, vitals } from './vitals';
 
 export function ancestryBanner(ctx: SheetCtx): HTMLElement {
   const { c } = ctx;
-  const choose = el('button', { class: 'primary', type: 'button' }, 'Choose retained ancestry feature');
+  const choose = el('button', { class: 'primary', type: 'button' }, sharedText('sheet.banner.skinDeep.choose'));
   choose.addEventListener('click', () => {
     if (c.testingCharacter) void openTestingEditor(ctx.root, c, () => ctx.render());
     else void openTransformation(ctx.root, c, () => ctx.render());
   });
-  return card('Only Skin Deep', null, 'Choose the single ancestry feature your Shapeshifter retains before using the sheet.', choose);
+  return card(sharedText('sheet.banner.skinDeep.title'), null, sharedText('sheet.banner.skinDeep.text'), choose);
 }
 
 export function startBanner(ctx: SheetCtx): HTMLElement {
   const { c, opts } = ctx;
-  const go = el('button', { class: 'primary', type: 'button' }, 'Create Character');
+  const go = el('button', { class: 'primary', type: 'button' }, sharedText('sheet.banner.start.create'));
   go.addEventListener('click', () => { void openMancer(ctx.root, c, () => ctx.render()); });
-  const importButton = el('button', { type: 'button', disabled: !opts.actorId || !opts.onImport || opts.readOnly?.() === true }, 'Import from Demiplane');
+  const importButton = el('button', { type: 'button', disabled: !opts.actorId || !opts.onImport || opts.readOnly?.() === true }, sharedText('sheet.banner.start.import'));
   importButton.addEventListener('click', () => {
     if (!opts.actorId || !opts.onImport || opts.readOnly?.()) return;
     openDemiplaneImport(opts.actorId, () => !opts.readOnly?.() && c.mancer?.done === false && !c.className, async (imported, portrait) => {
@@ -47,16 +48,16 @@ export function startBanner(ctx: SheetCtx): HTMLElement {
   });
   return el(
     'div', { class: 'dh-start' },
-    el('h2', {}, 'Create your character'),
-    el('p', {}, 'This sheet is empty. The Character Mancer guides you step by step through class, heritage, traits, gear and more - it only takes a few minutes.'),
-    el('div', { class: 'acts' }, go, el('span', { class: 'muted' }, 'or'), importButton),
+    el('h2', {}, sharedText('sheet.banner.start.title')),
+    el('p', {}, sharedText('sheet.banner.start.text')),
+    el('div', { class: 'acts' }, go, el('span', { class: 'muted' }, sharedText('sheet.banner.start.or')), importButton),
   );
 }
 
 export function header(ctx: SheetCtx): HTMLElement {
   const { c } = ctx;
   const { portrait, portraitError } = portraitBlock(ctx);
-  const scars = el('button', { class: 'small', type: 'button' }, `Scars (${c.scars ?? 0})`);
+  const scars = el('button', { class: 'small', type: 'button' }, sharedText('sheet.header.scars', { count: c.scars ?? 0 }));
   scars.addEventListener('click', () => openScarsDialog(ctx.root, c, ctx.render));
   return el(
     'header', { class: 'ident' },
@@ -66,7 +67,7 @@ export function header(ctx: SheetCtx): HTMLElement {
         'div', { class: 'profile-top' },
         el('div', { class: 'portrait-wrap' }, portrait, portraitError),
         el('div', { class: 'ident-main' }, ...identity(ctx), ...headerActions(ctx),
-          ...(c.pendingDeathRoll ? [el('p', { class: 'muted' }, 'Risk recovery pending — resolve the result in chat before rolling.')] : []),
+          ...(c.pendingDeathRoll ? [el('p', { class: 'muted' }, sharedText('sheet.header.riskPending'))] : []),
           ...(c.deathNarrative ? [el('p', { class: 'muted' }, c.deathNarrative)] : [])),
       ),
       ...(c.mancer?.done === false ? [] : [el('div', { class: 'header-vitals-row' }, vitals(ctx))]),
@@ -75,11 +76,11 @@ export function header(ctx: SheetCtx): HTMLElement {
       'div', { class: 'ident-right' },
       el(
         'div', { class: 'lvl-row' },
-        levelBox(c.level, 'Level'), levelBox(tierOf(c.level), 'Tier'),
+        levelBox(c.level, sharedText('sheet.header.level')), levelBox(tierOf(c.level), sharedText('sheet.header.tier')),
         levelUpButton(ctx),
       ),
-      vital('Hope', el('div', {}, hopePips(ctx), scars)),
-      vital('Proficiency', proficiencyPips(ctx)),
+      vital(sharedText('sheet.vital.hope'), el('div', {}, hopePips(ctx), scars)),
+      vital(sharedText('sheet.header.proficiency'), proficiencyPips(ctx)),
       v2HeaderResources(ctx),
       // A v2 source's dice pools (presentation.dicePools), in the same vital box.
       ...activeFeatures(c).flatMap(f => v2DicePoolBoxes(ctx, f.automation).map(pool => vital(pool.label, pool.box))),
@@ -141,28 +142,28 @@ function identity(ctx: SheetCtx): HTMLElement[] {
       if ('Name' in c.description) c.description.Name = value;
     }, true) : c.name, ctx.state.pronounsDisplay = el('span', { class: 'muted', style: 'font-size:13px;font-weight:400' }, pronounsText(displayedPronouns(c))),
       ...(opts.readOnly?.() ? [el('span', { class: 'tag', style: 'margin-left:8px', role: 'status' }, 'Disabled - read-only')] : [])),
-    ...(c.testingCharacter ? [tag('TESTING CHARACTER - unrestricted', 'hope')] : []),
-    ...(primaryClass ? [sub('Class: ', primaryClass)] : []),
+    ...(c.testingCharacter ? [tag(sharedText('sheet.header.testing'), 'hope')] : []),
+    ...(primaryClass ? [sub(sharedText('sheet.header.class'), primaryClass)] : []),
     ...multiclassesOf(c).flatMap((m) => {
       const domain = m.domain?.trim();
-      const details = [classText(m.className, shortSubclass(m.subclass ?? '')), domain ? `Domain: ${domain}` : ''].filter(Boolean).join(' - ');
-      return details ? [sub('Multiclass: ', details)] : [];
+      const details = [classText(m.className, shortSubclass(m.subclass ?? '')), domain ? sharedText('sheet.header.multiclassDomain', { domain }) : ''].filter(Boolean).join(' - ');
+      return details ? [sub(sharedText('sheet.header.multiclass'), details)] : [];
     }),
-    sub('Domains: ', c.domains.join(' & ')),
-    ...(heritage ? [sub('Heritage: ', heritage)] : []),
-    ...(c.player ? [sub('Played by ', c.player)] : []),
+    sub(sharedText('sheet.header.domains'), c.domains.join(' & ')),
+    ...(heritage ? [sub(sharedText('sheet.header.heritage'), heritage)] : []),
+    ...(c.player ? [sub(sharedText('sheet.header.player'), c.player)] : []),
   ];
 }
 
 /** The rest and death-move buttons, and Help an Ally. */
 function headerActions(ctx: SheetCtx): HTMLElement[] {
   const { c, opts } = ctx;
-  const death = el('button', { class: 'small', type: 'button', title: 'Choose a death move when all HP are marked' }, 'Death move...');
+  const death = el('button', { class: 'small', type: 'button', title: sharedText('sheet.header.deathMoveTitle') }, sharedText('sheet.header.deathMove'));
   death.disabled = !canMakeDeathMove(c);
   death.addEventListener('click', () => ctx.dialogs.death());
   const restActions = el(
     'div', { class: 'header-actions' },
-    ...([['Short rest', 'short', 'Short rest: refreshes short-rest abilities and ends effects lasting until a rest'], ['Long rest', 'long', 'Long rest: refreshes all rest abilities and ends effects lasting until a rest']] as const)
+    ...([[sharedText('sheet.header.shortRest'), 'short', sharedText('sheet.header.shortRestTitle')], [sharedText('sheet.header.longRest'), 'long', sharedText('sheet.header.longRestTitle')]] as const)
       .map(([label, kind, title]) => {
         const b = el('button', { class: 'small', type: 'button', title }, label);
         b.addEventListener('click', () => openRestDialog(ctx.root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? reportedRestDice(result) : undefined); opts.onChange?.(); ctx.render(); },
@@ -171,7 +172,7 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
             ...opts.v2Actors && { actors: opts.v2Actors },
             ...opts.onV2Commit && { cast: async (sourceKey: string, ruleId: string) => {
               const source = sheetSources(c).sources.find(item => item.key === sourceKey);
-              const name = source?.name ?? 'The spell';
+              const name = source?.name ?? sharedText('sheet.header.castFallback');
               const message = await v2RunAction(c, ctx.v2, { sourceKey, ruleId, changed: name, rowLabel: name });
               if (message) throw new Error(message);
             } },
@@ -181,8 +182,8 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
     death,
   );
   const help = el('button', { class: 'small', type: 'button', disabled: !opts.onHelpAlly,
-    title: 'Spend 1 Hope to help an ally make an action roll' }, 'Help an Ally');
-  help.addEventListener('click', () => { void ctx.dialogs.help().catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); });
+    title: sharedText('sheet.header.helpAllyTitle') }, sharedText('sheet.header.helpAlly'));
+  help.addEventListener('click', () => { void ctx.dialogs.help().catch((e: Error) => opts.onLog?.(sharedText('sheet.error.helpAlly', { problem: e.message }))); });
   return [restActions, el('div', { class: 'header-actions' }, help)];
 }
 
@@ -224,7 +225,7 @@ function v2HeaderResources(ctx: SheetCtx): HTMLElement {
     );
     host.hidden = host.childElementCount === 0;
   }).catch((error: Error) => {
-    errorMessage.textContent = `Automation v2 resources are unavailable: ${error.message}`;
+    errorMessage.textContent = sharedText('sheet.error.resources', { problem: error.message });
     errorMessage.hidden = false;
     host.replaceChildren(errorMessage);
     host.hidden = false;
@@ -235,13 +236,13 @@ function v2HeaderResources(ctx: SheetCtx): HTMLElement {
 export function levelUpButton(ctx: SheetCtx): HTMLElement {
   const { c } = ctx;
   if (c.testingCharacter) {
-    const edit = el('button', { class: 'primary small', type: 'button' }, 'Edit testing build');
+    const edit = el('button', { class: 'primary small', type: 'button' }, sharedText('sheet.levelUp.editTesting'));
     edit.addEventListener('click', () => { void openTestingEditor(ctx.root, c, () => ctx.render()); });
     return edit;
   }
   const max = c.level >= MAX_LEVEL;
   const unfinished = c.mancer?.done === false;
-  const b = el('button', { class: 'primary small', type: 'button', title: unfinished ? 'Complete character creation before leveling up' : max ? 'Maximum level reached' : `Level up to ${c.level + 1}` }, 'Level up');
+  const b = el('button', { class: 'primary small', type: 'button', title: unfinished ? sharedText('sheet.levelUp.unfinished') : max ? sharedText('sheet.levelUp.max') : sharedText('sheet.levelUp.title', { level: c.level + 1 }) }, sharedText('sheet.levelUp.button'));
   b.disabled = unfinished || max;
   b.addEventListener('click', () => { void openLevelUp(ctx.root, c, () => ctx.render()); });
   return b;
