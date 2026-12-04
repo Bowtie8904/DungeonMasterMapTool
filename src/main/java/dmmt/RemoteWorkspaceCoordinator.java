@@ -150,9 +150,9 @@ final class RemoteWorkspaceCoordinator {
             app.audioControls.engine().stopAllEffects();
             app.audioControls.closeOverlay();
         }
-        if (app.localApiServer != null) {
-            app.localApiServer.close();
-            app.localApiServer = null;
+        if (app.localApi.server != null) {
+            app.localApi.server.close();
+            app.localApi.server = null;
         }
         app.mapSession.prefetchGeneration++;
         if (app.mapSession.adjacentPrefetch != null) {
@@ -338,7 +338,7 @@ final class RemoteWorkspaceCoordinator {
             app.mapBrowser.updateCurrentMap();
         }
         if (!app.stopping) {
-            app.applyLocalApiSettings();
+            app.localApi.applySettings();
             app.mapSession.scheduleAdjacentPrefetch();
         }
         app.status("Returned to the local workspace. Local player output and audio remain stopped.");

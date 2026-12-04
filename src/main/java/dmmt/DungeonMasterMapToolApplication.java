@@ -2,14 +2,11 @@ package dmmt;
 
 import dmmt.api.DmControlApi;
 import dmmt.app.BackgroundRunner;
-import dmmt.app.LocalApiRoutes;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorTool;
-import dmmt.api.LocalApiServer;
 import dmmt.lighting.LightingEngine;
 import dmmt.model.DmProject;
-import dmmt.remote.RemoteWorkspaceAuthority;
 import dmmt.remote.RemoteSettingsLink;
 import dmmt.remote.RemotePlayerSession;
 import dmmt.remote.RemotePlayerLink;
@@ -19,7 +16,6 @@ import dmmt.remote.RemoteSaveLink;
 import dmmt.remote.RemoteHandouts;
 import dmmt.ui.RemoteSessionPanel;
 import dmmt.render.CanvasMapRenderer;
-import dmmt.render.PerformanceMode;
 import dmmt.service.Dd2vttImportService;
 import dmmt.service.DuplicateCheckService;
 import dmmt.service.FogService;
@@ -42,22 +38,15 @@ import javafx.geometry.Rectangle2D;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.stage.WindowEvent;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Tooltip;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
 import javafx.scene.image.Image;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -76,8 +65,6 @@ import java.util.Map;
 import java.util.UUID;
 import dmmt.log.Log;
 import dmmt.service.AppSettings;
-import dmmt.online.ActorTokenArtwork;
-import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import dmmt.remote.RemoteHandoutLibrary;
 import dmmt.remote.RemoteMaps;
@@ -91,7 +78,6 @@ import dmmt.ui.FearOverlay;
 import dmmt.ui.HandoutsPanel;
 import dmmt.ui.LinkOpener;
 import dmmt.ui.OnlinePlayPanel;
-import dmmt.ui.PartyDock;
 import dmmt.ui.RemoteTransferOverlay;
 import dmmt.ui.TokenBrowser;
 import java.util.stream.IntStream;
@@ -99,10 +85,7 @@ import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.scene.Node;
-import javafx.scene.control.OverrunStyle;
 import javafx.scene.input.InputEvent;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseEvent;
 
 /**
  * The desktop application: builds the DM window, runs the render loop and wires the parts of the editor.
@@ -122,13 +105,11 @@ public class DungeonMasterMapToolApplication extends Application {
     static final String PREF_FPS_TARGET = "render.targetFps";
     static final String PREF_FPS_ANIMATION = "render.animationFps";
     static final String PREF_FPS_IDLE = "render.idleFps";
-    private static final String PREF_SIDEBAR_VISIBLE = "ui.sidebarVisible";
     static final String PREF_PARTY_PINNED = "ui.party.pinned";
     static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
     static final String PREF_LIBRARY_LAST_TAB = "ui.library.lastTab";
     static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
     static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
-    private static final String PREF_PERFORMANCE_MODE = "ui.performanceMode";
     static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
     static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
     static final String PREF_FOG_CELLS_PER_GRID = "fog.cellsPerGrid";
@@ -144,7 +125,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final ProjectService projectService = new ProjectService();
     /** The open map, its files, the active tool and the selection; package-private for tests. */
     final EditorState state = new EditorState();
-    LocalApiServer localApiServer;
     DmControlApi controlApi;
     RemoteOperationLink remoteOperationLink;
     RemoteMaps remoteMapsHost;
@@ -176,9 +156,7 @@ public class DungeonMasterMapToolApplication extends Application {
     Canvas dmCanvas;
     Canvas dmForegroundCanvas;
     Canvas dmFogCanvas;
-    Label statusLabel;
     Label playerOutputLabel;
-    private Tooltip statusTooltip;
     ComboBox<String> playerScreenSelector;
     Stage primaryStage;
     MapLibraryService mapLibrary;
@@ -195,11 +173,6 @@ public class DungeonMasterMapToolApplication extends Application {
     Runnable flyoutRelayout;
     ControlSection chatSection;
 
-    /** Typing goes to embedded browser content (compendium, sheets, chat): map shortcuts must not react. */
-    private boolean embeddedContentHasFocus(Scene scene) {
-        return compendiumWindow.containsFocus() || onlinePlay.characterSheetHasFocus()
-                || chatView != null && chatView.containsFocus(scene);
-    }
     HandoutsPanel handoutsPanel;
     final CompendiumWindow compendiumWindow = new CompendiumWindow();
 
@@ -223,136 +196,7 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean dmHoverPending;
 
     /** Package-private for tests. */
-    final EditorHistory editorHistory = new EditorHistory(() -> state.getProject(), lightingEngine, new EditorHistory.Host() {
-        @Override
-        public boolean remoteReplica() {
-            return remoteWorkspace.remoteWorkspaceReplica != null;
-        }
-
-        @Override
-        public boolean remoteEditsReady() {
-            return remoteWorkspace.remoteEditsReady();
-        }
-
-        @Override
-        public void requestReplicaCommit(String label) {
-            remoteWorkspace.requestReplicaCommit(label);
-        }
-
-        @Override
-        public void changeRemoteHistory(RemoteWorkspaceAuthority.Operation operation) {
-            remoteWorkspace.changeRemoteHistory(operation);
-        }
-
-        @Override
-        public void finishGestures() {
-            finishGesturesForHistory();
-        }
-
-        @Override
-        public void finishNudge() {
-            groupSelection.finishNudge();
-        }
-
-        @Override
-        public void status(String text) {
-            DungeonMasterMapToolApplication.this.status(text);
-        }
-
-        @Override
-        public boolean wallLayerVisible() {
-            return renderer.isWallLayerVisible();
-        }
-
-        @Override
-        public boolean applyingRemoteWorkspace() {
-            return remoteWorkspace.applyingRemoteWorkspace;
-        }
-
-        @Override
-        public void requestRemoteWorkspaceCommit() {
-            remoteWorkspace.requestRemoteWorkspaceCommit();
-        }
-
-        @Override
-        public void updateWorkspaceLighting() {
-            DungeonMasterMapToolApplication.this.updateWorkspaceLighting();
-        }
-    });
-
-    /** Package-private for tests. */
-    final LocalApiRoutes localApiRoutes = new LocalApiRoutes(state, new LocalApiRoutes.Host() {
-        @Override
-        public DmControlApi controlApi() {
-            return controlApi;
-        }
-
-        @Override
-        public MapLibraryService mapLibrary() {
-            return mapLibrary;
-        }
-
-        @Override
-        public String baseUrl() {
-            return localApiBaseUrl();
-        }
-
-        @Override
-        public boolean remoteReplica() {
-            return remoteWorkspace.remoteWorkspaceReplica != null;
-        }
-
-        @Override
-        public boolean gestureInProgress() {
-            return canvas.canvasMouseDown || fogEditing.fogDragging;
-        }
-
-        @Override
-        public void finishNudge() {
-            groupSelection.finishNudge();
-        }
-
-        @Override
-        public void markInput() {
-            lastInputNanos = System.nanoTime();
-        }
-
-        @Override
-        public void commitTextEdit() {
-            textEditing.commitTextEdit();
-        }
-
-        @Override
-        public boolean hasContent(DmProject project) {
-            return mapSession.hasContent(project);
-        }
-
-        @Override
-        public void switchToMap(Path file, String levelId) {
-            mapSession.switchToMap(file, levelId);
-        }
-
-        @Override
-        public Path openMapFile() {
-            return mapSession.openMapFile();
-        }
-
-        @Override
-        public boolean playerFrozen() {
-            return playerWindow.frozenPlayerProject != null;
-        }
-
-        @Override
-        public String mapDisplayName(Path file) {
-            return MapBrowser.displayName(file);
-        }
-
-        @Override
-        public void setCharacterLight(String lightId, Campaign.ActorLightSettings settings, String label)
-                throws IOException {
-            lightEditing.setCharacterLight(lightId, settings, label);
-        }
-    });
+    final EditorHistory editorHistory = new EditorHistory(() -> state.getProject(), lightingEngine, new EditorHistoryHost(this));
 
     final BackgroundRunner background = new BackgroundRunner(state, new BackgroundRunner.Host() {
         @Override
@@ -387,25 +231,77 @@ public class DungeonMasterMapToolApplication extends Application {
         return appIcons;
     }
 
+    /**
+     * Builds the DM window: settings, an empty map and the library, the map with its overlays and controls, the
+     * library sidebar, the status bar and the local API controls, the scene with its input, then shows the window and
+     * starts autosave and the render loop.
+     */
     @Override
     public void start(Stage stage) {
         this.primaryStage = stage;
         LinkOpener.install(getHostServices());
+        applyRenderPreferences();
+        Path libraryRoot = openEmptyMapAndLibrary();
+        BorderPane root = new BorderPane();
+        root.getStyleClass().add("app-root");
+        root.setCenter(createMapCenter(stage));
+        library.createLibrarySidebar();
+        root.setLeft(leftColumn);
+        HBox statusBar = statusBarView.create(root);
+        registerApiControls();
+        applicationStatusBar = statusBar;
+        if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
+            HBox audioStatus = new HBox(audioControls.statusBarGroup());
+            audioStatusSection = audioStatus;
+            audioStatus.getStyleClass().add("status-audio-section");
+            statusBar.getChildren().add(audioStatus);
+            controls.registerAudioApiControls();
+        }
+        statusBar.getStyleClass().add("status-bar");
+        root.setBottom(statusBar);
+        canvas.installDmInteractions();
+        Scene scene = createScene(root);
+        stage.setScene(scene);
+        stage.getIcons().setAll(appIcons());
+        stage.setOnCloseRequest(this::onCloseRequest);
+        mapSession.updateWindowTitle();
+        stage.show();
+        LOG.info("Main window shown; map library at {}", libraryRoot);
+        localApi.applySettings();
+        stage.focusedProperty().addListener((obs, was, focused) -> windowFocusChanged(focused));
+        Timeline autoSaveTicker = new Timeline(
+                new KeyFrame(Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> mapSession.autoSaveTick()));
+        autoSaveTicker.setCycleCount(Animation.INDEFINITE);
+        autoSaveTicker.play();
+        scene.addEventFilter(InputEvent.ANY, frameLoop::recordInteractionInput);
+        frameLoop.start();
+    }
+
+    /** Fog resolution, softness and fade, the player text rotation and the frame rates from the settings. */
+    private void applyRenderPreferences() {
         FogService.setCellsPerGrid(preferences.getInt(PREF_FOG_CELLS_PER_GRID, FogService.DEFAULT_CELLS_PER_GRID));
         CanvasMapRenderer.setFogSoftness(preferences.getDouble(PREF_FOG_SOFTNESS, CanvasMapRenderer.DEFAULT_FOG_SOFTNESS));
         CanvasMapRenderer.setFogFadeEnabled(preferences.getBoolean(PREF_FOG_FADE, true));
         CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(preferences.getInt(TextEditing.PREF_TEXT_ROTATION, 0), 90));
         frameLoop.loadFrameRates();
+    }
+
+    /** Opens an empty custom map and the map library; returns the library folder. */
+    private Path openEmptyMapAndLibrary() {
         state.setProject(DmProject.builder().build());
         startupProjectId = state.getProject().getId();
         state.getProject().getMap().setSourceType("custom");
         Path libraryRoot = resolveProjectsRoot();
         mapLibrary = new MapLibraryService(libraryRoot, projectService);
         duplicateCheckService = new DuplicateCheckService(mapLibrary, projectService);
+        return libraryRoot;
+    }
 
-        BorderPane root = new BorderPane();
-        root.getStyleClass().add("app-root");
-
+    /**
+     * The map area: the render layers, then the tool chip, banners, level switcher and DM controls on top, the fear,
+     * connected players and countdown overlays, the brush label, the remote transfer overlay and the audio overlay.
+     */
+    private StackPane createMapCenter(Stage stage) {
         StackPane center = mapView.createLayerStack();
         mapCenter = center;
         Region controlsRegion = controls.createControlsPanel(stage);
@@ -415,6 +311,26 @@ public class DungeonMasterMapToolApplication extends Application {
         HBox chip = indicators.createToolChip();
         StackPane.setAlignment(chip, Pos.TOP_CENTER);
         StackPane.setMargin(chip, new Insets(12, 0, 0, 0));
+        VBox topBanners = createTopBanners();
+        multiLevel.levelSwitcher = multiLevel.createLevelSwitcher();
+        StackPane.setAlignment(multiLevel.levelSwitcher, Pos.TOP_LEFT);
+        StackPane.setMargin(multiLevel.levelSwitcher, new Insets(10));
+        onlineMaps.onlineMapControls = onlineMaps.createOnlineMapControls();
+        onlineMaps.updateOnlineMapControls();
+        center.getChildren().addAll(chip, topBanners, multiLevel.levelSwitcher, controlsRegion);
+        addOnlineOverlays(center, controlsRegion);
+        center.getChildren().add(indicators.createBrushSizeLabel());
+        remoteMaps.remoteTransferOverlay = new RemoteTransferOverlay();
+        center.getChildren().add(remoteMaps.remoteTransferOverlay);
+        if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
+            center.getChildren().add(audioControls.overlayLayer());
+        }
+        mapView.bindLayerSizes(center);
+        return center;
+    }
+
+    /** The paused-online-play and unlocked-image-layer banners, which take no space while hidden. */
+    private VBox createTopBanners() {
         HBox imageUnlockBanner = imageLayers.createImageUnlockBanner();
         onlinePausedBanner = onlinePlay.createOnlinePausedBanner();
         for (Region banner : List.of(onlinePausedBanner, imageUnlockBanner)) {
@@ -426,12 +342,11 @@ public class DungeonMasterMapToolApplication extends Application {
         topBanners.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         StackPane.setAlignment(topBanners, Pos.TOP_CENTER);
         StackPane.setMargin(topBanners, new Insets(58, 0, 0, 0));
-        multiLevel.levelSwitcher = multiLevel.createLevelSwitcher();
-        StackPane.setAlignment(multiLevel.levelSwitcher, Pos.TOP_LEFT);
-        StackPane.setMargin(multiLevel.levelSwitcher, new Insets(10));
-        onlineMaps.onlineMapControls = onlineMaps.createOnlineMapControls();
-        onlineMaps.updateOnlineMapControls();
-        center.getChildren().addAll(chip, topBanners, multiLevel.levelSwitcher, controlsRegion);
+        return topBanners;
+    }
+
+    /** Fear, connected players and countdowns of online play; countdowns sit left of the DM controls. */
+    private void addOnlineOverlays(StackPane center, Region controlsRegion) {
         fearOverlay = new FearOverlay(delta -> {
             if (onlineController != null) onlineController.adjustFear(delta);
         }, () -> {
@@ -456,334 +371,90 @@ public class DungeonMasterMapToolApplication extends Application {
         StackPane.setMargin(countdownOverlay, new Insets(10, 0, 0, 0));
         center.getChildren().add(countdownOverlay);
         dmControlVisibility.register("online.countdowns.add", countdownOverlay.addButton());
-        center.getChildren().add(indicators.createBrushSizeLabel());
-        remoteMaps.remoteTransferOverlay = new RemoteTransferOverlay();
-        center.getChildren().add(remoteMaps.remoteTransferOverlay);
-        if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
-            center.getChildren().add(audioControls.overlayLayer());
-        }
-        mapView.bindLayerSizes(center);
-        root.setCenter(center);
+    }
 
-        library.createLibrarySidebar();
-        root.setLeft(leftColumn);
-
-        statusLabel = new Label("Ready");
-        statusLabel.setMinWidth(0);
-        statusLabel.setMaxWidth(Double.MAX_VALUE);
-        statusLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
-        statusLabel.getStyleClass().add("status-message");
-        statusTooltip = Icons.tooltip("Current application activity");
-        statusLabel.setTooltip(statusTooltip);
-        sidebarToggle = Icons.toggle(MaterialDesignD.DOCK_LEFT, "Show / hide the map and token libraries");
-        sidebarToggle.setSelected(preferences.getBoolean(PREF_SIDEBAR_VISIBLE, true));
-        sidebarToggle.selectedProperty().addListener((obs, was, visible) -> {
-            root.setLeft(visible ? leftColumn : null);
-            preferences.putBoolean(PREF_SIDEBAR_VISIBLE, visible);
-        });
-        if (!sidebarToggle.isSelected()) {
-            root.setLeft(null);
-        }
-        ToggleButton performanceToggle = Icons.toggle(MaterialDesignS.SPEEDOMETER,
-                "Performance mode — temporarily lowers shadow quality, map image detail and soft edges, freezes animations and flicker, "
-                        + "and limits FPS. Your settings and maps are not changed.");
-        performanceToggle.setSelected(preferences.getBoolean(PREF_PERFORMANCE_MODE, false));
-        PerformanceMode.setEnabled(performanceToggle.isSelected());
-        performanceToggle.selectedProperty().addListener((obs, was, on) -> {
-            PerformanceMode.setEnabled(on);
-            preferences.putBoolean(PREF_PERFORMANCE_MODE, on);
-            status(on ? "Performance mode on." : "Performance mode off.");
-        });
-        ToggleButton diagnosticsToggle = diagnostics.createToggle();
-        playerOutputLabel = new Label();
-        playerOutputLabel.setMinWidth(Region.USE_PREF_SIZE);
-        playerOutputLabel.getStyleClass().add("player-output-status");
-        playerWindow.updatePlayerOutputStatus();
-        Label activityHeading = new Label("Activity");
-        activityHeading.getStyleClass().add("status-heading");
-        Button settingsButton = Icons.button(MaterialDesignC.COG_OUTLINE, "Settings", controls::openSettings);
-        extraApiControls.put("ui.library", sidebarToggle);
-        extraApiControls.put("ui.performance", performanceToggle);
-        extraApiControls.put("ui.diagnostics", diagnosticsToggle);
-        extraApiControls.put("ui.settings", settingsButton);
+    /** Creates the local control API with every DM control and the extra buttons, and its URL menus. */
+    private void registerApiControls() {
         extraApiControls.put("maps.previous", mapBrowser.previousMapButton());
         controlApi = new DmControlApi(dmControlVisibility);
         extraApiControls.forEach(controlApi::add);
         controlApi.replaceGroup("online.countdowns", countdownOverlay.apiControls());
-        controlApi.attachUrlMenus(this::localApiBaseUrl, this::status);
-        mapBrowser.setApiUrlProvider(this::mapApiUrl);
+        controlApi.attachUrlMenus(localApi::baseUrl, this::status);
+        mapBrowser.setApiUrlProvider(localApi::mapApiUrl);
         controls.applyApiUrlOptionVisibility();
-        HBox statusBar = new HBox(sidebarToggle, performanceToggle, diagnosticsToggle, settingsButton, activityHeading,
-                statusLabel, playerOutputLabel);
-        applicationStatusBar = statusBar;
-        HBox.setHgrow(statusLabel, Priority.ALWAYS);
-        if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
-            HBox audioStatus = new HBox(audioControls.statusBarGroup());
-            audioStatusSection = audioStatus;
-            audioStatus.getStyleClass().add("status-audio-section");
-            statusBar.getChildren().add(audioStatus);
-            controls.registerAudioApiControls();
-        }
-        statusBar.getStyleClass().add("status-bar");
-        root.setBottom(statusBar);
+    }
 
-        canvas.installDmInteractions();
-
-        // Clamp to the usable screen area (minus room for window decorations) so small displays never get an oversized window.
+    /** The scene sized to the usable screen area, so small displays never get an oversized window. */
+    private Scene createScene(BorderPane root) {
+        // Leave room for window decorations.
         Rectangle2D screenArea = Screen.getPrimary().getVisualBounds();
         double initialWidth = Math.min(Tuning.DM_WINDOW_WIDTH.get(), screenArea.getWidth() - 16);
         double initialHeight = Math.min(Tuning.DM_WINDOW_HEIGHT.get(), screenArea.getHeight() - 40);
         Scene scene = new Scene(root, initialWidth, initialHeight, Color.BLACK);
         scene.getStylesheets().add(Icons.STYLESHEET);
-        // Clicks inside the popup never reach this scene, so any click here is "outside" the menu.
-        scene.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+        sceneInput.install(scene);
+        return scene;
+    }
+
+    /**
+     * Closing the window saves the players' map and pending changes, closes the other windows and stops the remote
+     * sessions before the application exits. It waits while a file operation runs during online play.
+     */
+    private void onCloseRequest(WindowEvent event) {
+        event.consume();
+        if (stopping) {
+            return;
+        }
+        if (state.isIoBusy() && onlineController != null && onlineController.running()) {
+            status("Wait for the current file operation before closing.");
+            return;
+        }
+        if (!onlineMaps.onlinePlayerMaps.isEmpty()) {
+            try {
+                onlineMaps.saveOnlinePlayerMap();
+            } catch (IOException | RuntimeException ex) {
+                onlineMaps.reportOnlineMapFailure("Could not save the players' map", ex);
+                return;
+            }
+        }
+        stopping = true;
+        LOG.info("Closing application window; saving pending changes and stopping services.");
+        mapSession.saveOnExit();
+        diagnostics.hide();
+        if (handoutWindow != null) {
+            handoutWindow.close();
+        }
+        if (audioControls != null) {
+            audioControls.shutdown();
+        }
+        playerWindow.closePlayerWindow();
+        remoteSession.stopRemoteSessions().whenComplete((unused, failure) -> Platform.runLater(() -> {
+            if (failure != null) {
+                LOG.warn("Remote session cleanup failed while closing the application.", failure);
+            }
+            Platform.exit();
+        }));
+    }
+
+    /**
+     * Leaving the window ends gestures and autosaves; returning picks up settings edited by hand in the meantime.
+     */
+    private void windowFocusChanged(boolean focused) {
+        if (!focused) {
+            fogEditing.roomHidePreview = false;
             groupSelection.finishNudge();
-            lightEditing.hideLightMenu();
-        });
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (embeddedContentHasFocus(scene)) return;
-            if (onlineController == null || !onlineController.running()) return;
-            KeyCode key = OnlinePlayController.onlinePauseKey();
-            if (key == null || event.getCode() != key || event.isControlDown() || event.isAltDown()
-                    || event.isShiftDown() || event.isMetaDown() || event.isShortcutDown()) {
-                return;
-            }
-            if (scene.getFocusOwner() instanceof TextInputControl || textEditing.textEditor.isFocused()) return;
-            onlineController.setPaused(!onlineController.paused());
-            event.consume();
-        });
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            int number = PartyDock.shortcutNumber(event.getCode());
-            if (number == 0 || event.isControlDown() || event.isAltDown()
-                    || event.isShiftDown() || event.isMetaDown()) return;
-            if (embeddedContentHasFocus(scene)
-                    || scene.getFocusOwner() instanceof TextInputControl || textEditing.textEditor.isFocused()) return;
-            if (state.getActiveTool() != EditorTool.SELECT || canvas.laserToolActive || canvas.interactionInProgress()) return;
-            if (onlinePanel == null) return;
-            Node focus = scene.getFocusOwner();
-            if (focus != dmCanvas && !onlinePanel.partyDock().containsFocus(focus)) return;
-            if (onlinePanel.partyDock().activateNumberShortcut(number)) event.consume();
-        });
-        scene.setOnKeyPressed(event -> {
-            if (embeddedContentHasFocus(scene)) return;
-            if (event.isControlDown() && event.getCode() == KeyCode.S) {
-                mapSession.handleSave();
-                event.consume();
-                return;
-            }
-            if (textEditing.textEditor.isFocused()) {
-                return;
-            }
-            if (event.isControlDown() && event.getCode() == KeyCode.Z) {
-                editorHistory.undo();
-                event.consume();
-                return;
-            }
-            if (event.isControlDown() && event.getCode() == KeyCode.Y) {
-                editorHistory.redo();
-                event.consume();
-                return;
-            }
-            if (scene.getFocusOwner() instanceof TextInputControl) {
-                return;
-            }
-            if (canvas.laserToolActive && event.getCode() != KeyCode.ESCAPE && event.getCode() != KeyCode.P
-                    && event.getCode() != KeyCode.L) {
-                return;
-            }
-            if ((event.getCode() == KeyCode.PAGE_UP || event.getCode() == KeyCode.PAGE_DOWN) && state.getMultiLevelFile() != null) {
-                multiLevel.stepLevel(event.getCode() == KeyCode.PAGE_UP ? 1 : -1);
-                event.consume();
-                return;
-            }
-            if (event.isControlDown() && event.getCode() == KeyCode.C) {
-                if (groupSelection.copySelection()) {
-                    event.consume();
-                }
-                return;
-            }
-            if (event.isControlDown() && event.getCode() == KeyCode.V) {
-                if (groupSelection.pasteSelection()) {
-                    event.consume();
-                }
-                return;
-            }
-            if (event.getCode() == KeyCode.P) {
-                canvas.setPingArmed(true);
-                return;
-            }
-            if (event.getCode() == KeyCode.G && !event.isControlDown() && !event.isAltDown()
-                    && !event.isShiftDown() && !event.isMetaDown() && onlinePanel != null
-                    && onlinePanel.partyDock().isVisible()) {
-                onlinePanel.partyDock().toggleOpen();
-                event.consume();
-                return;
-            }
-            if (event.getCode() == KeyCode.M && !event.isControlDown() && !event.isAltDown()
-                    && !event.isShiftDown() && !event.isMetaDown()) {
-                if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
-                    audioControls.toggleOverlay();
-                    event.consume();
-                }
-                return;
-            }
-            if (event.getCode() == KeyCode.L && !event.isControlDown() && !event.isAltDown() && !event.isMetaDown()) {
-                canvas.setLaserToolActive(!canvas.laserToolActive);
-                event.consume();
-                return;
-            }
-            if (event.getCode() == KeyCode.ESCAPE) {
-                if (audioControls != null && audioControls.closeOverlay()) {
-                    event.consume();
-                    return;
-                }
-                if (onlinePanel != null && onlinePanel.partyDock().close()) {
-                    event.consume();
-                    return;
-                }
-                canvas.cancelActiveTool();
-            }
-            if (event.getCode() == KeyCode.DELETE || event.getCode() == KeyCode.BACK_SPACE) {
-                if (state.getSelectedMeasurementId() != null && onlineController != null && onlineController.server() != null) {
-                    onlineController.server().measurements().stream().filter(m -> m.id().equals(state.getSelectedMeasurementId()))
-                            .findFirst().ifPresent(m -> onlineController.server().dmMeasurement(m, true));
-                    state.setSelectedMeasurementId(null);
-                    renderDm();
-                    event.consume();
-                    return;
-                }
-                groupSelection.finishNudge();
-                groupSelection.pruneGroup();
-                if (!state.getGroupKeys().isEmpty()) {
-                    groupSelection.deleteGroup();
-                } else if (tokenEditing.findToken(state.getSelectedTokenId()) != null) {
-                    tokenEditing.removeToken(state.getSelectedTokenId());
-                } else if (textEditing.findTextBox(state.getSelectedTextId()) != null) {
-                    textEditing.deleteSelectedText();
-                } else if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
-                    overlayEditing.deleteSelectedOverlay();
-                } else if (state.getSelectedLight() != null && lightEditing.findLightById(state.getSelectedLight().getId()) != null) {
-                    lightEditing.removeLight(state.getSelectedLight().getId());
-                } else if (state.getSelectedLayer() != null && !imageLayers.isImageLayerLocked()) {
-                    imageLayers.deleteSelectedLayer();
-                }
-                event.consume();
-            }
-        });
-        stage.setScene(scene);
-        stage.getIcons().setAll(appIcons());
-        stage.setOnCloseRequest(event -> {
-            event.consume();
-            if (stopping) {
-                return;
-            }
-            if (state.isIoBusy() && onlineController != null && onlineController.running()) {
-                status("Wait for the current file operation before closing.");
-                return;
-            }
-            if (!onlineMaps.onlinePlayerMaps.isEmpty()) {
-                try {
-                    onlineMaps.saveOnlinePlayerMap();
-                } catch (IOException | RuntimeException ex) {
-                    onlineMaps.reportOnlineMapFailure("Could not save the players' map", ex);
-                    return;
-                }
-            }
-            stopping = true;
-            LOG.info("Closing application window; saving pending changes and stopping services.");
-            mapSession.saveOnExit();
-            diagnostics.hide();
-            if (handoutWindow != null) {
-                handoutWindow.close();
-            }
-            if (audioControls != null) {
-                audioControls.shutdown();
-            }
-            playerWindow.closePlayerWindow();
-            remoteSession.stopRemoteSessions().whenComplete((unused, failure) -> Platform.runLater(() -> {
-                if (failure != null) {
-                    LOG.warn("Remote session cleanup failed while closing the application.", failure);
-                }
-                Platform.exit();
-            }));
-        });
-        mapSession.updateWindowTitle();
-        stage.show();
-        LOG.info("Main window shown; map library at {}", libraryRoot);
-        applyLocalApiSettings();
-
-        stage.focusedProperty().addListener((obs, was, focused) -> {
-            if (!focused) {
-                fogEditing.roomHidePreview = false;
-                groupSelection.finishNudge();
-                playerViewport.finishPlayerViewportDrag();
-                mapSession.autoSaveIfDirty();
-            } else if (preferences.pollExternalChange()) {
-                // The reload already applied tuning values and texture settings edited by hand.
-                controls.applySectionVisibility();
-                playerWindow.applyPlayerGridSetting();
-                atmosphere.syncWeatherIndoorsToggle();
-                controls.applyApiUrlOptionVisibility();
-                synchronizeAudioControls();
-                status("Settings reloaded from " + preferences.getFile().getFileName()
-                        + " (entries marked 'Restart required' apply after a restart)");
-                applyLocalApiSettings();
-            }
-        });
-        Timeline autoSaveTicker = new Timeline(
-                new KeyFrame(Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> mapSession.autoSaveTick()));
-        autoSaveTicker.setCycleCount(Animation.INDEFINITE);
-        autoSaveTicker.play();
-
-        scene.addEventFilter(InputEvent.ANY, frameLoop::recordInteractionInput);
-        frameLoop.start();
-    }
-
-    // ---- DM controls panel (right side) ----
-
-    private String localApiBaseUrl() {
-        int port = localApiServer == null ? Tuning.API_PORT.get() : localApiServer.port();
-        return Tuning.API_COPY_ADDRESS.get().equals("local")
-                ? "http://127.0.0.1:" + port : LocalApiServer.baseUrl(port);
-    }
-
-    private String mapApiUrl(Path file) {
-        try {
-            var map = mapLibrary.findApiMap(file).orElseThrow(
-                    () -> new LocalApiServer.ApiException(404, "Map is not in the library."));
-            return localApiBaseUrl() + "/api/maps/" + map.id() + "/switch";
-        } catch (IOException ex) {
-            throw new LocalApiServer.ApiException(500, "Could not read map ID: " + ex.getMessage());
-        }
-    }
-
-    void applyLocalApiSettings() {
-        if (remoteWorkspace.retainedLocalWorkspace != null || !Tuning.API_ENABLED.get()) {
-            if (localApiServer != null) {
-                LocalApiServer previous = localApiServer;
-                localApiServer = null;
-                previous.close();
-                status("Local control API disabled.");
-            }
-            return;
-        }
-        int port = Tuning.API_PORT.get();
-        if (localApiServer != null && localApiServer.port() == port) {
-            return;
-        }
-        LocalApiServer server = new LocalApiServer(port, localApiRoutes::handle);
-        try {
-            server.start();
-            LocalApiServer previous = localApiServer;
-            localApiServer = server;
-            if (previous != null) {
-                previous.close();
-            }
-            status("Local control API listening at " + server.baseUrl());
-        } catch (IOException ex) {
-            server.close();
-            statusFailure("Could not start local control API: " + ex.getMessage()
-                    + (localApiServer == null ? "" : ". Still listening at " + localApiServer.baseUrl()), ex);
+            playerViewport.finishPlayerViewportDrag();
+            mapSession.autoSaveIfDirty();
+        } else if (preferences.pollExternalChange()) {
+            // The reload already applied tuning values and texture settings edited by hand.
+            controls.applySectionVisibility();
+            playerWindow.applyPlayerGridSetting();
+            atmosphere.syncWeatherIndoorsToggle();
+            controls.applyApiUrlOptionVisibility();
+            synchronizeAudioControls();
+            status("Settings reloaded from " + preferences.getFile().getFileName()
+                    + " (entries marked 'Restart required' apply after a restart)");
+            localApi.applySettings();
         }
     }
 
@@ -809,17 +480,10 @@ public class DungeonMasterMapToolApplication extends Application {
             mapSession.adjacentPrefetch.close();
         }
         multiLevel.levelPreviews.close();
-        if (localApiServer != null) {
-            localApiServer.close();
-            localApiServer = null;
-        }
+        localApi.close();
         WorkScheduler.shutdownShared();
         LOG.info("Application stopped.");
     }
-
-    // ---- Active tool feedback (chip + cursor) ----
-
-    // ---- Map library integration ----
 
     void openHandoutWindow(Stage owner) {
         if (remoteHandoutLibrary != null && remoteHandoutLibrary.store() == null) {
@@ -858,127 +522,14 @@ public class DungeonMasterMapToolApplication extends Application {
         mapView.render();
     }
 
-    // ---- New / import / open / save ----
-
-    // ---- Tools & fog editing ----
-
-    // ---- Project switching & control sync ----
-
     void switchProject(DmProject next, Path file) {
         switchProject(next, file, null);
     }
 
+    /** Makes {@code next} the open map; see {@link MapActivation#activate}. */
     void switchProject(DmProject next, Path file, MapSessionController.LevelContext level) {
-        if (measuring.measureDraft != null) measuring.cancelMeasureDraft();
-        measuring.measurementDrag = null;
-        state.setSelectedMeasurementId(null);
-        try {
-            onlineMaps.prepareOnlineMapSwitch(next, file, level);
-        } catch (IOException ex) {
-            onlineMaps.reportOnlineMapFailure("Could not save the players' map", ex);
-            throw new IllegalStateException("Could not save the players' map: " + ex.getMessage(), ex);
-        }
-        if (onlineMaps.onlineHosted() && state.getProject() != null && next != state.getProject()) {
-            OnlineMapCoordinator.ParkedOnlineMap returning = onlineMaps.parkedOnlineMap(file, level, next);
-            if (returning != null) {
-                next = returning.map.project();
-                if (level != null && level.manifest().getShared() != null) {
-                    mapLibrary.multiLevels().applyShared(level.manifest().getShared(), next);
-                }
-                onlineMaps.onlinePlayerMaps.remove(returning.map.key());
-            }
-            if (Tuning.ONLINE_AUTO_PULL_PLAYERS.get()) onlineMaps.clearOnlinePlayerMaps();
-        }
-        LOG.info("Activating map {}{}", file, level == null ? "" : " (level " + level.levelId() + " of " + level.manifestFile() + ")");
-        if (remoteMapsHost != null) remoteMapsHost.invalidate();
-        mapSession.prefetchGeneration++;
-        mapSession.cancelImageAdds();
-        if (mapSession.adjacentPrefetch != null) {
-            mapSession.adjacentPrefetch.close();
-            mapSession.adjacentPrefetch = null;
-        }
-        multiLevel.levelPreviews.clear();
-        groupSelection.finishNudge();
-        playerViewport.finishPlayerViewportDrag();
-        textEditing.commitTextEdit();
-        if (playerWindow.frozenPlayerProject == null) {
-            playerWindow.capturePlayerTransition();
-        }
-        state.setProject(next);
-        if (onlinePanel != null && onlinePanel.selectedCampaign() != null) {
-            ActorTokenArtwork.synchronize(state.getProject(), onlinePanel.selectedCampaign(), onlineController.store());
-        }
-        state.setSelectedTokenId(null);
-        tokenEditing.tokenDragBefore = null;
-        tokenEditing.draggingToken = false;
-        tokenEditing.resizingToken = false;
-        tokenEditing.rotatingToken = false;
-        state.getProject().getViews().setPlayerFrozen(false);
-        state.setProjectFile(file);
-        state.setMultiLevelFile(level == null ? null : level.manifestFile());
-        state.setMultiLevelManifest(level == null ? null : level.manifest());
-        state.setCurrentLevelId(level == null ? null : level.levelId());
-        multiLevel.updateLevelSwitcher();
-        new FogService().ensureMask(state.getProject());
-        mapSession.centerUnsetCameras(state.getProject());
-        lightingEngine.reset();
-        fogEditing.roomBarrier = null;
-        fogEditing.roomPreview = null;
-        canvas.geometryPreviewHover = false;
-        groupSelection.clearGroup();
-        state.setSelectedLayer(null);
-        state.setSelectedLight(null);
-        state.setSelectedOverlayId(null);
-        overlayEditing.draftOverlay = null;
-        wallEditing.draftWall = null;
-        overlayEditing.draggingOverlay = false;
-        overlayEditing.resizingOverlay = false;
-        state.setSelectedTextId(null);
-        textEditing.draftText = null;
-        textEditing.draggingText = false;
-        textEditing.resizingTextHandle = -1;
-        fogEditing.fogDragging = false;
-        editorHistory.clearStacks();
-        editorHistory.bumpVersion();
-        editorHistory.feedback().clear();
-        mapSession.savedFingerprint = mapSession.fingerprintOrNull(state.getProject());
-        controls.syncControlsFromProject();
-        if (state.getActiveTool() == EditorTool.TEXT) {
-            textEditing.loadTextSettingsIntoControls();
-        }
-        if (mapBrowser != null) {
-            mapBrowser.updateCurrentMap();
-        }
-        onlineMaps.updateOnlineMapControls();
-        if (onlineController != null && onlineController.running()) onlineController.publishNow();
-        mapSession.updateWindowTitle();
-        mapSession.scheduleAdjacentPrefetch();
-        if (remoteWorkspace.remoteWorkspaceHost != null) {
-            playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
-            state.getProject().getViews().setPlayerFrozen(playerWindow.frozenPlayerProject != null);
-            remoteWorkspace.remoteCommitPending = false;
-            remoteWorkspace.remoteWorkspaceHost.switchedContext();
-            remoteWorkspace.remoteViewStamp = remoteWorkspace.remoteViewStamp();
-        }
+        mapActivation.activate(next, file, level);
     }
-
-    // ---- Wall editing ----
-
-    // ---- Player scale (1 inch per tile) ----
-
-    // ---- Map switching ----
-
-    // ---- Multilevel maps ----
-
-    // ---- Effects (AOE overlays) ----
-
-    // ---- Text boxes ----
-
-    // Text style controls
-
-    // ---- Multi-selection (rectangle / Ctrl+click) ----
-
-    // ---- Light context menu ----
 
     /** Map library folder: setting library.folder, default 'dmmap-projects' beside the audio library. */
     private Path resolveProjectsRoot() {
@@ -997,13 +548,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void showStatus(String text) {
-        if (statusLabel != null) {
-            statusLabel.setText(text);
-            if (statusTooltip != null) {
-                statusTooltip.setText("Current activity: " + text);
-            }
-            statusLabel.setAccessibleText("Current activity: " + text);
-        }
+        statusBarView.show(text);
     }
 
     void attachAudioControls() {
@@ -1091,4 +636,8 @@ public class DungeonMasterMapToolApplication extends Application {
     final DmMapView mapView = new DmMapView(this);
     final RenderDiagnostics diagnostics = new RenderDiagnostics();
     final FrameLoop frameLoop = new FrameLoop(this);
+    final DmSceneInput sceneInput = new DmSceneInput(this);
+    final LocalApiHosting localApi = new LocalApiHosting(this);
+    final ApplicationStatusBar statusBarView = new ApplicationStatusBar(this);
+    final MapActivation mapActivation = new MapActivation(this);
 }

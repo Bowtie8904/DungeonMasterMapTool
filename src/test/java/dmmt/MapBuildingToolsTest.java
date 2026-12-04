@@ -141,35 +141,35 @@ class MapBuildingToolsTest {
                 var hidden = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(first);
                 assertEquals(java.util.List.of("Light"), hidden.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).map(javafx.scene.control.Menu::getText).toList());
-                var listed = (java.util.List<?>) f.app.localApiRoutes.handle("/api/character-lights", Map.of());
+                var listed = (java.util.List<?>) f.app.localApi.routes.handle("/api/character-lights", Map.of());
                 assertEquals(2, listed.size());
-                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("rangeTiles", "9.5", "enabled", "false",
+                f.app.localApi.routes.handle("/api/character-lights/first", Map.of("rangeTiles", "9.5", "enabled", "false",
                         "color", "#A8C8FF", "brightness", "0.4", "castsShadows", "false", "revealMode", "NONE",
                         "flicker", "0", "flickerSpeed", "2"));
-                var state = (Map<?, ?>) f.app.localApiRoutes.handle("/api/character-lights/second", Map.of());
+                var state = (Map<?, ?>) f.app.localApi.routes.handle("/api/character-lights/second", Map.of());
                 assertEquals(new dmmt.online.Campaign.ActorLightSettings(9.5, "#A8C8FF", 0.4, false, false,
                         DmProject.RevealMode.NONE, 0, 2), state.get("settings"));
                 for (var invalid : java.util.List.of(Map.of("enabled", "0"), Map.of("rangeTiles", "NaN"),
                         Map.of("unknown", "1"), Map.of("reset", "true", "enabled", "true"))) {
                     assertThrows(dmmt.api.LocalApiServer.ApiException.class,
-                            () -> f.app.localApiRoutes.handle("/api/character-lights/first", invalid));
+                            () -> f.app.localApi.routes.handle("/api/character-lights/first", invalid));
                 }
-                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("reset", "true"));
+                f.app.localApi.routes.handle("/api/character-lights/first", Map.of("reset", "true"));
                 assertEquals(6 * cell, second.getEquipmentLight().getRange());
                 assertSame(manual, first.getLight());
                 f.project.getFog().setEnabled(true);
-                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                f.app.localApi.routes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
                 var fog = f.project.getFog().getMask();
                 assertFalse(fog.getRevealedEncoded().isEmpty());
                 var playerFog = players.getFog().getMask();
                 assertFalse(playerFog.getRevealedEncoded().isEmpty());
                 fog.setRevealedEncoded("");
                 playerFog.setRevealedEncoded("");
-                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("color", "#A8C8FF"));
+                f.app.localApi.routes.handle("/api/character-lights/first", Map.of("color", "#A8C8FF"));
                 assertTrue(fog.getRevealedEncoded().isEmpty(), "Color edits must not re-clear deliberately covered fog");
                 assertTrue(playerFog.getRevealedEncoded().isEmpty());
-                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "NONE"));
-                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                f.app.localApi.routes.handle("/api/character-lights/first", Map.of("revealMode", "NONE"));
+                f.app.localApi.routes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
                 assertFalse(fog.getRevealedEncoded().isEmpty(), "Re-enabling persistent reveal must invalidate every character light");
                 f.app.editorHistory.undo();
                 assertTrue(fog.getRevealedEncoded().isEmpty());
@@ -177,7 +177,7 @@ class MapBuildingToolsTest {
                 f.app.editorHistory.redo();
                 assertFalse(fog.getRevealedEncoded().isEmpty());
                 assertFalse(playerFog.getRevealedEncoded().isEmpty());
-                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("reset", "true"));
+                f.app.localApi.routes.handle("/api/character-lights/first", Map.of("reset", "true"));
                 controller.campaignEdited(campaign);
                 assertNull(controller.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
             } finally {
@@ -362,7 +362,7 @@ class MapBuildingToolsTest {
         onFx(() -> {
             Fixture f = fixture();
             reference.set(f);
-            set(f.app, "statusLabel", new javafx.scene.control.Label());
+            f.app.statusBarView.statusLabel = new javafx.scene.control.Label();
             f.app.mapSession.addImageLayerFromFile(first);
             f.app.mapSession.addImageLayerFromFile(second);
             f.app.mapSession.addImageLayerFromFile(invalid);
@@ -378,7 +378,7 @@ class MapBuildingToolsTest {
             assertEquals(120, f.project.getImageLayers().getFirst().getWidth());
             assertEquals(80, f.project.getImageLayers().getFirst().getHeight());
             assertEquals(second.toAbsolutePath().toString(), f.project.getImageLayers().getLast().getPath());
-            assertTrue(((javafx.scene.control.Label) get(f.app, "statusLabel")).getText().contains("Could not add image"));
+            assertTrue(f.app.statusBarView.statusLabel.getText().contains("Could not add image"));
             f.api.execute("tools.undo", Map.of());
             assertEquals(1, f.project.getImageLayers().size());
             f.api.execute("tools.redo", Map.of());
@@ -405,7 +405,7 @@ class MapBuildingToolsTest {
             Fixture f = fixture();
             reference.set(f);
             f.app.playerWindow.frozenPlayerProject = frozen;
-            set(f.app, "statusLabel", new javafx.scene.control.Label());
+            f.app.statusBarView.statusLabel = new javafx.scene.control.Label();
             set(f.app, "mapCenter", new javafx.scene.layout.StackPane());
             f.app.mapSession.switchToMap(map, null);
         });
@@ -420,7 +420,7 @@ class MapBuildingToolsTest {
             assertFalse(busy.get(), "Preparation must settle");
             assertSame(f.project, f.app.state.getProject());
             assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
-            assertTrue(((javafx.scene.control.Label) get(f.app, "statusLabel")).getText().contains("Could not switch map"));
+            assertTrue(f.app.statusBarView.statusLabel.getText().contains("Could not switch map"));
             assertFalse(((javafx.scene.layout.StackPane) get(f.app, "loadingOverlay")).isVisible());
         });
     }

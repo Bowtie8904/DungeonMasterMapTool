@@ -243,7 +243,7 @@ class OnlineMapSwitchTest {
                 assertSame(f.initial, f.parkedProject());
                 Field running = dmmt.app.LocalApiRoutes.class.getDeclaredField("actionRunning");
                 running.setAccessible(true);
-                running.set(f.app.localApiRoutes, true);
+                running.set(f.app.localApi.routes, true);
                 assertThrows(dmmt.api.LocalApiServer.ApiException.class, () -> f.app.onlineMaps.pullOnlinePlayers());
                 assertSame(f.initial, f.parkedProject());
             } finally {

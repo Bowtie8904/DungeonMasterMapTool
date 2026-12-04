@@ -104,10 +104,8 @@ class DmChatWiringTest {
                 assertFalse(dot.isVisible(), "opening the flyout marks read");
 
                 // Focus guard: the chat's WebView owning the focus blocks the map shortcuts.
-                Method guard = app.getClass().getDeclaredMethod("embeddedContentHasFocus", Scene.class);
-                guard.setAccessible(true);
                 chat.webView().requestFocus();
-                assertTrue((Boolean) guard.invoke(app, stage[0].getScene()));
+                assertTrue(app.sceneInput.embeddedContentHasFocus(stage[0].getScene()));
 
                 // Pop-out re-parents the same view; Bring it back docks it again.
                 app.onlinePlay.popOutChat();
@@ -117,7 +115,7 @@ class DmChatWiringTest {
                 assertEquals(380, popout.getScene().getWidth());
                 assertEquals(640, popout.getScene().getHeight());
                 assertTrue(chat.isShown());
-                assertFalse((Boolean) guard.invoke(app, stage[0].getScene()), "a popped-out chat does not block the map window");
+                assertFalse(app.sceneInput.embeddedContentHasFocus(stage[0].getScene()), "a popped-out chat does not block the map window");
                 chatSection.railButton().setSelected(false);
                 assertTrue(chat.isShown(), "closing the flyout does not hide the pop-out");
                 popout.close();

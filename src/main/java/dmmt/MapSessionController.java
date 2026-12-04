@@ -167,7 +167,7 @@ final class MapSessionController {
             app.status("That map is already open.");
             return;
         }
-        if (app.localApiRoutes.isActionRunning()) {
+        if (app.localApi.routes.isActionRunning()) {
             app.textEditing.commitTextEdit();
             if (app.state.getProjectFile() == null && hasContent(app.state.getProject())) {
                 throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
@@ -184,7 +184,7 @@ final class MapSessionController {
             return;
         }
         switchToMap(file);
-        if (app.localApiRoutes.isActionRunning() && !app.state.isIoBusy()) {
+        if (app.localApi.routes.isActionRunning() && !app.state.isIoBusy()) {
             throw new LocalApiServer.ApiException(500, "Map switch could not be started; see the DM status bar.");
         }
     }
@@ -619,7 +619,7 @@ final class MapSessionController {
             if (touchesOpenMap) {
                 scheduleAdjacentPrefetch();
             }
-            if (app.statusLabel.getText().equals(busyMessage)) {
+            if (app.statusBarView.statusLabel.getText().equals(busyMessage)) {
                 app.status("Done.");
             }
         }, ex -> {

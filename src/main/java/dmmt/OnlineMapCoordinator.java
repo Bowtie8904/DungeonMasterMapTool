@@ -211,7 +211,7 @@ final class OnlineMapCoordinator {
 
     void reportOnlineMapFailure(String header, Throwable failure) {
         app.statusFailure(header + ": " + failure.getMessage(), failure);
-        if (!app.localApiRoutes.isActionRunning() && app.primaryStage != null && app.primaryStage.isShowing()) {
+        if (!app.localApi.routes.isActionRunning() && app.primaryStage != null && app.primaryStage.isShowing()) {
             Dialogs.error(app.primaryStage, header, failure.getMessage());
         }
     }
@@ -262,7 +262,7 @@ final class OnlineMapCoordinator {
                     : "Selected players moved to the current map and level.");
         } catch (IOException | RuntimeException ex) {
             reportOnlineMapFailure("Could not pull players", ex);
-            if (app.localApiRoutes.isActionRunning()) {
+            if (app.localApi.routes.isActionRunning()) {
                 throw new LocalApiServer.ApiException(500, "Could not pull players: " + ex.getMessage());
             }
         }
@@ -270,7 +270,7 @@ final class OnlineMapCoordinator {
 
     /** Menus only open for a click on a visible button; API commands and hidden controls act directly. */
     boolean canShowOnlineMapMenu(Button button) {
-        return !app.localApiRoutes.isActionRunning() && button.isVisible() && button.getScene() != null
+        return !app.localApi.routes.isActionRunning() && button.isVisible() && button.getScene() != null
                 && button.getScene().getWindow() != null && button.getScene().getWindow().isShowing();
     }
 

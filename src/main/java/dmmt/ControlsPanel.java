@@ -643,7 +643,7 @@ final class ControlsPanel {
             app.playerWindow.applyPlayerGridSetting();
             app.atmosphere.syncWeatherIndoorsToggle();
             applyApiUrlOptionVisibility();
-            app.applyLocalApiSettings();
+            app.localApi.applySettings();
             app.synchronizeAudioControls();
         }, query -> app.remoteSession.remoteConnectionController == null
                 ? CompletableFuture.failedFuture(

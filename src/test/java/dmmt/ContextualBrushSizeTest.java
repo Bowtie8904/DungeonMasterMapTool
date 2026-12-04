@@ -370,7 +370,7 @@ class ContextualBrushSizeTest {
         onFx(() -> {
             Fixture f = fixture();
             Label status = new Label();
-            set(f.app, "statusLabel", status);
+            f.app.statusBarView.statusLabel = status;
             var layer = DmProject.ImageLayer.builder().id("image").width(20).height(20).build();
             f.project.getImageLayers().add(layer);
             f.app.state.setSelectedLayer(layer);
