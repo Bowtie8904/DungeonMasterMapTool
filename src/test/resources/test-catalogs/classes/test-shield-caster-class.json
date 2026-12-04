@@ -1,0 +1,42 @@
+{
+ "id": "test-shield-caster-class",
+ "name": "Test Shield Caster Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "A fictional class whose feature adds Proficiency to Evasion while Hope is high.",
+ "startingHp": 5,
+ "startingEvasion": 11,
+ "features": [
+  {
+   "name": "Test Hope Shield",
+   "text": "While you have at least 2 Hope, add your Proficiency to your Evasion.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "condition": {
+       "expr": "(actor.tracks.hope.current >= 2)"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": {
+         "expr": "actor.base.proficiency"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

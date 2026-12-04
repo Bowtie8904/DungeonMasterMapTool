@@ -1,32 +1,37 @@
-// Rest-coupled entries on live sheets: Armorer (an ally repair the rest request carries), Recovery (an ally's effect chosen in
-// the dialog, its long-rest move in a short rest), Safe Haven (a cast before the rest, its effect's extra move), Cockerel Claw Tea
-// (refreshUses) and Duneborne's Oasis (a rest report reroll). Contract: "Cross-actor rest operations, casts and rerolls" in
+// Rest rules that reach other characters or the rest report, on test catalog entries: an ally repair the rest request carries,
+// an ally's effect chosen in the dialog (and its long-rest move in a short rest), a cast before the rest and its effect's extra
+// move, refreshUses and a rest report reroll. Contract: "Cross-actor rest operations, casts and rerolls" in
 // docs/AUTOMATION_V2_SCHEMA.md.
 import { describe, expect, it, vi } from 'vitest';
 import { restRerollButtons } from './sheet/sheet-actions';
 import type { CommitRequest } from './automation/surfaces';
-import type { Automation } from '../automation/schema';
+import type { Automation, Rule } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/cross-actor-rest.json';
 import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots } from './rest';
-import { restChoices, restRuleId, findRestRule, restTargetQuestion } from './rest-rules';
+import { restChoices, restTargetQuestion } from './rest-rules';
 import { syncAutomationState } from './automation-state';
-import { dice, liveFiles, lookup, optionsFor, picksFor, sheet, state, uses } from '../test-support/rest';
+import { catalogFiles, dice, lookup, nameOf, optionsFor, picksFor, ruleLabel, ruleLine, sheet, state, trackChange, uses } from '../test-support/rest';
 import { linkedActorSnapshot, sheetContext, sheetSources } from './automation/dispatch';
 import { runRule } from '../automation/runtime';
 import type { ActorSnapshot } from '../automation/evaluate';
 import type { LinkedActor } from '../protocol';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived } from './engine';
+import { sharedPlural, sharedText } from './text-catalog';
+import { trackCountText } from './texts';
 
-const ARMORER = { slot: 'card', category: 'domain-cards', id: 'armorer' } as const;
-const RECOVERY = { slot: 'card', category: 'domain-cards', id: 'recovery' } as const;
-const SAFE_HAVEN = { slot: 'card', category: 'domain-cards', id: 'safe-haven' } as const;
-const TEA = { slot: 'consumable', category: 'consumables', id: 'cockerel-claw-tea' } as const;
-const OASIS = { slot: 'heritage', category: 'communities', id: 'duneborne', feature: 'Oasis' } as const;
-const REPAIR = 'Repair Armor (1d4+Tier Armor Slots)';
-const REPAIR_ALL = 'Repair All Armor';
-const TEND_ALL = 'Tend to All Wounds (clear all HP)';
-const STRESS = 'Clear Stress (1d4+Tier)';
+const REPAIRER = { slot: 'card', category: 'domain-cards', id: 'test-ally-armor-repair-card' } as const;
+const LONG_MOVE = { slot: 'card', category: 'domain-cards', id: 'test-ally-long-move-card' } as const;
+const SHELTER = { slot: 'card', category: 'domain-cards', id: 'test-shelter-cast-card' } as const;
+const TEA = { slot: 'consumable', category: 'consumables', id: 'test-refresh-tea' } as const;
+const REROLL = { slot: 'heritage', category: 'communities', id: 'test-reroll-community', feature: 'Test Reroll' } as const;
+
+/** The step of type `type` in rule `ruleId` of the picked entry (searched through forEach steps). */
+function stepOf<T>(pick: typeof REPAIRER | typeof LONG_MOVE, ruleId: string, type: string): T {
+  const rule = (lookup(catalogFiles, pick).automation as unknown as { rules: Rule[] }).rules.find(item => item.id === ruleId)!;
+  const steps = rule.steps.flatMap(step => step.type === 'forEach' ? [step, ...step.steps] : [step]);
+  return steps.find(step => step.type === type) as T;
+}
 
 const linked = (id: string, name: string, armor: number, effects: LinkedActor['effects'] = []): LinkedActor => ({ id, name, level: 3,
   hp: { on: 2, slots: 6 }, stress: { on: 1, slots: 6 }, hope: { on: 2, slots: 6 }, armorTrack: { on: armor, slots: 4 }, permanentHp: 0,
@@ -38,22 +43,25 @@ function setCounters(c: CharacterSheet, key: string, counters: Record<string, { 
   state.sources[key] = { ...state.sources[key] ?? { source: { kind: kind.kind, name: kind.name } }, counters };
 }
 const party = (...actors: LinkedActor[]): Record<string, ActorSnapshot> => Object.fromEntries(actors.map(actor => [actor.id, linkedActorSnapshot(actor)]));
+/** The report part of a change of another character's core track. */
+const otherClear = (actor: string, amount: number, track: string) => sharedText('report.otherActor', { actor, line: trackChange('clear', amount, track) });
 
-/** The repair of the other characters for Armorer: each clears min(marked, repairAllies). */
+/** The repair of the other characters: each clears min(marked, repair). */
 const expectedRepair = (actors: LinkedActor[], repair: number) => actors.map(actor => ({ id: actor.id, before: actor.armorTrack.on,
   after: actor.armorTrack.on - Math.min(actor.armorTrack.on, repair) }));
 
-describe('Armorer: the allies\' armor repair the rest request carries', () => {
+describe('an automatic move benefit repairing every other character\'s armor, carried by the rest request', () => {
   const allies = [linked('bo', 'Bo', 2), linked('cy', 'Cy', 0)];
-  for (const [kind, move] of [['short', REPAIR], ['long', REPAIR_ALL]] as const) {
+  const label = () => ruleLabel(REPAIRER, 'rest-modifier-0');
+  for (const [kind, move, rule] of [['short', 'repair', 'rest-modifier-0'], ['long', 'repair-all', 'rest-modifier-1']] as const) {
     it(`repairs every other character's armor after ${move} in a ${kind} rest, and the rest itself`, () => {
-      const v2 = sheet([ARMORER], c => { c.armorTrack.on = 3; });
-      const r2 = resolveRest(v2, kind, picksFor(v2, kind, [move], {}), {}, dice(2), { actors: party(...allies) });
+      const c = sheet([REPAIRER], c => { c.armorTrack.on = 3; });
+      const r = resolveRest(c, kind, picksFor(c, kind, [move], {}), {}, dice(2), { actors: party(...allies) });
       // The resting character's own repair, then the line of the allies' repair after the move.
-      expect(r2.lines).toEqual([kind === 'short' ? 'Repair Armor: clears 0 Armor Slots (1d4+3 = 2)' : 'Repair All Armor: clears 0 Armor Slots',
-        'Armorer: Rest move benefit: Bo: cleared 1 Armor Slot, Cy: cleared 0 Armor Slots']);
-      const ops = r2.allies!.flatMap(run => run.operations);
-      expect(r2.allies!.map(run => [run.name, run.rule, run.kind])).toEqual([['Armorer', kind === 'short' ? 'rest-modifier-0' : 'rest-modifier-1', 'card']]);
+      expect(r.lines).toHaveLength(2);
+      expect(r.lines[1]).toBe(ruleLine(nameOf(REPAIRER), label(), otherClear('Bo', 1, 'armor'), otherClear('Cy', 0, 'armor')));
+      const ops = r.allies!.flatMap(run => run.operations);
+      expect(r.allies!.map(run => [run.name, run.rule, run.kind, run.label])).toEqual([[nameOf(REPAIRER), rule, 'card', label()]]);
       expect(ops.map(op => ({ id: (op.resource as { resource: { actor: string } }).resource.actor, before: op.before, after: op.after })))
         .toEqual(expectedRepair(allies, 1));
       expect(ops[0]).toEqual({ type: 'change', resource: { resource: { actor: 'bo', track: 'armor' } }, operation: 'clear', requested: 1,
@@ -62,156 +70,154 @@ describe('Armorer: the allies\' armor repair the rest request carries', () => {
   }
 
   it('does nothing for a repair aimed at an ally, for another move, or without host-linked characters (the host gate)', () => {
-    const v2 = sheet([ARMORER], c => { c.armorTrack.on = 3; });
-    const ally = resolveRest(structuredClone(v2), 'short', picksFor(v2, 'short', [REPAIR], {}, [true]), {}, dice(2), { actors: party(...allies) });
+    const c = sheet([REPAIRER], c => { c.armorTrack.on = 3; });
+    const ally = resolveRest(structuredClone(c), 'short', picksFor(c, 'short', ['repair'], {}, [true]), {}, dice(2), { actors: party(...allies) });
     expect(ally.allies).toBeUndefined();
-    const other = resolveRest(structuredClone(v2), 'short', picksFor(v2, 'short', [STRESS], {}), {}, dice(2), { actors: party(...allies) });
+    const other = resolveRest(structuredClone(c), 'short', picksFor(c, 'short', ['stress'], {}), {}, dice(2), { actors: party(...allies) });
     expect(other.allies).toBeUndefined();
-    const offline = resolveRest(structuredClone(v2), 'short', picksFor(v2, 'short', [REPAIR], {}), {}, dice(2));
+    const offline = resolveRest(structuredClone(c), 'short', picksFor(c, 'short', ['repair'], {}), {}, dice(2));
     expect(offline.allies).toBeUndefined();
     // Without host-linked characters the rest says the other characters were skipped.
-    expect(offline.lines).toContain('Armorer: Rest move benefit: no other characters available');
+    expect(offline.lines).toContain(ruleLine(nameOf(REPAIRER), label(), 'no other characters available'));
   });
 
   it('never offers a character known by identity only (no saved sheet)', () => {
-    const v2 = sheet([ARMORER]);
+    const c = sheet([REPAIRER]);
     const actors = { ...party(allies[0]), npc: { ...linkedActorSnapshot(linked('npc', 'Wolf', 0)), sheetless: true as const } };
-    const r2 = resolveRest(v2, 'short', picksFor(v2, 'short', [REPAIR], {}), {}, dice(2), { actors });
-    expect(r2.allies![0].operations.map(op => (op.resource as { resource: { actor: string } }).resource.actor)).toEqual(['bo']);
+    const r = resolveRest(c, 'short', picksFor(c, 'short', ['repair'], {}), {}, dice(2), { actors });
+    expect(r.allies![0].operations.map(op => (op.resource as { resource: { actor: string } }).resource.actor)).toEqual(['bo']);
   });
 });
 
-describe('Recovery: an ally\'s long-rest move, chosen in the dialog', () => {
+describe('an ally\'s long-rest move, chosen in the dialog', () => {
   const allies = [linked('bo', 'Bo', 0), linked('cy', 'Cy', 1)];
-  const SWITCH = 'Recovery: Spend 1 Hope: allow an ally one long-rest move';
+  const SWITCH = () => `${nameOf(LONG_MOVE)}: ${ruleLabel(LONG_MOVE, 'rest-ally')}`;
+  const prompt = () => stepOf<{ prompt: string }>(LONG_MOVE, 'rest-ally', 'selectTargets').prompt;
 
-  it('offers the same switch and the caster\'s own long move in a short rest, and asks for one other character', () => {
-    const v2 = sheet([RECOVERY], c => { c.hope.on = 3; });
-    expect(restPassives(v2, 'short').map(item => [item.label, item.defaultOn])).toEqual([[SWITCH, false]]);
-    expect(restPassives(v2, 'long')).toEqual([]);
-    expect(canTakeLongMovesInShortRest(v2)).toBe(true);
-    const choice = restChoices(v2, 'short')[0];
-    expect(restTargetQuestion(v2, choice, party(...allies))).toEqual({ prompt: 'Choose an ally',
+  it('offers the switch in a short rest only and the caster\'s own long move, and asks for one other character', () => {
+    const c = sheet([LONG_MOVE], c => { c.hope.on = 3; });
+    expect(restPassives(c, 'short').map(item => [item.label, item.defaultOn])).toEqual([[SWITCH(), false]]);
+    expect(restPassives(c, 'long')).toEqual([]);
+    expect(canTakeLongMovesInShortRest(c)).toBe(true);
+    const choice = restChoices(c, 'short')[0];
+    expect(restTargetQuestion(c, choice, party(...allies))).toEqual({ prompt: prompt(),
       candidates: [{ id: 'bo', name: 'Bo' }, { id: 'cy', name: 'Cy' }], min: 1, max: 1 });
   });
 
   it('pays the Hope and gives the chosen ally the effect in the rest request', () => {
-    const v2 = sheet([RECOVERY], c => { c.hope.on = 3; });
-    const o2 = optionsFor(v2, 'short', { [SWITCH]: true });
-    const id = Object.keys(o2.passives!)[0];
-    o2.targets = { [id]: ['cy'] };
-    const r2 = resolveRest(v2, 'short', picksFor(v2, 'short', [TEND_ALL], o2), o2, dice(2), { actors: party(...allies) });
-    expect(r2.lines).toEqual(['Tend to All Wounds: clears 0 HP',
-      'Recovery: Spend 1 Hope: allow an ally one long-rest move: spent 1 Hope, Cy: gained Recovery']);
+    const c = sheet([LONG_MOVE], c => { c.hope.on = 3; });
+    const o = optionsFor(c, 'short', { [SWITCH()]: true });
+    const id = Object.keys(o.passives!)[0];
+    o.targets = { [id]: ['cy'] };
+    const r = resolveRest(c, 'short', picksFor(c, 'short', ['tend-all'], o), o, dice(2), { actors: party(...allies) });
+    const effect = stepOf<{ effect: { name: string; duration: string } & Record<string, unknown> }>(LONG_MOVE, 'rest-ally', 'applyEffect').effect;
+    expect(r.lines).toHaveLength(2);
+    expect(r.lines[1]).toBe(ruleLine(nameOf(LONG_MOVE), ruleLabel(LONG_MOVE, 'rest-ally'), sharedText('report.spent', { cost: trackCountText('hope', 1) }),
+      sharedText('report.otherActor', { actor: 'Cy', line: sharedText('report.effect.gained', { effect: effect.name }) })));
     // The rest pays the Hope on its own copy of the sheet.
-    expect(state(v2)).toMatchObject({ hp: 0, stress: 0, armor: 0, hope: 2, effects: [], shortRestsInRow: 1 });
-    const [run] = r2.allies!;
-    expect(run.operations).toEqual([{ type: 'applyEffect', holder: 'cy', id: expect.any(String), source: run.source,
-      effect: { key: 'Recovery', name: 'Recovery', kind: 'buff', duration: 'rest', stacking: 'replaceSource',
-        automation: { rules: [{ id: 'rest-config', trigger: { type: 'passive' }, steps: [{ type: 'restConfig', longMovesInShort: true }] }] } },
-      params: {} }]);
+    expect(state(c)).toMatchObject({ hp: 0, stress: 0, armor: 0, hope: 2, effects: [], shortRestsInRow: 1 });
+    const [run] = r.allies!;
+    expect(run.operations).toEqual([{ type: 'applyEffect', holder: 'cy', id: expect.any(String), source: run.source, effect, params: {} }]);
   });
 
   it('refuses the rest until an ally is chosen, and an ally that is not offered', () => {
-    const v2 = sheet([RECOVERY], c => { c.hope.on = 3; });
-    const o2 = optionsFor(v2, 'short', { [SWITCH]: true });
-    expect(() => resolveRest(structuredClone(v2), 'short', [], o2, dice(2), { actors: party(...allies) })).toThrow(/choose a character/);
-    const id = Object.keys(o2.passives!)[0];
-    expect(() => resolveRest(structuredClone(v2), 'short', [], { ...o2, targets: { [id]: ['zed'] } }, dice(2), { actors: party(...allies) }))
+    const c = sheet([LONG_MOVE], c => { c.hope.on = 3; });
+    const o = optionsFor(c, 'short', { [SWITCH()]: true });
+    expect(() => resolveRest(structuredClone(c), 'short', [], o, dice(2), { actors: party(...allies) }))
+      .toThrow(`${nameOf(LONG_MOVE)}: ${sharedPlural('blocked.chooseTargets', 1, { prompt: prompt(), count: 1 })}`);
+    const id = Object.keys(o.passives!)[0];
+    expect(() => resolveRest(structuredClone(c), 'short', [], { ...o, targets: { [id]: ['zed'] } }, dice(2), { actors: party(...allies) }))
       .toThrow(/choose available characters/);
   });
 
   it('lets the ally take one long-rest move in a short rest, and the rest then ends it', () => {
-    const v2Effect = { id: 'e1', until: 'rest', source: 'Recovery', sourceKey: 'c-recovery', params: {},
-      key: 'Recovery', name: 'Recovery', kind: 'buff', stacking: 'replaceSource',
-      automation: { rules: [{ id: 'rest-config', trigger: { type: 'passive' }, steps: [{ type: 'restConfig', longMovesInShort: true }] }] } };
-    const v2 = sheet([], c => { c.hp.on = 4; });
-    v2.effects.push(structuredClone(v2Effect) as unknown as CharacterSheet['effects'][number]);
-    syncAutomationState(v2);
+    const { duration: _duration, ...definition } = stepOf<{ effect: Record<string, unknown> }>(LONG_MOVE, 'rest-ally', 'applyEffect').effect;
+    const c = sheet([], c => { c.hp.on = 4; });
+    c.effects.push({ ...structuredClone(definition), id: 'e1', until: 'rest', source: nameOf(LONG_MOVE), sourceKey: 'c-long', params: {} } as never);
+    syncAutomationState(c);
     // Two slots, each offering the long-rest moves beside the short-rest ones.
-    const moves = ['Tend to Wounds (1d4+Tier HP)', STRESS, REPAIR, 'Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope',
-      TEND_ALL, 'Clear All Stress', REPAIR_ALL, 'Work on a Project'];
-    expect(restSlots(v2, 'short').map(slot => slot.moves.map(move => move.label))).toEqual([moves, moves]);
-    const r2 = resolveRest(v2, 'short', picksFor(v2, 'short', [TEND_ALL], {}), {}, dice(2));
-    expect(r2.lines).toEqual(['Tend to All Wounds: clears 4 HP']);
-    expect(state(v2)).toMatchObject({ hp: 0, hope: 2, effects: [], shortRestsInRow: 1 });
-    expect(v2.effects).toEqual([]);
+    const moves = ['tend', 'stress', 'repair', 'prepare', 'prepare-group', 'tend-all', 'stress-all', 'repair-all', 'project'];
+    expect(restSlots(c, 'short').map(slot => slot.moves.map(move => move.id))).toEqual([moves, moves]);
+    const r = resolveRest(c, 'short', picksFor(c, 'short', ['tend-all'], {}), {}, dice(2));
+    expect(r.lines).toHaveLength(1);
+    expect(state(c)).toMatchObject({ hp: 0, hope: 2, effects: [], shortRestsInRow: 1 });
+    expect(c.effects).toEqual([]);
   });
 });
 
-describe('Safe Haven: the spell cast before the rest and its extra move', () => {
-  const SWITCH = 'Safe Haven: Cast Safe Haven (2 Hope, +1 move)';
+describe('a choice cast before the rest and its effect\'s extra move', () => {
+  const SWITCH = () => `${nameOf(SHELTER)}: ${ruleLabel(SHELTER, 'rest-shelter')}`;
+  const MOVE_SLOTS = () => [sharedText('rest.slot.move', { number: 1 }), sharedText('rest.slot.move', { number: 2 })];
 
   it('offers the switch and extra slot, and refuses to resolve the rest before the cast', () => {
-    const v2 = sheet([SAFE_HAVEN], c => { c.hope.on = 3; });
-    expect(restPassives(v2, 'long').map(item => [item.label, item.defaultOn])).toEqual([[SWITCH, false]]);
-    const o2 = optionsFor(v2, 'long', { [SWITCH]: true });
-    expect(restSlots(v2, 'long', o2).map(slot => slot.label)).toEqual(['Move 1', 'Move 2', 'Extra move (Safe Haven)']);
-    expect(() => resolveRest(v2, 'long', [], o2, dice(2))).toThrow('Cast the selected Safe Haven before resolving downtime.');
-    expect(restChoices(v2, 'long')[0].config.cast).toBe('action-use');
+    const c = sheet([SHELTER], c => { c.hope.on = 3; });
+    expect(restPassives(c, 'long').map(item => [item.label, item.defaultOn])).toEqual([[SWITCH(), false]]);
+    const o = optionsFor(c, 'long', { [SWITCH()]: true });
+    expect(restSlots(c, 'long', o).map(slot => slot.label)).toEqual([...MOVE_SLOTS(), sharedText('rest.slot.extra', { source: nameOf(SHELTER) })]);
+    expect(() => resolveRest(c, 'long', [], o, dice(2))).toThrow(sharedText('rest.error.uncast', { source: nameOf(SHELTER) }));
+    expect(restChoices(c, 'long')[0].config.cast).toBe('action-use');
     // Without 2 Hope the switch is not offered (its cost blocks it).
-    const poor = sheet([SAFE_HAVEN], c => { c.hope.on = 1; });
+    const poor = sheet([SHELTER], c => { c.hope.on = 1; });
     expect(restPassives(poor, 'long')).toEqual([]);
   });
 
-  it('casts the action the choice names: 2 Hope and the effect whose extra move the rest then reads, hiding the switch', async () => {
-    const v2 = sheet([SAFE_HAVEN], c => { c.hope.on = 3; });
+  it('casts the action the choice names: its Hope and the effect whose extra move the rest then reads, hiding the switch', async () => {
+    const c = sheet([SHELTER], c => { c.hope.on = 3; });
     // The cast: the action rule the choice names, run as the sheet runs it.
-    const choice = restChoices(v2, 'long')[0];
-    const sources = sheetSources(v2).sources;
+    const choice = restChoices(c, 'long')[0];
+    const sources = sheetSources(c).sources;
     const source = sources.find(item => item.key === choice.source.key)!;
-    const result = await runRule({ ...sheetContext(v2, { sources }), createId: () => 'haven' }, source, choice.config.cast!);
+    const result = await runRule({ ...sheetContext(c, { sources }), createId: () => 'shelter' }, source, choice.config.cast!);
     expect(result.status).toBe('completed');
     const ops = (result as { operations: Array<Record<string, unknown>> }).operations;
-    expect(ops.map(op => op.type)).toEqual(['spend', 'applyEffect', 'report']);
+    expect(ops.map(op => op.type)).toEqual(['spend', 'applyEffect']);
     // The host's batch stores the effect as it is applied (AutomationBatch.apply).
     const { duration, ...definition } = ops[1].effect as Record<string, unknown>;
-    v2.hope.on -= 2;
-    v2.effects.push({ ...definition, id: 'haven', until: duration, source: 'Safe Haven', sourceKey: source.key, params: {} } as never);
-    syncAutomationState(v2);
-    expect(restChoices(v2, 'long')).toEqual([]);
-    expect(restPassives(v2, 'long')).toEqual([]);
-    expect(restSlots(v2, 'long').map(slot => slot.label)).toEqual(['Move 1', 'Move 2', 'Extra move (Safe Haven)']);
-    const r2 = resolveRest(v2, 'long', picksFor(v2, 'long', ['', '', TEND_ALL], {}), {}, dice(2));
-    expect(r2.lines).toEqual(['Tend to All Wounds: clears 0 HP']);
-    expect(state(v2)).toMatchObject({ hope: 1, shortRestsInRow: 0, longRestRevision: 1 });
+    c.hope.on -= 2;
+    c.effects.push({ ...definition, id: 'shelter', until: duration, source: nameOf(SHELTER), sourceKey: source.key, params: {} } as never);
+    syncAutomationState(c);
+    expect(restChoices(c, 'long')).toEqual([]);
+    expect(restPassives(c, 'long')).toEqual([]);
+    // The effect is a source of its own, named after the effect.
+    expect(restSlots(c, 'long').map(slot => slot.label)).toEqual([...MOVE_SLOTS(), sharedText('rest.slot.extra', { source: definition.name as string })]);
+    const r = resolveRest(c, 'long', picksFor(c, 'long', ['', '', 'tend-all'], {}), {}, dice(2));
+    expect(r.lines).toHaveLength(1);
+    expect(state(c)).toMatchObject({ hope: 1, effects: [], shortRestsInRow: 0, longRestRevision: 1 });
   });
 });
 
-describe('Cockerel Claw Tea: refreshUses', () => {
+describe('refreshUses on an action', () => {
   /** A sheet with spent uses of each period in its usage entries. */
   function spent(c: CharacterSheet) {
     c.usage = { 'feat:A': { used: 1, per: 'shortRest' }, 'feat:B': { used: 1, per: 'rest' }, 'feat:C': { used: 1, per: 'longRest' },
       'feat:D': { used: 1, per: 'session' } };
   }
 
-  it('refreshes the other sources\' uses of a long rest\'s periods and consumes the tea', async () => {
-    const v2 = sheet([TEA], spent);
-    const sources = sheetSources(v2).sources;
-    const source = sources.find(item => item.name === 'Cockerel Claw Tea')!;
-    const ctx = sheetContext(v2, { sources });
-    const result = await runRule(ctx, source, 'action-drink');
+  it('refreshes the other sources\' uses of a long rest\'s periods and consumes the item', async () => {
+    const c = sheet([TEA], spent);
+    const sources = sheetSources(c).sources;
+    const source = sources.find(item => item.name === nameOf(TEA))!;
+    const result = await runRule(sheetContext(c, { sources }), source, 'action-drink');
     expect(result.status).toBe('completed');
     const ops = (result as { operations: Array<Record<string, unknown>> }).operations;
     expect(ops).toEqual([{ type: 'refreshUses', source: source.key, through: 'long', refreshed: 0 },
       { type: 'consumeItem', source: source.key, amount: 1, before: 2, after: 1 }]);
   });
 
-  it('counts and clears the v2 counters of the periods the step names, keeping its own source\'s and other periods\'', async () => {
-    const v2 = sheet([TEA, ARMORER, OASIS], c => { c.armorTrack.on = 1; });
-    const sources = sheetSources(v2).sources;
-    const oasis = sources.find(item => item.name === 'Oasis')!;
-    const tea = sources.find(item => item.name === 'Cockerel Claw Tea')!;
-    const armorer = sources.find(item => item.name === 'Armorer')!;
-    setCounters(v2, oasis.key, { source: { used: 1, per: 'rest' } });
-    setCounters(v2, armorer.key, { other: { used: 1, per: 'scene' } });
-    setCounters(v2, tea.key, { own: { used: 1, per: 'longRest' } });
-    const ctx = sheetContext(v2, { sources });
-    const result = await runRule(ctx, tea, 'action-drink');
+  it('counts and clears the counters of the periods the step names, keeping its own source\'s and other periods\'', async () => {
+    const c = sheet([TEA, REPAIRER, REROLL]);
+    const sources = sheetSources(c).sources;
+    const reroll = sources.find(item => item.name === nameOf(REROLL))!;
+    const tea = sources.find(item => item.name === nameOf(TEA))!;
+    const repairer = sources.find(item => item.name === nameOf(REPAIRER))!;
+    setCounters(c, reroll.key, { source: { used: 1, per: 'rest' } });
+    setCounters(c, repairer.key, { other: { used: 1, per: 'scene' } });
+    setCounters(c, tea.key, { own: { used: 1, per: 'longRest' } });
+    const result = await runRule(sheetContext(c, { sources }), tea, 'action-drink');
     const completed = result as { operations: Array<Record<string, unknown>>; state: { sources: Record<string, { counters?: unknown }> } };
     expect(completed.operations[0]).toMatchObject({ type: 'refreshUses', through: 'long', refreshed: 1 });
-    expect(completed.state.sources[oasis.key].counters).toBeUndefined();
-    expect(completed.state.sources[armorer.key].counters).toEqual({ other: { used: 1, per: 'scene' } });
+    expect(completed.state.sources[reroll.key].counters).toBeUndefined();
+    expect(completed.state.sources[repairer.key].counters).toEqual({ other: { used: 1, per: 'scene' } });
     expect(completed.state.sources[tea.key].counters).toEqual({ own: { used: 1, per: 'longRest' } });
   });
 });
@@ -219,69 +225,53 @@ describe('Cockerel Claw Tea: refreshUses', () => {
 describe('refreshUses on a rest benefit, run by the rest dialog', () => {
   it('refreshes the other uses of a long rest\'s periods in a short rest', () => {
     // A once-per-long-rest benefit that refreshes the other uses as if after a long rest; Other's once-per-long-rest use is spent.
-    const converted = FIXTURES.refreshBenefit;
-    const make = (value: unknown) => {
-      const c = emptyCharacter('Refresher');
-      c.mancer = { done: true };
-      c.level = 5;
-      c.features.push({ source: 'Test', name: 'Charm', text: '', automation: structuredClone(value) as unknown as Automation });
-      c.features.push({ source: 'Test', name: 'Other', text: '' });
-      c.usage = { 'feat:Other': { used: 1, per: 'longRest' }, 'feat:Gone': { used: 1, per: 'session' } };
-      syncAutomationState(c);
-      syncDerived(c);
-      return c;
-    };
-    const v2 = make(converted);
-    const r2 = resolveRest(v2, 'short', [], {}, dice(2));
-    expect(r2.lines[0]).toBe('Charm: Refresh: refreshed 1 limited feature use as if after a long rest');
+    const c = emptyCharacter('Refresher');
+    c.mancer = { done: true };
+    c.level = 5;
+    c.features.push({ source: 'Test', name: 'Charm', text: '', automation: structuredClone(FIXTURES.refreshBenefit) as unknown as Automation });
+    c.features.push({ source: 'Test', name: 'Other', text: '' });
+    c.usage = { 'feat:Other': { used: 1, per: 'longRest' }, 'feat:Gone': { used: 1, per: 'session' } };
+    syncAutomationState(c);
+    syncDerived(c);
+    const r = resolveRest(c, 'short', [], {}, dice(2));
+    expect(r.lines[0]).toBe(ruleLine('Charm', 'Refresh', sharedPlural('report.refreshUses', 1, { count: 1, through: 'long' })));
     // The benefit spends its source's use, which the refresh keeps (it skips the acting source); the other source's is refreshed.
-    expect(uses(v2)).toEqual({ 'feat:Gone': 1, 'feat:Charm': 1 });
+    expect(uses(c)).toEqual({ 'feat:Gone': 1, 'feat:Charm': 1 });
   });
 });
 
-describe('Duneborne\'s Oasis: a rest report reroll', () => {
+describe('a rest report reroll', () => {
   it('is an optional rest.reported rule that spends the use and rerolls the die, keeping the higher result', async () => {
-    const v2 = sheet([OASIS]);
-    const sources = sheetSources(v2).sources;
-    const oasis = sources.find(item => item.name === 'Oasis')!;
-    expect(oasis.automation.rules.find(rule => rule.id === 'rest-reroll')).toEqual({ id: 'rest-reroll', label: 'Reroll downtime die',
-      trigger: { type: 'event', event: 'rest.reported', activation: 'optional' },
-      steps: [{ type: 'use', counter: 'source' }, { type: 'rerollRestDie', keep: 'higher' }],
-      // Its report title, as the chat shows it.
-      texts: { reportTitle: 'Duneborne - Oasis - Reroll downtime die' } });
+    const c = sheet([REROLL]);
+    const sources = sheetSources(c).sources;
+    const reroll = sources.find(item => item.name === nameOf(REROLL))!;
     const event = { rest: { kind: 'short', die: { index: 1, expression: '1d4+2', value: 4 } } };
     for (const [face, kept] of [[1, 4], [4, 6]]) {
-      const ctx = { ...sheetContext(v2, { sources }), rollDie: () => face };
-      const result = await runRule(ctx, oasis, 'rest-reroll', event);
+      const ctx = { ...sheetContext(c, { sources }), rollDie: () => face };
+      const result = await runRule(ctx, reroll, 'rest-reroll', event);
       const ops = (result as { operations: Array<Record<string, unknown>> }).operations;
-      expect(ops).toEqual([{ type: 'use', source: oasis.key, counter: 'source', used: 1, max: 1 },
-        { type: 'rerollRestDie', source: oasis.key, die: 1, expression: '1d4+2', previous: 4, rolled: face + 2, kept }]);
+      expect(ops).toEqual([{ type: 'use', source: reroll.key, counter: 'source', used: 1, max: 1 },
+        { type: 'rerollRestDie', source: reroll.key, die: 1, expression: '1d4+2', previous: 4, rolled: face + 2, kept }]);
     }
     // A spent use blocks it.
-    setCounters(v2, oasis.key, { source: { used: 1, per: 'rest' } });
-    const spent = await runRule(sheetContext(v2, { sources: sheetSources(v2).sources }), oasis, 'rest-reroll', event);
+    setCounters(c, reroll.key, { source: { used: 1, per: 'rest' } });
+    const spent = await runRule(sheetContext(c, { sources: sheetSources(c).sources }), reroll, 'rest-reroll', event);
     expect(spent.status).toBe('failed');
   });
 
   it('offers the reroll on a rest report die and commits it with the report it names', async () => {
-    const c = sheet([OASIS]);
+    const c = sheet([REROLL]);
     const requests: CommitRequest[] = [];
     const commit = vi.fn(async (request: CommitRequest) => { requests.push(request); return true; });
     const logs: string[] = [];
     const die = { index: 1, expression: '1d4+2', value: 4 };
     const offers = await restRerollButtons(c, { commit, onLog: text => { logs.push(text); } }, { id: 'report-1', ts: 7 }, die);
-    expect(offers.map(offer => [offer.name, offer.rule, offer.blocker])).toEqual([['Oasis', 'rest-reroll', undefined]]);
+    expect(offers.map(offer => [offer.name, offer.rule, offer.blocker])).toEqual([[nameOf(REROLL), 'rest-reroll', undefined]]);
     expect(await offers[0].run()).toBe('');
     expect(commit).toHaveBeenCalledTimes(1);
     const operations = requests[0].runs[0].result.operations as Array<Record<string, unknown>>;
     expect(operations.find(op => op.type === 'rerollRestDie')).toMatchObject({ die: 1, previous: 4, message: { id: 'report-1', ts: 7 } });
     expect(await restRerollButtons(c, { commit, readOnly: () => true }, { id: 'report-1', ts: 7 }, die))
       .toEqual([expect.objectContaining({ blocker: expect.any(String) })]);
-  });
-
-  it('is the live entry, v2', () => {
-    expect(Object.hasOwn(lookup(liveFiles, OASIS).automation as object, 'rules')).toBe(true);
-    expect(findRestRule).toBeTypeOf('function');
-    expect(restRuleId).toBeTypeOf('function');
   });
 });

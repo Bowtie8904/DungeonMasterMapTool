@@ -1,0 +1,74 @@
+{
+ "id": "test-feature-weapon-ancestry",
+ "name": "Test Feature Weapon Ancestry",
+ "text": "A fictional ancestry whose feature is used as a weapon: its attack names the feature's own damage rule.",
+ "features": [
+  {
+   "name": "Test Feature Weapon",
+   "text": "Mark a Stress to attack with this feature as a Finesse Close weapon that deals d12 physical damage.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Attack",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "trait": "Finesse",
+        "attack": true,
+        "weapon": "action-damage",
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Attack",
+       "chatButton": "Attack",
+       "roll": "Attack",
+       "reportTitle": "{source} - Attack"
+      }
+     },
+     {
+      "id": "action-damage",
+      "label": "Damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 12
+        },
+        "damageType": "physical"
+       }
+      ],
+      "texts": {
+       "button": "Damage",
+       "chatButton": "Damage",
+       "roll": "Damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Plain Heritage",
+   "text": "A feature without automation."
+  }
+ ]
+}

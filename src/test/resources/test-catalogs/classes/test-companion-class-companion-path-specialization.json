@@ -1,0 +1,64 @@
+{
+ "id": "test-companion-class-companion-path-specialization",
+ "name": "Test Companion Class: Companion Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass with an animal companion.",
+ "parent": "Test Companion Class",
+ "stage": "specialization",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Test Expert Training",
+   "text": "One more companion training pick.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "companion-training",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "companionTraining",
+        "count": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Critical Melee Reward",
+   "text": "On a critical Melee weapon attack, gain a Hope and clear a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "critical-melee-reward",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "event.roll.critical && lower(event.roll.weaponRange) == \"melee\""
+      },
+      "steps": [
+       {
+        "type": "rollReward",
+        "hope": 1,
+        "stress": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

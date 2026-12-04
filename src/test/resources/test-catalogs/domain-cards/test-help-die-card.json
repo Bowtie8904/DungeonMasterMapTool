@@ -1,0 +1,51 @@
+{
+ "id": "test-help-die-card",
+ "name": "Test Help Die Card",
+ "cardType": "Ability",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 1,
+ "text": "Your Help an Ally rolls a d10. Spend a Hope to help an ally with a d10.",
+ "automation": {
+  "rules": [
+   {
+    "id": "help-die",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpDie",
+      "die": 10
+     }
+    ]
+   },
+   {
+    "id": "action-help",
+    "label": "Test help: d10",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "helpAlly",
+      "die": 10
+     }
+    ],
+    "texts": {
+     "button": "Test help: d10",
+     "chatButton": "Test help: d10",
+     "roll": "Test help: d10",
+     "reportTitle": "{source} - Test help: d10"
+    }
+   }
+  ]
+ }
+}

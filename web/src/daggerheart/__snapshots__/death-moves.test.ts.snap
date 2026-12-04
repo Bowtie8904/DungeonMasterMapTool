@@ -1,15 +1,13 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Doomsday Potion (v1 rollDoomsday) > a marked slot's second die is the 12: the same sheet and report lines as v1 1`] = `
+exports[`a death potion on primitives > a marked slot's second die is the 12: the sheet and report lines 1`] = `
 {
   "lines": [
-    "Hope slot 1 (marked, 2d12 keep highest): 12: stopped rolling",
-    "cleared 5 HP and 6 Stress",
-    "gained Invincible",
+    "test: slot 1 12",
   ],
   "sheet": {
     "effects": [
-      "Invincible",
+      "Test Untouchable",
     ],
     "hope": 2,
     "hp": 0,
@@ -20,10 +18,10 @@ exports[`Doomsday Potion (v1 rollDoomsday) > a marked slot's second die is the 1
 }
 `;
 
-exports[`Doomsday Potion (v1 rollDoomsday) > no Hope slots are left: the same sheet and report lines as v1 1`] = `
+exports[`a death potion on primitives > no Hope slots are left: the sheet and report lines 1`] = `
 {
   "lines": [
-    "no Hope slots to roll",
+    "test: no slots",
   ],
   "sheet": {
     "effects": [],
@@ -36,16 +34,16 @@ exports[`Doomsday Potion (v1 rollDoomsday) > no Hope slots are left: the same sh
 }
 `;
 
-exports[`Doomsday Potion (v1 rollDoomsday) > no slot rolls a 12: the same sheet and report lines as v1 1`] = `
+exports[`a death potion on primitives > no slot rolls a 12: the sheet and report lines 1`] = `
 {
   "lines": [
-    "Hope slot 1: 1: crossed out (scar)",
-    "Hope slot 2: 2: crossed out (scar)",
-    "Hope slot 3: 3: crossed out (scar)",
-    "Hope slot 4: 4: crossed out (scar)",
-    "Hope slot 5: 5: crossed out (scar)",
-    "Hope slot 6: 6: crossed out (scar)",
-    "gained 6 scars",
+    "test: slot 1 1",
+    "test: slot 2 2",
+    "test: slot 3 3",
+    "test: slot 4 4",
+    "test: slot 5 5",
+    "test: slot 6 6",
+    "test: 6 scars",
   ],
   "sheet": {
     "effects": [],
@@ -58,16 +56,14 @@ exports[`Doomsday Potion (v1 rollDoomsday) > no slot rolls a 12: the same sheet 
 }
 `;
 
-exports[`Doomsday Potion (v1 rollDoomsday) > scars leave fewer slots to roll: the same sheet and report lines as v1 1`] = `
+exports[`a death potion on primitives > scars leave fewer slots to roll: the sheet and report lines 1`] = `
 {
   "lines": [
-    "Hope slot 1 (marked, 2d12 keep highest): 12: stopped rolling",
-    "cleared 0 HP and 0 Stress",
-    "gained Invincible",
+    "test: slot 1 12",
   ],
   "sheet": {
     "effects": [
-      "Invincible",
+      "Test Untouchable",
     ],
     "hope": 1,
     "hp": 0,
@@ -78,16 +74,14 @@ exports[`Doomsday Potion (v1 rollDoomsday) > scars leave fewer slots to roll: th
 }
 `;
 
-exports[`Doomsday Potion (v1 rollDoomsday) > the first slot rolls a 12: the same sheet and report lines as v1 1`] = `
+exports[`a death potion on primitives > the first slot rolls a 12: the sheet and report lines 1`] = `
 {
   "lines": [
-    "Hope slot 1 (marked, 2d12 keep highest): 12: stopped rolling",
-    "cleared 6 HP and 0 Stress",
-    "gained Invincible",
+    "test: slot 1 12",
   ],
   "sheet": {
     "effects": [
-      "Invincible",
+      "Test Untouchable",
     ],
     "hope": 6,
     "hp": 0,
@@ -98,18 +92,16 @@ exports[`Doomsday Potion (v1 rollDoomsday) > the first slot rolls a 12: the same
 }
 `;
 
-exports[`Doomsday Potion (v1 rollDoomsday) > the healing floor keeps permanently marked HP: the same sheet and report lines as v1 1`] = `
+exports[`a death potion on primitives > the healing floor keeps permanently marked HP: the sheet and report lines 1`] = `
 {
   "lines": [
-    "Hope slot 1: 11: crossed out (scar)",
-    "Hope slot 2: 12: stopped rolling",
-    "cleared 3 HP and 0 Stress",
-    "gained Invincible",
-    "gained 1 scar",
+    "test: slot 1 11",
+    "test: slot 2 12",
+    "test: 1 scars",
   ],
   "sheet": {
     "effects": [
-      "Invincible",
+      "Test Untouchable",
     ],
     "hope": 0,
     "hp": 2,
@@ -120,19 +112,17 @@ exports[`Doomsday Potion (v1 rollDoomsday) > the healing floor keeps permanently
 }
 `;
 
-exports[`Doomsday Potion (v1 rollDoomsday) > the third slot rolls a 12 after a marked slot: the same sheet and report lines as v1 1`] = `
+exports[`a death potion on primitives > the third slot rolls a 12 after a marked slot: the sheet and report lines 1`] = `
 {
   "lines": [
-    "Hope slot 1 (marked, 2d12 keep highest): 5: crossed out (scar)",
-    "Hope slot 2: 7: crossed out (scar)",
-    "Hope slot 3: 12: stopped rolling",
-    "cleared 3 HP and 2 Stress",
-    "gained Invincible",
-    "gained 2 scars",
+    "test: slot 1 5",
+    "test: slot 2 7",
+    "test: slot 3 12",
+    "test: 2 scars",
   ],
   "sheet": {
     "effects": [
-      "Invincible",
+      "Test Untouchable",
     ],
     "hope": 1,
     "hp": 0,
@@ -143,23 +133,23 @@ exports[`Doomsday Potion (v1 rollDoomsday) > the third slot rolls a 12 after a m
 }
 `;
 
-exports[`death-move actions (v1 routeDeathAction) > battle-hardened with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions > with a pending Risk It All recovery: the button, its blocker and the dialog's move 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
+  "title": "death.blocked.pending",
 }
 `;
 
-exports[`death-move actions (v1 routeDeathAction) > battle-hardened with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions > with an HP unmarked: the button, its blocker and the dialog's move 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
+  "title": "death.blocked.pending",
 }
 `;
 
-exports[`death-move actions (v1 routeDeathAction) > battle-hardened with every HP marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions > with every HP marked: the button, its blocker and the dialog's move 1`] = `
 {
   "chosen": "battleHardened",
   "disabled": false,
@@ -167,154 +157,18 @@ exports[`death-move actions (v1 routeDeathAction) > battle-hardened with every H
 }
 `;
 
-exports[`death-move actions (v1 routeDeathAction) > battle-hardened with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions > with every HP permanently marked: the button, its blocker and the dialog's move 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
-  "title": "All Hit Points are permanently marked; this character has crossed the veil of death.",
+  "title": "death.blocked.crossed",
 }
 `;
 
-exports[`death-move actions (v1 routeDeathAction) > battle-hardened with the source's use spent: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions > with the source's use spent: the button, its blocker and the dialog's move 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
-  "title": "No uses left until a long rest",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with every HP marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": "spectral",
-  "disabled": false,
-  "title": "",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "All Hit Points are permanently marked; this character has crossed the veil of death.",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with every HP marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": "egg",
-  "disabled": false,
-  "title": "",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "All Hit Points are permanently marked; this character has crossed the veil of death.",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with every HP marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": "risk",
-  "disabled": false,
-  "title": "",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "All Hit Points are permanently marked; this character has crossed the veil of death.",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with the source's use spent: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "No uses left until a long rest",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > unbreakable with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > unbreakable with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "Requires all HP marked and no pending death recovery",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > unbreakable with every HP marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": "unbreakable",
-  "disabled": false,
-  "title": "",
-}
-`;
-
-exports[`death-move actions (v1 routeDeathAction) > unbreakable with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
-{
-  "chosen": undefined,
-  "disabled": true,
-  "title": "All Hit Points are permanently marked; this character has crossed the veil of death.",
+  "title": "blocked.noUses.longRest",
 }
 `;

@@ -1,0 +1,67 @@
+{
+ "id": "test-token-class",
+ "name": "Test Token Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "A fictional class whose features keep tokens on their cards.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Commune",
+   "text": "Once per long rest, roll a number of d6s equal to your Spellcast trait.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Commune",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Test Commune",
+        "count": {
+         "expr": "max(0, actor.base.spellcast)"
+        },
+        "sides": 6,
+        "minimumCount": 1,
+        "unavailable": "Test requires a positive Spellcast trait"
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Test Commune",
+       "chatButton": "Test Commune",
+       "roll": "Test Commune",
+       "reportTitle": "{source} - Test Commune"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "id": "test-wounded-help-die-card",
+ "name": "Test Wounded Help Die Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 1,
+ "text": "While you have a Hit Point marked, your Help an Ally rolls a d8.",
+ "automation": {
+  "rules": [
+   {
+    "id": "help-die",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "actor.tracks.hp.marked >= 1"
+    },
+    "steps": [
+     {
+      "type": "helpDie",
+      "die": 8
+     }
+    ]
+   }
+  ]
+ }
+}

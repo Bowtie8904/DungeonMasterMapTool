@@ -1,0 +1,20 @@
+{
+ "id": "test-brew-class-brew-path-mastery",
+ "name": "Test Brew Class: Brew Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass brewing at every rest.",
+ "parent": "Test Brew Class",
+ "stage": "mastery",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Test Mastered Brew",
+   "text": "The trait bonus and penalty become 2; your brews also offer the major benefit.",
+   "type": "subclass"
+  }
+ ]
+}

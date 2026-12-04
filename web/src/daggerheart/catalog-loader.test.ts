@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { catalogFiles, liveCatalog } from '../test-support/catalog-fixtures';
+import { CATEGORIES } from '../automation/catalog-folders';
+import { testCatalog } from '../test-support/test-catalogs';
 import { loadCompendiumFile } from './catalog-loader';
 
-const files = catalogFiles();
 /** The explicit automation sources of a catalog (entries, then their features and spells, depth first). */
 const sourceCount = (catalog: { entries: unknown[] }): number => {
   const count = (node: unknown): number => {
@@ -13,17 +13,17 @@ const sourceCount = (catalog: { entries: unknown[] }): number => {
   };
   return catalog.entries.reduce<number>((n, entry) => n + count(entry), 0);
 };
-const raw = (file: string) => liveCatalog<{ category: string; entries: Array<Record<string, unknown>> }>(file);
+const raw = (file: string) => testCatalog<{ category: string; entries: Array<Record<string, unknown>> }>(file);
 
 const v2 = (value: unknown = 1) => ({ rules: [{ id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value }] }] });
 const envelope = (entries: unknown[], extra: Record<string, unknown> = {}) =>
   ({ format: 'dmmap-daggerheart', version: 1, category: 'classes', label: 'Classes', entries, ...extra });
 
-describe('live compendium loader', () => {
-  it('returns every maintained catalog unchanged: a version-2 envelope whose sources all run on the v2 runtime', () => {
+describe('compendium loader', () => {
+  it('returns every catalog category unchanged: a version-2 envelope whose sources all run on the v2 runtime', () => {
     let v2Sources = 0;
     let sources = 0;
-    for (const file of files) {
+    for (const file of CATEGORIES) {
       const input = raw(file);
       sources += sourceCount(input);
       const before = structuredClone(input);
@@ -38,9 +38,8 @@ describe('live compendium loader', () => {
         v2Sources++;
       }
     }
-    // Every explicit source of the files: the catalog files are the source of truth (user decision 2026-12-04), so the count follows them.
+    // Every explicit source of the files, entries and their features alike.
     expect(v2Sources).toBe(sources);
-    expect(v2Sources).toBeGreaterThan(1000);
   });
 
   it('validates a v2 source in a version-1 envelope; the sources without rules beside it stay verbatim, run nowhere and are reported', () => {

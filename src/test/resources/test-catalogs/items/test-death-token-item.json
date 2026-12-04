@@ -1,0 +1,74 @@
+{
+ "id": "test-death-token-item",
+ "name": "Test Death Token Item",
+ "text": "Gain a token (up to 3) when you confirm it at the table; spend a token on a death move for +1 Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-death-tokens",
+      "label": "Test Death Tokens",
+      "initial": 0,
+      "pool": "test-death-tokens",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "mask",
+      "moves": [
+       "risk",
+       "avoid"
+      ],
+      "bonus": 1,
+      "texts": {
+       "field": "Spend one token (+1 Hope)",
+       "confirm": "I confirm the item is worn",
+       "confirmMissing": "Confirm the item is worn first.",
+       "blocked": "No tokens."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-gain-token",
+    "label": "Gain a token",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-death-tokens"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Gain a token",
+     "chatButton": "Gain a token",
+     "roll": "Gain a token",
+     "reportTitle": "{source} - Gain a token"
+    },
+    "presentation": {
+     "confirm": "Confirm at the table that you earned this token."
+    }
+   }
+  ]
+ }
+}

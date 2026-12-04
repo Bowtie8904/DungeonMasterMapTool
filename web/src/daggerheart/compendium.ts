@@ -49,6 +49,8 @@ export interface CompendiumEntry {
   spellcastTrait?: string;
   /** Basic gear offered at character creation (weapons and armor). */
   starter?: boolean;
+  /** Part of the starting kit every new character gets (items). */
+  startingKit?: boolean;
   /** Other spellings of the name the Demiplane import also accepts for equipment (matched after the exact name). */
   aliases?: string[];
 }

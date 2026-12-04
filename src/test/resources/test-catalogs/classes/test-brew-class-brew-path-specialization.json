@@ -1,0 +1,25 @@
+{
+ "id": "test-brew-class-brew-path-specialization",
+ "name": "Test Brew Class: Brew Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass brewing at every rest.",
+ "parent": "Test Brew Class",
+ "stage": "specialization",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Test Improved Brew",
+   "text": "Your brews also offer the evasion and severe benefits.",
+   "type": "subclass"
+  },
+  {
+   "name": "Test Double Brew",
+   "text": "You can brew two benefits; if you do, mark a Hit Point that stays marked until your next rest.",
+   "type": "subclass"
+  }
+ ]
+}

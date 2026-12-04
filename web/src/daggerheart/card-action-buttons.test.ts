@@ -6,6 +6,7 @@ import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/card-action-buttons.json';
 import { favoriteKey } from './quick-access';
 import { renderSheetView } from './view';
+import { sharedPlural, sharedText } from './text-catalog';
 
 // An action rule replaces the card's prose control, so no card gets a second control for the same action.
 
@@ -37,6 +38,12 @@ function spellSheet(): CharacterSheet {
 /** Button texts, without the quick-access card's description toggle (which shows the card's name). */
 const buttonTexts = (node: FakeElement) => node.querySelectorAll('button')
   .filter(button => !button.classList.contains('quick-description-toggle')).map(button => button.text());
+/** The Hope-spending controls among a node's buttons: the action's button and the plain Use button. */
+const spendTexts = (node: FakeElement) => buttonTexts(node)
+  .filter(text => text.includes('Square Up') || text.includes(sharedText('sheet.feature.use')));
+/** The action button's label: the action's name with its cost of 3 Hope. */
+const squareUpButton = () => sharedText('cost.withCost', { text: 'Square Up',
+  cost: sharedText('cost.part', { amount: 3, resource: sharedPlural('track.hope', 3) }) });
 const featureCard = (root: FakeElement) => root.querySelectorAll('.feat').find(node => node.text().includes('Square Up'))!;
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -46,7 +53,7 @@ describe('v2 card actions render once', () => {
     installFakeDom();
     const root = renderSheetView({ character: hopeSheet(), onRoll: () => true }) as unknown as FakeElement;
     await settle();
-    expect(buttonTexts(featureCard(root)).filter(text => /Square Up|Use|Hope/.test(text))).toEqual(['Square Up (3 Hope)']);
+    expect(spendTexts(featureCard(root))).toEqual([squareUpButton()]);
   });
 
   it('gives the Hope feature one spend control on the quick-access card too', async () => {
@@ -57,7 +64,7 @@ describe('v2 card actions render once', () => {
     renderSheetView({ character: c, onRoll: () => true, quickAccessVisible: () => true,
       onQuickAccess: node => { content = node as unknown as FakeElement; } });
     await settle();
-    expect(buttonTexts(content!).filter(text => /Square Up|Use|Hope/.test(text))).toEqual(['Square Up (3 Hope)']);
+    expect(spendTexts(content!)).toEqual([squareUpButton()]);
   });
 
   it('keeps one plain Use button for a Hope feature without actions', async () => {
@@ -67,15 +74,17 @@ describe('v2 card actions render once', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as FakeElement;
     await settle();
-    expect(buttonTexts(featureCard(root)).filter(text => /Square Up|Use|Hope/.test(text))).toEqual(['Use (3 Hope)']);
+    expect(spendTexts(featureCard(root))).toEqual([sharedText('cost.withCost',
+      { text: sharedText('sheet.feature.use'), cost: sharedText('sheet.feature.hopeCost', { cost: 3 }) })]);
   });
 
   it('gives a Spellcast domain card one Spellcast control: its action, without the prose button', async () => {
     installFakeDom();
     const root = renderSheetView({ character: spellSheet(), onRoll: () => true }) as unknown as FakeElement;
     await settle();
-    await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
+    await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))!.click();
     await settle();
-    expect(buttonTexts(root).filter(text => /Spellcast|Cast/.test(text))).toHaveLength(1);
+    // The action's own button (labelled "Cast" by its automation) or the card's prose Spellcast button.
+    expect(buttonTexts(root).filter(text => text === 'Cast' || text === sharedText('sheet.cards.spellcast'))).toEqual(['Cast']);
   });
 });

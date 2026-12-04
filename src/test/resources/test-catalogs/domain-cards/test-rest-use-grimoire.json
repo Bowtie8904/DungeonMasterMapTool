@@ -1,0 +1,116 @@
+{
+ "id": "test-rest-use-grimoire",
+ "name": "Test Rest Use Grimoire",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 0,
+ "spells": [
+  {
+   "name": "Test Grimoire Pass",
+   "text": "Make a Spellcast Roll (13). Once per rest on a success, something happens.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Test Grimoire Pass",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Test Grimoire Pass",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 13)"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "texts": {
+       "chatButton": "Test Grimoire Pass"
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 13,
+     "spellcastCounter": "source"
+    }
+   }
+  },
+  {
+   "name": "Test Grimoire Gate",
+   "text": "Make a Spellcast Roll (14). Once per long rest on a success, something happens.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Test Grimoire Gate",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Test Grimoire Gate",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 14)"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "texts": {
+       "chatButton": "Test Grimoire Gate"
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 14,
+     "spellcastCounter": "source"
+    }
+   }
+  }
+ ]
+}

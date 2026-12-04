@@ -1,0 +1,59 @@
+{
+ "id": "test-roll-trigger-use-item",
+ "name": "Test Roll Trigger Use Item",
+ "text": "Once per long rest, mark a Stress after a roll with Fear to turn it into a roll with Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "trigger-flip",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-flip",
+    "label": "Test Roll Trigger Use Item: flip",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "event.roll.hasDuality && !event.roll.critical && event.roll.outcome == \"fear\""
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "trigger-flip"
+     },
+     {
+      "type": "rollOutcome",
+      "outcome": "hope"
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Roll Trigger Use Item: flip",
+     "reportTitle": "Test Roll Trigger Use Item: flip"
+    }
+   }
+  ]
+ }
+}

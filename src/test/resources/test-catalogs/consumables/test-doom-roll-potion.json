@@ -1,0 +1,243 @@
+{
+ "id": "test-doom-roll-potion",
+ "name": "Test Doom Roll Potion",
+ "rarity": "Legendary",
+ "text": "Roll a d12 per Hope slot in order (2d12 keep highest for a marked slot) until one shows a 12: each slot before it becomes a scar; on the 12, clear all HP and Stress and become untouchable for the scene.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-drink",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "slots",
+      "value": {
+       "expr": "actor.tracks.hope.max"
+      }
+     },
+     {
+      "type": "let",
+      "as": "marked",
+      "value": {
+       "expr": "actor.tracks.hope.current"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.slots > 0"
+      },
+      "else": [
+       {
+        "type": "report",
+        "text": "test: no slots"
+       }
+      ],
+      "then": [
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "results.slots"
+         },
+         "sides": 12
+        },
+        "as": "first"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "results.slots"
+         },
+         "sides": 12
+        },
+        "as": "second"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.first.dice"
+        },
+        "item": "die",
+        "maxIterations": 100,
+        "steps": [],
+        "collect": {
+         "expr": "locals.die.index < results.marked ? max(locals.die.face, coalesce(at(results.second.faces, locals.die.index), 0)) : locals.die.face"
+        },
+        "as": "best"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.first.dice"
+        },
+        "item": "die",
+        "maxIterations": 100,
+        "steps": [],
+        "collect": {
+         "expr": "coalesce(at(results.best, locals.die.index), 0) >= 12 ? locals.die.index : results.slots"
+        },
+        "as": "stops"
+       },
+       {
+        "type": "let",
+        "as": "stop",
+        "value": {
+         "expr": "minOf(results.stops, results.slots)"
+        }
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.first.dice"
+        },
+        "item": "die",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "locals.die.index <= results.stop"
+          },
+          "then": [
+           {
+            "type": "report",
+            "text": "test: slot {slot} {result}",
+            "values": {
+             "slot": {
+              "expr": "locals.die.index + 1"
+             },
+             "result": {
+              "expr": "coalesce(at(results.best, locals.die.index), 0)"
+             }
+            }
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "locals.die.index == results.stop"
+            },
+            "then": [
+             {
+              "type": "change",
+              "resource": {
+               "track": "hp"
+              },
+              "operation": "clear",
+              "amount": "all"
+             },
+             {
+              "type": "change",
+              "resource": {
+               "track": "stress"
+              },
+              "operation": "clear",
+              "amount": "all"
+             },
+             {
+              "type": "applyEffect",
+              "effect": {
+               "key": "Test Untouchable",
+               "name": "Test Untouchable",
+               "kind": "buff",
+               "duration": "scene",
+               "stacking": "replaceKey",
+               "text": "Immune to all damage and double Proficiency until the end of the scene.",
+               "automation": {
+                "rules": [
+                 {
+                  "id": "modifiers",
+                  "trigger": {
+                   "type": "passive"
+                  },
+                  "steps": [
+                   {
+                    "type": "modify",
+                    "stat": "proficiency",
+                    "value": {
+                     "expr": "actor.base.proficiency"
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "id": "mitigation-untouchable",
+                  "label": "Test Untouchable",
+                  "trigger": {
+                   "type": "event",
+                   "event": "damage.before",
+                   "activation": "automatic"
+                  },
+                  "steps": [
+                   {
+                    "type": "adjustDamage",
+                    "operation": "negate"
+                   }
+                  ],
+                  "texts": {
+                   "option": "Immune to all damage",
+                   "name": "Test Untouchable"
+                  }
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.stop > 0"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "scars"
+          },
+          "operation": "mark",
+          "amount": {
+           "expr": "results.stop"
+          }
+         },
+         {
+          "type": "report",
+          "text": "test: {count} scars",
+          "values": {
+           "count": {
+            "expr": "results.stop"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}

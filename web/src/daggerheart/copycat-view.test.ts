@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { chooseCopycatCard } from './copycat-view';
 import { emptyCharacter, type DomainCard } from './data';
+import { sharedText } from './text-catalog';
 
 class Element {
   className = '';
@@ -68,11 +69,11 @@ it('filters cards case-insensitively and restores all cards when search is clear
   input.value = 'missing';
   input.listeners.get('input')?.();
   expect(rows.every(row => row.hidden)).toBe(true);
-  expect(dialog.querySelectorAll('p').find(node => node.text() === 'No cards match your search.')!.hidden).toBe(false);
+  expect(dialog.querySelectorAll('p').find(node => node.text() === sharedText('copycat.noMatch'))!.hidden).toBe(false);
   input.value = '';
   input.listeners.get('input')?.();
   expect(rows.every(row => !row.hidden)).toBe(true);
-  await dialog.querySelectorAll('button').find(button => button.text() === 'Cancel')!.click();
+  await dialog.querySelectorAll('button').find(button => button.text() === sharedText('dialog.cancel'))!.click();
   await closed;
 });
 
@@ -88,15 +89,15 @@ it('disables unaffordable copies and leaves Hope untouched when submission fails
   const footer = dialog.children.at(-1) as Element;
   expect(list).toBeDefined();
   expect(footer.className).toBe('acts');
-  expect(footer.text()).toBe('Cancel');
+  expect(footer.text()).toBe(sharedText('dialog.cancel'));
   const buttons = dialog.querySelectorAll('button');
-  expect(buttons.find(button => button.text() === 'Copy (3 Hope)')?.disabled).toBe(true);
-  await buttons.find(button => button.text() === 'Copy (1 Hope)')!.click();
+  expect(buttons.find(button => button.text() === sharedText('copycat.copy', { cost: 3 }))?.disabled).toBe(true);
+  await buttons.find(button => button.text() === sharedText('copycat.copy', { cost: 1 }))!.click();
   expect(submit).toHaveBeenCalledOnce();
   expect(dialog.text()).toContain('Source card was vaulted.');
   expect(dialog.open).toBe(true);
   expect(c.hope.on).toBe(2);
-  await buttons.find(button => button.text() === 'Cancel')!.click();
+  await buttons.find(button => button.text() === sharedText('dialog.cancel'))!.click();
   await closed;
   expect(c.hope.on).toBe(2);
 });

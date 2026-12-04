@@ -1,0 +1,51 @@
+{
+ "id": "test-reroll-community",
+ "name": "Test Reroll Community",
+ "text": "A fictional community with a rest reroll.",
+ "features": [
+  {
+   "name": "Test Reroll",
+   "text": "Once per rest, reroll a downtime die and keep the higher result.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "rest-reroll",
+      "label": "Test Reroll Die",
+      "trigger": {
+       "type": "event",
+       "event": "rest.reported",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "rerollRestDie",
+        "keep": "higher"
+       }
+      ],
+      "texts": {
+       "reportTitle": "Test Reroll Community - Test Reroll Die"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -3,6 +3,7 @@ import { SheetHost } from './sheet-host';
 import { startSession } from '../core/session';
 import { cachedInventoryRarity, invalidateCompendium } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
+import { sharedText } from '../daggerheart/text-catalog';
 
 /** A sheet host over the given loaded sheets. */
 function sheetHost(handles: Map<string, object>, toast: (text: string) => void): SheetHost {
@@ -41,7 +42,8 @@ it('reports a failed inventory rarity refresh instead of hiding the error', asyn
   const toast = vi.fn();
   const sheets = sheetHost(new Map([['actor', { character, bus: { notify: vi.fn() } }]]), toast);
   sheets.ensureInventoryRarities(character);
-  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('Could not refresh inventory rarity: Compendium unavailable (503)'));
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(
+    sharedText('sheet.error.rarity', { problem: 'Compendium unavailable (503)' })));
 });
 
 it('repaints available rarities even when another category fails', async () => {
@@ -61,7 +63,7 @@ it('repaints available rarities even when another category fails', async () => {
   const sheets = sheetHost(new Map([['actor', { character, bus }]]), toast);
   sheets.ensureInventoryRarities(character);
   await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(
-    'Could not refresh inventory rarity: Consumables: Compendium unavailable (503)'));
+    sharedText('sheet.error.rarity', { problem: 'Consumables: Compendium unavailable (503)' })));
   expect(cachedInventoryRarity(character.inventory[0])).toBe('Rare');
   expect(bus.notify).toHaveBeenCalledWith(false);
 });

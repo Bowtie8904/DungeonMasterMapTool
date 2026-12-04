@@ -1,0 +1,44 @@
+{
+ "id": "test-ally-tend-bonus-card",
+ "name": "Test Ally Tend Bonus Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "When you Tend to Wounds on an ally in a short rest, they clear 1 more HP and you clear 2 HP.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-modifier-0",
+    "label": "Test Tend Bonus",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "automatic"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "tend",
+      "rest": "short",
+      "bonus": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 2
+     }
+    ],
+    "condition": {
+     "expr": "event.rest.ally"
+    },
+    "texts": {
+     "button": "Test Tend Bonus"
+    }
+   }
+  ]
+ }
+}

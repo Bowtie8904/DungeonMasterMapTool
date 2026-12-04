@@ -1,0 +1,23 @@
+{
+ "id": "test-evasion-modifier-charm",
+ "name": "Test Evasion Modifier Charm",
+ "rarity": "Common",
+ "text": "While you carry it, +1 to Evasion.",
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

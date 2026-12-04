@@ -12,6 +12,7 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { postedRoll } from './sheet/posted-roll';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { sharedPlural, sharedText } from './text-catalog';
 import FIXTURES from '../test-support/fixtures/daggerheart/gate-rows.json';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
@@ -30,6 +31,10 @@ function fixture(name: string): Automation {
   if (!automation) throw new Error(`Missing fixture ${name}`);
   return structuredClone(automation) as Automation;
 }
+
+/** The blocker of an unpayable Stress cost and of a used-up once-per-long-rest limit (texts.json `blocked.*`). */
+const notEnoughStress = () => sharedText('blocked.notEnoughFree', { resource: sharedPlural('track.stress', 2) });
+const noUsesLongRest = () => sharedText('blocked.noUses.longRest');
 
 const effect = (name: string) => ({ id: `e-${name}`, name, kind: 'buff' as const, until: 'manual' as const });
 const GATES: Gate[] = [
@@ -89,7 +94,7 @@ describe('gates on sheet actions: disabled with the same message', () => {
       const c = sheet(fixture(`action ${gate.name}`), version, state.apply);
       const ui = render(c);
       await settle();
-      const button = ui.root.buttons().find(candidate => candidate.text().startsWith('Use Ward'));
+      const button = ui.root.buttons().find(candidate => candidate.text().includes('Use Ward'));
       if (state.message !== null && gate.hides.includes('action')) { expect(button, `v${version} hides`).toBeUndefined(); seen.push(null); continue; }
       seen.push({ disabled: button!.disabled, title: button!.title });
       expect(button!.disabled, `v${version}`).toBe(state.message !== null);
@@ -99,7 +104,7 @@ describe('gates on sheet actions: disabled with the same message', () => {
   });
 
   it('keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes', async () => {
-    for (const [hope, message] of [[0, 'Not enough Hope'], [2, 'Not enough free Stress']] as const) {
+    for (const [hope, message] of [[0, 'Not enough Hope'], [2, notEnoughStress()]] as const) {
       const seen: unknown[] = [];
       for (const version of [2] as Array<1 | 2>) {
         installFakeDom();
@@ -108,7 +113,7 @@ describe('gates on sheet actions: disabled with the same message', () => {
         });
         const ui = render(c);
         await settle();
-        const button = ui.root.buttons().find(candidate => candidate.text().startsWith('Use Ward'))!;
+        const button = ui.root.buttons().find(candidate => candidate.text().includes('Use Ward'))!;
         seen.push({ disabled: button.disabled, title: button.title });
         expect(button.title).toContain(message);
       }
@@ -124,7 +129,7 @@ describe('gates on sheet actions: disabled with the same message', () => {
       const c = sheet(auto, version, sheetCharacter => { sheetCharacter.hope.on = 3; });
       const ui = render(c);
       await settle();
-      const button = ui.root.buttons().find(candidate => candidate.text().startsWith('Use Ward'))!;
+      const button = ui.root.buttons().find(candidate => candidate.text().includes('Use Ward'))!;
       seen.push({ disabled: button.disabled, title: button.title });
       expect(button.title).toContain('Requires zero Hope');
     }
@@ -142,7 +147,7 @@ describe('gates on sheet actions: disabled with the same message', () => {
         });
         const ui = render(c);
         await settle();
-        seen.push(ui.root.buttons().some(candidate => candidate.text().startsWith('Use Ward')));
+        seen.push(ui.root.buttons().some(candidate => candidate.text().includes('Use Ward')));
       }
       expect(seen[0], where).toMatchSnapshot();
       expect(seen[0], where).toBe(where !== 'heritage');
@@ -240,7 +245,7 @@ describe('gate order against uses and costs', () => {
   const used = (c: Sheet) => { c.usage['feat:Ward'] = { used: 1, per: 'longRest' }; };
 
   it('options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes', async () => {
-    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'No uses left until a long rest']] as const) {
+    for (const [hope, message] of [[1, 'Not enough Hope'], [3, noUsesLongRest()]] as const) {
       const seen: unknown[] = [];
       for (const version of [2] as Array<1 | 2>) {
         const { rows } = await optionRows(fixture('option minimumHope 2, one use per long rest'), version, c => { c.hope.on = hope; used(c); });
@@ -252,7 +257,7 @@ describe('gate order against uses and costs', () => {
   });
 
   it('options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes', async () => {
-    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'Not enough free Stress']] as const) {
+    for (const [hope, message] of [[1, 'Not enough Hope'], [3, notEnoughStress()]] as const) {
       const seen: unknown[] = [];
       for (const version of [2] as Array<1 | 2>) {
         const { rows } = await optionRows(fixture(hope === 1 ? 'option requiresZeroHope, Stress cost 9' : 'option minimumHope 2, Stress cost 9'), version, c => { c.hope.on = hope === 1 ? 1 : 3; });
@@ -267,7 +272,7 @@ describe('gate order against uses and costs', () => {
     for (const hope of [1, 3]) {
       const v2 = await renderedTrigger(fixture('trigger minimumHope 2, Stress cost 9'), c => { c.hope.on = hope; });
       expect(v2!.disabled).toBe(true);
-      expect(v2!.detail).toContain(hope === 1 ? 'Not enough Hope' : 'Not enough free Stress');
+      expect(v2!.detail).toContain(hope === 1 ? 'Not enough Hope' : notEnoughStress());
     }
     const v2 = await renderedTrigger(fixture('trigger minimumHope 2, one use per long rest'), c => { c.hope.on = 1; used(c); });
     expect(v2).toBeUndefined();

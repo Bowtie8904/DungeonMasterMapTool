@@ -1,0 +1,65 @@
+{
+ "id": "test-disadvantage-die-tonic",
+ "name": "Test Disadvantage Die Tonic",
+ "rarity": "Common",
+ "text": "While the effect lasts, roll a d8 as your disadvantage die.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Wobbly",
+       "name": "Test Wobbly",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Roll a d8 as your disadvantage die.",
+       "automation": {
+        "rules": [
+         {
+          "id": "effect-disadvantage-die",
+          "label": "Test Wobbly",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "any",
+           "activation": "automatic"
+          },
+          "steps": [
+           {
+            "type": "dualityDice",
+            "operation": "disadvantageDie",
+            "size": 8
+           }
+          ],
+          "texts": {
+           "name": "Test Wobbly",
+           "option": "Test Wobbly"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

@@ -9,6 +9,7 @@ import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { sharedText } from './text-catalog';
 
 function hero(rules: Rule[], setup: (c: CharacterSheet) => void = () => {}): CharacterSheet {
   const c = emptyCharacter('Hero');
@@ -45,7 +46,7 @@ describe('requested rolls with the Beastform trait', () => {
     expect(button(ui.root).disabled).toBe(false);
     void button(ui.root).click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     expect(ui.rolls[0].source!.split(',')).toEqual(expect.arrayContaining(['attack', 'trait:Finesse']));
@@ -55,7 +56,7 @@ describe('requested rolls with the Beastform trait', () => {
     installFakeDom();
     const ui = render(hero([strike]));
     await settle();
-    expect([button(ui.root).disabled, button(ui.root).title]).toEqual([true, 'No Beastform weapon is available']);
+    expect([button(ui.root).disabled, button(ui.root).title]).toEqual([true, sharedText('v2sheet.error.noBeastformWeapon')]);
   });
 });
 
@@ -76,6 +77,7 @@ describe('automatic after-roll triggers', () => {
       breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [8], total: 8 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }] } as RollMessage);
     await settle();
     expect(commit).toHaveBeenCalledOnce();
-    expect(openDialog(body, 'Automatic roll triggers')!.text()).toContain('Automatic roll triggers are unavailable: Host connection lost');
+    expect(openDialog(body, sharedText('v2sheet.rollTriggersTitle'))!.text())
+      .toContain(sharedText('v2sheet.unavailable.rollTriggers', { problem: 'Host connection lost' }));
   });
 });

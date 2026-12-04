@@ -1,22 +1,32 @@
-// The critical Melee reward of Pummeljoy (a roll reward bonus) on a companion's attack (asserted as literals): granted only
-// while the companion is available and its attack is Melee.
+// A critical Melee roll reward (a `rollReward` on a critical Melee attack, the Juggernaut's Pummeljoy) on a companion's attack:
+// "Test Critical Melee Reward" of the test subclass "Test Companion Class: Companion Path" declares it. It is granted only while
+// the companion is available and its attack is Melee.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testCatalog } from '../test-support/test-catalogs';
 import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
+import { companionWeapon } from './companion';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { Automation } from '../automation/schema';
 import type { RollMessage } from '../protocol';
 import { renderSheetView, SheetBus } from './view';
 
 type Entry = { id: string; features: Array<{ name: string; text: string; automation?: Automation }> };
-const classes = liveCatalog<{ entries: Entry[] }>('classes').entries;
+const classes = testCatalog<{ entries: Entry[] }>('classes').entries;
 const features = (id: string) => structuredClone(classes.find(entry => entry.id === id)!.features);
+const REWARD = 'Test Critical Melee Reward';
+/** The Hope and Stress the reward's `rollReward` step declares. */
+const declared = (() => {
+  const rule = features('test-companion-class-companion-path-specialization').find(f => f.name === REWARD)!.automation!.rules[0];
+  const step = rule.steps.find(item => item.type === 'rollReward') as unknown as { hope: number; stress: number };
+  return { hope: step.hope, stress: step.stress };
+})();
 
 function sheet(companion: { range: string; unavailable?: boolean }): CharacterSheet {
   const c = emptyCharacter('Rae');
   c.mancer = { done: true };
-  c.features = [...features('ranger-beastbound-foundation'), ...features('brawler-juggernaut-mastery').filter(f => f.name === 'Pummeljoy')]
+  c.features = [...features('test-companion-class-companion-path-foundation'),
+    ...features('test-companion-class-companion-path-specialization').filter(f => f.name === REWARD)]
     .map(feature => ({ source: 'Class', name: feature.name, text: feature.text, ...feature.automation && { automation: feature.automation } }));
   c.activeWeapons = [];
   c.stress.on = 3;
@@ -26,21 +36,24 @@ function sheet(companion: { range: string; unavailable?: boolean }): CharacterSh
   return c;
 }
 
-const bite = (n: number, hope: number, fear: number): RollMessage => ({ id: n, ts: n * 10, fromId: 'me', from: 'Rae', kind: 'duality',
-  label: 'Attack - Ash: Bite', expression: '1d12+1d12', rolls: [hope, fear], total: hope + fear, source: 'companion,attack,spellcast,action',
-  weapon: 'Ash: Bite', rewardClaimed: false,
-  breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [hope], total: hope }, { label: 'Fear die', expression: '1d12', rolls: [fear], total: fear }] });
+const bite = (c: CharacterSheet, n: number, hope: number, fear: number): RollMessage => {
+  const weapon = companionWeapon(c)!.name;
+  return { id: n, ts: n * 10, fromId: 'me', from: 'Rae', kind: 'duality', label: `Attack - ${weapon}`, expression: '1d12+1d12', rolls: [hope, fear],
+    total: hope + fear, source: 'companion,attack,spellcast,action', weapon, rewardClaimed: false,
+    breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [hope], total: hope }, { label: 'Fear die', expression: '1d12', rolls: [fear], total: fear }] };
+};
 
-describe('companion critical Melee reward (Pummeljoy)', () => {
+describe('a critical Melee roll reward on a companion attack', () => {
   it.each([
-    ['an available Melee companion', { range: 'Melee' }, 1],
-    ['an unavailable Melee companion', { range: 'Melee', unavailable: true }, 0],
-    ['a companion out of Melee range', { range: 'Far' }, 0],
-  ])('grants the expected bonus for %s', (_name, companion, hope) => {
+    ['an available Melee companion', { range: 'Melee' }, true],
+    ['an unavailable Melee companion', { range: 'Melee', unavailable: true }, false],
+    ['a companion out of Melee range', { range: 'Far' }, false],
+  ])('grants the declared reward only for %s', (_name, companion, granted) => {
     installFakeDom();
     const bus = new SheetBus();
-    renderSheetView({ character: sheet(companion), bus, onRoll: () => true, onLog: () => {} });
-    const bonus = bus.chatRollReward!(bite(7000 + hope, 7, 7));
-    expect({ hope: bonus.hope, stress: bonus.stress }).toEqual({ hope, stress: hope });
+    const c = sheet(companion);
+    renderSheetView({ character: c, bus, onRoll: () => true, onLog: () => {} });
+    const bonus = bus.chatRollReward!(bite(c, 7000 + (granted ? 1 : 0), 7, 7));
+    expect({ hope: bonus.hope, stress: bonus.stress }).toEqual(granted ? declared : { hope: 0, stress: 0 });
   });
 });

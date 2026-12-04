@@ -1,0 +1,118 @@
+{
+ "id": "test-amount-grimoire",
+ "name": "Test Amount Grimoire",
+ "cardType": "Grimoire",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 2,
+ "text": "A grimoire of three test spells.",
+ "spells": [
+  {
+   "name": "Test Plain Spell",
+   "text": "A spell without automation."
+  },
+  {
+   "name": "Test Hope Volley",
+   "text": "Once per rest, spend any number of Hope and roll that many d6s.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Hope Volley",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test Hope amount",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hope.current"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Test not enough Hope",
+        "submit": "Test spend and roll"
+       },
+       {
+        "type": "requestChatRoll",
+        "label": "Test Hope Volley",
+        "count": {
+         "expr": "results.amount"
+        },
+        "sides": 6,
+        "spent": "Hope",
+        "damage": "magic"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "texts": {
+       "button": "Test Hope Volley",
+       "roll": "Test Hope Volley"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Hope Whisper",
+   "text": "Spend a Hope.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Hope Whisper",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Hope Whisper",
+       "chatButton": "Test Hope Whisper",
+       "roll": "Test Hope Whisper",
+       "reportTitle": "{source} - Test Hope Whisper"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

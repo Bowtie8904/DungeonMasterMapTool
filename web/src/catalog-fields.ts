@@ -51,5 +51,6 @@ export function createVariant(base: CatalogObject, name: string, entries: Catalo
   copy.name = newName;
   copy.variantOf = String(base.id);
   delete copy.starter;
+  delete copy.startingKit;
   return copy;
 }

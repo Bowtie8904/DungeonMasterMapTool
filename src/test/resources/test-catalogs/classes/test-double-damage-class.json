@@ -1,0 +1,20 @@
+{
+ "id": "test-double-damage-class",
+ "name": "Test Double Damage Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class whose subclass doubles a damage roll.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Double Damage Class Feature",
+   "text": "A feature without automation.",
+   "type": "class"
+  }
+ ]
+}

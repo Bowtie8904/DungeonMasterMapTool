@@ -1,0 +1,75 @@
+{
+ "id": "test-form-roll-trigger-transformation",
+ "name": "Test Form Roll Trigger",
+ "text": "A fictional transformation whose form offers a roll trigger.",
+ "features": [
+  {
+   "name": "Test Roll Form",
+   "text": "Mark a Stress to take the form; while in it, mark a Stress after a roll with Hope or a critical.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Roll Form",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Roll Form",
+         "name": "Test Roll Form",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey"
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Roll Form",
+       "chatButton": "Test Roll Form",
+       "roll": "Test Roll Form",
+       "reportTitle": "Test Form Roll Trigger - Test Roll Form"
+      }
+     },
+     {
+      "id": "trigger-hope-stress",
+      "label": "Test Roll Form: mark Stress",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Test Roll Form: mark Stress",
+       "reportTitle": "Test Form Roll Trigger - Test Roll Form: mark Stress"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Test Roll Form\")) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\"))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -3,5 +3,6 @@
  "image": "/item-icons/delapouite/torch.svg",
  "name": "Torch",
  "pairedWeapon": "torch",
+ "startingKit": true,
  "text": "An ordinary torch for lighting your way."
 }

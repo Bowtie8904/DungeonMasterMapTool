@@ -80,9 +80,9 @@ visible diagnostic (see [old version-1 automation](#old-version-1-automation)).
 | domain-cards | `cardType`, `domain`, `level`, `recall`, `text`, `automation`; grimoires also `spells[] {name, text, automation}` |
 | classes | `kind` class/subclass, `domains`, `features[]`; classes: `startingHp`, `startingEvasion`; subclasses: `parent`, `stage`, `spellcastTrait` |
 | ancestries, communities, transformations | `features[]` |
-| consumables, items | `rarity`, `text`, `automation` |
+| consumables, items | `rarity`, `text`, `automation`; items also `startingKit`, `pairedWeapon` |
 
-`starter: true` (weapons, armor) marks the basic gear the Character Mancer offers.
+`starter: true` (weapons, armor) marks the basic gear the Character Mancer offers. `startingKit: true` (items) marks the starting kit (see [rules that come from data](#rules-that-come-from-data-not-names)).
 
 Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the reciprocal
 `pairedItem: "<item entry id>"`. Each owned item quantity unit has one weapon in active/carried
@@ -651,6 +651,9 @@ new entry with the same data behaves the same:
   feature because of the step.
 - **Linked damage.** An attack option whose `outgoingDamage` adds `linkedDamage` (Rage Up) names its source on the roll
   (`linkedDamageSource:<sheet key>`), and the damage roll shows that source.
+- **The starting kit** (`startingKit: true` on an item). The Character Mancer gives every new character one of each flagged
+  item (in the shipped data: Torch, 50 feet of rope, Basic supplies). Renaming, adding or removing a flagged item changes the kit;
+  the Mancer refuses to build a character while no item is flagged. Copies made with "save as new" drop the flag.
 
 ## Saved automation state
 

@@ -1,0 +1,20 @@
+{
+ "id": "test-creation-class-plain-path-foundation",
+ "name": "Test Creation Class: Plain Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass without creation grants.",
+ "parent": "Test Creation Class",
+ "stage": "foundation",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Test Plain Foundation Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}
