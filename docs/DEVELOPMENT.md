@@ -169,7 +169,8 @@ Removing a message type is the reverse: delete the variant and its one handler l
 An automation step type lives in the shared JSON Schema, the browser engine (`web/src/automation-v2`), the entry editor and
 the Java host. Steps 2 to 5 are enforced: `STEP_HANDLERS` and `STEP_VALIDATORS` are mapped types over `Step['type']`, so a step
 without a handler or validator does not compile, and `web/src/automation-v2/step-types.test.ts` fails for a schema step type
-without a handler, a validator, a descriptor with a name, help and summary sentence, or a plain-words summary.
+without a handler, a validator, a descriptor with a name, help and summary sentence, or a plain-words summary. On the host,
+`StepChecksTest` fails for a schema step type without a check in `StepChecks`, and for a check of a type the schema lacks.
 
 1. Declare the step in `src/main/resources/daggerheart/automation-v2.schema.json` (`$defs/step`: the `type` enum and its
    fields) and in the `Step` union of `web/src/automation-v2/schema.ts`. If its placement belongs to a group (passive-only,
@@ -182,7 +183,10 @@ without a handler, a validator, a descriptor with a name, help and summary sente
    (`validate/steps/index.ts`); a step whose schema shape and placement are all there is to check uses `NO_CHECKS`. Placement
    rules go in `Validator.allowed` (with their messages in `validate/contexts.ts`), required player texts in
    `requiredStepTexts` (`validate/texts.ts`), and a source-level declaration's checks in `validate/declarations.ts`.
-4. Port the checks to the host's `AutomationValidator` (`dmmt.online.automation`) with identical codes and messages, and add
+4. Port the checks to the host's validator (`dmmt.online.automation`, laid out like `validate/`) with identical codes and
+   messages: the step check goes in the family class (`ResourceSteps`, `DiceSteps`, ..., `PipelineSteps`) and its entry in that
+   class's `checks()`, which `StepChecks` collects (`StepChecks.NO_CHECKS` for a step without checks); placement rules go in
+   `Contexts.allowed`, required texts in `RequiredTexts` and source-level declaration checks in `SourceDeclarations`. Add
    shared cases to `src/test/resources/daggerheart/automation-v2/validation-conformance.json`;
    `validation-coverage.test.ts` fails for a validator message no shared case reaches. A step that emits an operation the host
    applies also needs its operation in `AutomationBatch`.
