@@ -17,8 +17,12 @@ import { countText, damageRollLabel } from '../texts';
 import { sharedText } from '../text-catalog';
 import { pickCopycatCard } from '../copycat-view';
 import { rerollRequestFor, V2_PLAIN_ROLL_TAG, v2WeaponEffectTag, v2WeaponTag } from '../rollbuttons';
-import { postedRoll, requestedRollTags, requestedRollTrait, v2AutomaticRollTriggers, v2DamageRule, v2RollPanel, v2RollRewardBonus,
-  v2RollTriggers, v2RunAction, type SheetRollInput, type V2RollPanel } from '../v2-sheet';
+import { postedRoll } from './posted-roll';
+import { requestedRollTags, requestedRollTrait } from './automation-context';
+import { v2AutomaticRollTriggers, v2RollRewardBonus, v2RollTriggers } from './roll-triggers';
+import { v2DamageRule, v2RunAction } from './sheet-actions';
+import { v2RollPanel, type V2RollPanel } from './roll-panel';
+import type { SheetRollInput } from '../sheet-roll-event';
 import { openRollDialog, type DamageDialogHooks, type V2RollSetup } from './roll-dialog';
 import type { RollRequest, SheetBus, WeaponDamageAction } from './sheet-bus';
 import type { SheetCore } from './options';

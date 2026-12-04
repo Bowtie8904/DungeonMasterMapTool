@@ -8,7 +8,7 @@ import type { SharedEntry } from '../../shared-cards';
 import type { CardPreferences } from '../card-preferences';
 import type { V2Commit } from '../../automation-v2/surfaces';
 import type { PartyMember } from '../../automation-v2/runtime';
-import type { V2SheetOptions } from '../v2-sheet';
+import type { V2SheetOptions } from './automation-context';
 import type { RollRequest, SheetBus } from './sheet-bus';
 
 export interface SheetViewOptions {

@@ -4,7 +4,7 @@ import { openDeathDialog } from '../death-view';
 import { openHelpAlly, type V2HelpChoice } from '../help-ally';
 import { openDamageDialog } from '../damage-view';
 import { sheetSources } from '../../automation-v2/dispatch';
-import { v2HelpAlly, v2HelpChoices, v2HelpDie } from '../v2-sheet';
+import { v2HelpAlly, v2HelpChoices, v2HelpDie } from './sheet-actions';
 import type { SheetCore } from './options';
 
 export class SheetDialogs {

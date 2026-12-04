@@ -16,7 +16,9 @@ import { rollSourceFor } from '../roll-source';
 import { sourceInstances } from '../automation-state';
 import { addHelperDice } from '../help-ally';
 import { sharedJoin, sharedText } from '../text-catalog';
-import { addRollParts, v2OptionTag, type SheetRollInput, type V2ModifierPart, type V2RollPanel, type V2RollStage } from '../v2-sheet';
+import { addRollParts, type V2ModifierPart, type V2RollPanel, type V2RollStage } from './roll-panel';
+import { v2OptionTag } from './automation-context';
+import type { SheetRollInput } from '../sheet-roll-event';
 import type { RollRequest } from './sheet-bus';
 
 /**

@@ -9,7 +9,7 @@ import { rich } from '../../rich';
 import { openTestingEditor } from '../../testing-view';
 import { iconButton } from '../../../icons';
 import { favoriteKey } from '../../quick-access';
-import { v2SourceRow } from '../../v2-sheet';
+import { v2SourceRow } from '../sheet-actions';
 import type { SheetCtx } from '../context';
 import { featureCard, hopeUseText, offersActions } from '../widgets';
 import { favoriteButton, share } from '../sharing';

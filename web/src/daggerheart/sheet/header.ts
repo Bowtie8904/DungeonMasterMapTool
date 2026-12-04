@@ -15,7 +15,7 @@ import { openScarsDialog } from '../death-view';
 import { sheetContext, sheetSources } from '../../automation-v2/dispatch';
 import { effectCounterViews, headerResources, resourceViews } from '../../automation-v2/surfaces';
 import { inlineMessage, resourceField, resourceGroupField } from '../../automation-v2/widgets';
-import { v2AdjustResource, v2RunAction } from '../v2-sheet';
+import { v2AdjustResource, v2RunAction } from './sheet-actions';
 import { isAnyKey } from '../../keys';
 import { displayedPronouns, pronounsText, type SheetCtx } from './context';
 import { card, levelBox, tag, vital } from './widgets';

@@ -13,7 +13,7 @@ import { companionAvailable } from '../../companion';
 import { inline, rich } from '../../rich';
 import { formatActionReport } from '../../action-summary';
 import { actorAutomationAvailable } from '../../copycat';
-import { v2SetState } from '../../v2-sheet';
+import { v2SetState } from '../sheet-actions';
 import { generatedWeaponTraitChoice } from '../../generated-weapon';
 import type { Automation } from '../../../automation-v2/schema';
 import type { SheetCtx } from '../context';
