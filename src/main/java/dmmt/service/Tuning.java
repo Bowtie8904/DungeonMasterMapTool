@@ -838,7 +838,6 @@ public final class Tuning {
         for (Setting<?> setting : ALL) {
             setting.load(lookup.apply(setting.key()));
         }
-        WorkScheduler.refreshSharedPolicy();
     }
 
     /** Restores every built-in default. */

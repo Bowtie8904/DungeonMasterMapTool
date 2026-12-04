@@ -50,8 +50,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Constructor <dmmt.render.TokenDecorations$TokenDecorationState.<init>(double, double, double, double, dmmt.model.DmProject$TokenShape, boolean, boolean, java.lang.String, dmmt.online.ActorTokenResources)> has parameter of type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
     - Field <dmmt.render.TokenDecorations$TokenDecorationState.resources> has type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
@@ -126,8 +126,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -186,8 +186,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -250,8 +250,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -333,8 +333,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -436,8 +436,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -498,8 +498,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -582,8 +582,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -667,8 +667,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -767,8 +767,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   4. Dependencies of Slice render\
     - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
@@ -837,8 +837,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   4. Dependencies of Slice render\
     - Constructor <dmmt.render.TokenDecorations$TokenDecorationState.<init>(double, double, double, double, dmmt.model.DmProject$TokenShape, boolean, boolean, java.lang.String, dmmt.online.ActorTokenResources)> has parameter of type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
     - Field <dmmt.render.TokenDecorations$TokenDecorationState.resources> has type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
@@ -928,8 +928,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   4. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -1007,8 +1007,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   4. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -1125,8 +1125,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   4. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -1224,8 +1224,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   4. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -1633,8 +1633,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
@@ -1689,8 +1689,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Constructor <dmmt.render.TokenDecorations$TokenDecorationState.<init>(double, double, double, double, dmmt.model.DmProject$TokenShape, boolean, boolean, java.lang.String, dmmt.online.ActorTokenResources)> has parameter of type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
     - Field <dmmt.render.TokenDecorations$TokenDecorationState.resources> has type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
@@ -1766,8 +1766,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -1831,8 +1831,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -1935,8 +1935,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -2020,8 +2020,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -2135,8 +2135,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Constructor <dmmt.render.CanvasMapRenderer$DmForegroundKey.<init>(dmmt.model.DmProject, dmmt.render.CanvasMapRenderer$LightViewKey, java.util.List, java.util.List, java.util.List, java.util.List, double, double, java.lang.String, double)> has parameter of type <dmmt.model.DmProject> in (CanvasMapRenderer.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer$PlayerTextKey.<init>(dmmt.model.DmProject, dmmt.render.CanvasMapRenderer$LightViewKey, int, java.util.List)> has parameter of type <dmmt.model.DmProject> in (CanvasMapRenderer.java:0)\
@@ -2182,8 +2182,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Constructor <dmmt.render.TokenDecorations$TokenDecorationState.<init>(double, double, double, double, dmmt.model.DmProject$TokenShape, boolean, boolean, java.lang.String, dmmt.online.ActorTokenResources)> has parameter of type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
     - Field <dmmt.render.TokenDecorations$TokenDecorationState.resources> has type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
@@ -2249,8 +2249,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -2300,8 +2300,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -2355,8 +2355,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -2429,8 +2429,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -2523,8 +2523,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -2576,8 +2576,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -2651,8 +2651,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -2727,8 +2727,8 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -3076,8 +3076,8 @@ Cycle detected: Slice online -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Constructor <dmmt.render.TokenDecorations$TokenDecorationState.<init>(double, double, double, double, dmmt.model.DmProject$TokenShape, boolean, boolean, java.lang.String, dmmt.online.ActorTokenResources)> has parameter of type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
     - Field <dmmt.render.TokenDecorations$TokenDecorationState.resources> has type <dmmt.online.ActorTokenResources> in (TokenDecorations.java:0)\
@@ -3130,8 +3130,8 @@ Cycle detected: Slice online -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -3172,8 +3172,8 @@ Cycle detected: Slice online -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
@@ -3253,8 +3253,8 @@ Cycle detected: Slice online -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -3315,8 +3315,8 @@ Cycle detected: Slice online -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -3424,8 +3424,8 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)
@@ -3461,8 +3461,8 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:142)\
     - Method <dmmt.render.TextPass.drawHiddenTextBadges(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (TextPass.java:144)\
@@ -3634,8 +3634,8 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)\
   4. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)
@@ -3669,8 +3669,8 @@ Cycle detected: Slice render -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)
 Cycle detected: Slice render -> \
                 Slice ui -> \
                 Slice render\
@@ -3729,5 +3729,5 @@ Cycle detected: Slice render -> \
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
     - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:83)\
     - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:823)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1042)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1287)
