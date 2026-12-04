@@ -214,7 +214,7 @@ final class LightEditing {
         var previous = app.onlineController.actorLightSettings(campaignId, actorId);
         List<DmProject> players = new ArrayList<>();
         List<FogMask.Snapshot> playerBefore = new ArrayList<>();
-        for (DungeonMasterMapToolApplication.ParkedOnlineMap entry : app.onlinePlayerMaps.values()) {
+        for (OnlineMapCoordinator.ParkedOnlineMap entry : app.onlineMaps.onlinePlayerMaps.values()) {
             DmProject parked = entry.map.project();
             if (parked == app.state.getProject() || parked.getFog().getMask() == null) continue;
             players.add(parked);
@@ -241,7 +241,7 @@ final class LightEditing {
 
     void restoreCharacterLightPlayerFog(DmProject players, FogMask.Snapshot snapshot) {
         players.getFog().getMask().restore(snapshot);
-        DungeonMasterMapToolApplication.ParkedOnlineMap parked = app.parkedOnlineMap(players);
+        OnlineMapCoordinator.ParkedOnlineMap parked = app.onlineMaps.parkedOnlineMap(players);
         if (parked != null) parked.lighting.markPersistentRevealsApplied(players);
     }
 

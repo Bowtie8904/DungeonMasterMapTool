@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Field;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.ServerSocket;
 import java.nio.file.Files;
@@ -120,17 +121,15 @@ class OnlineMapSwitchTest {
         onFx(() -> {
             Fixture f = new Fixture(false);
             try {
-                var create = DungeonMasterMapToolApplication.class.getDeclaredMethod("createOnlineMapControls");
-                create.setAccessible(true);
-                f.set("onlineMapControls", (HBox) create.invoke(f.app));
+                f.app.onlineMaps.onlineMapControls = f.app.onlineMaps.createOnlineMapControls();
                 var visibility = (dmmt.ui.ControlVisibility) f.get("dmControlVisibility");
                 var api = new DmControlApi(visibility);
                 f.switchTo(f.other, f.otherFile);
                 f.initial.getMap().setTags(java.util.List.of("Player edit"));
-                Button pull = (Button) f.get("pullPlayersButton");
+                Button pull = f.app.onlineMaps.pullPlayersButton;
                 assertEquals("Pull players", pull.getText());
                 assertNull(pull.getGraphic());
-                Button returnToPlayers = (Button) f.get("returnToPlayersButton");
+                Button returnToPlayers = f.app.onlineMaps.returnToPlayersButton;
                 assertEquals("Return to players' map", returnToPlayers.getText());
                 assertNull(returnToPlayers.getGraphic());
                 assertFalse(returnToPlayers.isDisabled());
@@ -158,9 +157,7 @@ class OnlineMapSwitchTest {
             try {
                 f.switchTo(f.other, f.otherFile);
                 Files.delete(f.initialFile);
-                var pull = DungeonMasterMapToolApplication.class.getDeclaredMethod("pullOnlinePlayers");
-                pull.setAccessible(true);
-                pull.invoke(f.app);
+                f.app.onlineMaps.pullOnlinePlayers();
                 assertSame(f.initial, f.parkedProject());
                 assertSame(f.other, f.app.state.getProject());
             } finally {
@@ -181,8 +178,8 @@ class OnlineMapSwitchTest {
                     f.switchTo(f.other, f.otherFile);
                     if (!automatic) {
                         assertSame(f.initial, f.parkedProject());
-                        f.call("saveOnlinePlayerMap");
-                        f.call("pullOnlinePlayers");
+                        f.app.onlineMaps.saveOnlinePlayerMap();
+                        f.app.onlineMaps.pullOnlinePlayers();
                     }
                     assertSame(f.other, f.app.state.getProject());
                     assertNull(f.parkedProject());
@@ -206,10 +203,9 @@ class OnlineMapSwitchTest {
                         f.initial.getTokens().add(DmProject.TokenInstance.builder().id("new-token").build());
                     }
                     f.switchTo(f.other, f.otherFile);
-                    InvocationTargetException failure = assertThrows(InvocationTargetException.class,
-                            () -> f.call("saveOnlinePlayerMap"));
-                    assertTrue(failure.getCause().getMessage().contains("Return to it and save it first"));
-                    f.call("pullOnlinePlayers");
+                    IOException failure = assertThrows(IOException.class, () -> f.app.onlineMaps.saveOnlinePlayerMap());
+                    assertTrue(failure.getMessage().contains("Return to it and save it first"));
+                    f.app.onlineMaps.pullOnlinePlayers();
                     assertSame(f.initial, f.parkedProject());
                 } finally {
                     f.close();
@@ -242,15 +238,13 @@ class OnlineMapSwitchTest {
                     }
                 });
                 Platform.runLater(dismiss);
-                f.call("pullOnlinePlayers");
+                f.app.onlineMaps.pullOnlinePlayers();
                 assertTrue(dismiss.get(5, TimeUnit.SECONDS).contains("Return to it and save it first"));
                 assertSame(f.initial, f.parkedProject());
                 Field running = dmmt.app.LocalApiRoutes.class.getDeclaredField("actionRunning");
                 running.setAccessible(true);
                 running.set(f.app.localApiRoutes, true);
-                InvocationTargetException failure = assertThrows(InvocationTargetException.class,
-                        () -> f.call("pullOnlinePlayers"));
-                assertInstanceOf(dmmt.api.LocalApiServer.ApiException.class, failure.getCause());
+                assertThrows(dmmt.api.LocalApiServer.ApiException.class, () -> f.app.onlineMaps.pullOnlinePlayers());
                 assertSame(f.initial, f.parkedProject());
             } finally {
                 stage.close();
@@ -316,9 +310,7 @@ class OnlineMapSwitchTest {
                 second.project().getLighting().setTimeOfDayPreset("NIGHT");
                 levels.saveLevel(manifest, upperId, second.project());
                 byte[] before = Files.readAllBytes(manifest);
-                var save = DungeonMasterMapToolApplication.class.getDeclaredMethod("saveOnlinePlayerMap");
-                save.setAccessible(true);
-                save.invoke(f.app);
+                f.app.onlineMaps.saveOnlinePlayerMap();
                 assertArrayEquals(before, Files.readAllBytes(manifest));
                 assertEquals(upperId, levels.loadManifest(manifest).getCurrentLevelId());
                 var returning = levels.loadLevelForPreparation(manifest, groundId);
@@ -356,9 +348,7 @@ class OnlineMapSwitchTest {
                 String otherKey = f.other.getId() + "/" + f.other.getId();
 
                 f.switchTo(f.other, f.otherFile);
-                var pull = DungeonMasterMapToolApplication.class.getDeclaredMethod("pullOnlinePlayers", java.util.Set.class);
-                pull.setAccessible(true);
-                pull.invoke(f.app, java.util.Set.of("a"));
+                f.app.onlineMaps.pullOnlinePlayers(java.util.Set.of("a"));
                 assertEquals(java.util.List.of(f.initial), f.parkedProjects());
                 assertEquals(otherKey, live.server().mapKeyOf("a"));
                 assertEquals(initialKey, live.server().mapKeyOf("b"));
@@ -375,7 +365,7 @@ class OnlineMapSwitchTest {
                 assertEquals(otherKey, live.server().mapKeyOf("a"));
 
                 f.initial.getMap().setTags(java.util.List.of("Bob was here"));
-                f.call("pullOnlinePlayers");
+                f.app.onlineMaps.pullOnlinePlayers();
                 assertNull(f.parkedProject());
                 assertEquals(otherKey, live.server().mapKeyOf("a"));
                 assertEquals(otherKey, live.server().mapKeyOf("b"));
@@ -472,24 +462,13 @@ class OnlineMapSwitchTest {
             controller.start(campaign);
         }
 
-        DmProject parkedProject() throws Exception {
-            var maps = (java.util.Map<?, ?>) get("onlinePlayerMaps");
-            if (maps.isEmpty()) return null;
+        DmProject parkedProject() {
+            if (app.onlineMaps.onlinePlayerMaps.isEmpty()) return null;
             return parkedProjects().getFirst();
         }
 
-        java.util.List<DmProject> parkedProjects() throws Exception {
-            var maps = (java.util.Map<?, ?>) get("onlinePlayerMaps");
-            java.util.List<DmProject> projects = new java.util.ArrayList<>();
-            for (Object entry : maps.values()) {
-                Field mapField = entry.getClass().getDeclaredField("map");
-                mapField.setAccessible(true);
-                Object parked = mapField.get(entry);
-                var accessor = parked.getClass().getDeclaredMethod("project");
-                accessor.setAccessible(true);
-                projects.add((DmProject) accessor.invoke(parked));
-            }
-            return projects;
+        java.util.List<DmProject> parkedProjects() {
+            return app.onlineMaps.onlinePlayerMaps.values().stream().map(entry -> entry.map.project()).toList();
         }
 
         void switchTo(DmProject next, Path path) throws Exception {

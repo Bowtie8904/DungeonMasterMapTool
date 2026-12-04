@@ -76,16 +76,9 @@ class MapBuildingToolsTest {
                         .campaignId(campaign.getId()).actorId("actor").build();
                 players.getTokens().add(playerToken);
                 f.app.state.setProject(players);
-                var playerMap = invoke(f.app, "currentOnlineMap");
+                var playerMap = f.app.onlineMaps.currentOnlineMap();
                 f.app.state.setProject(f.project);
-                var parkedType = Class.forName("dmmt.DungeonMasterMapToolApplication$ParkedOnlineMap");
-                var parkedConstructor = parkedType.getDeclaredConstructor(playerMap.getClass());
-                parkedConstructor.setAccessible(true);
-                var keyMethod = playerMap.getClass().getDeclaredMethod("key");
-                keyMethod.setAccessible(true);
-                @SuppressWarnings("unchecked")
-                var parkedMaps = (java.util.Map<String, Object>) get(f.app, "onlinePlayerMaps");
-                parkedMaps.put((String) keyMethod.invoke(playerMap), parkedConstructor.newInstance(playerMap));
+                f.app.onlineMaps.onlinePlayerMaps.put(playerMap.key(), new OnlineMapCoordinator.ParkedOnlineMap(playerMap));
                 controller.setActorLightSettings(campaign.getId(), "actor", null);
                 var menus = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(first);
                 var character = menus.stream().filter(javafx.scene.control.Menu.class::isInstance)

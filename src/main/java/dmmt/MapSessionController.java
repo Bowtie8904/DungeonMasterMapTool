@@ -423,13 +423,13 @@ final class MapSessionController {
 
     void autoSaveTick() {
         long intervalNanos = autoSaveMinutes() * 60_000_000_000L;
-        if (app.onlinePlayerMaps.values().stream().anyMatch(entry -> entry.dirty && entry.map.target() != null)
-                && !app.state.isIoBusy() && System.nanoTime() - app.lastOnlineMapSaveNanos >= intervalNanos) {
-            app.lastOnlineMapSaveNanos = System.nanoTime();
-            for (DungeonMasterMapToolApplication.ParkedOnlineMap entry : List.copyOf(app.onlinePlayerMaps.values())) {
+        if (app.onlineMaps.onlinePlayerMaps.values().stream().anyMatch(entry -> entry.dirty && entry.map.target() != null)
+                && !app.state.isIoBusy() && System.nanoTime() - app.onlineMaps.lastOnlineMapSaveNanos >= intervalNanos) {
+            app.onlineMaps.lastOnlineMapSaveNanos = System.nanoTime();
+            for (OnlineMapCoordinator.ParkedOnlineMap entry : List.copyOf(app.onlineMaps.onlinePlayerMaps.values())) {
                 if (entry.map.target() == null) continue;
                 try {
-                    app.saveOnlinePlayerMap(entry);
+                    app.onlineMaps.saveOnlinePlayerMap(entry);
                 } catch (IOException | RuntimeException ex) {
                     app.statusFailure("Could not save the players' map: " + ex.getMessage(), ex);
                 }
@@ -864,7 +864,7 @@ final class MapSessionController {
             return new LoadedProject(loaded, file, null, images);
         }, loaded -> {
             try {
-                app.prepareOnlineMapSwitch(loaded.project(), loaded.file(), loaded.level());
+                app.onlineMaps.prepareOnlineMapSwitch(loaded.project(), loaded.file(), loaded.level());
                 if (loaded.level() != null) {
                     LevelContext context = loaded.level();
                     var level = context.manifest().findLevel(context.levelId());
@@ -886,10 +886,10 @@ final class MapSessionController {
                 }
                 completion.complete(null);
             } catch (IOException | RuntimeException failure) {
-                DungeonMasterMapToolApplication.ParkedOnlineMap failedParked = app.parkedOnlineMap(app.state.getProject());
-                if (failedParked != null) app.onlinePlayerMaps.remove(failedParked.map.key());
+                OnlineMapCoordinator.ParkedOnlineMap failedParked = app.onlineMaps.parkedOnlineMap(app.state.getProject());
+                if (failedParked != null) app.onlineMaps.onlinePlayerMaps.remove(failedParked.map.key());
                 completion.completeExceptionally(failure);
-                app.reportOnlineMapFailure("Could not display the map", failure);
+                app.onlineMaps.reportOnlineMapFailure("Could not display the map", failure);
             } finally {
                 setMapLoading(false, null);
             }
