@@ -263,7 +263,7 @@ class OnlineMapSwitchTest {
                 f.controller.stop();
                 f.set("startupProjectId", f.initial.getId());
                 f.app.state.setProjectFile(null);
-                f.call("createOnlinePlay");
+                f.app.onlinePlay.createOnlinePlay();
                 live = (OnlineSessionController) f.get("onlineController");
                 live.start(live.store().create("Startup workspace"));
                 f.switchTo(f.other, f.otherFile);
@@ -335,7 +335,7 @@ class OnlineMapSwitchTest {
             OnlineSessionController live = null;
             try {
                 f.controller.stop();
-                f.call("createOnlinePlay");
+                f.app.onlinePlay.createOnlinePlay();
                 live = (OnlineSessionController) f.get("onlineController");
                 Campaign campaign = live.store().create("Scattered");
                 campaign.getPlayers().add(Campaign.Player.builder().id("a").name("Alice").build());
@@ -386,9 +386,7 @@ class OnlineMapSwitchTest {
             fixture.initial.setTokens(new java.util.ArrayList<>(java.util.List.of(
                     DmProject.TokenInstance.builder().id("token").definitionId("image").playerVisible(true).build())));
             fixture.projects.save(fixture.initialFile, fixture.initial);
-            var create = DungeonMasterMapToolApplication.class.getDeclaredMethod("createOnlinePlay");
-            create.setAccessible(true);
-            create.invoke(fixture.app);
+            fixture.app.onlinePlay.createOnlinePlay();
             var controller = (OnlineSessionController) fixture.get("onlineController");
             Campaign campaign = controller.store().create("Live player map");
             campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());

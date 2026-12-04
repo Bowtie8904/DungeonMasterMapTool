@@ -185,8 +185,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final String PREF_PARTY_PINNED = "ui.party.pinned";
     private static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
     private static final String PREF_LIBRARY_LAST_TAB = "ui.library.lastTab";
-    private static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
-    private static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
+    static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
+    static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
     private static final String PREF_PERFORMANCE_MODE = "ui.performanceMode";
     private static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
     private static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
@@ -196,7 +196,7 @@ public class DungeonMasterMapToolApplication extends Application {
     static final String PREF_AUTOSAVE_ENABLED = "autosave.enabled";
     static final String PREF_AUTOSAVE_MINUTES = "autosave.minutes";
     private static final String APP_ICON_RESOURCE = "/dmmt/icon.png";
-    private static List<Image> appIcons;
+    static List<Image> appIcons;
 
     /** Loaded first: it applies the tuning values that the field initializers below already read. */
     final AppSettings preferences = AppSettings.load();
@@ -204,7 +204,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** The open map, its files, the active tool and the selection; package-private for tests. */
     final EditorState state = new EditorState();
     LocalApiServer localApiServer;
-    private DmControlApi controlApi;
+    DmControlApi controlApi;
     dmmt.remote.RemoteOperationLink remoteOperationLink;
     dmmt.remote.RemoteMaps remoteMapsHost;
     HBox applicationStatusBar;
@@ -220,11 +220,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private ToggleButton onlineToggle;
     dmmt.ui.OnlinePlayPanel onlinePanel;
     private VBox leftColumn;
-    private Region onlineScroll;
+    Region onlineScroll;
     dmmt.online.OnlineSessionController onlineController;
-    final dmmt.online.ActorTokenResources.Reader actorResourceReader = new dmmt.online.ActorTokenResources.Reader();
-    Map<String, dmmt.online.ActorTokenResources> actorResourceCache = Map.of();
-    String actorResourceCampaignId;
     RemoteSessionPanel sessionPanel;
     private ScrollPane sessionScroll;
     final Map<String, javafx.scene.Node> extraApiControls = new java.util.LinkedHashMap<>();
@@ -270,78 +267,18 @@ public class DungeonMasterMapToolApplication extends Application {
     ToggleButton wallLayerToggle;
     private ToggleButton imageLockToggle;
     private HBox imageUnlockBanner;
-    private HBox onlinePausedBanner;
-    private dmmt.ui.FearOverlay fearOverlay;
-    private dmmt.ui.ConnectedPlayersOverlay connectedPlayersOverlay;
-    private dmmt.ui.CountdownOverlay countdownOverlay;
+    HBox onlinePausedBanner;
+    dmmt.ui.FearOverlay fearOverlay;
+    dmmt.ui.ConnectedPlayersOverlay connectedPlayersOverlay;
+    dmmt.ui.CountdownOverlay countdownOverlay;
     /** The DM chat: the browser chat page (DC3) in a WebView; it replaced the former native chat panel. */
-    private dmmt.ui.DmChatView chatView;
+    dmmt.ui.DmChatView chatView;
     private Runnable flyoutRelayout;
-    private ControlSection chatSection;
-    private Stage chatStage;
-
-    /**
-     * Moves the chat out of the DM controls into a separate window; closing that window docks it again.
-     * The same WebView is re-parented: WebKit keeps the page (log, socket, input) alive and renders it in the new scene.
-     */
-    private void popOutChat() {
-        if (chatStage != null) {
-            chatStage.toFront();
-            return;
-        }
-        Label placeholder = new Label("The chat is open in its own window.");
-        placeholder.setWrapText(true);
-        placeholder.setPadding(new Insets(8));
-        Button dock = new Button("Bring it back");
-        dock.setOnAction(event -> chatStage.close());
-        chatSection.body().getChildren().setAll(new VBox(8, placeholder, dock));
-
-        chatStage = new Stage();
-        chatStage.initOwner(primaryStage);
-        chatStage.setTitle("Chat");
-        chatStage.getIcons().setAll(appIcons());
-        Scene scene = new Scene(chatView, 380, 640);
-        scene.getStylesheets().add(Icons.STYLESHEET);
-        chatStage.setScene(scene);
-        chatStage.setMinWidth(300);
-        chatStage.setMinHeight(300);
-        chatStage.setOnHidden(event -> {
-            chatStage = null;
-            scene.setRoot(new javafx.scene.layout.Region());
-            chatSection.body().getChildren().setAll(chatView);
-            chatView.setShown(chatSection.railButton().isSelected());
-        });
-        chatStage.focusedProperty().addListener((observable, was, focused) -> {
-            if (focused) chatView.markRead();
-        });
-        chatStage.show();
-        chatView.setShown(true);
-    }
-
-    /** Loads the chat page for the current hosting session (new token = new URL), or the placeholder when not hosting or hidden. */
-    private void syncDmChat() {
-        if (chatView == null) return;
-        String url = null;
-        boolean hosting = onlineController != null && onlineController.running() && onlineController.campaign() != null;
-        if (hosting && !preferences.hiddenControls().contains("online.chat") && onlineController.server() != null) {
-            try {
-                url = onlineController.server().dmChatUrl();
-            } catch (IllegalStateException notHosting) {
-                url = null;
-            }
-        }
-        chatView.syncUrl(url);
-        if (url == null && chatStage != null && preferences.hiddenControls().contains("online.chat")) chatStage.close();
-    }
-
-    /** The chat's secret-roll toggle, shared with adversary statblock rolls. */
-    boolean adversaryRollsSecret() {
-        return preferences.getBoolean("ui.chat.secretRoll", false);
-    }
+    ControlSection chatSection;
 
     /** Typing goes to embedded browser content (compendium, sheets, chat): map shortcuts must not react. */
     private boolean embeddedContentHasFocus(Scene scene) {
-        return compendiumWindow.containsFocus() || characterSheetHasFocus()
+        return compendiumWindow.containsFocus() || onlinePlay.characterSheetHasFocus()
                 || chatView != null && chatView.containsFocus(scene);
     }
     private ToggleButton compendiumButton;
@@ -349,41 +286,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private ControlSection filesSection;
     private dmmt.ui.HandoutsPanel handoutsPanel;
     private final dmmt.ui.CompendiumWindow compendiumWindow = new dmmt.ui.CompendiumWindow();
-    private final Map<String, dmmt.ui.CompendiumWindow> characterSheets = new java.util.LinkedHashMap<>();
 
-    private boolean characterSheetHasFocus() {
-        return characterSheets.values().stream().anyMatch(dmmt.ui.CompendiumWindow::containsFocus);
-    }
-
-    private void openCharacterSheet(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-        if (onlineController == null || !onlineController.running() || campaign == null || actor == null
-                || !campaign.getId().equals(onlineController.campaign().getId())) {
-            status("Start hosting this actor's campaign before opening its character sheet.");
-            return;
-        }
-        if (!"daggerheart".equalsIgnoreCase(campaign.getSystem())) {
-            status("Character sheets are available for Daggerheart campaigns.");
-            return;
-        }
-        var server = onlineController.server();
-        var existing = characterSheets.get(actor.getId());
-        if (existing != null) {
-            existing.toFront();
-            return;
-        }
-        try {
-            String url = server.dmSheetUrl(actor.getId());
-            var window = new dmmt.ui.CompendiumWindow();
-            characterSheets.put(actor.getId(), window);
-            window.showSheet(mapCenter, server, actor.getName() + " - Character sheet", url, () -> {
-                characterSheets.remove(actor.getId());
-                server.revokeDmSheet(url);
-            });
-        } catch (IllegalArgumentException e) {
-            status(e.getMessage());
-        }
-    }
-    private Label onlinePausedHint;
+    Label onlinePausedHint;
     ToggleButton playerWindowToggle;
     ToggleButton playerGridToggle;
     Slider gridOpacitySlider;
@@ -462,8 +366,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private boolean measureDraftPublished;
     private long measureLastSend;
     private ToggleGroup measureGroup;
-    private ColorPicker measureColorPicker;
-    private String colorCampaignId;
+    ColorPicker measureColorPicker;
+    String colorCampaignId;
     private dmmt.online.OnlineMeasurement measurementDrag;
     private double measurementStartX;
     private double measurementStartY;
@@ -675,7 +579,7 @@ public class DungeonMasterMapToolApplication extends Application {
     });
 
     /** Pre-scaled copies of the app icon so window title bar and taskbar get a smooth image at their size. */
-    private static List<Image> appIcons() {
+    static List<Image> appIcons() {
         if (appIcons == null) {
             var url = DungeonMasterMapToolApplication.class.getResource(APP_ICON_RESOURCE);
             appIcons = url == null ? List.of() : java.util.stream.IntStream.of(16, 24, 32, 48, 64, 128, 256)
@@ -745,7 +649,7 @@ public class DungeonMasterMapToolApplication extends Application {
         StackPane.setAlignment(chip, Pos.TOP_CENTER);
         StackPane.setMargin(chip, new Insets(12, 0, 0, 0));
         imageUnlockBanner = createImageUnlockBanner();
-        onlinePausedBanner = createOnlinePausedBanner();
+        onlinePausedBanner = onlinePlay.createOnlinePausedBanner();
         for (Region banner : List.of(onlinePausedBanner, imageUnlockBanner)) {
             banner.managedProperty().bind(banner.visibleProperty());
         }
@@ -777,9 +681,9 @@ public class DungeonMasterMapToolApplication extends Application {
         fearOverlay.onReservedHeightChanged(() -> {
             if (flyoutRelayout != null) flyoutRelayout.run();
         });
-        countdownOverlay = new dmmt.ui.CountdownOverlay(this::createCountdown,
-                (id, delta) -> editCountdown(() -> onlineController.stepCountdown(id, delta)),
-                id -> editCountdown(() -> onlineController.deleteCountdown(id)));
+        countdownOverlay = new dmmt.ui.CountdownOverlay(onlinePlay::createCountdown,
+                (id, delta) -> onlinePlay.editCountdown(() -> onlineController.stepCountdown(id, delta)),
+                id -> onlinePlay.editCountdown(() -> onlineController.deleteCountdown(id)));
         StackPane.setAlignment(countdownOverlay, Pos.TOP_RIGHT);
         countdownOverlay.translateXProperty().bind(controls.widthProperty().add(20).negate());
         StackPane.setMargin(countdownOverlay, new Insets(10, 0, 0, 0));
@@ -927,7 +831,7 @@ public class DungeonMasterMapToolApplication extends Application {
         scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
             if (embeddedContentHasFocus(scene)) return;
             if (onlineController == null || !onlineController.running()) return;
-            KeyCode key = onlinePauseKey();
+            KeyCode key = OnlinePlayController.onlinePauseKey();
             if (key == null || event.getCode() != key || event.isControlDown() || event.isAltDown()
                     || event.isShiftDown() || event.isMetaDown() || event.isShortcutDown()) {
                 return;
@@ -1855,7 +1759,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 secret -> preferences.putBoolean("ui.chat.secretRoll", secret));
         chatSection = new ControlSection("Chat", MaterialDesignC.CHAT_OUTLINE, "chat", chatView);
         chatSection.addHeaderAction(Icons.button(org.kordamp.ikonli.materialdesign2.MaterialDesignO.OPEN_IN_NEW,
-                "Pop the chat out into its own window", this::popOutChat));
+                "Pop the chat out into its own window", onlinePlay::popOutChat));
         var chatIcon = Icons.icon(MaterialDesignC.CHAT_OUTLINE);
         var unreadDot = new javafx.scene.shape.Circle(4);
         unreadDot.getStyleClass().add("rail-unread-dot");
@@ -2002,7 +1906,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             scroll.requestLayout();
             // The page stays loaded while the flyout is closed; it only learns whether it is on screen.
-            if (chatStage == null) chatView.setShown(chatOpen);
+            if (onlinePlay.chatStage == null) chatView.setShown(chatOpen);
             scroll.setVisible(open);
             scroll.setManaged(open);
             flyout.setVisible(open);
@@ -2154,7 +2058,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Shows or hides the tabs of the DM controls according to the {@code ui.sections.hidden} setting. */
     void applySectionVisibility() {
         dmControlVisibility.apply(preferences.hiddenControls());
-        updateCountdownOverlay();
+        onlinePlay.updateCountdownOverlay();
         updateSelectionControls();
         java.util.Set<String> hidden = preferences.hiddenSections();
         if (tokenBrowserToggle != null) {
@@ -2197,14 +2101,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
         });
-        syncDmChat();
+        onlinePlay.syncDmChat();
         if (compendiumButton != null) {
             boolean hosting = onlineController != null && onlineController.running() && onlineController.campaign() != null;
             boolean visible = hosting && !preferences.hiddenControls().contains("online.compendium");
             compendiumButton.setVisible(visible);
             compendiumButton.setManaged(visible);
             compendiumWindow.syncSession(hosting ? onlineController.server() : null);
-            for (var sheet : new ArrayList<>(characterSheets.values()))
+            for (var sheet : new ArrayList<>(onlinePlay.characterSheets.values()))
                 sheet.syncSession(hosting ? onlineController.server() : null);
         }
         if (customEffectsButton != null) {
@@ -2248,7 +2152,7 @@ public class DungeonMasterMapToolApplication extends Application {
         fit.run();
     }
 
-    private void updateOnlineSidebarVisibility() {
+    void updateOnlineSidebarVisibility() {
         if (onlinePanel == null || onlineController == null || leftColumn == null) return;
         java.util.Set<String> hiddenSections = preferences.hiddenSections();
         java.util.Set<String> hiddenControls = preferences.hiddenControls();
@@ -2983,7 +2887,7 @@ public class DungeonMasterMapToolApplication extends Application {
         sessionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         onlineToggle = new ToggleButton("Online Play");
         onlineToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignE.EARTH));
-        createOnlinePlay();
+        onlinePlay.createOnlinePlay();
         ToggleGroup libraryTabs = new ToggleGroup();
         mapBrowserToggle.setToggleGroup(libraryTabs);
         tokenBrowserToggle.setToggleGroup(libraryTabs);
@@ -3766,7 +3670,7 @@ public class DungeonMasterMapToolApplication extends Application {
                         if (actor != null && campaign.player(actor.getOwnerId()) != null) {
                             groupSelection.clearSingleSelection();
                             state.setSelectedTokenId(token.getId());
-                            openCharacterSheet(campaign, actor);
+                            onlinePlay.openCharacterSheet(campaign, actor);
                             event.consume();
                             return;
                         }
@@ -4982,81 +4886,6 @@ public class DungeonMasterMapToolApplication extends Application {
         status(locked ? "Image layer locked — map images can't be moved." : "Image layer unlocked — map images can be moved and resized with Select.");
     }
 
-    private HBox createOnlinePausedBanner() {
-        Label label = new Label("Online game paused — players can't move tokens.");
-        label.getStyleClass().add("image-unlock-banner-label");
-        onlinePausedHint = new Label();
-        onlinePausedHint.getStyleClass().add("tool-chip-hint");
-        Button resume = new Button("Resume", Icons.icon(MaterialDesignP.PLAY));
-        resume.setOnAction(e -> {
-            if (onlineController != null) onlineController.setPaused(false);
-        });
-        HBox banner = new HBox(new FontIcon(MaterialDesignP.PAUSE_CIRCLE_OUTLINE), label, onlinePausedHint, resume);
-        banner.getStyleClass().addAll("image-unlock-banner", "online-paused-banner");
-        banner.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        banner.setVisible(false);
-        return banner;
-    }
-
-    private void updateOnlinePausedBanner() {
-        if (onlinePausedBanner == null) return;
-        boolean paused = onlineController != null && onlineController.running() && onlineController.paused();
-        onlinePausedBanner.setVisible(paused);
-        KeyCode key = onlinePauseKey();
-        onlinePausedHint.setText(key == null ? "" : "(" + key.getName() + ")");
-    }
-
-    /** Shows the GM's Fear count only while a campaign is actively hosted. */
-    private void updateFearOverlay() {
-        if (fearOverlay == null) return;
-        boolean hosted = onlineController != null && onlineController.running() && onlineController.campaign() != null;
-        fearOverlay.setHosted(hosted);
-        if (hosted) fearOverlay.setFear(onlineController.fear());
-    }
-
-    private void updateCountdownOverlay() {
-        if (countdownOverlay == null) return;
-        boolean hosted = onlineController != null && onlineController.running() && onlineController.campaign() != null;
-        countdownOverlay.setHosted(hosted, preferences.hiddenControls().contains("online.countdowns"));
-        boolean changed = countdownOverlay.setCountdowns(hosted ? onlineController.campaign().getCountdowns() : List.of());
-        if (changed && controlApi != null) {
-            controlApi.replaceGroup("online.countdowns", countdownOverlay.apiControls());
-        }
-    }
-
-    private void createCountdown() {
-        if (onlineController == null || !onlineController.running()) {
-            status("Online Play: no campaign is being hosted.");
-            return;
-        }
-        dmmt.ui.OnlineDialogs.createCountdown(primaryStage).ifPresent(value ->
-                editCountdown(() -> onlineController.addCountdown(value.name(), value.initialValue())));
-    }
-
-    @FunctionalInterface
-    private interface CountdownEdit {
-        void run() throws IOException;
-    }
-
-    private void editCountdown(CountdownEdit edit) {
-        try {
-            edit.run();
-        } catch (IOException | IllegalArgumentException | IllegalStateException ex) {
-            statusFailure("Online Play: could not update countdowns: " + ex.getMessage(), ex);
-        }
-    }
-
-    /** The configured online pause key, or {@code null} when disabled or invalid. */
-    private static KeyCode onlinePauseKey() {
-        String name = Tuning.ONLINE_PAUSE_KEY.get().trim();
-        if (name.isEmpty()) return null;
-        try {
-            return KeyCode.valueOf(name.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
     private HBox createImageUnlockBanner() {
         Label label = new Label("Image layer is unlocked — map images can be moved and resized.");
         label.getStyleClass().add("image-unlock-banner-label");
@@ -5826,271 +5655,6 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void createOnlinePlay() {
-        Path campaigns = AppSettings.resolveConfiguredFolder(preferences.getFile(), Tuning.ONLINE_CAMPAIGNS_DIR.get(),
-                "dmmap-campaigns");
-        onlineController = new dmmt.online.OnlineSessionController(campaigns, new dmmt.online.OnlineSessionController.App() {
-            @Override public DmProject project() { return state.getProject(); }
-            @Override public Path projectFile() { return state.getProjectFile(); }
-            @Override public String mapId() {
-                return state.getMultiLevelManifest() != null ? state.getMultiLevelManifest().getId() : state.getProject().getId();
-            }
-            @Override public String levelId() {
-                return state.getMultiLevelManifest() != null && state.getCurrentLevelId() != null ? state.getCurrentLevelId() : state.getProject().getId();
-            }
-            @Override public boolean showGrid() { return showPlayerGrid; }
-            @Override public String mapName() {
-                return state.getProjectFile() == null ? "" : MapBrowser.displayName(state.getMultiLevelFile() != null ? state.getMultiLevelFile() : state.getProjectFile());
-            }
-            @Override public dmmt.online.OnlineSessionController.PlayerMap playerMap() {
-                OnlineMapCoordinator.OnlinePlayerMap live = onlineMaps.currentOnlineMap();
-                OnlineMapCoordinator.ParkedOnlineMap parked = onlineMaps.onlinePlayerMaps.get(onlineMaps.onlineMapKeyOf(null, live.key()));
-                return OnlineMapCoordinator.toControllerMap(parked == null ? live : parked.map);
-            }
-            @Override public List<dmmt.online.OnlineSessionController.PlayerMap> playerMaps() {
-                OnlineMapCoordinator.OnlinePlayerMap live = onlineMaps.currentOnlineMap();
-                List<dmmt.online.OnlineSessionController.PlayerMap> maps = new ArrayList<>();
-                if (onlineMaps.onlineMapOccupied(live.key(), live.key())) maps.add(OnlineMapCoordinator.toControllerMap(live));
-                for (OnlineMapCoordinator.ParkedOnlineMap entry : onlineMaps.onlinePlayerMaps.values()) {
-                    if (!entry.map.key().equals(live.key())) maps.add(OnlineMapCoordinator.toControllerMap(entry.map));
-                }
-                if (maps.isEmpty()) maps.add(playerMap());
-                return maps;
-            }
-            @Override public Map<String, String> playerMapAssignments() {
-                String live = onlineMaps.liveOnlineMapKey();
-                Map<String, String> assignments = new LinkedHashMap<>();
-                onlineMaps.onlinePlayerLocations.forEach((playerId, key) -> {
-                    if (onlineMaps.validOnlineMapKey(key, live) != null) assignments.put(playerId, key);
-                });
-                return assignments;
-            }
-            @Override public void applyMove(String tokenId, double x, double y) {
-                tokenEditing.applyPlayerMove(tokenId, x, y);
-                renderDm();
-                playerWindow.renderPlayer();
-            }
-            @Override public void applyRotation(String tokenId, double rotationDeg) {
-                tokenEditing.changeToken(tokenId, "Rotate player token", token -> token.setRotationDeg(rotationDeg));
-                renderDm();
-                playerWindow.renderPlayer();
-            }
-            @Override public void togglePortal(DmProject.Interactable portal) {
-                wallEditing.toggleInteractable(portal);
-            }
-            @Override public void applyOverlay(String id, DmProject.OverlayShape shape) {
-                DmProject.OverlayShape before = overlayEditing.cloneOverlayOrNull(overlayEditing.findOverlay(id));
-                overlayEditing.applyOverlayState(id, shape);
-                overlayEditing.recordOverlayChange("Player drawing", id, before, shape);
-                renderDm();
-                playerWindow.renderPlayer();
-            }
-            private OnlineMapCoordinator.ParkedOnlineMap requireParked(DmProject target) {
-                OnlineMapCoordinator.ParkedOnlineMap entry = onlineMaps.parkedOnlineMap(target);
-                if (entry == null) throw new IllegalStateException("Players are no longer on that map.");
-                return entry;
-            }
-            @Override public void applyPlayerMove(DmProject target, String tokenId, double x, double y) {
-                if (target == state.getProject()) {
-                    applyMove(tokenId, x, y);
-                } else {
-                    var token = requireParked(target).map.project().getTokens().stream()
-                            .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
-                    token.setX(x);
-                    token.setY(y);
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void applyPlayerRotation(DmProject target, String tokenId, double rotationDeg) {
-                if (target == state.getProject()) {
-                    applyRotation(tokenId, rotationDeg);
-                } else {
-                    var token = requireParked(target).map.project().getTokens().stream()
-                            .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
-                    token.setRotationDeg(rotationDeg);
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void togglePlayerPortal(DmProject target, DmProject.Interactable portal) {
-                if (target == state.getProject()) {
-                    togglePortal(portal);
-                } else {
-                    requireParked(target);
-                    portal.setState("open".equalsIgnoreCase(portal.getState()) ? "closed" : "open");
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
-                if (target == state.getProject()) {
-                    applyOverlay(id, shape);
-                } else {
-                    var overlays = requireParked(target).map.project().getOverlays();
-                    int index = -1;
-                    for (int i = 0; i < overlays.size(); i++) {
-                        if (id.equals(overlays.get(i).getId())) { index = i; break; }
-                    }
-                    if (shape == null) {
-                        if (index >= 0) overlays.remove(index);
-                    } else if (index >= 0) {
-                        overlays.set(index, overlayEditing.cloneOverlay(shape));
-                    } else {
-                        overlays.add(overlayEditing.cloneOverlay(shape));
-                    }
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void playerStateChanged(DmProject changed) {
-                OnlineMapCoordinator.ParkedOnlineMap entry = onlineMaps.parkedOnlineMap(changed);
-                if (entry != null) {
-                    entry.dirty = true;
-                    entry.lighting.update(entry.map.project());
-                }
-            }
-            @Override public void beforeStop() throws IOException {
-                if (state.isIoBusy()) throw new IOException("Wait for the current file operation.");
-                try {
-                    onlineMaps.saveOnlinePlayerMap();
-                } catch (IOException | RuntimeException ex) {
-                    onlineMaps.reportOnlineMapFailure("Could not stop Online Play", ex);
-                    throw ex;
-                }
-                onlineMaps.clearOnlinePlayerMaps();
-            }
-            @Override public void measurementsChanged() {
-                if (dmBaseCanvas != null) renderDm();
-            }
-            @Override public void status(String text) { DungeonMasterMapToolApplication.this.status(text); }
-            @Override public void actorResourcesChanged() { tokenEditing.refreshActorTokenResources(); }
-            @Override public dmmt.audio.AudioEngine audioEngine() {
-                return audioControls == null || audioControls.engine().isRemote() ? null : audioControls.engine();
-            }
-            @Override public dmmt.audio.AudioLibraryService audioLibrary() {
-                return audioControls == null || audioControls.engine().isRemote() ? null : audioControls.library();
-            }
-            @Override public void changed() {
-                if (onlinePanel != null) onlinePanel.refresh();
-                updateOnlinePausedBanner();
-                updateFearOverlay();
-                applySectionVisibility();
-                onlineMaps.updateOnlineMapControls();
-                if (mapBrowser != null) mapBrowser.updateCurrentMap();
-            }
-            @Override public void actorLightSettingsChanged(String campaignId, String actorId,
-                                                           dmmt.online.Campaign.ActorLightSettings settings) {
-                if (onlinePanel != null) onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);
-            }
-            @Override public void equipmentLightRevealChanged(DmProject changedProject, String lightId) {
-                if (changedProject == state.getProject()) lightingEngine.invalidatePersistentReveal(lightId);
-                OnlineMapCoordinator.ParkedOnlineMap parked = onlineMaps.parkedOnlineMap(changedProject);
-                if (parked != null) parked.lighting.invalidatePersistentReveal(lightId);
-            }
-        });
-        // Task CE3: with the setting empty, the working catalog folder beside the settings file is brought up to the shipped
-        // catalogs once per run (entries the DM saved or edited are kept and reported, never replaced).
-        onlineController.setCompendiumDirectory(() -> dmmt.online.ShippedCatalogs.compendiumFolder(preferences.getFile(),
-                Tuning.ONLINE_DAGGERHEART_DIR.get()));
-        try {
-            onlineController.refreshEquipmentLights(state.getProject());
-        } catch (IOException | IllegalArgumentException ex) {
-            statusFailure("Could not refresh character lights: " + ex.getMessage(), ex);
-        }
-        onlinePanel = new dmmt.ui.OnlinePlayPanel(onlineController, new dmmt.ui.OnlinePlayPanel.Actions() {
-            @Override public void rosterChanged(List<dmmt.online.OnlineSessionServer.RosterEntry> entries) {
-                if (connectedPlayersOverlay != null) {
-                    connectedPlayersOverlay.update(onlineController.running() ? onlineController.campaign() : null,
-                            entries, onlineController.paused());
-                }
-            }
-            @Override public void placeActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-                tokenEditing.placeCampaignActor(campaign, actor);
-            }
-            @Override public void locateOrPlaceActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-                tokenEditing.locateOrPlaceCampaignActor(campaign, actor);
-            }
-            @Override public void selectActorToken(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-                if (state.getProject() == null || campaign == null || actor == null) return;
-                state.getProject().getTokens().stream()
-                        .filter(token -> actor.getId().equals(token.getActorId())
-                                && campaign.getId().equals(token.getCampaignId()))
-                        .findFirst().ifPresent(token -> {
-                            groupSelection.clearSingleSelection();
-                            state.setSelectedTokenId(token.getId());
-                            renderDm();
-                        });
-            }
-            @Override public void openSheet(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-                openCharacterSheet(campaign, actor);
-            }
-            @Override public List<dmmt.ui.OnlinePlayPanel.MapAdversary> mapAdversaries() {
-                if (state.getProject() == null) return List.of();
-                return state.getProject().getTokens().stream().filter(tokenEditing::isAdversary)
-                        .map(token -> {
-                            DmProject.TokenDefinition definition =
-                                    state.getProject().getTokenDefinitions().get(token.getDefinitionId());
-                            dmmt.model.DaggerheartAdversary adversary = definition.getAdversary();
-                            dmmt.model.DaggerheartAdversary.CombatState state = token.getAdversaryState();
-                            return new dmmt.ui.OnlinePlayPanel.MapAdversary(token.getId(),
-                                    java.util.Objects.requireNonNullElse(definition.getName(),
-                                            java.util.Objects.requireNonNullElse(adversary.getName(),
-                                                    token.getDefinitionId())),
-                                    state == null ? 0 : state.getMarkedHp(), adversary.getMaxHp(),
-                                    state != null && state.isDead());
-                        }).toList();
-            }
-            @Override public void locateToken(String tokenId) {
-                tokenEditing.focusTokenOnMap(tokenId);
-            }
-            @Override public void mapAdversariesChanged() {
-                updateOnlineSidebarVisibility();
-            }
-            @Override public int foreignActorTokens(dmmt.online.Campaign campaign) {
-                return state.getProject() == null ? 0 : (int) state.getProject().getTokens().stream()
-                        .filter(t -> TokenEditing.isForeignActorToken(t, campaign)).count();
-            }
-            @Override public java.util.Set<String> actorsOnMap(dmmt.online.Campaign campaign) {
-                if (state.getProject() == null || campaign == null) return java.util.Set.of();
-                return state.getProject().getTokens().stream()
-                        .filter(t -> t.getActorId() != null && campaign.getId().equals(t.getCampaignId()))
-                        .map(DmProject.TokenInstance::getActorId)
-                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
-            }
-            @Override public Map<String, dmmt.online.ActorTokenResources> actorResources(
-                    dmmt.online.Campaign campaign) {
-                return campaign != null && campaign.getId().equals(actorResourceCampaignId)
-                        ? actorResourceCache : Map.of();
-            }
-            @Override public void removeForeignActorTokens(dmmt.online.Campaign campaign) {
-                tokenEditing.removeForeignActorTokensOf(campaign);
-            }
-            @Override public void campaignSelected(dmmt.online.Campaign campaign) {
-                tokenEditing.refreshActorTokenResources(campaign);
-                updateOnlineSidebarVisibility();
-                String id = campaign == null ? null : campaign.getId();
-                if (java.util.Objects.equals(colorCampaignId, id)) return;
-                colorCampaignId = id;
-                overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
-                if (overlayColorPicker != null && state.getSelectedOverlayId() == null) {
-                    overlayColorPicker.setValue(Color.web(overlayEditing.overlayColor));
-                }
-                if (measureColorPicker != null) {
-                    measureColorPicker.setValue(Color.web(campaign == null
-                            ? dmmt.online.Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
-                }
-            }
-        });
-        if (preferences.getBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true)) {
-            onlinePanel.restoreCampaign(preferences.get(PREF_ONLINE_LAST_CAMPAIGN, ""));
-        }
-        onlinePanel.setCampaignMemory(id -> {
-            preferences.put(PREF_ONLINE_LAST_CAMPAIGN, id);
-            preferences.putBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true);
-        });
-        onlinePanel.setCampaignCloseHandler(() ->
-                preferences.putBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, false));
-        onlineScroll = onlinePanel;
-        // The chat page gets messages and card stock over its own socket (docs/dm-chat/protocol.md).
-    }
-
     void attachAudioControls() {
         if (audioControls == null) return;
         if (mapCenter != null && !mapCenter.getChildren().contains(audioControls.overlayLayer())) {
@@ -6212,4 +5776,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
 
     final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(this);
+
+    final OnlinePlayController onlinePlay = new OnlinePlayController(this);
 }

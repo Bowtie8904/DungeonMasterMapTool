@@ -103,7 +103,7 @@ final class TokenEditing {
                     roll.ifPresent(value -> {
                         // Public roll, secret when the chat's secret-roll toggle (ui.chat.secretRoll) is on.
                         String error = value == null || value.isBlank() ? "Enter dice to roll."
-                                : app.onlineController.rollDice(value, null, app.adversaryRollsSecret());
+                                : app.onlineController.rollDice(value, null, app.onlinePlay.adversaryRollsSecret());
                         if (error != null) app.status(error);
                     });
                 },
@@ -677,12 +677,12 @@ final class TokenEditing {
 
     void refreshActorTokenResources(dmmt.online.Campaign campaign) {
         try {
-            app.actorResourceCampaignId = campaign == null ? null : campaign.getId();
-            app.actorResourceCache = app.actorResourceReader.load(campaign, app.onlineController.store());
-            app.renderer.setActorResources(app.actorResourceCampaignId, app.actorResourceCache);
+            app.onlinePlay.actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            app.onlinePlay.actorResourceCache = app.onlinePlay.actorResourceReader.load(campaign, app.onlineController.store());
+            app.renderer.setActorResources(app.onlinePlay.actorResourceCampaignId, app.onlinePlay.actorResourceCache);
         } catch (IOException ex) {
-            app.actorResourceCampaignId = campaign == null ? null : campaign.getId();
-            app.actorResourceCache = Map.of();
+            app.onlinePlay.actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            app.onlinePlay.actorResourceCache = Map.of();
             app.renderer.setActorResources(null, Map.of());
             app.status("Could not load actor token HP and Stress: " + ex.getMessage());
         }

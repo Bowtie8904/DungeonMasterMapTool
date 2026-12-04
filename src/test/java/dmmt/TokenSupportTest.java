@@ -218,7 +218,7 @@ class TokenSupportTest
             f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             String id = f.project.getTokens().getFirst().getId();
             var before = new ProjectService().copy(f.project).getTokens().getFirst();
-            invoke(f.app, "createOnlinePlay");
+            f.app.onlinePlay.createOnlinePlay();
             var controller = (dmmt.online.OnlineSessionController)get(f.app, "onlineController");
             var bridge = (dmmt.online.OnlineSessionController.App)get(controller, "app");
             bridge.applyRotation(id, 33.25);

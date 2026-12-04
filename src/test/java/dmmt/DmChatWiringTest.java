@@ -112,8 +112,8 @@ class DmChatWiringTest {
                 assertTrue((Boolean) guard.invoke(app, stage[0].getScene()));
 
                 // Pop-out re-parents the same view; Bring it back docks it again.
-                call(app, "popOutChat");
-                Stage popout = (Stage) get(app, "chatStage");
+                app.onlinePlay.popOutChat();
+                Stage popout = (Stage) app.onlinePlay.chatStage;
                 assertNotNull(popout);
                 assertSame(chat, popout.getScene().getRoot());
                 assertEquals(380, popout.getScene().getWidth());
@@ -123,19 +123,17 @@ class DmChatWiringTest {
                 chatSection.railButton().setSelected(false);
                 assertTrue(chat.isShown(), "closing the flyout does not hide the pop-out");
                 popout.close();
-                assertNull(get(app, "chatStage"));
+                assertNull(app.onlinePlay.chatStage);
                 assertSame(chat, chatSection.body().getChildren().getFirst());
                 assertFalse(chat.isShown());
                 assertEquals(firstUrl, chat.url(), "pop-out and back keep the same page");
 
                 // Secret-roll toggle in the page is saved as ui.chat.secretRoll and used by adversary rolls.
-                Method secret = app.getClass().getDeclaredMethod("adversaryRollsSecret");
-                secret.setAccessible(true);
-                assertFalse((Boolean) secret.invoke(app));
+                assertFalse(app.onlinePlay.adversaryRollsSecret());
                 chat.bridge().secretRollChanged(true);
                 assertTrue(settings.getBoolean("ui.chat.secretRoll", false));
                 assertTrue(new AppSettings(ini).getBoolean("ui.chat.secretRoll", false), "persisted");
-                assertTrue((Boolean) secret.invoke(app));
+                assertTrue(app.onlinePlay.adversaryRollsSecret());
 
                 // Stop hosting: placeholder; a new session loads its new URL.
                 controller[0].stop();

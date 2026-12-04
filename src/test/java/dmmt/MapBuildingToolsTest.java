@@ -51,7 +51,7 @@ class MapBuildingToolsTest {
             dmmt.service.Tuning.apply(key -> "online.campaignsDirectory".equals(key)
                     ? directory.resolve("campaigns").toString() : null);
             try {
-                invoke(f.app, "createOnlinePlay");
+                f.app.onlinePlay.createOnlinePlay();
                 var controller = (dmmt.online.OnlineSessionController) get(f.app, "onlineController");
                 var panel = (dmmt.ui.OnlinePlayPanel) get(f.app, "onlinePanel");
                 var campaign = controller.store().create("Lights");
