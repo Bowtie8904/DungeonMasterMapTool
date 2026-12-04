@@ -5,9 +5,7 @@ import dmmt.log.Log;
 import dmmt.app.editor.EditorTool;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
-import dmmt.remote.RemotePlayerSession;
 import dmmt.render.CanvasMapRenderer;
-import dmmt.render.OverlayTextures;
 import dmmt.render.WeatherType;
 import dmmt.service.Tuning;
 import dmmt.ui.AudioControls;
@@ -25,32 +23,22 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleGroup;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignB;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignG;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignI;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignT;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignU;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
-import javafx.scene.image.Image;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.stage.Screen;
 import javafx.stage.Stage;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -70,8 +58,6 @@ import java.util.function.IntConsumer;
 import javafx.beans.binding.Bindings;
 import javafx.scene.Node;
 import javafx.scene.shape.Circle;
-import javafx.util.StringConverter;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignH;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignO;
 
 /**
@@ -138,600 +124,41 @@ final class ControlsPanel {
     Region createControlsPanel(Stage stage) {
         app.brushSize.set(EditorMath.clamp(app.brushSize.get(), Math.min(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()),
                 Math.max(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get())));
-        ToggleGroup toolGroup = new ToggleGroup();
-        for (EditorTool tool : EditorTool.values()) {
-            ToggleButton button = Icons.toggle(tool.icon(), tool.label() + " — " + tool.description());
-            button.setToggleGroup(toolGroup);
-            button.setOnAction(e -> app.canvas.setActiveTool(button.isSelected() ? tool : EditorTool.SELECT));
-            toolButtons.put(tool, button);
-        }
-
-        // Tools
-        pingToggle = Icons.toggle(MaterialDesignC.CROSSHAIRS_GPS, "Ping (P) — click the map to flash a marker for the players");
-        pingToggle.setOnAction(e -> app.canvas.setPingArmed(pingToggle.isSelected()));
-        laserToggle = Icons.toggle(MaterialDesignL.LASER_POINTER,
-                "Laser pointer (L) — shows a laser dot to the players that follows your cursor until you leave the tool. "
-                        + "Holding the middle mouse button does the same briefly with any tool. No other interaction while it is active");
-        laserToggle.setOnAction(e -> app.canvas.setLaserToolActive(laserToggle.isSelected()));
-        wallLayerToggle = Icons.toggle(MaterialDesignL.LAYERS_OUTLINE,
-                "Show / hide the wall layer (wall lines, doors and windows) in the DM view — lights stay visible");
-        wallLayerToggle.setSelected(app.renderer.isWallLayerVisible());
-        wallLayerToggle.setOnAction(e -> app.wallEditing.setWallLayerVisible(wallLayerToggle.isSelected()));
-        Region toolSpacer = new Region();
-        HBox.setHgrow(toolSpacer, Priority.ALWAYS);
-        undoButton = Icons.button(MaterialDesignU.UNDO, "Undo (Ctrl+Z)", app.editorHistory::undo);
-        redoButton = Icons.button(MaterialDesignR.REDO, "Redo (Ctrl+Y)", app.editorHistory::redo);
-        HBox toolsRow = row(toolButtons.get(EditorTool.SELECT), pingToggle, laserToggle, toolSpacer,
-                undoButton, redoButton);
-
-        // Fog of war
-        fogToggleButton = Icons.toggle(MaterialDesignW.WEATHER_FOG,
-                "Fog of war on / off — revealed areas are remembered while fog is off");
-        fogToggleButton.setOnAction(e -> {
-            if (syncingControls) {
-                return;
-            }
-            boolean enabled = fogToggleButton.isSelected();
-            app.editorHistory.executeWithFog(
-                    enabled ? "Enable fog" : "Disable fog",
-                    () -> app.fogEditing.setFogEnabled(enabled),
-                    () -> app.fogEditing.setFogEnabled(!enabled)
-            );
-            app.status(enabled ? "Fog enabled." : "Fog disabled (reveals are kept).");
-        });
-        HBox fogToolsRow = row(fogToggleButton, Icons.separator(),
-                toolButtons.get(EditorTool.REVEAL_BRUSH), toolButtons.get(EditorTool.HIDE_BRUSH),
-                toolButtons.get(EditorTool.REVEAL_RECT), toolButtons.get(EditorTool.HIDE_RECT));
-        HBox fogFillRow = row(
-                Icons.button(MaterialDesignE.EYE_OUTLINE, "Reveal the whole map", () -> app.fogEditing.fillFog(true)),
-                Icons.button(MaterialDesignE.EYE_OFF_OUTLINE, "Cover the whole map with fog", () -> app.fogEditing.fillFog(false)),
-                toolButtons.get(EditorTool.REVEAL_ROOM),
-                Icons.separator(),
-                app.atmosphere.brushSlider());
-        HBox fogSharpnessRow = app.atmosphere.fogSharpnessSlider();
-        HBox fogEffectsRow = app.atmosphere.fogEffectsRow();
-
-        // Lighting
-        HBox timeSegment = new HBox();
-        timeSegment.getStyleClass().add("segmented");
-        ToggleGroup timeGroup = new ToggleGroup();
-        for (TimeOfDayPreset preset : TimeOfDayPreset.values()) {
-            ToggleButton button = Icons.toggle(AtmosphereControls.timeOfDayIcon(preset), "Time of day: " + preset.label());
-            button.setToggleGroup(timeGroup);
-            button.setOnAction(e -> {
-                if (syncingControls) {
-                    return;
-                }
-                if (!button.isSelected()) {
-                    button.setSelected(true);
-                    return;
-                }
-                app.atmosphere.changeTimeOfDay(preset);
-            });
-            app.atmosphere.timeButtons.put(preset, button);
-            timeSegment.getChildren().add(button);
-        }
-        removeLightButton = Icons.button(MaterialDesignL.LIGHTBULB_OFF_OUTLINE,
-                "Remove the selected lights (Del) — select lights first by clicking one or dragging a box around them",
-                app.lightEditing::removeSelectedLights);
-        removeLightButton.setDisable(true);
-        lightFlickerToggle = Icons.toggle(MaterialDesignP.PLAY_CIRCLE_OUTLINE,
-                "Light flicker for all maps. Off = no light flickers; on = every light flickers according to its own flicker setting. "
-                        + "Independent of the effect animations toggle; always off in performance mode");
-        lightFlickerToggle.setSelected(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_LIGHT_FLICKER, true));
-        CanvasMapRenderer.setLightFlickerEnabled(lightFlickerToggle.isSelected());
-        lightFlickerToggle.setOnAction(e -> {
-            boolean on = lightFlickerToggle.isSelected();
-            CanvasMapRenderer.setLightFlickerEnabled(on);
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_LIGHT_FLICKER, on);
-            app.status(on ? "Light flicker on." : "Light flicker off.");
-            app.renderDm();
-            app.playerWindow.renderPlayer();
-        });
-        Label revealLabel = new Label("Fog reveal");
-        revealLabel.getStyleClass().add("muted");
-        HBox revealRow = row(revealLabel,
-                app.lightEditing.lightRevealButton(MaterialDesignM.MAP_CHECK_OUTLINE, "Keep revealed", DmProject.RevealMode.PERSISTENT,
-                        "the fog they uncover stays revealed"),
-                app.lightEditing.lightRevealButton(MaterialDesignM.MAP_MARKER_RADIUS_OUTLINE, "Only while lit", DmProject.RevealMode.WHILE_LIT,
-                        "they reveal the fog only while they are on and lighting it"),
-                app.lightEditing.lightRevealButton(MaterialDesignM.MAP_MARKER_OFF_OUTLINE, "Don't reveal", DmProject.RevealMode.NONE,
-                        "they do not reveal any fog"));
-        HBox lightRow = row(
-                toolButtons.get(EditorTool.LIGHT_ADD),
-                toolButtons.get(EditorTool.LIGHT_CANDLE),
-                toolButtons.get(EditorTool.LIGHT_CAMPFIRE),
-                toolButtons.get(EditorTool.LIGHT_MAGIC),
-                Icons.separator(),
-                removeLightButton,
-                Icons.separator(),
-                lightFlickerToggle);
-        HBox timeRow = row(timeSegment, Icons.separator(),
-                app.lightEditing.lightPowerButton(MaterialDesignL.LIGHTBULB_ON_OUTLINE, "Turn on the selected lights", true),
-                app.lightEditing.lightPowerButton(MaterialDesignL.LIGHTBULB_OUTLINE, "Turn off the selected lights", false));
-        Label lightHint = new Label("Right-click a light for range, color, flicker and on/off.");
-        lightHint.getStyleClass().add("muted");
-        lightHint.setWrapText(true);
-        // Without a fixed pref width the label reports its single-line height, so the panel sizes
-        // itself too short once the text wraps and shows a needless scrollbar.
-        lightHint.setPrefWidth(220);
-        lightHint.setMinHeight(Region.USE_PREF_SIZE);
-        HBox lightTintRow = app.atmosphere.lightTintSlider();
-        HBox brightCoreRow = app.atmosphere.brightCoreSlider();
-        HBox ambientBrightnessRow = app.atmosphere.ambientBrightnessSlider();
-
-        // Effects
-        overlayColorPicker = new ColorPicker(Color.web(app.overlayEditing.overlayColor));
-        Icons.tooltip(overlayColorPicker, "Effect color (also changes the selected effect)");
-        overlayColorPicker.setOnAction(e -> {
-            if (syncingControls) {
-                return;
-            }
-            app.overlayEditing.overlayColor = OverlayEditing.toHex(overlayColorPicker.getValue());
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null) {
-                app.overlayEditing.executeOverlayChange("Change effect color", selected.getId(), s -> s.setColor(app.overlayEditing.overlayColor));
-            }
-        });
-        overlayAlphaSlider = new Slider(0.1, 1.0, app.overlayEditing.overlayAlpha);
-        Icons.tooltip(overlayAlphaSlider, "Effect opacity");
-        HBox.setHgrow(overlayAlphaSlider, Priority.ALWAYS);
-        overlayAlphaSlider.setPrefWidth(80);
-        overlayAlphaSlider.setOnMousePressed(e -> app.overlayEditing.overlayStyleBefore = app.overlayEditing.cloneOverlayOrNull(app.overlayEditing.findOverlay(app.state.getSelectedOverlayId())));
-        overlayAlphaSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            if (syncingControls) {
-                return;
-            }
-            app.overlayEditing.overlayAlpha = newValue.doubleValue();
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null) {
-                selected.setAlpha(app.overlayEditing.overlayAlpha);
-            }
-        });
-        overlayAlphaSlider.setOnMouseReleased(e -> {
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null && app.overlayEditing.overlayStyleBefore != null && app.overlayEditing.overlayStyleBefore.getId().equals(selected.getId())
-                    && !EditorMath.same(app.overlayEditing.overlayStyleBefore.getAlpha(), selected.getAlpha())) {
-                app.overlayEditing.recordOverlayChange("Change effect opacity", selected.getId(), app.overlayEditing.overlayStyleBefore, app.overlayEditing.cloneOverlay(selected));
-            }
-            app.overlayEditing.overlayStyleBefore = null;
-        });
-        overlayPlayerToggle = Icons.toggle(MaterialDesignA.ACCOUNT_GROUP_OUTLINE,
-                "Players see this effect — turn off for DM-only markings");
-        overlayPlayerToggle.setSelected(app.overlayEditing.overlayPlayerVisible);
-        overlayPlayerToggle.setOnAction(e -> {
-            if (syncingControls) {
-                return;
-            }
-            app.overlayEditing.overlayPlayerVisible = overlayPlayerToggle.isSelected();
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null) {
-                app.overlayEditing.executeOverlayChange("Change effect visibility", selected.getId(), s -> s.setPlayerVisible(app.overlayEditing.overlayPlayerVisible));
-            }
-        });
-        deleteEffectButton = Icons.button(MaterialDesignD.DELETE_OUTLINE, "Delete the selected effect (Del)",
-                app.overlayEditing::deleteSelectedOverlay);
-        Button clearEffects = Icons.button(MaterialDesignD.DELETE_SWEEP_OUTLINE, "Remove all effects", app.overlayEditing::clearOverlays);
-        clearEffects.getStyleClass().add("danger");
-        Region effectSpacer = new Region();
-        HBox.setHgrow(effectSpacer, Priority.ALWAYS);
-        HBox effectToolsRow = row(toolButtons.get(EditorTool.AOE_CIRCLE), toolButtons.get(EditorTool.AOE_RECT),
-                toolButtons.get(EditorTool.AOE_BRUSH), toolButtons.get(EditorTool.AOE_PEN), toolButtons.get(EditorTool.AOE_LINE), effectSpacer, deleteEffectButton, clearEffects);
-        HBox effectStyleRow = row(overlayColorPicker, overlayAlphaSlider, overlayPlayerToggle);
-        overlayTextureBox = new ComboBox<>();
-        overlayTextureBox.getItems().addAll(OverlayTextures.KINDS);
-        overlayTextureBox.setValue(app.overlayEditing.overlayTexture);
-        overlayTextureBox.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(String kind) {
-                return kind == null ? "" : OverlayTextures.label(kind);
-            }
-
-            @Override
-            public String fromString(String text) {
-                return OverlayTextures.NONE;
-            }
-        });
-        Icons.tooltip(overlayTextureBox, "Effect texture (also changes the selected effect). Picking one loads its default color and opacity (smoke grey, fire red, water blue, ...); adjust both afterwards.");
-        overlayTextureBox.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(overlayTextureBox, Priority.ALWAYS);
-        overlayTextureBox.setOnAction(e -> {
-            if (syncingControls || overlayTextureBox.getValue() == null) {
-                return;
-            }
-            app.overlayEditing.overlayTexture = overlayTextureBox.getValue();
-            String textureColor = OverlayTextures.defaultColor(app.overlayEditing.overlayTexture);
-            double textureAlpha = OverlayTextures.defaultAlpha(app.overlayEditing.overlayTexture);
-            boolean textureLight = OverlayTextures.defaultEmitsLight(app.overlayEditing.overlayTexture);
-            boolean textureAbove = OverlayTextures.defaultAboveTokens(app.overlayEditing.overlayTexture);
-            syncingControls = true;
-            try {
-                app.overlayEditing.overlayEmitsLight = textureLight;
-                overlayLightToggle.setSelected(textureLight);
-                app.overlayEditing.overlayAboveTokens = textureAbove;
-                overlayAboveToggle.setSelected(textureAbove);
-                if (textureColor != null) {
-                    app.overlayEditing.overlayColor = textureColor;
-                    overlayColorPicker.setValue(Color.web(textureColor));
-                }
-                if (textureAlpha > 0) {
-                    app.overlayEditing.overlayAlpha = textureAlpha;
-                    overlayAlphaSlider.setValue(textureAlpha);
-                }
-            } finally {
-                syncingControls = false;
-            }
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null) {
-                app.overlayEditing.executeOverlayChange("Change effect texture", selected.getId(), s -> {
-                    s.setTexture(app.overlayEditing.overlayTexture);
-                    s.setEmitsLight(textureLight);
-                    s.setAboveTokens(textureAbove);
-                    if (textureColor != null) {
-                        s.setColor(textureColor);
-                    }
-                    if (textureAlpha > 0) {
-                        s.setAlpha(textureAlpha);
-                    }
-                });
-            }
-        });
-        overlayBorderToggle = Icons.toggle(MaterialDesignS.SQUARE_OUTLINE,
-                "Border around textured effects (off by default) — also changes the selected effect");
-        overlayBorderToggle.setSelected(app.overlayEditing.overlayBorder);
-        overlayBorderToggle.setOnAction(e -> {
-            if (syncingControls) {
-                return;
-            }
-            app.overlayEditing.overlayBorder = overlayBorderToggle.isSelected();
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null) {
-                app.overlayEditing.executeOverlayChange("Change effect border", selected.getId(), s -> s.setBorder(app.overlayEditing.overlayBorder));
-            }
-        });
-        overlayLightToggle = Icons.toggle(MaterialDesignL.LIGHTBULB_ON_OUTLINE,
-                "Effect emits light in its color (visible when the map is dark) — also changes the selected effect. Works for every texture; picking a texture applies its default from the settings file");
-        overlayLightToggle.setSelected(app.overlayEditing.overlayEmitsLight);
-        overlayLightToggle.setOnAction(e -> {
-            if (syncingControls) {
-                return;
-            }
-            app.overlayEditing.overlayEmitsLight = overlayLightToggle.isSelected();
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null) {
-                app.overlayEditing.executeOverlayChange("Change effect light", selected.getId(), s -> s.setEmitsLight(app.overlayEditing.overlayEmitsLight));
-            }
-        });
-        overlayAboveToggle = Icons.toggle(MaterialDesignL.LAYERS_OUTLINE,
-                "Effect is drawn above tokens and is not affected by light (smoke, gas, fire); off = on the floor, below tokens, lit and darkened with the map — also changes the selected effect. Picking a texture applies its default");
-        overlayAboveToggle.setSelected(app.overlayEditing.overlayAboveTokens);
-        overlayAboveToggle.setOnAction(e -> {
-            if (syncingControls) {
-                return;
-            }
-            app.overlayEditing.overlayAboveTokens = overlayAboveToggle.isSelected();
-            DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
-            if (selected != null) {
-                app.overlayEditing.executeOverlayChange("Change effect layer", selected.getId(), s -> s.setAboveTokens(app.overlayEditing.overlayAboveTokens));
-            }
-        });
-        effectAnimationsToggle = Icons.toggle(MaterialDesignP.PLAY_CIRCLE_OUTLINE,
-                "Animate effect textures and weather on all maps (light flicker has its own toggle in the Lighting section; turn off to improve performance)");
-        effectAnimationsToggle.setSelected(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_EFFECT_ANIMATIONS, true));
-        CanvasMapRenderer.setEffectAnimationsEnabled(effectAnimationsToggle.isSelected());
-        effectAnimationsToggle.setOnAction(e -> {
-            boolean on = effectAnimationsToggle.isSelected();
-            CanvasMapRenderer.setEffectAnimationsEnabled(on);
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_EFFECT_ANIMATIONS, on);
-            app.status(on ? "Effect animations on." : "Effect animations off.");
-            app.renderDm();
-            app.playerWindow.renderPlayer();
-        });
-        HBox effectTextureRow = row(overlayTextureBox, overlayBorderToggle, overlayLightToggle, overlayAboveToggle, effectAnimationsToggle);
-        HBox effectBrushRow = row(app.atmosphere.brushSlider());
-
-        // Text
-        textLayerToggle = Icons.toggle(MaterialDesignE.EYE_OUTLINE,
-                "Show / hide all text boxes (DM and player view) — text is drawn below the fog");
-        textLayerToggle.setSelected(true);
-        textLayerToggle.setOnAction(e -> {
-            if (!syncingControls) {
-                app.textEditing.setTextLayerVisible(textLayerToggle.isSelected());
-            }
-        });
-        deleteTextButton = Icons.button(MaterialDesignD.DELETE_OUTLINE, "Delete the selected text box (Del)", app.textEditing::deleteSelectedText);
-        Region textSpacer = new Region();
-        HBox.setHgrow(textSpacer, Priority.ALWAYS);
-        textAutoSizeToggle = Icons.toggle(MaterialDesignA.ARROW_EXPAND_ALL,
-                "Auto-size: the selected text box grows and shrinks to fit its text");
-        textAutoSizeToggle.setOnAction(e -> {
-            if (!syncingControls) {
-                app.textEditing.setTextAutoSize(textAutoSizeToggle.isSelected());
-            }
-        });
-        Button rotateTextLeft = Icons.button(MaterialDesignR.ROTATE_LEFT,
-                "Rotate all text boxes 90° counter-clockwise on the player view only (the DM view is not affected)",
-                () -> app.textEditing.rotateTexts(-1));
-        Button rotateTextRight = Icons.button(MaterialDesignR.ROTATE_RIGHT,
-                "Rotate all text boxes 90° clockwise on the player view only (the DM view is not affected)",
-                () -> app.textEditing.rotateTexts(1));
-        textPlayerToggle = Icons.toggle(MaterialDesignA.ACCOUNT_GROUP_OUTLINE,
-                "Players see the selected text box - turn off for DM-only notes");
-        textPlayerToggle.setSelected(true);
-        textPlayerToggle.setOnAction(e -> {
-            if (!syncingControls && app.textEditing.findTextBox(app.state.getSelectedTextId()) != null && !app.textEditing.findTextBox(app.state.getSelectedTextId()).isRoomLabel()) {
-                boolean value = textPlayerToggle.isSelected();
-                app.textEditing.executeTextChange(value ? "Show text box to players" : "Hide text box from players", app.state.getSelectedTextId(),
-                        b -> b.setPlayerVisible(value));
-            }
-        });
-        HBox textToolsRow = row(toolButtons.get(EditorTool.TEXT), textLayerToggle, textAutoSizeToggle, textPlayerToggle, textSpacer, deleteTextButton);
-
-        textSizeSpinner = new Spinner<>();
-        textSizeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(TextEditing.textMinFont(), TextEditing.textMaxFont(),
-                Math.max(TextEditing.textMinFont(), Math.min(TextEditing.textMaxFont(), DmProject.DEFAULT_TEXT_SIZE)), 2));
-        textSizeSpinner.setEditable(true);
-        textSizeSpinner.setPrefWidth(84);
-        Icons.tooltip(textSizeSpinner, "Font size — applies to the selected text while typing, or to new text; "
-                + "with a text box selected it changes all of its text");
-        textSizeSpinner.getEditor().focusedProperty().addListener((obs, was, focused) -> {
-            if (!focused) {
-                try {
-                    int typed = (int) Math.round(Double.parseDouble(textSizeSpinner.getEditor().getText().replace(',', '.')));
-                    textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(typed));
-                } catch (NumberFormatException ex) {
-                    textSizeSpinner.getEditor().setText(String.valueOf(textSizeSpinner.getValue()));
-                }
-            }
-        });
-        textSizeSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
-            if (!syncingControls && newValue != null) {
-                app.textEditing.applyTextFontSize(newValue);
-            }
-        });
-        textColorPicker = new ColorPicker(Color.web(DmProject.DEFAULT_TEXT_COLOR));
-        Icons.tooltip(textColorPicker, "Text color — applies to the selected text while typing, or to new text");
-        textColorPicker.setOnAction(e -> {
-            if (!syncingControls) {
-                app.textEditing.applyTextColor(OverlayEditing.toHex(textColorPicker.getValue()));
-            }
-        });
-        textBackgroundPicker = new ColorPicker(Color.web(DmProject.DEFAULT_TEXT_BACKGROUND));
-        Icons.tooltip(textBackgroundPicker, "Text box background color (light gray by default)");
-        textBackgroundPicker.setOnAction(e -> {
-            if (!syncingControls) {
-                app.textEditing.applyTextBoxStyle("Change text background", b -> b.setBackgroundColor(TextEditing.toRgba(textBackgroundPicker.getValue())));
-            }
-        });
-        textBorderPicker = new ColorPicker(Color.TRANSPARENT);
-        Icons.tooltip(textBorderPicker, "Text box border color (transparent by default)");
-        textBorderPicker.setOnAction(e -> {
-            if (!syncingControls) {
-                app.textEditing.applyTextBoxStyle("Change text border", b -> b.setBorderColor(TextEditing.toRgba(textBorderPicker.getValue())));
-            }
-        });
-        Button noFill = Icons.button(MaterialDesignC.CLOSE_CIRCLE_OUTLINE, "No background", () -> {
-            textBackgroundPicker.setValue(Color.TRANSPARENT);
-            app.textEditing.applyTextBoxStyle("Change text background", b -> b.setBackgroundColor(DmProject.TRANSPARENT));
-        });
-        Button noBorder = Icons.button(MaterialDesignC.CLOSE_CIRCLE_OUTLINE, "No border", () -> {
-            textBorderPicker.setValue(Color.TRANSPARENT);
-            app.textEditing.applyTextBoxStyle("Change text border", b -> b.setBorderColor(DmProject.TRANSPARENT));
-        });
-        HBox textSizeRow = row(Icons.icon(MaterialDesignF.FORMAT_SIZE), textSizeSpinner,
-                Icons.icon(MaterialDesignF.FORMAT_COLOR_TEXT), textColorPicker, rotateTextLeft, rotateTextRight);
-        HBox textBoxColorRow = row(Icons.icon(MaterialDesignF.FORMAT_COLOR_FILL), textBackgroundPicker, noFill,
-                Icons.icon(MaterialDesignB.BORDER_COLOR), textBorderPicker, noBorder);
-
-        // Map building
-        ToggleButton snapLayers = Icons.toggle(MaterialDesignM.MAGNET,
-                "Snap image layers to half-tile steps while moving / resizing");
-        snapLayers.setOnAction(e -> {
-            app.imageLayers.snapLayersToGrid = snapLayers.isSelected();
-            app.status(app.imageLayers.snapLayersToGrid ? "Image layers snap to half-tile steps while moving/resizing." : "Layer snapping off.");
-        });
-        imageLockToggle = Icons.toggle(MaterialDesignL.LOCK_OUTLINE,
-                "Lock / unlock the image layer — while locked, map images can't be selected, moved, resized or deleted "
-                        + "(lights, doors and all other tools still work)");
-        imageLockToggle.setOnAction(e -> {
-            if (!syncingControls) {
-                app.imageLayers.setImageLayerLocked(imageLockToggle.isSelected());
-            }
-        });
-        app.imageLayers.updateImageLockToggle();
-        HBox portalRow = row(toolButtons.get(EditorTool.DOOR_DRAW), toolButtons.get(EditorTool.WINDOW_DRAW),
-                toolButtons.get(EditorTool.ROOM_LABEL));
-        HBox buildRow = row(toolButtons.get(EditorTool.WALL_DRAW), toolButtons.get(EditorTool.WALL_ERASE), wallLayerToggle,
-                Icons.separator(), imageLockToggle, snapLayers,
-                Icons.button(MaterialDesignI.IMAGE_PLUS,
-                        "Add an image layer (or drag image files onto the map). Move it with Select, resize at the corner.",
-                        () -> app.mapSession.chooseImageLayers(stage)));
-
-        // Player view
-        playerWindowToggle = Icons.toggle(MaterialDesignP.PROJECTOR,
-                "Player window on / off (borderless fullscreen on the selected screen)");
-        playerWindowToggle.setOnAction(e -> {
-            if (playerWindowToggle.isSelected()) {
-                app.playerWindow.openPlayerWindow();
-            } else {
-                app.playerWindow.closePlayerWindow();
-            }
-        });
-        freezePlayerButton = Icons.toggle(MaterialDesignS.SNOWFLAKE,
-                "Freeze — players keep seeing the current view while you prepare or switch maps");
-        freezePlayerButton.setOnAction(e -> {
-            app.playerWindow.setPlayerFrozen(freezePlayerButton.isSelected());
-            app.status(freezePlayerButton.isSelected()
-                    ? "Player view frozen. DM viewport can still be moved."
-                    : "Player view unfrozen.");
-        });
-        ToggleButton scaleTest = Icons.toggle(MaterialDesignR.RULER_SQUARE,
-                "Show a 1-inch test square on the player screen to check the scale");
-        scaleTestToggle = scaleTest;
-        scaleTest.setOnAction(e -> {
-            if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-                app.playerWindow.controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, scaleTest.isSelected(), 0);
-                return;
-            }
-            app.showScaleTestSquare = scaleTest.isSelected();
-            if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
-            app.status(app.showScaleTestSquare
-                    ? "A 1-inch square is shown on the player screen. If it does not measure 1 inch, correct the screen size."
-                    : "Test square hidden.");
-        });
-        Button handoutButton = Icons.button(MaterialDesignI.IMAGE_FRAME,
-                "Handout — paste images from the clipboard and show them to the players", () -> app.openHandoutWindow(stage));
-        playerGridToggle = Icons.toggle(MaterialDesignG.GRID,
-                "Show grid over the player map (does not remove grid lines baked into the image)");
-        playerGridToggle.setSelected(app.showPlayerGrid);
-        playerGridToggle.setOnAction(e -> {
-            app.showPlayerGrid = playerGridToggle.isSelected();
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PLAYER_SHOW_GRID, app.showPlayerGrid);
-            app.status(app.showPlayerGrid ? "Player grid shown." : "Player grid hidden.");
-        });
-        HBox playerRow = row(playerWindowToggle, freezePlayerButton, scaleTest, handoutButton);
-        gridOpacitySlider = new Slider(Tuning.GRID_OPACITY.min(), Tuning.GRID_OPACITY.max(), Tuning.GRID_OPACITY.get());
-        gridOpacitySlider.setMajorTickUnit(0.01);
-        gridOpacitySlider.setMinorTickCount(0);
-        gridOpacitySlider.setSnapToTicks(true);
-        gridOpacitySlider.setBlockIncrement(0.01);
-        gridOpacitySlider.setPrefWidth(90);
-        HBox.setHgrow(gridOpacitySlider, Priority.ALWAYS);
-        Icons.tooltip(gridOpacitySlider, "Grid opacity (0-100%, shared with the DM background grid)");
-        Label gridOpacityValue = new Label(Math.round(gridOpacitySlider.getValue() * 100) + "%");
-        gridOpacityValue.getStyleClass().add("value-label");
-        gridOpacitySlider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            gridOpacityValue.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (!syncingControls) {
-                app.preferences.applyEdit(Tuning.GRID_OPACITY.key(), String.valueOf(newValue.doubleValue()));
-            }
-        });
-        HBox playerGridRow = row(playerGridToggle, gridOpacitySlider, gridOpacityValue);
-
-        app.playerScreenSelector = new ComboBox<>();
-        app.playerScreenSelector.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(app.playerScreenSelector, Priority.ALWAYS);
-        Icons.tooltip(app.playerScreenSelector, "Screen used for the player window");
-        app.playerWindow.refreshPlayerScreenSelector();
-        app.playerScreenSelector.setOnAction(e -> {
-            if (syncingControls) return;
-            app.playerWindow.rememberSelectedPlayerScreenIndex();
-            if (screenInchesSpinner != null) {
-                syncingControls = true;
-                try {
-                    screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
-                } finally {
-                    syncingControls = false;
-                }
-            }
-        });
-        HBox screenRow = row(Icons.icon(MaterialDesignM.MONITOR_SHARE), app.playerScreenSelector);
-
-        screenInchesSpinner = createDoubleSpinner(PlayerWindowController.diagonalMin(), PlayerWindowController.diagonalMax(), app.playerWindow.loadScreenDiagonal(), 0.5, 84);
-        Icons.tooltip(screenInchesSpinner, "Diagonal of the player screen in inches (used for the 1-inch grid)");
-        screenInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
-            if (!syncingControls && newValue != null) {
-                app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + app.playerWindow.selectedScreenIndex(), newValue);
-                LOG.info("Player screen diagonal set to {} in", newValue);
-            }
-        });
-        tileInchesSpinner = createDoubleSpinner(Math.min(Tuning.PLAYER_TILE_INCHES_MIN.get(), Tuning.PLAYER_TILE_INCHES_MAX.get()),
-                Math.max(Tuning.PLAYER_TILE_INCHES_MIN.get(), Tuning.PLAYER_TILE_INCHES_MAX.get()),
-                app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, 1.0), 0.05, 84);
-        Icons.tooltip(tileInchesSpinner, "Size of one map tile on the player screen in inches");
-        tileInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
-            if (!syncingControls && newValue != null) {
-                app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, newValue);
-                LOG.info("Player tile size set to {} in", newValue);
-            }
-        });
-        HBox diagonalRow = calibrationRow("Screen diagonal (in)", screenInchesSpinner);
-        HBox tileSizeRow = calibrationRow("Tile size (in)", tileInchesSpinner);
-        VBox scaleGrid = new VBox(4, diagonalRow, tileSizeRow);
-        app.dmControlVisibility.registerRow("player", diagonalRow, "diagonal", "diagonal");
-        app.dmControlVisibility.registerRow("player", tileSizeRow, "tileSize", "tileSize");
-        app.dmControlVisibility.registerContainer(scaleGrid);
-
-        playerZoomSlider = new Slider(Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get(), 0);
-        playerZoomSlider.setMajorTickUnit(0.05);
-        playerZoomSlider.setMinorTickCount(0);
-        playerZoomSlider.setSnapToTicks(true);
-        playerZoomSlider.setBlockIncrement(0.05);
-        playerZoomSlider.setPrefWidth(90);
-        HBox.setHgrow(playerZoomSlider, Priority.ALWAYS);
-        Icons.tooltip(playerZoomSlider, "Player view zoom for this map (saved with the map). 0 = calibrated tile size; "
-                + "lower zooms out, higher zooms in. Double-click to reset (also via the Reset button in the player view box on the map).");
-        playerZoomValue = new Label(formatPlayerZoom(0));
-        playerZoomValue.getStyleClass().add("value-label");
-        playerZoomSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            playerZoomValue.setText(formatPlayerZoom(newValue.doubleValue()));
-            if (!syncingControls) {
-                app.state.getProject().getViews().setPlayerZoomStep(newValue.doubleValue());
-                if (!playerZoomSlider.isValueChanging()) LOG.info("Player view zoom step set to {}", formatPlayerZoom(newValue.doubleValue()));
-            }
-        });
-        playerZoomSlider.valueChangingProperty().addListener((obs, was, changing) -> {
-            if (!changing && !syncingControls) LOG.info("Player view zoom step set to {}", formatPlayerZoom(playerZoomSlider.getValue()));
-        });
-        playerZoomSlider.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                playerZoomSlider.setValue(0);
-            }
-        });
-        HBox playerZoomRow = row(Icons.icon(MaterialDesignM.MAGNIFY), playerZoomSlider, playerZoomValue);
-        HBox.setHgrow(playerZoomRow, Priority.ALWAYS);
-
-        HBox weatherRow = app.atmosphere.weatherRow();
-        app.atmosphere.weatherIndoorsToggle = Icons.toggle(MaterialDesignH.HOME_OUTLINE,
-                "Weather indoors - allow the selected weather inside enclosed rooms; saved globally for this weather type.");
-        app.atmosphere.weatherIndoorsToggle.setOnAction(e -> {
-            WeatherType type = WeatherType.from(app.atmosphere.currentWeather().getType());
-            if (type != WeatherType.NONE) {
-                LOG.info("Weather indoors for {} set to {}", type.label(), app.atmosphere.weatherIndoorsToggle.isSelected());
-                app.preferences.applyEdit(Tuning.weather(type.key()).indoors().key(),
-                        String.valueOf(app.atmosphere.weatherIndoorsToggle.isSelected()));
-            }
-            app.atmosphere.syncWeatherIndoorsToggle();
-        });
-        HBox weatherIndoorsRow = row(app.atmosphere.weatherIndoorsToggle, new Label("Weather indoors"));
-        HBox lightningIntervalRow = app.atmosphere.lightningIntervalRow();
-
-        app.dmControlVisibility.registerRow("tools", toolsRow, "select", "ping", "laser", null, "undo", "redo");
-        app.dmControlVisibility.registerRow("fog", fogToolsRow, "enabled", null, "revealBrush", "hideBrush", "revealRect", "hideRect");
-        app.dmControlVisibility.registerRow("fog", fogFillRow, "revealAll", "hideAll", "revealRoom", null, "brushSize");
-        app.dmControlVisibility.register("fog.sharpness", fogSharpnessRow);
-        app.dmControlVisibility.registerRow("fog", fogEffectsRow, "fade", "softness", "softness", "softness");
-        app.dmControlVisibility.registerRow("lighting", lightRow, "torch", "candle", "campfire", "magic", null, "remove", null, "flicker");
-        app.dmControlVisibility.registerRow("lighting", revealRow, null, "revealPersistent", "revealWhileLit", "revealNone");
-        app.dmControlVisibility.registerRow("lighting", timeSegment, "day", "dawn", "dusk", "night");
-        app.dmControlVisibility.registerRow("lighting", timeRow, "", null, "on", "off");
-        app.dmControlVisibility.register("lighting.ambient", ambientBrightnessRow);
-        app.dmControlVisibility.register("lighting.tint", lightTintRow);
-        app.dmControlVisibility.register("lighting.brightCore", brightCoreRow);
-        app.dmControlVisibility.register("lighting.hint", lightHint);
-        app.dmControlVisibility.registerRow("weather", weatherRow, "type", "intensity", "intensity");
-        app.dmControlVisibility.register("weather.indoors", weatherIndoorsRow);
-        app.dmControlVisibility.registerRow("weather", lightningIntervalRow,
-                "lightningInterval", "lightningInterval", "lightningInterval");
-        app.dmControlVisibility.registerRow("effects", effectToolsRow, "circle", "rectangle", "brush", "pen", "line", null, "delete", "clear");
-        app.dmControlVisibility.registerRow("effects", effectStyleRow, "color", "opacity", "players");
-        app.dmControlVisibility.registerRow("effects", effectTextureRow, "texture", "border", "light", "layer", "animations");
-        app.dmControlVisibility.register("effects.brushSize", effectBrushRow);
-        app.dmControlVisibility.registerRow("text", textToolsRow, "add", "layer", "autoSize", "players", null, "delete");
-        app.dmControlVisibility.registerRow("text", textSizeRow, "size", "size", "color", "color", "rotateLeft", "rotateRight");
-        app.dmControlVisibility.registerRow("text", textBoxColorRow, "background", "background", "noBackground", "border", "border", "noBorder");
-        app.dmControlVisibility.registerRow("building", buildRow, "drawWall", "eraseWall", "wallLayer", null, "lock", "snap", "addImage");
-        app.dmControlVisibility.registerRow("building", portalRow, "drawDoor", "drawWindow", "roomLabel");
-        app.dmControlVisibility.registerRow("player", playerRow, "window", "freeze", "scaleTest", "handout");
-        app.dmControlVisibility.registerRow("player", playerGridRow, "grid", "gridOpacity", "gridOpacity");
-        app.dmControlVisibility.register("player.screen", screenRow);
-        app.dmControlVisibility.register("player.zoom", playerZoomRow);
-
+        createToolButtons();
+        MapToolSections mapTools = new MapToolSections(app, this);
+        EffectTextSections effectText = new EffectTextSections(app, this);
+        PlayerViewSections playerView = new PlayerViewSections(app, this);
+        ControlSection tools = mapTools.toolsSection();
+        ControlSection fog = mapTools.fogSection();
+        ControlSection lighting = mapTools.lightingSection();
+        ControlSection effects = effectText.effectsSection();
+        ControlSection text = effectText.textSection();
+        ControlSection building = mapTools.buildingSection(stage);
+        ControlSection player = playerView.playerSection(stage);
+        ControlSection weather = playerView.weatherSection();
         if (Tuning.AUDIO_ENABLED.get()) {
             app.audioControls = new AudioControls(app.preferences, () -> app.primaryStage);
             app.audioControls.setApiControlsChangedHandler(this::registerAudioApiControls);
         }
+        createChatSection();
+        createRailToggles();
+        app.handoutsPanel = new HandoutsPanel(() -> app.mapCenter, app::status);
+        filesSection = new ControlSection("Handouts", MaterialDesignF.FOLDER_IMAGE, "files", app.handoutsPanel);
+        List<ControlSection> sectionList = List.of(
+                app.chatSection,
+                measureSection(),
+                filesSection,
+                tools, fog, lighting, weather, effects, text, building, player,
+                new ControlSection("Performance", MaterialDesignS.SPEEDOMETER, "performance",
+                        frameRateGrid()));
+        HBox panel = createRailPanel(sectionList);
+        app.canvas.setActiveTool(EditorTool.SELECT);
+        syncControlsFromProject();
+        return panel;
+    }
 
+    /** The chat section with a pop-out action and an unread dot on its rail icon. */
+    private void createChatSection() {
         app.chatView = new DmChatView(app.preferences.getBoolean("ui.chat.secretRoll", false),
                 secret -> app.preferences.putBoolean("ui.chat.secretRoll", secret));
         app.chatSection = new ControlSection("Chat", MaterialDesignC.CHAT_OUTLINE, "chat", app.chatView);
@@ -745,6 +172,10 @@ final class ControlsPanel {
         StackPane chatGraphic = new StackPane(chatIcon, unreadDot);
         StackPane.setAlignment(unreadDot, Pos.TOP_RIGHT);
         app.chatSection.railButton().setGraphic(chatGraphic);
+    }
+
+    /** Rail buttons without a section: the compendium window and the custom effects dialog. */
+    private void createRailToggles() {
         compendiumButton = Icons.toggle(MaterialDesignB.BOOK_OPEN_VARIANT, "Compendium");
         compendiumButton.getStyleClass().add("rail-toggle");
         compendiumButton.setOnAction(event -> {
@@ -769,9 +200,10 @@ final class ControlsPanel {
                 app.status("Start hosting a campaign before applying custom effects.");
             }
         });
-        app.handoutsPanel = new HandoutsPanel(() -> app.mapCenter, app::status);
-        filesSection = new ControlSection("Handouts", MaterialDesignF.FOLDER_IMAGE, "files", app.handoutsPanel);
+    }
 
+    /** The shared online measurement shapes and their color. */
+    private ControlSection measureSection() {
         measureGroup = new ToggleGroup();
         measureColorPicker = new ColorPicker(Color.web(Campaign.DEFAULT_DM_COLOR));
         Icons.tooltip(measureColorPicker, "Color for new measurements");
@@ -798,29 +230,15 @@ final class ControlsPanel {
         app.dmControlVisibility.registerRow("online.measure", measureRow, "distance", "radius", "cone", "rect");
         app.dmControlVisibility.register("online.measure.hint", measureHint);
         app.dmControlVisibility.register("online.measure.color", measureColorPicker);
-        ControlSection measureSection = new ControlSection("Measure", MaterialDesignR.RULER, "measure",
+        return new ControlSection("Measure", MaterialDesignR.RULER, "measure",
                 measureRow, measureColorPicker, measureHint);
+    }
 
-        List<ControlSection> sectionList = List.of(
-                app.chatSection,
-                measureSection,
-                filesSection,
-                new ControlSection("Tools", MaterialDesignC.CURSOR_DEFAULT, "tools", toolsRow),
-                new ControlSection("Fog of war", MaterialDesignW.WEATHER_FOG, "fog", fogToolsRow, fogFillRow, fogSharpnessRow, fogEffectsRow),
-                new ControlSection("Lighting", MaterialDesignL.LIGHTBULB_OUTLINE, "lighting", lightRow, revealRow, timeRow, ambientBrightnessRow, lightTintRow, brightCoreRow, lightHint),
-                new ControlSection("Weather", MaterialDesignW.WEATHER_PARTLY_RAINY, "weather",
-                        weatherRow, weatherIndoorsRow, lightningIntervalRow),
-                new ControlSection("Effects", MaterialDesignF.FORMAT_PAINT, "effects",
-                        effectToolsRow, effectStyleRow, effectTextureRow, effectBrushRow),
-                new ControlSection("Text", MaterialDesignT.TEXT_BOX_OUTLINE, "text",
-                        textToolsRow, textSizeRow, textBoxColorRow),
-                new ControlSection("Map building", MaterialDesignW.WALL, "building", buildRow, portalRow),
-                new ControlSection("Player view", MaterialDesignP.PROJECTOR, "player",
-                        playerRow, playerGridRow, screenRow, scaleGrid, playerZoomRow),
-                new ControlSection("Performance", MaterialDesignS.SPEEDOMETER, "performance",
-                        frameRateGrid()));
-
-        // The flyout shows one section at a time; its icon on the rail opens and closes it.
+    /**
+     * The rail of section icons and the flyout that shows one section at a time; its icon on the rail opens and closes
+     * it. Also registers the API controls that open a section and the settings.
+     */
+    private HBox createRailPanel(List<ControlSection> sectionList) {
         VBox flyout = new VBox();
         flyout.getStyleClass().add("dm-flyout");
         flyout.setPrefWidth(268);
@@ -828,6 +246,48 @@ final class ControlsPanel {
         flyout.setVisible(false);
         flyout.setManaged(false);
         boolean[] chatShown = {false};
+        ScrollPane scroll = flyoutScroll(flyout, chatShown);
+        ToggleGroup railGroup = new ToggleGroup();
+        VBox rail = new VBox(4);
+        rail.getStyleClass().add("dm-rail");
+        rail.setMaxHeight(Region.USE_PREF_SIZE);
+        for (ControlSection section : sectionList) {
+            dmSections.put(section.id(), section);
+            section.railButton().setToggleGroup(railGroup);
+            rail.getChildren().add(section.railButton());
+            if (section.id().equals("measure")) rail.getChildren().add(compendiumButton);
+            if (section.id().equals("files")) rail.getChildren().add(customEffectsButton);
+        }
+        railGroup.selectedToggleProperty().addListener((observable, oldToggle, newToggle) ->
+                showSection(newToggle, flyout, scroll, chatShown));
+        applySectionVisibility();
+
+        // Not shown in the rail: the status bar cog opens the settings, but both stay reachable through the local API.
+        Button settingsButton = Icons.button(MaterialDesignC.COG_OUTLINE, "Settings: all options that are not part of the DM controls, "
+                + "and which tabs and individual controls are shown", this::openSettings);
+        Button toggleOverlay = Icons.button(MaterialDesignT.TUNE_VARIANT, "Close the open DM controls section, or open the first one", null);
+        toggleOverlay.setOnAction(e -> {
+            if (railGroup.getSelectedToggle() != null) {
+                railGroup.selectToggle(null);
+                return;
+            }
+            sectionList.stream().map(ControlSection::railButton).filter(ToggleButton::isManaged).findFirst()
+                    .ifPresent(button -> railGroup.selectToggle(button));
+        });
+        app.extraApiControls.put("ui.controls", toggleOverlay);
+        app.extraApiControls.put("ui.panelSettings", settingsButton);
+
+        HBox panel = new HBox(6, scroll, rail);
+        panel.setAlignment(Pos.TOP_RIGHT);
+        panel.setFillHeight(false);
+        panel.setMaxWidth(Region.USE_PREF_SIZE);
+        panel.setMaxHeight(Region.USE_PREF_SIZE);
+        panel.setPickOnBounds(false);
+        return panel;
+    }
+
+    /** Scrolls the flyout; with the chat open it fills the map height above the fear overlay. */
+    private ScrollPane flyoutScroll(VBox flyout, boolean[] chatShown) {
         ScrollPane scroll = new ScrollPane(flyout) {
             @Override
             protected double computePrefHeight(double width) {
@@ -852,69 +312,44 @@ final class ControlsPanel {
         scroll.setMaxHeight(Region.USE_PREF_SIZE);
         scroll.setVisible(false);
         scroll.setManaged(false);
+        return scroll;
+    }
 
-        ToggleGroup railGroup = new ToggleGroup();
-        VBox rail = new VBox(4);
-        rail.getStyleClass().add("dm-rail");
-        rail.setMaxHeight(Region.USE_PREF_SIZE);
-        for (ControlSection section : sectionList) {
-            dmSections.put(section.id(), section);
-            section.railButton().setToggleGroup(railGroup);
-            rail.getChildren().add(section.railButton());
-            if (section.id().equals("measure")) rail.getChildren().add(compendiumButton);
-            if (section.id().equals("files")) rail.getChildren().add(customEffectsButton);
+    private void showSection(Toggle newToggle, VBox flyout, ScrollPane scroll, boolean[] chatShown) {
+        flyout.getChildren().clear();
+        if (newToggle != null) {
+            flyout.getChildren().add(dmSections.get((String) newToggle.getUserData()));
         }
-        railGroup.selectedToggleProperty().addListener((observable, oldToggle, newToggle) -> {
-            flyout.getChildren().clear();
-            if (newToggle != null) {
-                flyout.getChildren().add(dmSections.get((String) newToggle.getUserData()));
-            }
-            boolean open = newToggle != null;
-            boolean chatOpen = open && "chat".equals(newToggle.getUserData());
-            double width = chatOpen || open && "files".equals(newToggle.getUserData()) ? 320 : 268;
-            flyout.setPrefWidth(width);
-            flyout.setMaxWidth(width);
-            scroll.setPrefWidth(width);
-            scroll.setMaxWidth(width);
-            chatShown[0] = chatOpen;
-            scroll.setFitToHeight(chatOpen);
-            if (chatOpen) {
-                VBox.setVgrow(dmSections.get("chat"), Priority.ALWAYS);
-            }
-            scroll.requestLayout();
-            // The page stays loaded while the flyout is closed; it only learns whether it is on screen.
-            if (app.onlinePlay.chatStage == null) app.chatView.setShown(chatOpen);
-            scroll.setVisible(open);
-            scroll.setManaged(open);
-            flyout.setVisible(open);
-            flyout.setManaged(open);
-        });
-        applySectionVisibility();
+        boolean open = newToggle != null;
+        boolean chatOpen = open && "chat".equals(newToggle.getUserData());
+        double width = chatOpen || open && "files".equals(newToggle.getUserData()) ? 320 : 268;
+        flyout.setPrefWidth(width);
+        flyout.setMaxWidth(width);
+        scroll.setPrefWidth(width);
+        scroll.setMaxWidth(width);
+        chatShown[0] = chatOpen;
+        scroll.setFitToHeight(chatOpen);
+        if (chatOpen) {
+            VBox.setVgrow(dmSections.get("chat"), Priority.ALWAYS);
+        }
+        scroll.requestLayout();
+        // The page stays loaded while the flyout is closed; it only learns whether it is on screen.
+        if (app.onlinePlay.chatStage == null) app.chatView.setShown(chatOpen);
+        scroll.setVisible(open);
+        scroll.setManaged(open);
+        flyout.setVisible(open);
+        flyout.setManaged(open);
+    }
 
-        // Not shown in the rail: the status bar cog opens the settings, but both stay reachable through the local API.
-        Button settingsButton = Icons.button(MaterialDesignC.COG_OUTLINE, "Settings: all options that are not part of the DM controls, "
-                + "and which tabs and individual controls are shown", this::openSettings);
-        Button toggleOverlay = Icons.button(MaterialDesignT.TUNE_VARIANT, "Close the open DM controls section, or open the first one", null);
-        toggleOverlay.setOnAction(e -> {
-            if (railGroup.getSelectedToggle() != null) {
-                railGroup.selectToggle(null);
-                return;
-            }
-            sectionList.stream().map(ControlSection::railButton).filter(ToggleButton::isManaged).findFirst()
-                    .ifPresent(button -> railGroup.selectToggle(button));
-        });
-        app.extraApiControls.put("ui.controls", toggleOverlay);
-        app.extraApiControls.put("ui.panelSettings", settingsButton);
-
-        HBox panel = new HBox(6, scroll, rail);
-        panel.setAlignment(Pos.TOP_RIGHT);
-        panel.setFillHeight(false);
-        panel.setMaxWidth(Region.USE_PREF_SIZE);
-        panel.setMaxHeight(Region.USE_PREF_SIZE);
-        panel.setPickOnBounds(false);
-        app.canvas.setActiveTool(EditorTool.SELECT);
-        syncControlsFromProject();
-        return panel;
+    /** One toggle per editor tool in a shared group; deselecting a tool returns to Select. */
+    private void createToolButtons() {
+        ToggleGroup toolGroup = new ToggleGroup();
+        for (EditorTool tool : EditorTool.values()) {
+            ToggleButton button = Icons.toggle(tool.icon(), tool.label() + " — " + tool.description());
+            button.setToggleGroup(toolGroup);
+            button.setOnAction(e -> app.canvas.setActiveTool(button.isSelected() ? tool : EditorTool.SELECT));
+            toolButtons.put(tool, button);
+        }
     }
 
     HBox row(Node... nodes) {
