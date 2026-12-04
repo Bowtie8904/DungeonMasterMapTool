@@ -460,12 +460,13 @@ export function requiredStepTexts(step: Step): RequiredStepText[] {
       ? DEATH_MOVE_TEXTS[step.kind].map(field => `texts.${field}` as const) : [];
     // Task TX3c: the companion's attack row and command texts.
     case 'companion': return COMPANION_TEXTS.map(field => `texts.${field}` as const);
+    case 'companionIntercept': return ['confirm'];
     default: return [];
   }
 }
 
 /** Task TX3b/TX3c: a required step text: a field of the step, or (`texts.<field>`) of its `texts` object. */
-export type RequiredStepText = 'unavailable' | 'label' | `texts.${DeathMoveText | CompanionText}`;
+export type RequiredStepText = 'unavailable' | 'label' | 'confirm' | `texts.${DeathMoveText | CompanionText}`;
 
 /** Task TX3c: a step's value of a required text field (`requiredStepTexts`), read from its `texts` object for `texts.<field>`. */
 export function stepTextValue(step: Step, field: RequiredStepText): unknown {

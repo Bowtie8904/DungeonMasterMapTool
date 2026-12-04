@@ -151,7 +151,8 @@ public final class TextTemplates {
         } else if (node.isObject()) {
             node.fields().forEachRemaining(field -> {
                 String childPath = path.isEmpty() ? field.getKey() : path + "." + field.getKey();
-                if (field.getKey().equals("texts")) validateTexts(file + " " + path + ".texts", field.getValue(), problems);
+                // Task TX3c: a step's own texts (a death move's, the companion's) are not rule texts; the validators check them.
+                if (field.getKey().equals("texts") && !List.of("deathMove", "companion").contains(node.path("type").asText())) validateTexts(file + " " + path + ".texts", field.getValue(), problems);
                 else collectDiagnostics(file, field.getValue(), childPath, problems);
             });
         }

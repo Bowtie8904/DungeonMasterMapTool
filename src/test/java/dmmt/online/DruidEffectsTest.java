@@ -90,7 +90,9 @@ class DruidEffectsTest {
                 """);
         Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("druid", druid, "ally", ally));
         PartyGrants.synchronize(sheets);
-        assertEquals(0, ally.path("effects").size());
+        // The pre-TX3c copy is kept while its druid's aura has no partyGrant (no compendium, or its source not found).
+        assertEquals(1, ally.path("effects").size());
+        assertTrue(ally.path("effects").get(0).path("earthAuraGrant").asBoolean());
         assertEquals(2, druid.path("effects").size());
         // An aura applied before its definition declared the grant takes it from the catalog copy on hydration.
         ObjectNode stored = earthAura("aura-1");
@@ -102,7 +104,10 @@ class DruidEffectsTest {
         PartyGrants.migrateStored(druid, name -> "Elemental Aura: Earth".equals(name) ? catalog : null);
         assertEquals(grant, druid.path("effects").get(0).path("partyGrant"));
         PartyGrants.synchronize(sheets);
+        // Its druid's aura now carries the grant: the old copy is replaced by the data-built one.
         assertEquals(1, ally.path("effects").size());
+        assertFalse(ally.path("effects").get(0).has("earthAuraGrant"));
+        assertTrue(ally.path("effects").get(0).has(PartyGrants.FROM));
     }
 
     @Test

@@ -60,7 +60,7 @@ export function ruleText(rule: Pick<Rule, 'id' | 'label' | 'texts'>, field: Requ
  * Task TX3b: a step's required text (`requiredStepTexts`): validation guarantees it on every catalog and stored step, so a step
  * without it is a programming error, never shown with a default.
  */
-export function stepText(step: Step, field: 'unavailable' | 'label'): string {
+export function stepText(step: Step, field: 'unavailable' | 'label' | 'confirm'): string {
   const value = (step as Record<string, unknown>)[field];
   if (typeof value !== 'string' || !value.trim()) throw new Error(`A ${step.type} step has no ${field}`);
   return value;
@@ -166,6 +166,9 @@ const PRE_TX3C_COMPANION_TEXTS: CompanionTexts = {
   weaponText: 'Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger\'s Focus.',
   command: 'Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner\'s Proficiency and applicable benefits, including Ranger\'s Focus. A successful Hope command grants advantage only if the next action builds on the success.',
 };
+
+/** Task TX3c: the damage dialog's companion confirmation before it was data (a generator default, never read at runtime). */
+const PRE_TX3C_INTERCEPT_CONFIRM = 'Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option.';
 
 /** Task TX3c: a companion declaration's required text (`COMPANION_TEXTS`); validation guarantees it, so a missing one throws. */
 export function companionText(step: { texts?: CompanionTexts }, field: CompanionText): string {
@@ -283,6 +286,8 @@ export function defaultStepText(step: Step, names: TextNames, field?: RequiredSt
       return step.kind !== undefined && field?.startsWith('texts.')
         ? PRE_TX3C_DEATH_MOVE_TEXTS[step.kind]?.[field.slice('texts.'.length) as DeathMoveText] : undefined;
     // Task TX3c: what the sheet showed for the companion's attack row and command (one entry declares a companion).
+    // Task TX3c: the confirmation the damage dialog asked before the companion took the hit.
+    case 'companionIntercept': return PRE_TX3C_INTERCEPT_CONFIRM;
     case 'companion':
       return field?.startsWith('texts.') ? PRE_TX3C_COMPANION_TEXTS[field.slice('texts.'.length) as CompanionText] : undefined;
     case 'requestAmount': return sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });

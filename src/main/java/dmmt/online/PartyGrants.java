@@ -23,8 +23,16 @@ final class PartyGrants {
     static final String FROM = "partyGrantFrom";
     /** The instance field the effects list shows as the reason a copy cannot be removed. */
     static final String DISMISS = "partyGrantDismiss";
-    /** Pre-TX3c copies the host built in code (DruidEffects.earthGrant); replaced by data-built copies on the next synchronization. */
+    /**
+     * Pre-TX3c copies the host built in code (DruidEffects.earthGrant): replaced by a data-built copy on the first synchronization
+     * at which their druid's aura carries its {@code partyGrant} (hydration gives it one from the catalog, {@link #migrateStored});
+     * until then they are kept as they are (still unremovable on the sheet).
+     */
     private static final String LEGACY_MARKER = "earthAuraGrant";
+
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(PartyGrants.class.getName());
+    /** Pre-TX3c copies already logged as kept (one log line each per run). */
+    private static final java.util.Set<String> LOGGED_LEGACY = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private PartyGrants() {}
 
@@ -47,7 +55,15 @@ final class PartyGrants {
             java.util.Set<String> held = new java.util.HashSet<>();
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
-                if (effect.path(LEGACY_MARKER).asBoolean()) { effects.remove(i); continue; }
+                if (effect.path(LEGACY_MARKER).asBoolean()) {
+                    // A pre-TX3c copy is replaced only once its druid's aura carries the grant as data (otherwise it is kept as is).
+                    String holder = effect.path("sourceActorId").asText();
+                    if (grants.values().stream().anyMatch(grant -> grant.holder().equals(holder))) effects.remove(i);
+                    else if (LOGGED_LEGACY.add(holder + ":" + effect.path("id").asText()))
+                        LOG.info("Party grants: kept the pre-TX3c Earth aura copy " + effect.path("id").asText() + " of " + holder
+                                + " until that character's aura carries its partyGrant.");
+                    continue;
+                }
                 if (!effect.path(FROM).isTextual()) continue;
                 if (grants.containsKey(effect.path(FROM).asText()) && held.add(effect.path(FROM).asText())) continue;
                 effects.remove(i);

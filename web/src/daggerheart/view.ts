@@ -2708,7 +2708,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         if (index >= offset && index < offset + count) {
           const sides = maximizableDamageDice(part.expression).find(die => die.index === index - offset)?.sides;
           part.expression = maximizeDamageDie(part.expression, index - offset);
-          part.notes = [...(part.notes ?? []), { label: 'Versatile Fighter', impact: 'One damage die maximized instead of rolled' }];
+          // Task TX3c: the note names the option that maximized the die (its shown name), with the shared impact.
+          const maximizer = v2Outgoing().find(s => s.maximizeDie);
+          part.notes = [...(part.notes ?? []), { label: maximizer?.maximizeLabel ?? '', impact: sharedText('damage.note.maximizedDie') }];
           // Task H1: on dice an option tags, the maximized die stays a die of the roll (at its maximum), as v1's Deathrun kept it.
           if (part.option && sides) part.maximized = [...part.maximized ?? [], sides];
           break;

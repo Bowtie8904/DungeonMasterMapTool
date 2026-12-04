@@ -4,7 +4,7 @@ import { hpHealingFloor } from './death';
 import type { Automation } from '../automation-v2/v1-types';
 import { companionText } from '../automation-v2/required-texts';
 import type { CompanionText, CompanionTexts } from '../automation-v2/schema';
-import { sharedText } from './text-catalog';
+import { sharedJoin, sharedText } from './text-catalog';
 
 export interface CompanionOption {
   id: string;
@@ -238,17 +238,17 @@ export function armoredOptionName(c: CharacterSheet): string {
 }
 
 export function markCompanionDamage(c: CharacterSheet, armored = false): string {
-  if (!companionAvailable(c)) throw new Error('Your companion is unavailable until the next long rest.');
+  if (!companionAvailable(c)) throw new Error(sharedText('companion.unavailableLongRest'));
   if (armored) {
     const name = armoredTraining(c);
-    if (!name || c.armorTrack.on >= c.armorTrack.slots) throw new Error(`${armoredOptionName(c)} requires an available owner Armor Slot.`);
+    if (!name || c.armorTrack.on >= c.armorTrack.slots) throw new Error(sharedText('companion.armoredNeedsSlot', { option: armoredOptionName(c) }));
     c.armorTrack.on++;
-    return `${name}: marked one owner Armor Slot instead of companion Stress.`;
+    return sharedText('companion.armoredMarked', { option: name });
   }
   const pet = c.companion!;
   pet.stress.on++;
   syncCompanion(c);
-  return `${pet.name}: marked 1 Stress.${pet.unavailable ? ' Unavailable until the start of the next long rest.' : ''}`;
+  return sharedText(pet.unavailable ? 'companion.stressMarkedUnavailable' : 'companion.stressMarked', { companion: pet.name });
 }
 
 export function clearCompanionStress(c: CharacterSheet, amount: number): number {
@@ -262,7 +262,7 @@ export function returnCompanion(c: CharacterSheet): string | undefined {
   if (!companionRules(c) || !c.companion?.unavailable) return undefined;
   c.companion.unavailable = false;
   c.companion.stress.on = Math.max(0, c.companion.stress.on - 1);
-  return `${c.companion.name} returns and clears 1 Stress.`;
+  return sharedText('companion.returns', { companion: c.companion.name });
 }
 
 export function resolveBonded(c: CharacterSheet, roll: DiceRoll): string | undefined {
@@ -276,5 +276,5 @@ export function resolveBonded(c: CharacterSheet, roll: DiceRoll): string | undef
   pet.unavailable = true;
   const rescued = dice.includes(6) && c.hp.on > hpHealingFloor(c);
   if (rescued) c.hp.on--;
-  return `${rescue}: ${pet.name} rolls ${dice.join(', ')}; marks ${count} Stress. ${rescued ? 'Cleared your last HP; return to the scene.' : 'No rescue.'} Companion unavailable until the next long rest.`;
+  return sharedText(rescued ? 'companion.rescued' : 'companion.notRescued', { option: rescue, companion: pet.name, dice: dice.join(sharedJoin('damage.facesJoin')), count });
 }

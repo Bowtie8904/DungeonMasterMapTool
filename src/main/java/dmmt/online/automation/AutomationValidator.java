@@ -2042,6 +2042,7 @@ final class AutomationValidator {
                     ? DEATH_MOVE_TEXTS.get(step.path("kind").asText()).stream().map(field -> "texts." + field).toList() : List.of();
             // Task TX3c: the companion's attack row and command texts.
             case "companion" -> COMPANION_TEXTS.stream().map(field -> "texts." + field).toList();
+            case "companionIntercept" -> List.of("confirm");
             default -> List.of();
         };
     }

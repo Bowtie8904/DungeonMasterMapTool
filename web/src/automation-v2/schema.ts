@@ -490,7 +490,9 @@ export type Step =
    * Task J2: in a `damage.before` rule, the option is the companion taking the hit: on apply the companion marks one Stress, or
    * with `armored` the option's own cost (the owner's Armor Slot) replaces that Stress. At most one per rule.
    */
-  | { type: 'companionIntercept'; armored?: true }
+  | { type: 'companionIntercept'; armored?: true;
+      /** Task TX3c (required): the confirmation asked before the companion takes the damage. */
+      confirm?: string }
   /**
    * Task J1: a transformation form of the form family `group` that this source makes available to the character (v1
    * `BeastformDef`). An `evolved` form takes the statistics and features of an ordinary form of at most `maxTier` the player picks,

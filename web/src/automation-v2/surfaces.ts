@@ -1302,6 +1302,8 @@ export interface OutgoingDamageSetting {
   magic?: boolean;
   /** The option lets the player maximize one damage die. */
   maximizeDie?: boolean;
+  /** Task TX3c: with `maximizeDie`, the label of the maximized die's breakdown note (the option's shown name, `texts.name`). */
+  maximizeLabel?: string;
   /** The option starts a Combo Strike: a weapon damage roll carries the Combo die. */
   combo?: boolean;
   /** The option doubles matching damage dice: a damage roll carries `damageRules.matchingDice`. */
@@ -1335,6 +1337,7 @@ export function outgoingDamageSettings(rule: Rule, label: string | (() => string
     // Task TX3b: the breakdown labels of the doubling entry and of the Combo Dice (required texts of such a rule).
     ...step.multiplier === 2 && { doubled: ruleText(rule, 'doubled') }, ...step.combo === true && { comboLabel: ruleText(rule, 'combo') },
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
+    ...step.maximizeDie === true && { maximizeLabel: ruleText(rule, 'name') },
     ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice },
     ...step.critical !== undefined && { critical: step.critical },
     ...step.minimumProficiency !== undefined && { minimumProficiency: step.minimumProficiency },

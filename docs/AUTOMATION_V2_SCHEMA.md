@@ -4540,6 +4540,9 @@ refused with the shared `death.refuse.bonusUnavailable`.
 A `companion` declaration requires `texts {weaponFeature, weaponText, command}` (`COMPANION_TEXTS`, same code and message): the
 feature of the companion's attack row and the command text a companion roll's source shows. The row's name is the shared
 `companion.weaponName` (`{companion}: {attack}`). The Armored refusal and intercept line name the declaration's armored option.
+A `companionIntercept` step requires `confirm` (same code and message): what the damage dialog asks before the companion takes
+the hit. The companion's generic lines (marked Stress, unavailable, returns, the last-HP rescue, the downtime clear, the Armored
+lines) are shared `companion.*` keys.
 
 #### Party grants (TX3c)
 
@@ -4550,15 +4553,20 @@ the reason. A missing copy is given again; copies end with the granting effect. 
 The granted effect cannot grant another, has no bindings and no expression (`A granted effect cannot grant another`, `The host
 gives a granted effect without evaluating bindings` / `... an expression`, code `context`). The Elemental Aura: Earth effect
 declares the former host-built Earth bonus this way; the host no longer finds "Elemental Aura: Earth" or "Channeling: Earth" by
-name. Copies built before TX3c (`earthAuraGrant`) are replaced on the next synchronization, and an aura applied before TX3c takes
-its `partyGrant` from its catalog definition on hydration (`PartyGrants.migrateStored`).
+name. An aura applied before TX3c takes its `partyGrant` from its catalog definition on hydration (`PartyGrants.migrateStored`,
+only with a compendium folder whose copy the aura's `source` finds). A copy built before TX3c (`earthAuraGrant`) is replaced on
+the first synchronization at which its druid's aura carries `partyGrant`; until then it is kept as it is (still unremovable,
+logged once), so a missing catalog never takes a grant away.
 
 #### Shared phrasing (TX3c)
 
 Generic wording that is the same for every entry is in `texts.json`: the Unloaded effect and Reloading check
 (`effect.unloaded.*`, `blocked.unloaded`, `roll.reloading.*`, `{weapon}`), Forager's lines (`rest.forage.*`, named by the foraging
 card as `{source}`), the doubling and damage-rule note impacts (`damage.note.*`), the combo dice limit
-(`roll.blocked.comboDiceLimit`). The maximum-ones and reroll-below notes are labelled by the sources the browser names in the
+(`roll.blocked.comboDiceLimit`), the weapon-rule note impacts and their generic label (`damage.note.onesAs`, `.explodeOnce`,
+`.explodeRepeat`, `.onesBonus`, `.weaponFeature`), the maximized-die note (labelled by the option's `texts.name`), the host's
+sheet-save refusals (`sheet.blocked.*`, the locked-HP one named by its effect) and the forage refusals (`rest.blocked.forage*`;
+a foraged consumable is counted by its flag or catalog id, no longer by a "Foraged " name prefix). The maximum-ones and reroll-below notes are labelled by the sources the browser names in the
 request (`damageRules.maximumOnesLabel`: the damage rules label; `damageRules.rerollBelowLabel`: the option's shown name);
 without a label the host adds no note.
 

@@ -877,7 +877,7 @@
     },
     "companionInterceptStep": {
       "type": "object", "required": ["type"], "additionalProperties": false,
-      "properties": { "type": { "const": "companionIntercept" }, "armored": { "const": true } }
+      "properties": { "type": { "const": "companionIntercept" }, "armored": { "const": true }, "confirm": { "$ref": "#/$defs/text" } }
     },
     "summonEntitiesStep": {
       "type": "object", "required": ["type", "count"], "additionalProperties": false,

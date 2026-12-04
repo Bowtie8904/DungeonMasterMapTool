@@ -741,7 +741,8 @@
                     "operation": "replaceHp"
                   },
                   {
-                    "type": "companionIntercept"
+                    "type": "companionIntercept",
+                    "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                   }
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
@@ -798,7 +799,8 @@
                   },
                   {
                     "type": "companionIntercept",
-                    "armored": true
+                    "armored": true,
+                    "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                   }
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",
@@ -1692,7 +1694,8 @@
                     "operation": "replaceHp"
                   },
                   {
-                    "type": "companionIntercept"
+                    "type": "companionIntercept",
+                    "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                   }
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
@@ -1749,7 +1752,8 @@
                   },
                   {
                     "type": "companionIntercept",
-                    "armored": true
+                    "armored": true,
+                    "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                   }
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",
@@ -2643,7 +2647,8 @@
                     "operation": "replaceHp"
                   },
                   {
-                    "type": "companionIntercept"
+                    "type": "companionIntercept",
+                    "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                   }
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
@@ -2700,7 +2705,8 @@
                   },
                   {
                     "type": "companionIntercept",
-                    "armored": true
+                    "armored": true,
+                    "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                   }
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",

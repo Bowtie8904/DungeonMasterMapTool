@@ -1211,7 +1211,11 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
   companionIntercept: {
     name: 'Companion takes the hit', group: 'class', help: 'The companion can take the damage instead.',
     example: { category: 'classes', entry: 'ranger-beastbound-mastery' },
-    fields: { armored: field('Armored', 'toggle', 'The companion uses its armor.') },
+    fields: {
+      armored: field('Armored', 'toggle', 'The companion uses its armor.'),
+      // Task TX3c.
+      confirm: field('Confirmation', 'text', 'What the damage dialog asks the player to confirm before the companion takes the hit.'),
+    },
     defaults: {},
     summary: 'The companion can take the hit[{armored|armored}].',
     phrases: { armored: { true: ' with its armor' } },
