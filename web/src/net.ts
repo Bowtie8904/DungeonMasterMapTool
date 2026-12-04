@@ -1,6 +1,6 @@
 import { ClockSync } from './clock';
 import { ServerMessage } from './protocol';
-import { configureSheetActionRebase, configureSheetActionResponses, configureSheetPatches, dmSheetAuthorization } from './api';
+import { dmSheetAuthorization } from './api';
 import { invalidateCompendium } from './daggerheart/compendium';
 
 export interface ConnectionEvents {
@@ -17,23 +17,8 @@ export function backoffDelay(attempt: number): number {
 
 /** Auto-reconnecting WebSocket with clock sync. */
 export class Connection {
-  helpAlly = false;
-  brawlerRolls = false;
-  druidAutomation = false;
-  keptDice = false;
-  zeroKeptDice = false;
-  rollMultipliers = false;
-  rollRewards = false;
   chatActionReports = false;
-  partyFeatures = false;
-  seraphAutomation = false;
-  domainCardAutomation = false;
-  boneValorAutomation = false;
-  weaponAutomation = false;
   sessionId = '';
-  deathMoves = false;
-  deathMoveOptions = false;
-  sheetSync = false;
   readonly clock = new ClockSync();
   private ws: WebSocket | null = null;
   private attempts = 0;
@@ -80,25 +65,7 @@ export class Connection {
   }
 
   private open(): void {
-    this.helpAlly = false;
-    this.keptDice = false;
-    this.zeroKeptDice = false;
-    this.brawlerRolls = false;
-    this.druidAutomation = false;
-    this.rollMultipliers = false;
-    this.rollRewards = false;
     this.chatActionReports = false;
-    this.partyFeatures = false;
-    this.seraphAutomation = false;
-    this.domainCardAutomation = false;
-    this.weaponAutomation = false;
-    this.boneValorAutomation = false;
-    this.deathMoves = false;
-    this.deathMoveOptions = false;
-    this.sheetSync = false;
-    configureSheetActionRebase(false);
-    configureSheetActionResponses(false);
-    configureSheetPatches(false);
     this.events.onStatus('connecting');
     const ws = new WebSocket(this.url());
     this.ws = ws;
@@ -134,27 +101,9 @@ export class Connection {
       }
       this.flushStateBatch();
       if (msg.type === 'hello') {
-        this.helpAlly = msg.helpAlly === true;
         invalidateCompendium();
-        configureSheetActionResponses(msg.sheetActionResponses === true);
-        configureSheetPatches(msg.sheetPatches === true);
-        configureSheetActionRebase(msg.sheetActionRebase === true);
-        this.keptDice = msg.keptDice === true;
-        this.zeroKeptDice = msg.zeroKeptDice === true;
-        this.brawlerRolls = msg.brawlerRolls === true;
-        this.druidAutomation = msg.druidAutomation === true;
-        this.rollMultipliers = msg.rollMultipliers === true;
-        this.rollRewards = msg.rollRewards === true;
         this.chatActionReports = msg.chatActionReports === true;
-        this.partyFeatures = msg.partyFeatures === true;
-        this.seraphAutomation = msg.seraphAutomation === true;
-        this.domainCardAutomation = msg.domainCardAutomationV3 === true;
-        this.weaponAutomation = msg.weaponAutomation === true;
-        this.boneValorAutomation = msg.boneValorAutomation === true;
         this.sessionId = msg.sessionId ?? '';
-        this.deathMoves = msg.deathMoves === true;
-        this.deathMoveOptions = msg.deathMoveOptions === true;
-        this.sheetSync = msg.sheetSync === true;
         if (this.clock.samples === 0) this.clock.seed(msg.serverTime, performance.now());
       }
       if (msg.type === 'catalogChanged') invalidateCompendium();

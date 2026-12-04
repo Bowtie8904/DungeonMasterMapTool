@@ -253,7 +253,7 @@ export class NotesPanel {
 
   private menuKey = (event: KeyboardEvent) => { if (isKey(event, 'Escape')) this.dismissMenu(); };
 
-  setSession(supported: boolean, campaign: string, player: string): void {
+  setSession(campaign: string, player: string): void {
     const key = `dmmt.notes.size.${campaign}.${player}`;
     if (this.key && this.key !== key) {
       this.windows.forEach(w => w.destroy()); this.windows.clear();
@@ -261,11 +261,9 @@ export class NotesPanel {
     }
     this.generation++;
     this.key = key;
-    this.enabled = supported;
-    this.buttons.forEach(b => b.disabled = !supported);
-    this.message.textContent = supported ? 'Private notes are visible only to you. Group Notes is shared with every campaign player.'
-      : 'This host does not support campaign notes. Update the host to enable them.';
-    this.tree.classList.toggle('hidden', !supported);
+    this.enabled = true;
+    this.buttons.forEach(b => b.disabled = false);
+    this.message.textContent = 'Private notes are visible only to you. Group Notes is shared with every campaign player.';
   }
 
   async open(): Promise<void> {

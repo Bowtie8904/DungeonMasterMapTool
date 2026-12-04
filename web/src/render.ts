@@ -67,7 +67,6 @@ export class MapView {
   onMeasurement: (value: Measurement, remove: boolean) => void = () => {};
   onSelection: (shape: Overlay | null, measurement: boolean, count?: number) => void = () => {};
   onSelectTool: () => void = () => {};
-  canPing = false;
   onPing: (x: number, y: number) => void = () => {};
   private pingHold: { timer: ReturnType<typeof setTimeout>; pointerId: number; x: number; y: number } | null = null;
   onUndo: () => void = () => {};
@@ -109,12 +108,9 @@ export class MapView {
   private moving = false;
   serverNow: () => number = () => Date.now();
   onMove: (m: MoveCommit) => void = () => {};
-  canRotateTokens = false;
-  canControlPortals = false;
   onPortal: (id: string) => void = () => {};
   onRotate: (tokenId: string, rotationDeg: number) => void = () => {};
   onOpenActor: (actorId: string) => void = () => {};
-  canEditConditions = false;
   onTokenContext: (token: Token, screenX: number, screenY: number) => boolean = () => false;
   private rotation: { tokenId: string; startAngle: number; before: number; angle: number } | null = null;
   /** Fired (throttled by the caller) when new explored cells exist. */
@@ -199,7 +195,7 @@ export class MapView {
       e.preventDefault();
       const world = this.toWorld(e);
       const token = this.state ? this.tokenAt(world.x, world.y) : null;
-      if (token && this.canEditConditions) this.onTokenContext(token, e.clientX, e.clientY);
+      if (token) this.onTokenContext(token, e.clientX, e.clientY);
     });
     canvas.addEventListener('pointerleave', () => { this.hover = null; this.invalidate(); });
     canvas.addEventListener('blur', () => { this.cancelPingHold(); if (this.rotation) this.cancelGesture(); });
@@ -222,7 +218,7 @@ export class MapView {
   }
 
   invalidate(): void {
-    if (this.paused || !this.canPing) this.cancelPingHold();
+    if (this.paused) this.cancelPingHold();
     this.dirty = true;
     this.sceneCacheValid = false;
     this.updateCursor();
@@ -510,7 +506,7 @@ export class MapView {
 
   private portalAt(x: number, y: number): Door | undefined {
     const s = this.state;
-    if (!this.canControlPortals || !s) return undefined;
+    if (!s) return undefined;
     return [...s.doors].reverse().find(d => this.portalVisible(d, s) &&
       Math.hypot(x - (d.x1 + d.x2) / 2, y - (d.y1 + d.y2) / 2) <= 12 / this.cam.scale);
   }
@@ -561,14 +557,12 @@ export class MapView {
   private selectionAt(x: number, y: number) {
     const s = this.state;
     if (!s) return null;
-    if (this.canRotateTokens) {
-      const token = [...s.tokens].reverse().find(t => {
-        if (!this.selectedTokens.has(t.id) || !this.isMine(t)) return false;
-        const handle = this.rotationHandle(t);
-        return Math.hypot(x - handle.x, y - handle.y) <= 10 / this.cam.scale;
-      });
-      if (token) return { kind: 'rotation', token } as const;
-    }
+    const rotating = [...s.tokens].reverse().find(t => {
+      if (!this.selectedTokens.has(t.id) || !this.isMine(t)) return false;
+      const handle = this.rotationHandle(t);
+      return Math.hypot(x - handle.x, y - handle.y) <= 10 / this.cam.scale;
+    });
+    if (rotating) return { kind: 'rotation', token: rotating } as const;
     const hitGroup = (s.overlays ?? []).some(o => this.selectedDrawings.has(o.id) && ownsDrawing(o, this.playerId, this.campaignId)
       && drawingHit(o, x, y, 6 / this.cam.scale))
       || s.tokens.some(t => this.selectedTokens.has(t.id) && this.isMine(t)
@@ -618,7 +612,7 @@ export class MapView {
     const s = this.state;
     if (e.button === 2) {
       const token = s ? this.tokenAt(w.x, w.y) : undefined;
-      if (token && this.canEditConditions) {
+      if (token) {
         e.preventDefault();
         return;
       }
@@ -629,7 +623,7 @@ export class MapView {
     if (e.button !== 0) return;
     if (s && !this.paused && e.button === 0) {
       if (this.tool === 'ping') {
-        if (this.canPing) this.onPing(w.x, w.y);
+        this.onPing(w.x, w.y);
         this.setTool('navigate');
         this.onSelectTool();
         return;
@@ -669,11 +663,11 @@ export class MapView {
           before: t.rotationDeg ?? 0, angle: t.rotationDeg ?? 0 };
         this.invalidate(); return;
       }
-      if (this.canPing && this.tool === 'navigate' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      if (this.tool === 'navigate' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         this.pingHold = { pointerId: e.pointerId, x: e.clientX, y: e.clientY,
           timer: setTimeout(() => {
             this.pingHold = null;
-            if (this.destroyed || this.paused || !this.canPing || this.tool !== 'navigate'
+            if (this.destroyed || this.paused || this.tool !== 'navigate'
               || this.state?.mapId !== s.mapId || this.state?.levelId !== s.levelId) return;
             this.cancelGesture();
             this.drag = null;
@@ -733,7 +727,7 @@ export class MapView {
     this.updateCursor();
     if (this.rotation) {
       const token = this.state?.tokens.find(t => t.id === this.rotation?.tokenId && this.isMine(t));
-      if (token && !this.paused && this.canRotateTokens && Math.hypot(this.hover.x - token.x, this.hover.y - token.y) > 0.001) {
+      if (token && !this.paused && Math.hypot(this.hover.x - token.x, this.hover.y - token.y) > 0.001) {
         const angle = Math.atan2(this.hover.y - token.y, this.hover.x - token.x);
         this.rotation.angle = (this.rotation.before + (angle - this.rotation.startAngle) * 180 / Math.PI + 360) % 360;
       }
@@ -795,7 +789,7 @@ export class MapView {
     if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
     if (this.rotation) {
       const rotation = this.rotation; this.rotation = null;
-      if (!this.paused && this.canRotateTokens && this.state?.tokens.some(t => t.id === rotation.tokenId && this.isMine(t))
+      if (!this.paused && this.state?.tokens.some(t => t.id === rotation.tokenId && this.isMine(t))
         && rotation.angle !== rotation.before) this.onRotate(rotation.tokenId, rotation.angle);
       this.invalidate(); return;
     }
@@ -1324,7 +1318,7 @@ export class MapView {
     }
     for (const t of s.tokens) {
       if (this.selectedTokens.has(t.id) && this.isMine(t)) {
-        this.drawTokenSelection(ctx, t, s.grid.pixelsPerCell, this.canRotateTokens && !this.paused);
+        this.drawTokenSelection(ctx, t, s.grid.pixelsPerCell, !this.paused);
       }
     }
     this.drawOwnTokenResources(ctx, s);

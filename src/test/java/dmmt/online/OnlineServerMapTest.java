@@ -61,7 +61,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         server.publish(state("m1", 0), "m1/l1");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
-        assertTrue(inbox.next("hello").path("drawingTools").asBoolean());
+        inbox.next("hello");
         inbox.next("snapshot");
         String command = "{\"type\":\"command\",\"cmdId\":\"draw\",\"kind\":\"drawing\",\"id\":\"effect\","
                 + "\"action\":\"create\",\"playerId\":\"spoofed\",\"mapId\":\"m1\",\"levelId\":\"l1\"}";
@@ -206,7 +206,6 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         try {
             JsonNode hello = inbox.next("hello");
             assertEquals(OnlineProtocol.VERSION, hello.path("protocol").asInt());
-            assertTrue(hello.path("tokenRotation").asBoolean());
             ObjectNode command = MAPPER.createObjectNode().put("type", "command").put("cmdId", "rotate")
                     .put("kind", "rotateToken").put("tokenId", "t1").put("mapId", "m1").put("levelId", "l1").put("rotationDeg", 90);
             for (String invalidField : List.of("tokenId", "mapId", "levelId", "rotationDeg")) {
@@ -237,7 +236,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         Inbox first = new Inbox(), second = new Inbox();
         WebSocket sender = connect(cookie, first), watcher = connect(cookie, second);
         try {
-            assertTrue(first.next("hello").path("mapPings").asBoolean());
+            first.next("hello");
             assertEquals(OnlineProtocol.VERSION, second.next("hello").path("protocol").asInt());
             first.next("snapshot"); second.next("snapshot");
             ObjectNode command = MAPPER.createObjectNode().put("type", "command").put("cmdId", "ping")
@@ -273,7 +272,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
-            assertFalse(inbox.next("hello").path("mapPings").asBoolean());
+            inbox.next("hello");
             ws.sendText("{\"type\":\"command\",\"cmdId\":\"p\",\"kind\":\"mapPing\",\"mapId\":\"m1\","
                     + "\"levelId\":\"l1\",\"x\":1,\"y\":2}", true).join();
             assertEquals("p", inbox.next("reject").path("cmdId").asText());
@@ -290,7 +289,6 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         try {
             JsonNode hello = inbox.next("hello");
             assertEquals(OnlineProtocol.VERSION, hello.path("protocol").asInt());
-            assertTrue(hello.path("portalControls").asBoolean());
             ObjectNode command = MAPPER.createObjectNode().put("type", "command").put("cmdId", "portal")
                     .put("kind", "togglePortal").put("id", "door").put("mapId", "m1").put("levelId", "l1");
             for (String field : List.of("id", "mapId", "levelId")) {
@@ -321,7 +319,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
-            assertFalse(inbox.next("hello").path("portalControls").asBoolean());
+            inbox.next("hello");
             ws.sendText("{\"type\":\"command\",\"cmdId\":\"p\",\"kind\":\"togglePortal\",\"id\":\"door\","
                     + "\"mapId\":\"m1\",\"levelId\":\"l1\"}", true).join();
             assertEquals("p", inbox.next("reject").path("cmdId").asText());
@@ -335,7 +333,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
-            assertFalse(inbox.next("hello").path("tokenRotation").asBoolean());
+            inbox.next("hello");
             ws.sendText("{\"type\":\"command\",\"cmdId\":\"r\",\"kind\":\"rotateToken\",\"tokenId\":\"t1\","
                     + "\"mapId\":\"m1\",\"levelId\":\"l1\",\"rotationDeg\":90}", true).join();
             assertEquals("r", inbox.next("reject").path("cmdId").asText());
@@ -384,7 +382,6 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         WebSocket ws = connect(cookie, first);
         JsonNode hello = first.next("hello");
         assertEquals(campaign.player(playerId()).getColor(), hello.path("accountColor").asText());
-        assertTrue(hello.path("measurementColors").asBoolean());
         assertEquals(OnlineProtocol.VERSION, hello.path("protocol").asInt());
         first.next("snapshot");
         first.next("measurements");

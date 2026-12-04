@@ -458,66 +458,19 @@ export type DeltaOp =
   | { op: 'tokens'; upsert?: Token[]; remove?: string[] };
 
 export interface Hello {
-  helpAlly?: boolean;
-  mapPings?: boolean;
   type: 'hello';
-  sheetSync?: boolean;
-  sheetActionResponses?: boolean;
-  sheetPatches?: boolean;
-  sheetActionRebase?: boolean;
-  deathMoves?: boolean;
-  deathMoveOptions?: boolean;
   protocol: number;
   playerId: string;
   playerName: string;
   accountColor?: string;
-  measurementColors?: boolean;
   serverTime: number;
   sessionName?: string;
   sessionId?: string;
   campaignName?: string;
   paused: boolean;
   campaignId?: string;
-  drawingTools?: boolean;
-  measurementTools?: boolean;
-  tokenRotation?: boolean;
-  tokenConditions?: boolean;
-  portalControls?: boolean;
-  playerWhispers?: boolean;
-  chatCards?: boolean;
-  compendiumChat?: boolean;
-  transferOffers?: boolean;
-  goldTransfers?: boolean;
-  grabQuantity?: boolean;
-  keptDice?: boolean;
-  zeroKeptDice?: boolean;
-  glancingBlowDamage?: boolean;
-  brawlerRolls?: boolean;
-  druidAutomation?: boolean;
-  rollMultipliers?: boolean;
-  rollRewards?: boolean;
-  /** Transient, DM-only summaries of the controls rendered in player chat. */
+  /** Transient, DM-only summaries of the controls rendered in player chat; false for a DM sheet client. */
   chatActionReports?: boolean;
-  partyFeatures?: boolean;
-  warriorAutomation?: boolean;
-  guardianRolls?: boolean;
-  dualityDieBonus?: boolean;
-  seraphAutomation?: boolean;
-  sorcererAutomation?: boolean;
-  warlockAutomation?: boolean;
-  witchAutomation?: boolean;
-  domainCardAutomation?: boolean;
-  domainCardAutomationV2?: boolean;
-  domainCardAutomationV3?: boolean;
-  boneValorAutomation?: boolean;
-  bloodAutomation?: boolean;
-  specialCardActions?: boolean;
-  splendorAutomation?: boolean;
-  /** Weapon damage rules (Brutal, Serrated...), Reloading checks and weapon trigger checks. */
-  weaponAutomation?: boolean;
-  chatIdentity?: boolean;
-  notes?: boolean;
-  handouts?: boolean;
 }
 
 export interface HandoutFile { id: string; name: string; folder: string; ext: string; size: number }

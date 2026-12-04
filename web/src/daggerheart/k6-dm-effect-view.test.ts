@@ -31,7 +31,7 @@ function render(c: ReturnType<typeof emptyCharacter>, onRoll: (request: RollRequ
   const rolls: RollRequest[] = [];
   const commit = vi.fn(async (_request: V2CommitRequest) => true);
   const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return onRoll(request, bus); },
-    onV2Commit: commit, supportsDomainCardAutomation: () => true }) as unknown as FakeElement;
+    onV2Commit: commit }) as unknown as FakeElement;
   return { root, rolls, commit, bus };
 }
 

@@ -48,14 +48,12 @@ export function startToolPopout(root: HTMLElement, tool: 'note' | 'compendium', 
   const store = new Store();
   let playerId = '';
   let initialized = false;
-  let compendiumChat = false;
   let notes: NotesPanel | undefined;
   const compendium = tool === 'compendium' ? new CompendiumPanel({
     actors: () => store.state?.actors.filter(a => a.ownerId === playerId && !a.disabled).map(a => ({ id: a.id, name: a.name })) ?? [],
     add: addFromPopout,
     toast: report,
     link: async (category, entry) => {
-      if (!compendiumChat) throw new Error('Update the host to support compendium chat links.');
       if (!conn.isOpen) throw new Error('Not connected. Your link was not posted.');
       await postCompendiumCard(category, entry.id);
       report(`${entry.name} linked in chat.`);
@@ -72,16 +70,14 @@ export function startToolPopout(root: HTMLElement, tool: 'note' | 'compendium', 
     onMessage: message => {
       if (message.type === 'hello') {
         playerId = message.playerId;
-        compendiumChat = message.compendiumChat === true;
         if (initialized) {
           if (compendium) void compendium.reload().catch((error: Error) => report(error.message));
           return;
         }
         initialized = true;
         if (tool === 'note') {
-          if (!message.notes) { report('This host does not support campaign notes.'); return; }
           notes = new NotesPanel(element => body.append(element), report);
-          notes.setSession(true, message.campaignId ?? '', message.playerId);
+          notes.setSession(message.campaignId ?? '', message.playerId);
           void notes.openStandalone(path).catch((error: Error) => report(error.message));
         }
       } else if (message.type === 'catalogChanged') {

@@ -72,8 +72,7 @@ async function page(c: CharacterSheet) {
   const logs: string[] = [];
   const root = renderSheetView({ character: c, bus, actorId: 'ACTOR', onRoll: request => { rolls.push(request); return true; },
     onShare: entry => { shared.push(entry); }, onLog: text => { logs.push(text); },
-    onV2Commit: async request => { commits.push(request); return true; }, v2CommitReports: true,
-    supportsDruidAutomation: () => true, supportsDomainCardAutomation: () => true }) as unknown as FakeElement;
+    onV2Commit: async request => { commits.push(request); return true; }, v2CommitReports: true }) as unknown as FakeElement;
   await settle();
   await root.buttons().find(button => button.text().startsWith('Beastform'))!.click();
   await settle();
