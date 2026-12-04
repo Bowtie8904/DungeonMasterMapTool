@@ -16,11 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The host side of v2 {@code Effect.group} (v1 {@code EffectDef.group}), from the shared fixture
- * {@code effect-group-parity.json}, whose browser test compares the v2 runtime with v1's {@code addEffect}. The batch commits
- * the runtime's operations (the removals of the group members and of the same key, then the effect) and keeps exactly the
- * effects v1 keeps; it refuses the grouped effect while a removed member is still held (stale), but not beside a DM-managed
- * member, which v1 keeps too. The host watch path removes a group through {@code EffectLifecycle.removeGroup}.
+ * The host side of {@code Effect.group}, from the shared fixture {@code effect-group-parity.json} (also read by its browser
+ * test). The batch commits the runtime's operations (the removals of the group members and of the same key, then the effect) and
+ * keeps exactly the effects each case lists as {@code kept}; it refuses the grouped effect while a removed member is still held
+ * (stale), but not beside a DM-managed member, which stays. The host watch path removes a group through
+ * {@code EffectLifecycle.removeGroup}.
  */
 class EffectGroupParityTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -66,7 +66,7 @@ class EffectGroupParityTest {
     }
 
     @Test
-    void theBatchKeepsExactlyTheEffectsV1Keeps() throws Exception {
+    void theBatchKeepsExactlyTheListedEffects() throws Exception {
         JsonNode fixture = fixture();
         for (JsonNode testCase : fixture.path("cases")) {
             ObjectNode hero = sheet(fixture, testCase.path("effects"));
@@ -76,7 +76,7 @@ class EffectGroupParityTest {
             expected.add("new");
             assertEquals(expected, ids(hero), testCase.path("name").asText());
             JsonNode added = hero.path("effects").get(hero.path("effects").size() - 1);
-            assertEquals("channel", added.path("group").asText(), "the stored instance keeps its group, which v1's addEffect reads");
+            assertEquals("channel", added.path("group").asText(), "the stored instance keeps its group, which the next grouped effect reads");
         }
     }
 
@@ -132,7 +132,7 @@ class EffectGroupParityTest {
                 if ("channel".equals(effect.path("group").asText(null)) && !effect.path("dmManaged").asBoolean(false))
                     expected.add(effect.path("id").asText());
             assertEquals(expected, removed.stream().map(effect -> effect.path("id").asText()).toList(), testCase.path("name").asText());
-            for (String id : expected) assertEquals(true, texts(testCase.path("removed")).contains(id), "v1 removes " + id + " too");
+            for (String id : expected) assertEquals(true, texts(testCase.path("removed")).contains(id), "the case removes " + id + " too");
         }
     }
 }
