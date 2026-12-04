@@ -1,5 +1,5 @@
 import { itemName, type ItemArtworkSubject } from '../item-artwork';
-import { el } from '../login';
+import { el } from '../core/dom';
 
 export interface InventoryGrade {
   level: 1 | 2 | 3 | 4;

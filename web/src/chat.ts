@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 import type { ChatMessage, RollDetail, RollMessage, RollSource } from './protocol';
 import { dualityResult, dualitySucceeds, signed } from './daggerheart/data';
 import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';

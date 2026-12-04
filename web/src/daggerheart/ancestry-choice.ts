@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import { CompendiumEntry, fetchCompendiumCategory } from './compendium';
 import { ancestryFeatureChoices } from './rules';
 import { rich } from './rich';

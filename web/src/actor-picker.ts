@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 
 export interface ActorChoice { id: string; name: string }
 

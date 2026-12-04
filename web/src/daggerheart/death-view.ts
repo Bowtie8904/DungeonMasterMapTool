@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import type { CharacterSheet } from './data';
 import { basicDeathOptions, canMakeDeathMove, recoverableHp, undyingTexts, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import type { RollMessage } from '../protocol';

@@ -1,7 +1,7 @@
 import { randomId } from './random-id';
 import { CompendiumPanel, type CompendiumEntry } from './compendium';
 import { openPopout } from './popout';
-import { el } from './login';
+import { el } from './core/dom';
 import { backoffDelay, Connection } from './net';
 import { installHostTexts, retryTexts } from './daggerheart/text-catalog';
 import { NotesPanel } from './notes';

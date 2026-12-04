@@ -1,6 +1,6 @@
 import { formatText } from './texts';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
-import { el } from '../login';
+import { el } from '../core/dom';
 import { confirmDialog } from '../dialogs';
 import type { CharacterSheet } from './data';
 import type { FeatureRequest } from '../api';

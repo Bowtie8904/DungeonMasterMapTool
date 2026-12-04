@@ -1,7 +1,7 @@
 import { cardRequest } from './api';
 import type { Armor, DomainCard, Feature, InventoryItem, Weapon } from './daggerheart/data';
 import { rich } from './daggerheart/rich';
-import { el } from './login';
+import { el } from './core/dom';
 import { INVENTORY_ITEM_ICONS, itemName } from './item-artwork';
 import { drawingId } from './tools';
 

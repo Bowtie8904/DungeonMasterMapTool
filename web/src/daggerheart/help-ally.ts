@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import type { V2ModifierPart } from './v2-sheet';

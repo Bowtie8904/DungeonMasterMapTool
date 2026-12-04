@@ -8,7 +8,7 @@
 import { actionPreview, keptRolls } from '../chat';
 import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
-import { el } from '../login';
+import { el } from '../core/dom';
 import type { ActionBenefitSourceActor, ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';

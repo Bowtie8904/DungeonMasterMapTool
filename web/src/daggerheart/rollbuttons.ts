@@ -1,7 +1,7 @@
 // Buttons shown under a roll in the chat, only to the player who rolled it, in three groups:
 // roll results (Hope, weapon and feature damage), effects of the feature that made the roll, and other features' roll triggers.
 
-import { el } from '../login';
+import { el } from '../core/dom';
 import { sharedText } from './text-catalog';
 import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';

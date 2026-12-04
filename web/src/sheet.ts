@@ -1,7 +1,8 @@
 import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization, hostFetch } from './api';
 import { installHostTexts, retryTexts, TextsLoadError } from './daggerheart/text-catalog';
 import { backoffDelay, Connection } from './net';
-import { el, showLogin } from './login';
+import { el } from './core/dom';
+import { showLogin } from './login';
 import { Store } from './store';
 import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/data';
 import { autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';

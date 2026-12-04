@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import { renderSheetView, SheetBus, SheetViewOptions } from './view';
 import { QuickAccessTray } from './quick-access-tray';
 

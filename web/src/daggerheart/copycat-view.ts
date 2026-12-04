@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import type { CharacterSheet } from './data';
 import { copycatCost, fetchCopycatCandidates, type CopycatCandidate } from './copycat';
 import { rich } from './rich';

@@ -1,6 +1,6 @@
 // Subtle left-side overlay listing the player's active effects, grouped by character.
 
-import { el } from './login';
+import { el } from './core/dom';
 import { rich } from './daggerheart/rich';
 import type { CharacterSheet } from './daggerheart/data';
 import type { ActiveEffect } from './daggerheart/engine';

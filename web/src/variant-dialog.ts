@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 import { createVariant, isCatalogObject, variantNameProblem, cloneValue, type CatalogObject } from './catalog-fields';
 import {
   isDiceFormula, replaceFormula, variantAutomationProblem, variantFields, writeField, readPath, type VariantField,

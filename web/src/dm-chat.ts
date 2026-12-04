@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 import { renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';

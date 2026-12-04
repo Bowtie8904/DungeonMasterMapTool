@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 
 function messageDialog(message: string | HTMLElement, title: string, acceptLabel: string, cancellable: boolean): Promise<boolean> {
   const previous = document.activeElement;

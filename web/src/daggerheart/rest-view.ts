@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import { sharedText } from './text-catalog';
 import type { CharacterSheet } from './data';
 import type { DiceRoll, RestKind } from './engine';

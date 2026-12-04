@@ -2,7 +2,7 @@
 // built with `el`, every control a real button, input or select so it is reachable by keyboard.
 
 import { isKey } from '../keys';
-import { el } from '../login';
+import { el } from '../core/dom';
 
 export { el };
 

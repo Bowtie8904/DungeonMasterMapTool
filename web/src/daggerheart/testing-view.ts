@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import { CharacterSheet, TestingBuild } from './data';
 import { classEntries, findClass, loadRulesData, MAX_LEVEL, STAGES, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';

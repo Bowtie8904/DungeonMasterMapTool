@@ -116,7 +116,7 @@ These rules apply to all new and changed code. Existing code is brought in line 
 
 - Aim for files under about 800 lines and functions under about 80. When a change would grow a file past that, split
   the file as part of the change.
-- Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/login.ts` `el` for DOM,
+- Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el` for DOM,
   `service/JsonMappers` for Jackson, `Tuning` for settings).
 - Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults.
 

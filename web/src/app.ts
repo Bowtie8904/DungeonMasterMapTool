@@ -28,7 +28,7 @@ import { setDisabledCopycatSources } from './daggerheart/copycat';
 import type { CharacterSheet } from './daggerheart/data';
 import type { DrawMode } from './tools';
 import { MapView, MoveCommit } from './render';
-import { el } from './login';
+import { el } from './core/dom';
 import { OnlineAudio } from './audio';
 import { markAudioGesture, settings } from './settings';
 import { tokenResourcesOf, type TokenResources } from './token-resources';

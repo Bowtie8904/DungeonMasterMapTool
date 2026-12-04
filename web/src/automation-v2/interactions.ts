@@ -2,7 +2,7 @@
 // returns CANCELLED, which cancels the whole run without staging anything.
 
 import { noticeDialog } from '../dialogs';
-import { el } from '../login';
+import { el } from '../core/dom';
 import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from './runtime';
 import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';

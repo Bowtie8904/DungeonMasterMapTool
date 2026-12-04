@@ -1,6 +1,6 @@
 import { notesRequest } from './api';
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
-import { el } from './login';
+import { el } from './core/dom';
 import { openPopout } from './popout';
 import { folderSvg } from './handouts';
 import { isKey } from './keys';

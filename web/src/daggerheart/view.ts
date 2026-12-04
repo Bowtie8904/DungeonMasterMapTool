@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import { randomId } from '../random-id';
 import { INVENTORY_ITEM_ICONS } from '../item-artwork';
 import { confirmDialog, noticeDialog } from '../dialogs';

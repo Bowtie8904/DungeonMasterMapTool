@@ -1,5 +1,5 @@
 import { hostFetch, tokenArtwork, type TokenArtworkSettings } from './api';
-import { el } from './login';
+import { el } from './core/dom';
 
 export function cropGeometry(width: number, height: number, settings: TokenArtworkSettings, edge = 280) {
   const scale = edge * settings.zoom / Math.min(width, height);

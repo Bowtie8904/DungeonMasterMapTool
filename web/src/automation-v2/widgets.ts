@@ -1,7 +1,7 @@
 // Generic automation v2 widgets (backlog task D1). They render surface read models from surfaces.ts with the
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
-import { el } from '../login';
+import { el } from '../core/dom';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { summonProblem, type SummonRequest } from './runtime';
 import { signed } from '../daggerheart/data';

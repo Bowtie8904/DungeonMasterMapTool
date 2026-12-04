@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 import { isKey, type LogEntry } from './chat';
 import type { ChatMessage, RollMessage } from './protocol';
 

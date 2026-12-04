@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 
 const paths: Record<string, string> = {
   add: 'M12 5v14M5 12h14',

@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import { TRAIT_ORDER, TraitName } from './data';
 import type { BeastformChoice } from './druid';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
