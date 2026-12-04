@@ -421,7 +421,7 @@ class MapBuildingToolsTest {
             assertSame(f.project, f.app.state.getProject());
             assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertTrue(f.app.statusBarView.statusLabel.getText().contains("Could not switch map"));
-            assertFalse(((javafx.scene.layout.StackPane) f.app.loadingOverlay).isVisible());
+            assertFalse(((javafx.scene.layout.StackPane) f.app.mapSession.loadingOverlay).isVisible());
         });
     }
 

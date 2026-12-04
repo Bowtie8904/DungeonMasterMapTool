@@ -12,7 +12,6 @@ import dmmt.remote.RemotePlayerSession;
 import dmmt.remote.RemotePlayerLink;
 import dmmt.remote.RemoteHandoutSession;
 import dmmt.remote.RemoteHandoutLink;
-import dmmt.remote.RemoteSaveLink;
 import dmmt.remote.RemoteHandouts;
 import dmmt.ui.RemoteSessionPanel;
 import dmmt.render.CanvasMapRenderer;
@@ -62,7 +61,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import dmmt.log.Log;
 import dmmt.service.AppSettings;
 import dmmt.online.OnlineSessionController;
@@ -184,15 +182,11 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     HandoutWindow retainedLocalHandoutWindow;
     RemoteHandoutSession remoteHandoutHost;
     RemoteHandoutLink remoteHandoutLink;
-    RemoteSaveLink remoteSaveLink;
-    boolean remoteSaveQueued;
-    UUID remoteSaveContext;
     RemoteHandoutLibrary remoteHandoutLibrary;
     StackPane mapCenter;
     Region dmControls;
     AudioControls audioControls;
     final ControlVisibility dmControlVisibility = new ControlVisibility();
-    StackPane loadingOverlay;
     long lastInputNanos = System.nanoTime();
     boolean dmHoverPending;
 
@@ -616,11 +610,10 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final DmMapView mapView = new DmMapView(this);
     final EditingContext editing = new EditingContext(state, editorHistory, renderer, mapView, pointer,
             new MapContextMenu(mapView), this);
+    final SessionContext session = new SessionContext(state, editorHistory, background, projectService, this,
+            ControllerHosts.workspace(this));
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
-    final MapSessionController mapSession = new MapSessionController(this);
-    final AutoSave autoSave = new AutoSave(this, mapSession);
     final ImageLayerImport imageImport = new ImageLayerImport(this);
-    final MultiLevelController multiLevel = new MultiLevelController(this);
     final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
     final WallPortalEditing wallEditing = new WallPortalEditing(editing, EditingHosts.walls(this));
     final OverlayEditing overlayEditing = new OverlayEditing(editing, brushSize, overlayControls, controlsSync);
@@ -635,6 +628,12 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             overlayEditing, imageLayers, EditingHosts.groupSelection(this));
     final SelectionClipboard clipboard = new SelectionClipboard(editing, groupSelection, tokenEditing, lightEditing,
             textEditing, overlayEditing);
+    final RemoteHostSaving remoteSave = new RemoteHostSaving(this, ControllerHosts.remoteSave(this));
+    final MapSessionController mapSession = new MapSessionController(session, remoteSave, playerWindow, mapView,
+            textEditing, groupSelection, imageLayers, ControllerHosts.mapSession(this));
+    final AutoSave autoSave = new AutoSave(this, mapSession);
+    final MultiLevelController multiLevel = new MultiLevelController(session, mapSession, playerWindow, textEditing,
+            mapView, extraApiControls, ControllerHosts.multiLevel(this));
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
     final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);

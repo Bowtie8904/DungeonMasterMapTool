@@ -116,7 +116,7 @@ class RemoteEditorIntegrationTest {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
                 return java.nio.file.Files.isRegularFile(file) && !(boolean) f.host.app.state.isIoBusy()
-                        && !((dmmt.remote.RemoteSaveLink) f.client.remoteSaveLink).busy();
+                        && !((dmmt.remote.RemoteSaveLink) f.client.remoteSave.link).busy();
             });
             onFx(() -> {
                 assertEquals(file, fixture.get().host.app.state.getProjectFile());
@@ -154,8 +154,8 @@ class RemoteEditorIntegrationTest {
             awaitFx(() -> {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-                var link = (dmmt.remote.RemoteSaveLink) f.client.remoteSaveLink;
-                return !(boolean) f.client.remoteSaveQueued && !link.busy()
+                var link = (dmmt.remote.RemoteSaveLink) f.client.remoteSave.link;
+                return !(boolean) f.client.remoteSave.queued && !link.busy()
                         && !(boolean) f.host.app.state.isIoBusy() && java.nio.file.Files.isRegularFile(file);
             });
             assertEquals(55, new dmmt.service.ProjectService().load(file).getTokens().getFirst().getX());

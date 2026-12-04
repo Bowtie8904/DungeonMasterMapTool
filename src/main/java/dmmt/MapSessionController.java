@@ -1,5 +1,8 @@
 package dmmt;
 
+import dmmt.app.editor.EditorState;
+import dmmt.app.editor.EditorHistory;
+import dmmt.app.BackgroundRunner;
 import dmmt.api.LocalApiServer;
 import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
@@ -48,12 +51,78 @@ import javafx.scene.control.ProgressIndicator;
  * {@code EditorState#isIoBusy()} while it runs.
  */
 final class MapSessionController {
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final EditorHistory history;
+    private final BackgroundRunner background;
+    private final ProjectService projectService;
+    private final StatusReporter reporter;
+    private final SessionContext.Workspace workspace;
+    private final RemoteHostSaving remoteSave;
+    private final PlayerWindowController playerWindow;
+    private final DmMapView mapView;
+    private final TextEditing textEditing;
+    private final GroupSelection groupSelection;
+    private final ImageLayerEditing imageLayers;
+    private final Host host;
+    /** Covers the map while a map loads; created on first use. */
+    StackPane loadingOverlay;
     AdjacentLevelPrefetch<ImagePyramidStore.PreparedImages> adjacentPrefetch;
     long prefetchGeneration;
     String savedFingerprint;
-    MapSessionController(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    /** What the map session needs from the rest of the application. */
+    interface Host {
+        /** A local API request is running, so problems go to the caller instead of dialogs. */
+        boolean apiActionRunning();
+
+        /** The application is closing. */
+        boolean stopping();
+
+        /** Sends the DM Link client's pending map edits to the host. */
+        void requestRemoteCommit();
+
+        /** Tells DM Link clients that the map catalog changed. */
+        void invalidateRemoteMaps();
+
+        /** The text the status bar shows now. */
+        String statusText();
+
+        /** Updates the character lights of actor tokens on a newly loaded map from Online Play. */
+        void refreshEquipmentLights(DmProject loaded) throws IOException;
+
+        void updateLevelSwitcher();
+
+        /** Drops the cached level thumbnails. */
+        void clearLevelPreviews();
+
+        /** See {@link OnlineMapCoordinator#prepareOnlineMapSwitch}. */
+        void prepareOnlineMapSwitch(DmProject next, Path file, LevelContext level) throws IOException;
+
+        /** Forgets the parked players' map that holds {@code project}, after a failed switch. */
+        void forgetParkedOnlineMap(DmProject project);
+
+        /** See {@link OnlineMapCoordinator#reportOnlineMapFailure}. */
+        void reportOnlineMapFailure(String header, Throwable failure);
+
+        /** The map area, which holds the loading overlay. */
+        StackPane mapCenter();
+    }
+
+    MapSessionController(SessionContext context, RemoteHostSaving remoteSave, PlayerWindowController playerWindow,
+                         DmMapView mapView, TextEditing textEditing, GroupSelection groupSelection,
+                         ImageLayerEditing imageLayers, Host host) {
+        this.state = context.state();
+        this.history = context.history();
+        this.background = context.background();
+        this.projectService = context.projectService();
+        this.reporter = context.reporter();
+        this.workspace = context.workspace();
+        this.remoteSave = remoteSave;
+        this.playerWindow = playerWindow;
+        this.mapView = mapView;
+        this.textEditing = textEditing;
+        this.groupSelection = groupSelection;
+        this.imageLayers = imageLayers;
+        this.host = host;
     }
 
     DmProject freshProject() {
@@ -77,15 +146,15 @@ final class MapSessionController {
      * with content ask whether to save them into the library first.
      */
     void leaveCurrentMap(Runnable next) {
-        if (app.state.getProjectFile() != null) {
+        if (state.getProjectFile() != null) {
             saveCurrentThen(next);
             return;
         }
-        if (!hasContent(app.state.getProject())) {
+        if (!hasContent(state.getProject())) {
             next.run();
             return;
         }
-        switch (Dialogs.askSaveChanges(app.primaryStage, "Save the new map first?",
+        switch (Dialogs.askSaveChanges(workspace.stage(), "Save the new map first?",
                 "This map has not been saved yet. Save it to your map library before leaving it?")) {
             case SAVE -> saveNewMap(next);
             case DISCARD -> next.run();
@@ -95,26 +164,26 @@ final class MapSessionController {
     }
 
     void handleNewMap() {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            app.mapBrowser.remoteNewMap();
+        if (workspace.remoteReplica()) {
+            workspace.mapBrowser().remoteNewMap();
             return;
         }
         leaveCurrentMap(() -> {
-            app.switchProject(freshProject(), null);
-            app.status("New empty map. Drop images onto it to build it, then save with Ctrl+S.");
+            workspace.switchProject(freshProject(), null);
+            reporter.status("New empty map. Drop images onto it to build it, then save with Ctrl+S.");
         });
     }
 
     void handleNewMapIn(Path folder) {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            app.mapBrowser.remoteNewMap();
+        if (workspace.remoteReplica()) {
+            workspace.mapBrowser().remoteNewMap();
             return;
         }
-        String folderName = folder.equals(app.mapLibrary.getRoot()) ? "Library" : folder.getFileName().toString();
-        Optional<String> name = Dialogs.askText(app.primaryStage, "New map", "Create an empty map in \"" + folderName + "\"",
+        String folderName = folder.equals(workspace.mapLibrary().getRoot()) ? "Library" : folder.getFileName().toString();
+        Optional<String> name = Dialogs.askText(workspace.stage(), "New map", "Create an empty map in \"" + folderName + "\"",
                 MaterialDesignM.MAP_PLUS, "Create", "New map", text -> {
                     try {
-                        app.mapLibrary.newMapFile(folder, text);
+                        workspace.mapLibrary().newMapFile(folder, text);
                         return null;
                     } catch (IOException ex) {
                         return ex.getMessage();
@@ -123,34 +192,34 @@ final class MapSessionController {
         if (name.isEmpty()) {
             return;
         }
-        leaveCurrentMap(() -> app.background.run("Creating map...", "Could not create the map: ", () -> {
-            Path file = app.mapLibrary.newMapFile(folder, name.get());
+        leaveCurrentMap(() -> background.run("Creating map...", "Could not create the map: ", () -> {
+            Path file = workspace.mapLibrary().newMapFile(folder, name.get());
             DmProject fresh = freshProject();
             new FogService().ensureMask(fresh);
-            app.projectService.save(file, fresh);
+            projectService.save(file, fresh);
             return new LoadedProject(fresh, file);
         }, loaded -> {
-            app.switchProject(loaded.project(), loaded.file());
-            app.mapBrowser.refresh();
-            app.mapBrowser.select(loaded.file());
-            app.status("Created " + MapBrowser.displayName(loaded.file()) + ". Drop images onto it to build the map.");
+            workspace.switchProject(loaded.project(), loaded.file());
+            workspace.mapBrowser().refresh();
+            workspace.mapBrowser().select(loaded.file());
+            reporter.status("Created " + MapBrowser.displayName(loaded.file()) + ". Drop images onto it to build the map.");
         }));
     }
 
     void openMapFromLibrary(Path file) {
         Path open = openMapFile();
         if (open != null && file.toAbsolutePath().normalize().equals(open.toAbsolutePath().normalize())) {
-            app.status("That map is already open.");
+            reporter.status("That map is already open.");
             return;
         }
-        if (app.localApi.routes.isActionRunning()) {
-            app.textEditing.commitTextEdit();
-            if (app.state.getProjectFile() == null && hasContent(app.state.getProject())) {
+        if (host.apiActionRunning()) {
+            textEditing.commitTextEdit();
+            if (state.getProjectFile() == null && hasContent(state.getProject())) {
                 throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
             }
         }
-        if (app.state.getProjectFile() == null && hasContent(app.state.getProject())) {
-            switch (Dialogs.askSaveChanges(app.primaryStage, "Save the new map first?",
+        if (state.getProjectFile() == null && hasContent(state.getProject())) {
+            switch (Dialogs.askSaveChanges(workspace.stage(), "Save the new map first?",
                     "This map has not been saved yet. Save it to your map library before opening another one?")) {
                 case SAVE -> saveNewMap(() -> switchToMap(file));
                 case DISCARD -> switchToMap(file);
@@ -160,95 +229,46 @@ final class MapSessionController {
             return;
         }
         switchToMap(file);
-        if (app.localApi.routes.isActionRunning() && !app.state.isIoBusy()) {
+        if (host.apiActionRunning() && !state.isIoBusy()) {
             throw new LocalApiServer.ApiException(500, "Map switch could not be started; see the DM status bar.");
         }
     }
 
     void handleSave() {
-        app.groupSelection.finishNudge();
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            app.textEditing.commitTextEdit();
-            if (app.remoteSaveLink == null) {
-                app.status("The host save service is unavailable.");
-            } else if (app.remoteWorkspace.remoteWorkspaceReplica.accepted() == null) {
-                app.status("Wait for the host map to synchronize before saving.");
-            } else if (app.remoteSaveQueued || app.remoteSaveLink.busy()) {
-                app.status("A host save is already pending; wait for its acknowledgement.");
-            } else {
-                app.remoteSaveQueued = true;
-                app.remoteSaveContext = app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId();
-                app.status("Waiting for completed edits to be accepted before saving on host A.");
-                app.remoteWorkspace.flushReplicaCommit();
-                flushRemoteSave();
-            }
+        groupSelection.finishNudge();
+        if (workspace.remoteReplica()) {
+            textEditing.commitTextEdit();
+            remoteSave.save();
             return;
         }
-        if (app.state.getProjectFile() == null) {
+        if (state.getProjectFile() == null) {
             saveNewMap(null);
         } else {
             saveCurrentThen(null);
         }
     }
 
-    void flushRemoteSave() {
-        if (!app.remoteSaveQueued || app.remoteSaveLink == null || !app.remoteWorkspace.remoteEditsReady()
-                || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.remoteWorkspace.remoteEditLabel != null) return;
-        app.remoteSaveQueued = false;
-        if (app.remoteSaveContext != null && !app.remoteSaveContext.equals(app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId())) {
-            app.status("The host switched maps. The queued save was cancelled.");
-            return;
-        }
-        app.remoteSaveLink.save(app.remoteWorkspace.remoteWorkspaceReplica.accepted(), this::chooseRemoteSaveDestination);
-    }
-
-    RemoteSaveLink.Destination chooseRemoteSaveDestination(RemoteSaves.Target target) {
-        var dialog = new Dialog<RemoteSaveLink.Destination>();
-        dialog.initOwner(app.primaryStage);
-        dialog.setTitle("Save map on host A");
-        var name = new TextField("New map");
-        name.setId("remote-save-name");
-        var folder = new TextField(target.libraryFolder());
-        folder.setId("remote-save-folder");
-        var browse = new Button("Browse host");
-        browse.setOnAction(event -> RemoteDirectoryWindow.show(dialog.getDialogPane().getScene().getWindow(),
-                query -> app.remoteSession.remoteConnectionController == null
-                        ? CompletableFuture.failedFuture(new IOException("Host folder browsing is unavailable."))
-                        : app.remoteSession.remoteConnectionController.directories(query),
-                selected -> { if (dialog.isShowing()) folder.setText(selected); }));
-        dialog.getDialogPane().setContent(new VBox(10,
-                new Label("Name and destination in A's map library. Nothing is saved on this PC."),
-                new Label("Map name"), name, new Label("Host library folder"), new HBox(8, folder, browse)));
-        var save = new ButtonType("Save on host", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
-        dialog.getDialogPane().lookupButton(save).disableProperty().bind(
-                name.textProperty().isEmpty().or(folder.textProperty().isEmpty()));
-        dialog.setResultConverter(button -> button == save
-                ? new RemoteSaveLink.Destination(name.getText().strip(), folder.getText().strip()) : null);
-        return dialog.showAndWait().orElse(null);
-    }
-
     CompletableFuture<String> saveRemoteSnapshot(RemoteSaves.Request request) {
         var completion = new CompletableFuture<String>();
-        if (app.state.isIoBusy() || app.stopping || app.remoteWorkspace.remoteWorkspaceReplica != null) {
+        if (state.isIoBusy() || host.stopping() || workspace.remoteReplica()) {
             return CompletableFuture.failedFuture(new IOException("The host cannot start a save now."));
         }
         SaveTarget existing = currentSaveTarget();
-        DmProject savedProject = app.state.getProject();
-        long version = app.editorHistory.version();
+        DmProject savedProject = state.getProject();
+        long version = history.version();
         DmProject snapshot;
         try {
-            snapshot = app.projectService.copy(app.state.getProject());
+            snapshot = projectService.copy(state.getProject());
         } catch (IOException failure) {
-            app.statusFailure("Save failed: " + failure.getMessage(), failure);
+            reporter.statusFailure("Save failed: " + failure.getMessage(), failure);
             return CompletableFuture.failedFuture(failure);
         }
-        var library = app.mapLibrary;
-        var service = app.projectService;
+        var library = workspace.mapLibrary();
+        var service = projectService;
         var originalLayerPaths = new HashMap<String, String>();
         for (var layer : snapshot.getImageLayers()) originalLayerPaths.put(layer.getId(), layer.getPath());
         String originalMapPath = snapshot.getMap() == null ? null : snapshot.getMap().getImagePath();
-        app.background.run("Saving remote request on host...", "Save failed: ", () -> {
+        background.run("Saving remote request on host...", "Save failed: ", () -> {
             SaveTarget destination = existing;
             if (destination == null) {
                 Path folder = Path.of(request.folder());
@@ -261,38 +281,38 @@ final class MapSessionController {
             return destination;
         }, saved -> {
             try {
-                if (app.state.getProject() == savedProject) {
-                    if (existing == null) app.state.setProjectFile(saved.file());
+                if (state.getProject() == savedProject) {
+                    if (existing == null) state.setProjectFile(saved.file());
                     for (var layer : snapshot.getImageLayers()) {
-                        var live = app.imageLayers.findLayerById(layer.getId());
+                        var live = imageLayers.findLayerById(layer.getId());
                         if (live != null && Objects.equals(live.getPath(), originalLayerPaths.get(layer.getId()))) {
                             live.setPath(layer.getPath());
                         }
                     }
-                    if (app.state.getProject().getMap() != null && snapshot.getMap() != null
-                            && Objects.equals(app.state.getProject().getMap().getImagePath(), originalMapPath)) {
-                        app.state.getProject().getMap().setImagePath(snapshot.getMap().getImagePath());
+                    if (state.getProject().getMap() != null && snapshot.getMap() != null
+                            && Objects.equals(state.getProject().getMap().getImagePath(), originalMapPath)) {
+                        state.getProject().getMap().setImagePath(snapshot.getMap().getImagePath());
                     }
-                    app.remoteWorkspace.requestRemoteWorkspaceCommit();
+                    host.requestRemoteCommit();
                     markSaved(snapshot, version);
                     updateWindowTitle();
                 }
-                if (app.mapBrowser != null) {
+                if (workspace.mapBrowser() != null) {
                     if (existing == null) {
-                        app.mapBrowser.refresh();
-                        app.mapBrowser.select(saved.file());
+                        workspace.mapBrowser().refresh();
+                        workspace.mapBrowser().select(saved.file());
                     } else {
-                        app.mapBrowser.invalidateThumbnails();
+                        workspace.mapBrowser().invalidateThumbnails();
                     }
                 }
                 String message = "Saved " + saved.displayName() + " on host A."
-                        + (app.state.getProject() == savedProject && app.editorHistory.version() != version ? " Newer edits remain unsaved." : "");
-                app.status(message);
+                        + (state.getProject() == savedProject && history.version() != version ? " Newer edits remain unsaved." : "");
+                reporter.status(message);
                 completion.complete(message);
             } catch (RuntimeException failure) {
                 System.getLogger(getClass().getName()).log(System.Logger.Level.ERROR,
                         "Map persisted but host save reconciliation failed.", failure);
-                app.status("Map persisted, but host reconciliation failed; inspect the saved map before retrying.");
+                reporter.status("Map persisted, but host reconciliation failed; inspect the saved map before retrying.");
                 completion.completeExceptionally(failure);
             }
         }, completion::completeExceptionally);
@@ -301,25 +321,25 @@ final class MapSessionController {
 
     void saveCurrentThen(Runnable next) {
         SaveTarget target = currentSaveTarget();
-        DmProject savedProject = app.state.getProject();
+        DmProject savedProject = state.getProject();
         DmProject snapshot;
-        long version = app.editorHistory.version();
+        long version = history.version();
         try {
-            snapshot = app.projectService.copy(app.state.getProject());
+            snapshot = projectService.copy(state.getProject());
         } catch (IOException ex) {
-            app.statusFailure("Save failed: " + ex.getMessage(), ex);
+            reporter.statusFailure("Save failed: " + ex.getMessage(), ex);
             return;
         }
-        app.background.run("Saving...", "Save failed: ", () -> {
+        background.run("Saving...", "Save failed: ", () -> {
             saveTo(target, snapshot);
             return target;
         }, saved -> {
-            if (app.state.getProject() == savedProject) {
+            if (state.getProject() == savedProject) {
                 adoptCopiedAssetPaths(snapshot);
                 markSaved(snapshot, version);
             }
-            app.mapBrowser.invalidateThumbnails();
-            app.status("Saved " + saved.displayName() + ".");
+            workspace.mapBrowser().invalidateThumbnails();
+            reporter.status("Saved " + saved.displayName() + ".");
             if (next != null) {
                 next.run();
             }
@@ -334,12 +354,12 @@ final class MapSessionController {
     }
 
     SaveTarget currentSaveTarget() {
-        return app.state.getProjectFile() == null ? null : new SaveTarget(app.state.getProjectFile(), app.state.getMultiLevelFile(), app.state.getCurrentLevelId());
+        return state.getProjectFile() == null ? null : new SaveTarget(state.getProjectFile(), state.getMultiLevelFile(), state.getCurrentLevelId());
     }
 
     /** Blocking save (background thread); a level also stores the shared settings of its multilevel map. */
     void saveTo(SaveTarget target, DmProject snapshot) throws IOException {
-        saveTo(target, snapshot, app.mapLibrary, app.projectService);
+        saveTo(target, snapshot, workspace.mapLibrary(), projectService);
     }
 
     static void saveTo(SaveTarget target, DmProject snapshot,
@@ -353,16 +373,16 @@ final class MapSessionController {
 
     /** The open map as the library knows it: the multilevel map's manifest, else the map file. */
     Path openMapFile() {
-        return app.state.getMultiLevelFile() != null ? app.state.getMultiLevelFile() : app.state.getProjectFile();
+        return state.getMultiLevelFile() != null ? state.getMultiLevelFile() : state.getProjectFile();
     }
 
     MultiLevelManifest.Level currentLevel() {
-        return app.state.getMultiLevelManifest() == null ? null : app.state.getMultiLevelManifest().findLevel(app.state.getCurrentLevelId());
+        return state.getMultiLevelManifest() == null ? null : state.getMultiLevelManifest().findLevel(state.getCurrentLevelId());
     }
 
     String fingerprintOrNull(DmProject candidate) {
         try {
-            return app.projectService.fingerprint(candidate);
+            return projectService.fingerprint(candidate);
         } catch (IOException | RuntimeException ex) {
             return null;
         }
@@ -370,49 +390,49 @@ final class MapSessionController {
 
     /** Records the just-saved state; edits made while the save ran keep the map dirty. */
     void markSaved(DmProject snapshot, long versionAtSnapshot) {
-        if (app.remoteMapsHost != null) app.remoteMapsHost.invalidate();
-        savedFingerprint = fingerprintOrNull(app.editorHistory.version() == versionAtSnapshot ? app.state.getProject() : snapshot);
+        host.invalidateRemoteMaps();
+        savedFingerprint = fingerprintOrNull(history.version() == versionAtSnapshot ? state.getProject() : snapshot);
     }
 
     boolean hasUnsavedChanges() {
-        if (app.state.getProjectFile() == null || app.state.getProject() == null) {
+        if (state.getProjectFile() == null || state.getProject() == null) {
             return false;
         }
-        String current = fingerprintOrNull(app.state.getProject());
+        String current = fingerprintOrNull(state.getProject());
         return current != null && !current.equals(savedFingerprint);
     }
 
     /** Saving a new map asks for a name and a folder inside the map library. */
     void saveNewMap(Runnable next) {
-        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(app.primaryStage, app.mapLibrary, "Save map",
-                MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save", "New map", app.mapBrowser.selectedFolder());
+        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(workspace.stage(), workspace.mapLibrary(), "Save map",
+                MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save", "New map", workspace.mapBrowser().selectedFolder());
         if (selection.isEmpty()) {
             return;
         }
         Path target;
         DmProject snapshot;
         try {
-            target = app.mapLibrary.newMapFile(selection.get().folder(), selection.get().name());
-            snapshot = app.projectService.copy(app.state.getProject());
+            target = workspace.mapLibrary().newMapFile(selection.get().folder(), selection.get().name());
+            snapshot = projectService.copy(state.getProject());
         } catch (IOException ex) {
-            Dialogs.error(app.primaryStage, "Could not save the map", ex.getMessage());
+            Dialogs.error(workspace.stage(), "Could not save the map", ex.getMessage());
             return;
         }
-        DmProject savedProject = app.state.getProject();
-        long version = app.editorHistory.version();
-        app.background.run("Saving...", "Save failed: ", () -> {
-            app.projectService.save(target, snapshot);
+        DmProject savedProject = state.getProject();
+        long version = history.version();
+        background.run("Saving...", "Save failed: ", () -> {
+            projectService.save(target, snapshot);
             return target;
         }, saved -> {
-            if (app.state.getProject() == savedProject) {
-                app.state.setProjectFile(saved);
+            if (state.getProject() == savedProject) {
+                state.setProjectFile(saved);
                 adoptCopiedAssetPaths(snapshot);
                 markSaved(snapshot, version);
                 updateWindowTitle();
             }
-            app.mapBrowser.refresh();
-            app.mapBrowser.select(saved);
-            app.status("Saved " + MapBrowser.displayName(saved) + " to the map library.");
+            workspace.mapBrowser().refresh();
+            workspace.mapBrowser().select(saved);
+            reporter.status("Saved " + MapBrowser.displayName(saved) + " to the map library.");
             if (next != null) {
                 next.run();
             }
@@ -429,23 +449,23 @@ final class MapSessionController {
      */
     void runLibraryOperation(String busyMessage, Path affectedPath, MapBrowser.LibraryOperation operation,
                                      Consumer<MapLibraryService.Result> onDone) {
-        if (app.onlineController != null && app.onlineController.running()) {
-            app.status("Stop Online Play before changing the map library.");
+        if (workspace.onlineRunning()) {
+            reporter.status("Stop Online Play before changing the map library.");
             return;
         }
-        Path openFile = app.state.getProjectFile() == null ? null : app.state.getProjectFile().toAbsolutePath().normalize();
-        Path openManifest = app.state.getMultiLevelFile() == null ? null : app.state.getMultiLevelFile().toAbsolutePath().normalize();
+        Path openFile = state.getProjectFile() == null ? null : state.getProjectFile().toAbsolutePath().normalize();
+        Path openManifest = state.getMultiLevelFile() == null ? null : state.getMultiLevelFile().toAbsolutePath().normalize();
         SaveTarget saveTarget = currentSaveTarget();
         boolean touchesOpenMap = openFile != null && affectedPath != null
                 && openFile.startsWith(affectedPath.toAbsolutePath().normalize());
-        DmProject savedProject = app.state.getProject();
-        long version = app.editorHistory.version();
+        DmProject savedProject = state.getProject();
+        long version = history.version();
         DmProject snapshot = null;
         if (touchesOpenMap) {
             try {
-                snapshot = app.projectService.copy(app.state.getProject());
+                snapshot = projectService.copy(state.getProject());
             } catch (IOException ex) {
-                app.statusFailure("Could not save the open map: " + ex.getMessage(), ex);
+                reporter.statusFailure("Could not save the open map: " + ex.getMessage(), ex);
                 return;
             }
         }
@@ -454,50 +474,50 @@ final class MapSessionController {
             prefetchGeneration++;
             adjacentPrefetch.clear();
         }
-        app.background.run(busyMessage, "Library operation failed: ", () -> {
+        background.run(busyMessage, "Library operation failed: ", () -> {
             if (toSave != null) {
                 saveTo(saveTarget, toSave);
             }
             MapLibraryService.Result result = operation.run();
             Path movedTo = touchesOpenMap ? movedLocation(result, openFile) : null;
-            DmProject reloaded = movedTo != null ? app.projectService.load(movedTo) : null;
+            DmProject reloaded = movedTo != null ? projectService.load(movedTo) : null;
             Path manifestMovedTo = touchesOpenMap && openManifest != null ? movedLocation(result, openManifest) : null;
             return new LibraryOutcome(result, movedTo, reloaded, manifestMovedTo);
         }, outcome -> {
-            if (touchesOpenMap && app.state.getProject() == savedProject) {
+            if (touchesOpenMap && state.getProject() == savedProject) {
                 if (toSave != null) {
                     markSaved(toSave, version);
                 }
                 if (outcome.openMapMovedTo() != null) {
-                    app.state.setProjectFile(outcome.openMapMovedTo());
+                    state.setProjectFile(outcome.openMapMovedTo());
                     if (outcome.manifestMovedTo() != null) {
-                        app.state.setMultiLevelFile(outcome.manifestMovedTo());
+                        state.setMultiLevelFile(outcome.manifestMovedTo());
                     }
                     adoptCopiedAssetPaths(outcome.reloadedOpenMap());
                 } else if (!Files.exists(openFile)) {
-                    app.switchProject(freshProject(), null);
-                    app.status("The open map was deleted.");
+                    workspace.switchProject(freshProject(), null);
+                    reporter.status("The open map was deleted.");
                 }
             }
-            if (app.playerWindow.frozenPlayerProjectFile != null) {
-                Path frozenMoved = movedLocation(outcome.result(), app.playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
+            if (playerWindow.frozenPlayerProjectFile != null) {
+                Path frozenMoved = movedLocation(outcome.result(), playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
                 if (frozenMoved != null) {
-                    app.playerWindow.frozenPlayerProjectFile = frozenMoved;
+                    playerWindow.frozenPlayerProjectFile = frozenMoved;
                 }
             }
             onDone.accept(outcome.result());
-            if (app.remoteMapsHost != null) app.remoteMapsHost.invalidate();
-            app.mapBrowser.updateCurrentMap();
+            host.invalidateRemoteMaps();
+            workspace.mapBrowser().updateCurrentMap();
             updateWindowTitle();
             if (touchesOpenMap) {
                 scheduleAdjacentPrefetch();
             }
-            if (app.statusBarView.statusLabel.getText().equals(busyMessage)) {
-                app.status("Done.");
+            if (host.statusText().equals(busyMessage)) {
+                reporter.status("Done.");
             }
         }, ex -> {
-            Dialogs.error(app.primaryStage, "That did not work", ex.getMessage());
-            app.mapBrowser.refresh();
+            Dialogs.error(workspace.stage(), "That did not work", ex.getMessage());
+            workspace.mapBrowser().refresh();
             if (touchesOpenMap) {
                 scheduleAdjacentPrefetch();
             }
@@ -514,17 +534,17 @@ final class MapSessionController {
     }
 
     void updateWindowTitle() {
-        if (app.primaryStage != null) {
+        if (workspace.stage() != null) {
             String name;
-            if (app.state.getProjectFile() == null) {
+            if (state.getProjectFile() == null) {
                 name = "Unsaved new map";
-            } else if (app.state.getMultiLevelFile() != null) {
+            } else if (state.getMultiLevelFile() != null) {
                 MultiLevelManifest.Level level = currentLevel();
-                name = MapBrowser.displayName(app.state.getMultiLevelFile()) + (level == null ? "" : " — " + level.getName());
+                name = MapBrowser.displayName(state.getMultiLevelFile()) + (level == null ? "" : " — " + level.getName());
             } else {
-                name = MapBrowser.displayName(app.state.getProjectFile());
+                name = MapBrowser.displayName(state.getProjectFile());
             }
-            app.primaryStage.setTitle("Dungeon Master Map Tool — " + name);
+            workspace.stage().setTitle("Dungeon Master Map Tool — " + name);
         }
     }
 
@@ -534,15 +554,15 @@ final class MapSessionController {
             return;
         }
         for (DmProject.ImageLayer savedLayer : saved.getImageLayers()) {
-            DmProject.ImageLayer live = app.imageLayers.findLayerById(savedLayer.getId());
+            DmProject.ImageLayer live = imageLayers.findLayerById(savedLayer.getId());
             if (live != null) {
                 live.setPath(savedLayer.getPath());
             }
         }
         if (saved.getMap() != null && saved.getMap().getImagePath() != null) {
-            app.state.getProject().getMap().setImagePath(saved.getMap().getImagePath());
+            state.getProject().getMap().setImagePath(saved.getMap().getImagePath());
         }
-        app.remoteWorkspace.requestRemoteWorkspaceCommit();
+        host.requestRemoteCommit();
     }
 
     record LoadedProject(DmProject project, Path file, LevelContext level,
@@ -559,7 +579,7 @@ final class MapSessionController {
     LoadedProject prepareLoadedProject(DmProject loaded, Path file, LevelContext level,
                                                ImagePyramidStore.Viewport dm, ImagePyramidStore.Viewport player)
             throws IOException {
-        if (app.onlineController != null) app.onlineController.refreshEquipmentLights(loaded);
+        host.refreshEquipmentLights(loaded);
         centerUnsetCameras(loaded);
         ImagePyramidStore.PreparedImages images = ImagePyramidStore.shared().prepareProject(
                 loaded, file, dm, player, false, () -> false);
@@ -587,7 +607,7 @@ final class MapSessionController {
 
     CompletableFuture<Void> switchToMapAsync(Path file, String levelId) {
         var completion = new CompletableFuture<Void>();
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
+        if (workspace.remoteReplica()) {
             return CompletableFuture.failedFuture(new IOException("Use the host map browser to switch remote maps."));
         }
         Path target = file.toAbsolutePath().normalize();
@@ -598,38 +618,38 @@ final class MapSessionController {
         SaveTarget current = currentSaveTarget();
         DmProject snapshot;
         try {
-            snapshot = current == null ? null : app.projectService.copy(app.state.getProject());
+            snapshot = current == null ? null : projectService.copy(state.getProject());
         } catch (IOException ex) {
-            app.statusFailure("Could not switch map: " + ex.getMessage(), ex);
+            reporter.statusFailure("Could not switch map: " + ex.getMessage(), ex);
             return CompletableFuture.failedFuture(ex);
         }
-        if (app.state.isIoBusy()) {
-            app.status("Still working on the previous file operation.");
-            app.multiLevel.updateLevelSwitcher();
+        if (state.isIoBusy()) {
+            reporter.status("Still working on the previous file operation.");
+            host.updateLevelSwitcher();
             return CompletableFuture.failedFuture(new IOException("The host is finishing another file operation."));
         }
-        boolean sameMultiLevel = multiLevel && app.state.getMultiLevelFile() != null
-                && target.equals(app.state.getMultiLevelFile().toAbsolutePath().normalize());
-        MultiLevelManifest.Level wanted = sameMultiLevel ? app.state.getMultiLevelManifest().findLevel(levelId) : null;
+        boolean sameMultiLevel = multiLevel && state.getMultiLevelFile() != null
+                && target.equals(state.getMultiLevelFile().toAbsolutePath().normalize());
+        MultiLevelManifest.Level wanted = sameMultiLevel ? state.getMultiLevelManifest().findLevel(levelId) : null;
         ImagePyramidStore.PreparedImages prefetched = adjacentPrefetch != null && wanted != null
                 ? adjacentPrefetch.take(MultiLevelService.levelFile(target, wanted)) : null;
         prefetchGeneration++;
         if (adjacentPrefetch != null) {
             adjacentPrefetch.clear();
         }
-        app.multiLevel.levelPreviews.clear();
-        ImagePyramidStore.Viewport dmViewport = imageViewport(app.mapView.dmBaseCanvas);
-        ImagePyramidStore.Viewport playerViewport = imageViewport(app.playerWindow.playerBaseCanvas);
+        host.clearLevelPreviews();
+        ImagePyramidStore.Viewport dmViewport = imageViewport(mapView.dmBaseCanvas);
+        ImagePyramidStore.Viewport playerViewport = imageViewport(playerWindow.playerBaseCanvas);
         String loadingName = wanted != null ? wanted.getName() : MapBrowser.displayName(file);
         setMapLoading(true, "Loading " + loadingName + "...");
-        app.background.run(sameMultiLevel ? "Switching level..." : "Loading map...", "Could not switch map: ", () -> {
+        background.run(sameMultiLevel ? "Switching level..." : "Loading map...", "Could not switch map: ", () -> {
             if (snapshot != null) {
                 saveTo(current, snapshot);
             }
             return loadForSwitch(file, target, levelId, multiLevel, prefetched, dmViewport, playerViewport);
         }, loaded -> showSwitchedMap(loaded, file, multiLevel, sameMultiLevel, completion), ex -> {
             setMapLoading(false, null);
-            app.multiLevel.updateLevelSwitcher();
+            host.updateLevelSwitcher();
             scheduleAdjacentPrefetch();
             completion.completeExceptionally(ex);
         });
@@ -639,13 +659,13 @@ final class MapSessionController {
     /** True, with a status message, when the map or the level asked for is the open one. */
     private boolean alreadyOpen(Path target, boolean multiLevel, String levelId) {
         if (multiLevel) {
-            if (app.state.getMultiLevelFile() != null && target.equals(app.state.getMultiLevelFile().toAbsolutePath().normalize())
-                    && (levelId == null || levelId.equals(app.state.getCurrentLevelId()))) {
-                app.status("That level is already open.");
+            if (state.getMultiLevelFile() != null && target.equals(state.getMultiLevelFile().toAbsolutePath().normalize())
+                    && (levelId == null || levelId.equals(state.getCurrentLevelId()))) {
+                reporter.status("That level is already open.");
                 return true;
             }
-        } else if (app.state.getProjectFile() != null && target.equals(app.state.getProjectFile().toAbsolutePath().normalize())) {
-            app.status("That map is already open.");
+        } else if (state.getProjectFile() != null && target.equals(state.getProjectFile().toAbsolutePath().normalize())) {
+            reporter.status("That map is already open.");
             return true;
         }
         return false;
@@ -660,7 +680,7 @@ final class MapSessionController {
                                         ImagePyramidStore.Viewport dmViewport, ImagePyramidStore.Viewport playerViewport)
             throws IOException {
         if (multiLevel) {
-            MultiLevelService.LoadedLevel loaded = app.mapLibrary.multiLevels().loadLevelForPreparation(target, levelId);
+            MultiLevelService.LoadedLevel loaded = workspace.mapLibrary().multiLevels().loadLevelForPreparation(target, levelId);
             centerUnsetCameras(loaded.project());
             ImagePyramidStore.PreparedImages images = prefetched != null
                     && prefetched.matches(loaded.project(), loaded.levelFile(), dmViewport, playerViewport)
@@ -668,7 +688,7 @@ final class MapSessionController {
                     dmViewport, playerViewport, false, () -> false);
             return new LoadedProject(loaded.project(), loaded.levelFile(), LevelContext.of(target, loaded), images);
         }
-        DmProject loaded = app.projectService.load(file);
+        DmProject loaded = projectService.load(file);
         centerUnsetCameras(loaded);
         ImagePyramidStore.PreparedImages images = ImagePyramidStore.shared().prepareProject(loaded, file,
                 dmViewport, playerViewport, false, () -> false);
@@ -679,32 +699,31 @@ final class MapSessionController {
     private void showSwitchedMap(LoadedProject loaded, Path file, boolean multiLevel, boolean sameMultiLevel,
                                  CompletableFuture<Void> completion) {
         try {
-            app.onlineMaps.prepareOnlineMapSwitch(loaded.project(), loaded.file(), loaded.level());
+            host.prepareOnlineMapSwitch(loaded.project(), loaded.file(), loaded.level());
             if (loaded.level() != null) {
                 LevelContext context = loaded.level();
                 var level = context.manifest().findLevel(context.levelId());
-                app.mapLibrary.multiLevels().activateLevel(context.manifestFile(),
+                workspace.mapLibrary().multiLevels().activateLevel(context.manifestFile(),
                         new MultiLevelService.LoadedLevel(context.manifest(), level, loaded.file(), loaded.project()));
             }
             ImagePyramidStore.shared().adopt(loaded.images());
-            app.switchProject(loaded.project(), loaded.file(), loaded.level());
-            String frozenNote = app.playerWindow.frozenPlayerProject != null
+            workspace.switchProject(loaded.project(), loaded.file(), loaded.level());
+            String frozenNote = playerWindow.frozenPlayerProject != null
                     ? ". Player view is still frozen on the previous " + (sameMultiLevel ? "level." : "map.") : ".";
             if (sameMultiLevel) {
                 MultiLevelManifest.Level level = currentLevel();
-                app.status("Switched to " + (level == null ? "level" : level.getName()) + frozenNote);
+                reporter.status("Switched to " + (level == null ? "level" : level.getName()) + frozenNote);
             } else {
-                app.status("Switched to " + MapBrowser.displayName(file) + frozenNote);
+                reporter.status("Switched to " + MapBrowser.displayName(file) + frozenNote);
             }
             if (multiLevel) {
-                app.mapBrowser.invalidateThumbnails();
+                workspace.mapBrowser().invalidateThumbnails();
             }
             completion.complete(null);
         } catch (IOException | RuntimeException failure) {
-            OnlineMapCoordinator.ParkedOnlineMap failedParked = app.onlineMaps.parkedOnlineMap(app.state.getProject());
-            if (failedParked != null) app.onlineMaps.onlinePlayerMaps.remove(failedParked.map.key());
+            host.forgetParkedOnlineMap(state.getProject());
             completion.completeExceptionally(failure);
-            app.onlineMaps.reportOnlineMapFailure("Could not display the map", failure);
+            host.reportOnlineMapFailure("Could not display the map", failure);
         } finally {
             setMapLoading(false, null);
         }
@@ -725,26 +744,26 @@ final class MapSessionController {
             adjacentPrefetch.close();
             adjacentPrefetch = null;
         }
-        if (app.stopping || app.state.getMultiLevelFile() == null || app.state.getMultiLevelManifest() == null) {
+        if (host.stopping() || state.getMultiLevelFile() == null || state.getMultiLevelManifest() == null) {
             return;
         }
-        Path manifestFile = app.state.getMultiLevelFile();
-        List<MultiLevelManifest.Level> levels = List.copyOf(app.state.getMultiLevelManifest().getLevels());
-        DmProject expectedProject = app.state.getProject();
-        ImagePyramidStore.Viewport dm = imageViewport(app.mapView.dmBaseCanvas);
-        ImagePyramidStore.Viewport player = imageViewport(app.playerWindow.playerBaseCanvas);
+        Path manifestFile = state.getMultiLevelFile();
+        List<MultiLevelManifest.Level> levels = List.copyOf(state.getMultiLevelManifest().getLevels());
+        DmProject expectedProject = state.getProject();
+        ImagePyramidStore.Viewport dm = imageViewport(mapView.dmBaseCanvas);
+        ImagePyramidStore.Viewport player = imageViewport(playerWindow.playerBaseCanvas);
         adjacentPrefetch = new AdjacentLevelPrefetch<>((file, cancelled) -> {
             String id = levels.stream().filter(level -> MultiLevelService.levelFile(manifestFile, level).equals(file))
                     .map(MultiLevelManifest.Level::getId).findFirst().orElseThrow();
-            DmProject floor = app.mapLibrary.multiLevels().loadLevelForPreparation(manifestFile, id).project();
+            DmProject floor = workspace.mapLibrary().multiLevels().loadLevelForPreparation(manifestFile, id).project();
             centerUnsetCameras(floor);
             return ImagePyramidStore.shared().prepareProject(floor, file, dm, player, true, cancelled);
         }, (file, failure) -> Platform.runLater(() -> {
-            if (generation == prefetchGeneration && app.state.getProject() == expectedProject) {
-                app.statusFailure("Could not prepare adjacent level " + MapBrowser.displayName(file) + ": " + failure.getMessage(), failure);
+            if (generation == prefetchGeneration && state.getProject() == expectedProject) {
+                reporter.statusFailure("Could not prepare adjacent level " + MapBrowser.displayName(file) + ": " + failure.getMessage(), failure);
             }
         }));
-        adjacentPrefetch.update(AdjacentLevelPrefetch.adjacentFiles(app.state.getMultiLevelFile(), app.state.getMultiLevelManifest(), app.state.getCurrentLevelId()));
+        adjacentPrefetch.update(AdjacentLevelPrefetch.adjacentFiles(state.getMultiLevelFile(), state.getMultiLevelManifest(), state.getCurrentLevelId()));
     }
 
     /** Cameras still at the origin have never been positioned, so start them at the middle of the map. */
@@ -762,23 +781,23 @@ final class MapSessionController {
 
     /** Shows or hides a spinner over the DM canvas while a map is being switched. */
     void setMapLoading(boolean loading, String message) {
-        if (app.loadingOverlay == null) {
+        if (loadingOverlay == null) {
             ProgressIndicator spinner = new ProgressIndicator();
             spinner.setPrefSize(56, 56);
             Label label = new Label();
             label.setStyle("-fx-text-fill: white; -fx-font-size: 14px;");
             VBox box = new VBox(12, spinner, label);
             box.setAlignment(Pos.CENTER);
-            app.loadingOverlay = new StackPane(box);
-            app.loadingOverlay.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55);");
-            app.loadingOverlay.setVisible(false);
-            app.loadingOverlay.setUserData(label);
-            app.mapCenter.getChildren().add(app.loadingOverlay);
+            loadingOverlay = new StackPane(box);
+            loadingOverlay.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55);");
+            loadingOverlay.setVisible(false);
+            loadingOverlay.setUserData(label);
+            host.mapCenter().getChildren().add(loadingOverlay);
         }
         if (loading) {
-            ((Label) app.loadingOverlay.getUserData()).setText(message);
+            ((Label) loadingOverlay.getUserData()).setText(message);
         }
-        app.loadingOverlay.setVisible(loading);
-        app.loadingOverlay.toFront();
+        loadingOverlay.setVisible(loading);
+        loadingOverlay.toFront();
     }
 }

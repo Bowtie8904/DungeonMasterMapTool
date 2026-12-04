@@ -47,7 +47,7 @@ public final class FxTestSupport {
             case "remoteHandoutHost" -> app.remoteHandoutHost;
             case "remoteHandoutLibrary" -> app.remoteHandoutLibrary;
             case "remoteSettingsLink" -> app.remoteSettingsLink;
-            case "remoteSaveLink" -> app.remoteSaveLink;
+            case "remoteSaveLink" -> app.remoteSave.link;
             case "remotePlayerHost" -> app.remotePlayerHost;
             default -> throw new IllegalArgumentException("Unknown remote part: " + name);
         };

@@ -217,7 +217,7 @@ final class RemoteWorkspaceCoordinator {
         var player = connection.player();
         var saves = connection.saves();
         if (saves != null) {
-            app.remoteSaveLink = new RemoteSaveLink(saves, Platform::runLater, app::status);
+            app.remoteSave.link = new RemoteSaveLink(saves, Platform::runLater, app::status);
         }
         if (player != null) {
             app.remotePlayerLink = new RemotePlayerLink(player, app.playerWindow::displayRemotePlayer,
@@ -252,12 +252,7 @@ final class RemoteWorkspaceCoordinator {
             app.remoteOperationLink.close();
             app.remoteOperationLink = null;
         }
-        app.remoteSaveQueued = false;
-        app.remoteSaveContext = null;
-        if (app.remoteSaveLink != null) {
-            app.remoteSaveLink.close();
-            app.remoteSaveLink = null;
-        }
+        app.remoteSave.close();
         if (app.remoteHandoutLink != null) {
             app.remoteHandoutLink.close();
             app.remoteHandoutLink = null;
@@ -575,9 +570,9 @@ final class RemoteWorkspaceCoordinator {
         if (app.remotePlayerLink != null) app.remotePlayerLink.tick(remoteDisplayedContext,
                 remoteEditsReady() ? app.playerWindow.localLaserPoint() : null);
         if (app.remoteHandoutLink != null) app.remoteHandoutLink.tick();
-        if (app.remoteSaveLink != null) {
-            app.remoteSaveLink.tick();
-            app.mapSession.flushRemoteSave();
+        if (app.remoteSave.link != null) {
+            app.remoteSave.link.tick();
+            app.remoteSave.flush();
         }
         var accepted = remoteWorkspaceReplica.accepted();
         if (app.controls.undoButton != null && accepted != null) {
