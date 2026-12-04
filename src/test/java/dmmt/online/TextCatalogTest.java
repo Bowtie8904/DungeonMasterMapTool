@@ -8,7 +8,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -23,19 +22,24 @@ class TextCatalogTest {
     private static final Path RESOURCES = Path.of("src", "test", "resources", "daggerheart");
 
     private static Map<String, TextCatalog.Spec> specs(JsonNode keys) {
-        Map<String, TextCatalog.Spec> specs = new LinkedHashMap<>();
-        keys.fields().forEachRemaining(field -> {
-            List<String> placeholders = new ArrayList<>();
-            field.getValue().path("placeholders").forEach(name -> placeholders.add(name.asText()));
-            specs.put(field.getKey(), new TextCatalog.Spec(TextCatalog.Kind.valueOf(field.getValue().path("kind").asText().toUpperCase()), placeholders));
-        });
-        return specs;
+        return TextCatalog.specs(keys);
+    }
+
+    /** The host's keys are the single key list texts-keys.json (text-catalog.ts imports the same file). */
+    @Test
+    void theHostReadsItsKeysFromTheKeyList() throws Exception {
+        JsonNode list = MAPPER.readTree(Path.of("src", "main", "resources", "daggerheart", "texts-keys.json").toFile());
+        assertEquals(list.path("keys").size(), TextCatalog.KEYS.size());
+        assertEquals(new TextCatalog.Spec(TextCatalog.Kind.PLURAL, List.of("count")), TextCatalog.KEYS.get("widgets.selectDice.count"));
+        assertEquals(new TextCatalog.Spec(TextCatalog.Kind.TEMPLATE, List.of("sum", "perAction", "held", "total")), TextCatalog.KEYS.get("widgets.summon.status"));
     }
 
     @Test
-    void theHostKnowsExactlyTheKeysOfTheSharedKeyList() throws Exception {
-        JsonNode fixture = MAPPER.readTree(RESOURCES.resolve("texts-keys.json").toFile());
-        assertEquals(specs(fixture.path("keys")), TextCatalog.KEYS);
+    void aMalformedKeyListEntryIsAnError() throws Exception {
+        for (String entry : List.of("{\"kind\":\"label\",\"placeholders\":[]}", "{\"kind\":\"template\"}", "{\"placeholders\":[]}",
+                "{\"kind\":\"template\",\"placeholders\":[1]}"))
+            assertThrows(IllegalStateException.class, () -> TextCatalog.specs(MAPPER.readTree("{\"k\":" + entry + "}")), entry);
+        assertThrows(IllegalStateException.class, () -> TextCatalog.specs(MAPPER.readTree("[]")));
     }
 
     @Test

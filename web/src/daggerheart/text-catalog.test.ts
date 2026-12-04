@@ -11,9 +11,12 @@ interface Render { text?: string; plural?: string; join?: string; n?: number; va
 interface Case { name: string; file: unknown; problems: string[]; render?: Render[] }
 
 describe('texts.json', () => {
-  it('the code knows exactly the keys of the shared key list (TextCatalogTest checks the host against the same file)', () => {
-    const fixture = resource('texts-keys.json') as { keys: Record<string, TextKeySpec> };
-    expect(TEXT_KEYS).toEqual(fixture.keys);
+  it('every entry of the key list has a kind and string placeholders (TextCatalog.java refuses a malformed list)', () => {
+    const malformed = Object.entries(TEXT_KEYS).filter(([, spec]) => !['template', 'plural', 'join'].includes(spec.kind)
+      || !Array.isArray(spec.placeholders) || spec.placeholders.some(name => typeof name !== 'string'));
+    expect(malformed).toEqual([]);
+    expect(Object.keys(TEXT_KEYS).length).toBeGreaterThan(0);
+    expect(TEXT_KEYS['widgets.selectDice.count']).toEqual({ kind: 'plural', placeholders: ['count'] });
   });
 
   it('the shipped texts.json holds exactly the known keys and placeholders', () => {
