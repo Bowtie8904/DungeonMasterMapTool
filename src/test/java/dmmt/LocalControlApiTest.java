@@ -19,7 +19,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
-import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -251,7 +250,7 @@ class LocalControlApiTest {
         }
 
         int undoSize() throws Exception {
-            return ((Deque<?>) get(app, "undoStack")).size();
+            return app.editorHistory.undoEntries().size();
         }
     }
 

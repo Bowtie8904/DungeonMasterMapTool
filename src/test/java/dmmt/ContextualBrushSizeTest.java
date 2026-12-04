@@ -36,7 +36,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
-import java.util.Deque;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
@@ -78,8 +77,8 @@ class ContextualBrushSizeTest {
             assertNull(f.project.getFog().getMask());
             assertEquals(1, f.project.getOverlays().size());
             assertEquals(75, f.project.getOverlays().getFirst().getStrokeWidth());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
-            assertTrue(((Deque<?>) get(f.app, "redoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
+            assertTrue(f.app.editorHistory.redoEntries().isEmpty());
         });
     }
 
@@ -152,10 +151,10 @@ class ContextualBrushSizeTest {
             assertEquals(112.5, light.getRange());
             f.scroll(-40, false, true);
             assertEquals(75, light.getRange());
-            int historySize = ((Deque<?>) get(f.app, "undoStack")).size();
+            int historySize = f.app.editorHistory.undoEntries().size();
             f.scroll(-40, false, true);
             assertEquals(75, light.getRange());
-            assertEquals(historySize, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(historySize, f.app.editorHistory.undoEntries().size());
             light.setRange(16 * 75);
             f.scroll(40, false, true);
             assertEquals(17 * 75, light.getRange());
@@ -163,9 +162,9 @@ class ContextualBrushSizeTest {
             assertEquals(dmBefore, f.project.getViews().getDmCamera());
             assertEquals(playerBefore, f.project.getViews().getPlayerCamera());
             assertEquals(brushBefore, f.size.get());
-            invoke(f.app, "undo");
+            f.app.editorHistory.undo();
             assertEquals(16 * 75, light.getRange());
-            invoke(f.app, "redo");
+            f.app.editorHistory.redo();
             assertEquals(17 * 75, light.getRange());
         });
     }
@@ -197,18 +196,18 @@ class ContextualBrushSizeTest {
             assertEquals(75, small.getRange());
             assertEquals(262.5, large.getRange());
             assertEquals("Light radii: 1.0-3.5 tiles (2 lights)", f.label.getText());
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
-            invoke(f.app, "undo");
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
+            f.app.editorHistory.undo();
             assertEquals(75, small.getRange());
             assertEquals(337.5, large.getRange());
-            invoke(f.app, "redo");
+            f.app.editorHistory.redo();
             assertEquals(75, small.getRange());
             assertEquals(262.5, large.getRange());
             f.scroll(40, false, true);
             assertEquals(150, small.getRange());
             assertEquals(337.5, large.getRange());
-            assertEquals(2, ((Deque<?>) get(f.app, "undoStack")).size());
-            invoke(f.app, "undo");
+            assertEquals(2, f.app.editorHistory.undoEntries().size());
+            f.app.editorHistory.undo();
             assertEquals(75, small.getRange());
             assertEquals(262.5, large.getRange());
             assertEquals(600, other.getRange());
@@ -219,11 +218,11 @@ class ContextualBrushSizeTest {
             assertEquals(playerBefore, f.project.getViews().getPlayerCamera());
             assertEquals(brushBefore, f.size.get());
             set(f.app, "draggingGroup", true);
-            int historySize = ((Deque<?>) get(f.app, "undoStack")).size();
+            int historySize = f.app.editorHistory.undoEntries().size();
             f.scroll(40, false, true);
             assertEquals(75, small.getRange());
             assertEquals(262.5, large.getRange());
-            assertEquals(historySize, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(historySize, f.app.editorHistory.undoEntries().size());
         });
     }
 
@@ -247,7 +246,7 @@ class ContextualBrushSizeTest {
             f.tool("LIGHT_ADD");
             f.scroll(40, false, true);
             assertEquals(300, light.getRange());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.tool("SELECT");
             Slider playerZoom = new Slider(-2, 2, 0);
             set(f.app, "playerZoomSlider", playerZoom);
@@ -262,7 +261,7 @@ class ContextualBrushSizeTest {
             f.project.getLighting().getLights().clear();
             f.scroll(40, false, true);
             assertEquals(300, light.getRange());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
         });
     }
 
@@ -298,12 +297,12 @@ class ContextualBrushSizeTest {
             assertTrue(after.cardinality() > before.cardinality());
             assertEquals(150, light.getRange());
             assertEquals(100, second.getRange());
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
-            invoke(f.app, "undo");
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
+            f.app.editorHistory.undo();
             assertEquals(100, light.getRange());
             assertEquals(50, second.getRange());
             assertEquals(before, mask.copyBits());
-            invoke(f.app, "redo");
+            f.app.editorHistory.redo();
             assertEquals(150, light.getRange());
             assertEquals(100, second.getRange());
             assertEquals(after, mask.copyBits());
@@ -377,22 +376,21 @@ class ContextualBrushSizeTest {
             DmProject frozen = DmProject.builder().build();
             frozen.getImageLayers().add(DmProject.ImageLayer.builder().id("frozen").x(-40).width(20).height(20).build());
             set(f.app, "frozenPlayerProject", frozen);
-            invoke(f.app, "executeWithHistory", new Class<?>[]{String.class, Runnable.class, Runnable.class},
-                    "Move layer", (Runnable) () -> layer.setX(100), (Runnable) () -> layer.setX(0));
-            HistoryFeedback feedback = (HistoryFeedback) get(f.app, "historyFeedback");
+            f.app.editorHistory.execute("Move layer", (Runnable) () -> layer.setX(100), (Runnable) () -> layer.setX(0));
+            HistoryFeedback feedback = f.app.editorHistory.feedback();
             assertFalse(feedback.active(System.nanoTime()));
-            invoke(f.app, "undo");
+            f.app.editorHistory.undo();
             assertEquals("Undid: Move layer", status.getText());
             assertEquals(0, layer.getX());
-            assertEquals(1, ((Deque<?>) get(f.app, "redoStack")).size());
-            invoke(f.app, "redo");
+            assertEquals(1, f.app.editorHistory.redoEntries().size());
+            f.app.editorHistory.redo();
             assertEquals("Redid: Move layer", status.getText());
             assertEquals(100, layer.getX());
             assertSame(layer, get(f.app, "selectedLayer"));
             assertSame(frozen, get(f.app, "frozenPlayerProject"));
             assertEquals(-40, frozen.getImageLayers().getFirst().getX());
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
-            assertTrue(((Deque<?>) get(f.app, "redoStack")).isEmpty());
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
+            assertTrue(f.app.editorHistory.redoEntries().isEmpty());
 
             Canvas canvas = new Canvas(400, 300);
             feedback.draw(canvas.getGraphicsContext2D(), 400, 300, f.project.getViews().getDmCamera(), System.nanoTime());
@@ -404,7 +402,7 @@ class ContextualBrushSizeTest {
             assertEquals(0, pixels.getColor(399, 299).getOpacity());
             assertEquals(0, f.project.getViews().getDmCamera().getX());
             assertEquals(1, f.project.getViews().getDmCamera().getZoom());
-            invoke(f.app, "redo"); // An empty redo still replaces the old feedback.
+            f.app.editorHistory.redo(); // An empty redo still replaces the old feedback.
             assertEquals("Nothing to redo.", status.getText());
             assertFalse(feedback.active(System.nanoTime()));
         });
@@ -509,8 +507,8 @@ class ContextualBrushSizeTest {
                 assertRoomPreviewColor(f, revealColor);
                 assertSame(cachedRoom, get(f.app, "roomPreview"));
                 assertTrue(before.sameBits(mask.snapshot()));
-                assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
-                assertTrue(((Deque<?>) get(f.app, "redoStack")).isEmpty());
+                assertTrue(f.app.editorHistory.undoEntries().isEmpty());
+                assertTrue(f.app.editorHistory.redoEntries().isEmpty());
             }
         });
     }
@@ -581,7 +579,7 @@ class ContextualBrushSizeTest {
                     f.release(KeyCode.UP);
                     double[] position = (double[]) invoke(f.app, "groupPosition", new Class<?>[]{String.class}, key);
                     assertArrayEquals(new double[]{13, 9.5}, position, 1e-9);
-                    invoke(f.app, "undo");
+                    f.app.editorHistory.undo();
                     assertArrayEquals(new double[]{13, 17},
                             (double[]) invoke(f.app, "groupPosition", new Class<?>[]{String.class}, key), 1e-9);
                 }
@@ -589,7 +587,7 @@ class ContextualBrushSizeTest {
                 f.release(KeyCode.RIGHT);
                 assertArrayEquals(new double[]{88, 17},
                         (double[]) invoke(f.app, "groupPosition", new Class<?>[]{String.class}, key), 1e-9);
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 if (shape != null) {
                     assertEquals(java.util.List.of(13.0, 17.0, 43.0, 47.0), shape.getPoints());
                 }
@@ -621,29 +619,29 @@ class ContextualBrushSizeTest {
                 f.press(KeyCode.RIGHT, false);
             }
             assertFalse(f.press(KeyCode.A, false).isConsumed());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.press(KeyCode.DOWN, true);
             f.release(KeyCode.RIGHT);
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.press(KeyCode.DOWN, false);
             f.release(KeyCode.DOWN);
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
             assertEquals(35, layer.getX());
             assertEquals(117, layer.getY());
             assertEquals(20, light.getX() - layer.getX());
             assertEquals(30, light.getY() - layer.getY());
             assertEquals(java.util.List.of(75.0, 177.0, 105.0, 207.0), shape.getPoints());
             assertEquals(keys, get(f.app, "groupKeys"));
-            invoke(f.app, "undo");
+            f.app.editorHistory.undo();
             assertEquals(5, layer.getX());
             assertEquals(7, layer.getY());
             assertEquals(25, light.getX());
             assertEquals(java.util.List.of(45.0, 67.0, 75.0, 97.0), shape.getPoints());
-            invoke(f.app, "redo");
+            f.app.editorHistory.redo();
             assertEquals(35, layer.getX());
             f.press(KeyCode.LEFT, false);
             f.release(KeyCode.LEFT);
-            assertEquals(2, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(2, f.app.editorHistory.undoEntries().size());
         });
     }
 
@@ -716,18 +714,18 @@ class ContextualBrushSizeTest {
             set(f.app, "selectedLight", first);
             f.press(KeyCode.RIGHT, false);
             f.fogSlider.requestFocus();
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
             f.canvas.requestFocus();
             f.press(KeyCode.RIGHT, false);
             set(f.app, "selectedLight", second);
             invoke(f.app, "renderDm");
-            assertEquals(2, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(2, f.app.editorHistory.undoEntries().size());
             f.press(KeyCode.RIGHT, false);
-            invoke(f.app, "undo");
+            f.app.editorHistory.undo();
             assertEquals(50, second.getX());
             assertEquals(20, first.getX());
             assertNull(get(f.app, "nudgeStartPositions"));
-            invoke(f.app, "undo");
+            f.app.editorHistory.undo();
             assertEquals(10, first.getX());
         });
     }
@@ -757,12 +755,12 @@ class ContextualBrushSizeTest {
             f.release(KeyCode.RIGHT);
             f.release(KeyCode.LEFT);
             assertEquals(0, light.getX());
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
-            invoke(f.app, "undo");
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
+            f.app.editorHistory.undo();
             assertEquals(before, mask.copyBits());
             engine.update(f.project);
             assertEquals(before, mask.copyBits());
-            invoke(f.app, "redo");
+            f.app.editorHistory.redo();
             assertEquals(after, mask.copyBits());
             assertSame(frozen, get(f.app, "frozenPlayerProject"));
             assertTrue(frozen.getLighting().getLights().isEmpty());
@@ -854,17 +852,17 @@ class ContextualBrushSizeTest {
                     assertSame(frozen, get(f.app, "frozenPlayerProject"));
                     assertEquals(copy(DmProject.builder().build().getViews().getPlayerCamera()), frozenCamera);
                     assertEquals(frozenCamera, frozen.getViews().getPlayerCamera());
-                    assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+                    assertTrue(f.app.editorHistory.undoEntries().isEmpty());
                     f.canvas.getOnMouseReleased().handle(mouse(f.canvas, MouseEvent.MOUSE_RELEASED, 400, 150, false));
                     assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
                     assertEquals(0L, get(f.app, "viewportScrollNanos"));
-                    assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+                    assertEquals(1, f.app.editorHistory.undoEntries().size());
                     double finalPlayerX = f.project.getViews().getPlayerCamera().getX();
                     tickViewport(f, 20_000_000_000L);
                     assertEquals(finalPlayerX, f.project.getViews().getPlayerCamera().getX());
-                    invoke(f.app, "undo");
+                    f.app.editorHistory.undo();
                     assertEquals(0, f.project.getViews().getPlayerCamera().getX());
-                    invoke(f.app, "redo");
+                    f.app.editorHistory.redo();
                     assertEquals(finalPlayerX, f.project.getViews().getPlayerCamera().getX());
                     var service = new dmmt.service.ProjectService();
                     Path saved = temp.resolve("viewport.dmmap");
@@ -923,7 +921,7 @@ class ContextualBrushSizeTest {
             set(f.app, "ioBusy", false);
             invoke(f.app, "cancelActiveTool");
             assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
             f.canvas.requestFocus();
             beginViewportDrag(f);
             f.fogSlider.requestFocus();
@@ -978,7 +976,7 @@ class ContextualBrushSizeTest {
             invoke(f.app, "switchProject", new Class<?>[]{DmProject.class, Path.class}, next, null);
             assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
             assertEquals(0L, get(f.app, "viewportScrollNanos"));
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             tickViewport(f, 30_000_000_000L);
             assertEquals(50, next.getViews().getDmCamera().getX());
             assertEquals(60, next.getViews().getPlayerCamera().getX());
@@ -1004,10 +1002,10 @@ class ContextualBrushSizeTest {
                 assertTrue((boolean) get(f.app, "draggingPlayerViewport"));
                 now += 2_000_000_000L;
             }
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.canvas.getOnMouseReleased().handle(mouse(f.canvas, MouseEvent.MOUSE_RELEASED, 800, 600, false));
             assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
-            assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(1, f.app.editorHistory.undoEntries().size());
             var before = copy(f.project.getViews().getDmCamera());
             tickViewport(f, now);
             assertEquals(before, f.project.getViews().getDmCamera());

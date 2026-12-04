@@ -29,7 +29,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.BitSet;
-import java.util.Deque;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.FutureTask;
@@ -106,18 +105,18 @@ class MapBuildingToolsTest {
                 assertSame(manual, first.getLight());
                 Path blocked = directory.resolve("campaigns").resolve(campaign.getId()).resolve("campaign.json.tmp");
                 java.nio.file.Files.createDirectory(blocked);
-                int undoSize = ((Deque<?>) get(f.app, "undoStack")).size();
+                int undoSize = f.app.editorHistory.undoEntries().size();
                 try {
-                    invoke(f.app, "undo");
-                    assertEquals(undoSize, ((Deque<?>) get(f.app, "undoStack")).size());
+                    f.app.editorHistory.undo();
+                    assertEquals(undoSize, f.app.editorHistory.undoEntries().size());
                     assertEquals(12 * cell, first.getEquipmentLight().getRange());
                 } finally {
                     java.nio.file.Files.delete(blocked);
                 }
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertNull(campaign.actor("actor").getEquipmentLightSettings());
                 assertEquals(6 * cell, second.getEquipmentLight().getRange());
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertEquals(12 * cell, second.getEquipmentLight().getRange());
                 for (String option : new String[]{"Light on", "Blocked by walls"}) {
                     var check = (javafx.scene.control.CheckMenuItem) character.getItems().stream()
@@ -137,9 +136,9 @@ class MapBuildingToolsTest {
                 character.getItems().stream().filter(i -> "Reset character light".equals(i.getText())).findFirst().orElseThrow().fire();
                 assertNull(campaign.actor("actor").getEquipmentLightSettings());
                 assertEquals(6 * cell, first.getEquipmentLight().getRange());
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertEquals(12 * cell, first.getEquipmentLight().getRange());
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertEquals(6 * cell, first.getEquipmentLight().getRange());
                 var equipmentOnly = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", second);
                 assertTrue(equipmentOnly.stream().filter(javafx.scene.control.Menu.class::isInstance)
@@ -180,10 +179,10 @@ class MapBuildingToolsTest {
                 invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "NONE"));
                 invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
                 assertFalse(fog.getRevealedEncoded().isEmpty(), "Re-enabling persistent reveal must invalidate every character light");
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertTrue(fog.getRevealedEncoded().isEmpty());
                 assertTrue(playerFog.getRevealedEncoded().isEmpty(), "Undo must restore the separate player map's fog");
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertFalse(fog.getRevealedEncoded().isEmpty());
                 assertFalse(playerFog.getRevealedEncoded().isEmpty());
                 invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("reset", "true"));
@@ -444,7 +443,7 @@ class MapBuildingToolsTest {
             f.api.execute("building.drawWall", Map.of());
             f.click(23, 28, MouseButton.PRIMARY, false);
             assertTrue(f.project.getWalls().isEmpty());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.move(176, 131);
             assertTrue(previewPixel(f, 100, 100).getOpacity() > 0);
             String before = new ProjectService().fingerprint(f.project);
@@ -462,7 +461,7 @@ class MapBuildingToolsTest {
             f.click(310, 260, MouseButton.PRIMARY, false);
             DmProject.WallSegment third = f.project.getWalls().getLast();
             assertEquals(DmProject.WallSegment.builder().x1(267).y1(219).x2(300).y2(250).build(), third);
-            assertEquals(3, ((Deque<?>) get(f.app, "undoStack")).size());
+            assertEquals(3, f.app.editorHistory.undoEntries().size());
             assertFalse((boolean) invoke(f.app, "interactionInProgress"), "auto-save can run between clicks");
             Path file = directory.resolve("wall-chain.dmmap");
             new ProjectService().save(file, f.project);
@@ -667,7 +666,7 @@ class MapBuildingToolsTest {
                 assertSegment(f.project.getWalls().get(1), 200, 100, 300, 100);
                 assertSegment(f.project.getWalls().get(2), 50, 100, 100, 100);
                 assertSame(other, f.project.getWalls().get(3));
-                assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size(), "placement and split are one undo step");
+                assertEquals(1, f.app.editorHistory.undoEntries().size(), "placement and split are one undo step");
                 f.api.execute("tools.undo", Map.of());
                 assertEquals(java.util.List.of(wall, overlap, other), f.project.getWalls());
                 assertTrue(f.project.getInteractables().isEmpty());
@@ -788,7 +787,7 @@ class MapBuildingToolsTest {
             assertTrue(box.getRoomLabelCenterY() > 80 && box.getRoomLabelCenterY() < 120);
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
             assertFalse(f.project.getFog().isEnabled());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty(), "text creation commits when editing finishes");
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty(), "text creation commits when editing finishes");
             ToggleButton visibility = (ToggleButton) get(f.app, "textPlayerToggle");
             assertFalse(visibility.isVisible());
             assertFalse(visibility.isManaged());
@@ -941,7 +940,7 @@ class MapBuildingToolsTest {
             DmProject.TextBox name = f.project.getTextBoxes().getFirst();
             assertTrue(name.isRoomLabel());
             assertEquals("Library", name.getRuns().stream().map(DmProject.TextRun::getText).reduce("", String::concat));
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).size() == 1);
+            assertTrue(f.app.editorHistory.undoEntries().size() == 1);
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
             f.api.execute("tools.undo", Map.of());
             assertTrue(f.project.getTextBoxes().isEmpty());
@@ -1037,7 +1036,7 @@ class MapBuildingToolsTest {
                     true, false, false, false));
             assertEquals(blue, previewPixel(f, 100, 100));
             assertEquals(before, new ProjectService().fingerprint(f.project));
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.project.getWalls().removeFirst();
             assertEquals(blue, previewPixel(f, 100, 100), "leaking regions remain blue, never amber or red");
             assertNotSame(barrier, get(f.app, "roomBarrier"));
@@ -1149,21 +1148,21 @@ class MapBuildingToolsTest {
                     assertTrue(f.project.getInteractables().isEmpty());
                     DmProject.WallSegment replacement = f.project.getWalls().getFirst();
                     assertEquals(boundary, replacement);
-                    assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+                    assertEquals(1, f.app.editorHistory.undoEntries().size());
                     f.api.execute("tools.undo", Map.of());
                     assertEquals(portal, f.project.getInteractables().getFirst());
                     assertTrue(f.project.getWalls().isEmpty());
                     f.api.execute("tools.redo", Map.of());
                     assertTrue(f.project.getInteractables().isEmpty());
                     assertEquals(1, f.project.getWalls().size());
-                    ((Deque<?>) get(f.app, "undoStack")).clear();
+                    f.app.editorHistory.clearStacks();
                     f.project.getWalls().clear();
                     f.project.getWalls().add(boundary);
                 }
                 invoke(f.app, "eraseWallAt", 150.0, 150.0, 1.0);
                 assertTrue(mask.isRevealedCell(behind), type + " removal updates persistent lights immediately");
                 FogMask.Snapshot after = mask.snapshot();
-                assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+                assertEquals(1, f.app.editorHistory.undoEntries().size());
                 f.api.execute("tools.undo", Map.of());
                 engine.update(f.project);
                 assertTrue(before.sameBits(mask.snapshot()));
@@ -1251,7 +1250,7 @@ class MapBuildingToolsTest {
                 assertEquals(0, pixels.getColor(100, 60).getOpacity());
                 assertEquals(0, pixels.getColor(30, 60).getOpacity());
                 assertEquals(fingerprint, new ProjectService().fingerprint(f.project));
-                assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+                assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             }
         });
     }

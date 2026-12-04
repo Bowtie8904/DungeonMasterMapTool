@@ -23,7 +23,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.nio.file.Files;
-import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -147,7 +146,7 @@ class RemoteEditorIntegrationTest {
             assertTrue(f.replica.canEdit());
             var project = (DmProject) get(f.client, "project");
             var token = project.getTokens().getFirst();
-            invoke(f.client, "executeWithHistory", "Client move before Save",
+            f.client.editorHistory.execute("Client move before Save",
                     (Runnable) () -> token.setX(55), (Runnable) () -> token.setX(0));
             invoke(f.client, "handleSave");
         });
@@ -219,7 +218,7 @@ class RemoteEditorIntegrationTest {
                     state.sessionId(), state.contextId(), UUID.randomUUID(), state.nextSequence(), state.revision(), null, null)), () -> {}));
             assertFalse(result.get().isDone());
             f.project.getTokens().getFirst().setX(91);
-            set(f.app, "historyVersion", 1L);
+            f.app.editorHistory.bumpVersion();
         });
         try {
             assertEquals(dmmt.remote.RemotePlayerSession.Status.ACCEPTED,
@@ -502,7 +501,7 @@ class RemoteEditorIntegrationTest {
             var f = fixture.get();
             invoke(f.client, "remoteReplicaFrameBoundary");
             assertTrue((boolean) get(f.client, "showScaleTestSquare"));
-            int history = ((Deque<?>) get(f.host.app, "undoStack")).size();
+            int history = f.host.app.editorHistory.undoEntries().size();
             invoke(f.client, "addPing", 125.0, 200.0);
             assertEquals(1, f.host.project.getActivePings().size());
             assertEquals(125, f.host.project.getActivePings().getFirst().getX());
@@ -510,7 +509,7 @@ class RemoteEditorIntegrationTest {
             invoke(f.host.app, "addPing", 600.0, 700.0);
             invoke(f.client, "remoteReplicaFrameBoundary");
             assertEquals(2, ((DmProject) get(f.client, "project")).getActivePings().size());
-            assertEquals(history, ((Deque<?>) get(f.host.app, "undoStack")).size());
+            assertEquals(history, f.host.app.editorHistory.undoEntries().size());
 
             set(f.client, "hoverInsideCanvas", true);
             set(f.client, "laserToolActive", true);
@@ -571,17 +570,17 @@ class RemoteEditorIntegrationTest {
             assertEquals("0.4", ((AppSettings) get(f.client, "preferences")).get("ui.gridOpacity", null));
             var live = (DmProject) get(f.client, "project");
             var token = live.getTokens().getFirst();
-            invoke(f.client, "executeWithHistory", "Client move",
+            f.client.editorHistory.execute("Client move",
                     (Runnable) () -> token.setX(88), (Runnable) () -> token.setX(0));
             assertEquals(88, f.host.project.getTokens().getFirst().getX());
-            assertTrue(((Deque<?>) get(f.client, "undoStack")).isEmpty());
+            assertTrue(f.client.editorHistory.undoEntries().isEmpty());
             assertEquals(RemoteWorkspaceAuthority.Origin.REMOTE, f.host.host.state().history().undo().origin());
             assertEquals(13, f.local.getTokens().getFirst().getX());
         });
         onFx(() -> {
             var f = context.get();
             assertTrue(f.replica.canEdit());
-            invoke(f.client, "undo");
+            f.client.editorHistory.undo();
             assertEquals(0, f.host.project.getTokens().getFirst().getX());
         });
         onFx(() -> {
@@ -593,9 +592,9 @@ class RemoteEditorIntegrationTest {
                 f.client.endRemoteReplica();
                 assertSame(f.local, get(f.client, "project"));
                 assertEquals("local-token", get(f.client, "selectedTokenId"));
-                assertEquals(1, ((Deque<?>) get(f.client, "undoStack")).size());
+                assertEquals(1, f.client.editorHistory.undoEntries().size());
                 assertEquals("0.9", ((AppSettings) get(f.client, "preferences")).get("ui.gridOpacity", null));
-                invoke(f.client, "undo");
+                f.client.editorHistory.undo();
                 assertEquals(3, f.local.getTokens().getFirst().getX());
             } finally {
                 f.client.endRemoteReplica();
@@ -665,7 +664,7 @@ class RemoteEditorIntegrationTest {
         local.getViews().getDmCamera().setX(800);
         set(client, "project", local);
         set(client, "selectedTokenId", token.getId());
-        invoke(client, "executeWithHistory", "Original local move",
+        client.editorHistory.execute("Original local move",
                 (Runnable) () -> token.setX(13), (Runnable) () -> token.setX(3));
         var preferences = (AppSettings) get(client, "preferences");
         if (includeMapBrowser) {
@@ -795,7 +794,7 @@ class RemoteEditorIntegrationTest {
             var f = fixture();
             try {
                 var token = f.project.getTokens().getFirst();
-                invoke(f.app, "executeWithHistory", "Host move",
+                f.app.editorHistory.execute("Host move",
                         (Runnable) () -> token.setX(25), (Runnable) () -> token.setX(0));
                 var baseline = f.host.state();
                 assertEquals("Host move", baseline.history().undo().label());
@@ -807,7 +806,7 @@ class RemoteEditorIntegrationTest {
                 assertSame(result, f.host.executeAsync(undo).join());
                 assertEquals("Host move", result.state().history().redo().label());
                 var redo = RemoteWorkspaceAuthority.historyRequest(result.state(), RemoteWorkspaceAuthority.Operation.REDO);
-                invoke(f.app, "executeWithHistory", "New host move",
+                f.app.editorHistory.execute("New host move",
                         (Runnable) () -> token.setX(70), (Runnable) () -> token.setX(0));
                 assertEquals(RemoteWorkspaceAuthority.Status.CONFLICT, f.host.executeAsync(redo).join().status());
                 assertEquals(70, token.getX());
@@ -832,7 +831,7 @@ class RemoteEditorIntegrationTest {
             var f = fixture();
             try {
                 var token = f.project.getTokens().getFirst();
-                invoke(f.app, "executeWithHistory", "Host move",
+                f.app.editorHistory.execute("Host move",
                         (Runnable) () -> token.setX(25), (Runnable) () -> token.setX(0));
                 assertTrue(f.host.ready());
                 var baseline = f.host.state();
@@ -843,21 +842,21 @@ class RemoteEditorIntegrationTest {
                 assertEquals(RemoteWorkspaceAuthority.Status.ACCEPTED, result.status());
                 assertSame(f.project, get(f.app, "project"));
                 assertSame(token, f.project.getTokens().getFirst());
-                var history = (Deque<?>) get(f.app, "undoStack");
+                var history = f.app.editorHistory.undoEntries();
                 assertEquals(2, history.size());
-                assertEquals(RemoteWorkspaceAuthority.Origin.REMOTE, get(history.getFirst(), "origin"));
+                assertEquals(RemoteWorkspaceAuthority.Origin.REMOTE, history.getFirst().origin());
                 f.project.getWeather().setType("RAIN");
                 invoke(f.app, "requestRemoteWorkspaceCommit");
                 assertTrue(f.host.ready());
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertEquals(25, token.getX());
                 assertEquals("RAIN", f.project.getWeather().getType());
                 assertTrue(f.host.ready());
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertEquals(0, token.getX(), "The original host history closure still refers to the live token.");
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertEquals(25, token.getX());
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertEquals(80, token.getX());
                 assertEquals("RAIN", f.project.getWeather().getType());
             } finally {
@@ -890,7 +889,7 @@ class RemoteEditorIntegrationTest {
                 assertEquals(RemoteWorkspaceAuthority.Status.BUSY, f.host.execute(RemoteWorkspaceAuthority.diff(
                         baseline, RemoteProjectDocument.capture(client), "Conflicting drag")).status());
                 set(f.app, "draggingToken", false);
-                invoke(f.app, "recordHistory", "Host drag",
+                f.app.editorHistory.record("Host drag",
                         (Runnable) () -> token.setX(999), (Runnable) () -> token.setX(0));
                 assertTrue(f.host.ready());
                 assertEquals(999, f.host.state().document().materialize(
@@ -928,12 +927,12 @@ class RemoteEditorIntegrationTest {
                 assertNotEquals(before, f.project.getFog().getMask().copyBits());
                 assertEquals(f.project.getFog().getMask().copyBits(),
                         host.state().document().materialize(new DmProject.CameraState()).getFog().getMask().copyBits());
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertTrue(host.ready());
                 invoke(f.app, "remoteWorkspaceFrameBoundary");
                 assertEquals(before, f.project.getFog().getMask().copyBits());
                 assertEquals(300, f.project.getLighting().getLights().getFirst().getX());
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertTrue(host.ready());
                 assertEquals(700, f.project.getLighting().getLights().getFirst().getX());
             } finally {
@@ -984,10 +983,10 @@ class RemoteEditorIntegrationTest {
                         baseline, RemoteProjectDocument.capture(client), "Freeze player view")).status());
                 assertNotNull(get(f.app, "frozenPlayerProject"));
                 assertNull(get(f.app, "playerStage"));
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertNull(get(f.app, "frozenPlayerProject"));
                 assertFalse(f.project.getViews().isPlayerFrozen());
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertNotNull(get(f.app, "frozenPlayerProject"));
             } finally {
                 f.app.endRemoteWorkspace();
@@ -1034,7 +1033,7 @@ class RemoteEditorIntegrationTest {
             assertTrue(file.startsWith(root));
             awaitFx(f.host::ready);
             DmProject beforeRename = fxValue(() -> (DmProject) get(f.app, "project"));
-            onFx(() -> invoke(f.app, "executeWithHistory", "Before rename",
+            onFx(() -> f.app.editorHistory.execute("Before rename",
                     (Runnable) () -> beforeRename.getViews().setPlayerZoomStep(1),
                     (Runnable) () -> beforeRename.getViews().setPlayerZoomStep(0)));
             awaitFx(f.host::ready);
@@ -1058,7 +1057,7 @@ class RemoteEditorIntegrationTest {
             long staleRevision = fxValue(() -> f.host.state().revision());
             onFx(() -> {
                 DmProject live = (DmProject) get(f.app, "project");
-                invoke(f.app, "executeWithHistory", "Host viewport change",
+                f.app.editorHistory.execute("Host viewport change",
                         (Runnable) () -> live.getViews().setPlayerZoomStep(2),
                         (Runnable) () -> live.getViews().setPlayerZoomStep(0));
             });

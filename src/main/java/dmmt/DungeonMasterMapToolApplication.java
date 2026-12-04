@@ -1,6 +1,7 @@
 package dmmt;
 
 import dmmt.api.DmControlApi;
+import dmmt.app.editor.EditorHistory;
 import dmmt.api.FxApiDispatcher;
 import dmmt.api.LocalApiServer;
 import dmmt.lighting.LightingEngine;
@@ -529,7 +530,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private final ControlVisibility dmControlVisibility = new ControlVisibility();
     private StackPane loadingOverlay;
     private String savedFingerprint;
-    private long historyVersion;
     private long lastAutoSaveNanos = System.nanoTime();
     private long lastInputNanos = System.nanoTime();
     private volatile int targetFps = DEFAULT_FPS_TARGET;
@@ -717,9 +717,63 @@ public class DungeonMasterMapToolApplication extends Application {
     private double startLayerWidth;
     private double startLayerHeight;
 
-    private final Deque<HistoryAction> undoStack = new ArrayDeque<>();
-    private final Deque<HistoryAction> redoStack = new ArrayDeque<>();
-    private final HistoryFeedback historyFeedback = new HistoryFeedback();
+    /** Package-private for tests. */
+    final EditorHistory editorHistory = new EditorHistory(() -> project, lightingEngine, new EditorHistory.Host() {
+        @Override
+        public boolean remoteReplica() {
+            return remoteWorkspaceReplica != null;
+        }
+
+        @Override
+        public boolean remoteEditsReady() {
+            return DungeonMasterMapToolApplication.this.remoteEditsReady();
+        }
+
+        @Override
+        public void requestReplicaCommit(String label) {
+            DungeonMasterMapToolApplication.this.requestReplicaCommit(label);
+        }
+
+        @Override
+        public void changeRemoteHistory(RemoteWorkspaceAuthority.Operation operation) {
+            DungeonMasterMapToolApplication.this.changeRemoteHistory(operation);
+        }
+
+        @Override
+        public void finishGestures() {
+            finishGesturesForHistory();
+        }
+
+        @Override
+        public void finishNudge() {
+            DungeonMasterMapToolApplication.this.finishNudge();
+        }
+
+        @Override
+        public void status(String text) {
+            DungeonMasterMapToolApplication.this.status(text);
+        }
+
+        @Override
+        public boolean wallLayerVisible() {
+            return renderer.isWallLayerVisible();
+        }
+
+        @Override
+        public boolean applyingRemoteWorkspace() {
+            return applyingRemoteWorkspace;
+        }
+
+        @Override
+        public void requestRemoteWorkspaceCommit() {
+            DungeonMasterMapToolApplication.this.requestRemoteWorkspaceCommit();
+        }
+
+        @Override
+        public void updateWorkspaceLighting() {
+            DungeonMasterMapToolApplication.this.updateWorkspaceLighting();
+        }
+    });
 
     /** Pre-scaled copies of the app icon so window title bar and taskbar get a smooth image at their size. */
     private static List<Image> appIcons() {
@@ -1006,12 +1060,12 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             if (event.isControlDown() && event.getCode() == KeyCode.Z) {
-                undo();
+                editorHistory.undo();
                 event.consume();
                 return;
             }
             if (event.isControlDown() && event.getCode() == KeyCode.Y) {
-                redo();
+                editorHistory.redo();
                 event.consume();
                 return;
             }
@@ -1211,7 +1265,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 || (frozenPlayerProject != null && hasAnimation(frozenPlayerProject));
         boolean recentInput = now - lastInputNanos < Tuning.RECENT_INPUT_MS.get() * 1_000_000L
                 || laserActive || laserToolActive || !laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()
-                || fogFading || historyFeedback.active(now) || viewportScrolling;
+                || fogFading || editorHistory.feedback().active(now) || viewportScrolling;
         return PerformanceMode.isEnabled()
                 ? recentInput ? Math.min(PerformanceMode.interactionFps(), targetFps)
                 : animated ? PerformanceMode.textureAnimationFps() : Math.min(PerformanceMode.idleFps(), idleFps)
@@ -1325,8 +1379,8 @@ public class DungeonMasterMapToolApplication extends Application {
         wallLayerToggle.setOnAction(e -> setWallLayerVisible(wallLayerToggle.isSelected()));
         Region toolSpacer = new Region();
         HBox.setHgrow(toolSpacer, Priority.ALWAYS);
-        undoButton = Icons.button(MaterialDesignU.UNDO, "Undo (Ctrl+Z)", this::undo);
-        redoButton = Icons.button(MaterialDesignR.REDO, "Redo (Ctrl+Y)", this::redo);
+        undoButton = Icons.button(MaterialDesignU.UNDO, "Undo (Ctrl+Z)", editorHistory::undo);
+        redoButton = Icons.button(MaterialDesignR.REDO, "Redo (Ctrl+Y)", editorHistory::redo);
         HBox toolsRow = row(toolButtons.get(EditorTool.SELECT), pingToggle, laserToggle, toolSpacer,
                 undoButton, redoButton);
 
@@ -1338,7 +1392,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             boolean enabled = fogToggleButton.isSelected();
-            executeWithFogHistory(
+            editorHistory.executeWithFog(
                     enabled ? "Enable fog" : "Disable fog",
                     () -> setFogEnabled(enabled),
                     () -> setFogEnabled(!enabled)
@@ -2953,7 +3007,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         lightningIntervalCommitted = after;
-        recordHistory("Change lightning interval",
+        editorHistory.record("Change lightning interval",
                 () -> setLightningInterval(after), () -> setLightningInterval(before));
     }
 
@@ -2969,7 +3023,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (WeatherType.from(beforeType) == WeatherType.from(typeKey)) {
             return;
         }
-        executeWithHistory(
+        editorHistory.execute(
                 "Change weather",
                 () -> setWeather(typeKey, intensity),
                 () -> setWeather(beforeType, beforeIntensity)
@@ -2985,7 +3039,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         weatherIntensityCommitted = after;
         String typeKey = currentWeather().getType();
-        recordHistory(
+        editorHistory.record(
                 "Change weather intensity",
                 () -> setWeather(typeKey, after),
                 () -> setWeather(typeKey, before)
@@ -3017,7 +3071,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         ambientBrightnessCommitted = after;
         TimeOfDayPreset preset = TimeOfDayPreset.from(presetName);
-        recordHistory(
+        editorHistory.record(
                 "Change " + preset.label().toLowerCase(Locale.ROOT) + " brightness",
                 () -> setAmbientBrightness(presetName, after),
                 () -> setAmbientBrightness(presetName, before)
@@ -3037,7 +3091,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         lightTintCommitted = after;
-        recordHistory(
+        editorHistory.record(
                 "Change light tint",
                 () -> setLightTint(after),
                 () -> setLightTint(before)
@@ -3057,7 +3111,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         brightCoreCommitted = after;
-        recordHistory(
+        editorHistory.record(
                 "Change bright core",
                 () -> setBrightCore(after),
                 () -> setBrightCore(before)
@@ -3085,7 +3139,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (after.equalsIgnoreCase(before)) {
             return;
         }
-        executeWithHistory(
+        editorHistory.execute(
                 "Change time of day",
                 () -> setTimeOfDay(after),
                 () -> setTimeOfDay(before)
@@ -3500,12 +3554,12 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void rotateMapInPlace(boolean clockwise) {
         if (clockwise) {
-            executeWithHistory("Rotate map right",
+            editorHistory.execute("Rotate map right",
                     () -> rotationService.rotateClockwise(project),
                     () -> rotationService.rotateCounterClockwise(project));
             status("Rotated map 90° clockwise.");
         } else {
-            executeWithHistory("Rotate map left",
+            editorHistory.execute("Rotate map left",
                     () -> rotationService.rotateCounterClockwise(project),
                     () -> rotationService.rotateClockwise(project));
             status("Rotated map 90° counter-clockwise.");
@@ -3794,7 +3848,7 @@ public class DungeonMasterMapToolApplication extends Application {
                         }
                     }
                     if (!after.isEmpty()) {
-                        executeWithFogHistory("Change light range",
+                        editorHistory.executeWithFog("Change light range",
                                 () -> after.forEach(this::applyLightState),
                                 () -> before.forEach(this::applyLightState));
                         status("Change light range.");
@@ -4110,7 +4164,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 clearSingleSelection();
                 selectedTokenId = token.getId();
                 tokenDragBefore = cloneToken(token);
-                tokenDragFogBefore = token.getLight() == null && token.getEquipmentLight() == null ? null : snapshotFog();
+                tokenDragFogBefore = token.getLight() == null && token.getEquipmentLight() == null ? null : editorHistory.snapshotFog();
                 tokenPressX = world.x();
                 tokenPressY = world.y();
                 draggingToken = !handle && !rotationHandle;
@@ -4127,7 +4181,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 dragOffsetY = world.y() - selectedLight.getY();
                 startLightX = selectedLight.getX();
                 startLightY = selectedLight.getY();
-                lightDragFogBefore = snapshotFog();
+                lightDragFogBefore = editorHistory.snapshotFog();
                 selectedLayer = null;
                 selectedOverlayId = null;
                 selectedTextId = null;
@@ -4398,7 +4452,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     double beforeY = startCameraY;
                     double afterX = camera.getX();
                     double afterY = camera.getY();
-                    executeWithHistory(
+                    editorHistory.execute(
                             "Pan DM camera",
                             () -> {
                                 camera.setX(afterX);
@@ -4428,7 +4482,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     FogMask.Snapshot after = mask.snapshot();
                     if (!before.sameBits(after)) {
                         String label = activeTool.reveal ? "Reveal fog" : "Hide fog";
-                        recordHistory(label, () -> restoreFog(after), () -> restoreFog(before));
+                        editorHistory.record(label, () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
                     }
                 }
                 fogBeforeSnapshot = null;
@@ -4495,7 +4549,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     double beforeY = startLightY;
                     double afterX = selectedLight.getX();
                     double afterY = selectedLight.getY();
-                    recordWithFog(
+                    editorHistory.recordWithFog(
                             "Move light",
                             lightDragFogBefore,
                             () -> {
@@ -4531,7 +4585,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     double afterY = selectedLayer.getY();
                     double afterW = selectedLayer.getWidth();
                     double afterH = selectedLayer.getHeight();
-                    executeWithHistory(
+                    editorHistory.execute(
                             "Edit image layer",
                             () -> applyLayerBounds(layerId, afterX, afterY, afterW, afterH),
                             () -> applyLayerBounds(layerId, beforeX, beforeY, beforeW, beforeH)
@@ -4914,7 +4968,7 @@ public class DungeonMasterMapToolApplication extends Application {
         key = java.util.Arrays.asList(key, onlineMeasurements, selectedMeasurementId);
         boolean dynamic = activeTool != EditorTool.SELECT || resizingToken || rotatingToken || draftOverlay != null || draftWall != null
                 || draftText != null || fogDragging || marqueeActive || !laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()
-                || !project.getActivePings().isEmpty() || historyFeedback.active(System.nanoTime());
+                || !project.getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
         if (!dynamic && key.equals(dmOverlayKey)) {
             return;
         }
@@ -4937,7 +4991,7 @@ public class DungeonMasterMapToolApplication extends Application {
         drawToolPreview(fogGc);
         dmmt.ui.OnlineMeasurementOverlay.draw(fogGc, onlineMeasurements, camera,
                 dmCanvas.getWidth(), dmCanvas.getHeight(), project.getMap().getGrid().getPixelsPerCell(), selectedMeasurementId);
-        historyFeedback.draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
+        editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
                 project.getViews().getDmCamera(), System.nanoTime());
     }
 
@@ -5472,7 +5526,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         SaveTarget existing = currentSaveTarget();
         DmProject savedProject = project;
-        long version = historyVersion;
+        long version = editorHistory.version();
         DmProject snapshot;
         try {
             snapshot = projectService.copy(project);
@@ -5523,7 +5577,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     }
                 }
                 String message = "Saved " + saved.displayName() + " on host A."
-                        + (project == savedProject && historyVersion != version ? " Newer edits remain unsaved." : "");
+                        + (project == savedProject && editorHistory.version() != version ? " Newer edits remain unsaved." : "");
                 status(message);
                 completion.complete(message);
             } catch (RuntimeException failure) {
@@ -5540,7 +5594,7 @@ public class DungeonMasterMapToolApplication extends Application {
         SaveTarget target = currentSaveTarget();
         DmProject savedProject = project;
         DmProject snapshot;
-        long version = historyVersion;
+        long version = editorHistory.version();
         try {
             snapshot = projectService.copy(project);
         } catch (IOException ex) {
@@ -5608,7 +5662,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Records the just-saved state; edits made while the save ran keep the map dirty. */
     private void markSaved(DmProject snapshot, long versionAtSnapshot) {
         if (remoteMapsHost != null) remoteMapsHost.invalidate();
-        savedFingerprint = fingerprintOrNull(historyVersion == versionAtSnapshot ? project : snapshot);
+        savedFingerprint = fingerprintOrNull(editorHistory.version() == versionAtSnapshot ? project : snapshot);
     }
 
     private boolean autoSaveEnabled() {
@@ -5714,7 +5768,7 @@ public class DungeonMasterMapToolApplication extends Application {
         lastAutoSaveNanos = System.nanoTime();
         SaveTarget target = currentSaveTarget();
         DmProject savedProject = project;
-        long version = historyVersion;
+        long version = editorHistory.version();
         DmProject snapshot;
         try {
             snapshot = projectService.copy(project);
@@ -5767,7 +5821,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         DmProject savedProject = project;
-        long version = historyVersion;
+        long version = editorHistory.version();
         runInBackground("Saving...", "Save failed: ", () -> {
             projectService.save(target, snapshot);
             return target;
@@ -5807,7 +5861,7 @@ public class DungeonMasterMapToolApplication extends Application {
         boolean touchesOpenMap = openFile != null && affectedPath != null
                 && openFile.startsWith(affectedPath.toAbsolutePath().normalize());
         DmProject savedProject = project;
-        long version = historyVersion;
+        long version = editorHistory.version();
         DmProject snapshot = null;
         if (touchesOpenMap) {
             try {
@@ -6070,7 +6124,7 @@ public class DungeonMasterMapToolApplication extends Application {
         clearGroup();
         selectedLayer = layer;
         selectedLight = null;
-        executeWithHistory(
+        editorHistory.execute(
                 "Add image layer",
                 () -> {
                     if (findLayerById(layer.getId()) == null) {
@@ -6089,7 +6143,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         DmProject.ImageLayer backup = cloneLayer(layer);
-        executeWithHistory(
+        editorHistory.execute(
                 "Delete image layer",
                 () -> {
                     project.getImageLayers().removeIf(l -> l.getId().equals(backup.getId()));
@@ -6121,7 +6175,7 @@ public class DungeonMasterMapToolApplication extends Application {
         String previous = target.getState();
         String next = "open".equalsIgnoreCase(previous) ? "closed" : "open";
         String interactableId = target.getId();
-        executeWithFogHistory(
+        editorHistory.executeWithFog(
                 "Toggle " + target.getType(),
                 () -> setInteractableState(interactableId, next),
                 () -> setInteractableState(interactableId, previous)
@@ -6135,7 +6189,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         String before = portal.getType();
-        executeWithFogHistory("Change portal type", () -> portal.setType(type), () -> portal.setType(before));
+        editorHistory.executeWithFog("Change portal type", () -> portal.setType(type), () -> portal.setType(before));
     }
 
     private void showInteractableContextMenu(DmProject.Interactable portal, double screenX, double screenY) {
@@ -6145,7 +6199,7 @@ public class DungeonMasterMapToolApplication extends Application {
         locked.setOnAction(e -> {
             boolean before = portal.isLocked();
             boolean after = locked.isSelected();
-            executeWithFogHistory("Set portal lock", () -> portal.setLocked(after), () -> portal.setLocked(before));
+            editorHistory.executeWithFog("Set portal lock", () -> portal.setLocked(after), () -> portal.setLocked(before));
         });
         menu.getItems().addAll(locked, new SeparatorMenuItem());
         ToggleGroup types = new ToggleGroup();
@@ -6331,7 +6385,7 @@ public class DungeonMasterMapToolApplication extends Application {
             double beforeY = startPlayerCameraY;
             double afterX = playerCamera.getX();
             double afterY = playerCamera.getY();
-            executeWithHistory("Move player viewport",
+            editorHistory.execute("Move player viewport",
                     () -> {
                         playerCamera.setX(afterX);
                         playerCamera.setY(afterY);
@@ -6600,7 +6654,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void cancelActiveTool() {
         finishPlayerViewportDrag();
         if (fogDragging) {
-            restoreFog(fogBeforeSnapshot);
+            editorHistory.restoreFog(fogBeforeSnapshot);
         }
         if (measureDraft != null) {
             cancelMeasureDraft();
@@ -6741,7 +6795,7 @@ public class DungeonMasterMapToolApplication extends Application {
         mask.applyRect(mask.getOriginX(), mask.getOriginY(), mask.getWidth(), mask.getHeight(), reveal);
         FogMask.Snapshot after = mask.snapshot();
         if (!before.sameBits(after)) {
-            recordHistory(reveal ? "Reveal all fog" : "Hide all fog", () -> restoreFog(after), () -> restoreFog(before));
+            editorHistory.record(reveal ? "Reveal all fog" : "Hide all fog", () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
         }
         status(reveal ? "Revealed the whole map." : "Covered the whole map with fog.");
     }
@@ -6754,54 +6808,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private void setTimeOfDay(String presetName) {
         project.getLighting().setTimeOfDayPreset(presetName);
         syncControlsFromProject();
-    }
-
-    private FogMask.Snapshot snapshotFog() {
-        FogMask mask = project.getFog().getMask();
-        return mask == null ? null : mask.snapshot();
-    }
-
-    private void restoreFog(FogMask.Snapshot snapshot) {
-        FogMask mask = project.getFog().getMask();
-        if (mask != null && snapshot != null) {
-            mask.restore(snapshot);
-        }
-        lightingEngine.markPersistentRevealsApplied(project);
-    }
-
-    private void recordHistory(String label, Runnable redo, Runnable undo) {
-        pushHistory(new HistoryAction(label, redo, undo));
-    }
-
-    /**
-     * Runs an action that may cause persistent lights to reveal fog, and records fog
-     * snapshots so undo/redo restores the exact fog state.
-     */
-    private void executeWithFogHistory(String label, Runnable doAction, Runnable undoAction) {
-        finishNudge();
-        if (remoteWorkspaceReplica != null && !remoteEditsReady()) {
-            status("Remote editing is paused; this action was not applied.");
-            return;
-        }
-        FogMask.Snapshot before = snapshotFog();
-        doAction.run();
-        recordWithFog(label, before, doAction, undoAction);
-    }
-
-    private void recordWithFog(String label, FogMask.Snapshot before, Runnable redo, Runnable undo) {
-        updateWorkspaceLighting();
-        FogMask.Snapshot after = snapshotFog();
-        pushHistory(new HistoryAction(
-                label,
-                () -> {
-                    redo.run();
-                    restoreFog(after);
-                },
-                () -> {
-                    undo.run();
-                    restoreFog(before);
-                }
-        ));
     }
 
     private RoomFillService.Result roomAt(double worldX, double worldY) {
@@ -6843,7 +6849,7 @@ public class DungeonMasterMapToolApplication extends Application {
         mask.applyCells(room.cells().stream().toArray(), reveal);
         FogMask.Snapshot after = mask.snapshot();
         if (!before.sameBits(after)) {
-            recordHistory(reveal ? "Reveal room" : "Hide room", () -> restoreFog(after), () -> restoreFog(before));
+            editorHistory.record(reveal ? "Reveal room" : "Hide room", () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
         }
         String verb = reveal ? "Revealed" : "Covered";
         status(room.leaked()
@@ -7452,10 +7458,9 @@ public class DungeonMasterMapToolApplication extends Application {
         draggingText = false;
         resizingTextHandle = -1;
         fogDragging = false;
-        undoStack.clear();
-        redoStack.clear();
-        historyVersion++;
-        historyFeedback.clear();
+        editorHistory.clearStacks();
+        editorHistory.bumpVersion();
+        editorHistory.feedback().clear();
         savedFingerprint = fingerprintOrNull(project);
         syncControlsFromProject();
         if (activeTool == EditorTool.TEXT) {
@@ -7610,7 +7615,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             DmProject.WallSegment wall = DmProject.WallSegment.builder()
                     .x1(draftWall.getX1()).y1(draftWall.getY1()).x2(point[0]).y2(point[1]).build();
-            executeWithFogHistory("Add wall", () -> project.getWalls().add(wall),
+            editorHistory.executeWithFog("Add wall", () -> project.getWalls().add(wall),
                     () -> project.getWalls().remove(wall));
         }
         draftWall = DmProject.WallSegment.builder()
@@ -7634,10 +7639,10 @@ public class DungeonMasterMapToolApplication extends Application {
                     .id("portal-" + UUID.randomUUID())
                     .type(activeTool == EditorTool.DOOR_DRAW ? "door" : "window")
                     .x1(wall.getX1()).y1(wall.getY1()).x2(wall.getX2()).y2(wall.getY2()).build();
-            executeWithFogHistory("Add " + portal.getType(), () -> project.getInteractables().add(portal),
+            editorHistory.executeWithFog("Add " + portal.getType(), () -> project.getInteractables().add(portal),
                     () -> project.getInteractables().remove(portal));
         } else {
-            executeWithHistory("Add wall", () -> project.getWalls().add(wall), () -> project.getWalls().remove(wall));
+            editorHistory.execute("Add wall", () -> project.getWalls().add(wall), () -> project.getWalls().remove(wall));
         }
     }
 
@@ -7787,7 +7792,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 after.addAll(pieces);
             }
         }
-        executeWithFogHistory("Add " + type, () -> {
+        editorHistory.executeWithFog("Add " + type, () -> {
             project.getWalls().clear();
             project.getWalls().addAll(after);
             project.getInteractables().add(portal);
@@ -7871,7 +7876,7 @@ public class DungeonMasterMapToolApplication extends Application {
         } else {
             DmProject.WallSegment wall = target.wall();
             int index = project.getWalls().indexOf(wall);
-            executeWithFogHistory("Erase wall", () -> project.getWalls().remove(wall),
+            editorHistory.executeWithFog("Erase wall", () -> project.getWalls().remove(wall),
                     () -> project.getWalls().add(Math.min(index, project.getWalls().size()), wall));
         }
     }
@@ -7883,7 +7888,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         DmProject.WallSegment wall = DmProject.WallSegment.builder()
                 .x1(portal.getX1()).y1(portal.getY1()).x2(portal.getX2()).y2(portal.getY2()).build();
-        executeWithFogHistory("Delete " + portal.getType(), () -> {
+        editorHistory.executeWithFog("Delete " + portal.getType(), () -> {
             project.getInteractables().remove(portal);
             project.getWalls().add(wall);
         }, () -> {
@@ -8660,7 +8665,7 @@ public class DungeonMasterMapToolApplication extends Application {
         Path openManifest = multiLevelFile == null ? null : multiLevelFile.toAbsolutePath().normalize();
         SaveTarget saveTarget = currentSaveTarget();
         DmProject savedProject = project;
-        long version = historyVersion;
+        long version = editorHistory.version();
         DmProject snapshot = null;
         if (saveTarget != null && !openResult) {
             try {
@@ -8869,7 +8874,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void recordOverlayChange(String label, String id, DmProject.OverlayShape before, DmProject.OverlayShape after) {
         DmProject.OverlayShape beforeCopy = cloneOverlayOrNull(before);
         DmProject.OverlayShape afterCopy = cloneOverlayOrNull(after);
-        pushHistory(new HistoryAction(
+        editorHistory.push(new EditorHistory.Action(
                 label,
                 () -> applyOverlayState(id, afterCopy),
                 () -> applyOverlayState(id, beforeCopy)
@@ -9161,7 +9166,7 @@ public class DungeonMasterMapToolApplication extends Application {
         for (DmProject.OverlayShape shape : project.getOverlays()) {
             backup.add(cloneOverlay(shape));
         }
-        executeWithHistory(
+        editorHistory.execute(
                 "Clear effects",
                 () -> {
                     project.getOverlays().clear();
@@ -9398,7 +9403,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void recordTextChange(String label, String id, DmProject.TextBox before, DmProject.TextBox after) {
         DmProject.TextBox beforeCopy = cloneTextOrNull(before);
         DmProject.TextBox afterCopy = cloneTextOrNull(after);
-        pushHistory(new HistoryAction(
+        editorHistory.push(new EditorHistory.Action(
                 label,
                 () -> applyTextState(id, afterCopy),
                 () -> applyTextState(id, beforeCopy)
@@ -9910,7 +9915,7 @@ public class DungeonMasterMapToolApplication extends Application {
             texts.forEach(box -> applyTextState(box.getId(), null));
             pruneGroup();
         };
-        executeWithFogHistory("Paste", redo, undo);
+        editorHistory.executeWithFog("Paste", redo, undo);
 
         clearGroup();
         clearSingleSelection();
@@ -9962,7 +9967,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 .adversaryState(new dmmt.model.DaggerheartAdversary.CombatState(0, 0, 0, false))
                 .conditions(new java.util.ArrayList<>())
                 .build();
-        executeWithHistory("Paste adversary", () -> {
+        editorHistory.execute("Paste adversary", () -> {
             project.getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(definition));
             applyTokenState(token.getId(), token);
         }, () -> {
@@ -10176,7 +10181,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void tokenDefinitionChanged(DmProject.TokenDefinition definition) {
         if (project.getTokenDefinitions().containsKey(definition.getId())) {
             project.getTokenDefinitions().put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
-            historyVersion++;
+            editorHistory.bumpVersion();
             requestRemoteWorkspaceCommit();
         }
         if (CopiedItems != null && CopiedItems.definitions.containsKey(definition.getId())) {
@@ -10317,7 +10322,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 .sizeTiles(placed.getSizeTiles())
                 .adversaryState(placed.getAdversary() == null ? null
                         : new dmmt.model.DaggerheartAdversary.CombatState(0, 0, 0, false)).build();
-        executeWithHistory("Place token", () -> applyTokenState(token.getId(), token),
+        editorHistory.execute("Place token", () -> applyTokenState(token.getId(), token),
                 () -> applyTokenState(token.getId(), null));
         selectedTokenId = token.getId();
         dmCanvas.requestFocus();
@@ -10329,7 +10334,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (token == null) return;
         LOG.info("Removing token '{}'", tokenName(token));
         DmProject.TokenInstance before = cloneToken(token);
-        executeWithHistory("Remove token", () -> applyTokenState(id, null), () -> applyTokenState(id, before));
+        editorHistory.execute("Remove token", () -> applyTokenState(id, null), () -> applyTokenState(id, before));
     }
 
     private void changeToken(String id, String label, Consumer<DmProject.TokenInstance> change) {
@@ -10339,11 +10344,11 @@ public class DungeonMasterMapToolApplication extends Application {
         change.accept(after);
         if (!before.equals(after)) {
             LOG.info("Token '{}': {}", tokenName(token), label);
-            executeWithHistory(label, () -> applyTokenState(id, after), () -> applyTokenState(id, before));
+            editorHistory.execute(label, () -> applyTokenState(id, after), () -> applyTokenState(id, before));
         }
     }
 
-    private HistoryAction lastPlayerMove;
+    private EditorHistory.Action lastPlayerMove;
     private String lastPlayerMoveToken;
     private long lastPlayerMoveAt;
 
@@ -10352,22 +10357,20 @@ public class DungeonMasterMapToolApplication extends Application {
         DmProject.TokenInstance token = findToken(id);
         if (token == null) return;
         long now = System.nanoTime();
-        HistoryAction top = undoStack.peek();
+        EditorHistory.Action top = editorHistory.peekUndo();
         if (remoteWorkspaceReplica == null && top != null && top == lastPlayerMove && id.equals(lastPlayerMoveToken)
                 && now - lastPlayerMoveAt < 2_000_000_000L) {
             DmProject.TokenInstance after = cloneToken(token);
             after.setX(x);
             after.setY(y);
-            undoStack.pop();
             applyTokenState(id, after);
-            lastPlayerMove = new HistoryAction(top.label, () -> applyTokenState(id, after), top.undo);
-            undoStack.push(lastPlayerMove);
-            historyVersion++;
+            lastPlayerMove = new EditorHistory.Action(top.label(), () -> applyTokenState(id, after), top.undo());
+            editorHistory.replaceLatest(lastPlayerMove);
             requestRemoteWorkspaceCommit();
         } else {
             changeToken(id, "Move token (player)", t -> { t.setX(x); t.setY(y); });
-            HistoryAction pushed = undoStack.peek();
-            lastPlayerMove = pushed != null && "Move token (player)".equals(pushed.label) ? pushed : null;
+            EditorHistory.Action pushed = editorHistory.peekUndo();
+            lastPlayerMove = pushed != null && "Move token (player)".equals(pushed.label()) ? pushed : null;
             lastPlayerMoveToken = id;
         }
         lastPlayerMoveAt = now;
@@ -10414,9 +10417,9 @@ public class DungeonMasterMapToolApplication extends Application {
                 Runnable redo = () -> applyTokenState(after.getId(), after);
                 Runnable undo = () -> applyTokenState(before.getId(), before);
                 if (tokenDragFogBefore != null) {
-                    recordWithFog(label, tokenDragFogBefore, redo, undo);
+                    editorHistory.recordWithFog(label, tokenDragFogBefore, redo, undo);
                 } else {
-                    recordHistory(label, redo, undo);
+                    editorHistory.record(label, redo, undo);
                 }
             }
         }
@@ -10557,7 +10560,7 @@ public class DungeonMasterMapToolApplication extends Application {
             after.setId(before.getId());
             after.setAdversary(before.getAdversary());
             String definitionId = before.getId();
-            executeWithHistory("Edit adversary token", () -> {
+            editorHistory.execute("Edit adversary token", () -> {
                 project.getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(after));
                 tokenDefinitionChanged(after);
             }, () -> {
@@ -10623,7 +10626,7 @@ public class DungeonMasterMapToolApplication extends Application {
         DmProject.TokenInstance after = cloneToken(token);
         after.setLight(light);
         LOG.info("Token '{}': added light", tokenName(token));
-        executeWithFogHistory("Add token light", () -> applyTokenState(id, after), () -> applyTokenState(id, before));
+        editorHistory.executeWithFog("Add token light", () -> applyTokenState(id, after), () -> applyTokenState(id, before));
         status("Added a torch to the token. Right-click it to change the light.");
     }
 
@@ -10762,7 +10765,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 groupPressX = worldX;
                 groupPressY = worldY;
                 groupStartPositions = captureGroupPositions();
-                groupFogBefore = movesFogLight(groupKeys) ? snapshotFog() : null;
+                groupFogBefore = movesFogLight(groupKeys) ? editorHistory.snapshotFog() : null;
                 return true;
             }
             clearGroup();
@@ -10885,7 +10888,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return now != null && !java.util.Arrays.equals(e.getValue(), now);
         });
         if (!changed) {
-            FogMask.Snapshot fogAfter = fogBefore == null ? null : snapshotFog();
+            FogMask.Snapshot fogAfter = fogBefore == null ? null : editorHistory.snapshotFog();
             if (fogAfter == null || fogBefore.sameBits(fogAfter)) {
                 return;
             }
@@ -10893,9 +10896,9 @@ public class DungeonMasterMapToolApplication extends Application {
         Runnable redo = () -> after.forEach(this::restoreGroupPosition);
         Runnable undo = () -> before.forEach(this::restoreGroupPosition);
         if (fogBefore != null) {
-            recordWithFog("Move selection", fogBefore, redo, undo);
+            editorHistory.recordWithFog("Move selection", fogBefore, redo, undo);
         } else {
-            recordHistory("Move selection", redo, undo);
+            editorHistory.record("Move selection", redo, undo);
         }
     }
 
@@ -10955,7 +10958,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         if (nudgeStartPositions == null) {
             nudgeStartPositions = capturePositions(keys);
-            nudgeFogBefore = movesFogLight(keys) ? snapshotFog() : null;
+            nudgeFogBefore = movesFogLight(keys) ? editorHistory.snapshotFog() : null;
         }
         nudgeArrowKeys.add(code);
         double step = project.getMap().getGrid().getPixelsPerCell() * (event.isShiftDown() ? 1.0 : 0.1);
@@ -10968,7 +10971,7 @@ public class DungeonMasterMapToolApplication extends Application {
         // Rotation transforms the model itself; world axes already match the displayed DM axes.
         updateWorkspaceLighting();
         if (remoteWorkspaceReplica == null) {
-            historyVersion++;
+            editorHistory.bumpVersion();
         }
         lastInputNanos = System.nanoTime();
         renderDm();
@@ -11045,7 +11048,7 @@ public class DungeonMasterMapToolApplication extends Application {
             groupKeys.addAll(keys);
         };
         int count = keys.size();
-        executeWithFogHistory("Delete selection", redo, undo);
+        editorHistory.executeWithFog("Delete selection", redo, undo);
         status("Deleted " + count + " selected items.");
     }
 
@@ -11344,7 +11347,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             return;
         }
-        executeWithFogHistory(label, () -> applyLightState(after), () -> applyLightState(before));
+        editorHistory.executeWithFog(label, () -> applyLightState(after), () -> applyLightState(before));
         status(label + ".");
     }
 
@@ -11386,7 +11389,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         List<FogMask.Snapshot> playerAfter = new ArrayList<>();
         try {
-            executeWithFogHistory(label, () -> {
+            editorHistory.executeWithFog(label, () -> {
                 applyCharacterLight(campaignId, actorId, settings);
                 if (playerAfter.isEmpty()) {
                     for (DmProject parked : players) playerAfter.add(parked.getFog().getMask().snapshot());
@@ -11482,7 +11485,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (after.isEmpty()) {
             return;
         }
-        executeWithFogHistory(on ? "Turn lights on" : "Turn lights off",
+        editorHistory.executeWithFog(on ? "Turn lights on" : "Turn lights off",
                 () -> after.forEach(this::applyLightState),
                 () -> before.forEach(this::applyLightState));
         status("Turned " + after.size() + (after.size() == 1 ? " light " : " lights ") + (on ? "on." : "off."));
@@ -11505,7 +11508,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (after.isEmpty()) {
             return;
         }
-        executeWithFogHistory("Change light reveal mode",
+        editorHistory.executeWithFog("Change light reveal mode",
                 () -> after.forEach(this::applyLightState),
                 () -> before.forEach(this::applyLightState));
         status("Changed the fog reveal of " + after.size() + (after.size() == 1 ? " light." : " lights."));
@@ -11524,7 +11527,7 @@ public class DungeonMasterMapToolApplication extends Application {
         for (String id : ids) {
             backups.add(cloneLight(findLightById(id)));
         }
-        executeWithHistory(
+        editorHistory.execute(
                 "Remove lights",
                 () -> {
                     project.getLighting().getLights().removeIf(l -> ids.contains(l.getId()));
@@ -11548,7 +11551,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         DmProject.LightSource backup = cloneLight(light);
-        executeWithHistory(
+        editorHistory.execute(
                 "Remove light",
                 () -> {
                     project.getLighting().getLights().removeIf(l -> l.getId().equals(id));
@@ -11848,7 +11851,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void addLightAt(double x, double y, LightPreset preset) {
         DmProject.LightSource light = presetLight("light-" + UUID.randomUUID(), x, y, preset);
-        executeWithFogHistory(
+        editorHistory.executeWithFog(
                 "Add light",
                 () -> {
                     if (findLightById(light.getId()) == null) {
@@ -11911,7 +11914,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             DmProject expectedLocal = project;
-            long expectedVersion = historyVersion;
+            long expectedVersion = editorHistory.version();
             String expectedFingerprint = fingerprintOrNull(project);
             if (expectedFingerprint == null) {
                 status("Could not capture the local workspace before connecting; no connection was started.");
@@ -11954,7 +11957,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     public RemoteWorkspaceReplica open(RemoteWorkspaceReplica.Connection workspace,
                                                        RemoteSettingsLink.Connection settings, RemoteAssetStore store,
                                                        Path cache, java.util.concurrent.Executor worker) {
-                        if (project != remoteTransitionProject || historyVersion != remoteTransitionVersion
+                        if (project != remoteTransitionProject || editorHistory.version() != remoteTransitionVersion
                                 || !java.util.Objects.equals(remoteTransitionFingerprint, fingerprintOrNull(project))) {
                             throw new RemoteConnectionController.LocalWorkspaceChangedException();
                         }
@@ -12401,7 +12404,7 @@ public class DungeonMasterMapToolApplication extends Application {
             status("Could not place actor: could not load character conditions or lights: " + ex.getMessage());
             return;
         }
-        executeWithHistory("Place actor", () -> applyTokenState(token.getId(), token),
+        editorHistory.execute("Place actor", () -> applyTokenState(token.getId(), token),
                 () -> applyTokenState(token.getId(), null));
         selectedTokenId = token.getId();
         status("Placed actor " + actor.getName() + " (hidden from players until revealed).");
@@ -12434,7 +12437,7 @@ public class DungeonMasterMapToolApplication extends Application {
         List<DmProject.TokenInstance> doomed = project.getTokens().stream()
                 .filter(t -> isForeignActorToken(t, campaign)).map(DungeonMasterMapToolApplication::cloneToken).toList();
         if (doomed.isEmpty()) return;
-        executeWithHistory("Remove actor tokens of other campaigns",
+        editorHistory.execute("Remove actor tokens of other campaigns",
                 () -> doomed.forEach(t -> applyTokenState(t.getId(), null)),
                 () -> doomed.forEach(t -> applyTokenState(t.getId(), t)));
         status("Removed " + doomed.size() + " actor token(s) of other campaigns.");
@@ -12473,7 +12476,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private record LocalWorkspace(DmProject project, Path file, Path manifestFile, MultiLevelManifest manifest,
-                                  String levelId, List<HistoryAction> undo, List<HistoryAction> redo,
+                                  String levelId, List<EditorHistory.Action> undo, List<EditorHistory.Action> redo,
                                   long historyVersion, String savedFingerprint, EditorTool tool,
                                   String tokenId, DmProject.ImageLayer layer, DmProject.LightSource light,
                                   String overlayId, String textId, Set<String> group,
@@ -12496,7 +12499,7 @@ public class DungeonMasterMapToolApplication extends Application {
             throw new IllegalStateException("Finish the local edit and close its dialog before entering remote control.");
         }
         retainedLocalWorkspace = new LocalWorkspace(project, projectFile, multiLevelFile, multiLevelManifest,
-                currentLevelId, List.copyOf(undoStack), List.copyOf(redoStack), historyVersion, savedFingerprint,
+                currentLevelId, editorHistory.undoEntries(), editorHistory.redoEntries(), editorHistory.version(), savedFingerprint,
                 activeTool, selectedTokenId, selectedLayer, selectedLight, selectedOverlayId, selectedTextId,
                 Set.copyOf(groupKeys), frozenPlayerProject, frozenPlayerProjectFile, frozenPlayerCamera,
                 showScaleTestSquare, laserToolActive, pingArmed);
@@ -12530,8 +12533,7 @@ public class DungeonMasterMapToolApplication extends Application {
             multiLevelFile = null;
             multiLevelManifest = null;
             currentLevelId = null;
-            undoStack.clear();
-            redoStack.clear();
+            editorHistory.clearStacks();
             remoteSettingsLink = new RemoteSettingsLink(preferences, settingsConnection,
                     this::refreshRemoteSettings, this::status, Platform::runLater);
             remoteWorkspaceReplica = new RemoteWorkspaceReplica(settingsAwareConnection(connection), store, cache, () -> project,
@@ -12661,11 +12663,7 @@ public class DungeonMasterMapToolApplication extends Application {
         multiLevelFile = local.manifestFile();
         multiLevelManifest = local.manifest();
         currentLevelId = local.levelId();
-        undoStack.clear();
-        undoStack.addAll(local.undo());
-        redoStack.clear();
-        redoStack.addAll(local.redo());
-        historyVersion = local.historyVersion();
+        editorHistory.restore(local.undo(), local.redo(), local.historyVersion());
         savedFingerprint = local.savedFingerprint();
         activeTool = local.tool();
         laserToolActive = local.laserTool();
@@ -12691,7 +12689,7 @@ public class DungeonMasterMapToolApplication extends Application {
             redoButton.setDisable(false);
         }
         lightingEngine.reset();
-        historyFeedback.clear();
+        editorHistory.feedback().clear();
         syncControlsFromProject();
         refreshPlayerScreenSelector();
         syncPlayerWindowToggle();
@@ -12889,7 +12887,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 selectedLight = null;
                 remoteDisplayedContext = shown.contextId();
                 lightingEngine.reset();
-                historyFeedback.clear();
+                editorHistory.feedback().clear();
             } else {
                 var before = RemoteProjectDocument.capture(project).parts();
                 var after = RemoteProjectDocument.capture(shown.project()).parts();
@@ -13306,7 +13304,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     oldFile.startsWith(entry.path().toAbsolutePath().normalize()));
             SaveTarget saveTarget = currentSaveTarget();
             DmProject live = project;
-            long version = historyVersion;
+            long version = editorHistory.version();
             DmProject snapshot = saveTarget != null && (touches || leaving) ? service.copy(project) : null;
             var dmViewport = imageViewport(dmBaseCanvas);
             var playerViewport = imageViewport(playerBaseCanvas);
@@ -13469,14 +13467,14 @@ public class DungeonMasterMapToolApplication extends Application {
                     flushRemoteWorkspaceCommit();
                     return !remoteCommitPending && !ioBusy && !remoteModalShowing();
                 }, (before, after) -> new LightingEngine().completeCommittedEdit(before, after));
-        remoteWorkspaceHost.configureHistory(() -> new RemoteWorkspaceAuthority.History(historyVersion,
-                remoteHistoryEntry(undoStack.peek()), remoteHistoryEntry(redoStack.peek())), operation -> {
+        remoteWorkspaceHost.configureHistory(() -> new RemoteWorkspaceAuthority.History(editorHistory.version(),
+                remoteHistoryEntry(editorHistory.peekUndo()), remoteHistoryEntry(editorHistory.peekRedo())), operation -> {
             applyingRemoteWorkspace = true;
             try {
                 if (operation == RemoteWorkspaceAuthority.Operation.UNDO) {
-                    undo();
+                    editorHistory.undo();
                 } else {
-                    redo();
+                    editorHistory.redo();
                 }
             } finally {
                 applyingRemoteWorkspace = false;
@@ -13550,7 +13548,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 var state = saveHost.state();
                 var value = dmmt.service.JsonMappers.create().createObjectNode();
                 value.put("context", state.contextId().toString()).put("revision", state.revision())
-                        .put("historyVersion", historyVersion)
+                        .put("historyVersion", editorHistory.version())
                         .put("saved", projectFile != null).put("hasContent", hasContent(project));
                 return java.util.concurrent.CompletableFuture.completedFuture(value);
             }
@@ -13580,8 +13578,8 @@ public class DungeonMasterMapToolApplication extends Application {
         return remoteWorkspaceHost;
     }
 
-    private static RemoteWorkspaceAuthority.HistoryEntry remoteHistoryEntry(HistoryAction action) {
-        return action == null ? null : new RemoteWorkspaceAuthority.HistoryEntry(action.label, action.origin);
+    private static RemoteWorkspaceAuthority.HistoryEntry remoteHistoryEntry(EditorHistory.Action action) {
+        return action == null ? null : new RemoteWorkspaceAuthority.HistoryEntry(action.label(), action.origin());
     }
 
     void endRemoteWorkspace() {
@@ -13745,7 +13743,7 @@ public class DungeonMasterMapToolApplication extends Application {
         applyingRemoteWorkspace = true;
         try {
             applyRemoteWorkspaceState(commit.after(), commit.targets());
-            pushHistory(new HistoryAction("Remote: " + commit.label(),
+            editorHistory.push(new EditorHistory.Action("Remote: " + commit.label(),
                     () -> applyRemoteWorkspaceState(commit.after(), commit.targets()),
                     () -> applyRemoteWorkspaceState(commit.before(), commit.targets()), commit.origin()));
         } finally {
@@ -13804,106 +13802,18 @@ public class DungeonMasterMapToolApplication extends Application {
         remoteViewStamp = remoteViewStamp();
     }
 
-    private void executeWithHistory(String label, Runnable doAction, Runnable undoAction) {
-        finishNudge();
-        if (remoteWorkspaceReplica != null && !remoteEditsReady()) {
-            status("Remote editing is paused; this action was not applied.");
-            return;
-        }
-        doAction.run();
-        pushHistory(new HistoryAction(label, doAction, undoAction));
-    }
-
-    private void pushHistory(HistoryAction action) {
-        LOG.info("Edit: {}", action.label);
-        if (remoteWorkspaceReplica != null) {
-            requestReplicaCommit(action.label);
-            return;
-        }
-        historyVersion++;
-        undoStack.push(action);
-        redoStack.clear();
-        while (undoStack.size() > Tuning.HISTORY_MAX_STEPS.get()) {
-            undoStack.removeLast();
-        }
-        requestRemoteWorkspaceCommit();
-    }
-
-    private void undo() {
-        if (remoteWorkspaceReplica != null) {
-            changeRemoteHistory(RemoteWorkspaceAuthority.Operation.UNDO);
-            return;
-        }
+    /** Ends gestures that must not straddle an undo or redo step. */
+    private void finishGesturesForHistory() {
         if (activeTool == EditorTool.WALL_DRAW) {
             draftWall = null;
         }
         finishNudge();
         finishPlayerViewportDrag();
         commitTextEdit();
-        historyFeedback.clear();
-        if (undoStack.isEmpty()) {
-            status("Nothing to undo.");
-            return;
-        }
-        HistoryAction action = undoStack.peek();
-        HistoryFeedback.Snapshot before = HistoryFeedback.capture(project, renderer.isWallLayerVisible());
-        try {
-            action.undo.run();
-        } catch (java.io.UncheckedIOException ex) {
-            LOG.error("Could not undo character light change", ex);
-            if (applyingRemoteWorkspace) throw ex;
-            status("Could not undo " + action.label + ": " + ex.getCause().getMessage());
-            return;
-        }
-        undoStack.pop();
-        historyVersion++;
-        historyFeedback.show(before, HistoryFeedback.capture(project, renderer.isWallLayerVisible()), System.nanoTime());
-        redoStack.push(action);
-        requestRemoteWorkspaceCommit();
-        status("Undid: " + action.label);
-    }
-
-    private void redo() {
-        if (remoteWorkspaceReplica != null) {
-            changeRemoteHistory(RemoteWorkspaceAuthority.Operation.REDO);
-            return;
-        }
-        if (activeTool == EditorTool.WALL_DRAW) {
-            draftWall = null;
-        }
-        finishNudge();
-        finishPlayerViewportDrag();
-        commitTextEdit();
-        historyFeedback.clear();
-        if (redoStack.isEmpty()) {
-            status("Nothing to redo.");
-            return;
-        }
-        HistoryAction action = redoStack.peek();
-        HistoryFeedback.Snapshot before = HistoryFeedback.capture(project, renderer.isWallLayerVisible());
-        try {
-            action.redo.run();
-        } catch (java.io.UncheckedIOException ex) {
-            LOG.error("Could not redo character light change", ex);
-            if (applyingRemoteWorkspace) throw ex;
-            status("Could not redo " + action.label + ": " + ex.getCause().getMessage());
-            return;
-        }
-        redoStack.pop();
-        historyVersion++;
-        historyFeedback.show(before, HistoryFeedback.capture(project, renderer.isWallLayerVisible()), System.nanoTime());
-        undoStack.push(action);
-        requestRemoteWorkspaceCommit();
-        status("Redid: " + action.label);
     }
 
     private void changeRemoteHistory(RemoteWorkspaceAuthority.Operation operation) {
-        if (activeTool == EditorTool.WALL_DRAW) {
-            draftWall = null;
-        }
-        finishNudge();
-        finishPlayerViewportDrag();
-        commitTextEdit();
+        finishGesturesForHistory();
         if (!remoteEditsReady() || remoteWorkspaceGestureInProgress()) {
             status("Finish the current edit and wait for host confirmation before changing shared history.");
             return;
@@ -14107,21 +14017,4 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private static final class HistoryAction {
-        private final String label;
-        private final Runnable redo;
-        private final Runnable undo;
-        private final RemoteWorkspaceAuthority.Origin origin;
-
-        private HistoryAction(String label, Runnable redo, Runnable undo) {
-            this(label, redo, undo, RemoteWorkspaceAuthority.Origin.HOST);
-        }
-
-        private HistoryAction(String label, Runnable redo, Runnable undo, RemoteWorkspaceAuthority.Origin origin) {
-            this.label = label;
-            this.redo = redo;
-            this.undo = undo;
-            this.origin = origin;
-        }
-    }
 }
