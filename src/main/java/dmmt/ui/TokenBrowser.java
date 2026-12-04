@@ -559,7 +559,7 @@ public final class TokenBrowser extends VBox
             try
             {
                 java.nio.file.Path source = importFile != null ? importFile
-                        : original.getSourceImage() == null ? null : RemoteTokens.localArtwork(original.getSourceImage());
+                        : original.getSourceImage() == null ? null : TokenArt.localArtwork(original.getSourceImage());
                 return source == null ? null : RemoteImages.read(source, importFile == null, 0);
             }
             catch (IOException error)

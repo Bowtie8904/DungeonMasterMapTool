@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.render.TokenArt;
 import dmmt.testkit.Fx;
 import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.model.DmProject.TokenDefinition;
@@ -56,7 +57,7 @@ class RemoteTokensTest
 
             var prepared = h.await(RemoteTokens.download(state, h.connection, h.worker, h.owner::add));
             var local = prepared.library().getEntries().getFirst().getToken();
-            assertTrue(RemoteTokens.localArtwork(local.getImage())
+            assertTrue(TokenArt.localArtwork(local.getImage())
                     .startsWith(directory.resolve("client-cache").toRealPath()));
             assertEquals(token.getShape(), local.getShape());
             assertFalse(local.isBorder());
