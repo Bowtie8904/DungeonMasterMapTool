@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.audio.AudioEngine;
 import dmmt.audio.AudioLibraryService;
 import dmmt.model.DmProject;
+import dmmt.model.TokenConditionIcons;
 import dmmt.model.Tuning;
 import dmmt.service.JsonMappers;
 import javafx.animation.KeyFrame;
@@ -921,7 +922,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     private OnlineSessionServer.MoveResult changeTokenCondition(
             DmProject project, DmProject.TokenInstance token, String type, String resolvedId, String resolvedName,
             String iconId, boolean enabled) throws IOException {
-        String resolvedIconId = OnlineTokenConditions.iconId(type, iconId);
+        String resolvedIconId = TokenConditionIcons.iconId(type, iconId);
         List<DmProject.TokenCondition> conditions = token.getConditions() == null
                 ? new ArrayList<>() : new ArrayList<>(token.getConditions());
         DmProject.TokenCondition existing = conditions.stream()
@@ -940,7 +941,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             conditions.remove(existing);
         } else if (enabled && existing != null && (!existing.getType().equals(type)
                 || !existing.getName().equals(resolvedName)
-                || !OnlineTokenConditions.iconId(existing.getType(), existing.getIconId())
+                || !TokenConditionIcons.iconId(existing.getType(), existing.getIconId())
                 .equals(resolvedIconId))) {
             return OnlineSessionServer.MoveResult.rejected("Condition changed; refresh the map and try again");
         } else if (enabled && existing != null && "vulnerable".equals(type)) {
