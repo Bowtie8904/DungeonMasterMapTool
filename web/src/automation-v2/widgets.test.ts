@@ -4,10 +4,10 @@ import { emptyCharacter, type Feature } from '../daggerheart/data';
 import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import type { Automation, Reset } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './surfaces';
 import { runRule } from './runtime';
-import { FakeElement, installFakeDom, openDialog } from './test-dom';
+import { FakeElement, installFakeDom, openDialog } from '../test-support/fake-dom';
 import { amountDialog, inlineMessage, optionRowText, reportView, resourceReadOnly, rollOptionRow, rollTriggerButton,
   diceSelectionDialog, selectionDialog, sourceRow } from './widgets';
 

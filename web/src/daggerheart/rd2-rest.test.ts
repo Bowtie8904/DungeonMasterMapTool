@@ -3,9 +3,9 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived, type RestKind } from './engine';
 import { resolveRest, restPassives, restSlots } from './rest';
 import { syncAutomationState } from './automation-state';
-import { dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheet, state, type Pick } from './rest-test-support';
+import { dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheet, state, type Pick } from '../test-support/rest';
 import type { Automation, Rule } from '../automation-v2/schema';
-import FIXTURES from './__fixtures__/rd2-rest.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/rd2-rest.json';
 
 // Rest benefit gates and item use (a consumed item, a minimum Hope, the requirement steps) and the move modifiers. The live
 // catalog entries are rested and their dialog, report lines and sheet are pinned by snapshot. The gates are checked on hand-built

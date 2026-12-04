@@ -1,11 +1,12 @@
-// Task J1: transformation forms (v1 Wildshape: `Automation.beastforms`, `ActionDef.beastform`/`evolution`/`assumeBeastform`,
+// Transformation forms (v1 Wildshape: `Automation.beastforms`, `ActionDef.beastform`/`evolution`/`assumeBeastform`,
 // `beastformFree`; druid.ts `buildBeastform`). A source declares the forms of a form family (`form` steps); a `transform` step
 // composes the chosen form into one effect: the form's attack as the effect's replacement weapon, its trait and Evasion bonuses as
 // passive modifiers, its advantages and features as features the effect grants, and the transformation marker. Nothing here is
 // keyed to a family or feature name: the family, the label and every number come from the declarations and the step.
 import { TRAITS, type Automation, type Duration, type Effect, type EffectEnd, type EffectFeature, type FormStep, type Rule,
-  type Step, type Trait } from './schema';
+  type Trait } from './schema';
 import { fillEffectTexts } from './required-texts';
+import { walkSteps } from './step-tree';
 
 /** The form family v1 Beastform data converts into, and the label v1 names its effects, page and messages with. */
 export const V1_FORM_GROUP = 'beastform';
@@ -47,16 +48,6 @@ export function formParts(catalog: readonly FormStep[], categories: readonly str
 
 const DIE_SIZES = [4, 6, 8, 10, 12, 20];
 
-/** Steps of an action rule, nested ones included, that apply an effect to the rule's own character. */
-function ownEffectSteps(steps: readonly Step[], visit: (step: Extract<Step, { type: 'applyEffect' }>) => void): void {
-  for (const step of steps) {
-    if (step.type === 'applyEffect' && step.target === undefined) visit(step);
-    if (step.type === 'branch') { ownEffectSteps(step.then, visit); ownEffectSteps(step.else ?? [], visit); }
-    else if (step.type === 'forEach') ownEffectSteps(step.steps, visit);
-    else if (step.type === 'table') step.outcomes.forEach(outcome => ownEffectSteps(outcome.steps ?? [], visit));
-  }
-}
-
 const isDamageRulesRule = (rule: Rule) => rule.trigger.type === 'passive' && rule.condition === undefined
   && rule.steps.length > 0 && rule.steps.every(step => step.type === 'damageRules');
 
@@ -72,12 +63,14 @@ export function linkFormFeatures(features: readonly EffectFeature[], formKey: st
     const automation = structuredClone(feature.automation) as Automation;
     for (const rule of automation.rules) {
       if (rule.trigger.type !== 'action') continue;
-      ownEffectSteps(rule.steps, step => {
+      // Every step, nested ones included, that applies an effect to the rule's own character.
+      for (const step of walkSteps(rule.steps)) {
+        if (step.type !== 'applyEffect' || step.target !== undefined) continue;
         const linked = `hasEffect(${JSON.stringify(formKey)})`;
         const own = step.effect.while;
         step.effect.while = own === undefined ? { expr: linked }
           : { expr: `(${typeof own === 'boolean' ? String(own) : own.expr}) && ${linked}` };
-      });
+      }
     }
     return { name, text, automation };
   });
@@ -177,7 +170,7 @@ export function composeForm(catalog: readonly FormStep[], choice: TransformChoic
     features: [advantageFeature, ...linkFormFeatures(firstDamageRules(features), name)],
     transformation: { label },
   };
-  // Task TX3a: the required texts of its rules, named by the form and its Advantages feature as they were shown.
+  // The required texts of its rules, named by the form and its Advantages feature as they were shown.
   fillEffectTexts(effect);
   return { effect, stress: form.hybrid?.stress ?? 0, form, base };
 }

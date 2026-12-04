@@ -1,18 +1,18 @@
 // Roll option and trigger rows that a leading `require` step blocks (an amount minimum, a resource roll, a Spellcast roll or
 // Spellcast dice, rest/downtime timing): the roll panel shows each as a disabled row with the step's message; the rest of the row
-// stays as it was. The automation of each scenario is frozen in __fixtures__/d2a-disabled-rows.json, keyed by its name.
+// stays as it was. The automation of each scenario is frozen in test-support/fixtures/daggerheart/d2a-disabled-rows.json, keyed by its name.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
 import { rollTriggerButton } from '../automation-v2/widgets';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { Automation, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
-import FIXTURES from './__fixtures__/d2a-disabled-rows.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/d2a-disabled-rows.json';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 

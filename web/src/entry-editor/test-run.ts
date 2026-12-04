@@ -18,7 +18,7 @@ import { emptyCharacter, type CharacterSheet, type TraitName, type Weapon } from
 import { sourceInstances as sheetInstances, syncAutomationState } from '../daggerheart/automation-state';
 import { sharedText } from '../daggerheart/text-catalog';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
-import { activeWeapons, damageContributions, derivedStats, rollBonus, syncDerived, traitContributions, traitTotal } from '../daggerheart/engine';
+import { activeWeapons, damageContributions, derivedStats, highestTrait, rollBonus, syncDerived, traitContributions, traitTotal } from '../daggerheart/engine';
 import { applyTestingBuild } from '../daggerheart/testing';
 import { ancestryFeatureChoices, classEntries, findClass, subclassesOf, type RulesData } from '../daggerheart/rules';
 import { canCastDomain, catalogFormSteps, domainCastBlocker } from '../daggerheart/druid';
@@ -31,7 +31,7 @@ import {
   type PostedRoll,
 } from '../daggerheart/v2-sheet';
 import { sheetActor, sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import type { JsonValue, RollContextData } from '../automation-v2/evaluate';
 import { dialogInteractions } from '../automation-v2/interactions';
 import {
@@ -44,7 +44,8 @@ import {
   type SourceView,
 } from '../automation-v2/surfaces';
 import { ruleText } from '../automation-v2/required-texts';
-import { formatText } from '../daggerheart/texts';
+import { formatText } from '../core/util/text-template';
+import { signed } from '../core/util/format';
 import type { Rule } from '../automation-v2/schema';
 import { isRollRewardRule } from '../automation-v2/validate';
 import { buildCondition, parseCondition } from './expressions';
@@ -423,7 +424,6 @@ function resourceWords(ctx: RuntimeContext, json: JsonValue | undefined, amount:
 }
 
 const num = (value: JsonValue | undefined): number | undefined => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-const signed = (n: number) => n >= 0 ? `+${n}` : String(n);
 
 function diceWords(value: JsonValue | undefined): string {
   if (!isObject(value)) return '';
@@ -889,10 +889,6 @@ export interface RollSituation {
 
 const DUALITY: ReadonlySet<SituationId> = new Set(['action', 'attack', 'spellcast', 'reaction']);
 
-function highestTrait(c: CharacterSheet): TraitName {
-  return TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
-}
-
 /** The roll of a situation ("an attack roll with the equipped weapon"), and the entry's options for it. */
 export async function rollSituation(box: Sandbox, situation: SituationId): Promise<RollSituation> {
   const roller = rollerOf(box);
@@ -1127,7 +1123,7 @@ export async function afterRollReasons(box: Sandbox, posted: PostedRoll): Promis
 }
 
 /**
- * The parts of a rule's condition that do not hold, in plain words (CE2): each part of an "all of" condition on its own, else the
+ * The parts of a rule's condition that do not hold, in plain words: each part of an "all of" condition on its own, else the
  * whole condition. A part the game cannot evaluate is listed with `error`.
  */
 function conditionParts(ctx: RuntimeContext, own: OwnSource, rule: Rule, event: Record<string, unknown>):

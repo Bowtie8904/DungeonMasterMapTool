@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
 import dmmt.remote.RemoteHostingController;
@@ -62,7 +63,6 @@ import javafx.stage.Window;
  */
 final class LibraryActions {
     private final DungeonMasterMapToolApplication app;
-    static final String PREF_LAST_IMPORT_DIRECTORY = "import.lastDirectory";
     VBox librarySidebar;
     ToggleButton tokenBrowserToggle;
     ToggleButton mapBrowserToggle;
@@ -73,7 +73,7 @@ final class LibraryActions {
 
     VBox createLibrarySidebar() {
         app.mapBrowser = new MapBrowser(app.mapLibrary, createBrowserHost(), new RecentMaps(app.preferences));
-        app.mapBrowser.addAction(app.mapSession.createAutoSaveMenu());
+        app.mapBrowser.addAction(app.autoSave.createAutoSaveMenu());
         app.tokenBrowser = new TokenBrowser(app.tokenLibrary, app.tokenEditing::tokenDefinitionChanged);
         mapBrowserToggle = new ToggleButton("Maps");
         mapBrowserToggle.setGraphic(Icons.icon(MaterialDesignM.MAP_OUTLINE));
@@ -82,22 +82,7 @@ final class LibraryActions {
         app.controls.sessionToggle = new ToggleButton("DM Link");
         app.controls.sessionToggle.setGraphic(Icons.icon(MaterialDesignL.LAN_CONNECT));
         app.controls.sessionToggle.getProperties().put("remote.lifecycle", true);
-        app.sessionPanel = new RemoteSessionPanel(new RemoteSessionPanel.Actions() {
-            @Override public RemoteHostingController host() { return app.remoteSession.remoteHostingController; }
-            @Override public RemoteConnectionController client() { return app.remoteSession.remoteConnectionController; }
-            @Override public CompletableFuture<RemoteHostingController.Details> start(
-                    RemoteHostingController.Configuration configuration) {
-                return app.remoteSession.startRemoteHosting(configuration);
-            }
-            @Override public void connect(RemoteConnectionController.Configuration configuration, String code) {
-                app.remoteSession.connectRemoteSession(configuration, code);
-            }
-            @Override public void disconnect() { app.remoteSession.disconnectRemoteSession(); }
-        }, app.remoteSession.defaultRemoteSessionStorage(), app.remoteSession.remoteSessionWorker());
-        app.sessionScroll = new ScrollPane(app.sessionPanel);
-        app.sessionScroll.setFitToWidth(true);
-        app.sessionScroll.getStyleClass().add("session-scroll");
-        app.sessionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        createSessionPanel();
         app.controls.onlineToggle = new ToggleButton("Online Play");
         app.controls.onlineToggle.setGraphic(Icons.icon(MaterialDesignE.EARTH));
         app.onlinePlay.createOnlinePlay();
@@ -133,15 +118,49 @@ final class LibraryActions {
                 return;
             }
             if (selected == mapBrowserToggle || selected == tokenBrowserToggle) {
-                app.preferences.put(DungeonMasterMapToolApplication.PREF_LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
+                app.prefs.set(AppPreferences.LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
             }
             if (selected == app.controls.onlineToggle) app.onlinePanel.show();
             librarySidebar.getChildren().set(1, selected == tokenBrowserToggle ? app.tokenBrowser
                     : selected == app.controls.sessionToggle ? app.sessionScroll
                     : selected == app.controls.onlineToggle ? app.onlineScroll : app.mapBrowser);
         });
-        libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.preferences.get(DungeonMasterMapToolApplication.PREF_LIBRARY_LAST_TAB, "maps"))
+        libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.prefs.get(AppPreferences.LIBRARY_LAST_TAB))
                 ? tokenBrowserToggle : mapBrowserToggle);
+        registerSidebarControls();
+        app.leftColumn = new VBox(librarySidebar);
+        app.leftColumn.getStyleClass().add("left-column");
+        app.leftColumn.setPrefWidth(290);
+        VBox.setVgrow(librarySidebar, Priority.ALWAYS);
+        app.controls.applySectionVisibility();
+        return librarySidebar;
+    }
+
+    /** The DM Link panel, connected to the remote session coordinator. */
+    private void createSessionPanel() {
+        app.sessionPanel = new RemoteSessionPanel(new RemoteSessionPanel.Actions() {
+            @Override public RemoteHostingController host() { return app.remoteSession.remoteHostingController; }
+            @Override public RemoteConnectionController client() { return app.remoteSession.remoteConnectionController; }
+            @Override public CompletableFuture<RemoteHostingController.Details> start(
+                    RemoteHostingController.Configuration configuration) {
+                return app.remoteSession.startRemoteHosting(configuration);
+            }
+            @Override public void connect(RemoteConnectionController.Configuration configuration, String code) {
+                app.remoteSession.connectRemoteSession(configuration, code);
+            }
+            @Override public void disconnect() { app.remoteSession.disconnectRemoteSession(); }
+        }, app.remoteSession.defaultRemoteSessionStorage(), app.remoteSession.remoteSessionWorker());
+        app.sessionScroll = new ScrollPane(app.sessionPanel);
+        app.sessionScroll.setFitToWidth(true);
+        app.sessionScroll.getStyleClass().add("session-scroll");
+        app.sessionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+    }
+
+    /**
+     * Registers the sidebar tabs, online play controls and rail buttons for visibility settings, and places the party
+     * dock with its remembered pin and filter.
+     */
+    private void registerSidebarControls() {
         app.dmControlVisibility.register("tokens.browser", tokenBrowserToggle);
         app.dmControlVisibility.register("session.browser", app.controls.sessionToggle);
         app.dmControlVisibility.register("online.browser", app.controls.onlineToggle);
@@ -157,19 +176,13 @@ final class LibraryActions {
         if (app.fearOverlay != null) app.fearOverlay.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
         app.tokenBrowser.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
         PartyDock partyDock = app.onlinePanel.partyDock();
-        partyDock.pinnedProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_PINNED, false));
-        partyDock.showDisabledProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, false));
+        partyDock.pinnedProperty().set(app.prefs.get(AppPreferences.PARTY_PINNED));
+        partyDock.showDisabledProperty().set(app.prefs.get(AppPreferences.PARTY_SHOW_DISABLED));
         partyDock.pinnedProperty().addListener((obs, oldValue, value) ->
-                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PARTY_PINNED, value));
+                app.prefs.set(AppPreferences.PARTY_PINNED, value));
         partyDock.showDisabledProperty().addListener((obs, oldValue, value) ->
-                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, value));
+                app.prefs.set(AppPreferences.PARTY_SHOW_DISABLED, value));
         app.controls.placePartyDock(partyDock);
-        app.leftColumn = new VBox(librarySidebar);
-        app.leftColumn.getStyleClass().add("left-column");
-        app.leftColumn.setPrefWidth(290);
-        VBox.setVgrow(librarySidebar, Priority.ALWAYS);
-        app.controls.applySectionVisibility();
-        return librarySidebar;
     }
 
     MapBrowser.Host createBrowserHost() {
@@ -414,7 +427,7 @@ final class LibraryActions {
                 app.status("Still working on the previous file operation.");
                 return;
             }
-            ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.dmBaseCanvas);
+            ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.mapView.dmBaseCanvas);
             ImagePyramidStore.Viewport player = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
             app.mapSession.setMapLoading(true, "Importing " + sourceName + "...");
             app.background.run("Importing " + sourceName + "...", "Import failed: ", () -> {
@@ -574,7 +587,7 @@ final class LibraryActions {
     }
 
     Optional<File> lastImportDirectory() {
-        String lastImportDirectory = app.preferences.get(PREF_LAST_IMPORT_DIRECTORY, null);
+        String lastImportDirectory = app.prefs.get(AppPreferences.LAST_IMPORT_DIRECTORY);
         if (lastImportDirectory == null || lastImportDirectory.isBlank()) {
             return Optional.empty();
         }
@@ -586,7 +599,7 @@ final class LibraryActions {
         if (directory == null) {
             return;
         }
-        app.preferences.put(PREF_LAST_IMPORT_DIRECTORY, directory.toAbsolutePath().normalize().toString());
+        app.prefs.set(AppPreferences.LAST_IMPORT_DIRECTORY, directory.toAbsolutePath().normalize().toString());
     }
 
     boolean isImageFile(File file) {

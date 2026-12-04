@@ -4,7 +4,7 @@ import { mockCharacter } from './data';
 import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
 import type { Automation } from '../automation-v2/schema';
-import FIXTURES from './__fixtures__/damage-view.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/damage-view.json';
 
 class Element {
   className = '';
@@ -33,7 +33,7 @@ class Element {
 
 afterEach(() => vi.unstubAllGlobals());
 
-// The sources and effects below carry damage.before rules frozen in __fixtures__/damage-view.json.
+// The sources and effects below carry damage.before rules frozen in test-support/fixtures/daggerheart/damage-view.json.
 const fixture = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;
 
 it.each([false, true])('marks ordinary damage reports for ally reactions, excluding negated damage (%s)', async negated => {

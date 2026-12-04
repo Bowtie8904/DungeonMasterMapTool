@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogFiles, liveCatalog } from '../catalog-fixtures';
+import { catalogFiles, liveCatalog } from '../test-support/catalog-fixtures';
 import { loadCompendiumFile } from './catalog-loader';
 
 const files = catalogFiles();

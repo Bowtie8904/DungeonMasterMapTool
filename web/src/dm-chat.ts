@@ -1,15 +1,16 @@
-import { el } from './login';
+import { el } from './core/dom';
 import { renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';
-import { configureDmSheet, hostFetch } from './api';
+import { hostFetch } from './api';
+import { startSession } from './core/session';
 import { installHostTexts, retryTexts } from './daggerheart/text-catalog';
 import { backoffDelay } from './net';
 import { randomId } from './random-id';
 import type { ChatMessage, DmPlayerActions, RollMessage } from './protocol';
 
 /**
- * The DM app's chat (task DC3): the browser chat in the DM window's WebView (DC4), opened as `/?dm-chat=1#<token>` and talking
+ * The DM app's chat: the browser chat in the DM window's WebView, opened as `/?dm-chat=1#<token>` and talking
  * to the host's DM-chat socket (docs/dm-chat/protocol.md). The DM has no player controls: no roll, rest or action buttons, no
  * Grab, no drag and drop, no `chatActions` reports and no "Gamemaster" recipient.
  */
@@ -355,14 +356,14 @@ export function startDmChat(root: HTMLElement): DmChatPage {
   const token = location.hash.slice(1);
   history.replaceState(null, '', location.pathname + location.search);
   // Shared-card stock (`GET /api/chat-cards/{id}`) goes through hostFetch with the same bearer and no cookies.
-  if (token) configureDmSheet(token);
+  startSession({ dmSheetToken: token });
   document.title = 'Chat';
   const page = new DmChatPage(token, url => new WebSocket(url) as unknown as SocketLike,
     () => (window as unknown as { dmChatHost?: DmChatHostBridge }).dmChatHost);
   root.replaceChildren(page.element);
   (window as unknown as { dmChat: DmChatApi }).dmChat = page.api;
   window.addEventListener('pagehide', () => page.stop(), { once: true });
-  // Task TX2c: the chat cards read the shared texts, loaded once before the chat connects.
+  // The chat cards read the shared texts, loaded once before the chat connects.
   // A failed load is retried with the connection's backoff; the chat connects once it succeeds.
   void retryTexts(() => installHostTexts(path => hostFetch(path)), error => console.warn(`${error.message} Retrying...`), backoffDelay)
     .then(() => page.start(), (error: Error) => { root.replaceChildren(el('p', { class: 'error', role: 'alert' }, error.message)); });

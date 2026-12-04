@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import type { Automation } from '../automation-v2/schema';
-import FIXTURES from './__fixtures__/v2-card-buttons.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/v2-card-buttons.json';
 import { favoriteKey } from './quick-access';
 import { renderSheetView } from './view';
 

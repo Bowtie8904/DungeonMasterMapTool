@@ -16,8 +16,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
@@ -39,7 +37,7 @@ class LocalControlApiTest {
             Fixture fixture = fixture();
             try {
                 ToggleButton toggle = (ToggleButton) fixture.app().atmosphere.weatherIndoorsToggle;
-                AppSettings preferences = (AppSettings) get(fixture.app(), "preferences");
+                AppSettings preferences = (AppSettings) fixture.app().preferences;
                 assertTrue(toggle.isDisabled());
                 var disabled = assertThrows(dmmt.api.LocalApiServer.ApiException.class,
                         () -> fixture.api().execute("weather.indoors", Map.of()));
@@ -59,7 +57,7 @@ class LocalControlApiTest {
                 assertFalse(toggle.isSelected());
                 fixture.api().execute("weather.type", Map.of("value", "Rain"));
                 assertTrue(toggle.isSelected());
-                ControlVisibility visibility = (ControlVisibility) get(fixture.app(), "dmControlVisibility");
+                ControlVisibility visibility = (ControlVisibility) fixture.app().dmControlVisibility;
                 preferences.setHiddenControls(java.util.Set.of("weather.indoors"));
                 visibility.apply(preferences.hiddenControls());
                 assertFalse(toggle.getParent().isVisible());
@@ -104,7 +102,7 @@ class LocalControlApiTest {
     void opacityCommandsCommitMouseReleaseUndoOnceAndNeverTriggerPointerActions() throws Exception {
         onFx(() -> {
             Fixture fixture = fixture();
-            Slider slider = (Slider) fixture.app().controls.overlayAlphaSlider;
+            Slider slider = (Slider) fixture.app().overlayControls.alphaSlider;
             slider.getParent().setOnMousePressed(event -> fail("API gesture must not bubble to pointer actions"));
             fixture.api().execute("effects.opacity", Map.of("value", "0.8"));
             assertEquals(.8, fixture.selected().getAlpha(), 1e-9);
@@ -147,7 +145,7 @@ class LocalControlApiTest {
             try {
                 fixture.api().execute("fog.sharpness", Map.of("value", Integer.toString(target)));
                 assertEquals(target, FogService.getCellsPerGrid());
-                AppSettings preferences = (AppSettings) get(fixture.app(), "preferences");
+                AppSettings preferences = (AppSettings) fixture.app().preferences;
                 assertEquals(target, preferences.getInt("fog.cellsPerGrid", -1));
             } finally {
                 FogService.setCellsPerGrid(sharpnessBefore);
@@ -216,15 +214,15 @@ class LocalControlApiTest {
             DmProject project = DmProject.builder().build();
             app.state.setProject(project);
             app.controls.createControlsPanel(owner);
-            DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
-            set(app, "controlApi", api);
+            DmControlApi api = new DmControlApi((ControlVisibility) app.dmControlVisibility);
+            app.controlApi = api;
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("selected").color("#445566").alpha(.4).build());
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("other").color("#ABCDEF").alpha(.3).build());
             app.state.setSelectedOverlayId("selected");
             app.overlayEditing.syncOverlayControls(project.getOverlays().getFirst());
-            return new Fixture(app, project, (DmControlApi) get(app, "controlApi"));
+            return new Fixture(app, project, (DmControlApi) app.controlApi);
         } finally {
             owner.close();
             if (previous == null) System.clearProperty(AppSettings.SYSTEM_PROPERTY);
@@ -246,18 +244,6 @@ class LocalControlApiTest {
         int undoSize() throws Exception {
             return app.editorHistory.undoEntries().size();
         }
-    }
-
-    private static Object get(Object instance, String name) throws Exception {
-        Field field = instance.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(instance);
-    }
-
-    private static void set(Object instance, String name, Object value) throws Exception {
-        Field field = instance.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(instance, value);
     }
 
     private static void onFx(CheckedAction action) throws Exception {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createVariant, variantNameProblem, type CatalogObject } from './catalog-fields';
-import { liveCatalog } from './catalog-fixtures';
+import { liveCatalog } from './test-support/catalog-fixtures';
 
 describe('compendium copies', () => {
   it('creates renamed variants whose buffs stack with the base item', () => {

@@ -1,10 +1,11 @@
-// Task CE4: the controls of a step's fields, generated from the descriptors (docs/CATALOG_EDITOR.md, principles 2 and 3): number
+// The controls of a step's fields, generated from the descriptors (docs/CATALOG_EDITOR.md, principles 2 and 3): number
 // sources (a fixed number, based on…, dice, an expert formula), dice pickers, resource pickers, dropdowns with plain labels,
 // switches, texts, lists and groups. Each control reads and writes one JSON Pointer of the entry through the model; it writes only
 // when the GM changes it, so drawing a screen never changes the entry. What a control cannot show (an unusual formula, an unknown
 // value) is kept verbatim as a "custom" chip, read out in words where possible and editable in expert view.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { button, el } from '../core/dom';
+import { isObject } from '../core/util/json';
 import { parseSyntax } from './expression-syntax';
 import {
   buildCharacter, buildCharacterList, buildNumber, describeCondition, parseCharacter, parseCharacterList, describeFormula, describeNumber, offeredQuantities, parseNumber,
@@ -18,7 +19,8 @@ import { placementProblem, type StepPlace } from './contexts';
 import { childPointer, splitPointer, type EntryModel, type Json } from './model';
 import { rollTarget, usesWords, type SummaryNames } from './summary';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
-import { button, el, focusKey, row, select } from './ui';
+import { focusKey, row, select } from './ui';
+import { capitalize } from '../core/util/format';
 
 /** What every control needs: the model, the view, the names of the automation being edited and where its formulas run. */
 export interface FieldContext {
@@ -39,7 +41,6 @@ export interface FieldContext {
   refresh(): void;
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Names things by their labels, never by internal names (the summary's own rules). */
 export function namer(names: SummaryNames): Namer {
@@ -158,7 +159,8 @@ function basedPattern(simple: Simple): NumberPattern {
   return { kind: 'based', of: simple.of, steps };
 }
 
-const quantityKey = (quantity: Quantity) => JSON.stringify({ ...quantity, wrap: undefined });
+/** Identity of a quantity regardless of its wrapping. */
+export const quantityKey = (quantity: Quantity) => JSON.stringify({ ...quantity, wrap: undefined });
 
 function quantityLabel(quantity: Quantity, names: SummaryNames): string {
   return capitalize(describeNumber({ kind: 'based', of: quantity, steps: [] }, formulaNames(names), namer(names)) ?? VALUE_WORDS.custom);
@@ -409,7 +411,7 @@ export function resourceControl(ctx: FieldContext, pointer: string, field: Field
 
 /**
  * A dropdown of plain labels; a value it does not know is kept and offered as "custom". `unset` words the choice of a field that
- * is not set (task CE7: what the game does then, such as "you make"), instead of "not set".
+ * is not set (what the game does then, such as "you make"), instead of "not set".
  */
 export function choiceControl(ctx: FieldContext, pointer: string, field: FieldDescriptor, options: readonly ChoiceOption[] = field.options ?? [],
   unset: string = EDITOR_WORDS.notSet): HTMLElement {
@@ -475,7 +477,7 @@ function referenceOptions(ctx: FieldContext, ref: FieldDescriptor['ref']): Array
   switch (ref) {
     case 'counter': return Object.entries(names.counters).map(([id, counter]) => ({ value: id, label: usesWords(counter.max, counter.per) }));
     case 'resource': return Object.entries(names.resources).map(([id, label]) => ({ value: id, label: label ? `“${label}”` : VALUE_WORDS.sharedPool }));
-    // Task CE7: unlabelled saved values are told apart by their number, not their internal name.
+    // Unlabelled saved values are told apart by their number, not their internal name.
     case 'state': return Object.entries(names.states).map(([id, label], i, all) => ({ value: id,
       label: label ? `“${label}”` : all.length > 1 ? `${VALUE_WORDS.savedValue} ${i + 1}` : VALUE_WORDS.savedValue }));
     case 'rule': return Object.entries(names.rules).map(([id, label]) => ({ value: id, label: label ? `“${label}”` : VALUE_WORDS.rule }));
@@ -608,7 +610,7 @@ const withFormula = (ctx: FieldContext, pointer: string, field: FieldDescriptor,
   ctx.expert ? el('div', { class: 'ee-inline' }, control, formulaInput(ctx, pointer, field.name)) : control;
 
 /**
- * Task CE7: "Whose" (and "To", "From"): you, the character picked in an earlier step, or each picked character inside a "For
+ * "Whose" (and "To", "From"): you, the character picked in an earlier step, or each picked character inside a "For
  * each…" over that pick (`parseCharacter`). A formula that is none of these, or names a pick this step cannot read, stays custom.
  */
 export function characterControl(ctx: FieldContext, pointer: string, field: FieldDescriptor): HTMLElement {
@@ -634,7 +636,7 @@ export function characterControl(ctx: FieldContext, pointer: string, field: Fiel
   return withFormula(ctx, pointer, field, control);
 }
 
-/** Task CE7: the "List" of a "For each…": the characters picked in an earlier step; any other list stays custom. */
+/** The "List" of a "For each…": the characters picked in an earlier step; any other list stays custom. */
 export function characterListControl(ctx: FieldContext, pointer: string, field: FieldDescriptor): HTMLElement {
   const value = ctx.model.get(pointer);
   const formula = parseCharacterList(value);

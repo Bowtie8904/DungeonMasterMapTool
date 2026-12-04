@@ -1,4 +1,4 @@
-// Task N1: shared and cross-source resource pools and the ownerless core tracks (scars, permanentHp) in the runtime.
+// Shared and cross-source resource pools and the ownerless core tracks (scars, permanentHp) in the runtime.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Shared and cross-source pools".
 import { describe, expect, it } from 'vitest';
 import { buildBatch } from './batch';
@@ -6,7 +6,7 @@ import type { ActorSnapshot } from './evaluate';
 import { collectPassiveStats, resolvePool, runRule, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Step } from './schema';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const traits = { Agility: 0, Strength: 0, Finesse: 0, Instinct: 0, Presence: 0, Knowledge: 0 };
 const hero = (): ActorSnapshot => ({
@@ -18,7 +18,7 @@ const hero = (): ActorSnapshot => ({
 });
 
 function validated(name: string, automation: Automation, key: string, extra: Partial<RuntimeSource> = {}): RuntimeSource {
-  // Task TX2b: the rules carry their required texts, as the source shows them.
+  // The rules carry their required texts, as the source shows them.
   withTexts(automation, name);
   validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: key, name, automation }] });
   return { key, kind: 'feature', id: key, name, category: 'classes', automation, ...extra };

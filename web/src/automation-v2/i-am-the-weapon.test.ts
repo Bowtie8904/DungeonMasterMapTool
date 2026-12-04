@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import { normalizeSheet, type CharacterSheet, type Weapon } from '../daggerheart/data';
@@ -13,7 +13,7 @@ import { derivedStats, statBreakdown, syncDerived } from '../daggerheart/engine'
 import { GENERATED_WEAPON_EFFECT, V1_EFFECT_SOURCE } from '../daggerheart/generated-weapon';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { featureIdentity } from '../entry-editor/parts';
-import { isObject } from './diagnostics';
+import { isObject } from '../core/util/json';
 
 type Row = Record<string, any>;
 const resource = (name: string) => fileURLToPath(new URL(`../../../src/test/resources/daggerheart/automation-v2/${name}`, import.meta.url));

@@ -1,8 +1,9 @@
+import { isObject } from './core/util/json';
 export type CatalogValue = string | number | boolean | null | CatalogObject | CatalogValue[];
 export interface CatalogObject { [key: string]: CatalogValue }
 
 export function isCatalogObject(value: CatalogValue | undefined): value is CatalogObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  return isObject(value);
 }
 
 export function cloneValue<T extends CatalogValue>(value: T): T { return structuredClone(value); }

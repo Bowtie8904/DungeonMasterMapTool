@@ -100,10 +100,7 @@ class CanvasMapRendererTest {
                 var fresh = new CanvasMapRenderer(engine);
                 Canvas expectedCanvas = new Canvas(320, 240);
                 fresh.renderFogMaskLayer(expectedCanvas.getGraphicsContext2D(), project, 320, 240, camera, true);
-                var targetField = CanvasMapRenderer.class.getDeclaredField("fogTarget");
-                targetField.setAccessible(true);
-                org.junit.jupiter.api.Assertions.assertArrayEquals((float[]) targetField.get(fresh),
-                        (float[]) targetField.get(renderer), 1e-6f);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(fresh.fogPass.fogTarget, renderer.fogPass.fogTarget, 1e-6f);
                 var expected = transparentSnapshot(expectedCanvas).getPixelReader();
                 for (int y = 0; y < 240; y++) {
                     for (int x = 0; x < 320; x++) {
@@ -1065,12 +1062,12 @@ class CanvasMapRendererTest {
     void gridOpacityInvalidatesCachedBase() {
         DmProject project = DmProject.builder().build();
         DmProject.CameraState camera = DmProject.CameraState.builder().build();
-        long before = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long before = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.OVERLAY);
 
         Tuning.apply(key -> key.equals(Tuning.GRID_OPACITY.key()) ? "0.5" : null);
 
-        assertNotEquals(before, CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        assertNotEquals(before, BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.OVERLAY));
     }
 
@@ -1079,17 +1076,17 @@ class CanvasMapRendererTest {
         DmProject project = DmProject.builder().build();
         DmProject.CameraState camera = DmProject.CameraState.builder().build();
 
-        long hidden = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long hidden = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.HIDDEN);
-        long overlay = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long overlay = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.OVERLAY);
-        long background = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long background = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.BACKGROUND);
 
         assertNotEquals(hidden, overlay);
         assertNotEquals(background, overlay);
         assertNotEquals(background, hidden);
-        assertEquals(hidden, CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        assertEquals(hidden, BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.HIDDEN));
     }
 }

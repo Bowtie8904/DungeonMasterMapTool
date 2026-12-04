@@ -4,7 +4,7 @@ import { favoriteKey } from './quick-access';
 import { renderSheetView, SheetBus } from './view';
 import { openDamageDialog } from './damage-view';
 import { weaponFrom } from './compendium';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 
 vi.mock('./damage-view', () => ({ openDamageDialog: vi.fn() }));
 

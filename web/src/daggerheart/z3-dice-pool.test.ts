@@ -5,12 +5,12 @@
 // (`expectedRoll`): the roll, the roll trigger on another character's roll, the Hope spend and removal, the mitigation and the
 // session duration.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule, type Operation } from '../automation-v2/runtime';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { ruleBlocker } from '../automation-v2/surfaces';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { applyDamage, availableMitigations, computeDamage, type DamageInput } from './damage';

@@ -1,11 +1,11 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { setDisabledCopycatSources } from '../daggerheart/copycat';
+import { currentSession, startSession } from '../core/session';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { sheetContext } from './dispatch';
 import { ABSENT, ActorRef, EntityRef, evaluate, evaluateValue, EvaluationError, isRecord, Optional, parse, record,
   ResourceHandle, type ActorSnapshot, type EvalEnv, type RuntimeValue } from './evaluate';
-import { readFixture, subsetViolation, type EvaluationCase, type Outcome } from './evaluation-fixture';
+import { readFixture, subsetViolation, type EvaluationCase, type Outcome } from '../test-support/evaluation-conformance';
 import type { Value } from './schema';
 
 // Shared with the Java host (EvaluationConformanceTest): evaluate.ts must produce each case's `expect`, and the Java
@@ -66,7 +66,7 @@ function env(item: EvaluationCase): EvalEnv {
 }
 
 function outcome(item: EvaluationCase): Outcome {
-  setDisabledCopycatSources(item.disabledActors ?? []);
+  currentSession().disabledActors = new Set(item.disabledActors ?? []);
   try {
     const environment = env(item);
     const value = item.expr !== undefined ? evaluate(parse(item.expr), environment) : evaluateValue(item.value as Value, environment);
@@ -75,7 +75,7 @@ function outcome(item: EvaluationCase): Outcome {
     if (error instanceof EvaluationError) return { error: { code: error.code, message: error.message } };
     throw error;
   } finally {
-    setDisabledCopycatSources([]);
+    startSession();
   }
 }
 

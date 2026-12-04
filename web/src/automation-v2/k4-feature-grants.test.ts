@@ -2,7 +2,7 @@
 // access, compendium) and the on-load hydration of granted features (updateCharacterAutomation). The host never reads either
 // field, so there is no host half beyond the shared validator fixtures.
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type Feature } from '../daggerheart/data';
 import { characterFeatureGroups, grantedFeatures, groupFeatures } from '../daggerheart/feature-groups';

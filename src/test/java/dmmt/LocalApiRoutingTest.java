@@ -10,9 +10,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -50,9 +47,7 @@ class LocalApiRoutingTest {
             var control = new javafx.scene.control.Button();
             var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
             api.add("player.freeze", control);
-            Method method = app.getClass().getDeclaredMethod("localApiBaseUrl");
-            method.setAccessible(true);
-            String base = (String) method.invoke(app);
+            String base = app.localApi.baseUrl();
             assertEquals(LocalApiServer.baseUrl(7071), base);
             api.setUrlOptionsVisible(true);
             api.attachUrlMenus(() -> base, ignored -> {});
@@ -93,14 +88,14 @@ class LocalApiRoutingTest {
         var app = fixture();
         FxApiDispatcher.call(() -> {
             var host = app.library.createBrowserHost();
-            var settings = (AppSettings) get(app, "preferences");
+            var settings = (AppSettings) app.preferences;
             var recent = new dmmt.service.RecentMaps(settings);
             recent.record(temp.resolve("maps").resolve("Test.dmmap"));
-            var browser = new dmmt.ui.MapBrowser((MapLibraryService) get(app, "mapLibrary"), host, recent);
+            var browser = new dmmt.ui.MapBrowser((MapLibraryService) app.mapLibrary, host, recent);
             var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
             api.add("maps.previous", browser.previousMapButton());
-            set(app, "mapBrowser", browser);
-            set(app, "controlApi", api);
+            app.mapBrowser = browser;
+            app.controlApi = api;
             (app.state.getProject()).getOverlays()
                     .add(DmProject.OverlayShape.builder().id("unsaved").build());
             return null;
@@ -114,7 +109,7 @@ class LocalApiRoutingTest {
         assertEquals(409, unsaved.status());
         assertTrue(unsaved.getMessage().contains("Save the new map"));
         assertNull(app.state.getProjectFile());
-        assertEquals(false, app.localApiRoutes.isActionRunning());
+        assertEquals(false, app.localApi.routes.isActionRunning());
         FxApiDispatcher.call(() -> {
             app.state.setIoBusy(true);
             return null;
@@ -128,17 +123,15 @@ class LocalApiRoutingTest {
         var app = fixture();
         try {
             FxApiDispatcher.call(() -> {
-                AppSettings settings = (AppSettings) get(app, "preferences");
-                Method base = app.getClass().getDeclaredMethod("localApiBaseUrl");
-                base.setAccessible(true);
+                AppSettings settings = (AppSettings) app.preferences;
                 var button = new javafx.scene.control.Button();
                 var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
                 api.add("player.freeze", button);
                 api.setUrlOptionsVisible(true);
                 api.attachUrlMenus(() -> {
                     try {
-                        return (String) base.invoke(app);
-                    } catch (ReflectiveOperationException ex) {
+                        return app.localApi.baseUrl();
+                    } catch (RuntimeException ex) {
                         throw new IllegalStateException(ex);
                     }
                 }, ignored -> {});
@@ -152,7 +145,7 @@ class LocalApiRoutingTest {
                     var maps = (List<?>) request(app, "/api/maps", Map.of());
                     var map = (Map<?, ?>) maps.getFirst();
                     assertEquals(expected + "/api/maps/" + map.get("id") + "/switch", map.get("url"));
-                    assertNull(get(app, "localApiServer"));
+                    assertNull(app.localApi.server);
                 }
                 return null;
             });
@@ -169,7 +162,7 @@ class LocalApiRoutingTest {
                 var app = new DungeonMasterMapToolApplication();
                 var service = new ProjectService();
                 service.save(temp.resolve("maps").resolve("Test.dmmap"), DmProject.builder().build());
-                set(app, "mapLibrary", new MapLibraryService(temp.resolve("maps"), service));
+                app.mapLibrary = new MapLibraryService(temp.resolve("maps"), service);
                 app.state.setProject(DmProject.builder().build());
                 return app;
             } finally {
@@ -244,7 +237,7 @@ class LocalApiRoutingTest {
     }
 
     private static Object request(DungeonMasterMapToolApplication app, String path, Map<String, String> query) {
-        return app.localApiRoutes.handle(path, query);
+        return app.localApi.routes.handle(path, query);
     }
 
             @Test
@@ -256,28 +249,28 @@ class LocalApiRoutingTest {
                         port = free.getLocalPort();
                     }
                     applyApiSettings(app, true, port);
-                    LocalApiServer first = (LocalApiServer) get(app, "localApiServer");
+                    LocalApiServer first = app.localApi.server;
                     assertNotNull(first);
                     assertResponds(first.baseUrl());
                     applyApiSettings(app, true, port);
-                    assertSame(first, get(app, "localApiServer"));
+                    assertSame(first, app.localApi.server);
                     applyApiSettings(app, true, occupied.getLocalPort());
-                    assertSame(first, get(app, "localApiServer"));
+                    assertSame(first, app.localApi.server);
                     assertResponds(first.baseUrl());
                     int replacementPort;
                     try (var free = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
                         replacementPort = free.getLocalPort();
                     }
                     applyApiSettings(app, true, replacementPort);
-                    var replacement = (LocalApiServer) get(app, "localApiServer");
+                    var replacement = app.localApi.server;
                     assertNotSame(first, replacement);
                     assertResponds(replacement.baseUrl());
                     assertUnavailable(first.baseUrl());
                     applyApiSettings(app, false, replacementPort);
-                    assertNull(get(app, "localApiServer"));
+                    assertNull(app.localApi.server);
                     assertUnavailable(replacement.baseUrl());
                     applyApiSettings(app, true, replacementPort);
-                    assertResponds(((LocalApiServer) get(app, "localApiServer")).baseUrl());
+                    assertResponds((app.localApi.server).baseUrl());
                 } finally {
                     FxApiDispatcher.call(() -> {
                         app.stop();
@@ -291,13 +284,11 @@ class LocalApiRoutingTest {
 
             private static void applyApiSettings(DungeonMasterMapToolApplication app, boolean enabled, int port) {
                 FxApiDispatcher.call(() -> {
-                    set(app, "statusLabel", new javafx.scene.control.Label());
-                    AppSettings settings = (AppSettings) get(app, "preferences");
+                    app.statusBarView.statusLabel = new javafx.scene.control.Label();
+                    AppSettings settings = (AppSettings) app.preferences;
                     settings.applyEdit("api.enabled", Boolean.toString(enabled));
                     settings.applyEdit("api.port", Integer.toString(port));
-                    Method method = app.getClass().getDeclaredMethod("applyLocalApiSettings");
-                    method.setAccessible(true);
-                    method.invoke(app);
+                    app.localApi.applySettings();
                     return null;
                 });
             }
@@ -428,20 +419,8 @@ class LocalApiRoutingTest {
             var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
             api.add("effects.opacity", new javafx.scene.control.Slider(0.1, 1, 0.5));
             api.add("fog.enabled", new javafx.scene.control.ToggleButton());
-            set(app, "controlApi", api);
+            app.controlApi = api;
             return null;
         });
-    }
-
-    private static Object get(Object instance, String name) throws Exception {
-        Field field = instance.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(instance);
-    }
-
-    private static void set(Object instance, String name, Object value) throws Exception {
-        Field field = instance.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(instance, value);
     }
 }

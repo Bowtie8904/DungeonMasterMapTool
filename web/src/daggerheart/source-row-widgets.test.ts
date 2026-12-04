@@ -1,11 +1,11 @@
 // Controls of a v2 source's sheet row, with live catalog entries where one exists: the Unstoppable Die counter of an active effect
 // (Guardian), the editable Banish difficulty (Banish), and an action that asks for confirmation first.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom, openDialog, settle, type FakeElement } from '../automation-v2/test-dom';
-import { withTexts } from '../automation-v2/test-texts';
+import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
+import { withTexts } from '../test-support/automation-texts';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { renderSheetView, SheetBus } from './view';

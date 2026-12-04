@@ -45,16 +45,21 @@ class PlayerLayerRetentionTest {
             project.getTokens().add(DmProject.TokenInstance.builder().id("instance").definitionId("hero")
                     .x(64).y(48).playerVisible(true).build());
             app.state.setProject(project);
-            ((LightingEngine) get(app, "lightingEngine")).update(project);
+            ((LightingEngine) app.lightingEngine).update(project);
             Stage stage = new Stage();
             StackPane root = new StackPane();
-            for (String name : List.of("playerBaseCanvas", "playerFloorEffectsCanvas", "playerTokenCanvas", "playerBrightCoreCanvas", "playerAmbientCanvas",
-                    "playerCanvas", "playerLightningCanvas", "playerWeatherCanvas", "playerForegroundCanvas",
-                    "playerFogMaskCanvas", "playerFogCanvas")) {
-                Canvas canvas = new Canvas(128, 96);
-                set(app.playerWindow, name, canvas);
-                root.getChildren().add(canvas);
-            }
+            PlayerWindowController window = app.playerWindow;
+            window.playerBaseCanvas = addLayer(root);
+            window.playerFloorEffectsCanvas = addLayer(root);
+            window.playerTokenCanvas = addLayer(root);
+            window.playerBrightCoreCanvas = addLayer(root);
+            window.playerAmbientCanvas = addLayer(root);
+            window.playerCanvas = addLayer(root);
+            window.playerLightningCanvas = addLayer(root);
+            window.playerWeatherCanvas = addLayer(root);
+            window.playerForegroundCanvas = addLayer(root);
+            window.playerFogMaskCanvas = addLayer(root);
+            window.playerFogCanvas = addLayer(root);
             PlayerViewTransition transition = new PlayerViewTransition(root);
             app.playerWindow.playerTransition = transition;
             app.playerWindow.playerStage = stage;
@@ -104,12 +109,12 @@ class PlayerLayerRetentionTest {
                 app.playerWindow.pruneLaserTrail();
                 render(app);
                 assertFalse(pointers.isVisible());
-                set(app, "showScaleTestSquare", true);
+                app.showScaleTestSquare = true;
                 render(app);
                 assertTrue(pointers.isVisible());
-                set(app, "showScaleTestSquare", false);
+                app.showScaleTestSquare = false;
 
-                set(app, "handoutWindow", handout);
+                app.handoutWindow = handout;
                 ((ToggleButton) get(handout, "showToggle")).fire();
                 render(app);
                 assertFalse(((Canvas) app.playerWindow.playerBaseCanvas).isVisible());
@@ -138,6 +143,12 @@ class PlayerLayerRetentionTest {
         app.playerWindow.renderPlayer();
     }
 
+    private static Canvas addLayer(StackPane root) {
+        Canvas canvas = new Canvas(128, 96);
+        root.getChildren().add(canvas);
+        return canvas;
+    }
+
     private static Object invoke(Object target, String name, Class<?>[] types, Object... values) throws Exception {
         var method = target.getClass().getDeclaredMethod(name, types);
         method.setAccessible(true);
@@ -146,10 +157,6 @@ class PlayerLayerRetentionTest {
 
     private static Object get(Object target, String name) throws Exception {
         return field(target, name).get(target);
-    }
-
-    private static void set(Object target, String name, Object value) throws Exception {
-        field(target, name).set(target, value);
     }
 
     private static Field field(Object target, String name) throws Exception {

@@ -1,5 +1,5 @@
 // The served catalog's Beastform forms compose through `composeForm`; the catalog refresh keeps the elemental feature lists.
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';

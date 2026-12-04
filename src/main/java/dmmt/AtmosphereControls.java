@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
@@ -83,7 +84,7 @@ final class AtmosphereControls {
         lightTintValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(newValue.doubleValue()));
@@ -92,7 +93,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitLightTint();
             }
         });
@@ -131,7 +132,7 @@ final class AtmosphereControls {
         brightCoreValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(newValue.doubleValue()));
@@ -140,7 +141,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitBrightCore();
             }
         });
@@ -177,7 +178,7 @@ final class AtmosphereControls {
         ambientBrightnessValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(formatAmbientBrightness(newValue.doubleValue()));
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getLighting().putAmbientBrightness(app.state.getProject().getLighting().getTimeOfDayPreset(), newValue.doubleValue());
@@ -186,7 +187,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitAmbientBrightness();
             }
         });
@@ -245,7 +246,7 @@ final class AtmosphereControls {
             int cells = (int) Math.round(slider.getValue());
             if (cells != FogService.getCellsPerGrid()) {
                 FogService.setCellsPerGrid(cells);
-                app.preferences.putInt(DungeonMasterMapToolApplication.PREF_FOG_CELLS_PER_GRID, FogService.getCellsPerGrid());
+                app.prefs.set(AppPreferences.FOG_CELLS_PER_GRID, FogService.getCellsPerGrid());
                 app.status("Fog sharpness: " + FogService.getCellsPerGrid() + " cells per tile.");
             }
         };
@@ -274,7 +275,7 @@ final class AtmosphereControls {
         fade.setSelected(CanvasMapRenderer.isFogFadeEnabled());
         fade.setOnAction(e -> {
             CanvasMapRenderer.setFogFadeEnabled(fade.isSelected());
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_FOG_FADE, fade.isSelected());
+            app.prefs.set(AppPreferences.FOG_FADE, fade.isSelected());
             app.lastInputNanos = System.nanoTime();
         });
         Slider slider = new Slider(0, CanvasMapRenderer.maxFogSoftness(), CanvasMapRenderer.getFogSoftness());
@@ -288,7 +289,7 @@ final class AtmosphereControls {
             double softness = Math.round(newValue.doubleValue() * 20) / 20.0;
             value.setText(Math.round(softness * 100) + "%");
             CanvasMapRenderer.setFogSoftness(softness);
-            app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_FOG_SOFTNESS, softness);
+            app.prefs.set(AppPreferences.FOG_SOFTNESS, softness);
             app.lastInputNanos = System.nanoTime();
         });
         FontIcon icon = Icons.icon(MaterialDesignB.BLUR_LINEAR);
@@ -306,7 +307,7 @@ final class AtmosphereControls {
         weatherBox.setMaxWidth(Double.MAX_VALUE);
         Icons.tooltip(weatherBox, "Ambient weather for this map, shown to DM and players above the map and below fog and text.");
         weatherBox.setOnAction(e -> {
-            if (!app.controls.syncingControls && weatherBox.getValue() != null) {
+            if (!app.controlsSync.active && weatherBox.getValue() != null) {
                 changeWeather(weatherBox.getValue().key(), currentWeather().getIntensity());
             }
         });
@@ -326,7 +327,7 @@ final class AtmosphereControls {
         weatherIntensityValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getWeather().setIntensity(newValue.doubleValue());
@@ -335,7 +336,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitWeatherIntensity();
             }
         });
@@ -379,7 +380,7 @@ final class AtmosphereControls {
         lightningIntervalValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(String.format(Locale.ROOT, "%.1f s", newValue.doubleValue()));
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             currentWeather().setLightningIntervalSeconds(newValue.doubleValue());
@@ -388,7 +389,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitLightningInterval();
             }
         });

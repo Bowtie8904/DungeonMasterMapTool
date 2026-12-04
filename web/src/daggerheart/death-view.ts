@@ -1,9 +1,9 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import type { CharacterSheet } from './data';
 import { basicDeathOptions, canMakeDeathMove, recoverableHp, undyingTexts, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import type { RollMessage } from '../protocol';
 import { sharedText } from './text-catalog';
-import { formatText } from './texts';
+import { formatText } from '../core/util/text-template';
 
 export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (move: DeathMove, extras?: DeathMoveExtras) => Promise<void>, load?: () => Promise<DeathOptions>, initial?: string): void {
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
@@ -12,8 +12,7 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     el('option', { value: 'blaze' }, sharedText('death.title.blaze')),
     el('option', { value: 'avoid' }, sharedText('death.title.avoid')),
     el('option', { value: 'risk' }, sharedText('death.title.risk')));
-  // Task TX2c: the core moves' descriptions are shared texts; a source move's is its declaration's, sent with the host's options
-  // (task TX3c).
+  // The core moves' descriptions are shared texts; a source move's is its declaration's, sent with the host's options.
   const descriptions: Partial<Record<DeathMove, string>> = {
     blaze: sharedText('death.text.blaze'),
     avoid: sharedText('death.text.avoid'),
@@ -35,7 +34,7 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     const relevant = options.bonuses.filter(b => b.moves.includes(move));
     const spendBonus = relevant.find(b => b.kind === 'hopeSpend');
     const maskBonus = relevant.find(b => b.kind === 'mask');
-    // Task TX3c: the bonuses' field labels are their declarations' texts (sent with the host's options).
+    // The bonuses' field labels are their declarations' texts (sent with the host's options).
     const spend = el('input', { type: 'number', min: '0', max: String(c.hope.on), step: '1', value: '0', ariaLabel: spendBonus?.field ?? '' });
     const mask = el('input', { type: 'checkbox', ariaLabel: maskBonus?.field ?? '' });
     const wearing = el('input', { type: 'checkbox', ariaLabel: maskBonus?.confirm ?? '' });
@@ -90,7 +89,7 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     void load().then(result => {
       if (!backdrop.isConnected) return;
       options = result;
-      // Task RD4: a source the host could not use is left out; the base moves stay available.
+      // A source the host could not use is left out; the base moves stay available.
       notes.replaceChildren(...(result.problems ?? []).map(problem => el('p', { class: 'muted' }, problem)));
       select.replaceChildren(...result.options.map(o => el('option', { value: o.move }, o.disabled ? sharedText('death.dialog.withReason', { text: o.label, reason: o.disabled }) : o.label)));
       select.value = result.options.some(o => o.move === initial) ? initial! : result.options[0]?.move ?? '';

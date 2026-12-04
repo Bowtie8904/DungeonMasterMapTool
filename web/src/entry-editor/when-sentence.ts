@@ -1,16 +1,16 @@
-// Task CE7: the "When" part of a behaviour as a sentence with dropdowns in it (mockup Automation.html: "Before you make [an attack
+// The "When" part of a behaviour as a sentence with dropdowns in it (mockup Automation.html: "Before you make [an attack
 // roll] [with this weapon], it is [a choice the player may take]"), one sentence per kind of behaviour (`WHEN_SENTENCES`), built
 // from the trigger descriptors (`TRIGGERS`). Fields a sentence does not name, rare ones and settings that do not apply to the chosen
 // event sit under "More settings", so every field stays reachable; unknown keys are kept as they are, as everywhere else.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { REST_EVENTS, type Trigger } from '../automation-v2/schema';
 import { EVENTS, TRIGGERS } from './descriptors';
 import { WHEN_SENTENCES } from './editor-words';
 import { choiceControl, fieldControl, fieldRows, toggleControl, type FieldContext } from './field-controls';
 import { childPointer } from './model';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
-import { el } from './ui';
+import { el } from '../core/dom';
 
 /** Events whose behaviour is a rest choice or an incoming-damage option, so the player may be asked (`activation`). */
 const CHOICE_EVENTS: readonly string[] = [...REST_EVENTS, 'damage.before'];

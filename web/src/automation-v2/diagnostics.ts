@@ -1,3 +1,4 @@
+import { isObject, pointer } from '../core/util/json';
 export interface Diagnostic {
   path: string;
   code: string;
@@ -5,14 +6,6 @@ export interface Diagnostic {
   category?: string;
   entryId?: string;
   entryName?: string;
-}
-
-export function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-export function pointer(path: string, key: string | number): string {
-  return `${path}/${String(key).replace(/~/g, '~0').replace(/\//g, '~1')}`;
 }
 
 export class CatalogValidationError extends Error {

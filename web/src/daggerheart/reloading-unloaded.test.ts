@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildRequestBatch } from '../automation-v2/batch';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived, weaponAttackBlocker, type ActiveEffect } from './engine';

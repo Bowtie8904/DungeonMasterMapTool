@@ -2,12 +2,12 @@
 // reaction roll a chat prompt opens, spell damage counted by the Spellcast trait, a resource roll paid in gold, and the stat source
 // tooltip with a passive v2 modifier the sheet cannot fold.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
-import { withTexts } from '../automation-v2/test-texts';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
+import { withTexts } from '../test-support/automation-texts';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';

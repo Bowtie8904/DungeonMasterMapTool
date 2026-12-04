@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, TRAIT_ORDER, type CharacterSheet } from './data';
 import { derivedStats, syncDerived, traitTotal, type RestKind } from './engine';
@@ -10,7 +10,7 @@ import { v2RestQuestions, v2RestRule } from './rest-v2';
 import { syncAutomationState } from './automation-state';
 import { updateCharacterAutomation } from './persist';
 import { sheetSources } from '../automation-v2/dispatch';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { openRestDialog } from './rest-view';
 import type { Automation, Rule, Step } from '../automation-v2/schema';
 

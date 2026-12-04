@@ -5,9 +5,9 @@ import { sheetContext, sheetSources } from './dispatch';
 import { COMMIT_UNAVAILABLE, dialogInteractions, ROLL_REQUEST_UNAVAILABLE, unavailableCommit } from './interactions';
 import { CANCELLED } from './runtime';
 import type { Automation } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 import { runAndCommit, type V2CommitRequest } from './surfaces';
-import { type FakeElement, installFakeDom, openDialog, settle } from './test-dom';
+import { type FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

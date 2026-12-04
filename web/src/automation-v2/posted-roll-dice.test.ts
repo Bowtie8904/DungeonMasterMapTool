@@ -2,7 +2,7 @@
 // dice, Manipulate Magic doubles one, and the Foraged Luck Charm rerolls one die of any pool. Hand-written rules cover the edits the
 // runtime refuses.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { postedRoll } from '../daggerheart/v2-sheet';
@@ -10,7 +10,7 @@ import type { RollMessage } from '../protocol';
 import { sheetContext, sheetSources } from './dispatch';
 import { CANCELLED, runRule, type DiceRequest, type Interactions } from './runtime';
 import type { Automation, Rule } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 type Feature = { name: string; text: string; automation?: Automation };
 type Entry = { id: string; name: string; text: string; automation?: Automation; features?: Feature[] };

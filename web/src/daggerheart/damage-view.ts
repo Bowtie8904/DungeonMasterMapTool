@@ -1,6 +1,6 @@
-import { formatText } from './texts';
+import { formatText } from '../core/util/text-template';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
-import { el } from '../login';
+import { el } from '../core/dom';
 import { confirmDialog } from '../dialogs';
 import type { CharacterSheet } from './data';
 import type { FeatureRequest } from '../api';
@@ -11,7 +11,7 @@ import {
 import { v2ClearsStress, v2Scope, v2Uses } from './mitigation-v2';
 import { isKey } from '../keys';
 
-/** The recovery control v1's `recoveryChoice` shows; a v2 rule's `choose` declares its own (task L2b). */
+/** The recovery control v1's `recoveryChoice` shows; a v2 rule's `choose` declares its own. */
 const v1Recovery = () => ({ prompt: sharedText('damageDialog.v1Recovery.prompt'), ariaLabel: sharedText('damageDialog.v1Recovery.ariaLabel'),
   options: [{ id: 'hope', label: sharedText('damageDialog.v1Recovery.hope') }, { id: 'stress', label: sharedText('damageDialog.v1Recovery.stress') }] });
 
@@ -59,7 +59,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   };
   const limits = (m: AvailableMitigation): string[] => {
     const bits: string[] = [];
-    // Task L1: a v2 option's uses are the counters its rule spends (`N/M left`).
+    // A v2 option's uses are the counters its rule spends (`N/M left`).
     if (m.v2?.source && !m.v2.problem) {
       try {
         for (const use of v2Uses(v2Scope(c), m.v2)) bits.push(sharedText('damageDialog.usesLeft', { left: Math.max(0, use.max - use.used), max: use.max }));
@@ -201,7 +201,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         const built = buildDamage(c);
         let reportResolved = built.resolved;
         const zoneDamage = built.resolved.applied.some(m => m.option.protectionZone);
-        // Task L2b: a v2 option that clears Stress is settled by the host as v1's `clearStress` is.
+        // A v2 option that clears Stress is settled by the host as v1's `clearStress` is.
         const hostDamage = zoneDamage || built.resolved.applied.some(m => m.option.giveFear || m.option.hiddenRoll || m.option.clearStress
           || m.v2 && v2ClearsStress(m.v2));
         const toRequest = (sheet: CharacterSheet) => {
@@ -244,12 +244,12 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   amount.focus();
 }
 
-/** `text` with the option's cost and limits `info` in parentheses, when it has any (task TX4). */
+/** `text` with the option's cost and limits `info` in parentheses, when it has any. */
 function withInfo(text: string, info: string): string {
   return info ? sharedText('damageDialog.withInfo', { text, info }) : text;
 }
 
-/** A passive option's line: applied or not, with the dice it rolled or the reason it does not apply (task TX4). */
+/** A passive option's line: applied or not, with the dice it rolled or the reason it does not apply. */
 function passiveLine(on: boolean, name: string, option: string, faces: number[] | undefined, reason: string | null | undefined): string {
   let line = sharedText(on ? 'damageDialog.passive.applied' : 'damageDialog.passive.notApplied', { name, option });
   if (faces) line = sharedText('damageDialog.passive.rolled', { text: line, faces: faces.join(sharedJoin('damage.facesJoin')) });
@@ -257,7 +257,7 @@ function passiveLine(on: boolean, name: string, option: string, faces: number[] 
   return line;
 }
 
-/** A mitigation option's text: its required `texts.option` (task TX2b). */
+/** A mitigation option's text: its required `texts.option`. */
 function mitigationLabel(option: { id?: string; label: string; texts?: { option?: string } }): string {
   if (!option.texts?.option) throw new Error(`Mitigation option "${option.id ?? option.label}" has no texts.option`);
   return formatText(option.texts.option, { label: option.label });

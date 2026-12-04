@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { activeCardSources, copycatCost, prepareBorrowedCard, setDisabledCopycatSources, uniqueCopycatCandidates } from './copycat';
+import { activeCardSources, copycatCost, prepareBorrowedCard, uniqueCopycatCandidates } from './copycat';
+import { currentSession, startSession } from '../core/session';
 import { emptyCharacter, type DomainCard } from './data';
 import { applyRest } from './engine';
 
@@ -31,12 +32,12 @@ describe('Copycat', () => {
     const c = borrow(card('Borrowed'));
     try {
       expect(activeCardSources(c).map(source => source.name)).toContain('Borrowed');
-      setDisabledCopycatSources(['other']);
+      currentSession().disabledActors = new Set(['other']);
       expect(activeCardSources(c).map(source => source.name)).not.toContain('Borrowed');
       expect(c.loadout[0].borrowedCard).toBeDefined();
-      setDisabledCopycatSources([]);
+      startSession();
       expect(activeCardSources(c).map(source => source.name)).toContain('Borrowed');
-    } finally { setDisabledCopycatSources([]); }
+    } finally { startSession(); }
   });
   it('rounds half printed level up and offers unique other-actor cards in ascending level', () => {
     expect(Array.from({ length: 8 }, (_, i) => copycatCost(i + 1))).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);

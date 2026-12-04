@@ -1,0 +1,254 @@
+package dmmt.render;
+
+import dmmt.model.DmProject;
+import dmmt.online.ActorTokenResources;
+import dmmt.online.OnlineTokenConditions;
+import javafx.geometry.VPos;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.Image;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static dmmt.render.CanvasMapRenderer.*;
+
+/**
+ * Tokens and what is drawn on them: the artwork, the defeated cross, condition badges, and the HUD (HP and
+ * Stress bars, Armor and Hope counters, name label, hidden badge).
+ */
+final class TokenDecorations {
+    private final CanvasMapRenderer renderer;
+    static final Map<String, Image> CONDITION_ICONS = new ConcurrentHashMap<>();
+    String resourceCampaignId;
+    Map<String, ActorTokenResources> actorResources = Map.of();
+
+    TokenDecorations(CanvasMapRenderer renderer) {
+        this.renderer = renderer;
+    }
+
+    void setActorResources(String campaignId, Map<String, ActorTokenResources> values) {
+        resourceCampaignId = campaignId;
+        actorResources = Map.copyOf(values);
+    }
+
+    ActorTokenResources resourcesOf(DmProject.TokenInstance token) {
+        return token.getActorId() != null && resourceCampaignId != null && resourceCampaignId.equals(token.getCampaignId())
+                ? actorResources.get(token.getActorId()) : null;
+    }
+
+    /** HUD data for the DM canvas: player actor resources, or the adversary's marked HP/Stress and Difficulty. */
+    ActorTokenResources hudOf(DmProject project, DmProject.TokenInstance token) {
+        var resources = resourcesOf(token);
+        if (resources != null) return resources;
+        DmProject.TokenDefinition definition = project.getTokenDefinitions().get(token.getDefinitionId());
+        return definition == null ? null : adversaryResources(definition, token);
+    }
+
+    record TokenDecorationState(double x, double y, double size, double rotation, DmProject.TokenShape shape,
+                                boolean playerVisible, boolean nameVisible, String name,
+                                ActorTokenResources resources) {
+    }
+
+    record TokenState(String id, double x, double y, double size, double rotation, String image, String color,
+                      DmProject.TokenShape shape, boolean border, boolean visible, List<String> conditions, boolean dead) {
+        static TokenState of(DmProject.TokenInstance token, DmProject project) {
+            var definition = project.getTokenDefinitions().get(token.getDefinitionId());
+            return new TokenState(token.getDefinitionId(), token.getX(), token.getY(), token.getSizeTiles(), token.getRotationDeg(),
+                    definition == null ? null : definition.getImage(), definition == null ? null : definition.getColor(),
+                    definition == null ? null : definition.getShape(), definition != null && definition.isBorder(),
+                    token.isPlayerVisible(), conditionState(token), isDefeated(token));
+        }
+    }
+
+    static boolean isDefeated(DmProject.TokenInstance token) {
+        return token.getAdversaryState() != null && token.getAdversaryState().isDead();
+    }
+
+    static void drawDefeatedCross(GraphicsContext gc, double diameter) {
+        double half = diameter * .4;
+        gc.save();
+        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        gc.setLineWidth(Math.max(3, diameter * .12));
+        gc.setStroke(Color.color(0, 0, 0, .75));
+        gc.strokeLine(-half, -half, half, half);
+        gc.strokeLine(-half, half, half, -half);
+        gc.setLineWidth(Math.max(2, diameter * .07));
+        gc.setStroke(Color.web("#e53935"));
+        gc.strokeLine(-half, -half, half, half);
+        gc.strokeLine(-half, half, half, -half);
+        gc.restore();
+    }
+
+    static List<String> conditionState(DmProject.TokenInstance token) {
+        return token.getConditions() == null ? List.of() : token.getConditions().stream()
+                .filter(Objects::nonNull)
+                .map(condition -> Objects.toString(condition.getId(), "") + ":"
+                        + Objects.toString(condition.getType(), "") + ":" + Objects.toString(condition.getName(), ""))
+                .toList();
+    }
+
+    void drawTokens(GraphicsContext gc, DmProject project, double width, double height,
+                    DmProject.CameraState camera, boolean playerMode, boolean decorations) {
+        for (DmProject.TokenInstance token : project.getTokens()) {
+            if (playerMode && !token.isPlayerVisible()) continue;
+            DmProject.TokenDefinition definition = project.getTokenDefinitions().get(token.getDefinitionId());
+            if (definition == null) continue;
+            double x = renderer.worldToScreenX(token.getX(), width, camera);
+            double y = renderer.worldToScreenY(token.getY(), height, camera);
+            double diameter = token.getSizeTiles() * project.getMap().getGrid().getPixelsPerCell() * camera.getZoom();
+            double radius = TokenGeometry.halfExtent(project, token) * camera.getZoom();
+            if (x + radius < 0 || y + radius < 0 || x - radius > width || y - radius > height) continue;
+            if (!decorations) {
+                gc.save();
+                if (!playerMode && !token.isPlayerVisible()) gc.setGlobalAlpha(.55);
+                gc.translate(x, y);
+                gc.rotate(token.getRotationDeg());
+                TokenArt.draw(gc, definition, 0, 0, diameter);
+                if (isDefeated(token)) {
+                    gc.rotate(-token.getRotationDeg());
+                    drawDefeatedCross(gc, diameter);
+                }
+                gc.restore();
+            }
+            if (!decorations) drawTokenConditionBadges(gc, token, x, y, radius);
+            if (decorations) {
+                gc.save();
+                var resources = hudOf(project, token);
+                double labelY = y + radius + 3;
+                if (resources != null) {
+                    double scale = Math.min(1, diameter / 64);
+                    double barWidth = Math.min(56, diameter - 48 * scale);
+                    double barY = y + diameter / 2 - 22 * scale;
+                    drawResourceBar(gc, x, barY, barWidth, scale, resources.hp(), resources.maxHp(), Color.web("#ef5350"));
+                    drawResourceBar(gc, x, barY + 10 * scale, barWidth, scale, resources.stress(), resources.maxStress(),
+                            Color.web("#ab7df0"));
+                    double counterOffset = barWidth / 2 + 12 * scale;
+                    if (resources.armor() != null)
+                        drawResourceCounter(gc, x - counterOffset, barY, scale, resources.armor(), false);
+                    if (resources.hope() != null)
+                        drawResourceCounter(gc, x + counterOffset, barY, scale, resources.hope(), true);
+                }
+                if (!token.isPlayerVisible()) {
+                    renderer.overlayPass.drawHiddenBadge(gc, x, y);
+                }
+                if (token.isNameVisible()) {
+                    gc.setFont(javafx.scene.text.Font.font(12));
+                    gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+                    gc.setFill(Color.color(0, 0, 0, .85));
+                    double labelWidth = Math.max(40, definition.getName().length() * 7 + 12);
+                    gc.fillRoundRect(x - labelWidth / 2, labelY, labelWidth, 20, 5, 5);
+                    gc.setFill(Color.WHITE);
+                    gc.setTextBaseline(VPos.BASELINE);
+                    gc.fillText(definition.getName(), x, labelY + 14);
+                }
+                gc.restore();
+            }
+        }
+    }
+
+    /** DM-only HUD data for adversary tokens: marked HP/Stress slots and Difficulty in the shield. */
+    static ActorTokenResources adversaryResources(DmProject.TokenDefinition definition,
+                                                  DmProject.TokenInstance token) {
+        var adversary = definition.getAdversary();
+        if (adversary == null) return null;
+        var state = token.getAdversaryState();
+        int hp = Math.max(0, adversary.getMaxHp());
+        int stress = Math.max(0, adversary.getMaxStress());
+        return new ActorTokenResources(
+                state == null ? 0 : Math.min(hp, Math.max(0, state.getMarkedHp())), hp,
+                state == null ? 0 : Math.min(stress, Math.max(0, state.getMarkedStress())), stress,
+                adversary.getDifficulty(), null);
+    }
+
+    void drawResourceCounter(GraphicsContext gc, double x, double y, double scale, int value, boolean hope) {
+        gc.save();
+        gc.translate(x, y + 9.5 * scale);
+        gc.scale(scale, scale);
+        gc.beginPath();
+        if (hope) {
+            for (int i = 0; i < 10; i++) {
+                double angle = -Math.PI / 2 + i * Math.PI / 5;
+                double radius = i % 2 == 0 ? 11 : 6.5;
+                double px = Math.cos(angle) * radius, py = Math.sin(angle) * radius;
+                if (i == 0) gc.moveTo(px, py);
+                else gc.lineTo(px, py);
+            }
+        } else {
+            gc.moveTo(-10, -11);
+            gc.lineTo(10, -11);
+            gc.lineTo(10, 1);
+            gc.quadraticCurveTo(10, 7, 0, 11);
+            gc.quadraticCurveTo(-10, 7, -10, 1);
+        }
+        gc.closePath();
+        gc.setFill(Color.web(hope ? "#f5b942" : "#78909c"));
+        gc.fill();
+        gc.setStroke(Color.web("#151a20"));
+        gc.setLineWidth(.7);
+        gc.stroke();
+        gc.setFont(Font.font("System", FontWeight.BOLD, 14));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        gc.setFill(Color.web("#151a20"));
+        gc.fillText(Integer.toString(value), 0, 0, 16);
+        gc.restore();
+    }
+
+    void drawResourceBar(GraphicsContext gc, double x, double y, double width, double scale,
+                         int value, int maximum, Color color) {
+        double left = x - width / 2;
+        double height = 9 * scale;
+        double rounding = 2 * scale;
+        gc.setFill(Color.web("#151a20"));
+        gc.fillRoundRect(left, y, width, height, rounding, rounding);
+        double filled = maximum > 0 ? width * value / maximum : 0;
+        if (filled > 0) {
+            gc.setFill(color);
+            gc.fillRoundRect(left, y, filled, height, rounding, rounding);
+        }
+        gc.setStroke(Color.color(1, 1, 1, .65));
+        gc.setLineWidth(.5 * scale);
+        gc.strokeRoundRect(left, y, width, height, rounding, rounding);
+        gc.setFont(Font.font("System", FontWeight.BOLD, 9 * scale));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        String text = value + "/" + maximum;
+        gc.setStroke(Color.color(0, 0, 0, .85));
+        gc.setLineWidth(1.5 * scale);
+        gc.strokeText(text, x, y + height / 2, width - 2 * scale);
+        gc.setFill(Color.WHITE);
+        gc.fillText(text, x, y + height / 2, width - 2 * scale);
+    }
+
+    void drawTokenConditionBadges(GraphicsContext gc, DmProject.TokenInstance token,
+                                  double x, double y, double radius) {
+        List<DmProject.TokenCondition> conditions = token.getConditions();
+        if (conditions == null || conditions.isEmpty()) return;
+        double badge = 19;
+        for (int i = 0; i < Math.min(conditions.size(), 5); i++) {
+            DmProject.TokenCondition condition = conditions.get(i);
+            if (condition == null) continue;
+            String type = condition.getType();
+            double bx = x + radius - badge / 2;
+            double by = y - radius + badge / 2 + i * badge * .9;
+            String iconId = OnlineTokenConditions.iconId(type, condition.getIconId());
+            gc.drawImage(conditionIcon(iconId), bx - badge / 2, by - badge / 2, badge, badge);
+        }
+    }
+
+    static Image conditionIcon(String iconId) {
+        return CONDITION_ICONS.computeIfAbsent(iconId, id -> {
+            var resource = Objects.requireNonNull(CanvasMapRenderer.class
+                    .getResource("/condition-icons/" + id + "_round.png"),
+                    "Missing bundled condition icon: " + id);
+            return new Image(resource.toExternalForm(), false);
+        });
+    }
+}

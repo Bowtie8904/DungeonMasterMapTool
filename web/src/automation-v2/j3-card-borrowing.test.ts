@@ -4,7 +4,7 @@
 // `OnlineSessionServerTest` (the `/api/copycat` list and the batch).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { clearBorrowedCard, copycatCost, prepareBorrowedCard } from '../daggerheart/copycat';
 import { mockCharacter, type CharacterSheet, type DomainCard } from '../daggerheart/data';
 import { buildBatch } from './batch';
@@ -13,7 +13,7 @@ import { CANCELLED, runRule, type BorrowChoice, type Interactions, type RuntimeS
 import type { Automation, Rule } from './schema';
 import { actionReport, ruleBlocker } from './surfaces';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 type Entry = { id: string; name: string; level?: number; automation?: Automation };
 const entries = (text: string) => (JSON.parse(text) as { entries: Entry[] }).entries;

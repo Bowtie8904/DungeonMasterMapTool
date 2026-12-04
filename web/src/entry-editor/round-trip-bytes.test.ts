@@ -1,15 +1,15 @@
-// Task CE6: the round-trip guarantee at the level of the file. Every maintained entry file is loaded the way the editor loads it
+// The round-trip guarantee at the level of the file. Every maintained entry file is loaded the way the editor loads it
 // (the host sends the parsed entry), saved through the same code path Save uses (`saveEntry`'s request body, JSON on the wire),
-// and the text the host writes for it (CE3's format, `test-host-format.ts`) must be the original file, byte for byte.
+// and the text the host writes for it (`test-support/entry-file-format.ts`) must be the original file, byte for byte.
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { CATEGORIES } from '../automation-v2/schema';
 import { EntryEditor } from './entry-editor';
 import { saveEntry, type EditorHttp } from './host-api';
 import { EntryModel } from './model';
-import { CATALOG_ROOT, catalogFiles } from './test-catalog';
-import { entryText, entryTextWith } from './test-host-format';
+import { CATALOG_ROOT, catalogFiles } from '../test-support/entry-catalog';
+import { entryText, entryTextWith } from '../test-support/entry-file-format';
 
 const folderOf = (category: string) => `${CATALOG_ROOT}${category}/`;
 

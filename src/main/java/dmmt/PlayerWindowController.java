@@ -1,5 +1,7 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
+import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.lighting.LightingEngine;
 import dmmt.model.DmProject;
@@ -80,6 +82,33 @@ final class PlayerWindowController {
             return;
         }
         LOG.info("Opening player window.");
+        StackPane root = createPlayerLayers();
+        playerTransition = new PlayerViewTransition(root);
+        Scene scene = new Scene(root, 1280, 720, Color.BLACK);
+
+        playerStage = new Stage(StageStyle.UNDECORATED);
+        playerStage.setTitle("Player View");
+        playerStage.getIcons().setAll(Icons.playerWindowIcons());
+        playerStage.setScene(scene);
+        playerStage.setOnHidden(event -> playerWindowHidden());
+
+        Screen target = resolveSelectedPlayerScreen();
+        Rectangle2D bounds = target.getBounds();
+        playerStage.setX(bounds.getMinX());
+        playerStage.setY(bounds.getMinY());
+        playerStage.setWidth(bounds.getWidth());
+        playerStage.setHeight(bounds.getHeight());
+        playerStage.show();
+        if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
+        boolean windowsIntegrationReady = WindowsPlayerWindow.configure(playerStage);
+        syncPlayerWindowToggle();
+        updatePlayerOutputStatus();
+        app.status(windowsIntegrationReady ? "Player window opened."
+                : "Player window opened, but Windows taskbar/Peek integration failed; see error output.");
+    }
+
+    /** The player render layers, sized with the window. */
+    private StackPane createPlayerLayers() {
         playerBaseCanvas = new Canvas(1280, 720);
         playerTokenCanvas = new Canvas(1280, 720);
         playerTokenState = new CanvasMapRenderer.TokenLayerState();
@@ -121,47 +150,29 @@ final class PlayerWindowController {
         playerFogMaskCanvas.heightProperty().bind(root.heightProperty());
         playerFogCanvas.widthProperty().bind(root.widthProperty());
         playerFogCanvas.heightProperty().bind(root.heightProperty());
-        playerTransition = new PlayerViewTransition(root);
-        Scene scene = new Scene(root, 1280, 720, Color.BLACK);
+        return root;
+    }
 
-        playerStage = new Stage(StageStyle.UNDECORATED);
-        playerStage.setTitle("Player View");
-        playerStage.getIcons().setAll(Icons.playerWindowIcons());
-        playerStage.setScene(scene);
-        playerStage.setOnHidden(event -> {
-            app.playerViewport.finishPlayerViewportDrag();
-            playerTransition.cancel();
-            playerTransition = null;
-            playerStage = null;
-            playerCanvas = null;
-            playerWeatherCanvas = null;
-            playerLightningCanvas = null;
-            playerForegroundCanvas = null;
-            playerBaseCanvas = null;
-            playerTokenCanvas = null;
-            playerTokenState = new CanvasMapRenderer.TokenLayerState();
-            playerBrightCoreCanvas = null;
-            playerAmbientCanvas = null;
-            playerFogMaskCanvas = null;
-            playerFogCanvas = null;
-            if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
-            syncPlayerWindowToggle();
-            updatePlayerOutputStatus();
-        });
-
-        Screen target = resolveSelectedPlayerScreen();
-        Rectangle2D bounds = target.getBounds();
-        playerStage.setX(bounds.getMinX());
-        playerStage.setY(bounds.getMinY());
-        playerStage.setWidth(bounds.getWidth());
-        playerStage.setHeight(bounds.getHeight());
-        playerStage.show();
+    /** Drops the closed window's layers; the player output and its toggle follow. */
+    private void playerWindowHidden() {
+        app.playerViewport.finishPlayerViewportDrag();
+        playerTransition.cancel();
+        playerTransition = null;
+        playerStage = null;
+        playerCanvas = null;
+        playerWeatherCanvas = null;
+        playerLightningCanvas = null;
+        playerForegroundCanvas = null;
+        playerBaseCanvas = null;
+        playerTokenCanvas = null;
+        playerTokenState = new CanvasMapRenderer.TokenLayerState();
+        playerBrightCoreCanvas = null;
+        playerAmbientCanvas = null;
+        playerFogMaskCanvas = null;
+        playerFogCanvas = null;
         if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
-        boolean windowsIntegrationReady = WindowsPlayerWindow.configure(playerStage);
         syncPlayerWindowToggle();
         updatePlayerOutputStatus();
-        app.status(windowsIntegrationReady ? "Player window opened."
-                : "Player window opened, but Windows taskbar/Peek integration failed; see error output.");
     }
 
     void closePlayerWindow() {
@@ -232,12 +243,12 @@ final class PlayerWindowController {
         refreshPlayerScreenSelector();
         if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
         if (app.controls.screenInchesSpinner != null) {
-            boolean wasSyncing = app.controls.syncingControls;
-            app.controls.syncingControls = true;
+            boolean wasSyncing = app.controlsSync.active;
+            app.controlsSync.active = true;
             try {
                 app.controls.screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
             } finally {
-                app.controls.syncingControls = wasSyncing;
+                app.controlsSync.active = wasSyncing;
             }
         }
     }
@@ -262,7 +273,7 @@ final class PlayerWindowController {
     }
 
     RemotePlayerSession.Point localLaserPoint() {
-        if (!(laserActive || app.canvas.laserToolActive) || !app.canvas.hoverInsideCanvas || laserTrail.isEmpty()) return null;
+        if (!(laserActive || app.pointer.laserToolActive) || !app.pointer.hoverInsideCanvas || laserTrail.isEmpty()) return null;
         var point = laserTrail.getLast();
         return new RemotePlayerSession.Point(point.x(), point.y());
     }
@@ -294,7 +305,7 @@ final class PlayerWindowController {
             var remoteHead = remoteLaserActive ? remoteLaserTrail.getLast() : null;
             remoteLaserTrail.removeIf(p -> p != remoteHead && now - p.millis() > CanvasMapRenderer.laserTrailMillis());
         }
-        if ((laserActive || app.canvas.laserToolActive) && !laserTrail.isEmpty()) {
+        if ((laserActive || app.pointer.laserToolActive) && !laserTrail.isEmpty()) {
             CanvasMapRenderer.LaserPoint last = laserTrail.getLast();
             if (now - last.millis() > 50) {
                 laserTrail.set(laserTrail.size() - 1,
@@ -310,7 +321,7 @@ final class PlayerWindowController {
                     canvas.getWidth(), canvas.getHeight(), camera);
         }
         if (!laserTrail.isEmpty()) {
-            app.renderer.drawLaser(gc, laserTrail, laserActive || app.canvas.laserToolActive, dotRadius,
+            app.renderer.drawLaser(gc, laserTrail, laserActive || app.pointer.laserToolActive, dotRadius,
                     canvas.getWidth(), canvas.getHeight(), camera);
         }
     }
@@ -321,18 +332,7 @@ final class PlayerWindowController {
         }
         GraphicsContext gc = playerCanvas.getGraphicsContext2D();
         if (app.handoutWindow != null && app.handoutWindow.isShownToPlayers()) {
-            playerTransition.cancel();
-            app.renderer.invalidatePlayerLayerCaches();
-            playerRenderer.invalidatePlayerLayerCaches();
-            for (Canvas layer : List.of(playerBaseCanvas, playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas,
-                    playerForegroundCanvas, playerFogMaskCanvas, playerFogCanvas, playerBrightCoreCanvas, playerAmbientCanvas)) {
-                layer.setVisible(false);
-            }
-            playerCanvas.setVisible(true);
-            gc.setFill(Color.BLACK);
-            gc.fillRect(0, 0, playerCanvas.getWidth(), playerCanvas.getHeight());
-            HandoutWindow.drawBoard(gc, app.handoutWindow.getImages(), app.handoutWindow.getRotation(),
-                    playerCanvas.getWidth(), playerCanvas.getHeight(), app.handoutWindow.isMirrored());
+            renderHandoutBoard(gc);
             return;
         }
         boolean frozen = frozenPlayerProject != null;
@@ -378,6 +378,32 @@ final class PlayerWindowController {
                 true
         );
         FrameProfiler.lap("player fog", section);
+        boolean pointers = renderPlayerPointers(playerView, shown, frozen);
+        playerFogCanvas.setVisible(pointers);
+        playerTransition.frameRendered();
+    }
+
+    /** Handouts shown to players replace the map: only the board is drawn, on black. */
+    private void renderHandoutBoard(GraphicsContext gc) {
+        playerTransition.cancel();
+        app.renderer.invalidatePlayerLayerCaches();
+        playerRenderer.invalidatePlayerLayerCaches();
+        for (Canvas layer : List.of(playerBaseCanvas, playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas,
+                playerForegroundCanvas, playerFogMaskCanvas, playerFogCanvas, playerBrightCoreCanvas, playerAmbientCanvas)) {
+            layer.setVisible(false);
+        }
+        playerCanvas.setVisible(true);
+        gc.setFill(Color.BLACK);
+        gc.fillRect(0, 0, playerCanvas.getWidth(), playerCanvas.getHeight());
+        HandoutWindow.drawBoard(gc, app.handoutWindow.getImages(), app.handoutWindow.getRotation(),
+                playerCanvas.getWidth(), playerCanvas.getHeight(), app.handoutWindow.isMirrored());
+    }
+
+    /**
+     * Laser, pings and the scale test square on the fog overlay; returns whether any is shown. The overlay is drawn
+     * once more after the last one disappears, to clear it.
+     */
+    private boolean renderPlayerPointers(CanvasMapRenderer playerView, DmProject shown, boolean frozen) {
         long pointerTime = System.currentTimeMillis();
         shown.getActivePings().removeIf(p -> pointerTime - p.getCreatedAtMillis() > p.getDurationMillis());
         boolean pointers = app.showScaleTestSquare || (!frozen && (!laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()))
@@ -395,8 +421,7 @@ final class PlayerWindowController {
                 drawScaleTestSquare(playerFogCanvas.getGraphicsContext2D());
             }
         }
-        playerFogCanvas.setVisible(pointers);
-        playerTransition.frameRendered();
+        return pointers;
     }
 
     void capturePlayerTransition() {
@@ -408,19 +433,19 @@ final class PlayerWindowController {
 
     int selectedScreenIndex() {
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            return remotePlayerOutput() == null ? app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0)
+            return remotePlayerOutput() == null ? app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX)
                     : remotePlayerOutput().screenIndex();
         }
         int index = app.playerScreenSelector == null ? -1 : app.playerScreenSelector.getSelectionModel().getSelectedIndex();
-        return index >= 0 ? index : app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0);
+        return index >= 0 ? index : app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX);
     }
 
     /** Stored diagonal for the selected screen, or an estimate from the OS-reported DPI. */
     double loadScreenDiagonal() {
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
-            int index = output == null ? app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0) : output.screenIndex();
-            double stored = app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + index, 0);
+            int index = output == null ? app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX) : output.screenIndex();
+            double stored = app.prefs.get(AppPreferences.screenDiagonalInches(index));
             if (stored >= diagonalMin()) return stored;
             if (output == null) return Tuning.PLAYER_DIAGONAL_FALLBACK.get();
             var screen = output.monitors().get(index);
@@ -430,7 +455,7 @@ final class PlayerWindowController {
         }
         List<Screen> screens = Screen.getScreens();
         int index = Math.max(0, Math.min(selectedScreenIndex(), screens.size() - 1));
-        double stored = app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + index, 0);
+        double stored = app.prefs.get(AppPreferences.screenDiagonalInches(index));
         if (stored >= diagonalMin()) {
             return stored;
         }
@@ -473,8 +498,8 @@ final class PlayerWindowController {
 
     void applyScaleTo(DmProject.CameraState camera, DmProject target, double ppi) {
         double cell = Math.max(1, target.getMap().getGrid().getPixelsPerCell());
-        double step = app.clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
-        double zoom = app.clamp(ppi * app.controls.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
+        double step = EditorMath.clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
+        double zoom = EditorMath.clamp(ppi * app.controls.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
                 Math.min(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()), Math.max(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()));
         if (Math.abs(camera.getZoom() - zoom) > 1e-4) {
             camera.setZoom(zoom);
@@ -508,15 +533,15 @@ final class PlayerWindowController {
         }
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
-            boolean wasSyncing = app.controls.syncingControls;
-            app.controls.syncingControls = true;
+            boolean wasSyncing = app.controlsSync.active;
+            app.controlsSync.active = true;
             try {
                 app.playerScreenSelector.getItems().setAll(output == null ? List.of("Loading host monitors...")
                         : output.monitors().stream().map(m -> "Host " + m.label()).toList());
                 app.playerScreenSelector.setDisable(output == null);
                 if (output != null) app.playerScreenSelector.getSelectionModel().select(output.screenIndex());
             } finally {
-                app.controls.syncingControls = wasSyncing;
+                app.controlsSync.active = wasSyncing;
             }
             return;
         }
@@ -530,7 +555,7 @@ final class PlayerWindowController {
             app.playerScreenSelector.getItems().add(label);
         }
 
-        int preferredIndex = app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0);
+        int preferredIndex = app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX);
         int safeIndex = Math.max(0, Math.min(preferredIndex, Math.max(0, screens.size() - 1)));
         if (!app.playerScreenSelector.getItems().isEmpty()) {
             app.playerScreenSelector.getSelectionModel().select(safeIndex);
@@ -538,17 +563,17 @@ final class PlayerWindowController {
     }
 
     void rememberSelectedPlayerScreenIndex() {
-        if (app.playerScreenSelector == null || app.controls.syncingControls) {
+        if (app.playerScreenSelector == null || app.controlsSync.active) {
             return;
         }
         int selected = app.playerScreenSelector.getSelectionModel().getSelectedIndex();
         if (selected >= 0) {
             if (app.remoteWorkspace.remoteWorkspaceReplica != null) controlRemotePlayer(RemotePlayerSession.Action.SCREEN, false, selected);
             else {
-                if (app.remotePlayerHost != null && app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0) != selected) {
+                if (app.remotePlayerHost != null && app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX) != selected) {
                     app.remotePlayerHost.outputChanged();
                 }
-                app.preferences.putInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, selected);
+                app.prefs.set(AppPreferences.PLAYER_SCREEN_INDEX, selected);
             }
         }
     }
@@ -558,7 +583,7 @@ final class PlayerWindowController {
         if (screens.isEmpty()) {
             return Screen.getPrimary();
         }
-        int preferred = app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0);
+        int preferred = app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX);
         if (app.playerScreenSelector != null) {
             int selected = app.playerScreenSelector.getSelectionModel().getSelectedIndex();
             if (selected >= 0) {
@@ -662,17 +687,17 @@ final class PlayerWindowController {
     }
 
     void applyPlayerGridSetting() {
-        app.showPlayerGrid = app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PLAYER_SHOW_GRID, false);
+        app.showPlayerGrid = app.prefs.get(AppPreferences.PLAYER_SHOW_GRID);
         if (app.controls.playerGridToggle != null) {
             app.controls.playerGridToggle.setSelected(app.showPlayerGrid);
         }
         if (app.controls.gridOpacitySlider != null) {
-            boolean wasSyncing = app.controls.syncingControls;
-            app.controls.syncingControls = true;
+            boolean wasSyncing = app.controlsSync.active;
+            app.controlsSync.active = true;
             try {
                 app.controls.gridOpacitySlider.setValue(Tuning.GRID_OPACITY.get());
             } finally {
-                app.controls.syncingControls = wasSyncing;
+                app.controlsSync.active = wasSyncing;
             }
         }
     }

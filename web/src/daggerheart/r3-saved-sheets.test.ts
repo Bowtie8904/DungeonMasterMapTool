@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { assignInstanceIds, hasUnassignedV2Row, readAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';

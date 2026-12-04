@@ -1,10 +1,14 @@
 package dmmt;
 
+import dmmt.render.CanvasMapRenderer;
+import dmmt.app.editor.EditorState;
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.render.OverlayTextures;
 import dmmt.service.Tuning;
+import javafx.beans.property.DoubleProperty;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
@@ -21,7 +25,15 @@ import java.util.function.Consumer;
  * <p>Runs on the JavaFX application thread; edits are recorded through the editor history.
  */
 final class OverlayEditing {
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final EditorHistory history;
+    private final CanvasMapRenderer renderer;
+    private final DmMapView view;
+    private final MapContextMenu contextMenu;
+    private final StatusReporter reporter;
+    private final DoubleProperty brushSize;
+    private final OverlayControls overlayControls;
+    private final ControlsSync controlsSync;
     String overlayColor = Tuning.EFFECT_DEFAULT_COLOR.get();
     double overlayAlpha = Tuning.EFFECT_DEFAULT_OPACITY.get();
     boolean overlayPlayerVisible = true;
@@ -39,15 +51,24 @@ final class OverlayEditing {
     double overlayLastX;
     double overlayLastY;
 
-    OverlayEditing(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    OverlayEditing(EditingContext context, DoubleProperty brushSize, OverlayControls overlayControls,
+                   ControlsSync controlsSync) {
+        this.state = context.state();
+        this.history = context.history();
+        this.renderer = context.renderer();
+        this.view = context.view();
+        this.contextMenu = context.contextMenu();
+        this.reporter = context.reporter();
+        this.brushSize = brushSize;
+        this.overlayControls = overlayControls;
+        this.controlsSync = controlsSync;
     }
 
     DmProject.OverlayShape findOverlay(String id) {
         if (id == null) {
             return null;
         }
-        return app.state.getProject().getOverlays().stream().filter(o -> id.equals(o.getId())).findFirst().orElse(null);
+        return state.getProject().getOverlays().stream().filter(o -> id.equals(o.getId())).findFirst().orElse(null);
     }
 
     DmProject.OverlayShape cloneOverlay(DmProject.OverlayShape source) {
@@ -77,9 +98,9 @@ final class OverlayEditing {
         return source == null ? null : cloneOverlay(source);
     }
 
-    /** Sets the overlay to the given state, inserting it if missing, or removes it when state is null. */
-    void applyOverlayState(String id, DmProject.OverlayShape state) {
-        List<DmProject.OverlayShape> overlays = app.state.getProject().getOverlays();
+    /** Sets the overlay to the given state, inserting it if missing, or removes it when shape is null. */
+    void applyOverlayState(String id, DmProject.OverlayShape shape) {
+        List<DmProject.OverlayShape> overlays = state.getProject().getOverlays();
         int index = -1;
         for (int i = 0; i < overlays.size(); i++) {
             if (id.equals(overlays.get(i).getId())) {
@@ -87,16 +108,16 @@ final class OverlayEditing {
                 break;
             }
         }
-        if (state == null) {
+        if (shape == null) {
             if (index >= 0) {
                 overlays.remove(index);
             }
-            if (id.equals(app.state.getSelectedOverlayId())) {
-                app.state.setSelectedOverlayId(null);
+            if (id.equals(state.getSelectedOverlayId())) {
+                state.setSelectedOverlayId(null);
             }
             return;
         }
-        DmProject.OverlayShape copy = cloneOverlay(state);
+        DmProject.OverlayShape copy = cloneOverlay(shape);
         if (index >= 0) {
             overlays.set(index, copy);
         } else {
@@ -107,7 +128,7 @@ final class OverlayEditing {
     void recordOverlayChange(String label, String id, DmProject.OverlayShape before, DmProject.OverlayShape after) {
         DmProject.OverlayShape beforeCopy = cloneOverlayOrNull(before);
         DmProject.OverlayShape afterCopy = cloneOverlayOrNull(after);
-        app.editorHistory.push(new EditorHistory.Action(
+        history.push(new EditorHistory.Action(
                 label,
                 () -> applyOverlayState(id, afterCopy),
                 () -> applyOverlayState(id, beforeCopy)
@@ -125,8 +146,8 @@ final class OverlayEditing {
     }
 
     void beginOverlayDraw(double worldX, double worldY) {
-        double pixelsPerCell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
-        String type = switch (app.state.getActiveTool()) {
+        double pixelsPerCell = state.getProject().getMap().getGrid().getPixelsPerCell();
+        String type = switch (state.getActiveTool()) {
             case AOE_CIRCLE -> "circle";
             case AOE_RECT -> "rect";
             case AOE_PEN -> "pen";
@@ -139,7 +160,7 @@ final class OverlayEditing {
                 .type(type)
                 .x(worldX)
                 .y(worldY)
-                .strokeWidth("pen".equals(type) ? Tuning.PEN_WIDTH_CELLS.get() * pixelsPerCell : app.brushSize.get() * pixelsPerCell)
+                .strokeWidth("pen".equals(type) ? Tuning.PEN_WIDTH_CELLS.get() * pixelsPerCell : brushSize.get() * pixelsPerCell)
                 .color(overlayColor)
                 .alpha(overlayAlpha)
                 .playerVisible(overlayPlayerVisible)
@@ -158,15 +179,15 @@ final class OverlayEditing {
         }
         overlayStartX = worldX;
         overlayStartY = worldY;
-        app.state.setSelectedOverlayId(null);
-        app.state.getProject().getOverlays().add(shape);
+        state.setSelectedOverlayId(null);
+        state.getProject().getOverlays().add(shape);
         draftOverlay = shape;
     }
 
     void updateOverlayDraw(double worldX, double worldY) {
         DmProject.OverlayShape shape = draftOverlay;
         switch (shape.getType()) {
-            case "circle" -> shape.setRadius(app.distance(overlayStartX, overlayStartY, worldX, worldY));
+            case "circle" -> shape.setRadius(EditorMath.distance(overlayStartX, overlayStartY, worldX, worldY));
             case "rect" -> {
                 shape.setX(Math.min(overlayStartX, worldX));
                 shape.setY(Math.min(overlayStartY, worldY));
@@ -182,7 +203,7 @@ final class OverlayEditing {
                 List<Double> points = shape.getPoints();
                 double lastX = points.get(points.size() - 2);
                 double lastY = points.getLast();
-                if (app.distance(lastX, lastY, worldX, worldY) >= Math.max(2, shape.getStrokeWidth() / 8.0)) {
+                if (EditorMath.distance(lastX, lastY, worldX, worldY) >= Math.max(2, shape.getStrokeWidth() / 8.0)) {
                     points.add(worldX);
                     points.add(worldY);
                 }
@@ -196,25 +217,25 @@ final class OverlayEditing {
         boolean tooSmall = switch (shape.getType()) {
             case "circle" -> shape.getRadius() < 3;
             case "rect" -> shape.getWidth() < 3 || shape.getHeight() < 3;
-            case "line" -> app.distance(shape.getPoints().get(0), shape.getPoints().get(1),
+            case "line" -> EditorMath.distance(shape.getPoints().get(0), shape.getPoints().get(1),
                     shape.getPoints().get(2), shape.getPoints().get(3)) < 3;
             default -> false;
         };
         if (tooSmall) {
-            app.state.getProject().getOverlays().removeIf(o -> o.getId().equals(shape.getId()));
+            state.getProject().getOverlays().removeIf(o -> o.getId().equals(shape.getId()));
             return;
         }
-        app.state.setSelectedOverlayId(shape.getId());
+        state.setSelectedOverlayId(shape.getId());
         recordOverlayChange("Draw effect", shape.getId(), null, cloneOverlay(shape));
     }
 
     DmProject.OverlayShape pickOverlay(double worldX, double worldY, double zoom) {
-        List<DmProject.OverlayShape> overlays = app.state.getProject().getOverlays();
+        List<DmProject.OverlayShape> overlays = state.getProject().getOverlays();
         double tolerance = Tuning.SHAPE_PICK_RADIUS.get() / Math.max(0.01, zoom);
         for (int i = overlays.size() - 1; i >= 0; i--) {
             DmProject.OverlayShape shape = overlays.get(i);
             boolean hit = switch (shape.getType() == null ? "" : shape.getType()) {
-                case "circle" -> app.distance(worldX, worldY, shape.getX(), shape.getY()) <= shape.getRadius();
+                case "circle" -> EditorMath.distance(worldX, worldY, shape.getX(), shape.getY()) <= shape.getRadius();
                 case "rect" -> worldX >= shape.getX() && worldX <= shape.getX() + shape.getWidth()
                         && worldY >= shape.getY() && worldY <= shape.getY() + shape.getHeight();
                 case "brush", "pen", "line" -> brushHit(shape, worldX, worldY, shape.getStrokeWidth() / 2.0 + tolerance);
@@ -231,10 +252,10 @@ final class OverlayEditing {
         List<Double> points = shape.getPoints();
         int n = points.size() / 2;
         if (n == 1) {
-            return app.distance(worldX, worldY, points.get(0), points.get(1)) <= reach;
+            return EditorMath.distance(worldX, worldY, points.get(0), points.get(1)) <= reach;
         }
         for (int i = 0; i + 1 < n; i++) {
-            if (app.pointToSegmentDistance(worldX, worldY,
+            if (EditorMath.pointToSegmentDistance(worldX, worldY,
                     points.get(2 * i), points.get(2 * i + 1), points.get(2 * i + 2), points.get(2 * i + 3)) <= reach) {
                 return true;
             }
@@ -283,7 +304,7 @@ final class OverlayEditing {
 
     boolean isOnOverlayHandle(DmProject.OverlayShape shape, double worldX, double worldY, double zoom) {
         double[] handle = overlayHandle(shape);
-        return handle != null && app.distance(worldX, worldY, handle[0], handle[1]) < Tuning.SHAPE_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
+        return handle != null && EditorMath.distance(worldX, worldY, handle[0], handle[1]) < Tuning.SHAPE_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
     }
 
     /** Stretches the shape so that its bottom-right handle follows the mouse; always derived from the state before the drag. */
@@ -339,83 +360,83 @@ final class OverlayEditing {
     }
 
     void deleteSelectedOverlay() {
-        DmProject.OverlayShape shape = findOverlay(app.state.getSelectedOverlayId());
+        DmProject.OverlayShape shape = findOverlay(state.getSelectedOverlayId());
         if (shape == null) {
             return;
         }
         DmProject.OverlayShape before = cloneOverlay(shape);
         applyOverlayState(shape.getId(), null);
         recordOverlayChange("Delete effect", before.getId(), before, null);
-        app.status("Deleted effect.");
+        reporter.status("Deleted effect.");
     }
 
     void clearOverlays() {
-        if (app.state.getProject().getOverlays().isEmpty()) {
+        if (state.getProject().getOverlays().isEmpty()) {
             return;
         }
         List<DmProject.OverlayShape> backup = new ArrayList<>();
-        for (DmProject.OverlayShape shape : app.state.getProject().getOverlays()) {
+        for (DmProject.OverlayShape shape : state.getProject().getOverlays()) {
             backup.add(cloneOverlay(shape));
         }
-        app.editorHistory.execute(
+        history.execute(
                 "Clear effects",
                 () -> {
-                    app.state.getProject().getOverlays().clear();
-                    app.state.setSelectedOverlayId(null);
+                    state.getProject().getOverlays().clear();
+                    state.setSelectedOverlayId(null);
                 },
                 () -> {
-                    app.state.getProject().getOverlays().clear();
+                    state.getProject().getOverlays().clear();
                     for (DmProject.OverlayShape shape : backup) {
-                        app.state.getProject().getOverlays().add(cloneOverlay(shape));
+                        state.getProject().getOverlays().add(cloneOverlay(shape));
                     }
                 }
         );
-        app.status("Cleared all effects.");
+        reporter.status("Cleared all effects.");
     }
 
     void syncOverlayControls(DmProject.OverlayShape shape) {
-        app.controls.syncingControls = true;
+        controlsSync.active = true;
         try {
-            app.controls.overlayColorPicker.setValue(Color.web(shape.getColor()));
-            app.controls.overlayAlphaSlider.setValue(shape.getAlpha());
-            app.controls.overlayPlayerToggle.setSelected(shape.isPlayerVisible());
+            overlayControls.colorPicker.setValue(Color.web(shape.getColor()));
+            overlayControls.alphaSlider.setValue(shape.getAlpha());
+            overlayControls.playerToggle.setSelected(shape.isPlayerVisible());
             overlayTexture = OverlayTextures.normalize(shape.getTexture());
-            app.controls.overlayTextureBox.setValue(overlayTexture);
+            overlayControls.textureBox.setValue(overlayTexture);
             overlayBorder = shape.isBorder();
-            app.controls.overlayBorderToggle.setSelected(overlayBorder);
+            overlayControls.borderToggle.setSelected(overlayBorder);
             overlayEmitsLight = shape.isEmitsLight();
-            app.controls.overlayLightToggle.setSelected(overlayEmitsLight);
+            overlayControls.lightToggle.setSelected(overlayEmitsLight);
             overlayAboveTokens = OverlayTextures.isAboveTokens(shape);
-            app.controls.overlayAboveToggle.setSelected(overlayAboveTokens);
+            overlayControls.aboveToggle.setSelected(overlayAboveTokens);
             overlayAlpha = shape.getAlpha();
             overlayPlayerVisible = shape.isPlayerVisible();
         } finally {
-            app.controls.syncingControls = false;
+            controlsSync.active = false;
         }
     }
 
     void drawOverlaySelection(GraphicsContext gc) {
-        DmProject.OverlayShape shape = findOverlay(app.state.getSelectedOverlayId());
+        DmProject.OverlayShape shape = findOverlay(state.getSelectedOverlayId());
         if (shape == null) {
             return;
         }
-        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
+        double w = view.dmFogCanvas.getWidth();
+        double h = view.dmFogCanvas.getHeight();
         double zoom = camera.getZoom();
         gc.setStroke(Color.YELLOW);
         gc.setLineWidth(1.5);
         gc.setLineDashes(8, 6);
         switch (shape.getType()) {
             case "circle" -> {
-                double cx = app.renderer.worldToScreenX(shape.getX(), w, camera);
-                double cy = app.renderer.worldToScreenY(shape.getY(), h, camera);
+                double cx = renderer.worldToScreenX(shape.getX(), w, camera);
+                double cy = renderer.worldToScreenY(shape.getY(), h, camera);
                 double r = shape.getRadius() * zoom;
                 gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
             }
             case "rect" -> gc.strokeRect(
-                    app.renderer.worldToScreenX(shape.getX(), w, camera),
-                    app.renderer.worldToScreenY(shape.getY(), h, camera),
+                    renderer.worldToScreenX(shape.getX(), w, camera),
+                    renderer.worldToScreenY(shape.getY(), h, camera),
                     shape.getWidth() * zoom, shape.getHeight() * zoom);
             default -> {
                 List<Double> points = shape.getPoints();
@@ -431,16 +452,16 @@ final class OverlayEditing {
                 }
                 double pad = shape.getStrokeWidth() / 2.0;
                 gc.strokeRect(
-                        app.renderer.worldToScreenX(minX - pad, w, camera),
-                        app.renderer.worldToScreenY(minY - pad, h, camera),
+                        renderer.worldToScreenX(minX - pad, w, camera),
+                        renderer.worldToScreenY(minY - pad, h, camera),
                         (maxX - minX + 2 * pad) * zoom, (maxY - minY + 2 * pad) * zoom);
             }
         }
         gc.setLineDashes((double[]) null);
         double[] handle = overlayHandle(shape);
         if (handle != null) {
-            double hx = app.renderer.worldToScreenX(handle[0], w, camera);
-            double hy = app.renderer.worldToScreenY(handle[1], h, camera);
+            double hx = renderer.worldToScreenX(handle[0], w, camera);
+            double hy = renderer.worldToScreenY(handle[1], h, camera);
             gc.setFill(Color.YELLOW);
             gc.fillRect(hx - 5, hy - 5, 10, 10);
             gc.setStroke(Color.BLACK);
@@ -463,27 +484,20 @@ final class OverlayEditing {
             }
         });
         menu.getItems().add(visible);
-        app.lightEditing.hideLightMenu();
-        app.lightEditing.activeLightMenu = menu;
-        menu.setOnHidden(e -> {
-            if (app.lightEditing.activeLightMenu == menu) {
-                app.lightEditing.activeLightMenu = null;
-            }
-        });
-        menu.show(app.dmCanvas, screenX, screenY);
+        contextMenu.show(menu, screenX, screenY);
     }
 
     void updateEffectStyleControls() {
-        if (app.controls.overlayTextureBox == null) {
+        if (overlayControls.textureBox == null) {
             return;
         }
-        DmProject.OverlayShape selected = findOverlay(app.state.getSelectedOverlayId());
-        boolean pen = app.state.getActiveTool() == EditorTool.AOE_PEN || app.state.getActiveTool() == EditorTool.AOE_LINE
+        DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+        boolean pen = state.getActiveTool() == EditorTool.AOE_PEN || state.getActiveTool() == EditorTool.AOE_LINE
                 || selected != null && ("pen".equals(selected.getType()) || "line".equals(selected.getType()));
-        app.controls.overlayTextureBox.setDisable(pen);
-        app.controls.overlayBorderToggle.setDisable(pen);
-        app.controls.overlayLightToggle.setDisable(pen);
-        app.controls.overlayAboveToggle.setDisable(pen);
+        overlayControls.textureBox.setDisable(pen);
+        overlayControls.borderToggle.setDisable(pen);
+        overlayControls.lightToggle.setDisable(pen);
+        overlayControls.aboveToggle.setDisable(pen);
     }
 
     static String toHex(Color color) {
@@ -499,22 +513,96 @@ final class OverlayEditing {
         if (!circle && !"rect".equals(shape.getType())) {
             return;
         }
-        DmProject.CameraState cam = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
-        double cell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
+        DmProject.CameraState cam = state.getProject().getViews().getDmCamera();
+        double w = view.dmFogCanvas.getWidth();
+        double h = view.dmFogCanvas.getHeight();
+        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
         double cx;
         double cy;
         String text;
         if (circle) {
-            cx = app.renderer.worldToScreenX(shape.getX(), w, cam);
-            cy = app.renderer.worldToScreenY(shape.getY(), h, cam);
-            text = DmCanvasController.formatTiles(shape.getRadius() / cell);
+            cx = renderer.worldToScreenX(shape.getX(), w, cam);
+            cy = renderer.worldToScreenY(shape.getY(), h, cam);
+            text = MapToolIndicators.formatTiles(shape.getRadius() / cell);
         } else {
-            cx = app.renderer.worldToScreenX(shape.getX() + shape.getWidth() / 2.0, w, cam);
-            cy = app.renderer.worldToScreenY(shape.getY() + shape.getHeight() / 2.0, h, cam);
-            text = DmCanvasController.formatTiles(shape.getWidth() / cell) + " x " + DmCanvasController.formatTiles(shape.getHeight() / cell);
+            cx = renderer.worldToScreenX(shape.getX() + shape.getWidth() / 2.0, w, cam);
+            cy = renderer.worldToScreenY(shape.getY() + shape.getHeight() / 2.0, h, cam);
+            text = MapToolIndicators.formatTiles(shape.getWidth() / cell) + " x " + MapToolIndicators.formatTiles(shape.getHeight() / cell);
         }
-        app.canvas.drawSizeLabel(gc, text, cx, cy);
+        MapToolIndicators.drawSizeLabel(gc, text, cx, cy);
+    }
+
+    /**
+     * Select tool press on effects: starts resizing the selected effect at its handle, or selects and starts moving the
+     * effect under the cursor. False when the press hit no effect.
+     */
+    boolean pressOverlayWithSelectTool(double worldX, double worldY, double zoom) {
+        DmProject.OverlayShape handleOverlay = findOverlay(state.getSelectedOverlayId());
+        if (isOnOverlayHandle(handleOverlay, worldX, worldY, zoom)) {
+            state.setSelectedLayer(null);
+            state.setSelectedLight(null);
+            resizingOverlay = true;
+            overlayDragBefore = cloneOverlay(handleOverlay);
+            return true;
+        }
+        DmProject.OverlayShape hitOverlay = pickOverlay(worldX, worldY, zoom);
+        if (hitOverlay == null) {
+            return false;
+        }
+        state.setSelectedOverlayId(hitOverlay.getId());
+        state.setSelectedLayer(null);
+        state.setSelectedLight(null);
+        draggingOverlay = true;
+        overlayDragBefore = cloneOverlay(hitOverlay);
+        overlayLastX = worldX;
+        overlayLastY = worldY;
+        syncOverlayControls(hitOverlay);
+        return true;
+    }
+
+    /** Moves or resizes the selected effect while it is dragged; false when no effect drag runs. */
+    boolean dragOverlay(double worldX, double worldY) {
+        if (draggingOverlay) {
+            DmProject.OverlayShape moving = findOverlay(state.getSelectedOverlayId());
+            if (moving != null) {
+                translateOverlay(moving, worldX - overlayLastX, worldY - overlayLastY);
+            }
+            overlayLastX = worldX;
+            overlayLastY = worldY;
+            return true;
+        }
+        if (resizingOverlay) {
+            DmProject.OverlayShape resizing = findOverlay(state.getSelectedOverlayId());
+            if (resizing != null && overlayDragBefore != null) {
+                resizeOverlay(resizing, overlayDragBefore, worldX, worldY);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Records a finished move or resize of the selected effect; false when no effect drag ran. */
+    boolean finishOverlayDrag() {
+        if (draggingOverlay) {
+            DmProject.OverlayShape moved = findOverlay(state.getSelectedOverlayId());
+            if (moved != null && overlayDragBefore != null
+                    && (!EditorMath.same(moved.getX(), overlayDragBefore.getX()) || !EditorMath.same(moved.getY(), overlayDragBefore.getY())
+                    || !moved.getPoints().equals(overlayDragBefore.getPoints()))) {
+                recordOverlayChange("Move effect", moved.getId(), overlayDragBefore, cloneOverlay(moved));
+            }
+            draggingOverlay = false;
+            overlayDragBefore = null;
+            return true;
+        }
+        if (resizingOverlay) {
+            DmProject.OverlayShape resized = findOverlay(state.getSelectedOverlayId());
+            if (resized != null && overlayDragBefore != null && !overlayDragBefore.equals(resized)) {
+                recordOverlayChange("Resize effect", resized.getId(), overlayDragBefore, cloneOverlay(resized));
+            }
+            resizingOverlay = false;
+            overlayDragBefore = null;
+            return true;
+        }
+        return false;
     }
 }

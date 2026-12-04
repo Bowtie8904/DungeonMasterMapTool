@@ -1,11 +1,11 @@
-// Task CE7: "Start from a common pattern" (presets.ts) and the "Whose" dropdown of character fields (expressions.ts
+// "Start from a common pattern" (presets.ts) and the "Whose" dropdown of character fields (expressions.ts
 // `parseCharacter`, field-controls.ts `characterControl`): every preset in every category and nesting it is offered in builds a
 // valid behaviour with its texts prefilled, a preset that is not offered really does not validate, character formulas round-trip
 // over the whole maintained catalog, and the user's case (A Soldier's Bond) is built with normal-view controls only.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, type Category, type Rule } from '../automation-v2/schema';
-import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { entryChecks, validateEntry } from './checks';
 import { buildCharacter, buildCharacterList, parseCharacter, parseCharacterList } from './expressions';
 import { EntryEditor } from './entry-editor';
@@ -13,11 +13,11 @@ import { automationSources, childPointer, EntryModel, getAt, nestedTextNames } f
 import { requiredTextFields } from './player-texts';
 import { addPreset, PRESETS, presetFits, type PresetId } from './presets';
 import { summaryLines, summaryNames } from './summary';
-import { CATALOG_ROOT, catalogFiles, stepsIn, type CatalogFile } from './test-catalog';
+import { CATALOG_ROOT, catalogFiles, stepsIn, type CatalogFile } from '../test-support/entry-catalog';
 import type { EditorHttp } from './host-api';
+import { isObject } from '../core/util/json';
 
 type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The step types of each preset, in order (nested steps of a "For each…" in brackets). */
 const SHAPES: Record<PresetId, unknown[]> = {

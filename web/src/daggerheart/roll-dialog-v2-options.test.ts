@@ -2,11 +2,11 @@
 // (Adept) with an Experience refund (Honed Expertise), an item an option uses up (Attune Potion), an inline amount (Know the Tide)
 // and an option whose table runs after the send (retried when the host declines its commit).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { withTexts } from '../automation-v2/test-texts';
-import { installFakeDom, openDialog, settle, type FakeElement } from '../automation-v2/test-dom';
+import { withTexts } from '../test-support/automation-texts';
+import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';

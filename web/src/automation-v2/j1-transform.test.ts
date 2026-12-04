@@ -1,6 +1,6 @@
 // Transformation forms: `form` declarations, `formWaiver` declarations and `transform` steps; the composed effect carries
 // `weapon`, `features` and `transformation`. The Druid's Beastform and Evolution features, the Yeti Coat and Puddleduck's Fins, and
-// the effect and refusal each transformation is expected to produce are frozen in __fixtures__/j1-transform.json. The tests check the
+// the effect and refusal each transformation is expected to produce are frozen in test-support/fixtures/automation/j1-transform.json. The tests check the
 // effect, the sheet it leaves (derived stats, weapon, features, spellcasting, the last-HP drop; a snapshot), costs, waivers, blockers
 // and report lines. The batches the runtime builds are pinned in `j1-transform-batches.json`, which `AutomationBatchJ1Test` applies
 // on the host. A reuse fixture ("Elemental Form") shows a differently named family using the same steps with its own label, forms
@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import type { CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet, type Feature, type InventoryItem } from '../daggerheart/data';
@@ -21,8 +21,8 @@ import type { Automation, Effect, FormStep } from './schema';
 import { actionReport, commitRuns, ruleBlocker, ruleCost } from './surfaces';
 import { composeForm, type TransformChoice, type TransformRequest } from './transform';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
-import FIXTURES from './__fixtures__/j1-transform.json';
+import { withTexts } from '../test-support/automation-texts';
+import FIXTURES from '../test-support/fixtures/automation/j1-transform.json';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j1-transform-batches.json', import.meta.url));
 

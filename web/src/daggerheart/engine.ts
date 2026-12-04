@@ -1,7 +1,10 @@
 // Automation engine for the dmmap-daggerheart data format (see docs/DAGGERHEART_DATA.md).
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
-import { CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, signed, tierOf } from './data';
+import { formatText, type TextVars } from '../core/util/text-template';
+import { signed } from '../core/util/format';
+import { currentSession } from '../core/session';
+import { CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, tierOf } from './data';
 import { featureOrigin } from './feature-origin';
 import type { RollContribution, RollSource } from '../protocol';
 import { hpHealingFloor, syncDeathState } from './death';
@@ -15,8 +18,8 @@ import { isAutomation, type Step as V2Step } from '../automation-v2/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
-import { countText, damageRollLabel, formatText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
-import type { ActionTexts, TextVars } from './texts';
+import { countText, damageRollLabel, notEnoughTrackText, trackCountText, trackNoun } from './texts';
+import type { ActionTexts } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
 import type { Automation, Effect as V2Effect } from '../automation-v2/schema';
 
@@ -125,7 +128,7 @@ export interface ActiveEffect extends Partial<Omit<V2Effect, 'duration' | 'name'
   hpMaintenance?: number;
   onlineCondition?: { tokenId?: string; id: string; iconId?: string };
   /**
-   * The marker of a copy the host gave before task TX3c (DruidEffects.earthGrant); the host replaces such a copy with a
+   * The marker of an older host copy (DruidEffects.earthGrant); the host replaces such a copy with a
    * `partyGrant` copy on its next synchronization. Read only so a stored one stays unremovable until then.
    */
   earthAuraGrant?: boolean;
@@ -155,10 +158,6 @@ export function hasFeature(c: CharacterSheet, name: string): boolean {
   return [...activeFeatures(c), ...c.heritage].some(f => f.name === name);
 }
 
-export function loadoutDomainMatches(c: CharacterSheet, condition?: { domain: string; min: number }): boolean {
-  return !condition || c.loadout.filter(card => card.domain.toLowerCase() === condition.domain.toLowerCase()).length >= condition.min;
-}
-
 /** Overflowing: a v2 armor's `armor.cleared` rules, run on every Armor clear; their report lines, if any. */
 export function armorOverflowHope(c: CharacterSheet, requested: number, cleared: number): string | null {
   // A v2 armor's armor.cleared rules (the converted overflowHope), applied on the same Armor clears.
@@ -186,17 +185,6 @@ export function syncResources(c: CharacterSheet): void {
   materializeSharedPools(c);
 }
 
-let gmFear = 0;
-/** The GM's current Fear count (0-12), supplied by the host; `@fear` values read it. */
-export function setGmFear(n: number | undefined): void {
-  gmFear = Math.max(0, Math.floor(n ?? 0));
-}
-
-/** The Fear count last supplied by `setGmFear`. */
-export function gmFearValue(): number {
-  return gmFear;
-}
-
 export function evalValue(value: ModValue | undefined, c: CharacterSheet): number {
   if (typeof value === 'number') return value;
   if (!value) return 0;
@@ -206,7 +194,7 @@ export function evalValue(value: ModValue | undefined, c: CharacterSheet): numbe
   const key = m[2].toLowerCase();
   let n = 0;
   if (key === 'tier') n = tierOf(c.level);
-  else if (key === 'fear') n = gmFear;
+  else if (key === 'fear') n = currentSession().gmFear;
   else if (key === 'hope') n = c.hope.on;
   else if (key.startsWith('cards_')) n = [...c.loadout, ...c.vault].filter((d) => d.domain.toLowerCase() === key.slice(6)).length;
   else if (key === 'level') n = c.level;
@@ -410,6 +398,11 @@ export function traitTotal(c: CharacterSheet, name: TraitName): number {
   return base + withDerivedValues(c, () => statTotal(c, `trait.${name}`, 'traits'));
 }
 
+/** The trait with the highest total; the first in trait order wins a tie. */
+export function highestTrait(c: CharacterSheet): TraitName {
+  return TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
+}
+
 /** Keeps the pip tracks consistent with derived values (armor slots follow the equipped armor). */
 export function syncDerived(c: CharacterSheet): DerivedStats {
   migrateVitality(c);
@@ -456,8 +449,7 @@ export function isManualOverride(effect: ActiveEffect): boolean {
 let manualCounter = 0;
 
 /**
- * The sheet's Manual override, created on first use as a v2 effect instance, in the shape `convertV1EffectInstance`
- * gives a converted one: its Armor adjustment is a passive `modify`, its recorded edits stay in `manualChanges`.
+ * The sheet's Manual override, created on first use as an effect instance: its Armor adjustment is a passive `modify`, its recorded edits stay in `manualChanges`.
  */
 function manualOverride(c: CharacterSheet): ActiveEffect {
   const existing = c.effects.find(isManualOverride);

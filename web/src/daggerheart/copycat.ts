@@ -1,4 +1,5 @@
 import { hostFetch } from '../api';
+import { currentSession } from '../core/session';
 import type { CharacterSheet, DomainCard, Spell } from './data';
 
 export interface CopycatCandidate {
@@ -9,11 +10,11 @@ export interface CopycatCandidate {
 
 export const copycatCost = (level: number): number => Math.ceil(level / 2);
 
-let disabledActors = new Set<string>();
-export function setDisabledCopycatSources(ids: Iterable<string>): void { disabledActors = new Set(ids); }
-export function actorAutomationAvailable(id?: string): boolean { return !id || !disabledActors.has(id); }
+/** Whether the actor's automation may run: not when the DM disabled it (`SheetSession.disabledActors`). */
+export function actorAutomationAvailable(id?: string): boolean { return !id || !currentSession().disabledActors.has(id); }
+/** Whether a borrowed card's source actor is enabled, so the card still works. */
 export function copiedCardAvailable(card: DomainCard): boolean {
-  return !!card.borrowedCard && !disabledActors.has(card.borrowedCard.sourceActorId);
+  return !!card.borrowedCard && !currentSession().disabledActors.has(card.borrowedCard.sourceActorId);
 }
 
 /** Borrowed cards contribute rules, but never occupy a slot or count toward Touched. */
@@ -36,7 +37,7 @@ export function activeCardSources(c: CharacterSheet): Array<{ key: string; name:
 }
 
 /**
- * A v2 effect's `group` is an ID, so its borrowed-card namespace cannot contain the "/" a v1 group gets (task J3): it becomes
+ * An effect's `group` is an ID, so its borrowed-card namespace cannot contain a "/": it becomes
  * `Copycat_<card>_<group>` (characters other than letters, digits, "_" and "-" replaced by "_", at most 128), as the host's
  * `CopycatCards.borrowedGroup`. Only the effect's own field is rewritten.
  */
@@ -75,7 +76,7 @@ export function prepareBorrowedCard(card: DomainCard): DomainCard {
   borrowed.spells?.forEach(spell => discover(spell.automation));
   const rewrite = (value: unknown): unknown => {
     if (typeof value === 'string') {
-      // A v2 roll selector (`source:<selector>`, task N2) names the source tag.
+      // A roll selector (`source:<selector>`) names the source tag.
       if (value.startsWith('source:')) return `source:${rewrite(value.slice('source:'.length)) as string}`;
       for (const [from, to] of replacements) if (from.startsWith('card:')) {
         for (const kind of ['featureAction', 'option']) if (value.startsWith(`${kind}:${from}:`))
@@ -108,7 +109,7 @@ export function clearBorrowedCard(c: CharacterSheet, card: DomainCard): void {
     && !effect.source?.startsWith(prefix) && !effect.sourceKey?.startsWith(key) && !(effect.sourceKey && borrowedV2Key(card, effect.sourceKey)));
   for (const resource of Object.keys(c.resources ?? {})) if (resource.startsWith(`${prefix}/`)) delete c.resources![resource];
   for (const usage of Object.keys(c.usage)) if (usage === key || usage.startsWith(`${key}/`) || usage.startsWith(`${key}:`)) delete c.usage[usage];
-  // Task J3: a v2 borrowed card's saved state (counters, state, entities) goes with it, so the next card starts fresh.
+  // A borrowed card's saved state (counters, state, entities) goes with it, so the next card starts fresh.
   if (c.automationState) for (const sourceKey of Object.keys(c.automationState.sources)) if (borrowedV2Key(card, sourceKey)) delete c.automationState.sources[sourceKey];
   delete card.borrowedCard;
 }

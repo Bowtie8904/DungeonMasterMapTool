@@ -19,8 +19,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.net.ServerSocket;
 import java.nio.file.Path;
 import java.util.Map;
@@ -62,16 +60,16 @@ class DmChatWiringTest {
                 Region controls = app.controls.createControlsPanel(stage[0]);
                 stage[0].setScene(new Scene(new StackPane(controls), 1000, 800));
                 stage[0].show();
-                set(app, "primaryStage", stage[0]);
-                AppSettings settings = (AppSettings) get(app, "preferences");
-                DmChatView chat = (DmChatView) get(app, "chatView");
-                ControlSection chatSection = (ControlSection) get(app, "chatSection");
+                app.primaryStage = stage[0];
+                AppSettings settings = (AppSettings) app.preferences;
+                DmChatView chat = (DmChatView) app.chatView;
+                ControlSection chatSection = (ControlSection) app.chatSection;
                 var sections = (Map<?, ?>) app.controls.dmSections;
                 assertSame(chat, chatSection.body().getChildren().getFirst(), "the WebView chat replaces the native panel");
                 assertNull(chat.url(), "not hosting: placeholder");
 
                 controller[0] = new OnlineSessionController(temp.resolve("campaigns"), new TestApp(project));
-                set(app, "onlineController", controller[0]);
+                app.onlineController = controller[0];
                 Campaign campaign = controller[0].store().create("Chat");
                 controller[0].start(campaign);
                 app.controls.applySectionVisibility();
@@ -104,10 +102,8 @@ class DmChatWiringTest {
                 assertFalse(dot.isVisible(), "opening the flyout marks read");
 
                 // Focus guard: the chat's WebView owning the focus blocks the map shortcuts.
-                Method guard = app.getClass().getDeclaredMethod("embeddedContentHasFocus", Scene.class);
-                guard.setAccessible(true);
                 chat.webView().requestFocus();
-                assertTrue((Boolean) guard.invoke(app, stage[0].getScene()));
+                assertTrue(app.sceneInput.embeddedContentHasFocus(stage[0].getScene()));
 
                 // Pop-out re-parents the same view; Bring it back docks it again.
                 app.onlinePlay.popOutChat();
@@ -117,7 +113,7 @@ class DmChatWiringTest {
                 assertEquals(380, popout.getScene().getWidth());
                 assertEquals(640, popout.getScene().getHeight());
                 assertTrue(chat.isShown());
-                assertFalse((Boolean) guard.invoke(app, stage[0].getScene()), "a popped-out chat does not block the map window");
+                assertFalse(app.sceneInput.embeddedContentHasFocus(stage[0].getScene()), "a popped-out chat does not block the map window");
                 chatSection.railButton().setSelected(false);
                 assertTrue(chat.isShown(), "closing the flyout does not hide the pop-out");
                 popout.close();
@@ -171,24 +167,6 @@ class DmChatWiringTest {
         @Override public dmmt.audio.AudioEngine audioEngine() { return null; }
         @Override public dmmt.audio.AudioLibraryService audioLibrary() { return null; }
         @Override public void changed() { }
-    }
-
-    private static void call(Object app, String name) throws Exception {
-        Method method = DungeonMasterMapToolApplication.class.getDeclaredMethod(name);
-        method.setAccessible(true);
-        method.invoke(app);
-    }
-
-    private static Object get(Object app, String name) throws Exception {
-        Field field = DungeonMasterMapToolApplication.class.getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(app);
-    }
-
-    private static void set(Object app, String name, Object value) throws Exception {
-        Field field = DungeonMasterMapToolApplication.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(app, value);
     }
 
     private static <T> T onFx(Callable<T> action) throws Exception {

@@ -1,17 +1,9 @@
 package dmmt;
 
-import dmmt.model.DmProject;
-import dmmt.model.MultiLevelManifest;
 import dmmt.remote.RemoteAssetStore;
-import dmmt.service.FogService;
-import dmmt.service.MapExportService;
-import dmmt.service.MapLibraryService;
 import dmmt.ui.Dialogs;
-import dmmt.render.ImagePyramidStore;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -21,14 +13,12 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import dmmt.remote.RemoteMapFiles;
 import dmmt.remote.RemoteMaps;
 import dmmt.remote.RemoteOperations;
 import dmmt.remote.RemoteSessionClient;
 import dmmt.service.JsonMappers;
 import dmmt.ui.RemoteBusyDialog;
 import dmmt.ui.RemoteTransferOverlay;
-import java.nio.file.StandardOpenOption;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -146,10 +136,10 @@ final class RemoteMapOperations {
                                 sendRemoteMapOperation(operation, payload);
                             }
                             case SAVE -> {
-                                if (app.remoteSaveLink == null) {
+                                if (app.remoteSave.link == null) {
                                     finishRemoteMapOperation(operation, null, new IOException("Host saving is unavailable."));
                                 } else {
-                                    app.remoteSaveLink.saveAsync(accepted, app.mapSession::chooseRemoteSaveDestination)
+                                    app.remoteSave.link.saveAsync(accepted, app.remoteSave::chooseDestination)
                                             .whenComplete((saved, saveFailure) -> {
                                                 if (queuedMapOperation != operation) return;
                                                 if (saveFailure != null) finishRemoteMapOperation(operation, null, saveFailure);
@@ -311,189 +301,9 @@ final class RemoteMapOperations {
         } else remoteBusyDialog.progress(-1, null);
     }
 
-    record RemoteLibraryOutcome(MapLibraryService.Result result, MapSessionController.LoadedProject loaded,
-                                        boolean preserveHistory, boolean deleted, MultiLevelManifest manifest,
-                                        List<String> tags, JsonNode reply) { }
-
+    /** Runs a map library request of a remote client on this host; see {@link RemoteMapRequest}. */
     CompletableFuture<JsonNode> executeRemoteMapRequest(
             RemoteMaps.Request request, RemoteAssetStore store, Path cache) {
-        var completion = new CompletableFuture<JsonNode>();
-        try {
-            if (app.stopping || app.remoteWorkspace.remoteWorkspaceHost == null || !app.remoteWorkspace.remoteWorkspaceHost.ready()
-                    || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.state.isIoBusy() || !app.mapSession.pendingImageAdds.isEmpty() || app.mapSession.imageAddTask != null) {
-                throw new IOException("A is finishing a local operation. Repeat the action after synchronization.");
-            }
-            var state = app.remoteWorkspace.remoteWorkspaceHost.state();
-            if (!state.contextId().equals(request.context()) || request.options() == null
-                    || request.options().path("workspaceRevision").asLong(-1) != state.revision()) {
-                throw new IOException("A changed the workspace before this map action. Synchronize and repeat it.");
-            }
-            boolean leaving = Set.of("new", "open", "openLevel", "import", "importMultiLevel").contains(request.action());
-            if (leaving && app.state.getProjectFile() == null && app.mapSession.hasContent(app.state.getProject())
-                    && !request.options().path("discardUnsaved").asBoolean(false)) {
-                throw new IOException("Save or explicitly discard the new host map before leaving it.");
-            }
-            if (request.action().equals("open") || request.action().equals("openLevel")) {
-                var entry = request.entries().getFirst();
-                if (!entry.isMap()) throw new IOException("Choose a map, not a folder.");
-                return app.mapSession.switchToMapAsync(entry.mapFile(), request.action().equals("openLevel")
-                        ? request.options().path("id").asText() : null)
-                        .thenApply(ignored -> NullNode.getInstance());
-            }
-            if (app.onlineController != null && app.onlineController.running()) {
-                throw new IOException("Stop Online Play before changing the map library.");
-            }
-            var library = app.mapLibrary;
-            var service = app.projectService;
-            var files = new RemoteMapFiles(store, cache, library, service);
-            var mapper = JsonMappers.create();
-            Path oldFile = app.state.getProjectFile() == null ? null : app.state.getProjectFile().toAbsolutePath().normalize();
-            Path oldManifest = app.state.getMultiLevelFile() == null ? null : app.state.getMultiLevelFile().toAbsolutePath().normalize();
-            var selected = new ArrayList<>(request.entries());
-            if (request.destination() != null && request.destination().isMap()) selected.add(request.destination());
-            boolean touches = oldFile != null && selected.stream().anyMatch(entry ->
-                    oldFile.startsWith(entry.path().toAbsolutePath().normalize()));
-            MapSessionController.SaveTarget saveTarget = app.mapSession.currentSaveTarget();
-            DmProject live = app.state.getProject();
-            long version = app.editorHistory.version();
-            DmProject snapshot = saveTarget != null && (touches || leaving) ? service.copy(app.state.getProject()) : null;
-            var dmViewport = MapSessionController.imageViewport(app.dmBaseCanvas);
-            var playerViewport = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
-            if (app.mapSession.adjacentPrefetch != null && touches) {
-                app.mapSession.prefetchGeneration++;
-                app.mapSession.adjacentPrefetch.clear();
-            }
-            app.background.run("Applying remote map operation...", "Remote map operation failed: ", () -> {
-                if (snapshot != null) app.mapSession.saveTo(saveTarget, snapshot, library, service);
-                MapLibraryService.Result result = new MapLibraryService.Result(Map.of(), null);
-                MapSessionController.LoadedProject loaded = null;
-                boolean preserveHistory = false;
-                boolean deleted = false;
-                MultiLevelManifest manifest = null;
-                List<String> tags = null;
-                JsonNode reply = NullNode.getInstance();
-                switch (request.action()) {
-                    case "new" -> {
-                        Path target = library.newMapFile(request.destination().path(), request.name());
-                        var fresh = app.mapSession.freshProject();
-                        new FogService().ensureMask(fresh);
-                        service.save(target, fresh);
-                        loaded = app.mapSession.prepareLoadedProject(fresh, target, null, dmViewport, playerViewport);
-                        result = new MapLibraryService.Result(Map.of(), target);
-                    }
-                    case "import", "importFolder", "importMultiLevel" -> {
-                        var options = (ObjectNode) request.options().deepCopy();
-                        options.remove(List.of("workspaceRevision", "discardUnsaved", "preflight", "duplicateAccepted", "batch"));
-                        var inputs = mapper.treeToValue(options, RemoteMapFiles.Import.class);
-                        var imported = files.importFiles(inputs, request.destination().path());
-                        var report = mapper.createObjectNode().put("imported", imported.imported().size()).put("total", imported.total());
-                        var failures = report.putArray("failures");
-                        for (var failure : imported.failures()) failures.addObject()
-                                .put("source", failure.source().getFileName().toString()).put("reason", failure.reason());
-                        reply = report;
-                        if (imported.imported().isEmpty() && !imported.failures().isEmpty()) {
-                            throw new IOException("No maps were imported. " + imported.failures().getFirst().reason());
-                        }
-                        if (!imported.imported().isEmpty()) {
-                            Path first = imported.imported().getFirst();
-                            result = new MapLibraryService.Result(Map.of(), first);
-                            if (!request.action().equals("importFolder") && !request.options().path("batch").asBoolean(false)
-                                    && (inputs.multiLevel() || inputs.sources().size() == 1 && !MapExportService.isPackFile(
-                                    Path.of(inputs.sources().getFirst().name())))) {
-                                loaded = app.multiLevel.loadAnyMap(library.multiLevels(), first, null, dmViewport, playerViewport);
-                            }
-                        }
-                    }
-                    case "export" -> reply = mapper.valueToTree(files.export(request.entries()));
-                    default -> {
-                        Files.createDirectories(cache);
-                        Path staging = Files.createTempDirectory(cache, "level-import-");
-                        try {
-                            result = RemoteMaps.mutate(library, request, item -> {
-                                var asset = mapper.treeToValue(item.path("asset"), RemoteAssetStore.AssetDescriptor.class);
-                                var input = new RemoteMapFiles.Input(item.path("sourceName").asText(), asset, null);
-                                if (MapExportService.isPackFile(Path.of(input.name()))) throw new IOException("Choose a Universal VTT level.");
-                                if (!store.descriptor(asset.sha256()).equals(asset)) throw new IOException("Level asset metadata does not match.");
-                                Path source = staging.resolve(UUID.randomUUID() + "-" + input.name());
-                                try (var output = Files.newOutputStream(source, StandardOpenOption.CREATE_NEW)) {
-                                    store.transferTo(asset.sha256(), output);
-                                }
-                                return source;
-                            });
-                        } finally {
-                            MapLibraryService.deleteRecursive(staging);
-                        }
-                    }
-                }
-                if (touches && loaded == null && !request.action().equals("export") && !request.action().equals("copy")) {
-                    Path moved = MapSessionController.movedLocation(result, oldFile);
-                    if (moved != null) {
-                        loaded = app.multiLevel.loadAnyMap(library.multiLevels(), moved, null, dmViewport, playerViewport);
-                        preserveHistory = Set.of("rename", "move").contains(request.action());
-                    }
-                    else if (!Files.isRegularFile(oldFile)) {
-                        if (oldManifest != null && Files.isRegularFile(oldManifest)) {
-                            loaded = app.multiLevel.loadAnyMap(library.multiLevels(), oldManifest, null, dmViewport, playerViewport);
-                        } else if (result.createdMap() != null && Files.isRegularFile(result.createdMap())) {
-                            loaded = app.multiLevel.loadAnyMap(library.multiLevels(), result.createdMap(), null, dmViewport, playerViewport);
-                        } else deleted = true;
-                    } else {
-                        if (request.action().equals("tags")) tags = library.tags().readTags(oldFile);
-                        if (oldManifest != null && Files.isRegularFile(oldManifest)) manifest = library.multiLevels().loadManifest(oldManifest);
-                    }
-                }
-                return new RemoteLibraryOutcome(result, loaded, preserveHistory, deleted, manifest, tags, reply);
-            }, outcome -> {
-                try {
-                    if (app.state.getProject() == live && snapshot != null) {
-                        app.mapSession.adoptCopiedAssetPaths(snapshot);
-                        app.mapSession.markSaved(snapshot, version);
-                    }
-                    if (outcome.loaded() != null) {
-                        var loaded = outcome.loaded();
-                        ImagePyramidStore.shared().adopt(loaded.images());
-                        if (outcome.preserveHistory() && app.state.getProject() == live) {
-                            app.state.setProjectFile(loaded.file());
-                            if (oldManifest != null) {
-                                Path movedManifest = MapSessionController.movedLocation(outcome.result(), oldManifest);
-                                if (movedManifest != null) app.state.setMultiLevelFile(movedManifest);
-                            }
-                            app.mapSession.adoptCopiedAssetPaths(loaded.project());
-                            app.remoteWorkspace.requestRemoteWorkspaceCommit();
-                        } else app.switchProject(loaded.project(), loaded.file(), loaded.level());
-                    } else if (outcome.deleted()) app.switchProject(app.mapSession.freshProject(), null);
-                    else if (app.state.getProject() == live) {
-                        if (outcome.manifest() != null) app.state.setMultiLevelManifest(outcome.manifest());
-                        if (outcome.tags() != null) {
-                            app.state.getProject().getMap().setTags(new ArrayList<>(outcome.tags()));
-                            app.mapSession.savedFingerprint = app.mapSession.fingerprintOrNull(app.state.getProject());
-                            app.remoteWorkspace.requestRemoteWorkspaceCommit();
-                        }
-                    }
-                    if (app.playerWindow.frozenPlayerProjectFile != null) {
-                        Path moved = MapSessionController.movedLocation(outcome.result(), app.playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
-                        if (moved != null) app.playerWindow.frozenPlayerProjectFile = moved;
-                    }
-                    if (app.remoteMapsHost != null) app.remoteMapsHost.invalidate();
-                    if (app.mapBrowser != null) {
-                        app.mapBrowser.refresh();
-                        app.mapBrowser.invalidateThumbnails();
-                        if (outcome.result().createdMap() != null) app.mapBrowser.select(outcome.result().createdMap());
-                        app.mapBrowser.updateCurrentMap();
-                    }
-                    app.multiLevel.updateLevelSwitcher();
-                    app.mapSession.updateWindowTitle();
-                    app.mapSession.scheduleAdjacentPrefetch();
-                    app.status("Remote map operation completed on host A.");
-                    completion.complete(outcome.reply());
-                } catch (RuntimeException failure) {
-                    completion.completeExceptionally(failure);
-                    app.statusFailure("Could not display the remote library result: " + failure.getMessage(), failure);
-                }
-            }, completion::completeExceptionally);
-        } catch (IOException | RuntimeException failure) {
-            completion.completeExceptionally(failure);
-        }
-        return completion;
+        return new RemoteMapRequest(app, request, store, cache).execute();
     }
 }

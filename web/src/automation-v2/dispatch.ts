@@ -1,24 +1,26 @@
-// Minimal v2 dispatch for character sheets (backlog task C). v1 sources stay on the v1 engine; v2 sources are
-// enumerated, validated, and run through runtime.ts against a workflow state built from the sheet. Their passive
-// stat operations fold into the v1 engine's derived values through `passiveStatValues`.
+// Automation dispatch for character sheets: the sheet's sources are enumerated, validated and run through runtime.ts
+// against a workflow state built from the sheet. Their passive stat operations fold into the engine's derived values
+// through the fold session (`passiveFoldSession`).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
+import { isObject } from '../core/util/json';
+import { currentSession } from '../core/session';
 import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_STRING, readAutomationState, sourceInstances,
   type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
 import { companionAvailable, companionRules } from '../daggerheart/companion';
 import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/ancestry-catalog';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
+import { activeWeapons, automationSources, derivedStat, derivedStats, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { noUsesLeftText } from '../daggerheart/texts';
-import { CatalogValidationError, isObject } from './diagnostics';
+import { CatalogValidationError } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
 import type { LinkedActor } from '../protocol';
-import { isAutomation } from '../automation-v2/schema';
+import { isAutomation } from './schema';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
@@ -151,11 +153,11 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
 }
 
 /**
- * The automation objects of the sheet's active sources with their position in v1's `resourceDefinitions` order, which
+ * The automation objects of the sheet's active sources with their position in the sheet's resource order, which
  * decides the last (defining) source of a shared pool: equipped armor, weapons, features (with companion training and
  * effect features), heritage, loadout cards and an available borrowed card, items with quantity, then the borrowed
  * card and its spells again, then effects. A source listed twice takes its last position. Spells of
- * owned cards are not active here, as v1 reads no resources from them.
+ * owned cards are not active here: no resources are read from them.
  */
 function activeAutomations(c: CharacterSheet): Map<unknown, number> {
   const order = new Map<unknown, number>();
@@ -177,11 +179,11 @@ function poolValues(c: CharacterSheet): Record<string, number> {
 let materializing = false;
 
 /**
- * Stores the initial value of every shared pool that an active v2 source defines and the sheet does not hold yet, as
- * v1's `syncResources` stores its resources' initial values, so v1 readers (`@<pool>`, `requiresResource`...) see the
- * value v2 reads. As v1 clamps its own resources there, every defined pool is also re-clamped to 0 and its current
- * maximum, then to its group's remaining `groupMax` room in v1's resource order, so a lowered maximum lowers
- * the stored value. A pool whose values cannot be evaluated is left as it is; v2 runs report it.
+ * Stores the initial value of every shared pool that an active source defines and the sheet does not hold yet
+ * (`syncResources` calls it), so readers of the sheet's `resources` (`@<pool>`, `requiresResource`...) see the value the
+ * automation reads. Every defined pool is also re-clamped to 0 and its current maximum, then to its group's remaining
+ * `groupMax` room in the sheet's resource order, so a lowered maximum lowers the stored value. A pool whose values cannot be
+ * evaluated is left as it is; runs report it.
  */
 export function materializeSharedPools(c: CharacterSheet): void {
   if (materializing) return;
@@ -195,7 +197,7 @@ export function materializeSharedPools(c: CharacterSheet): void {
 }
 
 /**
- * Applies a reset event's v2 resource resets to the sheet (`periodResourceResets`, v1's rest rules for `resetOn` and
+ * Applies a reset event's v2 resource resets to the sheet (`periodResourceResets`, the rest rules for `resetOn` and
  * `longRestLoss`): shared pools in the character-level `resources` map, local resources in their source's saved record.
  * Does nothing while the saved automation state is invalid or newer (no v2 source can run then).
  */
@@ -223,7 +225,7 @@ export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySe
 
 /**
  * Whether the v2 source `automation` of the sheet declares a
- * Spellcast roll counter that has no use left, so the card's prose Spellcast roll button is blocked. False for a v1 source, a
+ * Spellcast roll counter that has no use left, so the card's prose Spellcast roll button is blocked. False for a
  * source without the field or a counter that cannot be read.
  */
 export function spellcastCounterSpent(c: CharacterSheet, automation: object | undefined): boolean {
@@ -245,7 +247,7 @@ export function spellcastCounterBlocker(c: CharacterSheet, automation: object | 
 const traitValues = (pick:(name: TraitName) => number) =>
   Object.fromEntries(TRAITS.map(name => [name, pick(name)])) as Record<TraitName, number>;
 
-/** Read model of a sheet's character. `stats` are the derived totals, including v1 and v2 passive modifiers. */
+/** Read model of a sheet's character. `stats` are the derived totals, including the passive modifiers of every source. */
 export function sheetActor(c: CharacterSheet, id: string): ActorSnapshot {
   return withDerivedValues(c, () => eagerActor(c, id));
 }
@@ -352,9 +354,9 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
  */
 /**
  * The number state `state` of the first effect of `key`
- * (a v1 effect by its name) the sheet holds: the saved value (`automationState.sources["effect:<id>"].state`), else the literal
- * number `initial` of the effect's own passive `state` declaration; for a v1 effect, `counter.value` as its `counter` (v1 Lunar
- * Phases). Undefined otherwise.
+ * (or an effect without automation, by its name) the sheet holds: the saved value (`automationState.sources["effect:<id>"].state`),
+ * else the literal number `initial` of the effect's own passive `state` declaration; for an effect without automation,
+ * `counter.value` as its `counter`. Undefined otherwise.
  */
 export function effectStateOf(c: Pick<CharacterSheet, 'effects' | 'automationState'>, key: string, state: string): number | undefined {
   const effect = (c.effects as unknown as Record<string, unknown>[]).find(item => isObject(item)
@@ -471,7 +473,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       companionTraining: id => companionRules(c) && c.companion ? c.companion.training.filter(training => training.id === id).length : 0,
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
-      // An active v2 shared pool (the keys group rooms count, `groupMembers`). V1 resource definitions are no pools.
+      // An active shared pool (the keys group rooms count, `groupMembers`).
       hasPool: id => groupMembers(options.sources ?? sheetSources(c).sources).has(id),
     },
     state,
@@ -504,7 +506,7 @@ interface FoldResult { values: Map<object, PassiveStatValue>; taint: ReadonlySet
 
 /**
  * Folds v2 passive stat operations for one unchanged sheet. Results are memoized per stat set, so a session must
- * end before the sheet changes; the v1 engine opens one per outermost derived-value computation.
+ * end before the sheet changes; the sheet engine opens one per outermost derived-value computation.
  *
  * Cycle handling is order-independent: a fold re-entered while it is running fails the source that led back to it,
  * which contributes nothing. A cached result that caught a cycle remembers the cycle's stats (`taint`, inherited by
@@ -527,11 +529,11 @@ export interface PassiveRollTerm { label: string; value: number; dice?: string }
 /** A v2 source's passive roll modifiers for one roll; `problem` is set when they could not be evaluated (no terms). */
 export interface PassiveRollValue { terms: PassiveRollTerm[]; problem?: string }
 
-/** Subtracted dice (a penalty die) lead with a minus, as v1's `-1d6`, which the roll writes as a negative dice term. */
+/** Subtracted dice (a penalty die) lead with a minus (`-1d6`), which the roll writes as a negative dice term. */
 const diceString = (dice: { count: number; sides: number; bonus?: number; subtract?: true }): string =>
   `${dice.subtract ? '-' : ''}${dice.count}d${dice.sides}${dice.bonus ? `${dice.bonus > 0 ? '+' : ''}${dice.bonus}` : ''}`;
 
-/** Dice of a roll modifier must be a positive whole count of dice with at least one side, like every v1 dice term. */
+/** Dice of a roll modifier must be a positive whole count of dice with at least one side, like every roll's dice term. */
 const validDice = (dice: { count: number; sides: number; bonus?: number }): boolean =>
   Number.isSafeInteger(dice.count) && dice.count >= 1 && Number.isSafeInteger(dice.sides) && dice.sides >= 1
   && (dice.bonus === undefined || Number.isSafeInteger(dice.bonus));
@@ -548,7 +550,7 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
       byAutomation: new Map<object, RuntimeSource>(sources.map(source => [source.automation, source])),
       problems,
       instances: new Map<unknown, string>(sourceInstances(c).map(instance => [instance.automation, instance.key])),
-      ctx: contextFor(c, lazyActor(c, 'self'), { sources, fear: { value: gmFearValue(), max: 12 } }, false),
+      ctx: contextFor(c, lazyActor(c, 'self'), { sources, fear: { value: currentSession().gmFear, max: 12 } }, false),
     };
     return setup;
   };
@@ -582,7 +584,7 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
     let value = 0;
     for (const operation of result.operations) {
       const amount = operation.type === 'modify' ? operation.value : operation.type === 'grant' ? operation.amount : 0;
-      // v1 modifiers only produce whole numbers (fractions need an explicit divisor and rounding); keep that.
+      // Modifiers produce whole numbers only (fractions need an explicit divisor and rounding).
       if (typeof amount !== 'number' || !Number.isSafeInteger(amount))
         return { value: 0, problem: `Passive ${String(operation.type)} of ${String(operation.stat)} must be a whole number, got ${String(amount)}; `
           + 'round it explicitly with floor() or ceil()' };
@@ -613,7 +615,7 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
         values.set(automation, diagnostic
           ? { terms: [], problem: `Passive roll modifier at ${diagnostic.path || '/'} could not be evaluated: ${diagnostic.message}`
             + (diagnostics.length > 1 ? ` (and ${diagnostics.length - 1} more)` : '') }
-          // v1 modifier values are whole numbers; fractions need an explicit floor() or ceil(), as for stats.
+          // Modifier values are whole numbers; fractions need an explicit floor() or ceil(), as for stats.
           : fraction ? { terms: [], problem: `Passive roll modifier must be a whole number, got ${String(fraction.value)}; `
             + 'round it explicitly with floor() or ceil()' }
           : badDice?.dice ? { terms: [], problem: `Passive roll modifier dice must be a whole number of dice with sides, got ${diceString(badDice.dice)}` }
@@ -651,20 +653,8 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
 }
 
 /**
- * Folds the passive `modify` and source-lifetime `grant` operations for `stats` (v2 stat names) of the given
- * active v2 automation blocks of a sheet, keyed by automation object. The caller
- * decides which sources are active, so v1 and v2 sources share one activity, ordering and labelling model.
- * Values read derived stats lazily. A source that cannot be evaluated (a cycle, an evaluation failure, a
- * non-integer value, no instance ID, invalid automation or saved state) contributes nothing and reports why.
- */
-export function passiveStatValues(c: CharacterSheet, automations: readonly object[], stats: readonly string[]):
-  Map<object, PassiveStatValue> {
-  return withDerivedValues(c, scope => (scope.fold ??= passiveFoldSession(c)).values(automations, stats));
-}
-
-/**
  * The passive roll modifiers of the given active v2 automation blocks that apply to a roll, keyed by automation
- * object. The v1 engine's `rollBonus` folds them beside its own roll modifiers, so both share one
+ * object. The sheet engine's `rollBonus` folds them beside its own roll modifiers, so both share one
  * activity, ordering and labelling model. A source that cannot be evaluated contributes nothing and reports why.
  */
 export function passiveRollModifierValues(c: CharacterSheet, automations: readonly object[], roll: RollContextData, meta: RollMeta):
@@ -674,7 +664,7 @@ export function passiveRollModifierValues(c: CharacterSheet, automations: readon
 
 export interface SheetAction { source: RuntimeSource; rule: Rule }
 
-/** Runnable v2 actions beside the sheet's v1 actions; condition failures are returned as diagnostics. */
+/** The sheet's runnable automation actions; condition failures are returned as diagnostics. */
 export function v2Actions(c: CharacterSheet, options: DispatchOptions = {}):
   { actions: SheetAction[]; problems: SourceProblem[]; diagnostics: RuntimeDiagnostic[] } {
   const { sources, problems } = sheetSources(c, options);

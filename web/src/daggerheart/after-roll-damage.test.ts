@@ -1,10 +1,10 @@
 // After-roll rules that roll damage from a roll's chat card, on the rendered sheet: Glancing Blow (live domain card) rolls the
 // failed attack's weapon damage at half Proficiency and marks a Stress after the damage roll was sent.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { loadCatalog } from '../automation-v2/catalog';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollEventContext, rollEventData } from '../automation-v2/roll-event';

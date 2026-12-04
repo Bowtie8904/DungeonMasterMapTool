@@ -1,5 +1,5 @@
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
-import { el } from './login';
+import { el } from './core/dom';
 import type { HandoutFile } from './protocol';
 import { isKey } from './keys';
 

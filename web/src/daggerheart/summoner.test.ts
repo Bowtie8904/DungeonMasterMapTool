@@ -1,4 +1,4 @@
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
@@ -15,7 +15,7 @@ const data: RulesData = {
   cards: load('domain-cards').entries, transformations: load('transformations').entries, items: load('items').entries,
 };
 
-// The v1 Summoner actions, circles, triggers, roll options and mitigations were retired (task M2).
+// The v1 Summoner actions, circles, triggers, roll options and mitigations were retired.
 describe('Summoner playtest catalog', () => {
   it.each(['Necromancy', 'Theurgy'])('creates %s with both domains, Knowledge and catalog-backed keepsakes', subclass => {
     const guide = guideFor('Summoner');

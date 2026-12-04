@@ -1,12 +1,12 @@
 import './style.css';
 import './daggerheart/sheet.css';
-import { App } from './app';
+import { App } from './app/app';
 import { showLogin } from './login';
 import { startSheet } from './sheet';
 import { startToolPopout } from './compendium-popout';
 import { startDmCompendium } from './dm-compendium';
 import { startDmChat } from './dm-chat';
-import { configureDmSheet } from './api';
+import { startSession } from './core/session';
 
 const root = document.getElementById('app')!;
 const sheetMatch = /^\/sheet\/([^/]+)\/?$/.exec(location.pathname);
@@ -26,7 +26,7 @@ if (params.get('dm-compendium') === '1') {
   startToolPopout(root, popout, params.get('path') ?? '');
 } else if (sheetMatch) {
   if (params.get('dm-sheet') === '1') {
-    configureDmSheet(location.hash.slice(1));
+    startSession({ dmSheetToken: location.hash.slice(1) });
     history.replaceState(null, '', location.pathname + location.search);
   }
   void startSheet(root, decodeURIComponent(sheetMatch[1]));

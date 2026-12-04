@@ -5,7 +5,7 @@
 // OnlineSessionServerTest.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { Automation, Category } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { prepareBorrowedCard } from './copycat';
@@ -13,7 +13,7 @@ import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText as costText, type DamageInput,
   type DamageResult } from './damage';
 import { applyRest, syncResources } from './engine';
-import FIXTURES from './__fixtures__/l1-mitigation.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/l1-mitigation.json';
 
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 

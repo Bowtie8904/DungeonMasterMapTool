@@ -1,5 +1,9 @@
 package dmmt;
 
+import dmmt.render.CanvasMapRenderer;
+import dmmt.app.editor.EditorState;
+import dmmt.model.FogMask;
+import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
@@ -28,6 +32,9 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import dmmt.model.DaggerheartAdversary;
 import dmmt.online.Campaign;
+import dmmt.online.OnlineSessionController;
+import dmmt.ui.OnlinePlayPanel;
+import javafx.stage.Window;
 import dmmt.online.OnlineTokenConditions;
 import dmmt.render.TokenArt;
 import dmmt.render.TokenGeometry;
@@ -53,7 +60,16 @@ import javafx.scene.text.TextAlignment;
  */
 final class TokenEditing {
     private static final Log LOG = Log.of(TokenEditing.class);
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final EditorHistory history;
+    private final CanvasMapRenderer renderer;
+    private final DmMapView view;
+    private final MapPointer pointer;
+    private final MapContextMenu contextMenu;
+    private final StatusReporter reporter;
+    private final LightEditing lightEditing;
+    private final TextEditing textEditing;
+    private final Host host;
     DmProject.TokenInstance tokenDragBefore;
     boolean draggingToken;
     boolean resizingToken;
@@ -67,37 +83,87 @@ final class TokenEditing {
     String lastPlayerMoveToken;
     long lastPlayerMoveAt;
 
-    TokenEditing(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    /** Fog before a drag of a token that carries light, so undo also restores what its light revealed. */
+    FogMask.Snapshot tokenDragFogBefore;
+
+    /** What token editing needs from the rest of the editor, DM Link and Online Play. */
+    interface Host {
+        /** The DM window, owner of dialogs and the statblock windows. */
+        Window owner();
+
+        void renderDm();
+
+        void renderPlayer();
+
+        void setActiveTool(EditorTool tool);
+
+        /** Clears the single selected token, light, effect, text box and image layer. */
+        void clearSingleSelection();
+
+
+        /** Keeps the copied items in line with an edited token definition. */
+        void clipboardDefinitionChanged(DmProject.TokenDefinition definition);
+
+        /** See {@link CharacterLights#setCharacterLight}. */
+        void setCharacterLight(String lightId, Campaign.ActorLightSettings settings, String label) throws IOException;
+
+        /** This editor is a DM Link client working on the host's map. */
+        boolean remoteReplica();
+
+        /** Sends the DM Link client's pending map edits to the host. */
+        void requestRemoteCommit();
+
+        /** The Online Play session controller, or null before Online Play was opened. */
+        OnlineSessionController onlineController();
+
+        /** The Online Play panel, or null before Online Play was opened. */
+        OnlinePlayPanel onlinePanel();
+
+        /** Adversary rolls are hidden from the players. */
+        boolean adversaryRollsSecret();
+
+        /** Reloads the HP and Stress shown on actor tokens of {@code campaign}. */
+        void refreshActorTokenResources(Campaign campaign);
+    }
+
+    TokenEditing(EditingContext context, LightEditing lightEditing, TextEditing textEditing, Host host) {
+        this.state = context.state();
+        this.history = context.history();
+        this.renderer = context.renderer();
+        this.view = context.view();
+        this.pointer = context.pointer();
+        this.contextMenu = context.contextMenu();
+        this.reporter = context.reporter();
+        this.lightEditing = lightEditing;
+        this.textEditing = textEditing;
+        this.host = host;
     }
 
     void tokenDefinitionChanged(DmProject.TokenDefinition definition) {
-        if (app.state.getProject().getTokenDefinitions().containsKey(definition.getId())) {
-            app.state.getProject().getTokenDefinitions().put(definition.getId(), TokenLibraryService.copy(definition));
-            app.editorHistory.bumpVersion();
-            app.remoteWorkspace.requestRemoteWorkspaceCommit();
+        if (state.getProject().getTokenDefinitions().containsKey(definition.getId())) {
+            state.getProject().getTokenDefinitions().put(definition.getId(), TokenLibraryService.copy(definition));
+            history.bumpVersion();
+            host.requestRemoteCommit();
         }
-        if (app.groupSelection.copiedItems != null && app.groupSelection.copiedItems.definitions.containsKey(definition.getId())) {
-            app.groupSelection.copiedItems.definitions.put(definition.getId(), TokenLibraryService.copy(definition));
-        }
-        app.renderDm();
-        app.playerWindow.renderPlayer();
+        host.clipboardDefinitionChanged(definition);
+        host.renderDm();
+        host.renderPlayer();
     }
 
     DmProject.TokenInstance findToken(String id) {
-        return id == null ? null : app.state.getProject().getTokens().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
+        return id == null ? null : state.getProject().getTokens().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
     }
 
     boolean isAdversary(DmProject.TokenInstance token) {
         DmProject.TokenDefinition definition = token == null ? null
-                : app.state.getProject().getTokenDefinitions().get(token.getDefinitionId());
+                : state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         return definition != null && definition.getAdversary() != null;
     }
 
     void openAdversaryStatblock(String id) {
         DmProject.TokenInstance token = findToken(id);
         DmProject.TokenDefinition definition = token == null ? null
-                : app.state.getProject().getTokenDefinitions().get(token.getDefinitionId());
+                : state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         if (definition == null || definition.getAdversary() == null) return;
         AdversaryStatblockWindow existing = adversaryWindows.get(id);
         if (existing != null && existing.isShowing()) {
@@ -105,41 +171,41 @@ final class TokenEditing {
             existing.focus();
             return;
         }
-        var window = new AdversaryStatblockWindow(app.primaryStage, () -> findToken(id),
+        var window = new AdversaryStatblockWindow(host.owner(), () -> findToken(id),
                 () -> {
                     DmProject.TokenInstance current = findToken(id);
-                    return current == null ? null : app.state.getProject().getTokenDefinitions().get(current.getDefinitionId());
+                    return current == null ? null : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
                 },
                 (label, mutation) -> changeToken(id, label, mutation),
                 (label, expression, attack, experiences) -> {
-                    if (app.onlineController == null || !app.onlineController.running()) {
-                        app.status("Start an online session to roll into the chat.");
+                    if (host.onlineController() == null || !host.onlineController().running()) {
+                        reporter.status("Start an online session to roll into the chat.");
                         return;
                     }
                     Optional<String> roll = attack
-                            ? AdversaryRollWindow.show(app.primaryStage, label, expression, experiences)
+                            ? AdversaryRollWindow.show(host.owner(), label, expression, experiences)
                             : Optional.of(expression);
                     roll.ifPresent(value -> {
                         // Public roll, secret when the chat's secret-roll toggle (ui.chat.secretRoll) is on.
                         String error = value == null || value.isBlank() ? "Enter dice to roll."
-                                : app.onlineController.rollDice(value, null, app.onlinePlay.adversaryRollsSecret());
-                        if (error != null) app.status(error);
+                                : host.onlineController().rollDice(value, null, host.adversaryRollsSecret());
+                        if (error != null) reporter.status(error);
                     });
                 },
                 (label, trait) -> {
-                    if (app.onlineController == null || !app.onlineController.running()) {
-                        app.status("Start an online session to send player reaction prompts.");
+                    if (host.onlineController() == null || !host.onlineController().running()) {
+                        reporter.status("Start an online session to send player reaction prompts.");
                     } else {
-                        app.onlineController.sendReactionPrompt(trait);
+                        host.onlineController().sendReactionPrompt(trait);
                     }
                 },
                 (adversaryName, name, classification, text) -> {
-                    if (app.onlineController == null || !app.onlineController.running()) {
-                        app.status("Start an online session to link features in the chat.");
+                    if (host.onlineController() == null || !host.onlineController().running()) {
+                        reporter.status("Start an online session to link features in the chat.");
                         return;
                     }
-                    String error = app.onlineController.shareAdversaryFeature(adversaryName, name, classification, text);
-                    app.status(error != null ? error : name + " linked in chat.");
+                    String error = host.onlineController().shareAdversaryFeature(adversaryName, name, classification, text);
+                    reporter.status(error != null ? error : name + " linked in chat.");
                 });
         adversaryWindows.put(id, window);
     }
@@ -163,63 +229,63 @@ final class TokenEditing {
                 .equipmentLight(token.getEquipmentLight() == null ? null : LightEditing.cloneLight(token.getEquipmentLight())).build();
     }
 
-    void applyTokenState(String id, DmProject.TokenInstance state) {
+    void applyTokenState(String id, DmProject.TokenInstance snapshot) {
         int index = -1;
-        for (int i = 0; i < app.state.getProject().getTokens().size(); i++) {
-            if (id.equals(app.state.getProject().getTokens().get(i).getId())) {
+        for (int i = 0; i < state.getProject().getTokens().size(); i++) {
+            if (id.equals(state.getProject().getTokens().get(i).getId())) {
                 index = i;
                 break;
             }
         }
-        if (state == null) {
+        if (snapshot == null) {
             if (index >= 0) {
-                String definitionId = app.state.getProject().getTokens().remove(index).getDefinitionId();
+                String definitionId = state.getProject().getTokens().remove(index).getDefinitionId();
                 dropUnusedAdversaryDefinition(definitionId);
             }
-            if (id.equals(app.state.getSelectedTokenId())) app.state.setSelectedTokenId(null);
+            if (id.equals(state.getSelectedTokenId())) state.setSelectedTokenId(null);
         } else {
-            DmProject.TokenDefinition parked = parkedAdversaryDefinitions.remove(state.getDefinitionId());
-            if (parked != null) app.state.getProject().getTokenDefinitions().putIfAbsent(parked.getId(), parked);
-            if (index >= 0) app.state.getProject().getTokens().set(index, cloneToken(state));
-            else app.state.getProject().getTokens().add(cloneToken(state));
+            DmProject.TokenDefinition parked = parkedAdversaryDefinitions.remove(snapshot.getDefinitionId());
+            if (parked != null) state.getProject().getTokenDefinitions().putIfAbsent(parked.getId(), parked);
+            if (index >= 0) state.getProject().getTokens().set(index, cloneToken(snapshot));
+            else state.getProject().getTokens().add(cloneToken(snapshot));
         }
     }
 
     /** Adversary definitions belong to a single token, so they are dropped from the project with it. */
     void dropUnusedAdversaryDefinition(String definitionId) {
-       DmProject.TokenDefinition definition = app.state.getProject().getTokenDefinitions().get(definitionId);
+       DmProject.TokenDefinition definition = state.getProject().getTokenDefinitions().get(definitionId);
        if (definition == null || definition.getAdversary() == null
-               || app.state.getProject().getTokens().stream().anyMatch(t -> definitionId.equals(t.getDefinitionId()))) return;
-       parkedAdversaryDefinitions.put(definitionId, app.state.getProject().getTokenDefinitions().remove(definitionId));
+               || state.getProject().getTokens().stream().anyMatch(t -> definitionId.equals(t.getDefinitionId()))) return;
+       parkedAdversaryDefinitions.put(definitionId, state.getProject().getTokenDefinitions().remove(definitionId));
     }
 
     double snapToken(double value, boolean free) {
-        double step = app.state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
+        double step = state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         return free ? value : Math.round(value / step) * step;
     }
 
     String tokenName(DmProject.TokenInstance token) {
-        DmProject.TokenDefinition definition = app.state.getProject().getTokenDefinitions().get(token.getDefinitionId());
+        DmProject.TokenDefinition definition = state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         return definition == null || definition.getName() == null ? token.getDefinitionId() : definition.getName();
     }
 
     void addToken(DmProject.TokenDefinition definition, double x, double y) {
-        app.canvas.setActiveTool(EditorTool.SELECT);
-        app.groupSelection.clearSingleSelection();
+        host.setActiveTool(EditorTool.SELECT);
+        host.clearSingleSelection();
         DmProject.TokenDefinition placed = TokenLibraryService.copy(definition);
         if (placed.getAdversary() != null)
             placed.setId("adversary:" + UUID.randomUUID());
-        app.state.getProject().getTokenDefinitions().put(placed.getId(), placed);
+        state.getProject().getTokenDefinitions().put(placed.getId(), placed);
         DmProject.TokenInstance token = DmProject.TokenInstance.builder().id(UUID.randomUUID().toString())
                 .definitionId(placed.getId()).x(snapToken(x, false)).y(snapToken(y, false))
                 .sizeTiles(placed.getSizeTiles())
                 .adversaryState(placed.getAdversary() == null ? null
                         : new DaggerheartAdversary.CombatState(0, 0, 0, false)).build();
-        app.editorHistory.execute("Place token", () -> applyTokenState(token.getId(), token),
+        history.execute("Place token", () -> applyTokenState(token.getId(), token),
                 () -> applyTokenState(token.getId(), null));
-        app.state.setSelectedTokenId(token.getId());
-        app.dmCanvas.requestFocus();
-        app.status("Placed " + definition.getName() + " (hidden from players). Drag to move; Shift moves freely.");
+        state.setSelectedTokenId(token.getId());
+        view.dmCanvas.requestFocus();
+        reporter.status("Placed " + definition.getName() + " (hidden from players). Drag to move; Shift moves freely.");
     }
 
     void removeToken(String id) {
@@ -227,7 +293,7 @@ final class TokenEditing {
         if (token == null) return;
         LOG.info("Removing token '{}'", tokenName(token));
         DmProject.TokenInstance before = cloneToken(token);
-        app.editorHistory.execute("Remove token", () -> applyTokenState(id, null), () -> applyTokenState(id, before));
+        history.execute("Remove token", () -> applyTokenState(id, null), () -> applyTokenState(id, before));
     }
 
     void changeToken(String id, String label, Consumer<DmProject.TokenInstance> change) {
@@ -237,7 +303,7 @@ final class TokenEditing {
         change.accept(after);
         if (!before.equals(after)) {
             LOG.info("Token '{}': {}", tokenName(token), label);
-            app.editorHistory.execute(label, () -> applyTokenState(id, after), () -> applyTokenState(id, before));
+            history.execute(label, () -> applyTokenState(id, after), () -> applyTokenState(id, before));
         }
     }
 
@@ -246,19 +312,19 @@ final class TokenEditing {
         DmProject.TokenInstance token = findToken(id);
         if (token == null) return;
         long now = System.nanoTime();
-        EditorHistory.Action top = app.editorHistory.peekUndo();
-        if (app.remoteWorkspace.remoteWorkspaceReplica == null && top != null && top == lastPlayerMove && id.equals(lastPlayerMoveToken)
+        EditorHistory.Action top = history.peekUndo();
+        if (!host.remoteReplica() && top != null && top == lastPlayerMove && id.equals(lastPlayerMoveToken)
                 && now - lastPlayerMoveAt < 2_000_000_000L) {
             DmProject.TokenInstance after = cloneToken(token);
             after.setX(x);
             after.setY(y);
             applyTokenState(id, after);
             lastPlayerMove = new EditorHistory.Action(top.label(), () -> applyTokenState(id, after), top.undo());
-            app.editorHistory.replaceLatest(lastPlayerMove);
-            app.remoteWorkspace.requestRemoteWorkspaceCommit();
+            history.replaceLatest(lastPlayerMove);
+            host.requestRemoteCommit();
         } else {
             changeToken(id, "Move token (player)", t -> { t.setX(x); t.setY(y); });
-            EditorHistory.Action pushed = app.editorHistory.peekUndo();
+            EditorHistory.Action pushed = history.peekUndo();
             lastPlayerMove = pushed != null && "Move token (player)".equals(pushed.label()) ? pushed : null;
             lastPlayerMoveToken = id;
         }
@@ -266,25 +332,25 @@ final class TokenEditing {
     }
 
     DmProject.TokenInstance pickToken(double x, double y) {
-        for (int i = app.state.getProject().getTokens().size() - 1; i >= 0; i--) {
-            DmProject.TokenInstance token = app.state.getProject().getTokens().get(i);
-            if (TokenGeometry.contains(app.state.getProject(), token, x, y)) return token;
+        for (int i = state.getProject().getTokens().size() - 1; i >= 0; i--) {
+            DmProject.TokenInstance token = state.getProject().getTokens().get(i);
+            if (TokenGeometry.contains(state.getProject(), token, x, y)) return token;
         }
         return null;
     }
 
     boolean onTokenHandle(DmProject.TokenInstance token, double x, double y, double zoom) {
         if (token == null) return false;
-        double r = token.getSizeTiles() * app.state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = TokenGeometry.toWorld(token, r, r);
-        return app.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
+        return EditorMath.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
 
     boolean onTokenRotationHandle(DmProject.TokenInstance token, double x, double y, double zoom) {
         if (token == null) return false;
-        double r = token.getSizeTiles() * app.state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = TokenGeometry.toWorld(token, 0, -r - 24 / Math.max(.01, zoom));
-        return app.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
+        return EditorMath.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
 
     /** True when moving these group keys can change persistent light reveals (free lights or tokens with a light). */
@@ -305,15 +371,15 @@ final class TokenEditing {
                 String label = rotatingToken ? "Rotate token" : resizingToken ? "Resize token" : "Move token";
                 Runnable redo = () -> applyTokenState(after.getId(), after);
                 Runnable undo = () -> applyTokenState(before.getId(), before);
-                if (app.canvas.tokenDragFogBefore != null) {
-                    app.editorHistory.recordWithFog(label, app.canvas.tokenDragFogBefore, redo, undo);
+                if (tokenDragFogBefore != null) {
+                    history.recordWithFog(label, tokenDragFogBefore, redo, undo);
                 } else {
-                    app.editorHistory.record(label, redo, undo);
+                    history.record(label, redo, undo);
                 }
             }
         }
         tokenDragBefore = null;
-        app.canvas.tokenDragFogBefore = null;
+        tokenDragFogBefore = null;
         draggingToken = false;
         resizingToken = false;
         rotatingToken = false;
@@ -328,7 +394,7 @@ final class TokenEditing {
         name.setSelected(token.isNameVisible());
         name.setOnAction(e -> changeToken(id, "Change token name tag", t -> t.setNameVisible(name.isSelected())));
         MenuItem size = new MenuItem("Resize...");
-        size.setOnAction(e -> Dialogs.askText(app.primaryStage, "Token size", "Diameter / side length in tiles (0.5-tile steps)",
+        size.setOnAction(e -> Dialogs.askText(host.owner(), "Token size", "Diameter / side length in tiles (0.5-tile steps)",
                 MaterialDesignR.RESIZE, "Resize", Double.toString(token.getSizeTiles()), value -> {
                     try {
                         double number = Double.parseDouble(value);
@@ -346,19 +412,17 @@ final class TokenEditing {
             edit.setOnAction(e -> editAdversaryToken(token));
             items.add(edit);
         }
-        if (app.onlinePanel != null) {
+        if (host.onlinePanel() != null) {
             items.add(tokenConditionsMenu(token));
         }
-        if (app.onlinePanel != null && token.getActorId() == null) {
-            String mapId = app.state.getMultiLevelManifest() != null ? app.state.getMultiLevelManifest().getId() : app.state.getProject().getId();
-            items.add(app.onlinePanel.tokenControlMenu(mapId, token));
+        if (host.onlinePanel() != null && token.getActorId() == null) {
+            String mapId = state.getMultiLevelManifest() != null ? state.getMultiLevelManifest().getId() : state.getProject().getId();
+            items.add(host.onlinePanel().tokenControlMenu(mapId, token));
         }
         items.addAll(tokenLightMenuItems(token));
         items.add(new SeparatorMenuItem());
         items.add(remove);
-        app.lightEditing.hideLightMenu();
-        app.lightEditing.activeLightMenu = new ContextMenu(items.toArray(new MenuItem[0]));
-        app.lightEditing.activeLightMenu.show(app.dmCanvas, screenX, screenY);
+        contextMenu.show(new ContextMenu(items.toArray(new MenuItem[0])), screenX, screenY);
     }
 
     List<MenuItem> tokenLightMenuItems(DmProject.TokenInstance token) {
@@ -372,18 +436,18 @@ final class TokenEditing {
             items.add(addLight);
         } else {
             Menu lightMenu = new Menu("Light");
-            lightMenu.getItems().addAll(app.lightEditing.lightMenuItems(attached, false));
+            lightMenu.getItems().addAll(lightEditing.lightMenuItems(attached, false));
             items.add(lightMenu);
         }
         if (equipment != null && Tuning.ONLINE_CHARACTER_LIGHT_CONTROLS.get()) {
             Menu lightMenu = new Menu(attached == null ? "Light" : "Character light");
-            lightMenu.getItems().addAll(app.lightEditing.lightMenuItems(equipment, false));
+            lightMenu.getItems().addAll(lightEditing.lightMenuItems(equipment, false));
             MenuItem reset = new MenuItem("Reset character light");
             reset.setOnAction(e -> {
                 try {
-                    app.lightEditing.setCharacterLight(equipment.getId(), null, "Reset character light");
+                    host.setCharacterLight(equipment.getId(), null, "Reset character light");
                 } catch (IOException | IllegalArgumentException ex) {
-                    Dialogs.error(app.primaryStage, "Could not reset character light", ex.getMessage());
+                    Dialogs.error(host.owner(), "Could not reset character light", ex.getMessage());
                 }
             });
             lightMenu.getItems().addAll(new SeparatorMenuItem(), reset);
@@ -395,10 +459,10 @@ final class TokenEditing {
     /** Quick HP / Stress marking for an adversary token, so the statblock does not need to be open. */
     MenuItem adversaryTrackMenu(DmProject.TokenInstance token, boolean hp) {
         String id = token.getId();
-        var adversary = app.state.getProject().getTokenDefinitions().get(token.getDefinitionId()).getAdversary();
+        var adversary = state.getProject().getTokenDefinitions().get(token.getDefinitionId()).getAdversary();
         int max = Math.max(0, hp ? adversary.getMaxHp() : adversary.getMaxStress());
-        var state = token.getAdversaryState();
-        int[] marked = {state == null ? 0 : hp ? state.getMarkedHp() : state.getMarkedStress()};
+        var combat = token.getAdversaryState();
+        int[] marked = {combat == null ? 0 : hp ? combat.getMarkedHp() : combat.getMarkedStress()};
         Label name = new Label(hp ? "HP" : "Stress");
         name.setMinWidth(46);
         Label value = new Label();
@@ -430,30 +494,30 @@ final class TokenEditing {
 
     void setAdversaryMarks(String id, boolean hp, int value) {
         changeToken(id, hp ? "Change adversary HP" : "Change adversary Stress", t -> {
-            var state = t.getAdversaryState() == null
+            var combat = t.getAdversaryState() == null
                     ? new DaggerheartAdversary.CombatState(0, 0, 0, false) : t.getAdversaryState();
-            if (hp) state.setMarkedHp(value);
-            else state.setMarkedStress(value);
-            t.setAdversaryState(state);
+            if (hp) combat.setMarkedHp(value);
+            else combat.setMarkedStress(value);
+            t.setAdversaryState(combat);
         });
         var window = adversaryWindows.get(id);
         if (window != null && window.isShowing()) window.refresh();
     }
 
     void editAdversaryToken(DmProject.TokenInstance token) {
-        DmProject.TokenDefinition current = app.state.getProject().getTokenDefinitions().get(token.getDefinitionId());
+        DmProject.TokenDefinition current = state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         if (current == null) return;
-        TokenEditor.show(app.primaryStage, current, null).ifPresent(edited -> {
+        TokenEditor.show(host.owner(), current, null).ifPresent(edited -> {
             DmProject.TokenDefinition before = TokenLibraryService.copy(current);
             DmProject.TokenDefinition after = TokenLibraryService.copy(edited);
             after.setId(before.getId());
             after.setAdversary(before.getAdversary());
             String definitionId = before.getId();
-            app.editorHistory.execute("Edit adversary token", () -> {
-                app.state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(after));
+            history.execute("Edit adversary token", () -> {
+                state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(after));
                 tokenDefinitionChanged(after);
             }, () -> {
-                app.state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(before));
+                state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(before));
                 tokenDefinitionChanged(before);
             });
         });
@@ -485,7 +549,7 @@ final class TokenEditing {
         }
         menu.getItems().add(new SeparatorMenuItem());
         MenuItem custom = new MenuItem("Add custom condition...");
-        custom.setOnAction(event -> OnlineConditionDialog.show(app.primaryStage)
+        custom.setOnAction(event -> OnlineConditionDialog.show(host.owner())
                 .ifPresent(value -> setOnlineTokenCondition(token, "custom", value.name(), null,
                         value.iconId(), true)));
         menu.getItems().add(custom);
@@ -494,14 +558,14 @@ final class TokenEditing {
 
     void setOnlineTokenCondition(DmProject.TokenInstance token, String type, String name,
                                         String conditionId, String iconId, boolean enabled) {
-        if (app.onlinePanel == null) return;
-        app.onlinePanel.setTokenCondition(token.getId(), type, name, conditionId, iconId, enabled)
+        if (host.onlinePanel() == null) return;
+        host.onlinePanel().setTokenCondition(token.getId(), type, name, conditionId, iconId, enabled)
                 .whenComplete((result, error) -> Platform.runLater(() -> {
                     if (error != null) {
-                        Dialogs.error(app.primaryStage, "Could not update condition",
+                        Dialogs.error(host.owner(), "Could not update condition",
                                 Objects.requireNonNullElse(error.getMessage(), "The condition update failed."));
                     } else if (result == null || !result.ok()) {
-                        Dialogs.error(app.primaryStage, "Could not update condition",
+                        Dialogs.error(host.owner(), "Could not update condition",
                                 result == null ? "The condition update failed." : result.reason());
                     }
                 }));
@@ -510,22 +574,22 @@ final class TokenEditing {
     void addTokenLight(String id) {
         DmProject.TokenInstance token = findToken(id);
         if (token == null || token.getLight() != null) return;
-        DmProject.LightSource light = app.lightEditing.presetLight(DmProject.tokenLightId(id), token.getX(), token.getY(), LightEditing.LightPreset.TORCH);
+        DmProject.LightSource light = lightEditing.presetLight(DmProject.tokenLightId(id), token.getX(), token.getY(), LightEditing.LightPreset.TORCH);
         DmProject.TokenInstance before = cloneToken(token);
         DmProject.TokenInstance after = cloneToken(token);
         after.setLight(light);
         LOG.info("Token '{}': added light", tokenName(token));
-        app.editorHistory.executeWithFog("Add token light", () -> applyTokenState(id, after), () -> applyTokenState(id, before));
-        app.status("Added a torch to the token. Right-click it to change the light.");
+        history.executeWithFog("Add token light", () -> applyTokenState(id, after), () -> applyTokenState(id, before));
+        reporter.status("Added a torch to the token. Right-click it to change the light.");
     }
 
     void drawTokenSelection(GraphicsContext gc) {
-        DmProject.TokenInstance token = findToken(app.state.getSelectedTokenId());
+        DmProject.TokenInstance token = findToken(state.getSelectedTokenId());
         if (token == null) return;
-        var camera = app.state.getProject().getViews().getDmCamera();
-        double x = app.renderer.worldToScreenX(token.getX(), app.dmCanvas.getWidth(), camera);
-        double y = app.renderer.worldToScreenY(token.getY(), app.dmCanvas.getHeight(), camera);
-        double r = token.getSizeTiles() * app.state.getProject().getMap().getGrid().getPixelsPerCell() * camera.getZoom() / 2;
+        var camera = state.getProject().getViews().getDmCamera();
+        double x = renderer.worldToScreenX(token.getX(), view.dmCanvas.getWidth(), camera);
+        double y = renderer.worldToScreenY(token.getY(), view.dmCanvas.getHeight(), camera);
+        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() * camera.getZoom() / 2;
         gc.save();
         gc.translate(x, y);
         gc.rotate(token.getRotationDeg());
@@ -548,127 +612,57 @@ final class TokenEditing {
         gc.restore();
     }
 
-    void pasteAdversary(String json) {
-        final DaggerheartAdversaryClipboard.Import imported;
-        try {
-            imported = new DaggerheartAdversaryClipboard().parse(json);
-        } catch (IllegalArgumentException exception) {
-            app.status("Could not paste adversary: " + exception.getMessage());
-            return;
-        }
-        app.textEditing.commitTextEdit();
-        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double x = snapToken(app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldX : camera.getX(), false);
-        double y = snapToken(app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldY : camera.getY(), false);
-        String definitionId = "adversary:" + UUID.randomUUID();
-        DmProject.TokenDefinition definition = imported.tokenDefinition();
-        definition.setId(definitionId);
-        DmProject.TokenInstance token = DmProject.TokenInstance.builder()
-                .id(UUID.randomUUID().toString())
-                .definitionId(definitionId)
-                .x(x)
-                .y(y)
-                .sizeTiles(1)
-                .playerVisible(false)
-                .adversaryState(new DaggerheartAdversary.CombatState(0, 0, 0, false))
-                .conditions(new ArrayList<>())
-                .build();
-        app.editorHistory.execute("Paste adversary", () -> {
-            app.state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(definition));
-            applyTokenState(token.getId(), token);
-        }, () -> {
-            applyTokenState(token.getId(), null);
-            app.state.getProject().getTokenDefinitions().remove(definitionId);
-            parkedAdversaryDefinitions.remove(definitionId);
-        });
-        app.state.setSelectedTokenId(token.getId());
-        app.groupSelection.clearGroup();
-        app.status("Pasted " + imported.adversary().getName() + ".");
-        if (imported.imageUrl() != null && !imported.imageUrl().isBlank()) {
-            Thread.startVirtualThread(() -> {
-                final String image;
-                try {
-                    image = DaggerheartAdversaryClipboard.downloadLocalImage(imported.imageUrl());
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    LOG.warn("Adversary artwork import was interrupted", exception);
-                    return;
-                } catch (IOException | IllegalArgumentException exception) {
-                    LOG.warn("Could not import adversary token artwork", exception);
-                    Platform.runLater(() -> {
-                        if (findToken(token.getId()) != null) app.status("Could not load adversary artwork; see the application log.");
-                    });
-                    return;
-                }
-                Platform.runLater(() -> {
-                    DmProject.TokenInstance current = findToken(token.getId());
-                    DmProject.TokenDefinition currentDefinition = current == null ? null
-                            : app.state.getProject().getTokenDefinitions().get(current.getDefinitionId());
-                    if (currentDefinition == null || !definitionId.equals(currentDefinition.getId())) return;
-                    try {
-                        TokenArt.applySource(currentDefinition, TokenArt.decode(image), image);
-                    } catch (IOException | IllegalArgumentException exception) {
-                        LOG.warn("Could not prepare adversary token artwork", exception);
-                        app.status("Could not load adversary artwork; see the application log.");
-                        return;
-                    }
-                    tokenDefinitionChanged(currentDefinition);
-                });
-            });
-        }
-    }
-
     static boolean isForeignActorToken(DmProject.TokenInstance token, Campaign campaign) {
         return token.getActorId() != null && (campaign == null || !campaign.getId().equals(token.getCampaignId()));
     }
 
     void placeCampaignActor(Campaign campaign, Campaign.Actor actor) {
-        if (app.state.getProject() == null) return;
-        var world = app.renderer.screenToWorld(app.dmCanvas.getWidth() / 2, app.dmCanvas.getHeight() / 2, app.dmCanvas.getWidth(),
-                app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
+        if (state.getProject() == null) return;
+        var world = renderer.screenToWorld(view.dmCanvas.getWidth() / 2, view.dmCanvas.getHeight() / 2, view.dmCanvas.getWidth(),
+                view.dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
         placeCampaignActor(campaign, actor, world.x(), world.y());
     }
 
     void placeCampaignActor(Campaign campaign, Campaign.Actor actor,
                                     double worldX, double worldY) {
-        if (app.state.getProject() == null || campaign == null || actor == null) return;
-        refreshActorTokenResources(campaign);
+        if (state.getProject() == null || campaign == null || actor == null) return;
+        host.refreshActorTokenResources(campaign);
         String definitionId = "actor:" + actor.getId();
         DmProject.TokenDefinition definition = DmProject.TokenDefinition.builder().id(definitionId)
                 .name(actor.getName()).build();
         if (actor.getArtwork() != null) {
-            definition.setImage(app.onlineController.store().artworkPath(campaign.getId(), actor.getArtwork()).toUri().toString());
+            definition.setImage(host.onlineController().store().artworkPath(campaign.getId(), actor.getArtwork()).toUri().toString());
         }
         if (actor.getTokenArtwork() != null) {
             definition.setSizeTiles(actor.getTokenArtwork().getSizeTiles());
             definition.setColor(actor.getTokenArtwork().getColor());
             definition.setBorder(false);
         }
-        app.state.getProject().getTokenDefinitions().put(definitionId, definition);
+        state.getProject().getTokenDefinitions().put(definitionId, definition);
         DmProject.TokenInstance token = DmProject.TokenInstance.builder().id(UUID.randomUUID().toString())
                 .definitionId(definitionId).x(snapToken(worldX, false)).y(snapToken(worldY, false))
                 .sizeTiles(definition.getSizeTiles())
                 .actorId(actor.getId()).campaignId(campaign.getId()).build();
         try {
-            app.onlineController.inheritActorConditions(campaign, token, app.state.getProject().getMap().getGrid().getPixelsPerCell());
+            host.onlineController().inheritActorConditions(campaign, token, state.getProject().getMap().getGrid().getPixelsPerCell());
         } catch (IOException | IllegalArgumentException ex) {
-            app.status("Could not place actor: could not load character conditions or lights: " + ex.getMessage());
+            reporter.status("Could not place actor: could not load character conditions or lights: " + ex.getMessage());
             return;
         }
-        app.editorHistory.execute("Place actor", () -> applyTokenState(token.getId(), token),
+        history.execute("Place actor", () -> applyTokenState(token.getId(), token),
                 () -> applyTokenState(token.getId(), null));
-        app.state.setSelectedTokenId(token.getId());
-        app.status("Placed actor " + actor.getName() + " (hidden from players until revealed).");
+        state.setSelectedTokenId(token.getId());
+        reporter.status("Placed actor " + actor.getName() + " (hidden from players until revealed).");
     }
 
     void locateOrPlaceCampaignActor(Campaign campaign, Campaign.Actor actor) {
-        if (app.state.getProject() == null || campaign == null || actor == null) return;
-        DmProject.TokenInstance placed = app.state.getProject().getTokens().stream()
+        if (state.getProject() == null || campaign == null || actor == null) return;
+        DmProject.TokenInstance placed = state.getProject().getTokens().stream()
                 .filter(token -> actor.getId().equals(token.getActorId())
                         && campaign.getId().equals(token.getCampaignId()))
-                .filter(token -> token.getId().equals(app.state.getSelectedTokenId()))
+                .filter(token -> token.getId().equals(state.getSelectedTokenId()))
                 .findFirst()
-                .orElseGet(() -> app.state.getProject().getTokens().stream()
+                .orElseGet(() -> state.getProject().getTokens().stream()
                         .filter(token -> actor.getId().equals(token.getActorId())
                                 && campaign.getId().equals(token.getCampaignId()))
                         .findFirst().orElse(null));
@@ -678,49 +672,61 @@ final class TokenEditing {
 
     void focusTokenOnMap(String tokenId) {
         DmProject.TokenInstance token = findToken(tokenId);
-        if (token == null || app.state.getProject() == null) return;
-        app.groupSelection.clearSingleSelection();
-        app.state.setSelectedTokenId(token.getId());
-        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
+        if (token == null || state.getProject() == null) return;
+        host.clearSingleSelection();
+        state.setSelectedTokenId(token.getId());
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         camera.setX(token.getX());
         camera.setY(token.getY());
-        app.dmCanvas.requestFocus();
-        app.renderDm();
-        app.status("Located " + tokenName(token) + ".");
-    }
-
-    void refreshActorTokenResources() {
-        refreshActorTokenResources(app.onlinePanel == null ? null : app.onlinePanel.selectedCampaign());
-        if (app.onlinePanel != null) app.onlinePanel.actorResourcesChanged();
-    }
-
-    void refreshActorTokenResources(Campaign campaign) {
-        try {
-            app.onlinePlay.actorResourceCampaignId = campaign == null ? null : campaign.getId();
-            app.onlinePlay.actorResourceCache = app.onlinePlay.actorResourceReader.load(campaign, app.onlineController.store());
-            app.renderer.setActorResources(app.onlinePlay.actorResourceCampaignId, app.onlinePlay.actorResourceCache);
-        } catch (IOException ex) {
-            app.onlinePlay.actorResourceCampaignId = campaign == null ? null : campaign.getId();
-            app.onlinePlay.actorResourceCache = Map.of();
-            app.renderer.setActorResources(null, Map.of());
-            app.status("Could not load actor token HP and Stress: " + ex.getMessage());
-        }
-        if (app.state.getProject() != null && app.dmForegroundCanvas != null) {
-            app.renderer.renderForegroundLayer(app.dmForegroundCanvas.getGraphicsContext2D(), app.state.getProject(),
-                    app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera(), false);
-        }
+        view.dmCanvas.requestFocus();
+        host.renderDm();
+        reporter.status("Located " + tokenName(token) + ".");
     }
 
     void removeForeignActorTokensOf(Campaign campaign) {
-        if (app.state.getProject() == null) return;
-        List<DmProject.TokenInstance> doomed = app.state.getProject().getTokens().stream()
+        if (state.getProject() == null) return;
+        List<DmProject.TokenInstance> doomed = state.getProject().getTokens().stream()
                 .filter(t -> isForeignActorToken(t, campaign)).map(TokenEditing::cloneToken).toList();
         if (doomed.isEmpty()) return;
-        app.editorHistory.execute("Remove actor tokens of other campaigns",
+        history.execute("Remove actor tokens of other campaigns",
                 () -> doomed.forEach(t -> applyTokenState(t.getId(), null)),
                 () -> doomed.forEach(t -> applyTokenState(t.getId(), t)));
-        app.status("Removed " + doomed.size() + " actor token(s) of other campaigns.");
-        app.renderDm();
-        app.playerWindow.renderPlayer();
+        reporter.status("Removed " + doomed.size() + " actor token(s) of other campaigns.");
+        host.renderDm();
+        host.renderPlayer();
+    }
+
+    /** Starts moving the token, or resizing or rotating it when the press hit one of its handles. */
+    void beginTokenDrag(DmProject.TokenInstance token, double worldX, double worldY, boolean handle, boolean rotationHandle) {
+        tokenDragBefore = cloneToken(token);
+        tokenDragFogBefore = token.getLight() == null && token.getEquipmentLight() == null ? null : history.snapshotFog();
+        tokenPressX = worldX;
+        tokenPressY = worldY;
+        draggingToken = !handle && !rotationHandle;
+        resizingToken = handle;
+        rotatingToken = rotationHandle;
+    }
+
+    /** Moves (snapped unless {@code free}), rotates or resizes the selected token while it is dragged. */
+    void dragToken(double worldX, double worldY, boolean free) {
+        DmProject.TokenInstance moving = findToken(state.getSelectedTokenId());
+        if (moving == null || tokenDragBefore == null) {
+            return;
+        }
+        if (draggingToken) {
+            moving.setX(snapToken(tokenDragBefore.getX() + worldX - tokenPressX, free));
+            moving.setY(snapToken(tokenDragBefore.getY() + worldY - tokenPressY, free));
+        } else if (rotatingToken) {
+            double angle = Math.atan2(worldY - moving.getY(), worldX - moving.getX());
+            double start = Math.atan2(tokenPressY - moving.getY(), tokenPressX - moving.getX());
+            if (EditorMath.distance(worldX, worldY, moving.getX(), moving.getY()) > 0.001) {
+                moving.setRotationDeg(TokenGeometry.normalizeDegrees(
+                        tokenDragBefore.getRotationDeg() + Math.toDegrees(angle - start)));
+            }
+        } else {
+            var local = TokenGeometry.toLocal(moving, worldX, worldY);
+            double radius = Math.max(Math.abs(local.getX()), Math.abs(local.getY()));
+            moving.setSizeTiles(Math.max(.5, Math.round(radius * 4 / state.getProject().getMap().getGrid().getPixelsPerCell()) / 2.0));
+        }
     }
 }

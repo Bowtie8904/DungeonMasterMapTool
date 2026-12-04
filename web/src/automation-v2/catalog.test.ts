@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalog, parseCatalogJson } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import { type Catalog, type Signature, type ValidationOptions } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const fixtureText = (name: string) => readFileSync(new URL(`../../../src/test/resources/daggerheart/automation-v2/${name}.json`, import.meta.url), 'utf8');
 const fixture = (name: string): unknown => JSON.parse(fixtureText(name));

@@ -46,7 +46,6 @@
       "daggerheart/rest-v2.ts",
       "daggerheart/rest-view.ts",
       "daggerheart/rest.ts",
-      "daggerheart/rich.ts",
       "daggerheart/roll-source.ts",
       "daggerheart/rollbuttons.ts",
       "daggerheart/rules.ts",
@@ -56,18 +55,11 @@
       "daggerheart/v2-sheet.ts",
       "daggerheart/view.ts",
       "daggerheart/vitality.ts",
-      "dialogs.ts",
-      "icons.ts",
       "item-artwork.ts",
-      "login.ts",
       "protocol.ts",
       "shared-cards.ts",
       "token-artwork.ts",
       "tools.ts"
-    ],
-    [
-      "daggerheart/text-catalog.ts",
-      "daggerheart/texts.ts"
     ],
     [
       "entry-editor/expression-words.ts",
@@ -95,7 +87,6 @@
     "automation-v2/surfaces.ts -> daggerheart/text-catalog.ts",
     "automation-v2/surfaces.ts -> daggerheart/texts.ts",
     "automation-v2/validate.ts -> daggerheart/texts.ts",
-    "automation-v2/widgets.ts -> daggerheart/data.ts",
     "automation-v2/widgets.ts -> daggerheart/text-catalog.ts"
   ]
 }

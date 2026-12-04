@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { CompendiumFile } from './compendium';
 import { openRollDialog, renderSheetView, type RollRequest } from './view';

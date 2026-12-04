@@ -116,8 +116,9 @@ These rules apply to all new and changed code. Existing code is brought in line 
 
 - Aim for files under about 800 lines and functions under about 80. When a change would grow a file past that, split
   the file as part of the change.
-- Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/login.ts` `el` for DOM,
-  `service/JsonMappers` for Jackson, `Tuning` for settings).
+- Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el`, `button`
+  and `openDialog` for DOM, `web/src/core/util/` for JSON guards and number formatting, `automation-v2/step-tree.ts` for
+  walking automation steps, `service/JsonMappers` for Jackson, `Tuning` for settings).
 - Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults.
 
 **Dependency rules are tested.**
@@ -129,5 +130,38 @@ These rules apply to all new and changed code. Existing code is brought in line 
 - Browser client: `web/src/architecture.test.ts` compares the import cycles and the `automation-v2 -> daggerheart` imports
   with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
   change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
+  The same test fails when a production module imports from `web/src/test-support/`, which holds the test fixtures and helpers.
+
+## Recipes
+
+### Add an editor tool
+
+1. Add a constant to `EditorTool` (`dmmt.app.editor`) with its label, description, icon and the `reveal` and `rect`
+   flags; extend the classification methods (`isFogTool`, `supportsBrushSize`, ...) if the tool belongs to a family.
+2. Write its handler in the root package `dmmt`: extend `EditorToolHandler`, which supplies the status text and
+   cursor, and override the `ToolHandler` methods the tool needs (`onPress`, `onDrag`, `onRelease`, `onAltScroll`,
+   `onScroll`, `drawPreview`). Keep gesture state in the editing class that owns the edited elements and act only
+   while that state is set; record finished edits through `EditorHistory`.
+3. Register the handler in `DmCanvasController.createToolHandlers`. `EditorToolHandlersTest` fails for a tool without
+   a handler.
+4. Put the tool's button into a row of a DM controls section (`MapToolSections`, `EffectTextSections`) and register the
+   row with `dmControlVisibility`; a new control id also needs an entry in `AppSettings.SIDEBAR_CONTROLS`.
+5. Cover the tool's gestures with a test that drives the canvas handlers, like `MapBuildingToolsTest`.
+
+
+### Add a server message type
+
+1. Add the variant to `ServerMessage` in `web/src/protocol.ts` (and the Java side that sends it).
+2. `npx tsc --noEmit` now fails in `web/src/app/app.ts`: `MessageHandlers` needs a handler for every message type.
+   Add the handler to the module in `web/src/app/handlers/` that serves the feature (`session`, `map`, `chat`, `sheet`),
+   or start a new module there and spread it into `App.handlers`. A message the player page does not act on gets
+   `ignoreMessage`, with a comment saying why.
+3. A handler reaches the page only through its module's host interface (`MapHandlersHost`, ...); add what it needs there
+   and on the part of `web/src/app` that owns it.
+4. State the handler keeps per connection belongs in `SheetSession` (`web/src/core/session.ts`), not in a module-level
+   variable.
+5. Test the handler through `routeMessage` with a small host, like `app/token-moves.test.ts`.
+
+Removing a message type is the reverse: delete the variant and its one handler line.
 
 ---

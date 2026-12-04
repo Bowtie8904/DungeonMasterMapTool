@@ -3,8 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Automation, Rule } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom, openDialog, settle, type FakeElement } from '../automation-v2/test-dom';
-import { withTexts } from '../automation-v2/test-texts';
+import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
+import { withTexts } from '../test-support/automation-texts';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';

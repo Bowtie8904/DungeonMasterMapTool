@@ -3,7 +3,7 @@ import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/au
 import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../daggerheart/data';
 import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
 import type { Automation } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const feature = (name: string, automation: unknown): Feature =>
   ({ source: 'Class', name, text: '', automation: automation as Automation });

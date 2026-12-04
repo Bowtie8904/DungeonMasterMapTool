@@ -3,12 +3,12 @@
 // spends the caster's token pool through a binding of the applying character's pool (`bindPool {actor: "source"}`), whose mirror
 // (`source:<caster>:<pool>`) the host keeps and settles (`LinkedGrants`); Invisibility's recipient spends the caster's pool in its
 // roll. The batches are pinned in z1-witch-linked.json, which `Z1HostTest` replays against the host. The sources whose automation
-// the pinned batches carry and that differ from the maintained catalog are frozen in __fixtures__/z1-witch-linked.json (keyed
+// the pinned batches carry and that differ from the maintained catalog are frozen in test-support/fixtures/automation/z1-witch-linked.json (keyed
 // `<category>:<entry id>[:<feature>]`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage, type DamageInput } from '../daggerheart/damage';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
@@ -21,7 +21,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { isSourcePoolKey, runRule, sourcePoolKey, sourcePoolLabel, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Step } from './schema';
 import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from './surfaces';
-import FIXTURES from './__fixtures__/z1-witch-linked.json';
+import FIXTURES from '../test-support/fixtures/automation/z1-witch-linked.json';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/z1-witch-linked.json', import.meta.url));
 const CASTER = 'pc-1';

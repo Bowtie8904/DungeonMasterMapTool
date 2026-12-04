@@ -4,6 +4,7 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
 import { isAutomation, type Reset, type Step } from '../automation-v2/schema';
+import { isObject, pointer } from '../core/util/json';
 import type { CharacterSheet } from './data';
 import { companionDeclaration } from './companion';
 
@@ -62,7 +63,6 @@ const LEGACY_COUNTER = /^(.*):(action|roll|mitigation):([^:]*)$/;
 const BORROWED_PREFIX = 'Copycat';
 
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -74,16 +74,12 @@ export function isInstanceId(value: unknown): value is string {
   return typeof value === 'string' && INSTANCE_ID.test(value) && !RESERVED.has(value);
 }
 
-function pointer(path: string, key: string | number): string {
-  return `${path}/${String(key).replace(/~/g, '~0').replace(/\//g, '~1')}`;
-}
-
 function fail(path: string, detail: string): never {
   throw new AutomationStateError(path, detail);
 }
 
 function closed(value: unknown, path: string, required: readonly string[], optional: readonly string[]): Json {
-  if (!isRecord(value)) fail(path, 'must be an object');
+  if (!isObject(value)) fail(path, 'must be an object');
   for (const key of Object.keys(value))
     if (!required.includes(key) && !optional.includes(key)) fail(pointer(path, key), 'is not a supported field');
   for (const key of required) if (!Object.hasOwn(value, key)) fail(pointer(path, key), 'is required');
@@ -91,7 +87,7 @@ function closed(value: unknown, path: string, required: readonly string[], optio
 }
 
 function idMap(value: unknown, path: string, item: (entry: unknown, at: string) => void): void {
-  if (!isRecord(value)) fail(path, 'must be an object');
+  if (!isObject(value)) fail(path, 'must be an object');
   const keys = Object.keys(value);
   if (keys.length > MAX_STATE_ITEMS) fail(path, `must have at most ${MAX_STATE_ITEMS} entries`);
   for (const key of keys) {
@@ -148,7 +144,7 @@ function validateSource(value: unknown, path: string): void {
       if (!isLocalId(entity.kind)) fail(`${at}/kind`, 'must be a local ID');
       if (typeof entity.name !== 'string' || !entity.name.trim() || entity.name.length > 240)
         fail(`${at}/name`, 'must be a non-blank label of at most 240 characters');
-      if (!isRecord(entity.stats)) fail(`${at}/stats`, 'must be an object');
+      if (!isObject(entity.stats)) fail(`${at}/stats`, 'must be an object');
       const stats = Object.keys(entity.stats);
       if (stats.length > MAX_ENTITY_STATS) fail(`${at}/stats`, `must have at most ${MAX_ENTITY_STATS} stats`);
       for (const key of stats) {
@@ -170,7 +166,7 @@ function validateSource(value: unknown, path: string): void {
 export function validateAutomationState(value: unknown): AutomationState {
   const state = closed(value, '', ['version', 'sources'], []);
   if (state.version !== AUTOMATION_STATE_VERSION) fail('/version', `unsupported version ${JSON.stringify(state.version)}; expected ${AUTOMATION_STATE_VERSION}`);
-  if (!isRecord(state.sources)) fail('/sources', 'must be an object');
+  if (!isObject(state.sources)) fail('/sources', 'must be an object');
   const keys = Object.keys(state.sources);
   if (keys.length > MAX_STATE_SOURCES) fail('/sources', `must have at most ${MAX_STATE_SOURCES} sources`);
   for (const key of keys) {
@@ -190,7 +186,7 @@ export function readAutomationState(c: Pick<CharacterSheet, 'automationState'>):
 export function automationStateProblem(c: Pick<CharacterSheet, 'automationState'>): string | undefined {
   const value: unknown = c.automationState;
   if (value === undefined) return undefined;
-  if (isRecord(value) && Number.isSafeInteger(value.version) && (value.version as number) > AUTOMATION_STATE_VERSION)
+  if (isObject(value) && Number.isSafeInteger(value.version) && (value.version as number) > AUTOMATION_STATE_VERSION)
     return `Saved automation state uses version ${value.version}, but this app supports version ${AUTOMATION_STATE_VERSION}. `
       + 'It is kept unchanged and is not updated; update the app to use it.';
   try {
@@ -221,7 +217,7 @@ function sequenceNumber(id: string): number {
 
 /** Instance IDs that saved state records are keyed by; read even when the state is otherwise invalid or newer. */
 function stateInstanceIds(value: unknown): string[] {
-  return isRecord(value) && isRecord(value.sources) ? Object.keys(value.sources).map(key => key.split('/')[0]) : [];
+  return isObject(value) && isObject(value.sources) ? Object.keys(value.sources).map(key => key.split('/')[0]) : [];
 }
 
 /**
@@ -230,12 +226,12 @@ function stateInstanceIds(value: unknown): string[] {
  */
 export function hasUnassignedV2Row(c: CharacterSheet): boolean {
   const sheet = c as unknown as Record<RowField, unknown>;
-  const holdsV2 = (card: unknown): boolean => isRecord(card)
-    && (isAutomation(card.automation) || list(card.spells).some(spell => isRecord(spell) && isAutomation(spell.automation)));
+  const holdsV2 = (card: unknown): boolean => isObject(card)
+    && (isAutomation(card.automation) || list(card.spells).some(spell => isObject(spell) && isAutomation(spell.automation)));
   // A Copycat card's borrowed card is a source of its own, keyed by the Copycat row's ID.
   return ROW_FIELDS.some(([field]) => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field])).some(row =>
-    isRecord(row) && !isInstanceId(row.instanceId)
-      && (holdsV2(row) || isRecord(row.borrowedCard) && holdsV2(row.borrowedCard.card))));
+    isObject(row) && !isInstanceId(row.instanceId)
+      && (holdsV2(row) || isObject(row.borrowedCard) && holdsV2(row.borrowedCard.card))));
 }
 
 /**
@@ -251,8 +247,8 @@ export function assignInstanceIds(c: CharacterSheet, copyRows = false): void {
   const slots: Array<{ field: RowField; index: number; row: Json; prefix: string }> = [];
   for (const [field, prefix] of ROW_FIELDS) {
     const value = sheet[field];
-    if (field === 'activeArmor') { if (isRecord(value)) slots.push({ field, index: -1, row: value, prefix }); }
-    else list(value).forEach((row, index) => { if (isRecord(row)) slots.push({ field, index, row, prefix }); });
+    if (field === 'activeArmor') { if (isObject(value)) slots.push({ field, index: -1, row: value, prefix }); }
+    else list(value).forEach((row, index) => { if (isObject(row)) slots.push({ field, index, row, prefix }); });
   }
   const used = new Set<string>();
   const pending = slots.filter(slot => {
@@ -329,10 +325,10 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     out.push({ prefix: '', ...instance });
   };
   const rows = (field: RowField): Json[] => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field]))
-    .filter((row): row is Json => isRecord(row) && isInstanceId(row.instanceId));
+    .filter((row): row is Json => isObject(row) && isInstanceId(row.instanceId));
   const spells = (owner: Json, key: string, legacyCard: string, prefix: string) =>
     list(owner.spells).forEach(spell => {
-      if (isRecord(spell)) push({ key: `${key}/spell:${nameOf(spell)}`, kind: 'spell', name: nameOf(spell),
+      if (isObject(spell)) push({ key: `${key}/spell:${nameOf(spell)}`, kind: 'spell', name: nameOf(spell),
         legacyKey: `${legacyCard}/${nameOf(spell)}`, automation: spell.automation, prefix });
     });
 
@@ -344,7 +340,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     push({ key, kind: 'card', name: nameOf(card), legacyKey: `card:${nameOf(card)}`, automation: card.automation,
       banishDifficulty: card.banishDifficulty });
     spells(card, key, `card:${nameOf(card)}`, '');
-    const borrowed = isRecord(card.borrowedCard) && isRecord(card.borrowedCard.card) ? card.borrowedCard.card : undefined;
+    const borrowed = isObject(card.borrowedCard) && isObject(card.borrowedCard.card) ? card.borrowedCard.card : undefined;
     if (borrowed) {
       const prefix = `${BORROWED_PREFIX}/${nameOf(borrowed)}`;
       push({ key: `${key}/borrowed`, kind: 'borrowed', name: nameOf(borrowed), legacyKey: `card:${prefix}`,
@@ -358,25 +354,25 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
       push({ key: row.instanceId as string, kind, name: nameOf(row), legacyKey: `${tag}:${nameOf(row)}`, automation: row.automation });
 
   // The first feature row declaring a companion; its trained options' sources.
-  const owner = rows('features').find(f => isRecord(f.automation) && companionDeclaration(f.automation));
+  const owner = rows('features').find(f => isObject(f.automation) && companionDeclaration(f.automation));
   const declared = owner && companionDeclaration(owner.automation) as unknown;
-  const rules = isRecord(declared) ? declared : undefined;
+  const rules = isObject(declared) ? declared : undefined;
   const trained = new Set<string>();
-  for (const training of list(isRecord(sheet.companion) ? sheet.companion.training : undefined)) {
-    if (!rules || !isRecord(training) || typeof training.id !== 'string' || trained.has(training.id)) continue;
+  for (const training of list(isObject(sheet.companion) ? sheet.companion.training : undefined)) {
+    if (!rules || !isObject(training) || typeof training.id !== 'string' || trained.has(training.id)) continue;
     trained.add(training.id);
-    const option = list(rules.options).find((o): o is Json => isRecord(o) && o.id === training.id);
+    const option = list(rules.options).find((o): o is Json => isObject(o) && o.id === training.id);
     if (option) push({ key: `${owner!.instanceId as string}/training:${training.id}`, kind: 'training', name: nameOf(option),
       legacyKey: `feat:${nameOf(option)}`, automation: option.automation, ...typeof option.text === 'string' && { text: option.text } });
   }
 
   for (const effect of list(sheet.effects)) {
-    if (!isRecord(effect) || typeof effect.id !== 'string' || !effect.id) continue;
+    if (!isObject(effect) || typeof effect.id !== 'string' || !effect.id) continue;
     const key = `effect:${effect.id}`;
     if (keys.has(key)) continue;
     push({ key, kind: 'effect', name: nameOf(effect), legacyKey: key, automation: effect.automation, effect });
     list(effect.features).forEach((feature, i) => {
-      if (isRecord(feature)) push({ key: `${key}/feature:${i}`, kind: 'effectFeature', name: nameOf(feature),
+      if (isObject(feature)) push({ key: `${key}/feature:${i}`, kind: 'effectFeature', name: nameOf(feature),
         legacyKey: `feat:${nameOf(feature)}`, automation: feature.automation, ...typeof feature.text === 'string' && { text: feature.text } });
     });
   }
@@ -396,7 +392,7 @@ function declarations(automation: object): Declared {
   const declared: Declared = { resources: new Set(), pools: new Map(), counters: new Set(), state: new Set(), modes: new Set() };
   const walk = (steps: unknown, top: boolean): void => {
     for (const value of list(steps)) {
-      if (!isRecord(value)) continue;
+      if (!isObject(value)) continue;
       const step = value as Step;
       if (top && step.type === 'resource' && isLocalId(step.id)) {
         if (isLocalId(step.pool)) declared.pools.set(step.id, step.pool);
@@ -407,10 +403,10 @@ function declarations(automation: object): Declared {
       else if (step.type === 'setMode' && isLocalId(step.group)) declared.modes.add(step.group);
       else if (step.type === 'branch') { walk(step.then, false); walk(step.else, false); }
       else if (step.type === 'forEach') walk(step.steps, false);
-      else if (step.type === 'table') list(step.outcomes).forEach(outcome => { if (isRecord(outcome)) walk(outcome.steps, false); });
+      else if (step.type === 'table') list(step.outcomes).forEach(outcome => { if (isObject(outcome)) walk(outcome.steps, false); });
     }
   };
-  for (const rule of list((automation as Json).rules)) if (isRecord(rule)) walk(rule.steps, true);
+  for (const rule of list((automation as Json).rules)) if (isObject(rule)) walk(rule.steps, true);
   return declared;
 }
 
@@ -443,10 +439,10 @@ class SheetFields {
   constructor(private readonly c: CharacterSheet, instances: SourceInstance[]) {
     const usageKeys = new Set(instances.map(instance => instance.legacyKey));
     const sheet = c as unknown as Json;
-    this.resources = isRecord(sheet.resources) ? sheet.resources : {};
-    const usage = isRecord(sheet.usage) ? sheet.usage : {};
+    this.resources = isObject(sheet.resources) ? sheet.resources : {};
+    const usage = isObject(sheet.usage) ? sheet.usage : {};
     for (const [key, value] of Object.entries(usage)) {
-      if (!isRecord(value) || !Number.isSafeInteger(value.used) || (value.used as number) < 0
+      if (!isObject(value) || !Number.isSafeInteger(value.used) || (value.used as number) < 0
         || typeof value.per !== 'string' || !RESETS.has(value.per)) continue;
       let base = key;
       let entry: UsageCounter = { kind: 'source', id: '', counter: { used: value.used as number, per: value.per as Reset } };
@@ -496,7 +492,7 @@ class SheetFields {
       case 'banishDifficulty': return finite(instance.banishDifficulty) ? instance.banishDifficulty : undefined;
       case 'counter': {
         const effect = instance.effect;
-        return effect && isRecord(effect.counter) && finite(effect.counter.value) ? effect.counter.value : undefined;
+        return effect && isObject(effect.counter) && finite(effect.counter.value) ? effect.counter.value : undefined;
       }
     }
     return undefined;
@@ -643,11 +639,11 @@ function describeSaved(value: unknown): string {
 function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], instance: SourceInstance): boolean {
   const id = /^effect:([^/]+)\/feature:\d+$/.exec(instance.key)?.[1];
   const effect = c.effects.find(item => item.id === id) as unknown as Json | undefined;
-  if (!effect || !isRecord(effect.transformation) || typeof effect.group !== 'string') return false;
+  if (!effect || !isObject(effect.transformation) || typeof effect.group !== 'string') return false;
   const group = effect.group;
-  return instances.some(source => isAutomation(source.automation) && list(source.automation.rules).some(rule => isRecord(rule)
-    && list(rule.steps).some(step => isRecord(step) && step.type === 'form' && step.group === group
-      && list(step.features).some(feature => isRecord(feature) && feature.name === instance.name))));
+  return instances.some(source => isAutomation(source.automation) && list(source.automation.rules).some(rule => isObject(rule)
+    && list(rule.steps).some(step => isObject(step) && step.type === 'form' && step.group === group
+      && list(step.features).some(feature => isObject(feature) && feature.name === instance.name))));
 }
 
 /** A carried record keeps only the resources, counters, state and modes the receiving feature declares. */

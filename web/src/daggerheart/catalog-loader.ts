@@ -4,9 +4,10 @@
 // reported in `problems` with the `v1-source` diagnostic, and the sheet reports it on the row that copies it.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md "Live catalog loading".
 
+import { isObject } from '../core/util/json';
 import { loadCatalogSources, UNSUPPORTED_SOURCE, type SourceReport } from '../automation-v2/catalog';
 import { isAutomation } from '../automation-v2/schema';
-import { CatalogValidationError, isObject, type Diagnostic } from '../automation-v2/diagnostics';
+import { CatalogValidationError, type Diagnostic } from '../automation-v2/diagnostics';
 import type { CompendiumFile } from './compendium';
 
 /**
