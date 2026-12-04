@@ -174,8 +174,8 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     apply.onclick = async () => {
       const guard = initial?.guard?.();
       if (guard) { error.textContent = guard; return; }
-      if (r.applied.some(m => m.option.companionIntercept)
-        && !await confirmDialog('Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option.')) return;
+      const intercept = r.applied.find(m => m.option.companionIntercept);
+      if (intercept && !await confirmDialog(intercept.option.interceptConfirm ?? '')) return;
       const currentGuard = initial?.guard?.();
       if (currentGuard) { error.textContent = currentGuard; return; }
       apply.disabled = cancel.disabled = true;

@@ -31,7 +31,12 @@
      {
       "type": "deathMove",
       "kind": "battleHardened",
-      "counter": "source"
+      "counter": "source",
+      "texts": {
+       "title": "Battle-Hardened",
+       "description": "Spend 1 Hope to prevent death and clear 1 HP. Requires the active card and an unused long-rest use.",
+       "result": "Spent 1 Hope and cleared {amount} HP instead of a death move (once per long rest)."
+      }
      }
     ]
    },

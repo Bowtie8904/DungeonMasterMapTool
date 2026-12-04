@@ -64,7 +64,7 @@ exports[`D2-c1 maximizeDie parity > matches the Damage die control, preview and 
           },
           {
             "impact": "One damage die maximized instead of rolled",
-            "label": "Versatile Fighter",
+            "label": "Ward",
           },
           {
             "impact": "Double the rolled damage total",
@@ -133,7 +133,7 @@ exports[`D2-c1 maximizeDie parity > matches the Damage die control, preview and 
           },
           {
             "impact": "One damage die maximized instead of rolled",
-            "label": "Versatile Fighter",
+            "label": "Ward",
           },
         ],
       ],
@@ -182,7 +182,7 @@ exports[`D2-c1 maximizeDie parity > matches the Damage die control, preview and 
           },
           {
             "impact": "One damage die maximized instead of rolled",
-            "label": "Versatile Fighter",
+            "label": "Ward",
           },
         ],
       ],

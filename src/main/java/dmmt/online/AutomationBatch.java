@@ -1914,7 +1914,7 @@ final class AutomationBatch {
 
     private static void validateEffect(JsonNode effect, String actorId, boolean linkable) {
         closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation", "linked",
-                        "weapon", "features", "transformation", "requiresSourceEffect", "lockedHp"),
+                        "weapon", "features", "transformation", "requiresSourceEffect", "lockedHp", "partyGrant"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
         // Task K9: the key of the applier's effect this effect lasts with (LinkedGrants.reconcileSourceEffects).
         if (effect.has("requiresSourceEffect") && text(effect.path("requiresSourceEffect"), "required source effect", 1, 240).isBlank())
@@ -1977,6 +1977,15 @@ final class AutomationBatch {
                     reject(400, "The linked item's image must be a served image path.", actorId);
             }
             validateEffect(object(linked.path("effect"), "linked effect"), actorId, false);
+        }
+        // Task TX3c: a party grant's effect, which PartyGrants gives every party character while this effect is held (one level only).
+        if (effect.has("partyGrant")) {
+            if (!linkable) reject(400, "A linked effect cannot grant another.", actorId);
+            ObjectNode grant = object(effect.path("partyGrant"), "party grant");
+            closed(grant, Set.of("effect", "dismiss"), Set.of("effect", "dismiss"));
+            if (text(grant.path("dismiss"), "party grant dismissal", 1, 240).isBlank())
+                reject(400, "The party grant's dismissal reason cannot be blank.", actorId);
+            validateEffect(object(grant.path("effect"), "granted effect"), actorId, false);
         }
         // Task I7: the effect's tags (hasEffectTag), as in the catalog schema.
         if (effect.has("tags")) {

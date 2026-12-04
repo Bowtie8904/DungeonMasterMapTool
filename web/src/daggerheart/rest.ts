@@ -6,6 +6,7 @@ import type { CompendiumEntry } from './compendium';
 import { hpHealingFloor } from './death';
 import { syncAutomationState } from './automation-state';
 import { clearCompanionStress, returnCompanion } from './companion';
+import { sharedText } from './text-catalog';
 import { restStart, rollRestTable, runV2RestRule, v2ConditionHolds, v2DowntimeActions, v2RestChoices, v2RestId, v2RestPassives, v2RestRule,
   type RestAllyRun, type V2RestRule } from './rest-v2';
 import type { ActorSnapshot } from '../automation-v2/evaluate';
@@ -291,7 +292,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     // A move benefit with no steps or cost (a bonus or an item alone) adds no line of its own: quiet when empty.
     for (const choice of v2Moves) v2Run(choice, restEvent({ move: p.move, ally: !!p.ally }), false, true);
     const companionCleared = clearCompanionStress(c, Math.max(0, companionStressBefore - c.stress.on));
-    if (companionCleared) lines.push(`${c.companion!.name}: clears ${companionCleared} Stress with your downtime move.`);
+    if (companionCleared) lines.push(sharedText('companion.restClear', { companion: c.companion!.name, amount: companionCleared }));
   }
 
   // Task RD1: `rest.completed` choices, after the moves, before the rest's own loss, expiry and resets.

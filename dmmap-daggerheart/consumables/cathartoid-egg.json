@@ -14,7 +14,14 @@
     "steps": [
      {
       "type": "deathMove",
-      "kind": "egg"
+      "kind": "egg",
+      "texts": {
+       "title": "Break Cathartoid Egg",
+       "description": "Consume one Cathartoid Egg and record your narrative transformation. This does not heal HP or change your build. Agree the transformation with your GM.",
+       "narrative": "Cathartoid Egg: returned as an ancient black-winged avian, retaining memories, now desiring to reside in the Sanctum Mortalis.",
+       "result": "{narrative} One egg consumed; resolve the new form with the GM. No build or HP changes applied.",
+       "blocked": "No Cathartoid Egg remains."
+      }
      }
     ]
    },

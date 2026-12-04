@@ -273,6 +273,13 @@ export interface Effect {
    */
   linked?: EffectLink;
   /**
+   * Task TX3c, a party grant (the Elemental Aura: Earth bonus, v1's host-built `DruidEffects` grant): while the holder carries this
+   * effect, the host gives every party character (the holder included) one copy of `effect` per holder, which they cannot remove
+   * (the effects list shows `dismiss` as the reason); it ends with this effect. Unlike `linked`, a copy is given again whenever it
+   * is missing and names this effect's source, not its source instance. The granted effect cannot grant another.
+   */
+  partyGrant?: { effect: Effect; dismiss: string };
+  /**
    * Task J5 (v1 `EffectDef.lockedHp`): the Hit Points this effect keeps marked (a whole number from 1 to 1000, or an expression
    * evaluated as the effect is applied). Together with permanently marked HP they are the floor every clear of HP stops at (the
    * healing floor), and the sheet does not let the holder dismiss the effect. Only with `duration: "rest"`: the next rest
@@ -367,6 +374,34 @@ export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 's
   'battleHardened', 'lifeWard', 'unbreakable'] as const;
 /** Task RD4: the moves a death-move action opens the core death-move dialog with (v1 `ActionDef.deathMove`). */
 export const DEATH_MOVES = ['risk', 'avoid', 'spectral', 'egg', 'battleHardened', 'unbreakable'] as const;
+/**
+ * Task TX3c: the texts a death-move declaration shows, by kind (identical in the host's AutomationValidator.DEATH_MOVE_TEXTS):
+ * a move's option `title`, dialog `description`, chat `result` and `blocked` reason; Spectral Form's effect (`effectName`,
+ * `effectText`) and its `ended` line; the Cathartoid Egg's `narrative`; Unbreakable's d6 `contribution` label; a bonus's dialog
+ * `field` (and the Mask's `confirm` box and `confirmMissing` refusal); Blessed's `wrongMove` and `notEnough` refusals; Won't Stay
+ * Dead's recovery `title`, `confirm` button, `description`, `result`, `resultLast`, `applied` and `unavailable`; a Life Ward's
+ * `consumed`, `consumedNone` and `restEnded` lines.
+ */
+export const DEATH_MOVE_TEXTS: Readonly<Record<typeof DEATH_MOVE_KINDS[number], readonly DeathMoveText[]>> = {
+  hopeBonus: [],
+  hopeSpend: ['field', 'wrongMove', 'notEnough'],
+  mask: ['field', 'confirm', 'confirmMissing', 'blocked'],
+  undying: ['title', 'confirm', 'description', 'result', 'resultLast', 'applied', 'unavailable'],
+  spectral: ['title', 'description', 'result', 'blocked', 'effectName', 'effectText', 'ended'],
+  egg: ['title', 'description', 'narrative', 'result', 'blocked'],
+  battleHardened: ['title', 'description', 'result'],
+  lifeWard: ['consumed', 'consumedNone', 'restEnded'],
+  unbreakable: ['title', 'description', 'result', 'contribution', 'blocked'],
+};
+export const DEATH_MOVE_TEXT_FIELDS = ['title', 'description', 'result', 'narrative', 'blocked', 'effectName', 'effectText', 'ended',
+  'contribution', 'field', 'confirm', 'confirmMissing', 'wrongMove', 'notEnough', 'resultLast', 'applied', 'unavailable', 'consumed',
+  'consumedNone', 'restEnded'] as const;
+export type DeathMoveText = typeof DEATH_MOVE_TEXT_FIELDS[number];
+export type DeathMoveTexts = Partial<Record<DeathMoveText, string>>;
+/** Task TX3c: the texts a companion declaration shows (identical in the host's AutomationValidator.COMPANION_TEXTS). */
+export const COMPANION_TEXTS = ['weaponFeature', 'weaponText', 'command'] as const;
+export type CompanionText = typeof COMPANION_TEXTS[number];
+export type CompanionTexts = Partial<Record<CompanionText, string>>;
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
 export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | { array: 'number' | 'boolean' | 'string'; maxItems: number };
 export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
@@ -428,7 +463,12 @@ export type Step =
    * unconditional passive rule, at most one per source. See "Companion lifecycle (J2)" in the schema reference.
    */
   | { type: 'companion'; evasion: number; stress: number; maxStress: number; damage: string; range: string;
-      dice: string[]; ranges: string[]; options: CompanionOptionDef[] }
+      dice: string[]; ranges: string[]; options: CompanionOptionDef[];
+      /**
+       * Task TX3c (required, `COMPANION_TEXTS`): the companion's attack row on the sheet (its feature `weaponFeature` and
+       * `weaponText`) and the `command` text a companion roll's source shows.
+       */
+      texts?: CompanionTexts }
   /** Task J2: extra companion training picks this source grants (v1 `companionTraining`). A declaration like `companion`. */
   | { type: 'companionTraining'; count: number }
   /**
@@ -450,7 +490,9 @@ export type Step =
    * Task J2: in a `damage.before` rule, the option is the companion taking the hit: on apply the companion marks one Stress, or
    * with `armored` the option's own cost (the owner's Armor Slot) replaces that Stress. At most one per rule.
    */
-  | { type: 'companionIntercept'; armored?: true }
+  | { type: 'companionIntercept'; armored?: true;
+      /** Task TX3c (required): the confirmation asked before the companion takes the damage. */
+      confirm?: string }
   /**
    * Task J1: a transformation form of the form family `group` that this source makes available to the character (v1
    * `BeastformDef`). An `evolved` form takes the statistics and features of an ordinary form of at most `maxTier` the player picks,
@@ -677,7 +719,9 @@ export type Step =
    * an action rule), whose button opens the core death-move dialog with that move chosen.
    */
   | { type: 'deathMove'; kind?: typeof DEATH_MOVE_KINDS[number]; moves?: ('risk' | 'avoid')[]; bonus?: number; counter?: string;
-      move?: typeof DEATH_MOVES[number] }
+      move?: typeof DEATH_MOVES[number];
+      /** Task TX3c: a declaration's player-visible texts; which ones it must set depends on its kind (`DEATH_MOVE_TEXTS`). */
+      texts?: DeathMoveTexts }
   | { type: 'choose'; prompt: string; options?: { id: string; label: string; condition?: BooleanValue; detail?: NumberValue }[];
       optionsFrom?: { collection: Expression; item: string; id: Expression; label: Expression; condition?: BooleanValue };
       min: NumberValue; max: NumberValue; maxLimit?: number; as: string;

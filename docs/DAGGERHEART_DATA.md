@@ -446,7 +446,11 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   `inline`, a `repostRoll`, a `requestChatRoll` with `minimumCount` and a `summonEntities` need `unavailable` (the reason the
   rule cannot run, e.g. `"Stress to transfer: not enough available"`, `"Your Entity limit is reached"`); a `damageRules` step with
   a dice rule needs `label` (its line in the damage breakdown, e.g. `"Greatsword"`); a `bindPool` with `display` or
-  `actor: "source"` needs `label` (the bound pool's name).
+  `actor: "source"` needs `label` (the bound pool's name). Task TX3c: a death-move declaration needs the `texts` its kind shows
+  (e.g. Spectral Form's `title`, `description`, `result`, `blocked`, `effectName`, `effectText` and `ended`; Blessed's `field`,
+  `wrongMove`, `notEnough`), and a `companion` declaration `texts.weaponFeature`, `texts.weaponText` and `texts.command`; the
+  full table is in AUTOMATION_V2_SCHEMA.md, "Entry texts out of code (TX3c)". An effect can declare a `partyGrant {effect,
+  dismiss}` (the Elemental Aura: Earth bonus): every party character holds a copy while the effect is held.
 
   **Doubling.** A damage roll doubles only for an option whose `outgoingDamage` has `multiplier: 2` (its explicit doubling flag;
   in the shipped catalogs Smite, Invoke Torment and First Strike, whose cards double the damage). Its `texts.doubled` labels the

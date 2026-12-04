@@ -6,6 +6,7 @@ import { renderSharedCard, type GrabQuantity, type SharedCard } from './shared-c
 import { parseRestReport } from './daggerheart/rest-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
 import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summary';
+import { undyingTexts } from './daggerheart/death';
 import { rich } from './daggerheart/rich';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
@@ -255,7 +256,8 @@ function rollContent(roll: RollMessage): HTMLElement {
         sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
     body.append(badges);
-    if (m.deathResult) body.append(el('p', { class: 'muted' }, `Adjusted Hope ${m.deathResult.adjustedHope} (${signed(m.deathResult.bonus)} bonus) · Recovery ${m.deathResult.budget}${m.deathResult.converted ? " · Won't Stay Dead" : ''}${m.deathResult.claimed ? ' · Recovery resolved' : ''}`));
+    // Task TX3c: a converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
+    if (m.deathResult) body.append(el('p', { class: 'muted' }, `Adjusted Hope ${m.deathResult.adjustedHope} (${signed(m.deathResult.bonus)} bonus) · Recovery ${m.deathResult.budget}${m.deathResult.converted ? ` · ${undyingTexts(m).title}` : ''}${m.deathResult.claimed ? ' · Recovery resolved' : ''}`));
   }
   if (m.featureRoll) {
     body.append(el('div', { class: 'roll-feature-result' }, m.featureRoll.consequence));

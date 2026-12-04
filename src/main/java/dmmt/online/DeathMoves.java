@@ -8,6 +8,7 @@ import dmmt.online.automation.SourceAutomation;
 
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Random;
 
 final class DeathMoves {
@@ -28,6 +29,26 @@ final class DeathMoves {
                 if (move.equals(value.asText())) return true;
             return false;
         }
+
+        /**
+         * Task TX3c: the declaration's text {@code field} ({@code texts}, required by kind: AutomationValidator.DEATH_MOVE_TEXTS),
+         * formatted with {@code vars}. Validation guarantees it, so a source without it is a programming error, never a default.
+         */
+        String text(String field, Map<String, ?> vars) {
+            return deathMoveText(automation.path("deathMove"), field, vars);
+        }
+
+        String text(String field) {
+            return text(field, Map.of());
+        }
+    }
+
+    /** Task TX3c: a death-move declaration's ({@code deathMove {kind, texts}}) required text {@code field}, formatted. */
+    static String deathMoveText(JsonNode declaration, String field, Map<String, ?> vars) {
+        JsonNode value = declaration.path("texts").path(field);
+        if (!value.isTextual() || value.asText().isBlank())
+            throw new IllegalStateException("A " + declaration.path("kind").asText("deathMove") + " death move has no texts." + field);
+        return TextTemplates.format(value.asText(), vars);
     }
 
     /**
@@ -66,6 +87,8 @@ final class DeathMoves {
                 ObjectNode deathMove = shaped.putObject("deathMove").put("kind", step.path("kind").asText());
                 if (step.has("moves")) deathMove.set("moves", step.get("moves").deepCopy());
                 if (step.has("bonus")) deathMove.put("bonus", step.path("bonus").asInt());
+                // Task TX3c: the declaration's texts (validated above, required by kind).
+                if (step.has("texts")) deathMove.set("texts", step.get("texts").deepCopy());
                 Counter counter = null;
                 if (step.has("counter")) {
                     String id = step.path("counter").asText();
@@ -145,13 +168,44 @@ final class DeathMoves {
      * {@code deathMove {kind: "lifeWard"}} in an unconditional passive rule (validated when the batch applied it).
      */
     static boolean isLifeWard(JsonNode effect) {
-        if (effect.path("lifeWard").asBoolean()) return true;
-        for (JsonNode rule : effect.path("automation").path("rules")) {
+        return effect.path("lifeWard").asBoolean() || lifeWardDeclaration(effect.path("automation")) != null;
+    }
+
+    /** Task TX3c: the {@code deathMove {kind: "lifeWard"}} declaration of an automation's unconditional passive rules, or null. */
+    static JsonNode lifeWardDeclaration(JsonNode automation) {
+        for (JsonNode rule : automation.path("rules")) {
             if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
             for (JsonNode step : rule.path("steps"))
-                if ("deathMove".equals(step.path("type").asText()) && "lifeWard".equals(step.path("kind").asText())) return true;
+                if ("deathMove".equals(step.path("type").asText()) && "lifeWard".equals(step.path("kind").asText())) return step;
         }
-        return false;
+        return null;
+    }
+
+    /**
+     * Task TX3c: the Life Ward declaration with its texts anywhere in a source's automation (the ward effect its action applies),
+     * or null: where a ward given before its texts were data finds them (its card's catalog copy).
+     */
+    static JsonNode lifeWardTexts(JsonNode node) {
+        if (node == null) return null;
+        if (node.isObject() && "deathMove".equals(node.path("type").asText()) && "lifeWard".equals(node.path("kind").asText())
+                && node.path("texts").isObject()) return node;
+        for (JsonNode child : node) {
+            JsonNode found = lifeWardTexts(child);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Task TX3c: the texts of the first death-move declaration of {@code kind} anywhere in {@code node}, or null. */
+    static JsonNode declarationTexts(JsonNode node, String kind) {
+        if (node == null) return null;
+        if (node.isObject() && "deathMove".equals(node.path("type").asText()) && kind.equals(node.path("kind").asText())
+                && node.path("texts").isObject()) return node.get("texts");
+        for (JsonNode child : node) {
+            JsonNode found = declarationTexts(child, kind);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     record Result(String title, String consequence, DiceRoller.Result dice,
@@ -171,8 +225,10 @@ final class DeathMoves {
         for (String move : List.of("blaze", "avoid", "risk"))
             options.addObject().put("move", move).put("label", title(move));
         for (Source source : sources) {
-            if (!List.of("spectral", "egg", "battleHardened", "unbreakable").contains(source.kind())) continue;
-            ObjectNode option = options.addObject().put("move", source.kind()).put("label", title(source.kind())).put("key", source.key());
+            if (!SOURCE_MOVES.contains(source.kind())) continue;
+            // Task TX3c: the option's title and dialog description are the declaration's texts (additive field description).
+            ObjectNode option = options.addObject().put("move", source.kind()).put("label", source.text("title")).put("key", source.key())
+                    .put("description", source.text("description"));
             String reason = blocker(sheet, source);
             if (reason != null) option.put("disabled", reason);
         }
@@ -183,6 +239,9 @@ final class DeathMoves {
             ObjectNode bonus = bonuses.addObject().put("key", source.key()).put("label", source.name()).put("kind", source.kind());
             bonus.set("moves", source.automation().path("deathMove").path("moves"));
             bonus.put("bonus", source.automation().path("deathMove").path("bonus").asInt());
+            // Task TX3c: the dialog's field label (and the Mask's confirmation box and its refusal) from the declaration.
+            if (!"hopeBonus".equals(source.kind())) bonus.put("field", source.text("field"));
+            if ("mask".equals(source.kind())) bonus.put("confirm", source.text("confirm")).put("confirmMissing", source.text("confirmMissing"));
             String reason = blocker(sheet, source);
             if (reason != null) bonus.put("disabled", reason);
         }
@@ -200,14 +259,13 @@ final class DeathMoves {
         return result;
     }
 
+    /** The death moves a source declares (task RD4), titled by its declaration's texts (task TX3c). */
+    private static final List<String> SOURCE_MOVES = List.of("spectral", "egg", "battleHardened", "unbreakable");
+
     private static String title(String move) {
-        // Task TX2c: the core moves' titles are shared texts (death.title.*); the source moves' are entry names (task TX3b).
+        // Task TX2c: the core moves' titles are shared texts (death.title.*); a source move's is its declaration's (task TX3c).
         return switch (move) {
             case "blaze", "avoid", "risk" -> text("death.title." + move);
-            case "spectral" -> "Spectral Form";
-            case "egg" -> "Break Cathartoid Egg";
-            case "battleHardened" -> "Battle-Hardened";
-            case "unbreakable" -> "Unbreakable";
             default -> throw new IllegalArgumentException(text("death.refuse.choose"));
         };
     }
@@ -230,9 +288,9 @@ final class DeathMoves {
         if (List.of("hopeSpend", "battleHardened").contains(source.kind()) && sheet.path("hope").path("on").asInt() < 1)
             return TextTemplates.notEnoughTrack("hope");
         if ("mask".equals(source.kind()) && sheet.path("resources").path("death-mask").asInt() < 1)
-            return "No Mask tokens.";
+            return source.text("blocked");
         if ("spectral".equals(source.kind()) && sheet.path("spectralBlocked").asBoolean())
-            return "Choose a different death move after Spectral Form ends at your last HP.";
+            return source.text("blocked");
         if (List.of("spectral", "battleHardened", "unbreakable").contains(source.kind()) && recoverableHp(sheet) == 0)
             return text("death.blocked.allPermanent");
         return null;
@@ -272,41 +330,43 @@ final class DeathMoves {
             throw new IllegalArgumentException("Invalid Mask selection.");
         if ((blessed != 0 || mask) && !List.of("risk", "avoid").contains(move))
             throw new IllegalArgumentException(text("death.refuse.bonusMoves"));
-        if (blessed > 0 && !"risk".equals(move))
-            throw new IllegalArgumentException("Blessed only applies to Risk It All.");
+        // Task TX3c: Blessed is the character's Hope-spend bonus; its refusals are its declaration's texts.
+        Source hopeSpend = blessed > 0 ? sources.stream().filter(s -> "hopeSpend".equals(s.kind())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(text("death.refuse.bonusUnavailable"))) : null;
+        if (hopeSpend != null && !"risk".equals(move))
+            throw new IllegalArgumentException(hopeSpend.text("wrongMove"));
         if ("blaze".equals(move))
             return new Result(title("blaze"), text("death.text.blaze"), null);
         if (!List.of("risk", "avoid").contains(move)) {
             Source source = sources.stream().filter(s -> move.equals(s.kind())).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException(text("death.refuse.unavailable")));
             use(sheet, source);
+            // Task TX3c: titles, results, refusals and Spectral Form's effect are the declaration's texts.
+            String title = source.text("title");
             if ("spectral".equals(move)) {
                 clearHp(sheet, 1);
                 ObjectNode effect = sheet.withArray("effects").addObject();
-                effect.put("id", "death-spectral").put("name", "Spectral Form").put("kind", "buff")
+                effect.put("id", "death-spectral").put("name", source.text("effectName")).put("kind", "buff")
                         .put("source", source.name()).put("until", "manual").put("phaseMovement", true)
                         .put("spectralHp", sheet.path("hp").path("on").asInt())
-                        .put("text", "Resistance to physical damage; pass through objects. Ends when you clear more HP or mark your last HP. "
-                                + "If inside an object when it ends, the GM must move you to the nearest open space.");
-                return new Result(title(move), "Cleared 1 HP and became spectral. Physical resistance and passage through walls/doors are active. "
-                        + "Further HP healing or marking the last HP ends this form; choose a different death move at last HP. "
-                        + "The GM handles shunting from inside solid objects.", null);
+                        .put("text", source.text("effectText"));
+                return new Result(title, source.text("result"), null);
             }
             if ("egg".equals(move)) {
                 if (!(source.entry() instanceof ObjectNode item) || item.path("qty").asInt() < 1)
-                    throw new IllegalArgumentException("No Cathartoid Egg remains.");
+                    throw new IllegalArgumentException(source.text("blocked"));
                 item.put("qty", item.path("qty").asInt() - 1);
-                String narrative = "Cathartoid Egg: returned as an ancient black-winged avian, retaining memories, now desiring to reside in the Sanctum Mortalis.";
+                String narrative = source.text("narrative");
                 sheet.put("deathNarrative", sheet.path("deathNarrative").asText("").isBlank() ? narrative
                         : sheet.path("deathNarrative").asText() + "\n" + narrative);
                 sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
-                return new Result(title(move), narrative + " One egg consumed; resolve the new form with the GM. No build or HP changes applied.", null);
+                return new Result(title, source.text("result", Map.of("narrative", narrative)), null);
             }
             if ("battleHardened".equals(move)) {
                 ObjectNode hope = (ObjectNode) sheet.path("hope");
                 hope.put("on", hope.path("on").asInt() - 1);
                 int cleared = clearHp(sheet, 1);
-                return new Result(title(move), "Spent 1 Hope and cleared " + cleared + " HP instead of a death move (once per long rest).", null);
+                return new Result(title, source.text("result", Map.of("amount", cleared)), null);
             }
             DiceRoller.Result roll = DiceRoller.roll("1d6", 1, random);
             int cleared = clearHp(sheet, roll.total());
@@ -316,11 +376,11 @@ final class DeathMoves {
                     sheet.withArray("vault").add(loadout.remove(i));
                     sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
                     sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
-                    return new Result(title(move), "Cleared " + cleared + " HP instead of a death move; moved Unbreakable to the vault.", roll,
-                            List.of(new DiceRoller.Contribution("Unbreakable", "1d6")), null);
+                    return new Result(title, source.text("result", Map.of("amount", cleared)), roll,
+                            List.of(new DiceRoller.Contribution(source.text("contribution"), "1d6")), null);
                 }
             }
-            throw new IllegalArgumentException("Unbreakable must be in the active loadout.");
+            throw new IllegalArgumentException(source.text("blocked"));
         }
         List<DiceRoller.Contribution> contributions = new ArrayList<>();
         contributions.add(new DiceRoller.Contribution(text("roll.breakdown.hopeDie"), "1d12"));
@@ -335,9 +395,9 @@ final class DeathMoves {
         }
         if (blessed > 0) {
             Source source = sources.stream().filter(s -> "hopeSpend".equals(s.kind()) && s.applies(move)).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("Blessed is not available on equipped armor."));
+                    .orElseThrow(() -> new IllegalArgumentException(hopeSpend.text("wrongMove")));
             if (blessed > sheet.path("hope").path("on").asInt())
-                throw new IllegalArgumentException("Not enough Hope for Blessed.");
+                throw new IllegalArgumentException(source.text("notEnough"));
             use(sheet, source);
             ((ObjectNode) sheet.path("hope")).put("on", sheet.path("hope").path("on").asInt() - blessed);
             bonus += blessed;
@@ -345,9 +405,9 @@ final class DeathMoves {
         }
         if (mask) {
             Source source = sources.stream().filter(s -> "mask".equals(s.kind()) && s.applies(move)).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("The Mask is not carried."));
+                    .orElseThrow(() -> new IllegalArgumentException(text("death.refuse.bonusUnavailable")));
             if (!request.path("wearingMask").asBoolean())
-                throw new IllegalArgumentException("Confirm that you are wearing the Mask.");
+                throw new IllegalArgumentException(source.text("confirmMissing"));
             use(sheet, source);
             ObjectNode resources = sheet.withObject("/resources");
             resources.put("death-mask", resources.path("death-mask").asInt() - 1);
@@ -368,6 +428,11 @@ final class DeathMoves {
             ObjectNode recovery = MAPPER.createObjectNode().put("outcome", outcome).put("hope", hope).put("fear", fear)
                     .put("adjustedHope", adjusted).put("bonus", bonus).put("budget", adjusted).put("claimed", false)
                     .put("undying", "fear".equals(outcome) && sources.stream().anyMatch(s -> "undying".equals(s.kind())));
+            // Task TX3c (additive): the alternative recovery's texts the chat card and the recovery dialog show, from its declaration
+            // (the description a template of {before} and {after}, the permanent HP the browser fills in).
+            sources.stream().filter(s -> "undying".equals(s.kind())).findFirst().ifPresent(undying -> recovery.putObject("undyingTexts")
+                    .put("title", undying.text("title")).put("confirm", undying.text("confirm"))
+                    .put("description", undying.automation().path("deathMove").path("texts").path("description").asText()));
             return new Result(title("risk"), result, dice, contributions, recovery);
         }
         ObjectNode effect = sheet.withArray("effects").addObject();
@@ -407,15 +472,20 @@ final class DeathMoves {
         return cleared;
     }
 
-    static void recover(ObjectNode sheet, ObjectNode roll, JsonNode request, boolean undyingAvailable) {
+    /**
+     * Applies the recovery of a Risk It All roll; {@code undying} is the character's Won't Stay Dead source (null without one), whose
+     * declaration words its conversion (task TX3c).
+     */
+    static void recover(ObjectNode sheet, ObjectNode roll, JsonNode request, Source undying) {
         if (!"risk".equals(roll.path("deathMove").asText()) || !(roll.path("deathResult") instanceof ObjectNode result))
             throw new IllegalArgumentException(text("death.refuse.notRisk"));
         if (result.path("claimed").asBoolean())
             throw new IllegalArgumentException(text("death.refuse.claimed"));
         if (request.path("undying").asBoolean()) {
+            if (undying == null) throw new IllegalArgumentException(text("death.refuse.unavailable"));
             if (!"fear".equals(result.path("outcome").asText()) || result.path("converted").asBoolean()
-                    || !result.path("undying").asBoolean() || !undyingAvailable)
-                throw new IllegalArgumentException("Won't Stay Dead is not available for this roll.");
+                    || !result.path("undying").asBoolean())
+                throw new IllegalArgumentException(undying.text("unavailable"));
             int permanent = sheet.path("permanentHp").asInt() + 1;
             int slots = sheet.path("hp").path("slots").asInt();
             if (slots <= 0 || permanent > slots) throw new IllegalArgumentException("All HP are already permanent.");
@@ -423,13 +493,12 @@ final class DeathMoves {
             result.put("converted", true).put("undying", false);
             if (permanent == slots) {
                 result.put("claimed", true);
-                roll.withObject("/featureRoll").put("consequence", "Permanently marked the last HP: cross through the veil of death.");
+                roll.withObject("/featureRoll").put("consequence", undying.text("resultLast"));
                 sheet.remove("pendingDeathRoll");
             } else {
                 result.put("outcome", "hope");
                 roll.put("outcome", "hope");
-                roll.withObject("/featureRoll").put("consequence", "Won't Stay Dead: permanently marked 1 HP to succeed. Clear "
-                        + result.path("budget").asInt() + " HP and/or Stress using Apply recovery.");
+                roll.withObject("/featureRoll").put("consequence", undying.text("result", Map.of("amount", result.path("budget").asInt())));
             }
             sync(sheet);
             return;
@@ -450,8 +519,10 @@ final class DeathMoves {
         if (sheet.path("stress") instanceof ObjectNode track) track.put("on", track.path("on").asInt() - stress);
         result.put("claimed", true);
         sheet.remove("pendingDeathRoll");
-        roll.withObject("/featureRoll").put("consequence", (result.path("converted").asBoolean() ? "Won't Stay Dead; " : "")
-                + text("death.recovery.applied", java.util.Map.of("hp", hp, "stress", stress)));
+        String applied = text("death.recovery.applied", java.util.Map.of("hp", hp, "stress", stress));
+        // Task TX3c: a converted roll's recovery line names the conversion as its source declares (the plain line without one).
+        roll.withObject("/featureRoll").put("consequence", result.path("converted").asBoolean() && undying != null
+                ? undying.text("applied", Map.of("recovery", applied)) : applied);
         sync(sheet);
     }
 

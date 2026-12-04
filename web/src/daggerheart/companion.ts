@@ -1,7 +1,10 @@
 import type { CharacterSheet, CompanionChoices, CompanionTraining, Feature, RangerCompanion, Weapon } from './data';
 import type { DiceRoll } from './engine';
-import { hpHealingFloor } from './death';
+import { hpHealingFloor } from './death';
 import type { Automation } from '../automation-v2/v1-types';
+import { companionText } from '../automation-v2/required-texts';
+import type { CompanionText, CompanionTexts } from '../automation-v2/schema';
+import { sharedJoin, sharedText } from './text-catalog';
 
 export interface CompanionOption {
   id: string;
@@ -198,28 +201,54 @@ export function syncCompanion(c: CharacterSheet): void {
 }
 
 export function companionWeapon(c: CharacterSheet): Weapon | undefined {
-  if (!c.companion || !companionRules(c)) return undefined;
+  const rules = companionRules(c);
+  if (!c.companion || !rules) return undefined;
   const pet = c.companion;
+  // Task TX3c: the attack row's name is a shared text; its feature is the companion declaration's (a stored declaration without
+  // its texts, which validation rejects, shows none rather than wording from code).
+  const feature = declaredText(rules, 'weaponFeature'), text = declaredText(rules, 'weaponText');
   return {
-    generated: 'companion', name: `${pet.name}: ${pet.attack}`, slot: 'Primary', hands: 1,
+    generated: 'companion', name: sharedText('companion.weaponName', { companion: pet.name, attack: pet.attack }), slot: 'Primary', hands: 1,
     damageType: pet.damageType, trait: c.traits.find(t => t.spellcast)?.name ?? 'Agility',
     range: pet.range, damage: pet.damage, tier: 1,
-    feature: { name: 'Companion', text: "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus." },
+    ...feature !== undefined && text !== undefined && { feature: { name: feature, text } },
   };
 }
 
+/** Task TX3c: the command text a companion roll's source shows (the companion declaration's), or undefined without one. */
+export function companionCommandText(c: CharacterSheet): string | undefined {
+  const rules = companionRules(c);
+  return rules ? declaredText(rules, 'command') : undefined;
+}
+
+/**
+ * A companion declaration's text (its v2 step's `texts`, task TX3c), or undefined when a stored copy lacks it (`companionText`
+ * throws there).
+ */
+function declaredText(rules: CompanionRules, field: CompanionText): string | undefined {
+  try { return companionText(rules as CompanionRules & { texts?: CompanionTexts }, field); } catch { return undefined; }
+}
+
+/**
+ * Task TX3c: the name of the companion option that lets an owner Armor Slot replace companion Stress: the trained one, else the
+ * one the companion declaration offers (no code wording).
+ */
+export function armoredOptionName(c: CharacterSheet): string {
+  return armoredTraining(c) ?? companionRules(c)?.options.find(option => optionCapabilities(option).armored)?.name ?? '';
+}
+
 export function markCompanionDamage(c: CharacterSheet, armored = false): string {
-  if (!companionAvailable(c)) throw new Error('Your companion is unavailable until the next long rest.');
+  if (!companionAvailable(c)) throw new Error(sharedText('companion.unavailableLongRest'));
   if (armored) {
     const name = armoredTraining(c);
-    if (!name || c.armorTrack.on >= c.armorTrack.slots) throw new Error(`${name ?? 'Armored'} requires an available owner Armor Slot.`);
+    if (!name || c.armorTrack.on >= c.armorTrack.slots) throw new Error(sharedText('companion.armoredNeedsSlot', { option: armoredOptionName(c) }));
     c.armorTrack.on++;
-    return `${name}: marked one owner Armor Slot instead of companion Stress.`;
+    return sharedText('companion.armoredMarked', { option: name });
   }
   const pet = c.companion!;
   pet.stress.on++;
   syncCompanion(c);
-  return `${pet.name}: marked 1 Stress.${pet.unavailable ? ' Unavailable until the start of the next long rest.' : ''}`;
+  return sharedText(pet.unavailable ? 'companion.stressMarkedUnavailable' : 'companion.stressMarked', { companion: pet.name });
 }
 
 export function clearCompanionStress(c: CharacterSheet, amount: number): number {
@@ -233,7 +262,7 @@ export function returnCompanion(c: CharacterSheet): string | undefined {
   if (!companionRules(c) || !c.companion?.unavailable) return undefined;
   c.companion.unavailable = false;
   c.companion.stress.on = Math.max(0, c.companion.stress.on - 1);
-  return `${c.companion.name} returns and clears 1 Stress.`;
+  return sharedText('companion.returns', { companion: c.companion.name });
 }
 
 export function resolveBonded(c: CharacterSheet, roll: DiceRoll): string | undefined {
@@ -247,5 +276,5 @@ export function resolveBonded(c: CharacterSheet, roll: DiceRoll): string | undef
   pet.unavailable = true;
   const rescued = dice.includes(6) && c.hp.on > hpHealingFloor(c);
   if (rescued) c.hp.on--;
-  return `${rescue}: ${pet.name} rolls ${dice.join(', ')}; marks ${count} Stress. ${rescued ? 'Cleared your last HP; return to the scene.' : 'No rescue.'} Companion unavailable until the next long rest.`;
+  return sharedText(rescued ? 'companion.rescued' : 'companion.notRescued', { option: rescue, companion: pet.name, dice: dice.join(sharedJoin('damage.facesJoin')), count });
 }

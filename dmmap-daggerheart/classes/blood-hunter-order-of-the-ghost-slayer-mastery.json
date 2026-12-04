@@ -25,7 +25,16 @@
       "steps": [
        {
         "type": "deathMove",
-        "kind": "spectral"
+        "kind": "spectral",
+        "texts": {
+         "title": "Spectral Form",
+         "description": "Clear 1 HP and enter Spectral Form: physical resistance and movement through walls and closed doors. Clearing further HP ends the form. Reaching full HP ends it and prevents choosing it for that trigger. Repositioning inside solid objects is GM-controlled.",
+         "result": "Cleared 1 HP and became spectral. Physical resistance and passage through walls/doors are active. Further HP healing or marking the last HP ends this form; choose a different death move at last HP. The GM handles shunting from inside solid objects.",
+         "blocked": "Choose a different death move after Spectral Form ends at your last HP.",
+         "effectName": "Spectral Form",
+         "effectText": "Resistance to physical damage; pass through objects. Ends when you clear more HP or mark your last HP. If inside an object when it ends, the GM must move you to the nearest open space.",
+         "ended": "{actor}: Spectral Form ended. If inside a solid object, the GM must reposition the token to the nearest open space."
+        }
        }
       ]
      },

@@ -7,7 +7,7 @@
 import { isObject, pointer } from '../automation-v2/diagnostics';
 import { fillRuleTexts, fillStepTexts, type TextNames } from '../automation-v2/required-texts';
 import type { Rule, Step, Trigger } from '../automation-v2/schema';
-import { requiredRuleTexts, requiredStepTexts } from '../automation-v2/validate';
+import { requiredRuleTexts, requiredStepTexts, stepTextValue } from '../automation-v2/validate';
 import { randomId } from '../random-id';
 import { SHAPES, STEPS, TRIGGERS } from './descriptors';
 
@@ -44,10 +44,14 @@ function stepFields(original: unknown, filled: unknown, at: string): RequiredTex
   visitSteps(original, at, (step, path) => before.set(path, step));
   visitSteps(filled, at, (step, path) => {
     for (const key of requiredStepTexts(step)) {
-      const descriptor = STEPS[step.type]?.fields[key];
-      const own = text((before.get(path) as Record<string, unknown> | undefined)?.[key]);
-      fields.push({ pointer: pointer(path, key), field: key, step: step.type, name: descriptor?.name ?? key, help: descriptor?.help ?? '',
-        value: own ?? text((step as Record<string, unknown>)[key]) ?? '', prefilled: own === undefined });
+      // Task TX3c: a `texts.<field>` text lives in the step's `texts` object (death moves, the companion).
+      const [head, nested] = key.split('.');
+      const outer = STEPS[step.type]?.fields[head];
+      const descriptor = nested === undefined ? outer : outer?.fields?.[nested];
+      const previous = before.get(path);
+      const own = text(previous ? stepTextValue(previous, key) : undefined);
+      fields.push({ pointer: nested === undefined ? pointer(path, key) : pointer(pointer(path, head), nested), field: key, step: step.type,
+        name: descriptor?.name ?? key, help: descriptor?.help ?? '', value: own ?? text(stepTextValue(step, key)) ?? '', prefilled: own === undefined });
     }
   });
   return fields;

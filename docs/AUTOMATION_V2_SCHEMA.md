@@ -4502,6 +4502,74 @@ The two `damage.after` rules labelled with their rule ID by TX2b (Blood-Touched 
 the label shows only in the "<source>: <label> was not applied (...)" line of a rule that cannot be applied, which these valid
 rules never produce.
 
+### Entry texts out of code (TX3c)
+
+Task TX3c moved the last entry-specific prose out of browser and host code. Visible wording is unchanged (goldens and snapshots
+byte-identical); the converter writes the former code wording into the maintained entries (`PRE_TX3C_*` in required-texts.ts and
+convert-v1.ts, generator defaults never read at runtime).
+
+#### Death-move texts (TX3c)
+
+A death-move declaration (`deathMove {kind, ...}`, not the `move` form) has a `texts` object (`DeathMoveTexts`, JSON Schema
+`deathMoveTexts`); which fields it must set depends on its kind (`DEATH_MOVE_TEXTS` in schema.ts, `AutomationValidator.DEATH_MOVE_TEXTS`;
+code `texts`, path `<step>/texts/<field>`, message `This step requires texts.<field>: every player-visible text is set explicitly`).
+A `move` step with `texts` is rejected (`A death-move action (move) has no kind, moves, bonus, counter or texts`). Every field is a
+template.
+
+| Kind | Required texts | Shown as |
+|---|---|---|
+| `spectral` | `title`, `description`, `result`, `blocked`, `effectName`, `effectText`, `ended` | option title, dialog text, chat result, disabled reason, the Spectral Form effect, the "`{actor}`: ... ended" line |
+| `egg` | `title`, `description`, `narrative`, `result` (`{narrative}`), `blocked` | as above; `narrative` is also added to the death narrative |
+| `battleHardened` | `title`, `description`, `result` (`{amount}`) | |
+| `unbreakable` | `title`, `description`, `result` (`{amount}`), `contribution`, `blocked` | `contribution` labels the d6 in the breakdown |
+| `hopeSpend` (Blessed) | `field`, `wrongMove`, `notEnough` | the dialog's spend field; refusals |
+| `mask` | `field`, `confirm`, `confirmMissing`, `blocked` | the token box, the wearing box and its refusal (browser and host), no tokens |
+| `undying` (Won't Stay Dead) | `title`, `confirm`, `description` (`{before}`, `{after}`), `result` (`{amount}`), `resultLast`, `applied` (`{recovery}`), `unavailable` | recovery button, dialog and chat badge; the conversion's consequence lines and refusal |
+| `lifeWard` | `consumed`, `consumedNone` (`{actor}`, `{caster}`, `{amount}`), `restEnded` (`{actor}`) | the ward's report lines |
+| `hopeBonus` | none | |
+
+The host sends what the browser shows (additive fields): the options response's source options carry `description`, bonuses
+`field` (and the Mask's `confirm`, `confirmMissing`); a Risk It All roll's `deathResult.undyingTexts {title, confirm, description}`
+when the character has an alternative recovery. A roll posted before TX3c has none and keeps its old wording (stored chat history
+only, `undyingTexts` in death.ts). A Life Ward given before TX3c is worded by its card's catalog declaration. The Life Ward /
+Spectral Form report keeps one title, `death.reportTitle` with the shared `death.stateLabel`; a bonus request without its source is
+refused with the shared `death.refuse.bonusUnavailable`.
+
+#### Companion texts (TX3c)
+
+A `companion` declaration requires `texts {weaponFeature, weaponText, command}` (`COMPANION_TEXTS`, same code and message): the
+feature of the companion's attack row and the command text a companion roll's source shows. The row's name is the shared
+`companion.weaponName` (`{companion}: {attack}`). The Armored refusal and intercept line name the declaration's armored option.
+A `companionIntercept` step requires `confirm` (same code and message): what the damage dialog asks before the companion takes
+the hit. The companion's generic lines (marked Stress, unavailable, returns, the last-HP rescue, the downtime clear, the Armored
+lines) are shared `companion.*` keys.
+
+#### Party grants (TX3c)
+
+`Effect.partyGrant {effect, dismiss}`: while the holder carries the effect, the host gives every party character (the holder
+included) one copy of `effect` per holder (`PartyGrants.java`), which its owner cannot remove; the effects list shows `dismiss` as
+the reason. A missing copy is given again; copies end with the granting effect. Copies are host instance data:
+`partyGrantFrom` (`<holder id>:<grant key>`), `partyGrantDismiss`, `sourceActorId`, and `source` (the granting effect's source).
+The granted effect cannot grant another, has no bindings and no expression (`A granted effect cannot grant another`, `The host
+gives a granted effect without evaluating bindings` / `... an expression`, code `context`). The Elemental Aura: Earth effect
+declares the former host-built Earth bonus this way; the host no longer finds "Elemental Aura: Earth" or "Channeling: Earth" by
+name. An aura applied before TX3c takes its `partyGrant` from its catalog definition on hydration (`PartyGrants.migrateStored`,
+only with a compendium folder whose copy the aura's `source` finds). A copy built before TX3c (`earthAuraGrant`) is replaced on
+the first synchronization at which its druid's aura carries `partyGrant`; until then it is kept as it is (still unremovable,
+logged once), so a missing catalog never takes a grant away.
+
+#### Shared phrasing (TX3c)
+
+Generic wording that is the same for every entry is in `texts.json`: the Unloaded effect and Reloading check
+(`effect.unloaded.*`, `blocked.unloaded`, `roll.reloading.*`, `{weapon}`), Forager's lines (`rest.forage.*`, named by the foraging
+card as `{source}`), the doubling and damage-rule note impacts (`damage.note.*`), the combo dice limit
+(`roll.blocked.comboDiceLimit`), the weapon-rule note impacts and their generic label (`damage.note.onesAs`, `.explodeOnce`,
+`.explodeRepeat`, `.onesBonus`, `.weaponFeature`), the maximized-die note (labelled by the option's `texts.name`), the host's
+sheet-save refusals (`sheet.blocked.*`, the locked-HP one named by its effect) and the forage refusals (`rest.blocked.forage*`;
+a foraged consumable is counted by its flag or catalog id, no longer by a "Foraged " name prefix). The maximum-ones and reroll-below notes are labelled by the sources the browser names in the
+request (`damageRules.maximumOnesLabel`: the damage rules label; `damageRules.rerollBelowLabel`: the option's shown name);
+without a label the host adds no note.
+
 ### Sheet UI surfaces
 
 Task D1's shared sheet surfaces are data-driven: they do not branch on feature, card or rule names.

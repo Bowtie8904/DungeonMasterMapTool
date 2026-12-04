@@ -6623,11 +6623,14 @@ class OnlineSessionServerTest {
             assertTrue(inbox.next("hello").path("brawlerRolls").asBoolean());
             diceSeed(42);
             ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d8+2d6+3+0").put("source", "damage");
-            msg.putObject("damageRules").put("maximumOnes", true).put("comboDie", 4);
+            // Task TX3c: the browser names the maximum-ones note by the damage rules that set it.
+            msg.putObject("damageRules").put("maximumOnes", true).put("maximumOnesLabel", "Exacting").put("comboDie", 4);
             msg.putArray("contributions").addObject().put("label", "Strike").put("expression", "2d8+2d6+3");
             ((ArrayNode) msg.path("contributions")).addObject().put("label", "Combo Strike").put("expression", "0").put("combo", "Combo Strike rolls");
             ws.sendText(msg.toString(), true).join();
             JsonNode result = inbox.next("roll");
+            assertTrue(result.toString().contains("{\"label\":\"Exacting\",\"impact\":\"Damage dice showing 1 count as maximum; Combo Dice remain unmodified.\"}"),
+                    result.toString());
             int total = 0;
             for (JsonNode part : result.path("breakdown")) total += part.path("total").asInt();
             assertEquals(result.path("total").asInt(), total);

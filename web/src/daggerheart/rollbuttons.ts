@@ -6,6 +6,7 @@ import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';
 import { useSheetAction, type SheetSave } from './persist';
 import { openDeathRecovery } from './death-view';
+import { undyingTexts } from './death';
 import type { ChatMessage, RollMessage, RollSource } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import { rollSourceFor } from './roll-source';
@@ -327,7 +328,7 @@ function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null 
     if (!ref || ref.id !== m.id || ref.ts !== m.ts) return;
     const failed = result.outcome === 'fear' && !result.converted;
     if (failed && !result.undying) return;
-    const button = el('button', { type: 'button', class: 'small primary' }, failed ? "Won't Stay Dead" : result.outcome === 'crit' ? 'Clear all HP and Stress' : 'Apply recovery');
+    const button = el('button', { type: 'button', class: 'small primary' }, failed ? undyingTexts(m).title : result.outcome === 'crit' ? 'Clear all HP and Stress' : 'Apply recovery');
     button.disabled = pending;
     button.addEventListener('click', () => {
       if (pending || result.claimed) return;

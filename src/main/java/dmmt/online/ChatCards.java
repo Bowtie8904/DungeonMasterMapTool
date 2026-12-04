@@ -172,21 +172,26 @@ final class ChatCards {
 
     private static ObjectNode companionWeapon(JsonNode sheet) {
         JsonNode pet = sheet.path("companion");
-        boolean granted = false;
+        JsonNode declaration = null;
         for (JsonNode feature : sheet.path("features"))
-            if (dmmt.online.automation.CompanionDeclarations.of(feature.get("automation")) instanceof JsonNode rules && rules.isObject())
-                granted = true; // Task J2: a v1 or v2 companion declaration.
-        if (!granted || !pet.isObject()) return null;
+            if (declaration == null && dmmt.online.automation.CompanionDeclarations.of(feature.get("automation")) instanceof JsonNode rules
+                    && rules.isObject())
+                declaration = rules; // Task J2: a v2 companion declaration.
+        if (declaration == null || !pet.isObject()) return null;
         String trait = "Agility";
         for (JsonNode candidate : sheet.path("traits"))
             if (candidate.path("spellcast").asBoolean()) { trait = candidate.path("name").asText(); break; }
         ObjectNode weapon = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode()
-                .put("generated", "companion").put("name", pet.path("name").asText() + ": " + pet.path("attack").asText())
+                .put("generated", "companion").put("name", TextCatalog.sharedText("companion.weaponName",
+                        java.util.Map.of("companion", pet.path("name").asText(), "attack", pet.path("attack").asText())))
                 .put("slot", "Primary").put("hands", 1).put("damageType", pet.path("damageType").asText())
                 .put("trait", trait).put("range", pet.path("range").asText()).put("damage", pet.path("damage").asText())
                 .put("tier", 1);
-        weapon.putObject("feature").put("name", "Companion")
-                .put("text", "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.");
+        // Task TX3c: the attack row's feature is the companion declaration's (required texts; a stored copy without them, which
+        // validation rejects, shows none rather than wording from code), as the sheet builds it.
+        JsonNode feature = declaration.path("texts").path("weaponFeature"), text = declaration.path("texts").path("weaponText");
+        if (feature.isTextual() && !feature.asText().isBlank() && text.isTextual() && !text.asText().isBlank())
+            weapon.putObject("feature").put("name", feature.asText()).put("text", text.asText());
         return weapon;
     }
 

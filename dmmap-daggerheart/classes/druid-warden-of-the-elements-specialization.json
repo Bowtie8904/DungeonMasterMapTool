@@ -154,6 +154,50 @@
          "text": "Every player character may explicitly select +1 on a Strength roll while within Close range.",
          "while": {
           "expr": "hasEffectTag(\"channel:Earth\")"
+         },
+         "partyGrant": {
+          "effect": {
+           "key": "Elemental Aura: Earth - Strength",
+           "name": "Elemental Aura: Earth - Strength",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Select +1 Strength only while within Close range of the druid. Multiple Earth auras do not stack.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-strength",
+              "label": "Earth aura: +1 Strength (within Close range)",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "trait:Strength",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 1
+               }
+              ],
+              "description": "Select only while within Close range of the granting druid.",
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "strength",
+               "selectionGroup": "earth-aura"
+              },
+              "texts": {
+               "name": "Elemental Aura: Earth - Strength",
+               "option": "Earth aura: +1 Strength (within Close range)",
+               "applied": "Elemental Aura: Earth - Strength - Earth aura: +1 Strength (within Close range)"
+              }
+             }
+            ]
+           }
+          },
+          "dismiss": "Ends automatically with the granting druid's Earth aura; select the roll option only when in range."
          }
         }
        }

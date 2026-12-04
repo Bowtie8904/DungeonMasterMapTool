@@ -67,7 +67,7 @@ final class AutomationValidator {
     /** Task Z1: an itemHolder link names the item its effect follows, and only it does. */
     static final String LINKED_ITEM_CONTEXT = "A link to the item holder names its item (item), and only such a link does";
     static final String DEATH_MOVE_SHAPE = "deathMove needs a kind (a death-move declaration) or a move (a death-move action)";
-    static final String DEATH_MOVE_FIELDS = "A death-move action (move) has no kind, moves, bonus or counter";
+    static final String DEATH_MOVE_FIELDS = "A death-move action (move) has no kind, moves, bonus, counter or texts";
     /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
     static final String ENTITY_POOL_CONTEXT = "entityPool must be directly in an unconditional passive rule";
     static final String SUMMON_CONTEXT = "summonEntities requires an action rule";
@@ -507,7 +507,8 @@ final class AutomationValidator {
                     String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                     JsonNode trigger = rule.get("trigger");
                     if (present(step, "move")) {
-                        if (present(step, "kind") || present(step, "moves") || present(step, "bonus") || present(step, "counter"))
+                        if (present(step, "kind") || present(step, "moves") || present(step, "bonus") || present(step, "counter")
+                                || present(step, "texts"))
                             throw reject(at, "value", DEATH_MOVE_FIELDS);
                         if (!"action".equals(type(trigger)) || !"action".equals(trigger.path("timing").asText("action")))
                             throw reject(at, "context", DEATH_MOVE_ACTION_CONTEXT);
@@ -1157,13 +1158,30 @@ final class AutomationValidator {
             JsonNode linked = effect.get("linked").get("effect");
             if (present(linked, "linked"))
                 throw reject(path + "/linked/effect/linked", "context", "A linked effect cannot grant another");
+            if (present(linked, "partyGrant"))
+                throw reject(path + "/linked/effect/partyGrant", "context", "A linked effect cannot grant another");
             if (present(linked, "bindings"))
                 throw reject(path + "/linked/effect/bindings", "context", "The host gives a linked effect without evaluating bindings");
             if (present(linked, "lockedHp") && linked.get("lockedHp").isObject())
                 throw reject(path + "/linked/effect/lockedHp", "context", "The host gives a linked effect without evaluating an expression");
             effect(linked, path + "/linked/effect", context);
         }
+        // Task TX3c: the host gives a party grant's effect as it is stored (no bindings or expressions), one level only.
+        if (Js.truthy(effect.get("partyGrant"))) {
+            JsonNode granted = effect.get("partyGrant").get("effect");
+            for (String field : List.of("linked", "partyGrant"))
+                if (Js.truthy(granted.get(field)))
+                    throw reject(path + "/partyGrant/effect/" + field, "context", PARTY_GRANT_NESTED);
+            if (present(granted, "bindings"))
+                throw reject(path + "/partyGrant/effect/bindings", "context", "The host gives a granted effect without evaluating bindings");
+            if (present(granted, "lockedHp") && granted.get("lockedHp").isObject())
+                throw reject(path + "/partyGrant/effect/lockedHp", "context", "The host gives a granted effect without evaluating an expression");
+            effect(granted, path + "/partyGrant/effect", context);
+        }
     }
+
+    /** Task TX3c: a party grant's effect cannot grant another (identical in validate.ts). */
+    static final String PARTY_GRANT_NESTED = "A granted effect cannot grant another";
 
     private ValueType value(JsonNode value, String path, Context context, ValueType expected) {
         ValueType target = expected instanceof OptionalType optional ? optional.inner() : expected;
@@ -1999,7 +2017,7 @@ final class AutomationValidator {
             }
             // Task TX3b: the step's player-visible texts are explicit (checked last, so its other problems are named first).
             String missing = missingStepTexts(step).stream().findFirst().orElse(null);
-            if (missing != null) throw reject(at + "/" + missing, "texts", missingStepTextMessage(missing));
+            if (missing != null) throw reject(at + "/" + missing.replace('.', '/'), "texts", missingStepTextMessage(missing));
         }
     }
 
@@ -2019,14 +2037,48 @@ final class AutomationValidator {
             case "requestChatRoll" -> present(step, "minimumCount") ? List.of("unavailable") : List.of();
             case "damageRules" -> DAMAGE_RULE_FIELDS.stream().anyMatch(field -> present(step, field)) ? List.of("label") : List.of();
             case "bindPool" -> present(step, "display") || "source".equals(text(step, "actor")) ? List.of("label") : List.of();
+            // Task TX3c: a death-move declaration's texts by its kind (DEATH_MOVE_TEXTS), in its texts object.
+            case "deathMove" -> !present(step, "move") && step.path("kind").isTextual() && DEATH_MOVE_TEXTS.containsKey(step.path("kind").asText())
+                    ? DEATH_MOVE_TEXTS.get(step.path("kind").asText()).stream().map(field -> "texts." + field).toList() : List.of();
+            // Task TX3c: the companion's attack row and command texts.
+            case "companion" -> COMPANION_TEXTS.stream().map(field -> "texts." + field).toList();
+            case "companionIntercept" -> List.of("confirm");
             default -> List.of();
         };
+    }
+
+    /**
+     * Task TX3c ({@code DEATH_MOVE_TEXTS} in schema.ts): the texts a death-move declaration shows, by kind: a move's option title,
+     * dialog description, chat result and blocked reason; Spectral Form's effect and ended line; the Cathartoid Egg's narrative;
+     * Unbreakable's d6 contribution label; a bonus's dialog field (the Mask's confirm box and refusal); Blessed's refusals; Won't Stay
+     * Dead's recovery texts; a Life Ward's lines.
+     */
+    public static final Map<String, List<String>> DEATH_MOVE_TEXTS = Map.of(
+            "hopeBonus", List.of(),
+            "hopeSpend", List.of("field", "wrongMove", "notEnough"),
+            "mask", List.of("field", "confirm", "confirmMissing", "blocked"),
+            "undying", List.of("title", "confirm", "description", "result", "resultLast", "applied", "unavailable"),
+            "spectral", List.of("title", "description", "result", "blocked", "effectName", "effectText", "ended"),
+            "egg", List.of("title", "description", "narrative", "result", "blocked"),
+            "battleHardened", List.of("title", "description", "result"),
+            "lifeWard", List.of("consumed", "consumedNone", "restEnded"),
+            "unbreakable", List.of("title", "description", "result", "contribution", "blocked"));
+
+    /**
+     * Task TX3c ({@code COMPANION_TEXTS} in schema.ts): a companion declaration's texts: its attack row's feature name and text
+     * and the command text a companion roll's source shows.
+     */
+    public static final List<String> COMPANION_TEXTS = List.of("weaponFeature", "weaponText", "command");
+
+    /** Task TX3c: a step's value of a required text field ({@link #requiredStepTexts}), read from its texts object for {@code texts.<field>}. */
+    public static JsonNode stepTextValue(JsonNode step, String field) {
+        return field.startsWith("texts.") ? step.path("texts").get(field.substring("texts.".length())) : step.get(field);
     }
 
     /** Task TX3b: the required step texts ({@link #requiredStepTexts}) a step does not set (blank counts as missing). */
     public static List<String> missingStepTexts(JsonNode step) {
         return requiredStepTexts(step).stream().filter(field -> {
-            JsonNode value = step.get(field);
+            JsonNode value = stepTextValue(step, field);
             return value == null || !value.isTextual() || Js.trim(value.asText()).isEmpty();
         }).toList();
     }
