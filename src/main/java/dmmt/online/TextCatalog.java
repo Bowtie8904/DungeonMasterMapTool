@@ -1,13 +1,15 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,8 +17,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Task TX2a: the shared player-visible texts file {@code texts.json} at the root of the catalog folder ({@code dmmap-daggerheart}).
@@ -36,7 +40,7 @@ public final class TextCatalog {
     public static final String FORMAT = "dmmap-daggerheart-texts";
     public static final int VERSION = 1;
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
-    private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("[a-z][A-Za-z0-9]*(?:\\.[a-z0-9][A-Za-z0-9]*)*");
+    private static final Pattern KEY = Pattern.compile("[a-z][A-Za-z0-9]*(?:\\.[a-z0-9][A-Za-z0-9]*)*");
 
     /** How a key's text is stored and used. */
     public enum Kind { TEMPLATE, PLURAL, JOIN }
@@ -863,7 +867,7 @@ public final class TextCatalog {
             return problems;
         }
         Map<String, String> expected = new LinkedHashMap<>();
-        for (var entry : new java.util.TreeMap<>(keys).entrySet()) {
+        for (var entry : new TreeMap<>(keys).entrySet()) {
             String key = entry.getKey();
             if (!KEY.matcher(key).matches()) problems.add("key \"" + key + "\" is not a dotted name");
             if (entry.getValue().kind() == Kind.PLURAL) {
@@ -1005,8 +1009,8 @@ public final class TextCatalog {
         synchronized (CACHE) {
             if (Files.exists(file)) return false;
             try {
-                Files.write(file, shippedBytes(), java.nio.file.StandardOpenOption.CREATE_NEW);
-            } catch (java.nio.file.FileAlreadyExistsException e) {
+                Files.write(file, shippedBytes(), StandardOpenOption.CREATE_NEW);
+            } catch (FileAlreadyExistsException e) {
                 return false;
             } catch (IOException e) {
                 throw new InvalidTexts("The shared texts file " + file.toAbsolutePath().normalize() + " is missing and the shipped one cannot be copied there: "

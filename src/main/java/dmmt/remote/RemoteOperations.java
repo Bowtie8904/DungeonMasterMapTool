@@ -1,18 +1,21 @@
 package dmmt.remote;
 
-import dmmt.log.Log;
-
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
+import dmmt.log.Log;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 
 /** Explicit domain operations with one bounded exact-receipt mutation stream per host session. */
@@ -33,7 +36,7 @@ public final class RemoteOperations implements AutoCloseable {
         default CompletableFuture<Path> download(RemoteAssetStore.AssetDescriptor asset, String label) {
             return download(asset);
         }
-        default java.util.List<RemoteSessionClient.TransferProgress> transferProgress() { return java.util.List.of(); }
+        default List<RemoteSessionClient.TransferProgress> transferProgress() { return List.of(); }
     }
 
     public record Command(UUID sessionId, UUID id, @JsonProperty(required = true) long sequence,
@@ -120,7 +123,7 @@ public final class RemoteOperations implements AutoCloseable {
             try {
                 return endpoint.query(query.action(), query.payload()).handleAsync((value, failure) -> {
                     requireOwner();
-                    if (closed) throw new java.util.concurrent.CompletionException(new IOException("Host operations stopped."));
+                    if (closed) throw new CompletionException(new IOException("Host operations stopped."));
                     return failure == null ? reply(null, Status.ACCEPTED, value, null)
                             : failedReply(null, failure);
                 }, owner);
@@ -200,8 +203,8 @@ public final class RemoteOperations implements AutoCloseable {
     }
 
     static String describe(Throwable failure) {
-        while ((failure instanceof java.util.concurrent.CompletionException
-                || failure instanceof java.util.concurrent.ExecutionException) && failure.getCause() != null) failure = failure.getCause();
+        while ((failure instanceof CompletionException
+                || failure instanceof ExecutionException) && failure.getCause() != null) failure = failure.getCause();
         LOG.warn("Host operation failed.", failure);
         String detail = RemoteFailure.capture("", failure).message().strip();
         detail = detail.replaceAll("\\p{Cntrl}", " ");
@@ -221,7 +224,7 @@ public final class RemoteOperations implements AutoCloseable {
     }
 
     private static int metadataBytes(JsonNode value) {
-        return value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        return value.toString().getBytes(StandardCharsets.UTF_8).length;
     }
 
     @Override public void close() {

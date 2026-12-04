@@ -4,10 +4,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 
 /**
@@ -70,7 +76,7 @@ public final class EffectLifecycle {
                 fold.requireRunnable(sourceKey);
                 if (rule.has("condition") && !fold.lifecycleCondition(sourceKey, effect, rule.get("condition"), data)) continue;
                 // Pools resolve first, so a rule that cannot apply changes nothing.
-                Map<JsonNode, String> pools = new java.util.IdentityHashMap<>();
+                Map<JsonNode, String> pools = new IdentityHashMap<>();
                 for (JsonNode step : rule.path("steps"))
                     if (step.path("resource").path("resource").isTextual())
                         pools.put(step, fold.consequencePool(sourceKey, step.path("resource").path("resource").asText()));
@@ -329,26 +335,26 @@ public final class EffectLifecycle {
      * two sheet states under one definition. Rows and effects only {@code previous} holds keep their own automation.
      */
     public static ObjectNode withCurrentDefinitions(ObjectNode previous, ObjectNode current) {
-        Map<String, JsonNode> rows = new java.util.HashMap<>();
+        Map<String, JsonNode> rows = new HashMap<>();
         for (String field : ROW_FIELDS)
             for (JsonNode row : rowsOf(current, field))
                 if (row.path("instanceId").isTextual()) rows.put(row.get("instanceId").textValue(), row.get("automation"));
-        Map<String, JsonNode> effects = new java.util.HashMap<>();
+        Map<String, JsonNode> effects = new HashMap<>();
         for (JsonNode effect : current.path("effects"))
             if (effect.path("id").isTextual()) effects.put(effect.get("id").textValue(), effect.get("automation"));
         ObjectNode copy = previous.deepCopy();
         // Task K5: a row the stored sheet holds without an instanceId (only the browser assigns them) is the same source as the
         // current row with an ID of the same catalog ID (or name): it takes that ID and definition, so its state is read rather
         // than lost and the first save after an upgrade does not read the source as absent before (every enter would fire).
-        java.util.Set<String> previousIds = new java.util.HashSet<>();
+        Set<String> previousIds = new HashSet<>();
         for (String field : ROW_FIELDS)
             for (JsonNode row : rowsOf(copy, field))
                 if (row.path("instanceId").isTextual()) previousIds.add(row.get("instanceId").textValue());
-        Map<String, java.util.ArrayDeque<JsonNode>> unmatched = new java.util.HashMap<>();
+        Map<String, ArrayDeque<JsonNode>> unmatched = new HashMap<>();
         for (String field : ROW_FIELDS)
             for (JsonNode row : rowsOf(current, field))
                 if (row.path("instanceId").isTextual() && !previousIds.contains(row.get("instanceId").textValue()))
-                    unmatched.computeIfAbsent(identity(row), k -> new java.util.ArrayDeque<>()).add(row);
+                    unmatched.computeIfAbsent(identity(row), k -> new ArrayDeque<>()).add(row);
         for (String field : ROW_FIELDS)
             for (JsonNode row : rowsOf(copy, field)) {
                 if (!(row instanceof ObjectNode object)) continue;
@@ -356,7 +362,7 @@ public final class EffectLifecycle {
                     if (rows.containsKey(row.get("instanceId").textValue())) replaceAutomation(object, rows.get(row.get("instanceId").textValue()));
                     continue;
                 }
-                java.util.ArrayDeque<JsonNode> candidates = unmatched.get(identity(row));
+                ArrayDeque<JsonNode> candidates = unmatched.get(identity(row));
                 JsonNode match = candidates == null ? null : candidates.poll();
                 if (match == null) continue;
                 object.set("instanceId", match.get("instanceId"));
@@ -425,7 +431,7 @@ public final class EffectLifecycle {
             default -> { }
         }
         ObjectNode effect = definition.deepCopy();
-        effect.put("id", "watch-" + java.util.UUID.randomUUID());
+        effect.put("id", "watch-" + UUID.randomUUID());
         effect.put("until", definition.path("duration").asText());
         effect.remove("duration");
         effect.put("source", watch.sourceName());

@@ -1,6 +1,5 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -8,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
@@ -340,7 +341,7 @@ final class CatalogFolders {
             for (Path item : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(item);
         } catch (IOException e) {
             // A leftover hidden staging folder is never read as a category.
-            LOG.log(java.util.logging.Level.FINE, "Could not delete " + path, e);
+            LOG.log(Level.FINE, "Could not delete " + path, e);
         }
     }
 }

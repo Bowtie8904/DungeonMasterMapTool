@@ -6,6 +6,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -164,7 +165,7 @@ final class SoftEffectRenderer {
             int my0 = (int) Math.floor(my);
             double fmy = my - my0;
             if (my0 < -1 || my0 >= mh) {
-                java.util.Arrays.fill(pixels, row, row + ow, 0);
+                Arrays.fill(pixels, row, row + ow, 0);
                 return;
             }
             int[] ty0 = new int[layerCount];
@@ -331,7 +332,7 @@ final class SoftEffectRenderer {
         int w = (int) Math.ceil(spanX / cell) + 2;
         int h = (int) Math.ceil(spanY / cell) + 2;
         float[] depth = new float[w * h];
-        java.util.Arrays.fill(depth, Float.NEGATIVE_INFINITY);
+        Arrays.fill(depth, Float.NEGATIVE_INFINITY);
         switch (type) {
             case "circle" -> {
                 double cx = shape.getX();

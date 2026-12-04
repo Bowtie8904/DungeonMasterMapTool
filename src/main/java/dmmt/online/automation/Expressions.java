@@ -1,10 +1,11 @@
 package dmmt.online.automation;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -275,7 +276,7 @@ public final class Expressions {
         }
 
         private ValueType reference(Reference node) {
-            ValueType type = new ObjectType(new java.util.LinkedHashMap<>(scope));
+            ValueType type = new ObjectType(new LinkedHashMap<>(scope));
             for (String key : node.path()) {
                 if (type instanceof Scalar scalar && SHAPES.containsKey(scalar.name())) type = SHAPES.get(scalar.name());
                 if (!(type instanceof ObjectType object) || !object.fields().containsKey(key))

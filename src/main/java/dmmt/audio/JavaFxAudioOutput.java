@@ -1,5 +1,6 @@
 package dmmt.audio;
 
+import dmmt.log.Log;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;
@@ -14,7 +15,7 @@ import java.util.Set;
  * its own threads, so several simultaneous streams cost almost no JavaFX frame time (3.35.7).
  */
 public final class JavaFxAudioOutput implements AudioOutput {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(JavaFxAudioOutput.class);
+    private static final Log LOG = Log.of(JavaFxAudioOutput.class);
     private final Set<MediaVoice> voices = Collections.newSetFromMap(new IdentityHashMap<>());
 
     @Override

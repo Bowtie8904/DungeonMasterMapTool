@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -210,7 +211,7 @@ public class Campaign {
         }
         for (Player player : players) {
             if (player.getColor() != null && !player.getColor().isBlank()) continue;
-            String next = PLAYER_COLORS.stream().min(java.util.Comparator.comparingLong(color ->
+            String next = PLAYER_COLORS.stream().min(Comparator.comparingLong(color ->
                     players.stream().filter(p -> color.equalsIgnoreCase(p.getColor())).count()
                             + (color.equalsIgnoreCase(dmColor) ? 1 : 0))).orElseThrow();
             player.setColor(next);

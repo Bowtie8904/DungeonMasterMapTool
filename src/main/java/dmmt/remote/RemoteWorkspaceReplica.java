@@ -1,7 +1,6 @@
 package dmmt.remote;
 
 import dmmt.log.Log;
-
 import dmmt.model.DmProject;
 
 import java.io.IOException;
@@ -11,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -22,9 +22,9 @@ public final class RemoteWorkspaceReplica implements AutoCloseable {
 
     public interface Connection extends AutoCloseable {
         default CompletableFuture<RemoteOperations.Reply> operation(RemoteOperations.Query query) {
-            return CompletableFuture.failedFuture(new java.io.IOException("Host operations are unavailable."));
+            return CompletableFuture.failedFuture(new IOException("Host operations are unavailable."));
         }
-        default java.util.function.Supplier<CompletableFuture<RemoteMapCatalog.Listing>> maps() { return null; }
+        default Supplier<CompletableFuture<RemoteMapCatalog.Listing>> maps() { return null; }
         default RemoteSaveLink.Connection saves() { return null; }
         default RemotePlayerLink.Connection player() { return null; }
         default RemoteHandoutLink.Connection handouts() { return null; }
@@ -50,7 +50,7 @@ public final class RemoteWorkspaceReplica implements AutoCloseable {
             @Override public CompletableFuture<RemoteOperations.Reply> operation(RemoteOperations.Query query) {
                 return client.operation(query);
             }
-            @Override public java.util.function.Supplier<CompletableFuture<RemoteMapCatalog.Listing>> maps() {
+            @Override public Supplier<CompletableFuture<RemoteMapCatalog.Listing>> maps() {
                 return client::mapCatalog;
             }
             @Override public RemoteSaveLink.Connection saves() {
@@ -259,7 +259,7 @@ public final class RemoteWorkspaceReplica implements AutoCloseable {
         try {
             preparation = CompletableFuture.supplyAsync(() -> prepareLocal(local), workerExecutor)
                     .thenCompose(prepared -> upload(prepared).thenApply(ignored -> prepared));
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             unsentFailure("The artwork worker is unavailable; this edit was not sent.");
             return;
         }
@@ -349,7 +349,7 @@ public final class RemoteWorkspaceReplica implements AutoCloseable {
                             throw new CompletionException(failure);
                         }
                     }, workerExecutor);
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             fail("The workspace artwork worker is unavailable.", rejected);
             return;
         }
@@ -552,7 +552,7 @@ public final class RemoteWorkspaceReplica implements AutoCloseable {
                     fail("Remote workspace reconciliation failed; editing paused.", failure);
                 }
             });
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             LOG.error("Could not deliver remote workspace completion to its owner.", rejected);
         }
     }

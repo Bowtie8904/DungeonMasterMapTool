@@ -1,9 +1,9 @@
 package dmmt.online.automation;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.TextNode;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -213,7 +214,7 @@ final class SchemaShape {
                 }
                 if (quantified != 0) throw unsupported(js, "a repeated or possessive quantifier");
                 if (c == '{') {
-                    java.util.regex.Matcher bound = Pattern.compile("\\{[0-9]+(,[0-9]*)?}").matcher(js).region(i, js.length());
+                    Matcher bound = Pattern.compile("\\{[0-9]+(,[0-9]*)?}").matcher(js).region(i, js.length());
                     if (!bound.lookingAt()) throw unsupported(js, "a lone \"{\"");
                     out.append(bound.group());
                     i = bound.end() - 1;

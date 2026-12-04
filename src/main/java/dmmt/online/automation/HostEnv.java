@@ -2,8 +2,10 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -74,10 +76,10 @@ public interface HostEnv {
      */
     static HostEnv forSheet(JsonNode sheet, String actorId, HostActor.Stats stats, Set<String> disabledActors,
                             Map<String, ?> extra) {
-        java.util.Objects.requireNonNull(disabledActors, "disabledActors is required (the session's disabled actor IDs)");
+        Objects.requireNonNull(disabledActors, "disabledActors is required (the session's disabled actor IDs)");
         Set<String> disabled = Set.copyOf(disabledActors);
         Map<String, Object> raw = new LinkedHashMap<>(extra);
-        Map<String, Object> normalized = new java.util.HashMap<>();
+        Map<String, Object> normalized = new HashMap<>();
         return new HostEnv() {
             private HostActor actor;
             private SheetQueries queries;

@@ -1,17 +1,19 @@
 package dmmt.remote;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.log.Log;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 /** Apply only accepted domain targets; preserve unrelated object identities and the local DM camera. */
 public final class RemoteProjectChanges {
@@ -107,7 +109,7 @@ public final class RemoteProjectChanges {
             case "timeOfDayPreset" -> target.setTimeOfDayPreset(source.getTimeOfDayPreset());
             case "lightTint" -> target.setLightTint(source.getLightTint());
             case "brightCore" -> target.setBrightCore(source.getBrightCore());
-            case "ambientBrightness" -> target.setAmbientBrightness(new java.util.TreeMap<>(source.getAmbientBrightness()));
+            case "ambientBrightness" -> target.setAmbientBrightness(new TreeMap<>(source.getAmbientBrightness()));
             default -> throw new IllegalArgumentException("Unknown lighting target.");
         }
     }
@@ -162,8 +164,8 @@ public final class RemoteProjectChanges {
         }
         int start = Math.multiplyExact(block, RemoteProjectDocument.FOG_BLOCK_BITS);
         int end = (int) Math.min((long) start + RemoteProjectDocument.FOG_BLOCK_BITS, (long) target.getCols() * target.getRows());
-        int[] revealed = java.util.stream.IntStream.range(start, end).filter(source::isRevealedCell).toArray();
-        int[] hidden = java.util.stream.IntStream.range(start, end).filter(cell -> !source.isRevealedCell(cell)).toArray();
+        int[] revealed = IntStream.range(start, end).filter(source::isRevealedCell).toArray();
+        int[] hidden = IntStream.range(start, end).filter(cell -> !source.isRevealedCell(cell)).toArray();
         target.applyCells(hidden, false);
         target.applyCells(revealed, true);
     }

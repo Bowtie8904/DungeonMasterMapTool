@@ -3,6 +3,8 @@ package dmmt.service;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 
@@ -117,13 +119,13 @@ public final class RoomFillService {
                 }
                 visited.set(next);
                 if (size == queue.length) {
-                    queue = java.util.Arrays.copyOf(queue, size * 2);
+                    queue = Arrays.copyOf(queue, size * 2);
                 }
                 queue[size++] = next;
             }
         }
 
-        return new Component(java.util.Arrays.copyOf(queue, size), leaked);
+        return new Component(Arrays.copyOf(queue, size), leaked);
     }
 
     /** One interior centre per enclosed component in row-major seed order; every grid cell is visited once. */
@@ -148,7 +150,7 @@ public final class RoomFillService {
     }
 
     public static List<double[]> enclosedRoomCenters(FogMask mask, BitSet barrier, double minimumDimension) {
-        List<double[]> centers = new java.util.ArrayList<>();
+        List<double[]> centers = new ArrayList<>();
         BitSet visited = (BitSet) barrier.clone();
         int total = mask.getCols() * mask.getRows();
         BitSet squareEnds = minimumDimension > 0 ? fullSquareEnds(mask, barrier, minimumDimension) : null;

@@ -1,19 +1,20 @@
 package dmmt.remote;
 
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
+import dmmt.log.Log;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.HexFormat;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 
 /** TLS contexts for a host identity and an exact certificate pin, verified manually or selected through discovery. */
 public final class RemoteTls {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteTls.class);
+    private static final Log LOG = Log.of(RemoteTls.class);
 
     private RemoteTls() {
     }

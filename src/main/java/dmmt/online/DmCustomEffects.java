@@ -1,13 +1,16 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.RuleTexts;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.service.JsonMappers;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
@@ -101,7 +104,7 @@ public final class DmCustomEffects {
         ArrayNode actionRules = MAPPER.createArrayNode();
         ArrayNode optionRules = MAPPER.createArrayNode();
         ArrayNode mitigationRules = MAPPER.createArrayNode();
-        java.util.Map<String, String> damageModifiers = new java.util.HashMap<>();
+        Map<String, String> damageModifiers = new HashMap<>();
         boolean damageTagPair = false;
         int index = 0;
         for (JsonNode part : parts) {
@@ -235,7 +238,7 @@ public final class DmCustomEffects {
         if (!rules.isEmpty()) effect.putObject("automation").set("rules", rules);
         if (limited) effect.putObject("while").put("expr", "state." + USES_STATE + " > 0");
         effect.put("id", id).put("until", until).put("dmManaged", true);
-        dmmt.online.automation.RuleTexts.fillEffect(effect);
+        RuleTexts.fillEffect(effect);
         return effect;
     }
 

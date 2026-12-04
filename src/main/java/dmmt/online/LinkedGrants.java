@@ -2,13 +2,14 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dmmt.online.automation.PassiveStatFold;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -69,7 +70,7 @@ final class LinkedGrants {
         List<JsonNode> out = new ArrayList<>();
         for (JsonNode item : sheet.path("inventory")) {
             if (!item.has(ITEM)) continue;
-            ObjectNode owned = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+            ObjectNode owned = JsonNodeFactory.instance.objectNode();
             owned.set(ITEM, item.get(ITEM).deepCopy());
             owned.set("name", item.path("name").deepCopy());
             owned.set("qty", item.path("qty").deepCopy());
@@ -328,7 +329,7 @@ final class LinkedGrants {
      * longer holds fails the batch ("The source effect is no longer active.").
      */
     static void recordSourceEffects(ObjectNode claims, JsonNode inviter) {
-        Set<String> keys = new java.util.LinkedHashSet<>();
+        Set<String> keys = new LinkedHashSet<>();
         requiredKeys(claims.path("sources"), keys, 0);
         if (keys.isEmpty()) return;
         ObjectNode recorded = claims.putObject(SOURCE_EFFECTS);

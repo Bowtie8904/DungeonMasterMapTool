@@ -1,27 +1,31 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.OperatorCreationException;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
-import javax.net.ssl.SSLContext;
+import java.io.IOException;
 import java.math.BigInteger;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.SecureRandom;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.security.spec.ECGenParameterSpec;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HexFormat;
+import javax.net.ssl.SSLContext;
 
 /** One hosting session's identity. Creation belongs on a worker; no keys or passwords are persisted. */
 public final class RemoteIdentity {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteIdentity.class);
+    private static final Log LOG = Log.of(RemoteIdentity.class);
     private final SSLContext context;
     private final X509Certificate certificate;
     private final String fingerprint;
@@ -56,14 +60,14 @@ public final class RemoteIdentity {
         certificate.verify(pair.getPublic());
         byte[] secret = new byte[32];
         random.nextBytes(secret);
-        char[] password = java.util.HexFormat.of().formatHex(secret).toCharArray();
+        char[] password = HexFormat.of().formatHex(secret).toCharArray();
         Arrays.fill(secret, (byte) 0);
         try {
             KeyStore keys = KeyStore.getInstance("PKCS12");
             keys.load(null, password);
-            keys.setKeyEntry("host", pair.getPrivate(), password, new java.security.cert.Certificate[]{certificate});
+            keys.setKeyEntry("host", pair.getPrivate(), password, new Certificate[]{certificate});
             return new RemoteIdentity(RemoteTls.hostContext(keys, password), certificate);
-        } catch (java.io.IOException failure) {
+        } catch (IOException failure) {
             LOG.error("Could not initialize the remote hosting identity", failure);
             throw new GeneralSecurityException("Could not initialize the remote hosting identity.", failure);
         } finally {

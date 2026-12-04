@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -146,7 +148,7 @@ public final class SourceAutomation {
      * anything else is ignored, as {@code effectParams} in dispatch.ts), by name. Empty for null or an instance without them.
      */
     public static Map<String, String> paramTypes(JsonNode effect) {
-        Map<String, String> types = new java.util.LinkedHashMap<>();
+        Map<String, String> types = new LinkedHashMap<>();
         JsonNode saved = effect == null ? null : effect.get("params");
         if (saved == null || !saved.isObject()) return types;
         for (var field : saved.properties()) {
@@ -267,8 +269,8 @@ public final class SourceAutomation {
                 || amount.doubleValue() > Integer.MAX_VALUE) return false;
         String track = step.path("resource").path("track").asText(null);
         String operation = step.path("operation").asText("");
-        if ("hope".equals(track)) return java.util.Set.of("gain", "clear", "set").contains(operation);
-        return java.util.Set.of("hp", "stress", "armor").contains(track) && java.util.Set.of("mark", "clear", "set").contains(operation);
+        if ("hope".equals(track)) return Set.of("gain", "clear", "set").contains(operation);
+        return Set.of("hp", "stress", "armor").contains(track) && Set.of("mark", "clear", "set").contains(operation);
     }
 
     /** One rule of a v2 source, with its JSON Pointer inside the automation ({@code /rules/<index>}). */
@@ -372,7 +374,7 @@ public final class SourceAutomation {
                 modeGroups(rule.node().path("steps"), modes);
             }
             declarations = new Declarations(List.copyOf(resources), List.copyOf(bindings), List.copyOf(counters), List.copyOf(states),
-                    java.util.Collections.unmodifiableSet(modes));
+                    Collections.unmodifiableSet(modes));
             return declarations;
         }
 

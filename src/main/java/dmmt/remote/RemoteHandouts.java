@@ -7,18 +7,19 @@ import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 
 /**
  * Immutable handout protocol and bounded PNG preparation. No filesystem paths cross the wire.
@@ -81,7 +82,7 @@ public final class RemoteHandouts
             int imageCount = images.size();
             if (images.size() > MAX_IMAGES || rotation < 0 || rotation >= 360 || rotation % 90 != 0
                     || shown && images.isEmpty() || showOnly != null && (showOnly.isEmpty()
-                    || showOnly.size() > images.size() || new java.util.HashSet<>(showOnly).size() != showOnly.size()
+                    || showOnly.size() > images.size() || new HashSet<>(showOnly).size() != showOnly.size()
                     || showOnly.stream().anyMatch(i -> i < 0 || i >= imageCount)))
             {
                 throw new IllegalArgumentException("Invalid handout board.");

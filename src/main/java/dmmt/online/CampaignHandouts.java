@@ -1,13 +1,10 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dmmt.log.Log;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
+import dmmt.service.JsonMappers;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -24,7 +21,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 /**
  * The campaign's handout library: folders and image files the DM manages and shares with players.
@@ -90,7 +91,7 @@ public final class CampaignHandouts {
     private final Path root;
     private final String campaignId;
     private Index index;
-    private final java.util.concurrent.CopyOnWriteArrayList<Consumer<String>> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<Consumer<String>> listeners = new CopyOnWriteArrayList<>();
 
     public CampaignHandouts(Path campaignsRoot, String campaignId) {
         if (!CampaignStore.safeId(campaignId)) throw new Rejected(400, "Invalid campaign.");

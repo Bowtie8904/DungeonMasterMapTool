@@ -4,10 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
 import dmmt.online.automation.SourceAutomation;
+import java.util.logging.Logger;
 
 /** Host-side rules for a player-requested token move: ownership, visibility, walls and closed doors. */
 public final class MoveValidator {
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(MoveValidator.class.getName());
+    private static final Logger LOG = Logger.getLogger(MoveValidator.class.getName());
 
     private MoveValidator() {
     }

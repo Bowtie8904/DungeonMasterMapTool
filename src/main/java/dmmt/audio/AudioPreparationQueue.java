@@ -1,17 +1,21 @@
 package dmmt.audio;
 
+import dmmt.log.Log;
 import dmmt.service.WorkScheduler;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /** Library-owned staged queue; resource workers never wait for work in another resource lane. */
 public final class AudioPreparationQueue implements AutoCloseable {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(AudioPreparationQueue.class);
+    private static final Log LOG = Log.of(AudioPreparationQueue.class);
 
     public enum Stage { QUEUED, COPYING, ANALYZING, PLAYBACK, READY, FAILED, CANCELLED }
 
@@ -28,7 +32,7 @@ public final class AudioPreparationQueue implements AutoCloseable {
         private volatile boolean explicitlyCancelled;
         private volatile boolean executing;
         private Future<?> future;
-        private String copyFailureId = java.util.UUID.randomUUID().toString();
+        private String copyFailureId = UUID.randomUUID().toString();
 
         private Item(Path source, AudioKind kind, String categoryId, String folderCategory, String trackId) {
             this.source = source.toAbsolutePath().normalize();
@@ -208,7 +212,7 @@ public final class AudioPreparationQueue implements AutoCloseable {
      * Waits until no copy or preparation job is still running, so their source files are released. Jobs that had
      * not started when the queue was closed return without opening any file.
      */
-    public synchronized boolean awaitStopped(long timeout, java.util.concurrent.TimeUnit unit)
+    public synchronized boolean awaitStopped(long timeout, TimeUnit unit)
             throws InterruptedException {
         long deadline = System.nanoTime() + unit.toNanos(timeout);
         while (running > 0) {
@@ -216,7 +220,7 @@ public final class AudioPreparationQueue implements AutoCloseable {
             if (remaining <= 0) {
                 return false;
             }
-            java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(this, remaining);
+            TimeUnit.NANOSECONDS.timedWait(this, remaining);
         }
         return true;
     }
@@ -332,7 +336,7 @@ public final class AudioPreparationQueue implements AutoCloseable {
 
     private void progress(Item item, double value) {
         if (item.cancelled || closed) {
-            throw new java.util.concurrent.CancellationException("Audio preparation was cancelled.");
+            throw new CancellationException("Audio preparation was cancelled.");
         }
         item.progress = value;
     }

@@ -1,10 +1,12 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.StreamSupport;
 
 /** Configurable catalog texts; mirrors web/src/daggerheart/texts.ts (double braces are literal, unknown placeholders stay). */
 public final class TextTemplates {
@@ -139,13 +141,13 @@ public final class TextTemplates {
             "trait", "traitValue", "effect", "item", "qty", "uses", "usesMax", "effects");
 
     /** Diagnostics for every {@code texts} object in a catalog document (mirrors validateCatalogTexts in texts.ts). */
-    public static List<String> diagnostics(String file, com.fasterxml.jackson.databind.JsonNode node) {
+    public static List<String> diagnostics(String file, JsonNode node) {
         List<String> problems = new ArrayList<>();
         collectDiagnostics(file, node, "", problems);
         return problems;
     }
 
-    private static void collectDiagnostics(String file, com.fasterxml.jackson.databind.JsonNode node, String path, List<String> problems) {
+    private static void collectDiagnostics(String file, JsonNode node, String path, List<String> problems) {
         if (node.isArray()) {
             for (int i = 0; i < node.size(); i++) collectDiagnostics(file, node.get(i), path + "[" + i + "]", problems);
         } else if (node.isObject()) {
@@ -158,21 +160,21 @@ public final class TextTemplates {
         }
     }
 
-    private static void validateTexts(String where, com.fasterxml.jackson.databind.JsonNode texts, List<String> problems) {
+    private static void validateTexts(String where, JsonNode texts, List<String> problems) {
         if (!texts.isObject()) {
             problems.add(where + ": texts must be an object");
             return;
         }
         texts.fields().forEachRemaining(field -> {
             String name = field.getKey();
-            com.fasterxml.jackson.databind.JsonNode value = field.getValue();
+            JsonNode value = field.getValue();
             if (!FIELDS.contains(name)) {
                 problems.add(where + ": unknown texts field \"" + name + "\"");
                 return;
             }
             List<String> templates = new ArrayList<>();
             boolean report = name.equals("report");
-            if (report && value.isArray() && java.util.stream.StreamSupport.stream(value.spliterator(), false).allMatch(v -> v.isTextual())) {
+            if (report && value.isArray() && StreamSupport.stream(value.spliterator(), false).allMatch(v -> v.isTextual())) {
                 value.forEach(v -> templates.add(v.asText()));
             } else if (!report && value.isTextual()) {
                 templates.add(value.asText());

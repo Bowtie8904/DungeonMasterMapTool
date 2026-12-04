@@ -3,28 +3,29 @@ package dmmt.service;
 import dmmt.log.Log;
 import dmmt.model.DmProject;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 /**
  * Renders map thumbnails straight from the image layers (never from the canvas), so fog of war, lighting, walls and
@@ -99,7 +100,7 @@ public class ThumbnailService
             return false;
         }
         replace(thumbnailFile(mapFile), png);
-        replace(signatureFile, signature.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        replace(signatureFile, signature.getBytes(StandardCharsets.UTF_8));
         LOG.info("Generated thumbnail for {} ({} KB, {} ms)", mapFile, png.length / 1024,
                 (System.nanoTime() - startedAt) / 1_000_000);
         return true;

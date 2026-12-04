@@ -7,9 +7,12 @@ import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Keeps testing-only privileges out of ordinary browser sheet saves, and computes the host's derived stat totals.
@@ -163,10 +166,10 @@ final class CharacterSheetRules {
      * The host totals with v2 sources that cannot be evaluated contributing nothing, as the browser shows them (its
      * problem rows are {@link #statProblems}). Server code uses the checked accessors above, which fail instead.
      */
-    record HostTotals(java.util.Map<String, Integer> traits, int spellcast, int proficiency, double loadoutCapacity) { }
+    record HostTotals(Map<String, Integer> traits, int spellcast, int proficiency, double loadoutCapacity) { }
 
     static HostTotals hostTotals(JsonNode sheet, int fear, Set<String> disabledActors) {
-        java.util.Map<String, Integer> traits = new java.util.LinkedHashMap<>();
+        Map<String, Integer> traits = new LinkedHashMap<>();
         for (String trait : HostActor.TRAITS) traits.put(trait, new Totals(sheet, fear, disabledActors).traitInt(trait));
         String spellcast = spellcastName(sheet);
         return new HostTotals(traits, spellcast == null || spellcast.isEmpty() ? 0 : new Totals(sheet, fear, disabledActors).traitInt(spellcast),
@@ -271,7 +274,7 @@ final class CharacterSheetRules {
             return browserRules;
         }
 
-        private double browser(java.util.function.ToDoubleFunction<BrowserStatRules> stat) {
+        private double browser(ToDoubleFunction<BrowserStatRules> stat) {
             try {
                 return stat.applyAsDouble(browserRules());
             } catch (IllegalArgumentException error) {

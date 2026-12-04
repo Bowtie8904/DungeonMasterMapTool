@@ -1,12 +1,13 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /** Bounded, uncompressed workspace framing; even large fog/maps retain the ordinary per-frame cap. */
 final class RemoteMessageStream {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteMessageStream.class);
+    private static final Log LOG = Log.of(RemoteMessageStream.class);
     static final int MAX_PAYLOAD_BYTES = 32 * 1024 * 1024;
     private static final Set<RemoteWire.Type> LARGE_TYPES = Set.of(
             RemoteWire.Type.WORKSPACE_STATE, RemoteWire.Type.WORKSPACE_EDIT, RemoteWire.Type.WORKSPACE_RESULT,

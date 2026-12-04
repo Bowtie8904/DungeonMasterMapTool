@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Copycat's embedded card is host-owned and its automation is always rebuilt from the catalog. */
@@ -28,7 +30,7 @@ final class CopycatCards {
         ObjectNode card = catalog.deepCopy();
         card.remove(List.of("borrowedCard", "catalog"));
         String type = catalog.path("cardType").asText(catalog.path("type").asText("ability"));
-        card.put("type", type.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + type.substring(1).toLowerCase(java.util.Locale.ROOT));
+        card.put("type", type.substring(0, 1).toUpperCase(Locale.ROOT) + type.substring(1).toLowerCase(Locale.ROOT));
         for (JsonNode trait : borrower.path("traits"))
             if (trait.path("spellcast").asBoolean()) { card.put("spellcast", trait.path("name").asText()); break; }
         String prefix = "Copycat/" + card.path("name").asText();
@@ -113,18 +115,18 @@ final class CopycatCards {
             }
         }
         if (sheet.path("resources") instanceof ObjectNode resources) {
-            List<String> keys = new java.util.ArrayList<>();
+            List<String> keys = new ArrayList<>();
             resources.fieldNames().forEachRemaining(id -> { if (id.startsWith(prefix + "/")) keys.add(id); });
             resources.remove(keys);
         }
         if (sheet.path("usage") instanceof ObjectNode usage) {
-            List<String> keys = new java.util.ArrayList<>();
+            List<String> keys = new ArrayList<>();
             usage.fieldNames().forEachRemaining(id -> { if (id.equals(key) || id.startsWith(key + "/") || id.startsWith(key + ":")) keys.add(id); });
             usage.remove(keys);
         }
         // Task J3: a v2 borrowed card (and its spells) keeps its saved state under `<card instanceId>/borrowed[/...]`.
         if (sheet.path("automationState").path("sources") instanceof ObjectNode sources) {
-            List<String> keys = new java.util.ArrayList<>();
+            List<String> keys = new ArrayList<>();
             sources.fieldNames().forEachRemaining(id -> { if (borrowedV2Key(copycat, id)) keys.add(id); });
             sources.remove(keys);
         }
@@ -186,7 +188,7 @@ final class CopycatCards {
     }
 
     static List<JsonNode> borrowedAutomation(JsonNode sheet) {
-        List<JsonNode> out = new java.util.ArrayList<>();
+        List<JsonNode> out = new ArrayList<>();
         JsonNode copycat = activeCard(sheet, "Copycat");
         if (copycat != null && copycat.path("borrowedCard").isObject())
             out.add(copycat.path("borrowedCard").path("card").path("automation"));

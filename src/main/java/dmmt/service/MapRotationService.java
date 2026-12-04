@@ -2,6 +2,7 @@ package dmmt.service;
 
 import dmmt.log.Log;
 import dmmt.model.DmProject;
+import java.util.List;
 
 public class MapRotationService {
     private static final Log LOG = Log.of(MapRotationService.class);
@@ -108,7 +109,7 @@ public class MapRotationService {
             overlay.setX(center.x - width / 2.0);
             overlay.setY(center.y - height / 2.0);
         } else if ("brush".equals(overlay.getType())) {
-            java.util.List<Double> points = overlay.getPoints();
+            List<Double> points = overlay.getPoints();
             for (int i = 0; i + 1 < points.size(); i += 2) {
                 Point p = rotatePoint(points.get(i), points.get(i + 1), cx, cy, clockwise);
                 points.set(i, p.x);

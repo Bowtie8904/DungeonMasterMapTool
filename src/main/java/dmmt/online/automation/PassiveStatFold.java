@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.TextCatalog;
+import dmmt.online.TextTemplates;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -382,7 +385,7 @@ public final class PassiveStatFold {
      * emits nothing, steps inside {@code branch}, {@code forEach} and {@code let} run as in the stat fold, and a rule that
      * fails (an evaluation error, a step that cannot run passively) emits nothing, as the browser drops it.
      */
-    public List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources) {
+    public List<PassiveOperation> passiveOperations(String stepType, BiPredicate<String, String> sources) {
         return passiveOperations(stepType, sources, false);
     }
 
@@ -394,7 +397,7 @@ public final class PassiveStatFold {
         return passiveOperations(stepType, (key, kind) -> true, true);
     }
 
-    private List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources, boolean activeOnly) {
+    private List<PassiveOperation> passiveOperations(String stepType, BiPredicate<String, String> sources, boolean activeOnly) {
         List<PassiveOperation> out = new ArrayList<>();
         for (Source source : prepare().ordered) {
             if (activeOnly && !source.active()) continue;
@@ -689,7 +692,7 @@ public final class PassiveStatFold {
                     Object value = exec.value(frame, values.get(key), path + "/values/" + key);
                     filled.put(key, value instanceof Double number ? HostValues.numberText(number) : String.valueOf(value));
                 }
-            lines.add(sourceLine(source, dmmt.online.TextTemplates.format(step.path("text").asText(), filled)));
+            lines.add(sourceLine(source, TextTemplates.format(step.path("text").asText(), filled)));
             return;
         }
         if (!"change".equals(type)) throw new IllegalArgumentException(type + " cannot run when the host produces an event");
@@ -709,7 +712,7 @@ public final class PassiveStatFold {
             int delta = Math.abs(next - on);
             // The track nouns of the browser's report lines ("1 Armor Slot", "2 Armor Slots"). The browser's
             // report line templates (texts.json report.*), prefixed with the source (report.sourceLine).
-            String name = dmmt.online.TextTemplates.trackNoun(track, "set".equals(operation) ? 2 : delta);
+            String name = TextTemplates.trackNoun(track, "set".equals(operation) ? 2 : delta);
             String line;
             if ("set".equals(operation)) line = TextCatalog.sharedText("report.set", Map.of("resource", name, "amount", next));
             else if (delta == 0) line = null; // nothing changed: no line
@@ -788,7 +791,7 @@ public final class PassiveStatFold {
 
     /** Every pool key an active source defines. */
     private Set<String> definedKeys() {
-        Set<String> out = new java.util.LinkedHashSet<>();
+        Set<String> out = new LinkedHashSet<>();
         for (Source source : prepare().ordered) {
             if (!source.active()) continue;
             for (SourceAutomation.Declaration resource : source.v2().declarations().resources())
@@ -1080,7 +1083,7 @@ public final class PassiveStatFold {
     private List<Instance> sourceInstances() {
         List<Instance> out = new ArrayList<>();
         Set<String> keys = new HashSet<>();
-        java.util.function.Consumer<Instance> push = instance -> {
+        Consumer<Instance> push = instance -> {
             if (instance.key().isEmpty() || instance.key().length() > SavedAutomationState.MAX_SOURCE_KEY || !keys.add(instance.key())) return;
             out.add(instance);
         };
@@ -1148,7 +1151,7 @@ public final class PassiveStatFold {
         return out;
     }
 
-    private static void spells(JsonNode owner, String key, String prefix, java.util.function.Consumer<Instance> push) {
+    private static void spells(JsonNode owner, String key, String prefix, Consumer<Instance> push) {
         JsonNode spells = owner.get("spells");
         if (spells == null || !spells.isArray()) return;
         for (JsonNode spell : spells)

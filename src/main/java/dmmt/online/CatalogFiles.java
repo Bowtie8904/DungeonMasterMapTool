@@ -1,6 +1,5 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.core.JsonParser;
@@ -10,20 +9,35 @@ import com.fasterxml.jackson.core.util.DefaultIndenter;
 import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.CatalogSources;
 import dmmt.online.automation.CatalogValidationException;
 import dmmt.online.automation.Diagnostic;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.text.Normalizer;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -57,17 +71,17 @@ final class CatalogFiles {
 
     static final class Rejected extends IllegalArgumentException {
         private final int status;
-        private final com.fasterxml.jackson.databind.node.ArrayNode diagnostics;
+        private final ArrayNode diagnostics;
         Rejected(int status, String message) { this(status, message, null); }
         /** {@code diagnostics}: validation findings as {@code {entryId, entryName, path, message}} ({@code path} inside the entry). */
-        Rejected(int status, String message, com.fasterxml.jackson.databind.node.ArrayNode diagnostics) {
+        Rejected(int status, String message, ArrayNode diagnostics) {
             super(message);
             this.status = status;
             this.diagnostics = diagnostics;
         }
         int status() { return status; }
         /** The validator's findings when a validation rejected the write, else null. */
-        com.fasterxml.jackson.databind.node.ArrayNode diagnostics() { return diagnostics; }
+        ArrayNode diagnostics() { return diagnostics; }
     }
 
     /** Pretty printer that mimics compact hand-written JSON: "key": value and [] / {} for empty containers. */
@@ -184,8 +198,8 @@ final class CatalogFiles {
     static final int MAX_ENTRY_BACKUPS = 20;
     /** Longest entry name Save as new accepts (the compendium's limit for a customized copy). */
     static final int MAX_NAME = 100;
-    private static final java.time.format.DateTimeFormatter BACKUP_TIME =
-            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSS'Z'").withZone(java.time.ZoneOffset.UTC);
+    private static final DateTimeFormatter BACKUP_TIME =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSS'Z'").withZone(ZoneOffset.UTC);
 
     /** One entry as stored: its object, its file relative to the catalog folder ({@code <category>/<stem>.json}) and revision. */
     record Entry(ObjectNode entry, String file, String revision) { }
@@ -245,14 +259,14 @@ final class CatalogFiles {
             for (String problem : TextTemplates.diagnostics(relative, saved)) LOG.warning("Catalog text warning: " + problem);
             byte[] bytes = entryText(old, saved);
             if (before.bytes().length - old.length + bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(category));
-            if (java.util.Arrays.equals(bytes, old)) return new Saved(id, relative, revision, null, read(directory, category));
+            if (Arrays.equals(bytes, old)) return new Saved(id, relative, revision, null, read(directory, category));
             Path backups = directory.resolve(BACKUP_FOLDER).resolve(category).resolve(stem);
             Path[] backup = new Path[1];
             replaceFile(read.path().resolve(stem + ".json"), revision, bytes, conflict, replaced -> {
                 Files.createDirectories(backups);
                 // Names are UTC times and sort by age: a name never precedes the newest existing backup.
-                java.time.Instant time = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
-                java.time.Instant newest = newestBackup(backups);
+                Instant time = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+                Instant newest = newestBackup(backups);
                 if (newest != null && !time.isAfter(newest)) time = newest.plusMillis(1);
                 Path target = backups.resolve(BACKUP_TIME.format(time) + ".json");
                 writeDurably(target, replaced, false);
@@ -289,16 +303,16 @@ final class CatalogFiles {
     }
 
     /** The time of the newest backup in {@code backups} (by its name), or null. */
-    private static java.time.Instant newestBackup(Path backups) throws IOException {
-        java.time.Instant newest = null;
+    private static Instant newestBackup(Path backups) throws IOException {
+        Instant newest = null;
         try (var files = Files.list(backups)) {
             for (Path file : files.toList()) {
                 String name = file.getFileName().toString();
                 if (!name.endsWith(".json")) continue;
                 try {
-                    java.time.Instant time = java.time.Instant.from(BACKUP_TIME.parse(name.substring(0, name.length() - 5)));
+                    Instant time = Instant.from(BACKUP_TIME.parse(name.substring(0, name.length() - 5)));
                     if (newest == null || time.isAfter(newest)) newest = time;
-                } catch (java.time.format.DateTimeParseException ignored) {
+                } catch (DateTimeParseException ignored) {
                     // Not a backup this code wrote.
                 }
             }
@@ -310,7 +324,7 @@ final class CatalogFiles {
     private static void pruneBackups(Path backups) {
         try (var files = Files.list(backups)) {
             List<Path> list = new ArrayList<>(files.filter(path -> path.getFileName().toString().endsWith(".json")).toList());
-            list.sort(java.util.Comparator.comparing((Path path) -> path.getFileName().toString()).reversed());
+            list.sort(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed());
             for (Path old : list.subList(Math.min(MAX_ENTRY_BACKUPS, list.size()), list.size())) Files.deleteIfExists(old);
         } catch (IOException e) {
             LOG.warning("Could not remove old catalog entry backups in " + backups + ": " + e.getMessage());
@@ -319,8 +333,8 @@ final class CatalogFiles {
 
     /** The id Save as new derives from a name: lower case, accents dropped, every run of other characters one {@code -}. */
     static String idFromName(String name) {
-        String plain = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
-        String slug = plain.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        String plain = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        String slug = plain.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
         return slug.length() > 100 ? slug.substring(0, 100).replaceAll("-+$", "") : slug;
     }
 
@@ -345,7 +359,7 @@ final class CatalogFiles {
             for (JsonNode existing : before.file().path("entries")) {
                 if (existing.path("name").asText("").strip().equalsIgnoreCase(trimmed))
                     throw new Rejected(409, "\"" + trimmed + "\" already exists in the " + category + " catalog. Choose another name.");
-                taken.add(existing.path("id").asText("").toLowerCase(java.util.Locale.ROOT));
+                taken.add(existing.path("id").asText("").toLowerCase(Locale.ROOT));
             }
             String base = entry.path("variantOf").asText("");
             if (!base.isBlank() && before.stemOf(base) == null)
@@ -354,7 +368,7 @@ final class CatalogFiles {
             try (var files = Files.list(folder)) {
                 for (Path existing : files.toList()) {
                     String fileName = existing.getFileName().toString();
-                    if (fileName.endsWith(".json")) taken.add(fileName.substring(0, fileName.length() - 5).toLowerCase(java.util.Locale.ROOT));
+                    if (fileName.endsWith(".json")) taken.add(fileName.substring(0, fileName.length() - 5).toLowerCase(Locale.ROOT));
                 }
             }
             String stem = CatalogFolders.stem(idFromName(trimmed), taken);
@@ -371,7 +385,7 @@ final class CatalogFiles {
             byte[] bytes = CatalogFolders.entryBytes(saved, " ", linefeed);
             if (before.bytes().length + bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(category));
             ObjectNode header = before.headerFile() != null ? before.headerFile().deepCopy() : CatalogFolders.defaultHeader(category);
-            com.fasterxml.jackson.databind.node.ArrayNode order = header.putArray(CatalogFolders.ORDER);
+            ArrayNode order = header.putArray(CatalogFolders.ORDER);
             before.stems().forEach(order::add);
             order.add(stem);
             Path headerPath = folder.resolve(CatalogFolders.CATEGORY_FILE);
@@ -431,7 +445,7 @@ final class CatalogFiles {
             if (Files.exists(target)) throw new Rejected(409, conflict);
             try {
                 Files.move(temporary, target);
-            } catch (java.nio.file.FileAlreadyExistsException e) {
+            } catch (FileAlreadyExistsException e) {
                 throw new Rejected(409, conflict);
             }
         } finally {
@@ -441,9 +455,9 @@ final class CatalogFiles {
 
     /** Writes {@code bytes} to an existing file and forces its content and metadata to the storage device. */
     private static void writeSynced(Path file, byte[] bytes) throws IOException {
-        try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(file,
-                java.nio.file.StandardOpenOption.WRITE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
-            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(bytes);
+        try (FileChannel channel = FileChannel.open(file,
+                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
             while (buffer.hasRemaining()) channel.write(buffer);
             channel.force(true);
         }
@@ -531,7 +545,7 @@ final class CatalogFiles {
             try {
                 validateEntry(entry, category, ids, names);
             } catch (Rejected e) {
-                com.fasterxml.jackson.databind.node.ArrayNode details = MAPPER.createArrayNode();
+                ArrayNode details = MAPPER.createArrayNode();
                 details.add(finding(entry, "", e.getMessage()));
                 throw new Rejected(e.status(), describe(name, index, entry) + ": " + e.getMessage(), details);
             }
@@ -553,7 +567,7 @@ final class CatalogFiles {
                 CatalogSources.validateV2Sources(file, category, CatalogSources.Options.NONE);
             }
         } catch (CatalogValidationException e) {
-            com.fasterxml.jackson.databind.node.ArrayNode details = MAPPER.createArrayNode();
+            ArrayNode details = MAPPER.createArrayNode();
             for (Diagnostic diagnostic : e.diagnostics()) {
                 Matcher entry = ENTRY_PATH.matcher(diagnostic.path());
                 if (entry.find()) {

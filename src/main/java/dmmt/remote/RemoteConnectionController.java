@@ -5,11 +5,14 @@ import dmmt.log.Log;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 /** Pairing does not alter the local workspace. Only an approved, usable baseline may install a replica. */
 public final class RemoteConnectionController implements AutoCloseable {
@@ -46,7 +49,7 @@ public final class RemoteConnectionController implements AutoCloseable {
     public interface Workspace {
         /** The caller has resolved unsaved local work before starting this controller. */
         RemoteWorkspaceReplica open(RemoteWorkspaceReplica.Connection workspace, RemoteSettingsLink.Connection settings,
-                                    RemoteAssetStore store, java.nio.file.Path cache, Executor worker);
+                                    RemoteAssetStore store, Path cache, Executor worker);
         void close();
     }
 
@@ -103,7 +106,7 @@ public final class RemoteConnectionController implements AutoCloseable {
                     throw new CompletionException(failure);
                 }
             }, workerExecutor);
-        } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+        } catch (RejectedExecutionException unavailable) {
             failSetup(current, unavailable);
             return current.ready.copy();
         }
@@ -223,9 +226,9 @@ public final class RemoteConnectionController implements AutoCloseable {
         return attempt != null;
     }
 
-    public java.util.List<RemoteSessionClient.TransferProgress> transferProgress() {
+    public List<RemoteSessionClient.TransferProgress> transferProgress() {
         requireOwner();
-        return attempt == null || attempt.client == null ? java.util.List.of() : attempt.client.transferProgress();
+        return attempt == null || attempt.client == null ? List.of() : attempt.client.transferProgress();
     }
 
     public void reconnect() {

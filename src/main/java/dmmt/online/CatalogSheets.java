@@ -4,8 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.CatalogSources;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -18,7 +23,7 @@ final class CatalogSheets {
     }
 
     static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous) {
-        refresh(sheet, files, previous, new java.util.ArrayList<>());
+        refresh(sheet, files, previous, new ArrayList<>());
     }
 
     /**
@@ -45,7 +50,7 @@ final class CatalogSheets {
                 case "domain-cards" -> equipment(sheet, file, "loadout", "vault");
                 case "classes", "ancestries", "communities", "transformations" -> {
                     for (String list : List.of("features", "heritage")) {
-                        java.util.Map<ObjectNode, JsonNode> gone = new java.util.LinkedHashMap<>();
+                        Map<ObjectNode, JsonNode> gone = new LinkedHashMap<>();
                         for (JsonNode feature : sheet.path(list))
                             if (feature instanceof ObjectNode row) {
                                 JsonNode entry = refreshFeature(sheet, row, file);
@@ -246,7 +251,7 @@ final class CatalogSheets {
             JsonNode origin = FeatureOrigins.of(row);
             String kind = origin == null ? "" : origin.path("kind").asText();
             String oldName = original.path("name").asText();
-            Set<String> names = new java.util.HashSet<>(List.of(oldName, entry.path("name").asText()));
+            Set<String> names = new HashSet<>(List.of(oldName, entry.path("name").asText()));
             boolean candidate = switch (category) {
                 case "ancestries" -> kind.equals("ancestry") && names.contains(origin.path("name").asText());
                 case "communities" -> kind.equals("community") && names.contains(origin.path("name").asText());
@@ -295,7 +300,7 @@ final class CatalogSheets {
     }
 
     /** Catalog categories whose rules are shared content that saved rows follow on every load (persist.ts refresh). */
-    private static final java.util.Set<String> SHARED_CONTENT = java.util.Set.of("classes", "ancestries", "communities",
+    private static final Set<String> SHARED_CONTENT = Set.of("classes", "ancestries", "communities",
             "transformations", "domain-cards");
 
     private static void merge(ObjectNode sheet, ObjectNode row, ObjectNode values, ObjectNode legacy, String category, String id) {
@@ -308,7 +313,7 @@ final class CatalogSheets {
         // (an unlinked differing copy is a GM override and is kept whole).
         boolean firstLink = !previous.isObject() && SHARED_CONTENT.contains(category);
         if (!previous.isObject()) previous = legacy;
-        var keys = new java.util.LinkedHashSet<String>();
+        var keys = new LinkedHashSet<String>();
         previous.fieldNames().forEachRemaining(keys::add);
         values.fieldNames().forEachRemaining(keys::add);
         for (String key : keys) {
@@ -346,7 +351,7 @@ final class CatalogSheets {
             };
             String oldKey = kind + ":" + oldName, newKey = kind + ":" + name;
             if (sheet.get("usage") instanceof ObjectNode usage) {
-                var usageKeys = new java.util.ArrayList<String>(); usage.fieldNames().forEachRemaining(usageKeys::add);
+                var usageKeys = new ArrayList<String>(); usage.fieldNames().forEachRemaining(usageKeys::add);
                 for (String key : usageKeys)
                     if (key.equals(oldKey) || key.startsWith(oldKey + ":")) {
                         String target = newKey + key.substring(oldKey.length());
@@ -373,7 +378,7 @@ final class CatalogSheets {
     }
 
     private static void mergeFields(ObjectNode object, ObjectNode previous, ObjectNode next) {
-        var fields = new java.util.LinkedHashSet<String>();
+        var fields = new LinkedHashSet<String>();
         previous.fieldNames().forEachRemaining(fields::add);
         next.fieldNames().forEachRemaining(fields::add);
         for (String field : fields) {

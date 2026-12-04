@@ -3,12 +3,16 @@ package dmmt.audio;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import dmmt.log.Log;
 import dmmt.service.AtomicFiles;
-import dmmt.service.WorkScheduler;
 import dmmt.service.Tuning;
+import dmmt.service.WorkScheduler;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.io.OutputStream;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,6 +24,9 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.DoubleConsumer;
+import java.util.stream.Stream;
 
 /**
  * The global audio library (3.35.1): an app-managed folder with the imported audio files, the index that gives them
@@ -37,7 +44,7 @@ import java.util.Set;
  * Index changes are synchronized; decoding and loudness analysis run outside the library lock.
  */
 public class AudioLibraryService {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(AudioLibraryService.class);
+    private static final Log LOG = Log.of(AudioLibraryService.class);
     /** Version 5 persists pending preparation and retryable failures alongside peak-safe/limited sources. */
     public static final int SCHEMA_VERSION = 5;
     /** Highest manual absolute gain, independent of the file's measured peak-safe headroom. */
@@ -74,7 +81,7 @@ public class AudioLibraryService {
         stopPreparation();
         localLibrary = library;
         library = AudioLibrary.builder().build();
-        remote = java.util.Objects.requireNonNull(backend);
+        remote = Objects.requireNonNull(backend);
         preparationQueue = new AudioPreparationQueue(this, backend);
     }
 
@@ -487,20 +494,20 @@ public class AudioLibraryService {
     }
 
     AudioTrack copyPending(Path source, AudioKind kind, String categoryId,
-                           java.util.function.DoubleConsumer progress) throws IOException {
+                           DoubleConsumer progress) throws IOException {
         AudioFormats.validate(source);
         Path target;
         synchronized (this) {
             target = reserveImportFile(source, source.getFileName().toString());
         }
         String original = AudioFormats.stripExtension(source.getFileName().toString());
-        String id = java.util.UUID.randomUUID().toString();
+        String id = UUID.randomUUID().toString();
         try {
             WorkScheduler.shared().run(WorkScheduler.Kind.COPY, () -> {
                 long size = Math.max(1, Files.size(source));
                 long copied = 0;
-                try (java.io.InputStream input = Files.newInputStream(source);
-                     java.io.OutputStream output = Files.newOutputStream(target)) {
+                try (InputStream input = Files.newInputStream(source);
+                     OutputStream output = Files.newOutputStream(target)) {
                     byte[] bytes = new byte[1 << 16];
                     int count;
                     while ((count = input.read(bytes)) >= 0) {
@@ -562,7 +569,7 @@ public class AudioLibraryService {
         }
     }
 
-    void preparePending(String id, java.util.function.DoubleConsumer progress, Runnable playbackStage)
+    void preparePending(String id, DoubleConsumer progress, Runnable playbackStage)
             throws IOException {
         AudioTrack track = track(id).orElseThrow(() -> new IOException("The audio track was deleted."));
         Path original = fileOf(track);
@@ -637,7 +644,7 @@ public class AudioLibraryService {
     public static List<FolderFile> scanFolder(Path root) throws IOException {
         Path start = root.toAbsolutePath().normalize();
         List<FolderFile> found = new ArrayList<>();
-        try (java.util.stream.Stream<Path> stream = Files.walk(start)) {
+        try (Stream<Path> stream = Files.walk(start)) {
             List<Path> files = stream.filter(Files::isRegularFile)
                     .filter(AudioFormats::isSupported)
                     .filter(path -> !isHidden(start, path))
@@ -690,7 +697,7 @@ public class AudioLibraryService {
             }
         }
         String original = sourceTrack == null ? name : sourceTrack.getName();
-        String id = java.util.UUID.randomUUID().toString();
+        String id = UUID.randomUUID().toString();
         Path prepared = null;
         try {
             LoudnessAnalyzer.Measurement measurement = LoudnessAnalyzer.analyze(clip);
@@ -837,7 +844,7 @@ public class AudioLibraryService {
     }
 
     private PreparedSources prepareSources(String id, Path original, LoudnessAnalyzer.Measurement measurement,
-                                           Double overrideDb, java.util.function.DoubleConsumer progress,
+                                           Double overrideDb, DoubleConsumer progress,
                                            boolean initialImport) throws IOException {
         List<Path> createdFiles = new ArrayList<>();
         try {
@@ -847,7 +854,7 @@ public class AudioLibraryService {
             double playbackGainDb;
             if (measurement.maximumGainDb() > 0) {
                 safeFile = initialImport ? id + ".playback.wav"
-                        : id + "." + java.util.UUID.randomUUID() + ".peak-safe.wav";
+                        : id + "." + UUID.randomUUID() + ".peak-safe.wav";
                 Path safePath = preparedFileOf(safeFile);
                 createdFiles.add(safePath);
                 LoudnessAnalyzer.writePrepared(original, safePath, measurement.maximumGainDb(),
@@ -856,7 +863,7 @@ public class AudioLibraryService {
             }
             double selectedGain = overrideDb == null ? measurement.autoGainDb() : overrideDb;
             if (overrideDb != null && overrideDb > measurement.maximumGainDb()) {
-                playbackFile = id + "." + java.util.UUID.randomUUID() + ".limited.wav";
+                playbackFile = id + "." + UUID.randomUUID() + ".limited.wav";
                 Path limitedPath = preparedFileOf(playbackFile);
                 createdFiles.add(limitedPath);
                 LoudnessAnalyzer.writeLimitedPrepared(original, limitedPath, overrideDb,
@@ -907,7 +914,7 @@ public class AudioLibraryService {
             }
             try {
                 Files.deleteIfExists(file);
-            } catch (java.nio.file.FileSystemException e) {
+            } catch (FileSystemException e) {
                 LOG.debug("Stale playback copy {} is locked; keeping it indexed", name, e);
                 remaining.add(name);
             }
@@ -1030,7 +1037,7 @@ public class AudioLibraryService {
                 double selectedGainDb = gainDb == null ? snapshot.autoGainDb : gainDb;
                 if (gainDb != null && gainDb > snapshot.maxGainDb
                         && audioChannels > 0 && audioSampleRate > 0) {
-                    playbackFile = id + "." + java.util.UUID.randomUUID() + ".limited.wav";
+                    playbackFile = id + "." + UUID.randomUUID() + ".limited.wav";
                     Path limitedPath = preparedFileOf(playbackFile);
                     createdFiles.add(limitedPath);
                     LoudnessAnalyzer.writeLimitedPrepared(original, limitedPath, gainDb,
@@ -1188,7 +1195,7 @@ public class AudioLibraryService {
             try {
                 Files.deleteIfExists(preparedFileOf(preparedFile));
                 staleAfterDelete.remove(preparedFile);
-            } catch (java.nio.file.FileSystemException lockedFile) {
+            } catch (FileSystemException lockedFile) {
                 // Keep locked prepared files indexed for cleanup on startup or a later explicit cleanup.
             }
         }

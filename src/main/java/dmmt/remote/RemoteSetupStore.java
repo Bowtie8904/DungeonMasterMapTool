@@ -1,9 +1,11 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import dmmt.service.AtomicFiles;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -13,7 +15,7 @@ import java.util.Set;
 
 /** Machine-local configuration only. Deliberately has no identity, permission or session fields. */
 public final class RemoteSetupStore {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteSetupStore.class);
+    private static final Log LOG = Log.of(RemoteSetupStore.class);
     private static final int MAX_BYTES = 8192;
     private static final Set<String> KEYS = Set.of("version", "host.name", "host.address", "host.control", "host.assets",
             "client.host", "client.session", "client.name", "client.control", "client.assets");
@@ -58,7 +60,7 @@ public final class RemoteSetupStore {
         var values = new Properties();
         try {
             values.load(new StringReader(StandardCharsets.UTF_8.newDecoder()
-                    .decode(java.nio.ByteBuffer.wrap(bytes)).toString()));
+                    .decode(ByteBuffer.wrap(bytes)).toString()));
             if (!KEYS.containsAll(values.stringPropertyNames()) || !"1".equals(values.getProperty("version"))) {
                 throw new IllegalArgumentException("Unknown saved setup fields or version.");
             }

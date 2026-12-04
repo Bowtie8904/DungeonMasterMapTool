@@ -1,9 +1,14 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,7 +22,7 @@ public final class DiceRoller {
     }
 
     public record Detail(String label, String expression, List<Integer> rolls, int total,
-                         com.fasterxml.jackson.databind.JsonNode rollSource) {
+                         JsonNode rollSource) {
         public Detail(String label, String expression, List<Integer> rolls, int total) {
             this(label, expression, rolls, total, null);
         }
@@ -119,7 +124,7 @@ public final class DiceRoller {
     public static int countOnes(Result result, int maxDice) {
         Terms parsed = terms(result.expression(), maxDice);
         boolean[] kept = new boolean[parsed.dice().size()];
-        java.util.Arrays.fill(kept, true);
+        Arrays.fill(kept, true);
         for (Keep keep : parsed.keeps()) {
             for (int i : keep.dropped(result.rolls())) kept[i] = false;
         }
@@ -156,11 +161,11 @@ public final class DiceRoller {
     public static List<Integer> matchingDiceBonuses(Result result, int maxDice) {
         Terms parsed = terms(result.expression(), maxDice);
         boolean[] kept = new boolean[result.rolls().size()];
-        java.util.Arrays.fill(kept, true);
+        Arrays.fill(kept, true);
         for (Keep keep : parsed.keeps()) {
             for (int i : keep.dropped(result.rolls())) kept[i] = false;
         }
-        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        Map<Integer, Integer> counts = new HashMap<>();
         for (int i = 0; i < kept.length; i++) {
             int face = result.rolls().get(i);
             if (kept[i] && face > 0) counts.merge(face, 1, Integer::sum);
@@ -211,7 +216,7 @@ public final class DiceRoller {
         if (parsed.dice().size() != result.rolls().size())
             throw new IllegalArgumentException("The damage dice no longer match their formula.");
         if (selected.isEmpty() || !reroll && selected.size() != 1
-                || new java.util.HashSet<>(selected).size() != selected.size())
+                || new HashSet<>(selected).size() != selected.size())
             throw new IllegalArgumentException("Choose " + (reroll ? "one or more distinct dice." : "exactly one die."));
         List<Integer> values = new ArrayList<>(result.rolls());
         for (int index : selected) {

@@ -1,12 +1,13 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dmmt.log.Log;
-import javax.imageio.ImageIO;
+import dmmt.service.JsonMappers;
+
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -16,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
@@ -26,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 
 /**
  * File-backed campaign storage below one root folder: {@code <id>/campaign.json}, {@code fog/<player>/<map>_<level>.bin},
@@ -298,8 +301,8 @@ public final class CampaignStore {
         int w = Math.max(1, (int) Math.round(image.getWidth() * scale));
         int h = Math.max(1, (int) Math.round(image.getHeight() * scale));
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = out.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.drawImage(image, 0, 0, w, h, null);
         g.dispose();
         ByteArrayOutputStream png = new ByteArrayOutputStream();
@@ -374,53 +377,53 @@ public final class CampaignStore {
 
     public synchronized void transferSheets(String campaignId, String sourceId, ObjectNode source,
                                             String targetId, ObjectNode target) throws IOException {
-        java.util.Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+        Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         sheets.put(sourceId, source);
         sheets.put(targetId, target);
         saveSheets(campaignId, sheets);
     }
 
-    public synchronized void saveSheets(String campaignId, java.util.Map<String, ObjectNode> sheets) throws IOException {
+    public synchronized void saveSheets(String campaignId, Map<String, ObjectNode> sheets) throws IOException {
         saveSheetsAndRoll(campaignId, sheets, null);
     }
 
     /** Journals character changes and a roll's claim marker together for idempotent crash recovery. */
-    public synchronized void saveSheetsAndRoll(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsAndRoll(String campaignId, Map<String, ObjectNode> sheets,
                                                ObjectNode roll) throws IOException {
         saveSheetsAndHistory(campaignId, sheets, roll, false);
     }
 
     /** Journals a new public result with its sheet changes; replay never duplicates the message. */
-    public synchronized void saveSheetsAndMessage(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsAndMessage(String campaignId, Map<String, ObjectNode> sheets,
                                                   ObjectNode message) throws IOException {
         saveSheetsAndHistory(campaignId, sheets, message, true);
     }
 
-    private void saveSheetsAndHistory(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndHistory(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode message, boolean newMessage) throws IOException {
         saveSheetsAndResults(campaignId, sheets, newMessage ? null : message,
                 newMessage && message != null ? List.of(message) : List.of());
     }
 
     /** Journals sheet changes, an optional updated result, and additional new reports as one transaction. */
-    public synchronized void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                                   ObjectNode replacement, List<ObjectNode> messages) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, null);
     }
 
     public synchronized void saveSheetsAndRename(Campaign campaign, Campaign.Actor actor, String name,
-                                                 java.util.Map<String, ObjectNode> sheets,
+                                                 Map<String, ObjectNode> sheets,
                                                  ObjectNode replacement, List<ObjectNode> messages) throws IOException {
         saveSheetsAndResults(campaign.getId(), sheets, replacement, messages, null, actor, name);
         actor.setName(name);
     }
 
-    public synchronized void saveFearReward(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveFearReward(String campaignId, Map<String, ObjectNode> sheets,
                                              ObjectNode roll, int fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, roll, List.of(), fear);
     }
 
-    public synchronized void saveFearReward(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveFearReward(String campaignId, Map<String, ObjectNode> sheets,
                                              ObjectNode roll, List<ObjectNode> messages, int fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, roll, messages, fear);
     }
@@ -438,24 +441,24 @@ public final class CampaignStore {
     }
 
     /** Task I5: an automation batch's sheets and results with the session's Fear and countdowns (a countdown it started). */
-    public synchronized void saveSheetsResultsAndCountdowns(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsResultsAndCountdowns(String campaignId, Map<String, ObjectNode> sheets,
                                                             ObjectNode replacement, List<ObjectNode> messages, int fear,
                                                             List<Campaign.Countdown> countdowns) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null, countdowns);
     }
 
-    private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null);
     }
 
-    private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear,
                                       Campaign.Actor actor, String name) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, actor, name, null);
     }
 
-    private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear,
                                       Campaign.Actor actor, String name, List<Campaign.Countdown> countdowns) throws IOException {
         recoverSheetTransfer(campaignId);
@@ -555,7 +558,7 @@ public final class CampaignStore {
     public static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

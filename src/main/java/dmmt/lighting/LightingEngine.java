@@ -1,10 +1,12 @@
 package dmmt.lighting;
 
-import lombok.Getter;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.service.FogService;
+import dmmt.service.Tuning;
+import lombok.Getter;
 
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -204,7 +206,7 @@ public class LightingEngine {
     }
 
     private CachedVisibility actorSight(DmProject project, DmProject.TokenInstance token) {
-        double range = dmmt.service.Tuning.FOG_ACTOR_SIGHT_TILES.get() * project.getMap().getGrid().getPixelsPerCell();
+        double range = Tuning.FOG_ACTOR_SIGHT_TILES.get() * project.getMap().getGrid().getPixelsPerCell();
         String key = token.getX() + "," + token.getY() + "," + range + "," + geometrySignature;
         CachedVisibility cached = actorSightCache.get(token.getId());
         if (cached != null && cached.key.equals(key)) {
@@ -276,7 +278,7 @@ public class LightingEngine {
                 segments[i++] = interactable.getY2();
             }
         }
-        blockingSegments = java.util.Arrays.copyOf(segments, i);
+        blockingSegments = Arrays.copyOf(segments, i);
         cache.clear();
         actorSightCache.clear();
     }

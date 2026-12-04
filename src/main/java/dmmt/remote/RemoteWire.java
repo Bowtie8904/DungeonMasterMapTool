@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.log.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -18,7 +19,7 @@ import java.util.UUID;
 
 /** Bounded control messages, not bulk asset transport. No polymorphic Java type names on the wire. */
 public final class RemoteWire {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteWire.class);
+    private static final Log LOG = Log.of(RemoteWire.class);
     public static final int MAX_MESSAGE_BYTES = 1_048_576;
     public static final int PROTOCOL_VERSION = 1;
     private static final ObjectMapper JSON = new ObjectMapper(JsonFactory.builder()

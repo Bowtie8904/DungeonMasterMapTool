@@ -1,11 +1,12 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
@@ -15,6 +16,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -23,7 +25,7 @@ import java.util.UUID;
  */
 public final class RemoteAssetStore
 {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteAssetStore.class);
+    private static final Log LOG = Log.of(RemoteAssetStore.class);
     private static final int BUFFER_SIZE = 64 * 1024;
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
     private static final String EXTENSION_PATTERN = "[a-z0-9]{1,12}";
@@ -510,9 +512,9 @@ public final class RemoteAssetStore
 
     static String validateExtension(String extension) throws IOException
     {
-        if (extension == null || !extension.toLowerCase(java.util.Locale.ROOT).matches(EXTENSION_PATTERN))
+        if (extension == null || !extension.toLowerCase(Locale.ROOT).matches(EXTENSION_PATTERN))
             throw new IOException("Invalid asset extension.");
-        return extension.toLowerCase(java.util.Locale.ROOT);
+        return extension.toLowerCase(Locale.ROOT);
     }
 
     static String extensionOf(Path path) throws IOException
@@ -521,7 +523,7 @@ public final class RemoteAssetStore
         int dot = name.lastIndexOf('.');
         if (dot < 0 || dot == name.length() - 1)
             return "bin";
-        String extension = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        String extension = name.substring(dot + 1).toLowerCase(Locale.ROOT);
         return validateExtension(extension);
     }
 

@@ -1,18 +1,24 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileVisitOption;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -192,19 +198,19 @@ final class HostCatalog {
             // over without a call per file), which keeps a warm snapshot of a thousand entry files cheap.
             Map<String, Path> files = new HashMap<>();
             Map<String, BasicFileAttributes> attributes = new HashMap<>();
-            Files.walkFileTree(folder, java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), 1, new java.nio.file.SimpleFileVisitor<>() {
+            Files.walkFileTree(folder, EnumSet.noneOf(FileVisitOption.class), 1, new SimpleFileVisitor<>() {
                 @Override
-                public java.nio.file.FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+                public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
                     String name = path.getFileName().toString();
                     if (attrs.isRegularFile() && (CatalogFolders.CATEGORY_FILE.equals(name) || CatalogFolders.isEntryFile(name))) {
                         files.put(name, path);
                         attributes.put(name, attrs);
                     }
-                    return java.nio.file.FileVisitResult.CONTINUE;
+                    return FileVisitResult.CONTINUE;
                 }
 
                 @Override
-                public java.nio.file.FileVisitResult visitFileFailed(Path path, IOException e) throws IOException {
+                public FileVisitResult visitFileFailed(Path path, IOException e) throws IOException {
                     throw e;
                 }
             });
@@ -276,7 +282,7 @@ final class HostCatalog {
                         spells.putIfAbsent(card.path("name").asText() + "/" + spell.path("name").asText(),
                                 spell.path("automation"));
                 }
-            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            } catch (JsonProcessingException e) {
                 failure = new IOException(CatalogFiles.syntaxError(name, e), e);
             } catch (IOException e) {
                 failure = e;
@@ -325,7 +331,7 @@ final class HostCatalog {
         private void warnLegacy(String name, Path directory) {
             List<String> legacy = new ArrayList<>();
             automation.forEach((owner, value) -> {
-                if (dmmt.online.automation.SourceAutomation.of(value).isLegacy()) legacy.add(owner);
+                if (SourceAutomation.of(value).isLegacy()) legacy.add(owner);
             });
             if (legacy.isEmpty()) return;
             LOG.warning(legacyWarning(name, directory, legacy));

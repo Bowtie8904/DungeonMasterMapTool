@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import java.net.URL;
+
 /** Only local, bundled item icons may be referenced by catalog and chat metadata. */
 public final class ItemArtwork {
     private ItemArtwork() { }
@@ -8,7 +10,7 @@ public final class ItemArtwork {
         return image != null && image.matches("/item-icons/[a-z0-9-]+/[a-z0-9-]+\\.svg");
     }
 
-    public static java.net.URL resource(String image) {
+    public static URL resource(String image) {
         return validPath(image) ? ItemArtwork.class.getResource("/web" + image) : null;
     }
 }

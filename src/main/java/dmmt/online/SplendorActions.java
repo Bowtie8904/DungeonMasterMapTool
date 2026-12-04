@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,7 @@ final class SplendorActions {
      * a rest, scene or session, as v1's {@code usage} entries are listed, keyed {@code v2:<source>/<counter>}.
      */
     static List<String> v2CounterKeys(JsonNode sheet) {
-        List<String> keys = new java.util.ArrayList<>();
+        List<String> keys = new ArrayList<>();
         sheet.path("automationState").path("sources").fields().forEachRemaining(source -> source.getValue().path("counters").fields()
                 .forEachRemaining(counter -> {
                     if (counter.getValue().path("used").asInt() >= 1 && RESTORABLE.contains(counter.getValue().path("per").asText()))

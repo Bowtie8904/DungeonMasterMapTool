@@ -1,10 +1,11 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.RuleTexts;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -75,7 +76,7 @@ final class HelpAllyRules {
         steps.addObject().put("type", "removeEffect").put("key", id);
         // Task TX3a: the row shows the effect's name and "Help an Ally"; a chosen Experience's modifier is labelled by both
         // (convert-v1.ts helpAllyEffect writes the same texts).
-        dmmt.online.automation.RuleTexts.fillEffect(effect);
+        RuleTexts.fillEffect(effect);
         return effect;
     }
 

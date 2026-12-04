@@ -1,15 +1,21 @@
 package dmmt.remote;
 
 import dmmt.log.Log;
-
 import dmmt.service.HostSettingsAuthority;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.security.GeneralSecurityException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -21,7 +27,7 @@ public final class RemoteSessionClient implements AutoCloseable {
     private static final Log LOG = Log.of(RemoteSessionClient.class);
     private static final int QUEUE_CAPACITY = 32;
     private static final int POLL_MILLIS = 50;
-    private final java.util.concurrent.Semaphore workAvailable = new java.util.concurrent.Semaphore(0);
+    private final Semaphore workAvailable = new Semaphore(0);
     public enum Phase { CONNECTING, AWAITING_APPROVAL, SETTINGS_READY, DISCONNECTED, CLOSED }
     public record TransferProgress(RemoteAssetTransfer.Direction direction, long transferredBytes, long totalBytes,
                                    String sha256) {
@@ -94,7 +100,7 @@ public final class RemoteSessionClient implements AutoCloseable {
         }
         return result;
     }
-    private record TimedPing(java.util.UUID context, RemotePlayerSession.Point point, long expiresNanos) { }
+    private record TimedPing(UUID context, RemotePlayerSession.Point point, long expiresNanos) { }
     private record TimedPointer(RemotePlayerSession.Pointer pointer, long receivedNanos) { }
 
     private final InetSocketAddress address;
@@ -105,7 +111,7 @@ public final class RemoteSessionClient implements AutoCloseable {
     private final ArrayBlockingQueue<WorkspaceEdit> workspaceEdits = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private final ArrayBlockingQueue<PlayerEdit> playerEdits = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private final ArrayBlockingQueue<TimedPointer> playerPointers = new ArrayBlockingQueue<>(32);
-    private final java.util.ArrayDeque<TimedPing> playerPings = new java.util.ArrayDeque<>();
+    private final ArrayDeque<TimedPing> playerPings = new ArrayDeque<>();
     private volatile boolean playerEnabled;
     private volatile RemotePlayerSession.State latestPlayer;
     private final ArrayBlockingQueue<HandoutEdit> handoutEdits = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
@@ -130,12 +136,12 @@ public final class RemoteSessionClient implements AutoCloseable {
         }
         return result;
     }
-    private java.util.UUID pointerContext;
+    private UUID pointerContext;
     private RemotePlayerSession.Point playerLaser;
-    private final java.util.Set<RemoteAssetClient> transfers = new java.util.HashSet<>();
+    private final Set<RemoteAssetClient> transfers = new HashSet<>();
     private record AssetJob(int port, RemoteAssetStore store, RemoteAssetTransfer.Direction direction,
                             RemoteAssetStore.AssetDescriptor asset, CompletableFuture<RemoteAssetStore.AssetDescriptor> result) { }
-    private final java.util.ArrayDeque<AssetJob> assetJobs = new java.util.ArrayDeque<>();
+    private final ArrayDeque<AssetJob> assetJobs = new ArrayDeque<>();
 
     public synchronized CompletableFuture<RemoteAssetStore.AssetDescriptor> transferQueued(
             int port, RemoteAssetStore store, RemoteAssetTransfer.Direction direction,
@@ -263,8 +269,8 @@ public final class RemoteSessionClient implements AutoCloseable {
         return latestPlayer;
     }
 
-    public java.util.List<RemotePlayerSession.Pointer> drainPlayerPointers() {
-        var frames = new java.util.ArrayList<TimedPointer>();
+    public List<RemotePlayerSession.Pointer> drainPlayerPointers() {
+        var frames = new ArrayList<TimedPointer>();
         playerPointers.drainTo(frames);
         long now = System.nanoTime();
         return frames.stream().map(frame -> {
@@ -276,13 +282,13 @@ public final class RemoteSessionClient implements AutoCloseable {
         }).toList();
     }
 
-    public synchronized void playerLaser(java.util.UUID context, RemotePlayerSession.Point laser) {
+    public synchronized void playerLaser(UUID context, RemotePlayerSession.Point laser) {
         if (context == null && laser != null) throw new IllegalArgumentException("A laser needs its map context.");
         pointerContext = context;
         playerLaser = phase == Phase.SETTINGS_READY ? laser : null;
     }
 
-    public synchronized void playerPing(java.util.UUID context, RemotePlayerSession.Point point, long durationMillis) {
+    public synchronized void playerPing(UUID context, RemotePlayerSession.Point point, long durationMillis) {
         Objects.requireNonNull(point, "point");
         if (phase != Phase.SETTINGS_READY || latestPlayer == null || !latestPlayer.contextId().equals(context)) {
             throw new IllegalStateException("The host player view is not synchronized.");
@@ -361,7 +367,7 @@ public final class RemoteSessionClient implements AutoCloseable {
         return transfer;
     }
 
-    public synchronized java.util.List<TransferProgress> transferProgress() {
+    public synchronized List<TransferProgress> transferProgress() {
         return transfers.stream().map(transfer -> new TransferProgress(transfer.direction(),
                 transfer.transferredBytes(), transfer.totalBytes(), transfer.sha256())).toList();
     }
@@ -381,7 +387,7 @@ public final class RemoteSessionClient implements AutoCloseable {
     }
 
     public synchronized CompletableFuture<Void> stop() {
-        var completions = new java.util.ArrayList<CompletableFuture<Void>>();
+        var completions = new ArrayList<CompletableFuture<Void>>();
         completions.add(workerStopped);
         for (var transfer : transfers) {
             completions.add(transfer.stopped());
@@ -819,7 +825,7 @@ public final class RemoteSessionClient implements AutoCloseable {
     private void cancelTransfers() {
         while (!assetJobs.isEmpty()) assetJobs.removeFirst().result().completeExceptionally(
                 new IOException("Connection ended before this asset transfer started."));
-        for (var transfer : java.util.List.copyOf(transfers)) {
+        for (var transfer : List.copyOf(transfers)) {
             try {
                 transfer.close();
             } catch (IOException failure) {

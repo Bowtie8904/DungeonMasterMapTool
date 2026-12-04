@@ -1,12 +1,13 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.service.JsonMappers;
 
-import java.io.IOException;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -136,7 +137,7 @@ final class DemiplaneImport {
             if (!value.startsWith("{") && !value.startsWith("[")) continue;
             JsonNode row;
             try { row = MAPPER.readTree(value); }
-            catch (com.fasterxml.jackson.core.JsonProcessingException e) { continue; } // Flight also contains non-JSON records.
+            catch (JsonProcessingException e) { continue; } // Flight also contains non-JSON records.
             JsonNode character = findCharacter(row, id);
             if (character != null) {
                 JsonNode engines = character.path("data").path("engines");

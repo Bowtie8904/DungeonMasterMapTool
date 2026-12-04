@@ -1,12 +1,14 @@
 package dmmt.online;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -273,12 +275,12 @@ final class PostedRollEdits {
                         Predicate<JsonNode> editable) {
         if (!Set.of("reroll", "double", "set").contains(operation))
             throw new IllegalArgumentException("Dice of a posted roll can be rerolled, doubled or set.");
-        Set<Integer> chosen = new java.util.LinkedHashSet<>(selected);
+        Set<Integer> chosen = new LinkedHashSet<>(selected);
         if (chosen.isEmpty() || chosen.size() != selected.size() || selected.size() > maxDice)
             throw new IllegalArgumentException("Select distinct dice of this roll.");
         if ("set".equals(operation) && values.size() != selected.size())
             throw new IllegalArgumentException("Give one value for each selected die.");
-        Map<Integer, Integer> replacements = new java.util.HashMap<>();
+        Map<Integer, Integer> replacements = new HashMap<>();
         for (int i = 0; i < selected.size(); i++) {
             int index = selected.get(i);
             if (index < 0 || index >= roll.path("rolls").size())

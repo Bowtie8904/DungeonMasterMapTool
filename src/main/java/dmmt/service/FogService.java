@@ -1,11 +1,12 @@
 package dmmt.service;
 
+import dmmt.log.Log;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import lombok.Getter;
 
 public class FogService {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(FogService.class);
+    private static final Log LOG = Log.of(FogService.class);
     public static final int DEFAULT_CELLS_PER_GRID = 10;
     private static final double MIN_CELL_SIZE = 2;
     private static final double MAX_CELL_SIZE = 50;

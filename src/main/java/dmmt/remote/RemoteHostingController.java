@@ -1,18 +1,21 @@
 package dmmt.remote;
 
 import dmmt.log.Log;
-
 import dmmt.service.AppSettings;
 
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** One explicit hosting lifecycle. The application installs its workspace only on the owner thread. */
@@ -42,7 +45,7 @@ public final class RemoteHostingController implements AutoCloseable {
     }
 
     public interface Workspace {
-        RemoteWorkspaceEndpoint open(RemoteAssetStore store, java.nio.file.Path cache, Executor worker);
+        RemoteWorkspaceEndpoint open(RemoteAssetStore store, Path cache, Executor worker);
         void close();
     }
 
@@ -125,7 +128,7 @@ public final class RemoteHostingController implements AutoCloseable {
         message = "Preparing encrypted control and artwork listeners.";
         try {
             current.preparation = CompletableFuture.supplyAsync(() -> prepare(configuration, current), workerExecutor);
-        } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+        } catch (RejectedExecutionException unavailable) {
             startupFailed(current, unavailable);
             return current.ready.copy();
         }
@@ -243,11 +246,11 @@ public final class RemoteHostingController implements AutoCloseable {
         }
     }
 
-    public java.util.List<RemoteClientTrustStore.Entry> rememberedClients() {
+    public List<RemoteClientTrustStore.Entry> rememberedClients() {
         requireOwner();
-        if (attempt == null || attempt.session == null || attempt.cancelled.get()) return java.util.List.of();
+        if (attempt == null || attempt.session == null || attempt.cancelled.get()) return List.of();
         var trust = attempt.control.trust();
-        return trust == null ? java.util.List.of() : trust.entries();
+        return trust == null ? List.of() : trust.entries();
     }
 
     public void forgetClient(RemoteClientTrustStore.Entry entry) {
@@ -310,7 +313,7 @@ public final class RemoteHostingController implements AutoCloseable {
             }
             checkCancelled(current);
             return new Prepared(identity, build, store, control, assets, discovery, discoveryMessage, trust);
-        } catch (IOException | java.security.GeneralSecurityException | RuntimeException failure) {
+        } catch (IOException | GeneralSecurityException | RuntimeException failure) {
             if (discovery != null) discovery.close();
             closeListener(control, failure);
             closeListener(assets, failure);

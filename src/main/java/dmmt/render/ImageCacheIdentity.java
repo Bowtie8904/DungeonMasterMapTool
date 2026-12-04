@@ -2,6 +2,7 @@ package dmmt.render;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,7 +39,7 @@ final class ImageCacheIdentity
                 {
                     if (Thread.currentThread().isInterrupted())
                     {
-                        throw new java.io.InterruptedIOException("Image preparation cancelled");
+                        throw new InterruptedIOException("Image preparation cancelled");
                     }
                     digest.update(buffer, 0, read);
                 }

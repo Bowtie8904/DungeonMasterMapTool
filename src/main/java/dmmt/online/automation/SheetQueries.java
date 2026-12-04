@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -123,7 +124,7 @@ public interface SheetQueries {
      * browser code would crash on fail with a {@code value} error.
      */
     static SheetQueries fromSheet(JsonNode sheet, Set<String> disabledActors) {
-        Set<String> disabled = Set.copyOf(java.util.Objects.requireNonNull(disabledActors,
+        Set<String> disabled = Set.copyOf(Objects.requireNonNull(disabledActors,
                 "disabledActors is required: pass the session's disabled actor IDs (empty only when none are disabled)"));
         return new SheetQueries() {
             @Override

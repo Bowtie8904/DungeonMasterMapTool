@@ -1,13 +1,19 @@
 package dmmt.audio;
 
+import dmmt.log.Log;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Plays one music category and any number of looping or play-once sound effects on top of it (3.35.4).
@@ -25,7 +31,7 @@ public class AudioEngine {
     /** Seconds before a music crossfade (or the end of a track) at which the upcoming song is preloaded. */
     static final double MUSIC_PRELOAD_LEAD_SECONDS = 10;
 
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(AudioEngine.class);
+    private static final Log LOG = Log.of(AudioEngine.class);
 
     private final AudioLibraryService library;
     private final AudioOutput output;
@@ -102,13 +108,13 @@ public class AudioEngine {
         panic = false;
         panicGain = 1;
         remoteState = snapshot();
-        remote = java.util.Objects.requireNonNull(backend);
+        remote = Objects.requireNonNull(backend);
         fireChanged();
     }
 
     public void acceptRemote(State state) {
         if (remote != null) {
-            remoteState = java.util.Objects.requireNonNull(state);
+            remoteState = Objects.requireNonNull(state);
             fireChanged();
         }
     }
@@ -136,9 +142,9 @@ public class AudioEngine {
 
     /** Renders command arguments for logs, replacing track ids with track names. */
     private String describe(Object[] arguments) {
-        return java.util.Arrays.stream(arguments)
+        return Arrays.stream(arguments)
                 .map(a -> a instanceof String id && library.track(id).isPresent() ? library.trackLabel(id) : String.valueOf(a))
-                .collect(java.util.stream.Collectors.joining(", ", "[", "]"));
+                .collect(Collectors.joining(", ", "[", "]"));
     }
 
     public AudioEngine(AudioLibraryService library, AudioOutput output) {
@@ -156,7 +162,7 @@ public class AudioEngine {
         private AudioOutput.Voice handle;
         private final String trackId;
         private final boolean musicChannel;
-        private java.nio.file.Path playbackFile;
+        private Path playbackFile;
         private double playbackGainDb;
         private Runnable onEnd;
         private AudioOutput.Voice replacement;
@@ -299,7 +305,7 @@ public class AudioEngine {
         if (track.isEmpty()) {
             return false;
         }
-        java.nio.file.Path current = library.playbackSourceOf(track.get()).file();
+        Path current = library.playbackSourceOf(track.get()).file();
         return allVoices().stream().anyMatch(voice -> voice.trackId.equals(trackId)
                 && !voice.playbackFile.equals(current));
     }
@@ -1111,8 +1117,8 @@ public class AudioEngine {
             effectInstances.forEach(VoiceChain::resumeBlend);
         }
         effectInstances.stream().flatMap(effect -> effect.outgoing == null
-                        ? java.util.stream.Stream.of(effect.current)
-                        : java.util.stream.Stream.of(effect.current, effect.outgoing))
+                        ? Stream.of(effect.current)
+                        : Stream.of(effect.current, effect.outgoing))
                 .forEach(voice -> {
             if (paused) {
                 voice.pause();

@@ -7,9 +7,11 @@ import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Procedural, seamlessly tiling textures for effect shapes. The renderer scrolls (and optionally pulses) a few
@@ -405,7 +407,7 @@ public final class OverlayTextures {
      * Replaces the texture defaults with the values found through {@code lookup} (settings-file key to value).
      * Missing or invalid entries keep their built-in value; a lookup that returns nothing restores all built-ins.
      */
-    public static void applySettings(java.util.function.Function<String, String> lookup) {
+    public static void applySettings(Function<String, String> lookup) {
         featherCells = clamp(parse(lookup.apply("texture.featherCells"), 0.9), 0, 5);
         featherPasses = (int) clamp(Math.round(parse(lookup.apply("texture.featherPasses"), 8)), 1, 24);
         double tile = parse(lookup.apply("texture.tileCells"), 4);
@@ -429,7 +431,7 @@ public final class OverlayTextures {
                     : "true".equalsIgnoreCase(softText.trim()) ? Boolean.TRUE
                     : "false".equalsIgnoreCase(softText.trim()) ? Boolean.FALSE : null;
 
-            List<Layer> layers = new java.util.ArrayList<>();
+            List<Layer> layers = new ArrayList<>();
             int builtIn = d.layers().size();
             for (int i = 1; i <= Math.max(builtIn, 6); i++) {
                 String lp = p + "layer" + i + ".";

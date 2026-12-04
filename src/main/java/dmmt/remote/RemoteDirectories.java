@@ -1,9 +1,13 @@
 package dmmt.remote;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import dmmt.log.Log;
 
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -50,7 +54,7 @@ public final class RemoteDirectories {
 
     private RemoteDirectories() { }
 
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteDirectories.class);
+    private static final Log LOG = Log.of(RemoteDirectories.class);
 
     /** Run on the server connection worker, never on the application thread. */
     public static Listing list(Query query) {
@@ -61,7 +65,7 @@ public final class RemoteDirectories {
             }
             var entries = new ArrayList<Entry>();
             if (folder == null) {
-                for (Path root : java.nio.file.FileSystems.getDefault().getRootDirectories()) {
+                for (Path root : FileSystems.getDefault().getRootDirectories()) {
                     entries.add(new Entry(root.toString(), root.toString()));
                 }
             } else {
@@ -92,10 +96,10 @@ public final class RemoteDirectories {
             return new Listing(folder == null ? null : folder.toString(),
                     folder == null || folder.getParent() == null ? null : folder.getParent().toString(),
                     entries.subList(start, end), query.offset(), end < entries.size(), null);
-        } catch (IOException | java.nio.file.DirectoryIteratorException | SecurityException failure) {
+        } catch (IOException | DirectoryIteratorException | SecurityException failure) {
             LOG.warn("Host directory listing failed for '{}'", RemoteSessionServer.safe(query.path()), failure);
             return failed(query, "The host could not read this directory. Check that it exists and is accessible.");
-        } catch (java.nio.file.InvalidPathException invalid) {
+        } catch (InvalidPathException invalid) {
             LOG.warn("Invalid host directory path '{}'", RemoteSessionServer.safe(query.path()));
             return failed(query, "This is not a valid host directory path.");
         } catch (IllegalArgumentException unsupported) {

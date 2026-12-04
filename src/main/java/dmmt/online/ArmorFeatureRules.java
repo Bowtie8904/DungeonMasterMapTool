@@ -3,7 +3,12 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Applies armor features that react to sheet state: Oathbound, Last Light Engine, Last Bastion, Reinforced and Beacon of Despair. */
 public final class ArmorFeatureRules {
@@ -22,20 +27,20 @@ public final class ArmorFeatureRules {
      * slots and cleared {@code cleared}, read with {@code event.armor {requested, cleared}} in the armor's scope. Empty for a v1
      * armor or no armor. A condition the host cannot evaluate is refused visibly.
      */
-    static java.util.List<JsonNode> armorClearedSteps(JsonNode sheet, int requested, int cleared, int fear,
-                                                       java.util.Set<String> disabledActors) {
+    static List<JsonNode> armorClearedSteps(JsonNode sheet, int requested, int cleared, int fear,
+                                                       Set<String> disabledActors) {
         JsonNode automation = sheet.path("activeArmor").path("automation");
-        if (!SourceAutomation.of(automation).isV2()) return java.util.List.of();
-        java.util.List<JsonNode> steps = new java.util.ArrayList<>();
-        dmmt.online.automation.PassiveStatFold fold = null;
+        if (!SourceAutomation.of(automation).isV2()) return List.of();
+        List<JsonNode> steps = new ArrayList<>();
+        PassiveStatFold fold = null;
         for (JsonNode rule : automation.path("rules")) {
             if (!"event".equals(rule.path("trigger").path("type").asText()) || !"armor.cleared".equals(rule.path("trigger").path("event").asText()))
                 continue;
             if (fold == null) fold = CharacterSheetRules.lifecycleFold(sheet, fear, disabledActors);
             boolean holds;
             try {
-                holds = fold.eventCondition(automation, rule, java.util.Map.of("armor",
-                        java.util.Map.of("requested", (double) requested, "cleared", (double) cleared)));
+                holds = fold.eventCondition(automation, rule, Map.of("armor",
+                        Map.of("requested", (double) requested, "cleared", (double) cleared)));
             } catch (RuntimeException error) {
                 throw new IllegalArgumentException("The equipped armor's Armor-clear rule uses a value the host cannot apply.");
             }
@@ -77,10 +82,10 @@ public final class ArmorFeatureRules {
         String operation = step.path("operation").asText();
         if ("set".equals(operation)) {
             int counted = step.path("amount").asInt();
-            return TextCatalog.sharedText("report.literal.set", java.util.Map.of("label", label, "resource", TextTemplates.trackNoun(track, counted), "amount", counted));
+            return TextCatalog.sharedText("report.literal.set", Map.of("label", label, "resource", TextTemplates.trackNoun(track, counted), "amount", counted));
         }
         String key = "gain".equals(operation) ? "gain" : "mark".equals(operation) ? "mark" : "clear";
-        return TextCatalog.sharedText("report.literal." + key, java.util.Map.of("label", label, "amount", amount, "resource", TextTemplates.trackNoun(track, amount)));
+        return TextCatalog.sharedText("report.literal." + key, Map.of("label", label, "amount", amount, "resource", TextTemplates.trackNoun(track, amount)));
     }
 
     /** Normalizes {@code next} in place; {@code previous} is the stored sheet before the change, if any. */

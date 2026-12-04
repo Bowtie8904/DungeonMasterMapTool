@@ -2,26 +2,35 @@ package dmmt.render;
 
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject.TokenShape;
+import dmmt.remote.RemoteImages;
+import dmmt.remote.RemoteTokens;
+import dmmt.service.TokenAssets;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.paint.Color;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Path;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import javax.imageio.ImageIO;
 
 public final class TokenArt
 {
     private static final long IMAGE_BUDGET = 32L * 1024 * 1024;
     private static final Map<String, Image> IMAGES = new LinkedHashMap<>(16, 0.75f, true);
-    private static final java.util.Set<String> REMOTE_IMAGES = new java.util.HashSet<>();
-    private static final java.util.Set<String> REMOTE_HASHES = new java.util.HashSet<>();
+    private static final Set<String> REMOTE_IMAGES = new HashSet<>();
+    private static final Set<String> REMOTE_HASHES = new HashSet<>();
     private static long imageBytes;
 
     private TokenArt()
@@ -51,7 +60,7 @@ public final class TokenArt
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         if (!ImageIO.write(png, "png", out))
             throw new IOException("PNG encoding is unavailable.");
-        return dmmt.service.TokenAssets.store(out.toByteArray());
+        return TokenAssets.store(out.toByteArray());
     }
 
     private static Image croppedImage(String reference)
@@ -63,18 +72,18 @@ public final class TokenArt
         {
             try
             {
-                image = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                image = CompletableFuture.supplyAsync(() -> {
                     try
                     {
-                        return dmmt.remote.RemoteImages.read(dmmt.remote.RemoteTokens.localArtwork(reference), true, 256);
+                        return RemoteImages.read(RemoteTokens.localArtwork(reference), true, 256);
                     }
                     catch (IOException error)
                     {
-                        throw new java.util.concurrent.CompletionException(error);
+                        throw new CompletionException(error);
                     }
                 }).join();
             }
-            catch (java.util.concurrent.CompletionException error)
+            catch (CompletionException error)
             {
                 throw new IllegalArgumentException("Token artwork cannot be read.", error.getCause());
             }
@@ -131,7 +140,7 @@ public final class TokenArt
             return null;
         try
         {
-            String name = java.nio.file.Path.of(java.net.URI.create(reference)).getFileName().toString();
+            String name = Path.of(URI.create(reference)).getFileName().toString();
             return name.matches("[0-9a-f]{64}\\.[a-z0-9]+") ? name.substring(0, 64) : null;
         }
         catch (IllegalArgumentException invalid)
