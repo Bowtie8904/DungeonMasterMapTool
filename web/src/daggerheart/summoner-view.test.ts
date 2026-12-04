@@ -107,7 +107,7 @@ it('renders a v2 Summoner\'s circles in the header as the same circular widget a
   expect(widget.title).toBe('Summoning circles: 2 / 3');
   expect(slots(widget)).toEqual(['First', 'Second', 'Third', 'Fourth'].map((name, i) => ({ slot: 'label.dh-resource-slot',
     label: 'span.dh-resource-slot-label', text: `${name} Circle`, input: 'input', aria: `${name} Circle`, value: i < 2 ? '1' : '0' })));
-  // Every circle input sits in a fixed-size circular slot (style.css .dh-resource-slot: 36px, border-radius 50%); none is a
+  // Every circle input sits in a fixed-size circular slot (daggerheart/sheet.css .dh-resource-slot: 36px, border-radius 50%); none is a
   // free label + default-width input, which spilled out of the header.
   const circleInputs = v2.querySelectorAll('input').filter(i => /Circle$/.test(i.ariaLabel));
   expect(circleInputs).toHaveLength(4);
