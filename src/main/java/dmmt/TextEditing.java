@@ -100,14 +100,7 @@ final class TextEditing {
         MenuItem delete = new MenuItem("Delete text");
         delete.setOnAction(e -> deleteSelectedText());
         menu.getItems().addAll(edit, delete);
-        app.lightEditing.hideLightMenu();
-        app.lightEditing.activeLightMenu = menu;
-        menu.setOnHidden(e -> {
-            if (app.lightEditing.activeLightMenu == menu) {
-                app.lightEditing.activeLightMenu = null;
-            }
-        });
-        menu.show(app.dmCanvas, screenX, screenY);
+        app.editing.contextMenu().show(menu, screenX, screenY);
     }
 
     DmProject.TextBox findTextBox(String id) {
@@ -144,7 +137,7 @@ final class TextEditing {
     void fitTextBox(DmProject.TextBox box) {
         double cell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
         int emptySize = editingTextId != null && editingTextId.equals(box.getId())
-                ? textEditor.typingSize() : app.controls.textSizeSpinner.getValue();
+                ? textEditor.typingSize() : app.textControls.sizeSpinner.getValue();
         app.renderer.fitTextBox(box, Tuning.TEXT_AUTO_MAX_CELLS.get() * cell, emptySize);
     }
 
@@ -369,8 +362,8 @@ final class TextEditing {
                 .id("text-" + UUID.randomUUID())
                 .x(worldX)
                 .y(worldY)
-                .backgroundColor(toRgba(app.controls.textBackgroundPicker.getValue()))
-                .borderColor(toRgba(app.controls.textBorderPicker.getValue()))
+                .backgroundColor(toRgba(app.textControls.backgroundPicker.getValue()))
+                .borderColor(toRgba(app.textControls.borderPicker.getValue()))
                 .build();
         textStartX = worldX;
         textStartY = worldY;
@@ -431,24 +424,24 @@ final class TextEditing {
     void beginTextEdit(DmProject.TextBox box, boolean isNew) {
         commitTextEdit();
         app.fogEditing.roomPreview = null;
-        app.canvas.geometryPreviewHover = false;
+        app.pointer.geometryPreviewHover = false;
         editingTextId = box.getId();
         editingTextIsNew = isNew;
         editingTextBefore = isNew ? null : cloneText(box);
         app.state.setSelectedTextId(box.getId());
         app.renderer.setEditingTextBoxId(box.getId());
         textEditor.setBoxColors(box.getBackgroundColor(), box.getBorderColor());
-        int typingSize = isNew && box.isRoomLabel() ? Tuning.ROOM_LABEL_FONT_SIZE.get() : app.controls.textSizeSpinner.getValue();
-        textEditor.show(box.getRuns(), typingSize, OverlayEditing.toHex(app.controls.textColorPicker.getValue()));
+        int typingSize = isNew && box.isRoomLabel() ? Tuning.ROOM_LABEL_FONT_SIZE.get() : app.textControls.sizeSpinner.getValue();
+        textEditor.show(box.getRuns(), typingSize, OverlayEditing.toHex(app.textControls.colorPicker.getValue()));
         if (box.isAutoSize()) {
             fitTextBox(box);
         }
-        app.controls.syncingControls = true;
+        app.controlsSync.active = true;
         try {
-            app.controls.textAutoSizeToggle.setSelected(box.isAutoSize());
-            app.controls.textPlayerToggle.setSelected(box.isPlayerVisible());
+            app.textControls.autoSizeToggle.setSelected(box.isAutoSize());
+            app.textControls.playerToggle.setSelected(box.isPlayerVisible());
         } finally {
-            app.controls.syncingControls = false;
+            app.controlsSync.active = false;
         }
         app.controls.updateSelectionControls();
         updateTextEditorPlacement();
@@ -462,7 +455,7 @@ final class TextEditing {
             return;
         }
         app.fogEditing.roomPreview = null;
-        app.canvas.geometryPreviewHover = false;
+        app.pointer.geometryPreviewHover = false;
         String id = editingTextId;
         boolean isNew = editingTextIsNew;
         DmProject.TextBox before = editingTextBefore;
@@ -472,8 +465,8 @@ final class TextEditing {
         editingTextIsNew = false;
         textEditor.hide();
         app.renderer.setEditingTextBoxId(null);
-        if (app.dmCanvas != null) {
-            app.dmCanvas.requestFocus();
+        if (app.mapView.dmCanvas != null) {
+            app.mapView.dmCanvas.requestFocus();
         }
         DmProject.TextBox box = findTextBox(id);
         if (box == null) {
@@ -506,8 +499,8 @@ final class TextEditing {
         }
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
         textEditor.place(
-                app.renderer.worldToScreenX(box.getX(), app.dmCanvas.getWidth(), camera),
-                app.renderer.worldToScreenY(box.getY(), app.dmCanvas.getHeight(), camera),
+                app.renderer.worldToScreenX(box.getX(), app.mapView.dmCanvas.getWidth(), camera),
+                app.renderer.worldToScreenY(box.getY(), app.mapView.dmCanvas.getHeight(), camera),
                 box.getWidth(), box.getHeight(), camera.getZoom());
     }
 
@@ -526,12 +519,12 @@ final class TextEditing {
     void setTextLayerVisible(boolean visible) {
         commitTextEdit();
         app.state.getProject().setTextLayerVisible(visible);
-        if (app.controls.textLayerToggle != null && app.controls.textLayerToggle.isSelected() != visible) {
-            app.controls.syncingControls = true;
+        if (app.textControls.layerToggle != null && app.textControls.layerToggle.isSelected() != visible) {
+            app.controlsSync.active = true;
             try {
-                app.controls.textLayerToggle.setSelected(visible);
+                app.textControls.layerToggle.setSelected(visible);
             } finally {
-                app.controls.syncingControls = false;
+                app.controlsSync.active = false;
             }
         }
         if (!visible) {
@@ -590,10 +583,10 @@ final class TextEditing {
 
     DmProject.TextSettings currentTextSettings() {
         return DmProject.TextSettings.builder()
-                .fontSize(app.controls.textSizeSpinner.getValue())
-                .textColor(OverlayEditing.toHex(app.controls.textColorPicker.getValue()))
-                .backgroundColor(toRgba(app.controls.textBackgroundPicker.getValue()))
-                .borderColor(toRgba(app.controls.textBorderPicker.getValue()))
+                .fontSize(app.textControls.sizeSpinner.getValue())
+                .textColor(OverlayEditing.toHex(app.textControls.colorPicker.getValue()))
+                .backgroundColor(toRgba(app.textControls.backgroundPicker.getValue()))
+                .borderColor(toRgba(app.textControls.borderPicker.getValue()))
                 .build();
     }
 
@@ -622,43 +615,43 @@ final class TextEditing {
                     .borderColor(app.preferences.get(PREF_TEXT_BORDER, DmProject.TRANSPARENT))
                     .build();
         }
-        app.controls.syncingControls = true;
+        app.controlsSync.active = true;
         try {
-            app.controls.textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(settings.getFontSize()));
-            app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(settings.getTextColor()));
-            app.controls.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(settings.getBackgroundColor()));
-            app.controls.textBorderPicker.setValue(CanvasMapRenderer.parseColor(settings.getBorderColor()));
+            app.textControls.sizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(settings.getFontSize()));
+            app.textControls.colorPicker.setValue(CanvasMapRenderer.parseColor(settings.getTextColor()));
+            app.textControls.backgroundPicker.setValue(CanvasMapRenderer.parseColor(settings.getBackgroundColor()));
+            app.textControls.borderPicker.setValue(CanvasMapRenderer.parseColor(settings.getBorderColor()));
         } finally {
-            app.controls.syncingControls = false;
+            app.controlsSync.active = false;
         }
     }
 
     /** Shows the selected box's style in the controls without treating it as a user change. */
     void syncTextControls(DmProject.TextBox box) {
-        app.controls.syncingControls = true;
+        app.controlsSync.active = true;
         try {
             if (!box.getRuns().isEmpty()) {
                 DmProject.TextRun last = box.getRuns().get(box.getRuns().size() - 1);
-                app.controls.textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(last.getFontSize()));
-                app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(last.getColor()));
+                app.textControls.sizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(last.getFontSize()));
+                app.textControls.colorPicker.setValue(CanvasMapRenderer.parseColor(last.getColor()));
             }
-            app.controls.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(box.getBackgroundColor()));
-            app.controls.textBorderPicker.setValue(CanvasMapRenderer.parseColor(box.getBorderColor()));
-            app.controls.textAutoSizeToggle.setSelected(box.isAutoSize());
-            app.controls.textPlayerToggle.setSelected(box.isPlayerVisible());
+            app.textControls.backgroundPicker.setValue(CanvasMapRenderer.parseColor(box.getBackgroundColor()));
+            app.textControls.borderPicker.setValue(CanvasMapRenderer.parseColor(box.getBorderColor()));
+            app.textControls.autoSizeToggle.setSelected(box.isAutoSize());
+            app.textControls.playerToggle.setSelected(box.isPlayerVisible());
         } finally {
-            app.controls.syncingControls = false;
+            app.controlsSync.active = false;
         }
         app.controls.updateSelectionControls();
     }
 
     void syncTextStyleControls(int size, String color) {
-        app.controls.syncingControls = true;
+        app.controlsSync.active = true;
         try {
-            app.controls.textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(size));
-            app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(color));
+            app.textControls.sizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(size));
+            app.textControls.colorPicker.setValue(CanvasMapRenderer.parseColor(color));
         } finally {
-            app.controls.syncingControls = false;
+            app.controlsSync.active = false;
         }
     }
 
@@ -668,8 +661,8 @@ final class TextEditing {
             return;
         }
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
+        double w = app.mapView.dmFogCanvas.getWidth();
+        double h = app.mapView.dmFogCanvas.getHeight();
         double x = app.renderer.worldToScreenX(box.getX(), w, camera);
         double y = app.renderer.worldToScreenY(box.getY(), h, camera);
         gc.setStroke(Color.YELLOW);

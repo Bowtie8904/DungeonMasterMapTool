@@ -112,7 +112,7 @@ final class LocalApiHosting {
 
         @Override
         public boolean gestureInProgress() {
-            return app.canvas.canvasMouseDown || app.fogEditing.fogDragging;
+            return app.pointer.canvasMouseDown || app.fogEditing.fogDragging;
         }
 
         @Override

@@ -120,7 +120,7 @@ final class RemoteMapRequest {
         live = app.state.getProject();
         long version = app.editorHistory.version();
         snapshot = saveTarget != null && (touches || leaving) ? service.copy(app.state.getProject()) : null;
-        dmViewport = MapSessionController.imageViewport(app.dmBaseCanvas);
+        dmViewport = MapSessionController.imageViewport(app.mapView.dmBaseCanvas);
         playerViewport = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
         if (app.mapSession.adjacentPrefetch != null && touches) {
             app.mapSession.prefetchGeneration++;

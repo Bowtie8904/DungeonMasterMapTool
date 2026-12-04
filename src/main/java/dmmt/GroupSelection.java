@@ -325,13 +325,13 @@ final class GroupSelection {
         if (code != KeyCode.UP && code != KeyCode.DOWN && code != KeyCode.LEFT && code != KeyCode.RIGHT) {
             return;
         }
-        if (app.dmCanvas.getScene() == null || app.dmCanvas.getScene().getFocusOwner() != app.dmCanvas
-                || (app.dmCanvas.getScene().getWindow() != null && !app.dmCanvas.getScene().getWindow().isFocused())
+        if (app.mapView.dmCanvas.getScene() == null || app.mapView.dmCanvas.getScene().getFocusOwner() != app.mapView.dmCanvas
+                || (app.mapView.dmCanvas.getScene().getWindow() != null && !app.mapView.dmCanvas.getScene().getWindow().isFocused())
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown()
                 || app.textEditing.editingTextId != null
                 || (app.textEditing.textEditor != null && app.textEditing.textEditor.isShowing())
-                || app.canvas.interactionInProgress() || draggingGroup || marqueeActive || app.canvas.canvasMouseDown
-                || app.canvas.pingArmed || app.playerWindow.laserActive || app.canvas.laserToolActive) {
+                || app.canvas.interactionInProgress() || draggingGroup || marqueeActive || app.pointer.canvasMouseDown
+                || app.pointer.pingArmed || app.playerWindow.laserActive || app.pointer.laserToolActive) {
             return;
         }
         Set<String> keys = selectedMovementKeys();
@@ -526,8 +526,8 @@ final class GroupSelection {
 
     void drawGroupSelection(GraphicsContext gc) {
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
+        double w = app.mapView.dmFogCanvas.getWidth();
+        double h = app.mapView.dmFogCanvas.getHeight();
         double zoom = camera.getZoom();
         gc.setLineDashes(8, 6);
         if (!app.state.getGroupKeys().isEmpty()) {
@@ -565,7 +565,7 @@ final class GroupSelection {
 
     void installNudgeFocusListener(Scene scene) {
         scene.focusOwnerProperty().addListener((obs, oldOwner, owner) -> {
-            if (owner != app.dmCanvas) {
+            if (owner != app.mapView.dmCanvas) {
                 finishNudge();
                 app.playerViewport.finishPlayerViewportDrag();
             }

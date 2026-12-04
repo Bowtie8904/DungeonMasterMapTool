@@ -50,10 +50,10 @@ final class EffectDrawToolHandler extends EditorToolHandler {
         if (app.overlayEditing.draftOverlay != null) {
             app.overlayEditing.drawOverlaySizeLabel(gc);
         }
-        if ((tool == EditorTool.AOE_BRUSH || tool == EditorTool.AOE_LINE) && app.canvas.hoverInsideCanvas) {
+        if ((tool == EditorTool.AOE_BRUSH || tool == EditorTool.AOE_LINE) && app.pointer.hoverInsideCanvas) {
             DmProject.CameraState brushCamera = app.state.getProject().getViews().getDmCamera();
-            double bcx = app.renderer.worldToScreenX(app.canvas.hoverWorldX, app.dmFogCanvas.getWidth(), brushCamera);
-            double bcy = app.renderer.worldToScreenY(app.canvas.hoverWorldY, app.dmFogCanvas.getHeight(), brushCamera);
+            double bcx = app.renderer.worldToScreenX(app.pointer.hoverWorldX, app.mapView.dmFogCanvas.getWidth(), brushCamera);
+            double bcy = app.renderer.worldToScreenY(app.pointer.hoverWorldY, app.mapView.dmFogCanvas.getHeight(), brushCamera);
             double br = app.fogEditing.brushRadiusWorld() * brushCamera.getZoom();
             gc.setStroke(Color.web("#FFFFFF", 0.9));
             gc.setLineWidth(1.5);

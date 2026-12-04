@@ -23,10 +23,10 @@ public final class FxTestSupport {
             case "resizingToken" -> app.tokenEditing.resizingToken = value;
             case "rotatingToken" -> app.tokenEditing.rotatingToken = value;
             case "draggingPlayerViewport" -> app.playerViewport.draggingPlayerViewport = value;
-            case "panningDmCamera" -> app.canvas.panningDmCamera = value;
-            case "canvasMouseDown" -> app.canvas.canvasMouseDown = value;
-            case "pingArmed" -> app.canvas.pingArmed = value;
-            case "laserToolActive" -> app.canvas.laserToolActive = value;
+            case "panningDmCamera" -> app.pointer.panningDmCamera = value;
+            case "canvasMouseDown" -> app.pointer.canvasMouseDown = value;
+            case "pingArmed" -> app.pointer.pingArmed = value;
+            case "laserToolActive" -> app.pointer.laserToolActive = value;
             case "laserActive" -> app.playerWindow.laserActive = value;
             case "draggingGroup" -> app.groupSelection.draggingGroup = value;
             case "marqueeActive" -> app.groupSelection.marqueeActive = value;
@@ -58,10 +58,10 @@ public final class FxTestSupport {
      * as {@code start} would.
      */
     static void installMapCanvases(DungeonMasterMapToolApplication app, Canvas mapCanvas, Canvas fogCanvas) {
-        app.dmCanvas = mapCanvas;
-        app.dmFogCanvas = fogCanvas;
-        app.dmBaseCanvas = new Canvas(400, 300);
-        app.dmForegroundCanvas = new Canvas(400, 300);
+        app.mapView.dmCanvas = mapCanvas;
+        app.mapView.dmFogCanvas = fogCanvas;
+        app.mapView.dmBaseCanvas = new Canvas(400, 300);
+        app.mapView.dmForegroundCanvas = new Canvas(400, 300);
         DmMapView view = app.mapView;
         view.floorEffectsCanvas = new Canvas(400, 300);
         view.brightCoreCanvas = new Canvas(400, 300);

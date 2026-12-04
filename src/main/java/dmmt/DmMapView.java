@@ -21,11 +21,16 @@ import javafx.scene.layout.StackPane;
  * The DM map view: the stack of canvases, one per render layer, and drawing them. The base, token, light, weather and
  * fog layers are redrawn every frame; the pointer overlay on top (selection, tool previews, laser, measurements) is
  * redrawn only when what it shows changed or something on it moves.
- * <p>Runs on the JavaFX application thread. The shared canvases (base, map input, foreground and fog overlay) are
- * fields of the application because the editing parts draw on or measure them.
+ * <p>Runs on the JavaFX application thread. The editing classes draw on or measure the shared canvases (base, map
+ * input, foreground and fog overlay).
  */
 final class DmMapView {
     private final DungeonMasterMapToolApplication app;
+    /** The shared layers: base, map input (it receives the mouse), foreground and fog overlay. */
+    Canvas dmBaseCanvas;
+    Canvas dmCanvas;
+    Canvas dmForegroundCanvas;
+    Canvas dmFogCanvas;
     Canvas floorEffectsCanvas;
     Canvas tokenCanvas = new Canvas(1280, 800);
     private final CanvasMapRenderer.TokenLayerState tokenState = new CanvasMapRenderer.TokenLayerState();
@@ -46,8 +51,8 @@ final class DmMapView {
 
     /** Creates the render layers, the text box editor on top of them and the stack that holds them. */
     StackPane createLayerStack() {
-        app.dmBaseCanvas = new Canvas(1280, 800);
-        app.dmBaseCanvas.setMouseTransparent(true);
+        dmBaseCanvas = new Canvas(1280, 800);
+        dmBaseCanvas.setMouseTransparent(true);
         floorEffectsCanvas = new Canvas(1280, 800);
         floorEffectsCanvas.setMouseTransparent(true);
         brightCoreCanvas = new Canvas(1280, 800);
@@ -56,20 +61,20 @@ final class DmMapView {
         ambientCanvas = new Canvas(1280, 800);
         ambientCanvas.setMouseTransparent(true);
         ambientCanvas.setBlendMode(BlendMode.MULTIPLY);
-        app.dmCanvas = new Canvas(1280, 800);
+        dmCanvas = new Canvas(1280, 800);
         weatherCanvas = new Canvas(1280, 800);
         lightningCanvas = new Canvas(1280, 800);
-        app.dmForegroundCanvas = new Canvas(1280, 800);
+        dmForegroundCanvas = new Canvas(1280, 800);
         fogMaskCanvas = new Canvas(1280, 800);
         fogMaskCanvas.setMouseTransparent(true);
-        app.dmFogCanvas = new Canvas(1280, 800);
-        app.dmFogCanvas.setMouseTransparent(true);
+        dmFogCanvas = new Canvas(1280, 800);
+        dmFogCanvas.setMouseTransparent(true);
         app.textEditing.textEditor = new TextBoxEditor();
         app.textEditing.initTextEditor();
-        StackPane center = new StackPane(app.dmBaseCanvas, floorEffectsCanvas, tokenCanvas, brightCoreCanvas, ambientCanvas, app.dmCanvas,
-                lightningCanvas, weatherCanvas, app.dmForegroundCanvas,
-                fogMaskCanvas, app.dmFogCanvas, app.textEditing.textEditor.node());
-        for (Canvas layer : List.of(floorEffectsCanvas, tokenCanvas, weatherCanvas, lightningCanvas, app.dmForegroundCanvas)) {
+        StackPane center = new StackPane(dmBaseCanvas, floorEffectsCanvas, tokenCanvas, brightCoreCanvas, ambientCanvas, dmCanvas,
+                lightningCanvas, weatherCanvas, dmForegroundCanvas,
+                fogMaskCanvas, dmFogCanvas, app.textEditing.textEditor.node());
+        for (Canvas layer : List.of(floorEffectsCanvas, tokenCanvas, weatherCanvas, lightningCanvas, dmForegroundCanvas)) {
             layer.setMouseTransparent(true);
             layer.widthProperty().bind(center.widthProperty());
             layer.heightProperty().bind(center.heightProperty());
@@ -80,20 +85,20 @@ final class DmMapView {
 
     /** Sizes the remaining layers with the stack; the brush size label stays inside the map when it resizes. */
     void bindLayerSizes(StackPane center) {
-        app.dmBaseCanvas.widthProperty().bind(center.widthProperty());
-        app.dmBaseCanvas.heightProperty().bind(center.heightProperty());
+        dmBaseCanvas.widthProperty().bind(center.widthProperty());
+        dmBaseCanvas.heightProperty().bind(center.heightProperty());
         brightCoreCanvas.widthProperty().bind(center.widthProperty());
         brightCoreCanvas.heightProperty().bind(center.heightProperty());
         ambientCanvas.widthProperty().bind(center.widthProperty());
         ambientCanvas.heightProperty().bind(center.heightProperty());
-        app.dmCanvas.widthProperty().bind(center.widthProperty());
-        app.dmCanvas.heightProperty().bind(center.heightProperty());
-        app.dmCanvas.widthProperty().addListener((obs, oldValue, newValue) -> app.indicators.positionBrushSizeLabel());
-        app.dmCanvas.heightProperty().addListener((obs, oldValue, newValue) -> app.indicators.positionBrushSizeLabel());
+        dmCanvas.widthProperty().bind(center.widthProperty());
+        dmCanvas.heightProperty().bind(center.heightProperty());
+        dmCanvas.widthProperty().addListener((obs, oldValue, newValue) -> app.indicators.positionBrushSizeLabel());
+        dmCanvas.heightProperty().addListener((obs, oldValue, newValue) -> app.indicators.positionBrushSizeLabel());
         fogMaskCanvas.widthProperty().bind(center.widthProperty());
         fogMaskCanvas.heightProperty().bind(center.heightProperty());
-        app.dmFogCanvas.widthProperty().bind(center.widthProperty());
-        app.dmFogCanvas.heightProperty().bind(center.heightProperty());
+        dmFogCanvas.widthProperty().bind(center.widthProperty());
+        dmFogCanvas.heightProperty().bind(center.heightProperty());
     }
 
     /** Draws every layer of the DM view for the current frame, then the controls that follow the selection. */
@@ -107,10 +112,10 @@ final class DmMapView {
         }
         double playerZoomStep = project.getViews().getPlayerZoomStep();
         renderer.setViewportZoom(ControlsPanel.formatPlayerZoom(playerZoomStep), Math.abs(playerZoomStep) > 1e-9);
-        double width = app.dmCanvas.getWidth();
-        double height = app.dmCanvas.getHeight();
+        double width = dmCanvas.getWidth();
+        double height = dmCanvas.getHeight();
         DmProject.CameraState camera = project.getViews().getDmCamera();
-        renderer.renderBase(app.dmBaseCanvas.getGraphicsContext2D(), baseState, project, app.state.getProjectFile(),
+        renderer.renderBase(dmBaseCanvas.getGraphicsContext2D(), baseState, project, app.state.getProjectFile(),
                 width, height, camera);
         renderer.renderFloorEffectsLayer(floorEffectsCanvas.getGraphicsContext2D(), project, width, height, camera, false);
         renderer.renderTokenLayer(tokenCanvas.getGraphicsContext2D(), tokenState, project, width, height, camera, false);
@@ -120,11 +125,11 @@ final class DmMapView {
         section = FrameProfiler.start();
         renderer.renderAmbientLight(ambientCanvas.getGraphicsContext2D(), project, width, height, camera, false);
         FrameProfiler.lap("dm ambient/light-map", section);
-        renderer.renderEffectsLayer(app.dmCanvas.getGraphicsContext2D(), project, width, height, camera, false);
+        renderer.renderEffectsLayer(dmCanvas.getGraphicsContext2D(), project, width, height, camera, false);
         section = FrameProfiler.start();
         renderer.renderWeatherLayer(weatherCanvas, lightningCanvas, project, width, height, camera, false);
         FrameProfiler.lap("dm weather", section);
-        renderer.renderForegroundLayer(app.dmForegroundCanvas.getGraphicsContext2D(), project, width, height, camera, false);
+        renderer.renderForegroundLayer(dmForegroundCanvas.getGraphicsContext2D(), project, width, height, camera, false);
         section = FrameProfiler.start();
         renderer.renderFogMaskLayer(fogMaskCanvas.getGraphicsContext2D(), project, fogMaskCanvas.getWidth(),
                 fogMaskCanvas.getHeight(), camera, false);
@@ -163,7 +168,7 @@ final class DmMapView {
     private List<?> overlayKey(String hoveredPortal, CanvasMapRenderer.WorldRect viewport) {
         DmProject project = app.state.getProject();
         var camera = project.getViews().getDmCamera();
-        return Arrays.asList(app.dmFogCanvas, project, app.dmFogCanvas.getWidth(), app.dmFogCanvas.getHeight(),
+        return Arrays.asList(dmFogCanvas, project, dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
                 camera.getX(), camera.getY(), camera.getZoom(), project.getMap().getGrid().getPixelsPerCell(),
                 project.getLighting().getLights().hashCode(), project.getInteractables().hashCode(),
                 app.renderer.isWallLayerVisible(), hoveredPortal, viewport, project.getViews().getPlayerZoomStep(),
@@ -212,19 +217,19 @@ final class DmMapView {
     private void drawPointerOverlay(String hoveredPortal, CanvasMapRenderer.WorldRect viewport, List<OnlineMeasurement> measurements) {
         DmProject project = app.state.getProject();
         var camera = project.getViews().getDmCamera();
-        GraphicsContext fogGc = app.dmFogCanvas.getGraphicsContext2D();
+        GraphicsContext fogGc = dmFogCanvas.getGraphicsContext2D();
         app.renderer.renderFogOverlayLayer(
-                fogGc, project, app.dmFogCanvas.getWidth(), app.dmFogCanvas.getHeight(), camera, false, viewport,
+                fogGc, project, dmFogCanvas.getWidth(), dmFogCanvas.getHeight(), camera, false, viewport,
                 app.state.getSelectedLight() == null ? null : app.state.getSelectedLight().getId(), hoveredPortal);
-        app.playerWindow.drawLaser(fogGc, app.dmFogCanvas, camera, Tuning.LASER_DM_DOT.get());
+        app.playerWindow.drawLaser(fogGc, dmFogCanvas, camera, Tuning.LASER_DM_DOT.get());
         app.imageLayers.drawSelectionHandle(fogGc);
         app.overlayEditing.drawOverlaySelection(fogGc);
         app.textEditing.drawTextSelection(fogGc);
         app.tokenEditing.drawTokenSelection(fogGc);
         app.groupSelection.drawGroupSelection(fogGc);
         app.canvas.drawToolPreview(fogGc);
-        OnlineMeasurementOverlay.draw(fogGc, measurements, camera, app.dmCanvas.getWidth(), app.dmCanvas.getHeight(),
+        OnlineMeasurementOverlay.draw(fogGc, measurements, camera, dmCanvas.getWidth(), dmCanvas.getHeight(),
                 project.getMap().getGrid().getPixelsPerCell(), app.state.getSelectedMeasurementId());
-        app.editorHistory.feedback().draw(fogGc, app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera, System.nanoTime());
+        app.editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(), camera, System.nanoTime());
     }
 }

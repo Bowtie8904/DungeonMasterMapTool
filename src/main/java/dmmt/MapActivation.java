@@ -110,7 +110,7 @@ final class MapActivation {
         var state = app.state;
         app.fogEditing.roomBarrier = null;
         app.fogEditing.roomPreview = null;
-        app.canvas.geometryPreviewHover = false;
+        app.pointer.geometryPreviewHover = false;
         app.groupSelection.clearGroup();
         state.setSelectedLayer(null);
         state.setSelectedLight(null);

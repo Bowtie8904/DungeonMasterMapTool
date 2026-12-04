@@ -381,7 +381,7 @@ final class OnlinePlayController {
             app.onlineMaps.clearOnlinePlayerMaps();
         }
         @Override public void measurementsChanged() {
-            if (app.dmBaseCanvas != null) app.renderDm();
+            if (app.mapView.dmBaseCanvas != null) app.renderDm();
         }
         @Override public void status(String text) { app.status(text); }
         @Override public void actorResourcesChanged() { app.tokenEditing.refreshActorTokenResources(); }
@@ -486,8 +486,8 @@ final class OnlinePlayController {
             if (Objects.equals(colorCampaignId, id)) return;
             colorCampaignId = id;
             app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
-            if (app.controls.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
-                app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
+            if (app.overlayControls.colorPicker != null && app.state.getSelectedOverlayId() == null) {
+                app.overlayControls.colorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
             }
             if (app.controls.measureColorPicker != null) {
                 app.controls.measureColorPicker.setValue(Color.web(campaign == null

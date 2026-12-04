@@ -223,7 +223,7 @@ final class TokenEditing {
         app.editorHistory.execute("Place token", () -> applyTokenState(token.getId(), token),
                 () -> applyTokenState(token.getId(), null));
         app.state.setSelectedTokenId(token.getId());
-        app.dmCanvas.requestFocus();
+        app.mapView.dmCanvas.requestFocus();
         app.status("Placed " + definition.getName() + " (hidden from players). Drag to move; Shift moves freely.");
     }
 
@@ -361,9 +361,7 @@ final class TokenEditing {
         items.addAll(tokenLightMenuItems(token));
         items.add(new SeparatorMenuItem());
         items.add(remove);
-        app.lightEditing.hideLightMenu();
-        app.lightEditing.activeLightMenu = new ContextMenu(items.toArray(new MenuItem[0]));
-        app.lightEditing.activeLightMenu.show(app.dmCanvas, screenX, screenY);
+        app.editing.contextMenu().show(new ContextMenu(items.toArray(new MenuItem[0])), screenX, screenY);
     }
 
     List<MenuItem> tokenLightMenuItems(DmProject.TokenInstance token) {
@@ -528,8 +526,8 @@ final class TokenEditing {
         DmProject.TokenInstance token = findToken(app.state.getSelectedTokenId());
         if (token == null) return;
         var camera = app.state.getProject().getViews().getDmCamera();
-        double x = app.renderer.worldToScreenX(token.getX(), app.dmCanvas.getWidth(), camera);
-        double y = app.renderer.worldToScreenY(token.getY(), app.dmCanvas.getHeight(), camera);
+        double x = app.renderer.worldToScreenX(token.getX(), app.mapView.dmCanvas.getWidth(), camera);
+        double y = app.renderer.worldToScreenY(token.getY(), app.mapView.dmCanvas.getHeight(), camera);
         double r = token.getSizeTiles() * app.state.getProject().getMap().getGrid().getPixelsPerCell() * camera.getZoom() / 2;
         gc.save();
         gc.translate(x, y);
@@ -563,8 +561,8 @@ final class TokenEditing {
         }
         app.textEditing.commitTextEdit();
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double x = snapToken(app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldX : camera.getX(), false);
-        double y = snapToken(app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldY : camera.getY(), false);
+        double x = snapToken(app.pointer.hoverInsideCanvas ? app.pointer.hoverWorldX : camera.getX(), false);
+        double y = snapToken(app.pointer.hoverInsideCanvas ? app.pointer.hoverWorldY : camera.getY(), false);
         String definitionId = "adversary:" + UUID.randomUUID();
         DmProject.TokenDefinition definition = imported.tokenDefinition();
         definition.setId(definitionId);
@@ -629,8 +627,8 @@ final class TokenEditing {
 
     void placeCampaignActor(Campaign campaign, Campaign.Actor actor) {
         if (app.state.getProject() == null) return;
-        var world = app.renderer.screenToWorld(app.dmCanvas.getWidth() / 2, app.dmCanvas.getHeight() / 2, app.dmCanvas.getWidth(),
-                app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
+        var world = app.renderer.screenToWorld(app.mapView.dmCanvas.getWidth() / 2, app.mapView.dmCanvas.getHeight() / 2, app.mapView.dmCanvas.getWidth(),
+                app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
         placeCampaignActor(campaign, actor, world.x(), world.y());
     }
 
@@ -689,7 +687,7 @@ final class TokenEditing {
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
         camera.setX(token.getX());
         camera.setY(token.getY());
-        app.dmCanvas.requestFocus();
+        app.mapView.dmCanvas.requestFocus();
         app.renderDm();
         app.status("Located " + tokenName(token) + ".");
     }
@@ -710,9 +708,9 @@ final class TokenEditing {
             app.renderer.setActorResources(null, Map.of());
             app.status("Could not load actor token HP and Stress: " + ex.getMessage());
         }
-        if (app.state.getProject() != null && app.dmForegroundCanvas != null) {
-            app.renderer.renderForegroundLayer(app.dmForegroundCanvas.getGraphicsContext2D(), app.state.getProject(),
-                    app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera(), false);
+        if (app.state.getProject() != null && app.mapView.dmForegroundCanvas != null) {
+            app.renderer.renderForegroundLayer(app.mapView.dmForegroundCanvas.getGraphicsContext2D(), app.state.getProject(),
+                    app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera(), false);
         }
     }
 

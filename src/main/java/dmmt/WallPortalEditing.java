@@ -248,17 +248,17 @@ final class WallPortalEditing {
             return EditorMath.distance(draftWall.getX1(), draftWall.getY1(), draftWall.getX2(), draftWall.getY2()) < 2
                     ? pressedPortalSuggestion : null;
         }
-        if (!app.canvas.hoverInsideCanvas || !app.canvas.geometryPreviewHover || app.fogEditing.roomHidePreview || app.textEditing.editingTextId != null
-                || app.canvas.panningDmCamera || app.canvas.pingArmed || app.canvas.laserToolActive) {
+        if (!app.pointer.hoverInsideCanvas || !app.pointer.geometryPreviewHover || app.fogEditing.roomHidePreview || app.textEditing.editingTextId != null
+                || app.pointer.panningDmCamera || app.pointer.pingArmed || app.pointer.laserToolActive) {
             return null;
         }
-        return suggestPortalOnWall(app.canvas.hoverWorldX, app.canvas.hoverWorldY, app.state.getProject().getViews().getDmCamera().getZoom());
+        return suggestPortalOnWall(app.pointer.hoverWorldX, app.pointer.hoverWorldY, app.state.getProject().getViews().getDmCamera().getZoom());
     }
 
     void drawPortalSuggestion(GraphicsContext gc, PortalSuggestion suggestion) {
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
+        double w = app.mapView.dmFogCanvas.getWidth();
+        double h = app.mapView.dmFogCanvas.getHeight();
         double sx1 = app.renderer.worldToScreenX(suggestion.x1(), w, camera);
         double sy1 = app.renderer.worldToScreenY(suggestion.y1(), h, camera);
         double sx2 = app.renderer.worldToScreenX(suggestion.x2(), w, camera);
@@ -335,12 +335,12 @@ final class WallPortalEditing {
     }
 
     void drawErasePreview(GraphicsContext gc) {
-        if (!app.canvas.hoverInsideCanvas || !app.canvas.geometryPreviewHover || app.textEditing.editingTextId != null
-                || app.canvas.panningDmCamera || app.canvas.pingArmed || app.canvas.laserToolActive) {
+        if (!app.pointer.hoverInsideCanvas || !app.pointer.geometryPreviewHover || app.textEditing.editingTextId != null
+                || app.pointer.panningDmCamera || app.pointer.pingArmed || app.pointer.laserToolActive) {
             return;
         }
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        EraseTarget target = pickEraseTarget(app.canvas.hoverWorldX, app.canvas.hoverWorldY, camera.getZoom());
+        EraseTarget target = pickEraseTarget(app.pointer.hoverWorldX, app.pointer.hoverWorldY, camera.getZoom());
         if (target == null) {
             return;
         }
@@ -348,8 +348,8 @@ final class WallPortalEditing {
         double y1 = target.portal() == null ? target.wall().getY1() : target.portal().getY1();
         double x2 = target.portal() == null ? target.wall().getX2() : target.portal().getX2();
         double y2 = target.portal() == null ? target.wall().getY2() : target.portal().getY2();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
+        double w = app.mapView.dmFogCanvas.getWidth();
+        double h = app.mapView.dmFogCanvas.getHeight();
         double sx1 = app.renderer.worldToScreenX(x1, w, camera);
         double sy1 = app.renderer.worldToScreenY(y1, h, camera);
         double sx2 = app.renderer.worldToScreenX(x2, w, camera);
@@ -420,14 +420,7 @@ final class WallPortalEditing {
         MenuItem delete = new MenuItem("Delete");
         delete.setOnAction(e -> deleteInteractable(portal));
         menu.getItems().addAll(new SeparatorMenuItem(), delete);
-        app.lightEditing.hideLightMenu();
-        app.lightEditing.activeLightMenu = menu;
-        menu.setOnHidden(e -> {
-            if (app.lightEditing.activeLightMenu == menu) {
-                app.lightEditing.activeLightMenu = null;
-            }
-        });
-        menu.show(app.dmCanvas, screenX, screenY);
+        app.editing.contextMenu().show(menu, screenX, screenY);
     }
 
     /** Door/window whose icon badge (drawn at the middle of the door line) is under the given world point. */
@@ -480,11 +473,11 @@ final class WallPortalEditing {
     }
 
     String hoveredInteractableId() {
-        if (!app.canvas.hoverInsideCanvas || app.canvas.pingArmed || app.canvas.laserToolActive || app.measuring.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
-                || app.canvas.panningDmCamera || app.lightEditing.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.imageLayers.resizingLayer) {
+        if (!app.pointer.hoverInsideCanvas || app.pointer.pingArmed || app.pointer.laserToolActive || app.measuring.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
+                || app.pointer.panningDmCamera || app.lightEditing.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.imageLayers.resizingLayer) {
             return null;
         }
-        DmProject.Interactable hovered = pickInteractableForClick(app.canvas.hoverWorldX, app.canvas.hoverWorldY);
+        DmProject.Interactable hovered = pickInteractableForClick(app.pointer.hoverWorldX, app.pointer.hoverWorldY);
         return hovered == null ? null : hovered.getId();
     }
 
@@ -532,21 +525,20 @@ final class WallPortalEditing {
      */
     void drawDraftPreview(GraphicsContext gc) {
         PortalSuggestion portalSuggestion = previewPortalSuggestion();
-        DmCanvasController canvas = app.canvas;
         boolean chain = app.state.getActiveTool() == EditorTool.WALL_DRAW;
         if (portalSuggestion != null) {
             drawPortalSuggestion(gc, portalSuggestion);
             return;
         }
-        if (draftWall == null || chain && !(canvas.hoverInsideCanvas && canvas.geometryPreviewHover && !canvas.panningDmCamera
-                && !canvas.pingArmed && !canvas.laserToolActive)) {
+        if (draftWall == null || chain && !(app.pointer.hoverInsideCanvas && app.pointer.geometryPreviewHover && !app.pointer.panningDmCamera
+                && !app.pointer.pingArmed && !app.pointer.laserToolActive)) {
             return;
         }
         DmProject.CameraState wallCamera = app.state.getProject().getViews().getDmCamera();
-        double ww = app.dmFogCanvas.getWidth();
-        double wh = app.dmFogCanvas.getHeight();
+        double ww = app.mapView.dmFogCanvas.getWidth();
+        double wh = app.mapView.dmFogCanvas.getHeight();
         double[] endpoint = chain
-                ? snapWallPoint(canvas.hoverWorldX, canvas.hoverWorldY, app.fogEditing.roomHidePreview)
+                ? snapWallPoint(app.pointer.hoverWorldX, app.pointer.hoverWorldY, app.fogEditing.roomHidePreview)
                 : new double[]{draftWall.getX2(), draftWall.getY2()};
         double x1 = app.renderer.worldToScreenX(draftWall.getX1(), ww, wallCamera);
         double y1 = app.renderer.worldToScreenY(draftWall.getY1(), wh, wallCamera);

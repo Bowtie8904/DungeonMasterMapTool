@@ -498,7 +498,7 @@ final class MultiLevelController {
         }
         DmProject toSave = snapshot;
         // The open map may be moved or replaced, so it must not be edited while the change runs.
-        ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.dmBaseCanvas);
+        ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.mapView.dmBaseCanvas);
         ImagePyramidStore.Viewport player = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
         app.mapSession.prefetchGeneration++;
         if (app.mapSession.adjacentPrefetch != null) {

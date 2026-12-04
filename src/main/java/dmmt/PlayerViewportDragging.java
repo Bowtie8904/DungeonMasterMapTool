@@ -39,31 +39,31 @@ final class PlayerViewportDragging {
         }
         viewportTitleTooltipInstalled = enabled;
         if (enabled) {
-            Tooltip.install(app.dmCanvas, viewportTitleTooltip);
+            Tooltip.install(app.mapView.dmCanvas, viewportTitleTooltip);
         } else {
-            Tooltip.uninstall(app.dmCanvas, viewportTitleTooltip);
+            Tooltip.uninstall(app.mapView.dmCanvas, viewportTitleTooltip);
             viewportTitleTooltip.hide();
         }
     }
 
     Rectangle2D playerViewportInteractionArea() {
-        double right = app.dmCanvas.getWidth();
+        double right = app.mapView.dmCanvas.getWidth();
         double top = 0;
         if (app.dmControls != null && app.dmControls.isVisible()) {
-            var bounds = app.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal()));
+            var bounds = app.mapView.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal()));
             right = EditorMath.clamp(bounds.getMinX(), 0, right);
         }
         for (Node overlay : new Node[]{app.indicators.toolChip, app.imageLayers.imageUnlockBanner, app.onlinePausedBanner,
                 app.multiLevel.levelSwitcher}) {
             if (overlay != null && overlay.isVisible()) {
-                var bounds = app.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
+                var bounds = app.mapView.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
                 if (bounds.getMinX() < right && bounds.getMaxX() > 0) {
                     top = Math.max(top, bounds.getMaxY());
                 }
             }
         }
-        top = EditorMath.clamp(top, 0, app.dmCanvas.getHeight());
-        return new Rectangle2D(0, top, right, app.dmCanvas.getHeight() - top);
+        top = EditorMath.clamp(top, 0, app.mapView.dmCanvas.getHeight());
+        return new Rectangle2D(0, top, right, app.mapView.dmCanvas.getHeight() - top);
     }
 
     Point2D playerViewportScrollVelocity() {
@@ -72,18 +72,18 @@ final class PlayerViewportDragging {
                 || (app.primaryStage != null && !app.primaryStage.isFocused())) {
             return Point2D.ZERO;
         }
-        var cursor = app.dmCanvas.sceneToLocal(viewportDragSceneX, viewportDragSceneY);
+        var cursor = app.mapView.dmCanvas.sceneToLocal(viewportDragSceneX, viewportDragSceneY);
         if (app.dmControls != null && app.dmControls.isVisible()
-                && app.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal())).contains(cursor)) {
+                && app.mapView.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal())).contains(cursor)) {
             return Point2D.ZERO;
         }
         // Mouse drags are captured by the canvas, so the event target does not identify overlays beneath the cursor.
         if (app.mapCenter != null) {
             for (Node overlay : app.mapCenter.getChildren()) {
-                if (overlay == app.dmCanvas || overlay.isMouseTransparent() || !overlay.isVisible()) {
+                if (overlay == app.mapView.dmCanvas || overlay.isMouseTransparent() || !overlay.isVisible()) {
                     continue;
                 }
-                var bounds = app.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
+                var bounds = app.mapView.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
                 if (bounds.contains(cursor)) {
                     return Point2D.ZERO;
                 }
@@ -110,7 +110,7 @@ final class PlayerViewportDragging {
         } else {
             viewportScrollNanos = 0;
         }
-        var cursor = app.dmCanvas.sceneToLocal(viewportDragSceneX, viewportDragSceneY);
+        var cursor = app.mapView.dmCanvas.sceneToLocal(viewportDragSceneX, viewportDragSceneY);
         movePlayerViewportToCursor(cursor.getX(), cursor.getY());
     }
 
@@ -121,8 +121,8 @@ final class PlayerViewportDragging {
         }
         app.canvas.updateHover(x, y);
         var playerCamera = app.state.getProject().getViews().getPlayerCamera();
-        playerCamera.setX(app.canvas.hoverWorldX - viewportDragOffsetX + rect.width() / 2.0);
-        playerCamera.setY(app.canvas.hoverWorldY - viewportDragOffsetY + rect.height() / 2.0);
+        playerCamera.setX(app.pointer.hoverWorldX - viewportDragOffsetX + rect.width() / 2.0);
+        playerCamera.setY(app.pointer.hoverWorldY - viewportDragOffsetY + rect.height() / 2.0);
     }
 
     void finishPlayerViewportDrag() {
@@ -174,12 +174,12 @@ final class PlayerViewportDragging {
 
     boolean isOnPlayerViewportResetButton(double worldX, double worldY) {
         CanvasMapRenderer.WorldRect rect = getPlayerViewportRect();
-        if (!app.playerWindow.playerOutputVisible() || rect == null || app.dmCanvas == null) {
+        if (!app.playerWindow.playerOutputVisible() || rect == null || app.mapView.dmCanvas == null) {
             return false;
         }
         DmProject.CameraState dmCamera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmCanvas.getWidth();
-        double h = app.dmCanvas.getHeight();
+        double w = app.mapView.dmCanvas.getWidth();
+        double h = app.mapView.dmCanvas.getHeight();
         return app.renderer.isOnViewportResetButton(rect,
                 app.renderer.worldToScreenX(worldX, w, dmCamera), app.renderer.worldToScreenY(worldY, h, dmCamera),
                 w, h, dmCamera);
@@ -193,12 +193,12 @@ final class PlayerViewportDragging {
     /** True if the world point is on the player viewport's grab bar (only when the player window is open). */
     boolean isOnPlayerViewportTitleBar(double worldX, double worldY) {
         CanvasMapRenderer.WorldRect rect = getPlayerViewportRect();
-        if (!app.playerWindow.playerOutputVisible() || rect == null || app.dmCanvas == null) {
+        if (!app.playerWindow.playerOutputVisible() || rect == null || app.mapView.dmCanvas == null) {
             return false;
         }
         DmProject.CameraState dmCamera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmCanvas.getWidth();
-        double h = app.dmCanvas.getHeight();
+        double w = app.mapView.dmCanvas.getWidth();
+        double h = app.mapView.dmCanvas.getHeight();
         return app.renderer.isOnViewportTitleBar(rect,
                 app.renderer.worldToScreenX(worldX, w, dmCamera), app.renderer.worldToScreenY(worldY, h, dmCamera),
                 w, h, dmCamera);

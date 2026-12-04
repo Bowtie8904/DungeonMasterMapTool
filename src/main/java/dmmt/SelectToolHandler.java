@@ -208,8 +208,8 @@ final class SelectToolHandler extends EditorToolHandler {
     @Override
     public boolean onScroll(ScrollEvent event, CanvasMapRenderer.WorldPoint point) {
         DmProject.TokenInstance selectedToken = app.tokenEditing.findToken(app.state.getSelectedTokenId());
-        if (event.isShiftDown() || !app.state.getGroupKeys().isEmpty() || app.canvas.pingArmed
-                || app.playerWindow.laserActive || app.canvas.laserToolActive || selectedToken == null
+        if (event.isShiftDown() || !app.state.getGroupKeys().isEmpty() || app.pointer.pingArmed
+                || app.playerWindow.laserActive || app.pointer.laserToolActive || selectedToken == null
                 || !TokenGeometry.contains(app.state.getProject(), selectedToken, point.x(), point.y())) {
             return false;
         }

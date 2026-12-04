@@ -618,7 +618,7 @@ final class MapSessionController {
             adjacentPrefetch.clear();
         }
         app.multiLevel.levelPreviews.clear();
-        ImagePyramidStore.Viewport dmViewport = imageViewport(app.dmBaseCanvas);
+        ImagePyramidStore.Viewport dmViewport = imageViewport(app.mapView.dmBaseCanvas);
         ImagePyramidStore.Viewport playerViewport = imageViewport(app.playerWindow.playerBaseCanvas);
         String loadingName = wanted != null ? wanted.getName() : MapBrowser.displayName(file);
         setMapLoading(true, "Loading " + loadingName + "...");
@@ -731,7 +731,7 @@ final class MapSessionController {
         Path manifestFile = app.state.getMultiLevelFile();
         List<MultiLevelManifest.Level> levels = List.copyOf(app.state.getMultiLevelManifest().getLevels());
         DmProject expectedProject = app.state.getProject();
-        ImagePyramidStore.Viewport dm = imageViewport(app.dmBaseCanvas);
+        ImagePyramidStore.Viewport dm = imageViewport(app.mapView.dmBaseCanvas);
         ImagePyramidStore.Viewport player = imageViewport(app.playerWindow.playerBaseCanvas);
         adjacentPrefetch = new AdjacentLevelPrefetch<>((file, cancelled) -> {
             String id = levels.stream().filter(level -> MultiLevelService.levelFile(manifestFile, level).equals(file))

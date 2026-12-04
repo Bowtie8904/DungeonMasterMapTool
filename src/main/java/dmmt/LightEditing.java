@@ -36,7 +36,6 @@ import javafx.scene.shape.Rectangle;
  */
 final class LightEditing {
     private final DungeonMasterMapToolApplication app;
-    ContextMenu activeLightMenu;
     boolean draggingLight;
     private double dragOffsetX;
     private double dragOffsetY;
@@ -52,14 +51,7 @@ final class LightEditing {
     void showLightContextMenu(DmProject.LightSource light, double screenX, double screenY) {
         ContextMenu menu = new ContextMenu();
         menu.getItems().addAll(lightMenuItems(light, true));
-        hideLightMenu();
-        activeLightMenu = menu;
-        menu.setOnHidden(e -> {
-            if (activeLightMenu == menu) {
-                activeLightMenu = null;
-            }
-        });
-        menu.show(app.dmCanvas, screenX, screenY);
+        app.editing.contextMenu().show(menu, screenX, screenY);
     }
 
     /** The shared light options; token lights omit removal because they are switched off instead. */
@@ -192,13 +184,6 @@ final class LightEditing {
 
     static String lightValue(double value) {
         return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value);
-    }
-
-    void hideLightMenu() {
-        if (activeLightMenu != null) {
-            activeLightMenu.hide();
-            activeLightMenu = null;
-        }
     }
 
     void updateLight(String id, String label, Consumer<DmProject.LightSource> mutator) {

@@ -242,12 +242,12 @@ final class PlayerWindowController {
         refreshPlayerScreenSelector();
         if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
         if (app.controls.screenInchesSpinner != null) {
-            boolean wasSyncing = app.controls.syncingControls;
-            app.controls.syncingControls = true;
+            boolean wasSyncing = app.controlsSync.active;
+            app.controlsSync.active = true;
             try {
                 app.controls.screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
             } finally {
-                app.controls.syncingControls = wasSyncing;
+                app.controlsSync.active = wasSyncing;
             }
         }
     }
@@ -272,7 +272,7 @@ final class PlayerWindowController {
     }
 
     RemotePlayerSession.Point localLaserPoint() {
-        if (!(laserActive || app.canvas.laserToolActive) || !app.canvas.hoverInsideCanvas || laserTrail.isEmpty()) return null;
+        if (!(laserActive || app.pointer.laserToolActive) || !app.pointer.hoverInsideCanvas || laserTrail.isEmpty()) return null;
         var point = laserTrail.getLast();
         return new RemotePlayerSession.Point(point.x(), point.y());
     }
@@ -304,7 +304,7 @@ final class PlayerWindowController {
             var remoteHead = remoteLaserActive ? remoteLaserTrail.getLast() : null;
             remoteLaserTrail.removeIf(p -> p != remoteHead && now - p.millis() > CanvasMapRenderer.laserTrailMillis());
         }
-        if ((laserActive || app.canvas.laserToolActive) && !laserTrail.isEmpty()) {
+        if ((laserActive || app.pointer.laserToolActive) && !laserTrail.isEmpty()) {
             CanvasMapRenderer.LaserPoint last = laserTrail.getLast();
             if (now - last.millis() > 50) {
                 laserTrail.set(laserTrail.size() - 1,
@@ -320,7 +320,7 @@ final class PlayerWindowController {
                     canvas.getWidth(), canvas.getHeight(), camera);
         }
         if (!laserTrail.isEmpty()) {
-            app.renderer.drawLaser(gc, laserTrail, laserActive || app.canvas.laserToolActive, dotRadius,
+            app.renderer.drawLaser(gc, laserTrail, laserActive || app.pointer.laserToolActive, dotRadius,
                     canvas.getWidth(), canvas.getHeight(), camera);
         }
     }
@@ -532,15 +532,15 @@ final class PlayerWindowController {
         }
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
-            boolean wasSyncing = app.controls.syncingControls;
-            app.controls.syncingControls = true;
+            boolean wasSyncing = app.controlsSync.active;
+            app.controlsSync.active = true;
             try {
                 app.playerScreenSelector.getItems().setAll(output == null ? List.of("Loading host monitors...")
                         : output.monitors().stream().map(m -> "Host " + m.label()).toList());
                 app.playerScreenSelector.setDisable(output == null);
                 if (output != null) app.playerScreenSelector.getSelectionModel().select(output.screenIndex());
             } finally {
-                app.controls.syncingControls = wasSyncing;
+                app.controlsSync.active = wasSyncing;
             }
             return;
         }
@@ -562,7 +562,7 @@ final class PlayerWindowController {
     }
 
     void rememberSelectedPlayerScreenIndex() {
-        if (app.playerScreenSelector == null || app.controls.syncingControls) {
+        if (app.playerScreenSelector == null || app.controlsSync.active) {
             return;
         }
         int selected = app.playerScreenSelector.getSelectionModel().getSelectedIndex();
@@ -691,12 +691,12 @@ final class PlayerWindowController {
             app.controls.playerGridToggle.setSelected(app.showPlayerGrid);
         }
         if (app.controls.gridOpacitySlider != null) {
-            boolean wasSyncing = app.controls.syncingControls;
-            app.controls.syncingControls = true;
+            boolean wasSyncing = app.controlsSync.active;
+            app.controlsSync.active = true;
             try {
                 app.controls.gridOpacitySlider.setValue(Tuning.GRID_OPACITY.get());
             } finally {
-                app.controls.syncingControls = wasSyncing;
+                app.controlsSync.active = wasSyncing;
             }
         }
     }

@@ -30,12 +30,12 @@ final class OnlineMeasuring {
 
     /** Registers the measuring filters on the DM canvas; called once while the canvas input is installed. */
     void installFilters() {
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_PRESSED, this::startDraft);
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_DRAGGED, this::extendDraft);
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_RELEASED, this::finishDraft);
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_PRESSED, this::pressMeasurement);
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_DRAGGED, this::dragMeasurement);
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_RELEASED, this::releaseMeasurement);
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_PRESSED, this::startDraft);
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_DRAGGED, this::extendDraft);
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_RELEASED, this::finishDraft);
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_PRESSED, this::pressMeasurement);
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_DRAGGED, this::dragMeasurement);
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_RELEASED, this::releaseMeasurement);
     }
 
     /** Measure mode press: deletes the measurement whose x was hit, or starts a draft. */
@@ -47,9 +47,9 @@ final class OnlineMeasuring {
             event.consume();
             return;
         }
-        app.dmCanvas.requestFocus();
+        app.mapView.dmCanvas.requestFocus();
         var camera = app.state.getProject().getViews().getDmCamera();
-        var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
+        var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), camera);
         var deleteHit = OnlineMeasurementOverlay.pickDelete(app.onlineController.server().measurements(),
                 point.x(), point.y(), camera.getZoom());
         if (deleteHit != null) {
@@ -74,7 +74,7 @@ final class OnlineMeasuring {
             cancelMeasureDraft();
             return;
         }
-        var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(),
+        var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(),
                 app.state.getProject().getViews().getDmCamera());
         measureDraft = new OnlineMeasurement(measureDraft.id(), "dm", measureDraft.kind(),
                 measureDraft.x1(), measureDraft.y1(), point.x(), point.y(), measureDraft.color());
@@ -106,7 +106,7 @@ final class OnlineMeasuring {
                 || app.onlineController.server() == null
                 || !app.onlineController.server().isPublished(app.onlineController.mapKey())) return;
         var camera = app.state.getProject().getViews().getDmCamera();
-        var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
+        var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), camera);
         var deleteHit = OnlineMeasurementOverlay.pickDelete(app.onlineController.server().measurements(),
                 point.x(), point.y(), camera.getZoom());
         if (deleteHit != null && event.getButton() == MouseButton.PRIMARY) {
@@ -120,7 +120,7 @@ final class OnlineMeasuring {
                 point.x(), point.y(), 10 / camera.getZoom());
         app.state.setSelectedMeasurementId(hit == null ? null : hit.id());
         if (hit == null) return;
-        app.dmCanvas.requestFocus();
+        app.mapView.dmCanvas.requestFocus();
         if (event.getButton() != MouseButton.PRIMARY) return;
         measurementDrag = hit;
         measurementStartX = point.x(); measurementStartY = point.y();
@@ -134,7 +134,7 @@ final class OnlineMeasuring {
         if (measurementDrag == null) return;
         if (app.onlineController != null && app.onlineController.server() != null
                 && Objects.equals(measurementMapKey, app.onlineController.mapKey())) {
-            var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(),
+            var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(),
                     app.state.getProject().getViews().getDmCamera());
             app.onlineController.server().dmMeasurement(measurementDrag.translate(point.x() - measurementStartX,
                     point.y() - measurementStartY), false);

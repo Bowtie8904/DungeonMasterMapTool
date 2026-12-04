@@ -32,10 +32,7 @@ import java.util.Objects;
  */
 final class DmCanvasController {
     private final DungeonMasterMapToolApplication app;
-    boolean canvasMouseDown;
-    boolean panningDmCamera;
-    boolean pingArmed;
-    boolean laserToolActive;
+    private final MapPointer pointer;
     double lastMouseX;
     double lastMouseY;
     double startCameraX;
@@ -43,14 +40,11 @@ final class DmCanvasController {
     boolean rightClickCancelCandidate;
     double rightPressScreenX;
     double rightPressScreenY;
-    boolean hoverInsideCanvas;
-    boolean geometryPreviewHover;
-    double hoverWorldX;
-    double hoverWorldY;
     private final Map<EditorTool, ToolHandler> toolHandlers;
 
     DmCanvasController(DungeonMasterMapToolApplication app) {
         this.app = app;
+        this.pointer = app.pointer;
         this.toolHandlers = createToolHandlers();
     }
 
@@ -104,39 +98,39 @@ final class DmCanvasController {
         app.playerViewport.viewportTitleTooltip = Icons.tooltip("Drag the Player view title bar to move the player viewport. "
                 + "Hold near a map edge to scroll across the map.");
         installKeyAndFocusHandling();
-        app.dmCanvas.addEventFilter(MouseEvent.ANY, event ->
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.ANY, event ->
                 app.fogEditing.roomHidePreview = event.isShiftDown());
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             app.groupSelection.finishNudge();
-            canvasMouseDown = true;
+            pointer.canvasMouseDown = true;
         });
-        app.dmCanvas.addEventFilter(MouseEvent.MOUSE_RELEASED, event ->
-                canvasMouseDown = event.isPrimaryButtonDown() || event.isSecondaryButtonDown() || event.isMiddleButtonDown());
+        app.mapView.dmCanvas.addEventFilter(MouseEvent.MOUSE_RELEASED, event ->
+                pointer.canvasMouseDown = event.isPrimaryButtonDown() || event.isSecondaryButtonDown() || event.isMiddleButtonDown());
         app.measuring.installFilters();
-        app.dmCanvas.setOnDragOver(app.mapDrops::onDragOver);
-        app.dmCanvas.setOnDragDropped(app.mapDrops::onDragDropped);
-        app.dmCanvas.setOnScroll(this::onScroll);
-        app.dmCanvas.setOnMouseMoved(this::onMouseMoved);
-        app.dmCanvas.setOnMouseExited(this::onMouseExited);
+        app.mapView.dmCanvas.setOnDragOver(app.mapDrops::onDragOver);
+        app.mapView.dmCanvas.setOnDragDropped(app.mapDrops::onDragDropped);
+        app.mapView.dmCanvas.setOnScroll(this::onScroll);
+        app.mapView.dmCanvas.setOnMouseMoved(this::onMouseMoved);
+        app.mapView.dmCanvas.setOnMouseExited(this::onMouseExited);
 
         // Runs after the press/release handlers below have updated the drag state.
-        app.dmCanvas.addEventHandler(MouseEvent.MOUSE_PRESSED, event -> {
+        app.mapView.dmCanvas.addEventHandler(MouseEvent.MOUSE_PRESSED, event -> {
             // Take keyboard focus away from the map tree so Delete/F2 act on the canvas selection.
-            app.dmCanvas.requestFocus();
+            app.mapView.dmCanvas.requestFocus();
             Platform.runLater(this::updateCanvasCursor);
         });
-        app.dmCanvas.addEventHandler(MouseEvent.MOUSE_RELEASED, event -> Platform.runLater(this::updateCanvasCursor));
+        app.mapView.dmCanvas.addEventHandler(MouseEvent.MOUSE_RELEASED, event -> Platform.runLater(this::updateCanvasCursor));
 
-        app.dmCanvas.setOnMousePressed(this::onMousePressed);
-        app.dmCanvas.setOnMouseDragged(this::onMouseDragged);
-        app.dmCanvas.setOnMouseReleased(this::onMouseReleased);
+        app.mapView.dmCanvas.setOnMousePressed(this::onMousePressed);
+        app.mapView.dmCanvas.setOnMouseDragged(this::onMouseDragged);
+        app.mapView.dmCanvas.setOnMouseReleased(this::onMouseReleased);
     }
 
     /** Arrow-key nudging, ending nudges and viewport drags on focus loss, and the scene-wide key filters. */
     private void installKeyAndFocusHandling() {
-        app.dmCanvas.setFocusTraversable(true);
-        app.dmCanvas.setOnKeyPressed(app.groupSelection::handleNudgePressed);
-        app.dmCanvas.setOnKeyReleased(event -> {
+        app.mapView.dmCanvas.setFocusTraversable(true);
+        app.mapView.dmCanvas.setOnKeyPressed(app.groupSelection::handleNudgePressed);
+        app.mapView.dmCanvas.setOnKeyReleased(event -> {
             if (app.groupSelection.nudgeArrowKeys.remove(event.getCode())) {
                 event.consume();
                 if (app.groupSelection.nudgeArrowKeys.isEmpty()) {
@@ -144,21 +138,21 @@ final class DmCanvasController {
                 }
             }
         });
-        app.dmCanvas.focusedProperty().addListener((obs, was, focused) -> {
+        app.mapView.dmCanvas.focusedProperty().addListener((obs, was, focused) -> {
             if (!focused) {
                 app.groupSelection.finishNudge();
                 app.playerViewport.finishPlayerViewportDrag();
             }
         });
-        app.dmCanvas.sceneProperty().addListener((obs, oldScene, scene) -> {
+        app.mapView.dmCanvas.sceneProperty().addListener((obs, oldScene, scene) -> {
             if (scene != null) {
                 app.groupSelection.installNudgeFocusListener(scene);
                 app.fogEditing.installRoomPreviewKeyFilter(scene);
             }
         });
-        if (app.dmCanvas.getScene() != null) {
-            app.groupSelection.installNudgeFocusListener(app.dmCanvas.getScene());
-            app.fogEditing.installRoomPreviewKeyFilter(app.dmCanvas.getScene());
+        if (app.mapView.dmCanvas.getScene() != null) {
+            app.groupSelection.installNudgeFocusListener(app.mapView.dmCanvas.getScene());
+            app.fogEditing.installRoomPreviewKeyFilter(app.mapView.dmCanvas.getScene());
         }
     }
 
@@ -167,12 +161,12 @@ final class DmCanvasController {
         String previousPortal = app.wallEditing.hoveredInteractableId();
         updateHover(event.getX(), event.getY());
         app.playerViewport.showViewportTitleTooltip(app.state.getActiveTool() == EditorTool.SELECT
-                && app.playerViewport.isOnPlayerViewportTitleBar(hoverWorldX, hoverWorldY));
+                && app.playerViewport.isOnPlayerViewportTitleBar(pointer.hoverWorldX, pointer.hoverWorldY));
         app.indicators.brushLabelCursorX = event.getX();
         app.indicators.brushLabelCursorY = event.getY();
         app.indicators.positionBrushSizeLabel();
-        if (laserToolActive) {
-            app.playerWindow.addLaserPoint(hoverWorldX, hoverWorldY);
+        if (pointer.laserToolActive) {
+            app.playerWindow.addLaserPoint(pointer.hoverWorldX, pointer.hoverWorldY);
         }
         updateCanvasCursor();
         mapHoverChanged(previousPortal);
@@ -181,11 +175,11 @@ final class DmCanvasController {
     private void onMouseExited(MouseEvent event) {
         String previousPortal = app.wallEditing.hoveredInteractableId();
         app.playerViewport.showViewportTitleTooltip(false);
-        hoverInsideCanvas = false;
-        geometryPreviewHover = false;
+        pointer.hoverInsideCanvas = false;
+        pointer.geometryPreviewHover = false;
         app.fogEditing.roomPreview = null;
         app.indicators.hideBrushSizeLabel();
-        if (laserToolActive && !event.isPrimaryButtonDown()) {
+        if (pointer.laserToolActive && !event.isPrimaryButtonDown()) {
             app.playerWindow.laserTrail.clear();
         }
         app.dmHoverPending = true;
@@ -206,7 +200,7 @@ final class DmCanvasController {
         if (event.isAltDown()) {
             event.consume();
             if (event.getDeltaY() == 0 || app.fogEditing.fogDragging
-                    || app.overlayEditing.draftOverlay != null || pingArmed || app.playerWindow.laserActive || laserToolActive) {
+                    || app.overlayEditing.draftOverlay != null || pointer.pingArmed || app.playerWindow.laserActive || pointer.laserToolActive) {
                 return;
             }
             handler.onAltScroll(event);
@@ -214,7 +208,7 @@ final class DmCanvasController {
         }
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
         CanvasMapRenderer.WorldPoint wheelPoint = app.renderer.screenToWorld(
-                event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
+                event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), camera);
         if (handler.onScroll(event, wheelPoint)) {
             return;
         }
@@ -223,10 +217,10 @@ final class DmCanvasController {
         double newZoom = EditorMath.clamp(camera.getZoom() * factor, Math.min(Tuning.DM_ZOOM_MIN.get(), Tuning.DM_ZOOM_MAX.get()),
                 Math.max(Tuning.DM_ZOOM_MIN.get(), Tuning.DM_ZOOM_MAX.get()));
         CanvasMapRenderer.WorldPoint before = app.renderer.screenToWorld(
-                event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
+                event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), camera);
         camera.setZoom(newZoom);
         CanvasMapRenderer.WorldPoint after = app.renderer.screenToWorld(
-                event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
+                event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), camera);
         camera.setX(camera.getX() + (before.x() - after.x()));
         camera.setY(camera.getY() + (before.y() - after.y()));
         if (handler.tracksPointer()) {
@@ -243,7 +237,7 @@ final class DmCanvasController {
         double oldStep = app.controls.playerZoomSlider.getValue();
         CanvasMapRenderer.WorldRect box = app.playerViewport.getPlayerViewportRect();
         CanvasMapRenderer.WorldPoint cursor = app.renderer.screenToWorld(
-                event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(),
+                event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(),
                 app.state.getProject().getViews().getDmCamera());
         app.controls.playerZoomSlider.setValue(oldStep + (event.getDeltaY() > 0 ? delta : -delta));
         double ratio = Math.pow(2, oldStep - app.controls.playerZoomSlider.getValue());
@@ -284,7 +278,7 @@ final class DmCanvasController {
         lastMouseY = event.getY();
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
         CanvasMapRenderer.WorldPoint world = app.renderer.screenToWorld(
-                event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
+                event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), camera);
         if (event.getButton() == MouseButton.SECONDARY) {
             pressSecondary(event, world, camera);
             return;
@@ -297,11 +291,11 @@ final class DmCanvasController {
         if (event.getButton() != MouseButton.PRIMARY) {
             return;
         }
-        if (laserToolActive) {
+        if (pointer.laserToolActive) {
             app.playerWindow.addLaserPoint(world.x(), world.y());
             return;
         }
-        if (pingArmed) {
+        if (pointer.pingArmed) {
             addPing(world.x(), world.y());
             setPingArmed(false);
             app.status("Ping placed.");
@@ -316,11 +310,11 @@ final class DmCanvasController {
      */
     private void pressSecondary(MouseEvent event, CanvasMapRenderer.WorldPoint world, DmProject.CameraState camera) {
         app.playerViewport.finishPlayerViewportDrag();
-        rightClickCancelCandidate = pingArmed || laserToolActive || app.measuring.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT;
+        rightClickCancelCandidate = pointer.pingArmed || pointer.laserToolActive || app.measuring.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT;
         rightPressScreenX = event.getX();
         rightPressScreenY = event.getY();
         if (rightClickCancelCandidate || !openContextMenu(event, world, camera)) {
-            panningDmCamera = true;
+            pointer.panningDmCamera = true;
             startCameraX = camera.getX();
             startCameraY = camera.getY();
         }
@@ -382,8 +376,8 @@ final class DmCanvasController {
         updateHover(event.getX(), event.getY());
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
         CanvasMapRenderer.WorldPoint world = app.renderer.screenToWorld(
-                event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
-        if (laserToolActive && !panningDmCamera) {
+                event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), camera);
+        if (pointer.laserToolActive && !pointer.panningDmCamera) {
             app.playerWindow.addLaserPoint(world.x(), world.y());
             return;
         }
@@ -393,7 +387,7 @@ final class DmCanvasController {
             }
             return;
         }
-        if (panningDmCamera) {
+        if (pointer.panningDmCamera) {
             double dxScreen = event.getX() - lastMouseX;
             double dyScreen = event.getY() - lastMouseY;
             camera.setX(camera.getX() - dxScreen / camera.getZoom());
@@ -420,12 +414,12 @@ final class DmCanvasController {
         }
         if (event.getButton() == MouseButton.SECONDARY && rightClickCancelCandidate) {
             rightClickCancelCandidate = false;
-            if (panningDmCamera && Math.hypot(event.getX() - rightPressScreenX, event.getY() - rightPressScreenY)
+            if (pointer.panningDmCamera && Math.hypot(event.getX() - rightPressScreenX, event.getY() - rightPressScreenY)
                     <= Tuning.RIGHT_CLICK_MAX_MOVE.get()) {
                 DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
                 camera.setX(startCameraX);
                 camera.setY(startCameraY);
-                panningDmCamera = false;
+                pointer.panningDmCamera = false;
                 cancelActiveTool();
                 return;
             }
@@ -440,7 +434,7 @@ final class DmCanvasController {
         app.imageLayers.draggingLayer = false;
         app.imageLayers.resizingLayer = false;
         app.lightEditing.draggingLight = false;
-        panningDmCamera = false;
+        pointer.panningDmCamera = false;
         app.playerViewport.draggingPlayerViewport = false;
         app.fogEditing.fogDragging = false;
         app.fogEditing.fogBeforeSnapshot = null;
@@ -448,7 +442,7 @@ final class DmCanvasController {
 
     /** Records a finished right-button camera pan as one history step. */
     private void recordCameraPan() {
-        if (!panningDmCamera) {
+        if (!pointer.panningDmCamera) {
             return;
         }
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
@@ -473,10 +467,10 @@ final class DmCanvasController {
     }
 
     Cursor toolCursor() {
-        if (laserToolActive) {
+        if (pointer.laserToolActive) {
             return Cursor.CROSSHAIR;
         }
-        if (pingArmed) {
+        if (pointer.pingArmed) {
             return Icons.cursor(MaterialDesignC.CROSSHAIRS_GPS, 0.5, 0.5);
         }
         if (app.measuring.measureMode != null) {
@@ -491,9 +485,9 @@ final class DmCanvasController {
             DmProject.TokenInstance token = app.tokenEditing.findToken(app.state.getSelectedTokenId());
             if (token != null) {
                 DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-                app.indicators.drawSizeLabel(gc, app.indicators.formatTiles(token.getSizeTiles()) + " tiles",
-                        app.renderer.worldToScreenX(token.getX(), app.dmFogCanvas.getWidth(), camera),
-                        app.renderer.worldToScreenY(token.getY(), app.dmFogCanvas.getHeight(), camera));
+                MapToolIndicators.drawSizeLabel(gc, MapToolIndicators.formatTiles(token.getSizeTiles()) + " tiles",
+                        app.renderer.worldToScreenX(token.getX(), app.mapView.dmFogCanvas.getWidth(), camera),
+                        app.renderer.worldToScreenY(token.getY(), app.mapView.dmFogCanvas.getHeight(), camera));
             }
         }
         toolHandler().drawPreview(gc);
@@ -516,13 +510,13 @@ final class DmCanvasController {
         app.state.setActiveTool(tool == null ? EditorTool.SELECT : tool);
         if (app.state.getActiveTool().isAoeTool()) {
             app.state.setSelectedOverlayId(null);
-            app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
+            app.overlayControls.colorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
         }
         if (app.state.getActiveTool() != EditorTool.SELECT) {
             app.measuring.setMeasureMode(null);
         }
         app.fogEditing.roomPreview = null;
-        geometryPreviewHover = false;
+        pointer.geometryPreviewHover = false;
         if (app.state.getActiveTool() == EditorTool.TEXT || app.state.getActiveTool() == EditorTool.ROOM_LABEL) {
             if (!app.state.getProject().isTextLayerVisible()) {
                 app.textEditing.setTextLayerVisible(true);
@@ -538,10 +532,10 @@ final class DmCanvasController {
         app.overlayEditing.draftOverlay = null;
         app.wallEditing.draftWall = null;
         app.controls.toolButtons.forEach((key, button) -> button.setSelected(key == app.state.getActiveTool()));
-        if (pingArmed) {
+        if (pointer.pingArmed) {
             setPingArmed(false);
         }
-        if (laserToolActive && tool != null && tool != EditorTool.SELECT) {
+        if (pointer.laserToolActive && tool != null && tool != EditorTool.SELECT) {
             setLaserToolActive(false);
         }
         app.indicators.updateToolChip();
@@ -566,11 +560,11 @@ final class DmCanvasController {
 
     /** Cursor for the current tool, or for what is under the mouse in Select mode. */
     void updateCanvasCursor() {
-        if (app.dmCanvas == null) {
+        if (app.mapView.dmCanvas == null) {
             return;
         }
         Cursor cursor;
-        if (panningDmCamera || app.lightEditing.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.textEditing.draggingText || app.tokenEditing.draggingToken || app.playerViewport.draggingPlayerViewport
+        if (pointer.panningDmCamera || app.lightEditing.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.textEditing.draggingText || app.tokenEditing.draggingToken || app.playerViewport.draggingPlayerViewport
                 || app.groupSelection.draggingGroup) {
             cursor = Cursor.CLOSED_HAND;
         } else if (app.tokenEditing.rotatingToken) {
@@ -579,13 +573,13 @@ final class DmCanvasController {
             cursor = app.textEditing.textResizeCursor(app.textEditing.resizingTextHandle);
         } else if (app.imageLayers.resizingLayer || app.overlayEditing.resizingOverlay || app.tokenEditing.resizingToken) {
             cursor = Cursor.SE_RESIZE;
-        } else if (pingArmed || laserToolActive || app.measuring.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT) {
+        } else if (pointer.pingArmed || pointer.laserToolActive || app.measuring.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT) {
             cursor = toolCursor();
         } else {
-            cursor = hoverInsideCanvas ? selectHoverCursor(hoverWorldX, hoverWorldY) : Cursor.DEFAULT;
+            cursor = pointer.hoverInsideCanvas ? selectHoverCursor(pointer.hoverWorldX, pointer.hoverWorldY) : Cursor.DEFAULT;
         }
-        if (app.dmCanvas.getCursor() != cursor) {
-            app.dmCanvas.setCursor(cursor);
+        if (app.mapView.dmCanvas.getCursor() != cursor) {
+            app.mapView.dmCanvas.setCursor(cursor);
         }
     }
 
@@ -635,12 +629,12 @@ final class DmCanvasController {
 
     void updateHover(double screenX, double screenY) {
         CanvasMapRenderer.WorldPoint world = app.renderer.screenToWorld(
-                screenX, screenY, app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
-        hoverInsideCanvas = true;
-        geometryPreviewHover = screenX >= 0 && screenY >= 0
-                && screenX < app.dmCanvas.getWidth() && screenY < app.dmCanvas.getHeight();
-        hoverWorldX = world.x();
-        hoverWorldY = world.y();
+                screenX, screenY, app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
+        pointer.hoverInsideCanvas = true;
+        pointer.geometryPreviewHover = screenX >= 0 && screenY >= 0
+                && screenX < app.mapView.dmCanvas.getWidth() && screenY < app.mapView.dmCanvas.getHeight();
+        pointer.hoverWorldX = world.x();
+        pointer.hoverWorldY = world.y();
     }
 
     void addPing(double worldX, double worldY) {
@@ -667,14 +661,14 @@ final class DmCanvasController {
             app.measuring.setMeasureMode(null);
             setActiveTool(EditorTool.SELECT);
         }
-        laserToolActive = active;
+        pointer.laserToolActive = active;
         if (app.controls.laserToggle != null && app.controls.laserToggle.isSelected() != active) {
             app.controls.laserToggle.setSelected(active);
         }
         if (active) {
             app.status("Laser pointer: move the mouse to point at the map.");
-            if (hoverInsideCanvas) {
-                app.playerWindow.addLaserPoint(hoverWorldX, hoverWorldY);
+            if (pointer.hoverInsideCanvas) {
+                app.playerWindow.addLaserPoint(pointer.hoverWorldX, pointer.hoverWorldY);
             }
         } else {
             app.playerWindow.laserTrail.clear();
@@ -687,13 +681,13 @@ final class DmCanvasController {
         if (armed && app.state.getActiveTool() == EditorTool.WALL_DRAW) {
             app.wallEditing.draftWall = null;
         }
-        if (armed && laserToolActive) {
+        if (armed && pointer.laserToolActive) {
             setLaserToolActive(false);
         }
         if (armed) {
             app.measuring.setMeasureMode(null);
         }
-        pingArmed = armed;
+        pointer.pingArmed = armed;
         if (app.controls.pingToggle != null && app.controls.pingToggle.isSelected() != armed) {
             app.controls.pingToggle.setSelected(armed);
         }
@@ -707,8 +701,8 @@ final class DmCanvasController {
     boolean interactionInProgress() {
         return app.tokenEditing.draggingToken || app.tokenEditing.resizingToken || app.tokenEditing.rotatingToken || app.imageLayers.draggingLayer || app.imageLayers.resizingLayer || app.lightEditing.draggingLight || app.fogEditing.fogDragging || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay
                 || app.textEditing.draggingText || app.textEditing.resizingTextHandle >= 0 || app.textEditing.draftText != null
-                || app.playerViewport.draggingPlayerViewport || panningDmCamera
-                || (app.wallEditing.draftWall != null && (app.state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
+                || app.playerViewport.draggingPlayerViewport || pointer.panningDmCamera
+                || (app.wallEditing.draftWall != null && (app.state.getActiveTool() != EditorTool.WALL_DRAW || pointer.canvasMouseDown))
                 || app.overlayEditing.draftOverlay != null;
     }
 
@@ -716,7 +710,7 @@ final class DmCanvasController {
         if (!Objects.equals(previousPortal, app.wallEditing.hoveredInteractableId())) {
             app.dmHoverPending = true;
         }
-        if (hoverInsideCanvas && (app.state.getActiveTool() != EditorTool.SELECT || pingArmed || laserToolActive)) {
+        if (pointer.hoverInsideCanvas && (app.state.getActiveTool() != EditorTool.SELECT || pointer.pingArmed || pointer.laserToolActive)) {
             app.lastInputNanos = System.nanoTime();
         }
     }

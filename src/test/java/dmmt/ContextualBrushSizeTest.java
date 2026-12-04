@@ -481,9 +481,9 @@ class ContextualBrushSizeTest {
                                 .x1(edge[0]).y1(edge[1]).x2(edge[2]).y2(edge[3]).build());
                     }
                 }
-                f.app.canvas.hoverInsideCanvas = true;
-                f.app.canvas.hoverWorldX = 0.0;
-                f.app.canvas.hoverWorldY = 0.0;
+                f.app.pointer.hoverInsideCanvas = true;
+                f.app.pointer.hoverWorldX = 0.0;
+                f.app.pointer.hoverWorldY = 0.0;
                 FogMask.Snapshot before = mask.snapshot();
                 Color revealColor = Color.web(enclosed ? "#7CFFB2" : "#FFB020");
                 assertRoomPreviewColor(f, revealColor);
@@ -523,7 +523,7 @@ class ContextualBrushSizeTest {
     }
 
     private static void assertRoomPreviewColor(Fixture f, Color expected) throws Exception {
-        Canvas canvas = (Canvas) f.app.dmFogCanvas;
+        Canvas canvas = (Canvas) f.app.mapView.dmFogCanvas;
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
         f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         SnapshotParameters parameters = new SnapshotParameters();

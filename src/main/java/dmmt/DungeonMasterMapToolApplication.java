@@ -96,7 +96,7 @@ import javafx.scene.input.InputEvent;
  * remote workspace and online play). Collaborators reach shared parts through this class's package-private members.
  * Everything here runs on the JavaFX application thread unless a method says otherwise.
  */
-public class DungeonMasterMapToolApplication extends Application {
+public class DungeonMasterMapToolApplication extends Application implements StatusReporter {
     static final Log LOG = Log.of(DungeonMasterMapToolApplication.class);
     static final String PREF_PLAYER_SCREEN_INDEX = "player.screenIndex";
     static final String PREF_SCREEN_DIAGONAL_PREFIX = "player.screenDiagonalInches.";
@@ -125,6 +125,11 @@ public class DungeonMasterMapToolApplication extends Application {
     final ProjectService projectService = new ProjectService();
     /** The open map, its files, the active tool and the selection; package-private for tests. */
     final EditorState state = new EditorState();
+    /** Pointer position and gestures on the DM map, written by {@link DmCanvasController}. */
+    final MapPointer pointer = new MapPointer();
+    final OverlayControls overlayControls = new OverlayControls();
+    final TextControls textControls = new TextControls();
+    final ControlsSync controlsSync = new ControlsSync();
     DmControlApi controlApi;
     RemoteOperationLink remoteOperationLink;
     RemoteMaps remoteMapsHost;
@@ -152,10 +157,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     boolean stopping;
 
-    Canvas dmBaseCanvas;
-    Canvas dmCanvas;
-    Canvas dmForegroundCanvas;
-    Canvas dmFogCanvas;
     Label playerOutputLabel;
     ComboBox<String> playerScreenSelector;
     Stage primaryStage;
@@ -538,12 +539,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 "dmmap-projects");
     }
 
-    void status(String text) {
+    @Override
+    public void status(String text) {
         LOG.info("{}", text);
         showStatus(text);
     }
 
-    void statusFailure(String text, Throwable failure) {
+    @Override
+    public void statusFailure(String text, Throwable failure) {
         LOG.warn("{}", text, failure);
         showStatus(text);
     }
@@ -610,46 +613,50 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
+    final DmMapView mapView = new DmMapView(this);
+    final EditingContext editing = new EditingContext(state, editorHistory, renderer, mapView, pointer,
+            new MapContextMenu(mapView), this);
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
     final MapSessionController mapSession = new MapSessionController(this);
     final AutoSave autoSave = new AutoSave(this, mapSession);
     final ImageLayerImport imageImport = new ImageLayerImport(this);
     final MultiLevelController multiLevel = new MultiLevelController(this);
     final WallPortalEditing wallEditing = new WallPortalEditing(this);
-    final OverlayEditing overlayEditing = new OverlayEditing(this);
+    final OverlayEditing overlayEditing = new OverlayEditing(editing, brushSize, overlayControls, controlsSync);
     final TextEditing textEditing = new TextEditing(this);
     final TokenEditing tokenEditing = new TokenEditing(this);
     final LightEditing lightEditing = new LightEditing(this);
     final GroupSelection groupSelection = new GroupSelection(this);
-    final SelectionClipboard clipboard = new SelectionClipboard(this);
+    final SelectionClipboard clipboard = new SelectionClipboard(editing, groupSelection, tokenEditing, lightEditing,
+            textEditing, overlayEditing);
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
     final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
     final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(this);
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);
     final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
-    final FogEditing fogEditing = new FogEditing(this);
+    final FogEditing fogEditing = new FogEditing(editing, brushSize, textEditing, () -> this.controls.syncControlsFromProject());
     final DmCanvasController canvas = new DmCanvasController(this);
     final AtmosphereControls atmosphere = new AtmosphereControls(this);
     final ControlsPanel controls = new ControlsPanel(this);
     final LibraryActions library = new LibraryActions(this);
-    final ImageLayerEditing imageLayers = new ImageLayerEditing(this);
+    final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
     final OnlineMeasuring measuring = new OnlineMeasuring(this);
     final MapDropTarget mapDrops = new MapDropTarget(this);
     final MapToolIndicators indicators = new MapToolIndicators(state, new MapToolIndicators.Host() {
         @Override
         public Canvas mapCanvas() {
-            return dmCanvas;
+            return mapView.dmCanvas;
         }
 
         @Override
         public boolean laserPointerActive() {
-            return canvas.laserToolActive;
+            return pointer.laserToolActive;
         }
 
         @Override
         public boolean pingArmed() {
-            return canvas.pingArmed;
+            return pointer.pingArmed;
         }
 
         @Override
@@ -657,7 +664,6 @@ public class DungeonMasterMapToolApplication extends Application {
             return measuring.measureMode != null;
         }
     });
-    final DmMapView mapView = new DmMapView(this);
     final RenderDiagnostics diagnostics = new RenderDiagnostics();
     final FrameLoop frameLoop = new FrameLoop(this);
     final DmSceneInput sceneInput = new DmSceneInput(this);

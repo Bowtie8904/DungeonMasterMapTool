@@ -104,7 +104,7 @@ class LocalControlApiTest {
     void opacityCommandsCommitMouseReleaseUndoOnceAndNeverTriggerPointerActions() throws Exception {
         onFx(() -> {
             Fixture fixture = fixture();
-            Slider slider = (Slider) fixture.app().controls.overlayAlphaSlider;
+            Slider slider = (Slider) fixture.app().overlayControls.alphaSlider;
             slider.getParent().setOnMousePressed(event -> fail("API gesture must not bubble to pointer actions"));
             fixture.api().execute("effects.opacity", Map.of("value", "0.8"));
             assertEquals(.8, fixture.selected().getAlpha(), 1e-9);

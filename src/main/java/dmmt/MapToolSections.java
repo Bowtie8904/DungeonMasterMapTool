@@ -63,7 +63,7 @@ final class MapToolSections {
         panel.fogToggleButton = Icons.toggle(MaterialDesignW.WEATHER_FOG,
                 "Fog of war on / off — revealed areas are remembered while fog is off");
         panel.fogToggleButton.setOnAction(e -> {
-            if (panel.syncingControls) {
+            if (panel.controlsSync.active) {
                 return;
             }
             boolean enabled = panel.fogToggleButton.isSelected();
@@ -163,7 +163,7 @@ final class MapToolSections {
             ToggleButton button = Icons.toggle(AtmosphereControls.timeOfDayIcon(preset), "Time of day: " + preset.label());
             button.setToggleGroup(timeGroup);
             button.setOnAction(e -> {
-                if (panel.syncingControls) {
+                if (panel.controlsSync.active) {
                     return;
                 }
                 if (!button.isSelected()) {
@@ -190,7 +190,7 @@ final class MapToolSections {
                 "Lock / unlock the image layer — while locked, map images can't be selected, moved, resized or deleted "
                         + "(lights, doors and all other tools still work)");
         panel.imageLockToggle.setOnAction(e -> {
-            if (!panel.syncingControls) {
+            if (!panel.controlsSync.active) {
                 app.imageLayers.setImageLayerLocked(panel.imageLockToggle.isSelected());
             }
         });

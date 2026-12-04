@@ -1,11 +1,14 @@
 package dmmt;
 
+import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorMath;
+import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.service.RoomFillService;
+import javafx.beans.property.DoubleProperty;
 import javafx.scene.Scene;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.KeyCode;
@@ -19,7 +22,16 @@ import javafx.scene.input.KeyEvent;
  * <p>Runs on the JavaFX application thread; edits are recorded through the editor history with fog snapshots.
  */
 final class FogEditing {
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final EditorHistory history;
+    private final CanvasMapRenderer renderer;
+    private final DmMapView view;
+    private final MapPointer pointer;
+    private final StatusReporter reporter;
+    private final DoubleProperty brushSize;
+    private final TextEditing textEditing;
+    /** Brings the DM controls in line with the open map after the fog was switched on or off. */
+    private final Runnable syncControls;
     boolean fogDragging;
     double fogDragStartWorldX;
     double fogDragStartWorldY;
@@ -33,12 +45,20 @@ final class FogEditing {
     RoomFillService.Result roomPreview;
     boolean roomHidePreview;
 
-    FogEditing(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    FogEditing(EditingContext context, DoubleProperty brushSize, TextEditing textEditing, Runnable syncControls) {
+        this.state = context.state();
+        this.history = context.history();
+        this.renderer = context.renderer();
+        this.view = context.view();
+        this.pointer = context.pointer();
+        this.reporter = context.reporter();
+        this.brushSize = brushSize;
+        this.textEditing = textEditing;
+        this.syncControls = syncControls;
     }
 
     double brushRadiusWorld() {
-        return app.brushSize.get() * app.state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
+        return brushSize.get() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
     }
 
     void paintBrushSegment(FogMask mask, double fromX, double fromY, double toX, double toY) {
@@ -48,12 +68,12 @@ final class FogEditing {
         int steps = Math.max(1, (int) Math.ceil(length / step));
         for (int i = 1; i <= steps; i++) {
             double t = (double) i / steps;
-            mask.applyCircle(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, radius, app.state.getActiveTool().reveal());
+            mask.applyCircle(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, radius, state.getActiveTool().reveal());
         }
     }
 
     void fillFog(boolean reveal) {
-        FogMask mask = app.state.getProject().getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         if (mask == null) {
             return;
         }
@@ -61,24 +81,24 @@ final class FogEditing {
         mask.applyRect(mask.getOriginX(), mask.getOriginY(), mask.getWidth(), mask.getHeight(), reveal);
         FogMask.Snapshot after = mask.snapshot();
         if (!before.sameBits(after)) {
-            app.editorHistory.record(reveal ? "Reveal all fog" : "Hide all fog", () -> app.editorHistory.restoreFog(after), () -> app.editorHistory.restoreFog(before));
+            history.record(reveal ? "Reveal all fog" : "Hide all fog", () -> history.restoreFog(after), () -> history.restoreFog(before));
         }
-        app.status(reveal ? "Revealed the whole map." : "Covered the whole map with fog.");
+        reporter.status(reveal ? "Revealed the whole map." : "Covered the whole map with fog.");
     }
 
     void setFogEnabled(boolean enabled) {
-        app.state.getProject().getFog().setEnabled(enabled);
-        app.controls.syncControlsFromProject();
+        state.getProject().getFog().setEnabled(enabled);
+        syncControls.run();
     }
 
     RoomFillService.Result roomAt(double worldX, double worldY) {
-        FogMask mask = app.state.getProject().getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         if (mask == null) {
             return null;
         }
-        long signature = RoomFillService.geometrySignature(mask, app.state.getProject().getWalls(), app.state.getProject().getInteractables());
+        long signature = RoomFillService.geometrySignature(mask, state.getProject().getWalls(), state.getProject().getInteractables());
         if (roomBarrier == null || signature != roomBarrierSignature) {
-            roomBarrier = RoomFillService.buildBarrier(mask, app.state.getProject().getWalls(), app.state.getProject().getInteractables());
+            roomBarrier = RoomFillService.buildBarrier(mask, state.getProject().getWalls(), state.getProject().getInteractables());
             roomBarrierSignature = signature;
             roomPreview = null;
         }
@@ -96,45 +116,45 @@ final class FogEditing {
     }
 
     void revealRoomAt(double worldX, double worldY, boolean reveal) {
-        if (!app.state.getProject().getFog().isEnabled()) {
-            app.status("Fog is off. Turn fog on to edit it.");
+        if (!state.getProject().getFog().isEnabled()) {
+            reporter.status("Fog is off. Turn fog on to edit it.");
             return;
         }
-        FogMask mask = app.state.getProject().getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         RoomFillService.Result room = mask == null ? null : roomAt(worldX, worldY);
         if (room == null || room.isEmpty()) {
-            app.status("Click inside a room, not on a wall.");
+            reporter.status("Click inside a room, not on a wall.");
             return;
         }
         FogMask.Snapshot before = mask.snapshot();
         mask.applyCells(room.cells().stream().toArray(), reveal);
         FogMask.Snapshot after = mask.snapshot();
         if (!before.sameBits(after)) {
-            app.editorHistory.record(reveal ? "Reveal room" : "Hide room", () -> app.editorHistory.restoreFog(after), () -> app.editorHistory.restoreFog(before));
+            history.record(reveal ? "Reveal room" : "Hide room", () -> history.restoreFog(after), () -> history.restoreFog(before));
         }
         String verb = reveal ? "Revealed" : "Covered";
-        app.status(room.leaked()
+        reporter.status(room.leaked()
                 ? verb + " an area that is not closed off — check for gaps in the walls."
                 : verb + " the room.");
     }
 
     void drawRoomPreview(GraphicsContext gc) {
-        FogMask mask = app.state.getProject().getFog().getMask();
-        boolean labelPreview = app.state.getActiveTool() == EditorTool.ROOM_LABEL;
-        if (!app.canvas.hoverInsideCanvas || (labelPreview && !app.canvas.geometryPreviewHover) || mask == null
-                || app.textEditing.editingTextId != null || app.canvas.pingArmed || app.canvas.laserToolActive
-                || app.canvas.panningDmCamera || (!labelPreview && !app.state.getProject().getFog().isEnabled())) {
+        FogMask mask = state.getProject().getFog().getMask();
+        boolean labelPreview = state.getActiveTool() == EditorTool.ROOM_LABEL;
+        if (!pointer.hoverInsideCanvas || (labelPreview && !pointer.geometryPreviewHover) || mask == null
+                || textEditing.editingTextId != null || pointer.pingArmed || pointer.laserToolActive
+                || pointer.panningDmCamera || (!labelPreview && !state.getProject().getFog().isEnabled())) {
             return;
         }
-        RoomFillService.Result room = roomAt(app.canvas.hoverWorldX, app.canvas.hoverWorldY);
+        RoomFillService.Result room = roomAt(pointer.hoverWorldX, pointer.hoverWorldY);
         if (room == null || room.isEmpty()) {
             return;
         }
-        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
-        CanvasMapRenderer.WorldPoint topLeft = app.renderer.screenToWorld(0, 0, w, h, camera);
-        CanvasMapRenderer.WorldPoint bottomRight = app.renderer.screenToWorld(w, h, w, h, camera);
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
+        double w = view.dmFogCanvas.getWidth();
+        double h = view.dmFogCanvas.getHeight();
+        CanvasMapRenderer.WorldPoint topLeft = renderer.screenToWorld(0, 0, w, h, camera);
+        CanvasMapRenderer.WorldPoint bottomRight = renderer.screenToWorld(w, h, w, h, camera);
         double cell = mask.getCellSize();
         int cols = mask.getCols();
         int minCol = Math.max(0, (int) Math.floor((Math.min(topLeft.x(), bottomRight.x()) - mask.getOriginX()) / cell));
@@ -146,7 +166,7 @@ final class FogEditing {
         BitSet cells = room.cells();
         double cellScreen = cell * camera.getZoom();
         for (int row = minRow; row <= maxRow; row++) {
-            double y = app.renderer.worldToScreenY(mask.getOriginY() + row * cell, h, camera);
+            double y = renderer.worldToScreenY(mask.getOriginY() + row * cell, h, camera);
             int col = minCol;
             while (col <= maxCol) {
                 if (!cells.get(row * cols + col)) {
@@ -157,7 +177,7 @@ final class FogEditing {
                 while (col <= maxCol && cells.get(row * cols + col)) {
                     col++;
                 }
-                double x = app.renderer.worldToScreenX(mask.getOriginX() + runStart * cell, w, camera);
+                double x = renderer.worldToScreenX(mask.getOriginX() + runStart * cell, w, camera);
                 gc.fillRect(x, y, (col - runStart) * cellScreen + 0.5, cellScreen + 0.5);
             }
         }
@@ -176,11 +196,11 @@ final class FogEditing {
 
     /** Starts a reveal or hide stroke at the pressed point; a brush paints its first dab right away. */
     void beginStroke(double worldX, double worldY) {
-        if (!app.state.getProject().getFog().isEnabled()) {
-            app.status("Fog is off. Turn fog on to edit it.");
+        if (!state.getProject().getFog().isEnabled()) {
+            reporter.status("Fog is off. Turn fog on to edit it.");
             return;
         }
-        FogMask mask = app.state.getProject().getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         if (mask == null) {
             return;
         }
@@ -192,8 +212,8 @@ final class FogEditing {
         fogCurrentWorldX = worldX;
         fogCurrentWorldY = worldY;
         fogBeforeSnapshot = mask.snapshot();
-        if (!app.state.getActiveTool().rect()) {
-            mask.applyCircle(worldX, worldY, brushRadiusWorld(), app.state.getActiveTool().reveal());
+        if (!state.getActiveTool().rect()) {
+            mask.applyCircle(worldX, worldY, brushRadiusWorld(), state.getActiveTool().reveal());
         }
     }
 
@@ -202,10 +222,10 @@ final class FogEditing {
         if (!fogDragging) {
             return;
         }
-        FogMask mask = app.state.getProject().getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         fogCurrentWorldX = worldX;
         fogCurrentWorldY = worldY;
-        if (mask != null && !app.state.getActiveTool().rect()) {
+        if (mask != null && !state.getActiveTool().rect()) {
             paintBrushSegment(mask, fogLastWorldX, fogLastWorldY, worldX, worldY);
         }
         fogLastWorldX = worldX;
@@ -218,21 +238,21 @@ final class FogEditing {
             return false;
         }
         fogDragging = false;
-        FogMask mask = app.state.getProject().getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         if (mask != null && fogBeforeSnapshot != null) {
-            if (app.state.getActiveTool().rect()) {
+            if (state.getActiveTool().rect()) {
                 mask.applyRect(
                         Math.min(fogDragStartWorldX, fogCurrentWorldX),
                         Math.min(fogDragStartWorldY, fogCurrentWorldY),
                         Math.abs(fogCurrentWorldX - fogDragStartWorldX),
                         Math.abs(fogCurrentWorldY - fogDragStartWorldY),
-                        app.state.getActiveTool().reveal());
+                        state.getActiveTool().reveal());
             }
             FogMask.Snapshot before = fogBeforeSnapshot;
             FogMask.Snapshot after = mask.snapshot();
             if (!before.sameBits(after)) {
-                String label = app.state.getActiveTool().reveal() ? "Reveal fog" : "Hide fog";
-                app.editorHistory.record(label, () -> app.editorHistory.restoreFog(after), () -> app.editorHistory.restoreFog(before));
+                String label = state.getActiveTool().reveal() ? "Reveal fog" : "Hide fog";
+                history.record(label, () -> history.restoreFog(after), () -> history.restoreFog(before));
             }
         }
         fogBeforeSnapshot = null;
@@ -241,26 +261,26 @@ final class FogEditing {
 
     /** The dashed brush ring under the cursor, or the rectangle being dragged, in the color of reveal or hide. */
     void drawStrokePreview(GraphicsContext gc) {
-        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double w = app.dmFogCanvas.getWidth();
-        double h = app.dmFogCanvas.getHeight();
-        Color stroke = app.state.getActiveTool().reveal() ? Color.web("#7CFFB2") : Color.web("#FF8A7A");
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
+        double w = view.dmFogCanvas.getWidth();
+        double h = view.dmFogCanvas.getHeight();
+        Color stroke = state.getActiveTool().reveal() ? Color.web("#7CFFB2") : Color.web("#FF8A7A");
         gc.setStroke(stroke);
         gc.setLineWidth(1.5);
         gc.setLineDashes(6, 4);
-        if (app.state.getActiveTool().rect()) {
+        if (state.getActiveTool().rect()) {
             if (fogDragging) {
-                double x1 = app.renderer.worldToScreenX(fogDragStartWorldX, w, camera);
-                double y1 = app.renderer.worldToScreenY(fogDragStartWorldY, h, camera);
-                double x2 = app.renderer.worldToScreenX(fogCurrentWorldX, w, camera);
-                double y2 = app.renderer.worldToScreenY(fogCurrentWorldY, h, camera);
+                double x1 = renderer.worldToScreenX(fogDragStartWorldX, w, camera);
+                double y1 = renderer.worldToScreenY(fogDragStartWorldY, h, camera);
+                double x2 = renderer.worldToScreenX(fogCurrentWorldX, w, camera);
+                double y2 = renderer.worldToScreenY(fogCurrentWorldY, h, camera);
                 gc.setFill(stroke.deriveColor(0, 1, 1, 0.15));
                 gc.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
                 gc.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
             }
-        } else if (app.canvas.hoverInsideCanvas) {
-            double cx = app.renderer.worldToScreenX(app.canvas.hoverWorldX, w, camera);
-            double cy = app.renderer.worldToScreenY(app.canvas.hoverWorldY, h, camera);
+        } else if (pointer.hoverInsideCanvas) {
+            double cx = renderer.worldToScreenX(pointer.hoverWorldX, w, camera);
+            double cy = renderer.worldToScreenY(pointer.hoverWorldY, h, camera);
             double r = brushRadiusWorld() * camera.getZoom();
             gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
         }

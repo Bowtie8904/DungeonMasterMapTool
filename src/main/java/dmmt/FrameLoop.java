@@ -86,7 +86,7 @@ final class FrameLoop {
         boolean animated = hasAnimation(app.state.getProject())
                 || (app.playerWindow.frozenPlayerProject != null && hasAnimation(app.playerWindow.frozenPlayerProject));
         boolean recentInput = now - app.lastInputNanos < Tuning.RECENT_INPUT_MS.get() * 1_000_000L
-                || app.playerWindow.laserActive || app.canvas.laserToolActive || !app.playerWindow.laserTrail.isEmpty() || !app.playerWindow.remoteLaserTrail.isEmpty()
+                || app.playerWindow.laserActive || app.pointer.laserToolActive || !app.playerWindow.laserTrail.isEmpty() || !app.playerWindow.remoteLaserTrail.isEmpty()
                 || fogFading || app.editorHistory.feedback().active(now) || viewportScrolling;
         return PerformanceMode.isEnabled()
                 ? recentInput ? Math.min(PerformanceMode.interactionFps(), targetFps)

@@ -27,7 +27,7 @@ final class DmSceneInput {
         // Clicks inside the popup never reach this scene, so any click here is "outside" the menu.
         scene.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             app.groupSelection.finishNudge();
-            app.lightEditing.hideLightMenu();
+            app.editing.contextMenu().hide();
         });
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> toggleOnlinePause(scene, event));
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> activatePartyMember(scene, event));
@@ -61,10 +61,10 @@ final class DmSceneInput {
                 || event.isShiftDown() || event.isMetaDown()) return;
         if (embeddedContentHasFocus(scene)
                 || scene.getFocusOwner() instanceof TextInputControl || app.textEditing.textEditor.isFocused()) return;
-        if (app.state.getActiveTool() != EditorTool.SELECT || app.canvas.laserToolActive || app.canvas.interactionInProgress()) return;
+        if (app.state.getActiveTool() != EditorTool.SELECT || app.pointer.laserToolActive || app.canvas.interactionInProgress()) return;
         if (app.onlinePanel == null) return;
         Node focus = scene.getFocusOwner();
-        if (focus != app.dmCanvas && !app.onlinePanel.partyDock().containsFocus(focus)) return;
+        if (focus != app.mapView.dmCanvas && !app.onlinePanel.partyDock().containsFocus(focus)) return;
         if (app.onlinePanel.partyDock().activateNumberShortcut(number)) event.consume();
     }
 
@@ -91,7 +91,7 @@ final class DmSceneInput {
         if (scene.getFocusOwner() instanceof TextInputControl) {
             return;
         }
-        if (app.canvas.laserToolActive && event.getCode() != KeyCode.ESCAPE && event.getCode() != KeyCode.P
+        if (app.pointer.laserToolActive && event.getCode() != KeyCode.ESCAPE && event.getCode() != KeyCode.P
                 && event.getCode() != KeyCode.L) {
             return;
         }
@@ -153,7 +153,7 @@ final class DmSceneInput {
             return true;
         }
         if (code == KeyCode.L && !event.isControlDown() && !event.isAltDown() && !event.isMetaDown()) {
-            app.canvas.setLaserToolActive(!app.canvas.laserToolActive);
+            app.canvas.setLaserToolActive(!app.pointer.laserToolActive);
             event.consume();
             return true;
         }

@@ -83,7 +83,7 @@ final class AtmosphereControls {
         lightTintValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(newValue.doubleValue()));
@@ -92,7 +92,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitLightTint();
             }
         });
@@ -131,7 +131,7 @@ final class AtmosphereControls {
         brightCoreValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(newValue.doubleValue()));
@@ -140,7 +140,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitBrightCore();
             }
         });
@@ -177,7 +177,7 @@ final class AtmosphereControls {
         ambientBrightnessValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(formatAmbientBrightness(newValue.doubleValue()));
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getLighting().putAmbientBrightness(app.state.getProject().getLighting().getTimeOfDayPreset(), newValue.doubleValue());
@@ -186,7 +186,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitAmbientBrightness();
             }
         });
@@ -306,7 +306,7 @@ final class AtmosphereControls {
         weatherBox.setMaxWidth(Double.MAX_VALUE);
         Icons.tooltip(weatherBox, "Ambient weather for this map, shown to DM and players above the map and below fog and text.");
         weatherBox.setOnAction(e -> {
-            if (!app.controls.syncingControls && weatherBox.getValue() != null) {
+            if (!app.controlsSync.active && weatherBox.getValue() != null) {
                 changeWeather(weatherBox.getValue().key(), currentWeather().getIntensity());
             }
         });
@@ -326,7 +326,7 @@ final class AtmosphereControls {
         weatherIntensityValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             app.state.getProject().getWeather().setIntensity(newValue.doubleValue());
@@ -335,7 +335,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitWeatherIntensity();
             }
         });
@@ -379,7 +379,7 @@ final class AtmosphereControls {
         lightningIntervalValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
             value.setText(String.format(Locale.ROOT, "%.1f s", newValue.doubleValue()));
-            if (app.controls.syncingControls) {
+            if (app.controlsSync.active) {
                 return;
             }
             currentWeather().setLightningIntervalSeconds(newValue.doubleValue());
@@ -388,7 +388,7 @@ final class AtmosphereControls {
             }
         });
         slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !app.controls.syncingControls) {
+            if (!changing && !app.controlsSync.active) {
                 commitLightningInterval();
             }
         });

@@ -427,7 +427,7 @@ final class LibraryActions {
                 app.status("Still working on the previous file operation.");
                 return;
             }
-            ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.dmBaseCanvas);
+            ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.mapView.dmBaseCanvas);
             ImagePyramidStore.Viewport player = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
             app.mapSession.setMapLoading(true, "Importing " + sourceName + "...");
             app.background.run("Importing " + sourceName + "...", "Import failed: ", () -> {

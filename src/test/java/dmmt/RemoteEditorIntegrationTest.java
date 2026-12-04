@@ -511,11 +511,11 @@ class RemoteEditorIntegrationTest {
             assertEquals(2, (f.client.state.getProject()).getActivePings().size());
             assertEquals(history, f.host.app.editorHistory.undoEntries().size());
 
-            f.client.canvas.hoverInsideCanvas = true;
-            f.client.canvas.laserToolActive = true;
+            f.client.pointer.hoverInsideCanvas = true;
+            f.client.pointer.laserToolActive = true;
             f.client.playerWindow.addLaserPoint(40.0, 50.0);
-            f.host.app.canvas.hoverInsideCanvas = true;
-            f.host.app.canvas.laserToolActive = true;
+            f.host.app.pointer.hoverInsideCanvas = true;
+            f.host.app.pointer.laserToolActive = true;
             f.host.app.playerWindow.addLaserPoint(80.0, 90.0);
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
             var receivedHost = (java.util.List<?>) f.host.app.playerWindow.remoteLaserTrail;

@@ -112,7 +112,7 @@ final class PlayerViewSections {
         gridOpacityValue.getStyleClass().add("value-label");
         panel.gridOpacitySlider.valueProperty().addListener((obs, oldValue, newValue) -> {
             gridOpacityValue.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (!panel.syncingControls) {
+            if (!panel.controlsSync.active) {
                 app.preferences.applyEdit(Tuning.GRID_OPACITY.key(), String.valueOf(newValue.doubleValue()));
             }
         });
@@ -127,14 +127,14 @@ final class PlayerViewSections {
         Icons.tooltip(app.playerScreenSelector, "Screen used for the player window");
         app.playerWindow.refreshPlayerScreenSelector();
         app.playerScreenSelector.setOnAction(e -> {
-            if (panel.syncingControls) return;
+            if (panel.controlsSync.active) return;
             app.playerWindow.rememberSelectedPlayerScreenIndex();
             if (panel.screenInchesSpinner != null) {
-                panel.syncingControls = true;
+                panel.controlsSync.active = true;
                 try {
                     panel.screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
                 } finally {
-                    panel.syncingControls = false;
+                    panel.controlsSync.active = false;
                 }
             }
         });
@@ -147,7 +147,7 @@ final class PlayerViewSections {
         panel.screenInchesSpinner = panel.createDoubleSpinner(PlayerWindowController.diagonalMin(), PlayerWindowController.diagonalMax(), app.playerWindow.loadScreenDiagonal(), 0.5, 84);
         Icons.tooltip(panel.screenInchesSpinner, "Diagonal of the player screen in inches (used for the 1-inch grid)");
         panel.screenInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
-            if (!panel.syncingControls && newValue != null) {
+            if (!panel.controlsSync.active && newValue != null) {
                 app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + app.playerWindow.selectedScreenIndex(), newValue);
                 LOG.info("Player screen diagonal set to {} in", newValue);
             }
@@ -157,7 +157,7 @@ final class PlayerViewSections {
                 app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, 1.0), 0.05, 84);
         Icons.tooltip(panel.tileInchesSpinner, "Size of one map tile on the player screen in inches");
         panel.tileInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
-            if (!panel.syncingControls && newValue != null) {
+            if (!panel.controlsSync.active && newValue != null) {
                 app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, newValue);
                 LOG.info("Player tile size set to {} in", newValue);
             }
@@ -185,13 +185,13 @@ final class PlayerViewSections {
         panel.playerZoomValue.getStyleClass().add("value-label");
         panel.playerZoomSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
             panel.playerZoomValue.setText(ControlsPanel.formatPlayerZoom(newValue.doubleValue()));
-            if (!panel.syncingControls) {
+            if (!panel.controlsSync.active) {
                 app.state.getProject().getViews().setPlayerZoomStep(newValue.doubleValue());
                 if (!panel.playerZoomSlider.isValueChanging()) LOG.info("Player view zoom step set to {}", ControlsPanel.formatPlayerZoom(newValue.doubleValue()));
             }
         });
         panel.playerZoomSlider.valueChangingProperty().addListener((obs, was, changing) -> {
-            if (!changing && !panel.syncingControls) LOG.info("Player view zoom step set to {}", ControlsPanel.formatPlayerZoom(panel.playerZoomSlider.getValue()));
+            if (!changing && !panel.controlsSync.active) LOG.info("Player view zoom step set to {}", ControlsPanel.formatPlayerZoom(panel.playerZoomSlider.getValue()));
         });
         panel.playerZoomSlider.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2) {

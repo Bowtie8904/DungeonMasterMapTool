@@ -39,16 +39,16 @@ final class MapDropTarget {
             Campaign campaign = app.onlinePanel.selectedCampaign();
             Campaign.Actor actor = app.onlinePanel.actorForDrop((String) board.getContent(OnlinePlayPanel.ACTOR));
             if (campaign != null && actor != null) {
-                var world = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(),
-                        app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
+                var world = app.renderer.screenToWorld(event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(),
+                        app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
                 app.tokenEditing.placeCampaignActor(campaign, actor, world.x(), world.y());
                 success = true;
             }
         } else if (board.hasContent(TokenBrowser.TOKEN)) {
             DmProject.TokenDefinition definition = app.tokenBrowser.resolveDefinition((String) board.getContent(TokenBrowser.TOKEN));
             if (definition != null) {
-                var world = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(),
-                        app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
+                var world = app.renderer.screenToWorld(event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(),
+                        app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
                 app.tokenEditing.addToken(definition, world.x(), world.y());
                 success = true;
             } else {
