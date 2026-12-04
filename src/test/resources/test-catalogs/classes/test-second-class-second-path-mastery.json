@@ -1,0 +1,19 @@
+{
+ "id": "test-second-class-second-path-mastery",
+ "name": "Test Second Class: Second Path",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Sage"
+ ],
+ "text": "A fictional subclass of the second class.",
+ "parent": "Test Second Class",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Test Second Mastery Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

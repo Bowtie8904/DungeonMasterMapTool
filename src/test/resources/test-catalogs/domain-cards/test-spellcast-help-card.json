@@ -1,0 +1,40 @@
+{
+ "id": "test-spellcast-help-card",
+ "name": "Test Spellcast Help Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "Spend a Hope to help an ally's Spellcast Roll with a d8.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-help",
+    "label": "Test spellcast help: d8",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "helpAlly",
+      "die": 8,
+      "spellcastOnly": true
+     }
+    ],
+    "texts": {
+     "button": "Test spellcast help: d8",
+     "chatButton": "Test spellcast help: d8",
+     "roll": "Test spellcast help: d8",
+     "reportTitle": "{source} - Test spellcast help: d8"
+    }
+   }
+  ]
+ }
+}

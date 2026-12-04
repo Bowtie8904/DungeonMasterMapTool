@@ -1,0 +1,95 @@
+{
+ "id": "test-shelter-cast-card",
+ "name": "Test Shelter Cast Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "Spend 2 Hope to raise a shelter that grants one more downtime move in your next rest; cast it before a rest from the rest dialog.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Shelter",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Shelter",
+       "name": "Test Shelter",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceSource",
+       "text": "One more downtime move in your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "rest-config",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "restConfig",
+            "extraMoves": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Shelter",
+     "chatButton": "Test Shelter",
+     "roll": "Test Shelter",
+     "reportTitle": "{source} - Test Shelter"
+    }
+   },
+   {
+    "id": "rest-shelter",
+    "label": "Test Cast Shelter",
+    "trigger": {
+     "type": "event",
+     "event": "rest.started",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "cast": "action-use",
+      "extraMoves": 1
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Test Shelter\")"
+      },
+      "unavailable": "Test shelter already raised"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Test Cast Shelter"
+    }
+   }
+  ]
+ }
+}

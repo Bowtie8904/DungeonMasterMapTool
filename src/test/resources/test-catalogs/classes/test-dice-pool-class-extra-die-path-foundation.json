@@ -1,0 +1,20 @@
+{
+ "id": "test-dice-pool-class-extra-die-path-foundation",
+ "name": "Test Dice Pool Class: Extra Die Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass rolling one more pool die.",
+ "parent": "Test Dice Pool Class",
+ "stage": "foundation",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Test Extra Die",
+   "text": "Roll one more die for the pool and keep the highest.",
+   "type": "subclass"
+  }
+ ]
+}

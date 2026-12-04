@@ -1,0 +1,155 @@
+{
+ "id": "test-token-class-token-path-foundation",
+ "name": "Test Token Class: Token Path",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "A fictional subclass whose features keep tokens on their cards.",
+ "parent": "Test Token Class",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Test Charm Tokens",
+   "text": "Once per rest, put Hope as tokens into a charm another character holds.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-charm-tokens",
+        "label": "Tokens",
+        "initial": 0,
+        "pool": "test-charm-tokens",
+        "reset": {
+         "per": "rest"
+        },
+        "cardOnly": true,
+        "while": {
+         "expr": "hasEffect(\"Test Charm source\")"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Imbue Charm",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "Test Hope amount",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hope.current"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Test not enough Hope",
+        "submit": "Test Imbue Charm"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "change",
+        "resource": {
+         "resource": "test-charm-tokens"
+        },
+        "operation": "set",
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Charm source",
+         "name": "Test Charm source",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "linked": {
+          "to": "itemHolder",
+          "item": {
+           "name": "Test Charm",
+           "note": "A test charm holding the creator's tokens."
+          },
+          "effect": {
+           "key": "Test Charm benefits",
+           "name": "Test Charm benefits",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Spend tokens from the creator's charm.",
+           "automation": {
+            "rules": [
+             {
+              "id": "pool-bindings",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "bindPool",
+                "id": "test-charm-tokens",
+                "pool": "test-charm-tokens",
+                "access": "write",
+                "actor": "source",
+                "label": "Test borrowed tokens"
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Imbue Charm",
+       "chatButton": "Test Imbue Charm",
+       "roll": "Test Imbue Charm",
+       "reportTitle": "{source} - Test Imbue Charm"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "spellcastTrait": "Knowledge"
+}

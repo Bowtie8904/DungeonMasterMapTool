@@ -1,0 +1,45 @@
+{
+ "id": "test-spellcast-difficulty-card",
+ "name": "Test Spellcast Difficulty Card",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 1,
+ "text": "Make a Spellcast Roll (12). On a success, clear 1 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-cast",
+    "label": "Test Spellcast Success",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Spellcast Difficulty Card",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Spellcast Success",
+     "reportTitle": "{source} - Test Spellcast Success"
+    },
+    "condition": {
+     "expr": "event.roll.critical || event.roll.total >= 12"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 12
+  }
+ }
+}

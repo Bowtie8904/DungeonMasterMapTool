@@ -1,0 +1,210 @@
+{
+ "id": "test-token-class-token-path-mastery",
+ "name": "Test Token Class: Token Path",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "A fictional subclass whose features keep tokens on their cards.",
+ "parent": "Test Token Class",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Test Ring Tokens",
+   "text": "Once per rest, gain tokens equal to your Spellcast trait.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-ring-tokens",
+        "label": "Tokens",
+        "initial": 0,
+        "pool": "test-ring-tokens",
+        "reset": {
+         "per": "rest"
+        },
+        "cardOnly": true,
+        "while": {
+         "expr": "hasEffect(\"Test Ring\")"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Ring Tokens",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "test-ring-tokens"
+        },
+        "amount": {
+         "expr": "max(0, actor.base.spellcast)"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Ring",
+         "name": "Test Ring",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Tokens are on the card.",
+         "while": {
+          "expr": "resources[\"test-ring-tokens\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "test-ring-tokens",
+              "pool": "test-ring-tokens",
+              "access": "read"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Ring Tokens",
+       "chatButton": "Test Ring Tokens",
+       "roll": "Test Ring Tokens",
+       "reportTitle": "{source} - Test Ring Tokens"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Phase Die",
+   "text": "Once per session, roll a d6 and keep the result as the phase die.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Roll Phase Die",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "label": "Test Phase Die",
+        "as": "phaseDie"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "text": "The phase die shows the rolled number.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 1,
+              "max": 6
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Roll Phase Die",
+       "chatButton": "Test Roll Phase Die",
+       "roll": "Test Roll Phase Die",
+       "reportTitle": "{source} - Test Roll Phase Die"
+      }
+     }
+    ],
+    "presentation": {
+     "effectCounters": [
+      {
+       "label": "Test phase die",
+       "effect": "Test Phase",
+       "cardOnly": true
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

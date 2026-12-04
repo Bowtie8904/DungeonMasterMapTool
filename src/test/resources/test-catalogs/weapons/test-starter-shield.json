@@ -1,0 +1,17 @@
+{
+ "id": "test-starter-shield",
+ "name": "Test Starter Shield",
+ "tier": 1,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "starter": true
+}

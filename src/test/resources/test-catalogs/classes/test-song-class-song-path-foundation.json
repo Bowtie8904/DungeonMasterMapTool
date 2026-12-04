@@ -1,0 +1,173 @@
+{
+ "id": "test-song-class-song-path-foundation",
+ "name": "Test Song Class: Song Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass granting three songs.",
+ "parent": "Test Song Class",
+ "stage": "foundation",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Test Song Performer",
+   "text": "Grants three songs, each once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "grantsFeatures": [
+      "Test Healing Song",
+      "Test Weakening Song",
+      "Test Hopeful Song"
+     ],
+     "groupGrantedFeatures": true
+    }
+   }
+  },
+  {
+   "name": "Test Healing Song",
+   "text": "Clear a Hit Point. Once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Healing Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Healing Song",
+       "chatButton": "Test Healing Song",
+       "roll": "Test Healing Song",
+       "reportTitle": "Song Path - Test Healing Song"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Weakening Song",
+   "text": "Weaken a target. Once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Weakening Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Test Weakening Song",
+       "chatButton": "Test Weakening Song",
+       "roll": "Test Weakening Song",
+       "reportTitle": "Song Path - Test Weakening Song"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Hopeful Song",
+   "text": "Gain a Hope. Once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Hopeful Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Hopeful Song",
+       "chatButton": "Test Hopeful Song",
+       "roll": "Test Hopeful Song",
+       "reportTitle": "Song Path - Test Hopeful Song"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

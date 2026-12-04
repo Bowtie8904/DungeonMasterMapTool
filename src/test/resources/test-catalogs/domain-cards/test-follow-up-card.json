@@ -1,0 +1,65 @@
+{
+ "id": "test-follow-up-card",
+ "name": "Test Follow Up Card",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 1,
+ "recall": 1,
+ "text": "Spend a Hope to look; from the report you may make a Spellcast Roll to look deeper.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test look",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "You looked. You may make a Spellcast Roll from this message to look deeper."
+     }
+    ],
+    "texts": {
+     "button": "Test look",
+     "chatButton": "Test look",
+     "roll": "Test look",
+     "reportTitle": "Test look"
+    },
+    "followUp": "action-deeper"
+   },
+   {
+    "id": "action-deeper",
+    "label": "Test look deeper",
+    "trigger": {
+     "type": "action",
+     "visibility": "chat"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "deeper",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test look deeper",
+     "chatButton": "Test look deeper: Spellcast",
+     "roll": "Test look deeper",
+     "reportTitle": "Test look deeper"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

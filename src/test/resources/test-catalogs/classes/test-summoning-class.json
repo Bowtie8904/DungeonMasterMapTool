@@ -1,0 +1,113 @@
+{
+ "id": "test-summoning-class",
+ "name": "Test Summoning Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
+ "text": "A fictional class with summoning circles (a resource and a pool per circle).",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Summoning Circles",
+   "text": "Your circles hold entities, up to your level in all.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-circle-1",
+        "label": "Test Circle One",
+        "initial": 0,
+        "pool": "test-circle-1",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Test circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "test-circle-2",
+        "label": "Test Circle Two",
+        "initial": 0,
+        "pool": "test-circle-2",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Test circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "test-circle-3",
+        "label": "Test Circle Three",
+        "initial": 0,
+        "pool": "test-circle-3",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Test circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       }
+      ]
+     }
+    ],
+    "presentation": {
+     "resourceLayout": "card"
+    }
+   }
+  },
+  {
+   "name": "Test First Circle Entity",
+   "text": "An entity of the first circle.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "test-circle-1",
+        "pool": "test-circle-1",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "test-circle-1",
+        "name": "Test First Entity"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

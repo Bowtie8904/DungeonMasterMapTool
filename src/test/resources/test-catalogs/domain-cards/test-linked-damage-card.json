@@ -1,0 +1,53 @@
+{
+ "id": "test-linked-damage-card",
+ "name": "Test Linked Damage Card",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Before an attack, mark a Stress to add twice your Strength to its damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-boost",
+    "label": "Test damage boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "linkedDamage": {
+       "expr": "2 * actor.stats.traits.Strength"
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "Add twice your Strength to damage",
+     "name": "Test Linked Damage Card",
+     "applied": "Test Linked Damage Card"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "boost"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,89 @@
+{
+ "id": "test-ward-card",
+ "name": "Test Ward Card",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 1,
+ "text": "Spend 3 Hope to ward another character: they clear a Hit Point instead of making a death move. A new ward replaces your old one.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose an ally",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Ward",
+         "name": "Test Ward",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSourceEverywhere",
+         "text": "Clear a Hit Point instead of making a death move.",
+         "automation": {
+          "rules": [
+           {
+            "id": "test-ward",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "deathMove",
+              "kind": "lifeWard",
+              "texts": {
+               "consumed": "{actor}: ward from {caster} used; cleared {amount} HP.",
+               "consumedNone": "{actor}: ward from {caster} used; cleared {amount} HP.",
+               "restEnded": "{actor}: the rest ended the wards cast by this character."
+              }
+             }
+            ]
+           }
+          ]
+         }
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test ward",
+     "chatButton": "Test ward",
+     "roll": "Test ward",
+     "reportTitle": "Test ward"
+    }
+   }
+  ]
+ }
+}

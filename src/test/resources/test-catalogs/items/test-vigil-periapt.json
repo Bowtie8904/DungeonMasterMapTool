@@ -1,0 +1,39 @@
+{
+ "id": "test-vigil-periapt",
+ "name": "Test Vigil Periapt",
+ "rarity": "Uncommon",
+ "text": "If a rest clears no HP or Stress, gain an effect until the next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-vigil",
+    "label": "Test Vigil",
+    "trigger": {
+     "type": "event",
+     "event": "rest.ended",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Vigil Effect",
+       "name": "Test Vigil Effect",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Until the next rest."
+      }
+     }
+    ],
+    "condition": {
+     "expr": "actor.tracks.hp.marked == event.rest.start.hp && actor.tracks.stress.marked == event.rest.start.stress"
+    },
+    "texts": {
+     "button": "Test Vigil"
+    }
+   }
+  ]
+ }
+}

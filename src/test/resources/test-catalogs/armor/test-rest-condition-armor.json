@@ -1,0 +1,70 @@
+{
+ "id": "test-rest-condition-armor",
+ "name": "Test Rest Condition Armor",
+ "tier": 1,
+ "armor": {
+  "score": 3,
+  "major": 6,
+  "severe": 13
+ },
+ "feature": {
+  "name": "Test Rest Conditions",
+  "text": "After a rest, clear 1 more Armor Slot if any is marked; clear 1 Stress if none was marked as the rest started."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-patch",
+    "label": "Test Patch",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "actor.tracks.armor.marked > 0"
+    },
+    "texts": {
+     "button": "Test Patch"
+    }
+   },
+   {
+    "id": "rest-calm",
+    "label": "Test Calm",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "event.rest.start.armor == 0"
+    },
+    "texts": {
+     "button": "Test Calm"
+    }
+   }
+  ]
+ }
+}

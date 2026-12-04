@@ -1,0 +1,67 @@
+{
+ "id": "test-death-move-card",
+ "name": "Test Death Move Card",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Once per long rest, instead of making a death move, spend a Hope to clear a Hit Point.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "battleHardened",
+      "counter": "source",
+      "texts": {
+       "title": "Test Death Move Card",
+       "description": "Spend a Hope to clear a Hit Point instead of a death move.",
+       "result": "Cleared {amount} HP instead of a death move."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test death move",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "deathMove",
+      "move": "battleHardened"
+     }
+    ],
+    "texts": {
+     "button": "Test death move",
+     "reportTitle": "{source} - Test death move"
+    }
+   }
+  ]
+ }
+}

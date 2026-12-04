@@ -1,0 +1,77 @@
+{
+ "id": "test-trait-choice-damage-card",
+ "name": "Test Trait Choice Damage Card",
+ "cardType": "Ability",
+ "domain": "Sage",
+ "level": 2,
+ "recall": 1,
+ "text": "On a weapon damage roll, add your Finesse or Agility.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-trait",
+    "label": "Test Trait Choice Damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Test damage trait",
+      "as": "trait",
+      "min": 1,
+      "max": 1,
+      "options": [
+       {
+        "id": "Finesse",
+        "label": "Finesse",
+        "detail": {
+         "expr": "actor.stats.traits.Finesse"
+        }
+       },
+       {
+        "id": "Agility",
+        "label": "Agility",
+        "detail": {
+         "expr": "actor.stats.traits.Agility"
+        }
+       }
+      ],
+      "inline": {
+       "default": {
+        "expr": "(actor.stats.traits.Finesse >= actor.stats.traits.Agility) ? \"Finesse\" : (\"Agility\")"
+       },
+       "ariaLabel": "Test damage trait"
+      }
+     },
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "coalesce(first(results.trait), \"Finesse\") == \"Finesse\" ? actor.stats.traits.Finesse : (actor.stats.traits.Agility)"
+      }
+     }
+    ],
+    "texts": {
+     "option": "Add Finesse or Agility to damage",
+     "name": "Test Trait Choice Damage Card",
+     "applied": "Test Trait Choice Damage Card"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "trait",
+     "optionValue": 0,
+     "selectionGroup": "test-trait-choice"
+    },
+    "condition": {
+     "expr": "event.roll.weapon && !contains(event.roll.tags, \"spelldamage\")"
+    }
+   }
+  ]
+ }
+}

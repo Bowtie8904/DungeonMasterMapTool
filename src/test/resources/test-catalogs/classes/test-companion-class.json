@@ -1,0 +1,20 @@
+{
+ "id": "test-companion-class",
+ "name": "Test Companion Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class whose subclass has a companion.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Companion Class Feature",
+   "text": "A feature without automation.",
+   "type": "class"
+  }
+ ]
+}

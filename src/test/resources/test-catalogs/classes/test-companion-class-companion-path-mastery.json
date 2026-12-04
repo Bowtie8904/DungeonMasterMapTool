@@ -1,0 +1,160 @@
+{
+ "id": "test-companion-class-companion-path-mastery",
+ "name": "Test Companion Class: Companion Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass with an animal companion.",
+ "parent": "Test Companion Class",
+ "stage": "mastery",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Test Advanced Training",
+   "text": "Two more companion training picks.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "companion-training",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "companionTraining",
+        "count": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Intercept",
+   "text": "Once per long rest, the companion takes the damage that would mark your last Hit Point.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-intercept",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test Intercept: companion",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "companionAvailable()"
+        },
+        "unavailable": "Test: the companion is unavailable"
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "damageGate",
+        "gate": "lastHp"
+       },
+       {
+        "type": "damageGate",
+        "gate": "noArmorSlot"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       },
+       {
+        "type": "companionIntercept",
+        "confirm": "Test: confirm the companion takes the damage."
+       }
+      ],
+      "description": "Once per long rest, the companion takes the damage.",
+      "texts": {
+       "option": "Test companion takes it",
+       "name": "Test Intercept"
+      }
+     },
+     {
+      "id": "mitigation-intercept-armored",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test Intercept: Armored companion",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "companionAvailable()"
+        },
+        "unavailable": "Test: the companion is unavailable"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "companionTraining(\"armored\") > 0"
+        },
+        "unavailable": "Test: the companion is not armored"
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "lastHp"
+       },
+       {
+        "type": "damageGate",
+        "gate": "noArmorSlot"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       },
+       {
+        "type": "companionIntercept",
+        "armored": true,
+        "confirm": "Test: confirm the companion takes the damage."
+       }
+      ],
+      "description": "Once per long rest, the companion takes the damage.",
+      "texts": {
+       "option": "Test armored companion takes it",
+       "name": "Test Intercept"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "id": "test-level-ten-card",
+ "name": "Test Level Ten Card",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 10,
+ "recall": 2,
+ "text": "A level 10 card without automation."
+}

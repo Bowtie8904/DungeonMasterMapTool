@@ -1,0 +1,48 @@
+{
+ "id": "test-purge-charm",
+ "name": "Test Purge Charm",
+ "rarity": "Uncommon",
+ "text": "Once per long rest, as a downtime move, end the Test Residue effect.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-purge",
+    "label": "Test Purge",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "removeEffect",
+      "key": "Test Residue"
+     }
+    ],
+    "texts": {
+     "button": "Test Purge",
+     "chatButton": "Test Purge",
+     "roll": "Test Purge",
+     "reportTitle": "{source} - Test Purge"
+    }
+   }
+  ]
+ }
+}

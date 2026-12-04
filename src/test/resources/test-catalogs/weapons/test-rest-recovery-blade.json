@@ -1,0 +1,47 @@
+{
+ "id": "test-rest-recovery-blade",
+ "name": "Test Rest Recovery Blade",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 0,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Test Rest Recovery",
+  "text": "While equipped, a rest clears 1 HP."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-recovery",
+    "label": "Test Blade Recovery",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Blade Recovery"
+    }
+   }
+  ]
+ }
+}

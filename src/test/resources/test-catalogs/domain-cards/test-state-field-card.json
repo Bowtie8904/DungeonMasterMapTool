@@ -1,0 +1,35 @@
+{
+ "id": "test-state-field-card",
+ "name": "Test State Field Card",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 2,
+ "recall": 0,
+ "text": "Keeps a difficulty number on the card.",
+ "automation": {
+  "rules": [
+   {
+    "id": "difficulty",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "state",
+      "id": "banishDifficulty",
+      "valueType": "number",
+      "optional": true
+     }
+    ]
+   }
+  ],
+  "presentation": {
+   "stateFields": [
+    {
+     "state": "banishDifficulty",
+     "label": "Test difficulty"
+    }
+   ]
+  }
+ }
+}

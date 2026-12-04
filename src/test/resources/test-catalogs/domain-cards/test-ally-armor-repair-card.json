@@ -1,0 +1,117 @@
+{
+ "id": "test-ally-armor-repair-card",
+ "name": "Test Ally Armor Repair Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "After your own Repair Armor or Repair All Armor, every other character clears 1 Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-modifier-0",
+    "label": "Test Ally Repair",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "automatic"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "repair"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test every other character",
+      "all": true,
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 0,
+      "max": 100,
+      "as": "allies"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.allies"
+      },
+      "item": "ally",
+      "maxIterations": 100,
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "armor"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "target": {
+         "expr": "locals.ally"
+        }
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "!event.rest.ally"
+    },
+    "texts": {
+     "button": "Test Ally Repair"
+    }
+   },
+   {
+    "id": "rest-modifier-1",
+    "label": "Test Ally Repair",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "automatic"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "repair-all"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test every other character",
+      "all": true,
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 0,
+      "max": 100,
+      "as": "allies"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.allies"
+      },
+      "item": "ally",
+      "maxIterations": 100,
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "armor"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "target": {
+         "expr": "locals.ally"
+        }
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "!event.rest.ally"
+    },
+    "texts": {
+     "button": "Test Ally Repair"
+    }
+   }
+  ]
+ }
+}

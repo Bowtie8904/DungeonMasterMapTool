@@ -1,0 +1,37 @@
+{
+ "id": "test-craft-recipe",
+ "name": "Test Craft Recipe",
+ "rarity": "Common",
+ "text": "As a downtime move, mark a Stress to craft a Test Healing Draught.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Craft",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "craft": "test-healing-draught"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Craft",
+     "chatButton": "Test Craft",
+     "roll": "Test Craft",
+     "reportTitle": "{source} - Test Craft"
+    }
+   }
+  ]
+ }
+}

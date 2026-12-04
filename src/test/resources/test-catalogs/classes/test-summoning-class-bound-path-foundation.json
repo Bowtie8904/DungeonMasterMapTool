@@ -1,0 +1,51 @@
+{
+ "id": "test-summoning-class-bound-path-foundation",
+ "name": "Test Summoning Class: Bound Path",
+ "kind": "subclass",
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
+ "text": "A fictional subclass whose entity is bound to a summoning circle.",
+ "parent": "Test Summoning Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Second Circle Entity",
+   "text": "An entity of the second circle.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "test-circle-2",
+        "pool": "test-circle-2",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "test-circle-2",
+        "name": "Test Second Entity"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

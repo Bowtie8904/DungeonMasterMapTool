@@ -1,0 +1,95 @@
+{
+ "id": "test-stance-class",
+ "name": "Test Stance Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class with a generated unarmed weapon and a Combo option.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Unarmed Strike",
+   "text": "Your unarmed strike is a two-handed weapon while no other weapon is active.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "unarmed-weapon",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "generatedWeapon",
+        "name": "Test Fist",
+        "slot": "Primary",
+        "range": "Melee",
+        "damage": "d8+d6",
+        "damageType": "phys",
+        "hands": 2,
+        "tier": 1,
+        "trait": "Strength"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Combo Strike",
+   "text": "Mark a Stress to start a combo strike.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-stress",
+      "label": "Test Combo Strike",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "outgoingDamage",
+        "combo": true
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "After a successful Melee weapon attack.",
+      "texts": {
+       "option": "Test start a combo strike",
+       "name": "Test Combo Strike",
+       "applied": "Test Combo Strike applied",
+       "combo": "Test combo rolls"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "stress"
+      },
+      "condition": {
+       "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
