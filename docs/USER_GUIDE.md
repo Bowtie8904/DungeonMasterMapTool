@@ -629,3 +629,75 @@ category, music file and sound effect**, addressed by the entry's library id
 (`/api/controls/audio/category/<id>`, `/api/controls/audio/track/<id>`, `/api/controls/audio/effect/<id>`), so renaming never breaks a configured
 button and a stream deck can switch the whole ambience with one press. `GET /api/controls` lists every endpoint
 with its current name.
+
+---
+
+## 19. Editing Daggerheart catalog entries
+
+The hosting DM can change any entry of the Daggerheart catalogs (a domain card, a weapon, a class, an ancestry...) without
+touching JSON: its name and card text, its numbers, and what it does in the game. The format behind it is described in
+[Daggerheart data](DAGGERHEART_DATA.md#how-the-entry-editor-maps-onto-the-format).
+
+**Opening the editor.** In the DM compendium press **Edit entries**; **Back to the compendium** returns. On the left pick a
+category, find an entry with the search box (or press **+ New entry** and give it a name), and click it. If you leave an entry
+that has unsaved changes, the editor asks first. An entry you are editing and have not saved shows "unsaved" in the list.
+
+**Basics.** The entry's name, its card text (**B**, **I** and **List** format it) and the fields of its category (level and
+domain for a domain card; damage, trait and range for a weapon; thresholds for armor; and so on). Under **More** are the
+picture and the id. The id is created from the name and stays the same when you rename the entry, so characters that hold
+the entry keep it. A live preview shows the card as players see it.
+
+**Automation.** An entry does things through *behaviours*, and each one reads like a sentence:
+
+- **WHEN** it happens: a button the player presses, a bonus that is always on, an option in a roll window or a button after a
+  roll, something that happens (a rest, taking damage), something that becomes true, or something another character claims.
+- **ONLY IF** a condition holds (optional). **+ Add a condition** adds rows such as "the roll is with Hope" or "your tier is at
+  least 2"; **All of these** / **Any of these** says how rows combine. Anything the rows cannot say can be written as a formula
+  (**Write a formula...**).
+- **DO** the steps, from top to bottom. **+ Add a step** opens the step picker: the most used steps first, a search box, and
+  the rare class mechanics in their own group. A step that does not fit this kind of behaviour is greyed out with the reason.
+  Open a step with **Edit** to change its settings; **Remove step** deletes it.
+
+Each behaviour can be moved up or down, duplicated or deleted, and **+ Add a behaviour** offers the kinds above with an
+example each. **In plain words** at the bottom of a behaviour is written automatically from its steps, so you can check that
+it says what the card says. An entry with features or spells (a class, for example) has a **Behaviours of** picker for the
+entry itself and for each feature or spell.
+
+**Numbers.** Wherever a step needs a number you choose **A fixed number**, **Based on...** (a trait, Proficiency, your level
+or tier, an earlier step's result, marked Hit Points and similar, with an optional "times" and "plus"), or **Expert formula**
+(some fields also offer **Depends on...**, one number or another by a condition, when the entry already uses one). Dice have
+their own picker (how many, which size, plus a bonus). A formula the editor cannot show as plain choices is marked
+**Custom** and kept exactly as it is, so editing the rest of the entry never changes it; change it in the expert view.
+
+**What players see.** Every behaviour has its own texts: the button on the sheet and in the chat, the title of the roll, the
+title of the chat report, and similar. Every one that applies must be filled in; the game does not make up a text for you.
+A new behaviour has them filled in from the entry's name, and a text that is missing is marked "required". Words in
+`{curly braces}` are filled in by the game (`{source}` is the entry's name, `{amount}` a number, and so on; the hint under
+the field names the ones that work there). Write `{{` or `}}` for a brace you want to show. When you rename a behaviour the
+editor offers to change the texts that still contain its old name.
+
+**Checks.** The panel on the right runs the game's own checks on every change. Errors (red) block **Save** and **Save as
+new...**; each says in words where the problem is, with **Show me** or **Go to the step** and, when possible, **Fix it**.
+Warnings (amber) do not block.
+
+**Expert view.** The **Expert view** switch shows the formulas, internal names and technical messages, and adds a **JSON** tab
+with the entry exactly as it is stored. Edit it and press **Apply**; the editor refuses JSON that is not valid, changes the id,
+or that the game would not accept. Typed JSON counts as unsaved until you apply or reset it.
+
+**Save and Save as new.**
+
+- **Save** changes the entry itself, in the catalog it lives in. Its id stays, so characters and copies that point to it keep
+  working. The previous version of the entry file is kept as a backup before it is replaced (see below). If someone else
+  changed the same entry since you opened it (another window, or a direct edit of the file) nothing is saved; the editor says
+  so and offers **Reload the entry** (your changes are lost) or **Keep editing**, where you can still use Save as new.
+- **Save as new...** asks for a new name and makes a separate entry from what you see, leaving the original as it was. The name
+  is required and must not be used by another entry of the category (capitals and spaces around it do not count). The id is
+  made from the name (`Torch: Deluxe` becomes `torch-deluxe`).
+- **Discard changes** goes back to the saved entry.
+
+**Where the files are.** Each entry is one file, `<category>/<id>.json`, in the Daggerheart data folder: `dmmap-daggerheart`
+beside the settings file, or the folder set in `online.daggerheartDirectory` ([settings](SETTINGS.md#onlinedaggerheartdirectory)).
+Backups of replaced entries are in `.entry-backups/<category>/<file name>/` in the same folder, one file per Save named by its
+UTC time, the newest 20 per entry. To undo a Save, copy a backup over the entry's file. Saving rewrites the file in the
+host's own layout (one value per line), so a hand-formatted entry looks different afterwards with the same content. Players
+see a saved change as described in [Online Play](ONLINE_PLAY.md#editing-entries-while-hosting).

@@ -37,6 +37,10 @@ Character sheets, the Compendium and the DM tools run all class, feature, card, 
 
 Automation v2 changes neither the Online Play protocol version nor the DM Link compatibility version.
 
+## Editing entries while hosting
+
+The hosting DM can edit catalog entries during a session with the entry editor of the DM compendium ([user guide](USER_GUIDE.md#19-editing-daggerheart-catalog-entries)); players and their sheets cannot. Each **Save** or **Save as new** drops the host's cached copy of that category, so actions the host runs use the new version at once, and sends `catalogChanged` to every connected client. A player's browser then discards its cached catalog data, reloads its compendium, and flushes and refreshes its open character sheets, so the changed text, numbers and automation show up without anyone reloading the page; tracks, resources, uses and other sheet state are not reset. Players who are offline simply read the new version when they open their sheet. A direct edit of an entry file does not send `catalogChanged`: the DM compendium notices it within a few seconds, but players have to reload their open sheets (see [Live catalog links](DAGGERHEART_DATA.md#live-catalog-links)). Editing adds no message to the protocol and changes neither the Online Play nor the DM Link compatibility version.
+
 ## Host capabilities (`hello`)
 
 The host's `hello` message advertises optional boolean capabilities; the browser stores them per connection (`web/src/net.ts`) and resets them on reconnect. The host never reads capabilities from the client. Everything below is the behavior of a newer browser against a host that does not advertise the capability; automation itself is always v2 and runs in the browser, and a capability only says that the host can apply the resulting batch or claim. Unless noted, the browser blocks the action with an "Update the host ..." message.
