@@ -1,11 +1,3 @@
-Cycle detected: Slice api -> \
-                Slice ui -> \
-                Slice api\
-  1. Dependencies of Slice api\
-    - Method <dmmt.api.DmControlApi.keyImage(java.lang.String, java.lang.String)> calls method <dmmt.ui.ControlKeyImages.png(java.lang.String, java.util.List, java.lang.String)> in (DmControlApi.java:156)\
-    - Method <dmmt.api.DmControlApi.describe(dmmt.api.DmControlApi$Entry)> calls method <dmmt.ui.ControlKeyImages.fingerprint(java.lang.String, java.util.List)> in (DmControlApi.java:340)\
-  2. Dependencies of Slice ui\
-    - Class <dmmt.ui.ControlVisibility> implements interface <dmmt.api.DmControlApi$Registry> in (ControlVisibility.java:0)
 Cycle detected: Slice audio -> \
                 Slice service -> \
                 Slice render -> \

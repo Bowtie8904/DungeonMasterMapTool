@@ -8,6 +8,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 
+import java.io.IOException;
 import java.util.IdentityHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,8 +18,11 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-/** Keeps controls alive while removing hidden controls and their layout space. */
-public final class ControlVisibility implements DmControlApi.Registry {
+/**
+ * Keeps controls alive while removing hidden controls and their layout space. As the local API's host it hands the API
+ * the registered controls and draws their key images ({@link ControlKeyImages}).
+ */
+public final class ControlVisibility implements DmControlApi.Host {
     private static final Log LOG = Log.of(ControlVisibility.class);
     private final Map<Node, String> controls = new IdentityHashMap<>();
     private final Set<Pane> containers = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
@@ -80,6 +84,16 @@ public final class ControlVisibility implements DmControlApi.Registry {
             }
         }
         return Collections.unmodifiableMap(result);
+    }
+
+    @Override
+    public byte[] keyImage(String id, List<Node> sources, String operation) throws IOException {
+        return ControlKeyImages.png(id, sources, operation);
+    }
+
+    @Override
+    public String keyImageFingerprint(String id, List<Node> sources) {
+        return ControlKeyImages.fingerprint(id, sources);
     }
 
     public void apply(Set<String> hidden) {

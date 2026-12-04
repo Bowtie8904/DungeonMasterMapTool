@@ -2,7 +2,6 @@ package dmmt.api;
 
 import dmmt.fx.ControlNames;
 import dmmt.fx.ControlTooltips;
-import dmmt.ui.ControlKeyImages;
 import dmmt.log.Log;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
@@ -32,14 +31,23 @@ public final class DmControlApi {
     private Supplier<String> menuBaseUrl;
     private Consumer<String> menuCopiedStatus;
     private boolean urlOptionsVisible;
+    private final Host host;
 
-    /** The controls the API starts with: the DM sidebar's registered nodes by control id. */
-    public interface Registry {
+    /** The DM window's side of the API: the controls it starts with and the artwork of their keys. */
+    public interface Host {
+        /** The DM sidebar's registered nodes by control id. */
         Map<String, List<Node>> registeredNodes();
+
+        /** PNG bytes of the key image drawn from {@code sources}; see {@link DmControlApi#keyImage(String, String)}. */
+        byte[] keyImage(String id, List<Node> sources, String operation) throws java.io.IOException;
+
+        /** Short tag that changes whenever the key image drawn from {@code sources} would change. */
+        String keyImageFingerprint(String id, List<Node> sources);
     }
 
-    public DmControlApi(Registry registry) {
-        registry.registeredNodes().forEach(this::register);
+    public DmControlApi(Host host) {
+        this.host = host;
+        host.registeredNodes().forEach(this::register);
     }
 
     /** Adds controls outside the sidebar visibility registry, such as header/status buttons. */
@@ -153,7 +161,7 @@ public final class DmControlApi {
             throw error(400, "Only sliders and spinners have increment and decrement key images.");
         }
         try {
-            return ControlKeyImages.png(id, imageSources(entry), operation);
+            return host.keyImage(id, imageSources(entry), operation);
         } catch (java.io.IOException ex) {
             throw error(500, "Could not render the key image: " + ex.getMessage());
         }
@@ -337,7 +345,7 @@ public final class DmControlApi {
         state.put("tooltip", ControlTooltips.tooltip(entry.id(),
                 node instanceof Control c && c.getTooltip() != null ? c.getTooltip().getText() : null,
                 node.getAccessibleText(), label(entry)));
-        state.put("image", ControlKeyImages.fingerprint(entry.id(), imageSources(entry)));
+        state.put("image", host.keyImageFingerprint(entry.id(), imageSources(entry)));
         state.put("disabled", node.isDisabled());
         if (node instanceof ToggleButton toggle) {
             state.put("type", "toggle");
