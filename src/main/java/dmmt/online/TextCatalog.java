@@ -50,9 +50,11 @@ public final class TextCatalog {
     /**
      * The keys the code reads, with their kind and allowed placeholders. Must equal the shared fixture
      * {@code src/test/resources/daggerheart/texts-keys.json} and {@code TEXT_KEYS} in text-catalog.ts (TextCatalogTest and
-     * text-catalog.test.ts check both). Task TX2c moves the shared phrasing here.
+     * text-catalog.test.ts check both).
+     *
+     * <p>The explicit type witness is required: without it javac's generic inference over ~750 arguments takes minutes.
      */
-    public static final Map<String, Spec> KEYS = Map.ofEntries(
+    public static final Map<String, Spec> KEYS = Map.<String, Spec>ofEntries(
             Map.entry("actor.unnamed", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("ancestryChoice.ancestryAria", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("ancestryChoice.ancestryLabel", new Spec(Kind.TEMPLATE, List.of())),
