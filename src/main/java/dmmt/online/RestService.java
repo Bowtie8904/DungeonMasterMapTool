@@ -120,7 +120,7 @@ final class RestService extends SessionService {
             JsonNode ops = run.path("operations");
             if (key.isBlank() || ruleId.isBlank() || !ops.isArray() || ops.isEmpty())
                 throw new AutomationBatch.Rejection(400, "Invalid rest operations on other characters.", actorId);
-            SourceAutomation.V2 rules = server().batchSourceRules(before, key, name);
+            SourceAutomation.V2 rules = batches().batchSourceRules(before, key, name);
             JsonNode rule = null;
             if (rules != null)
                 for (SourceAutomation.Rule candidate : rules.rules()) {
@@ -166,7 +166,7 @@ final class RestService extends SessionService {
         batch.putArray("reports");
         Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         sheets.put(actorId, next);
-        for (String targetId : server().automationBatchTargetIds(batch)) {
+        for (String targetId : batches().automationBatchTargetIds(batch)) {
             if (sheets.containsKey(targetId)) continue;
             Campaign.Actor target = campaign().actor(targetId);
             if (target == null || target.isDisabled() || !session.sheets.hasPlayerSheet(target))
@@ -175,7 +175,7 @@ final class RestService extends SessionService {
         }
         AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign().getFear(), null,
                 CharacterSheetRules.disabledActors(campaign()), (card, spell) -> false,
-                key -> server().batchSourceRules(next, key, sources.path(key).path("name").asText("")));
+                key -> batches().batchSourceRules(next, key, sources.path(key).path("name").asText("")));
         for (var entry : sheets.entrySet())
             if (!entry.getKey().equals(actorId) && result.changedActors().contains(entry.getKey())) changed.put(entry.getKey(), entry.getValue());
         // The batch already ran a v2 armor's armor.cleared rules for each cleared ally (their lines are its reports).

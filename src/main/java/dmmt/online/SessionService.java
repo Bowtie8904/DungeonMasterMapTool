@@ -114,6 +114,10 @@ abstract class SessionService {
         return session.features;
     }
 
+    final AutomationBatchEndpoint batches() {
+        return session.batches;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }

@@ -104,7 +104,7 @@ final class LinkedActorCopies extends SessionService {
             if (SplendorActions.dmManagedUse(sheet, key)) continue;
             ObjectNode feature;
             try {
-                feature = server().splendorLimitedFeature(node, key);
+                feature = batches().splendorLimitedFeature(node, key);
             } catch (RuntimeException e) {
                 // A use the listing cannot read (a malformed saved entry) is left out; the copy of the rest of the sheet still goes out.
                 continue;

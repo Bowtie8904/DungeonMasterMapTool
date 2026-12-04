@@ -117,7 +117,7 @@ final class FeatureSteps extends SessionService {
             String key = named.path("source").asText("");
             String id = named.path("rule").asText("");
             if (key.isEmpty() || id.isEmpty() || !seen.add(key + "\u0000" + id)) throw new IllegalArgumentException("Invalid roll reward bonuses.");
-            SourceAutomation.V2 source = key.startsWith("effect:") ? null : server().batchSourceRules(sheet, key, "");
+            SourceAutomation.V2 source = key.startsWith("effect:") ? null : batches().batchSourceRules(sheet, key, "");
             JsonNode rule = null;
             if (source != null) for (SourceAutomation.Rule candidate : source.rules())
                 if (id.equals(candidate.node().path("id").asText())) rule = candidate.node();

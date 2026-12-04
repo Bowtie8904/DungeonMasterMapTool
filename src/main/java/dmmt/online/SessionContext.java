@@ -45,6 +45,7 @@ final class SessionContext {
     final FeatureClaims claims;
     final SceneService scenes;
     final FeatureService features;
+    final AutomationBatchEndpoint batches;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -72,6 +73,7 @@ final class SessionContext {
         this.claims = new FeatureClaims(this);
         this.scenes = new SceneService(this);
         this.features = new FeatureService(this);
+        this.batches = new AutomationBatchEndpoint(this);
     }
 
     Campaign campaign() {
