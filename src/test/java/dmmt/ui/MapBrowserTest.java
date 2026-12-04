@@ -470,13 +470,7 @@ class MapBrowserTest {
     }
 
     private static javafx.scene.image.Image requestRemoteThumbnail(Fixture fixture) {
-        try {
-            Method method = MapBrowser.class.getDeclaredMethod("remoteThumbnail", Path.class);
-            method.setAccessible(true);
-            return (javafx.scene.image.Image) method.invoke(fixture.browser, fixture.entry(0).mapFile());
-        } catch (ReflectiveOperationException failure) {
-            throw new AssertionError(failure);
-        }
+        return fixture.browser.remote.remoteThumbnail(fixture.entry(0).mapFile());
     }
 
     private static void awaitFx(java.util.function.BooleanSupplier condition) throws Exception {
@@ -531,22 +525,22 @@ class MapBrowserTest {
         Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
-            assertTrue(f.browser.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
+            assertTrue(f.browser.dragDrop.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
             f.browser.beginRemote(() -> CompletableFuture.completedFuture(remoteListing()));
         });
         Fx.run(() -> {
             var f = fixture.get();
-            assertFalse(f.browser.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
+            assertFalse(f.browser.dragDrop.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
             f.browser.endRemote();
             f.browser.beginRemote(new BrowserConnection());
         });
         Fx.run(() -> {
             var f = fixture.get();
             try {
-                assertTrue(f.browser.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
-                assertFalse(f.browser.canStartLibraryDrag(f.tree.getRoot().getValue(), MouseButton.PRIMARY));
-                assertFalse(f.browser.canStartLibraryDrag(null, MouseButton.PRIMARY));
-                assertFalse(f.browser.canStartLibraryDrag(f.entry(0), MouseButton.SECONDARY));
+                assertTrue(f.browser.dragDrop.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
+                assertFalse(f.browser.dragDrop.canStartLibraryDrag(f.tree.getRoot().getValue(), MouseButton.PRIMARY));
+                assertFalse(f.browser.dragDrop.canStartLibraryDrag(null, MouseButton.PRIMARY));
+                assertFalse(f.browser.dragDrop.canStartLibraryDrag(f.entry(0), MouseButton.SECONDARY));
             } finally {
                 f.browser.endRemote();
             }
@@ -583,12 +577,10 @@ class MapBrowserTest {
                         .filter(entry -> !entry.name().equals("Destination")).toList();
                 assertEquals(3, entries.size());
                 for (var entry : entries)
-                    assertTrue(f.browser.canStartLibraryDrag(entry, MouseButton.PRIMARY));
+                    assertTrue(f.browser.dragDrop.canStartLibraryDrag(entry, MouseButton.PRIMARY));
                 var target = f.tree.getRoot().getChildren().stream().map(TreeItem::getValue)
                         .filter(entry -> entry.name().equals("Destination")).findFirst().orElseThrow();
-                Method move = MapBrowser.class.getDeclaredMethod("moveAll", List.class, Path.class);
-                move.setAccessible(true);
-                move.invoke(f.browser, entries, target.path());
+                f.browser.dragDrop.moveAll(entries, target.path());
                 assertEquals("move", connection.commandAction);
                 var command = connection.mapper.treeToValue(connection.commandPayload, dmmt.remote.RemoteMaps.Command.class);
                 assertEquals(connection.listing.context(), command.context());
@@ -598,7 +590,7 @@ class MapBrowserTest {
                         new java.util.HashSet<>(command.entries()));
                 assertEquals(0, f.host.operations);
                 assertNull(f.host.opened);
-            } catch (ReflectiveOperationException | IOException failure) {
+            } catch (IOException failure) {
                 throw new AssertionError(failure);
             } finally {
                 f.library.forbidLocalScan = false;
@@ -644,7 +636,7 @@ class MapBrowserTest {
                 var f = fixture.get();
                 var entry = f.tree.getRoot().getChildren().getFirst().getValue();
                 f.tree.getSelectionModel().select(f.tree.getRoot().getChildren().getFirst());
-                var menu = f.browser.buildMenu(entry);
+                var menu = f.browser.contextMenu.buildMenu(entry);
                 assertTrue(menu.getItems().stream().anyMatch(item -> "Manage tags…".equals(item.getText())));
                 menuItem(menu, "Open").fire();
                 menuItem(menu, "Duplicate").fire();
@@ -667,7 +659,7 @@ class MapBrowserTest {
                     new MultiLevelService.PlanItem(new MultiLevelService.Empty(), "Landing"),
                     new MultiLevelService.PlanItem(new MultiLevelService.Dd2vtt(first), "Roof")), List.of());
             var options = dmmt.service.JsonMappers.create().createObjectNode();
-            assertEquals(List.of(second, first), MapBrowser.prepareRemoteLevelImport(result, options));
+            assertEquals(List.of(second, first), RemoteLibrarySource.prepareRemoteLevelImport(result, options));
             assertEquals(0, options.path("plan").get(0).path("source").asInt());
             assertEquals(-1, options.path("plan").get(1).path("source").asInt());
             assertEquals("Roof", options.path("plan").get(2).path("name").asText());
@@ -747,7 +739,7 @@ class MapBrowserTest {
             Fixture fixture = new Fixture();
             fixture.select(0, 1);
             for (TreeItem<Entry> map : fixture.tree.getRoot().getChildren().subList(0, 2)) {
-                ContextMenu menu = fixture.browser.buildMenu(map.getValue());
+                ContextMenu menu = fixture.browser.contextMenu.buildMenu(map.getValue());
                 for (MenuItem item : menu.getItems()) {
                     if (!(item instanceof SeparatorMenuItem)) {
                         assertEquals(!List.of("Add tags…", "Duplicate", "Export 2 maps…", "Delete…").contains(item.getText()), item.isDisable(),
@@ -764,7 +756,7 @@ class MapBrowserTest {
             Fixture fixture = new Fixture();
             for (int index = 0; index < 2; index++) {
                 fixture.select(index);
-                ContextMenu menu = fixture.browser.buildMenu(fixture.entry(index));
+                ContextMenu menu = fixture.browser.contextMenu.buildMenu(fixture.entry(index));
                 for (MenuItem item : menu.getItems()) {
                     assertEquals(item.getText() != null && item.getText().equals("Combine into multilevel map"),
                             item.isDisable());
@@ -783,7 +775,7 @@ class MapBrowserTest {
             fixture.tree.getRoot().getChildren().add(new TreeItem<>(second));
             fixture.select(0, 3);
             for (Entry target : List.of(fixture.entry(0), second)) {
-                ContextMenu menu = fixture.browser.buildMenu(target);
+                ContextMenu menu = fixture.browser.contextMenu.buildMenu(target);
                 for (MenuItem item : menu.getItems()) {
                     if (!(item instanceof SeparatorMenuItem)) {
                         assertEquals(!List.of("Add tags…", "Duplicate", "Export 2 maps…", "Delete…", "Combine into multilevel map")
@@ -802,7 +794,7 @@ class MapBrowserTest {
             Fixture fixture = new Fixture();
             fixture.select(0, 2);
             for (int index : new int[]{0, 2}) {
-                assertTrue(fixture.browser.buildMenu(fixture.entry(index)).getItems().stream()
+                assertTrue(fixture.browser.contextMenu.buildMenu(fixture.entry(index)).getItems().stream()
                         .allMatch(MenuItem::isDisable));
             }
             fixture.tree.getOnKeyPressed().handle(key(KeyCode.DELETE));
@@ -816,10 +808,10 @@ class MapBrowserTest {
         Fx.run(() -> {
             Fixture fixture = new Fixture();
             fixture.select(0);
-            menuItem(fixture.browser.buildMenu(fixture.entry(0)), "Manage tags…").fire();
+            menuItem(fixture.browser.contextMenu.buildMenu(fixture.entry(0)), "Manage tags…").fire();
             assertEquals(List.of(fixture.entry(0)), fixture.host.tagged);
             fixture.select(0, 1);
-            menuItem(fixture.browser.buildMenu(fixture.entry(1)), "Add tags…").fire();
+            menuItem(fixture.browser.contextMenu.buildMenu(fixture.entry(1)), "Add tags…").fire();
             assertEquals(List.of(fixture.entry(0), fixture.entry(1)), fixture.host.tagged);
         });
     }
@@ -1116,7 +1108,7 @@ class MapBrowserTest {
             Entry ordinary = fixture.entry(0);
             Entry multilevel = fixture.entry(1);
             fixture.host.current = multilevel.mapFile();
-            menuItem(fixture.browser.buildMenu(ordinary), "Duplicate").fire();
+            menuItem(fixture.browser.contextMenu.buildMenu(ordinary), "Duplicate").fire();
             assertEquals(List.of(ordinary, multilevel), fixture.library.copied);
             assertEquals(multilevel.path(), fixture.host.affected);
             assertEquals(1, fixture.host.operations);
@@ -1137,7 +1129,7 @@ class MapBrowserTest {
                     fixture.tree.getOnKeyPressed().handle(event);
                     assertTrue(event.isConsumed());
                 } else {
-                    menuItem(fixture.browser.buildMenu(maps.get(0)), "Delete…").fire();
+                    menuItem(fixture.browser.contextMenu.buildMenu(maps.get(0)), "Delete…").fire();
                 }
                 assertTrue(confirmation.isDone());
                 assertDoesNotThrow(() -> confirmation.get());
@@ -1154,7 +1146,7 @@ class MapBrowserTest {
             Fixture fixture = new Fixture();
             fixture.select(0, 1);
             FutureTask<Void> confirmation = answerDeleteDialog(false);
-            menuItem(fixture.browser.buildMenu(fixture.entry(0)), "Delete…").fire();
+            menuItem(fixture.browser.contextMenu.buildMenu(fixture.entry(0)), "Delete…").fire();
             assertDoesNotThrow(() -> confirmation.get());
             assertTrue(fixture.library.deleted.isEmpty());
             assertEquals(0, fixture.host.operations);
@@ -1264,12 +1256,12 @@ class MapBrowserTest {
         var failures = report.putArray("failures");
         failures.addObject().put("source", "tower.dd2vtt").put("reason", "Invalid image");
         failures.addObject().put("source", "cave.uvtt").put("reason", "Name already exists");
-        String message = MapBrowser.remoteImportFailures(report);
+        String message = RemoteLibrarySource.remoteImportFailures(report);
         assertTrue(message.contains("Imported 2 of 4 maps on the host"));
         assertTrue(message.contains("tower.dd2vtt: Invalid image"));
         assertTrue(message.contains("cave.uvtt: Name already exists"));
-        assertNull(MapBrowser.remoteImportFailures(mapper.createObjectNode().put("imported", 4).put("total", 4)));
-        assertNull(MapBrowser.remoteImportFailures(com.fasterxml.jackson.databind.node.NullNode.getInstance()));
+        assertNull(RemoteLibrarySource.remoteImportFailures(mapper.createObjectNode().put("imported", 4).put("total", 4)));
+        assertNull(RemoteLibrarySource.remoteImportFailures(com.fasterxml.jackson.databind.node.NullNode.getInstance()));
     }
 
     private static final class RecordingLibrary extends MapLibraryService {

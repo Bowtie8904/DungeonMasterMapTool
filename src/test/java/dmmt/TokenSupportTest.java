@@ -624,7 +624,7 @@ class TokenSupportTest
             f.project.getTextBoxes().add(DmProject.TextBox.builder().id("hidden")
                                                           .x(100).y(50).width(100).height(100).playerVisible(false).build());
             Canvas textBadge = new Canvas(400, 300);
-            invoke(renderer, "drawHiddenTextBadges", textBadge.getGraphicsContext2D(), f.project, 400.0, 300.0, camera);
+            invoke(get(renderer, "textPass"), "drawHiddenTextBadges", textBadge.getGraphicsContext2D(), f.project, 400.0, 300.0, camera);
             var textPixels = textBadge.snapshot(transparent(), null).getPixelReader();
             var tokenPixels = foreground.snapshot(transparent(), null).getPixelReader();
             for (int y = 89; y < 111; y++)

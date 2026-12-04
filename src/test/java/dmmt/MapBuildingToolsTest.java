@@ -963,18 +963,18 @@ class MapBuildingToolsTest {
             CanvasMapRenderer renderer = (CanvasMapRenderer) get(f.app, "renderer");
             Canvas canvas = new Canvas(400, 300);
             var camera = f.project.getViews().getDmCamera();
-            invoke(renderer, "drawTextBoxes", canvas.getGraphicsContext2D(), f.project, 400.0, 300.0, camera, false);
+            invoke(get(renderer, "textPass"), "drawTextBoxes", canvas.getGraphicsContext2D(), f.project, 400.0, 300.0, camera, false);
             javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
             parameters.setFill(javafx.scene.paint.Color.TRANSPARENT);
             var pixels = canvas.snapshot(parameters, null).getPixelReader();
             assertEquals(javafx.scene.paint.Color.RED, pixels.getColor(100, 80),
                     "DM-only room names have neither hidden-text dimming nor the center eye badge");
             canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
-            invoke(renderer, "drawTextBoxes", canvas.getGraphicsContext2D(), f.project, 400.0, 300.0, camera, true);
+            invoke(get(renderer, "textPass"), "drawTextBoxes", canvas.getGraphicsContext2D(), f.project, 400.0, 300.0, camera, true);
             assertEquals(0, canvas.snapshot(parameters, null).getPixelReader().getColor(100, 80).getOpacity());
             label.setRoomLabel(false);
             label.setPlayerVisible(false);
-            invoke(renderer, "drawTextBoxes", canvas.getGraphicsContext2D(), f.project, 400.0, 300.0, camera, false);
+            invoke(get(renderer, "textPass"), "drawTextBoxes", canvas.getGraphicsContext2D(), f.project, 400.0, 300.0, camera, false);
             assertNotEquals(javafx.scene.paint.Color.RED, canvas.snapshot(parameters, null).getPixelReader().getColor(100, 80),
                     "ordinary hidden text retains its existing dimming/badge");
         });
@@ -1261,8 +1261,8 @@ class MapBuildingToolsTest {
                 window.setState(state);
                 var portals = java.util.List.of(door, window);
                 canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
-                invoke(renderer, "drawInteractables", canvas.getGraphicsContext2D(), portals, 400.0, 300.0, camera);
-                invoke(renderer, "drawInteractableBadges", canvas.getGraphicsContext2D(), portals,
+                invoke(get(renderer, "markupPass"), "drawInteractables", canvas.getGraphicsContext2D(), portals, 400.0, 300.0, camera);
+                invoke(get(renderer, "markupPass"), "drawInteractableBadges", canvas.getGraphicsContext2D(), portals,
                         400.0, 300.0, camera, null);
                 javafx.scene.SnapshotParameters transparent = new javafx.scene.SnapshotParameters();
                 transparent.setFill(javafx.scene.paint.Color.TRANSPARENT);
@@ -1311,14 +1311,14 @@ class MapBuildingToolsTest {
                     Canvas canvas = new Canvas(400, 300);
                     CanvasMapRenderer renderer = (CanvasMapRenderer) get(f.app, "renderer");
                     var camera = f.project.getViews().getDmCamera();
-                    invoke(renderer, "drawInteractableBadges", canvas.getGraphicsContext2D(), f.project.getInteractables(),
+                    invoke(get(renderer, "markupPass"), "drawInteractableBadges", canvas.getGraphicsContext2D(), f.project.getInteractables(),
                             400.0, 300.0, camera, null);
                     javafx.scene.SnapshotParameters transparent = new javafx.scene.SnapshotParameters();
                     transparent.setFill(javafx.scene.paint.Color.TRANSPARENT);
                     var lockedPixel = canvas.snapshot(transparent, null).getPixelReader().getColor(112, 110);
                     portal.setLocked(false);
                     canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
-                    invoke(renderer, "drawInteractableBadges", canvas.getGraphicsContext2D(), f.project.getInteractables(),
+                    invoke(get(renderer, "markupPass"), "drawInteractableBadges", canvas.getGraphicsContext2D(), f.project.getInteractables(),
                             400.0, 300.0, camera, null);
                     assertNotEquals(lockedPixel, canvas.snapshot(transparent, null).getPixelReader().getColor(112, 110));
                 } finally { stage.close(); }
