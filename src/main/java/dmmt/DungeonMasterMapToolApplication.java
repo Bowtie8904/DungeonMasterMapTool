@@ -638,7 +638,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
     final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
-    final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(this);
+    final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(state, this, projectService, mapSession,
+            dmControlVisibility, ControllerHosts.onlineMaps(this));
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);
     final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
     final FogEditing fogEditing = new FogEditing(editing, brushSize, textEditing, () -> this.controls.syncControlsFromProject());

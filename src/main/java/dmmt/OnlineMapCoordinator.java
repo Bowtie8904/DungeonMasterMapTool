@@ -1,7 +1,12 @@
 package dmmt;
 
 import dmmt.api.LocalApiServer;
+import dmmt.app.editor.EditorState;
 import dmmt.lighting.LightingEngine;
+import dmmt.service.MapLibraryService;
+import dmmt.service.ProjectService;
+import dmmt.ui.ControlVisibility;
+import javafx.stage.Stage;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import dmmt.ui.Dialogs;
@@ -38,7 +43,12 @@ import javafx.scene.control.Separator;
  * <p>Runs on the JavaFX application thread.
  */
 final class OnlineMapCoordinator {
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final StatusReporter reporter;
+    private final ProjectService projectService;
+    private final MapSessionController mapSession;
+    private final ControlVisibility dmControlVisibility;
+    private final Host host;
     /** Maps online players are on other than the open DM map, keyed by {@link OnlinePlayerMap#key()}. */
     final Map<String, ParkedOnlineMap> onlinePlayerMaps = new LinkedHashMap<>();
     /** Player id to map key for players explicitly placed on a map; others use {@link #onlineDefaultMapKey}. */
@@ -50,8 +60,40 @@ final class OnlineMapCoordinator {
     Button returnToPlayersButton;
     long lastOnlineMapSaveNanos = System.nanoTime();
 
-    OnlineMapCoordinator(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    /** What the online map coordinator needs from the application. */
+    interface Host {
+        /** The DM window; null before it is shown. */
+        Stage stage();
+
+        /** The Online Play session controller, or null before Online Play was opened. */
+        OnlineSessionController onlineController();
+
+        /** The id of the empty map the application opened with. */
+        String startupProjectId();
+
+        /** The players see the grid. */
+        boolean showPlayerGrid();
+
+        MapLibraryService mapLibrary();
+
+        /** The map library sidebar; null before it is built. */
+        MapBrowser mapBrowser();
+
+        /** A local API request is running, so failures go to the caller instead of dialogs. */
+        boolean apiActionRunning();
+
+        /** Makes {@code project} the open map. */
+        void switchProject(DmProject project, Path file);
+    }
+
+    OnlineMapCoordinator(EditorState state, StatusReporter reporter, ProjectService projectService,
+                         MapSessionController mapSession, ControlVisibility dmControlVisibility, Host host) {
+        this.state = state;
+        this.reporter = reporter;
+        this.projectService = projectService;
+        this.mapSession = mapSession;
+        this.dmControlVisibility = dmControlVisibility;
+        this.host = host;
     }
 
     record OnlinePlayerMap(DmProject project, MapSessionController.SaveTarget target, String mapId, String levelId,
@@ -73,11 +115,11 @@ final class OnlineMapCoordinator {
     }
 
     OnlinePlayerMap currentOnlineMap() {
-        return new OnlinePlayerMap(app.state.getProject(), app.mapSession.currentSaveTarget(),
-                app.state.getMultiLevelManifest() != null ? app.state.getMultiLevelManifest().getId() : app.state.getProject().getId(),
-                app.state.getCurrentLevelId() != null ? app.state.getCurrentLevelId() : app.state.getProject().getId(),
-                app.mapSession.openMapFile() == null ? "Unsaved new map" : MapBrowser.displayName(app.mapSession.openMapFile()),
-                app.mapSession.currentLevel() == null ? null : app.mapSession.currentLevel().getName(), app.showPlayerGrid);
+        return new OnlinePlayerMap(state.getProject(), mapSession.currentSaveTarget(),
+                state.getMultiLevelManifest() != null ? state.getMultiLevelManifest().getId() : state.getProject().getId(),
+                state.getCurrentLevelId() != null ? state.getCurrentLevelId() : state.getProject().getId(),
+                mapSession.openMapFile() == null ? "Unsaved new map" : MapBrowser.displayName(mapSession.openMapFile()),
+                mapSession.currentLevel() == null ? null : mapSession.currentLevel().getName(), host.showPlayerGrid());
     }
 
     static boolean sameOnlineMap(OnlinePlayerMap map, Path file, MapSessionController.LevelContext level, DmProject next) {
@@ -90,7 +132,7 @@ final class OnlineMapCoordinator {
     }
 
     boolean onlineHosted() {
-        return app.onlineController != null && app.onlineController.running();
+        return host.onlineController() != null && host.onlineController().running();
     }
 
     String liveOnlineMapKey() {
@@ -98,7 +140,7 @@ final class OnlineMapCoordinator {
     }
 
     List<Campaign.Player> onlineCampaignPlayers() {
-        var campaign = app.onlineController == null ? null : app.onlineController.campaign();
+        var campaign = host.onlineController() == null ? null : host.onlineController().campaign();
         return campaign == null || campaign.getPlayers() == null ? List.of() : campaign.getPlayers();
     }
 
@@ -161,17 +203,17 @@ final class OnlineMapCoordinator {
         if (!entry.dirty) return;
         OnlinePlayerMap map = entry.map;
         MapSessionController.SaveTarget target = map.target();
-        if (target == null && map.project().getId().equals(app.startupProjectId)
-                && !app.mapSession.hasContent(map.project()) && map.project().getInteractables().isEmpty()) {
+        if (target == null && map.project().getId().equals(host.startupProjectId())
+                && !mapSession.hasContent(map.project()) && map.project().getInteractables().isEmpty()) {
             return;
         }
         if (target == null) throw new IOException("The players' map has not been saved. Return to it and save it first.");
         if (!Files.isRegularFile(target.file()) || target.manifest() != null && !Files.isRegularFile(target.manifest())) {
             throw new IOException("The players' map no longer exists at " + target.displayName() + ".");
         }
-        DmProject snapshot = app.projectService.copy(map.project());
-        if (target.manifest() == null) app.projectService.save(target.file(), snapshot);
-        else app.mapLibrary.multiLevels().saveInactiveLevel(target.manifest(), target.levelId(), snapshot);
+        DmProject snapshot = projectService.copy(map.project());
+        if (target.manifest() == null) projectService.save(target.file(), snapshot);
+        else host.mapLibrary().multiLevels().saveInactiveLevel(target.manifest(), target.levelId(), snapshot);
         entry.dirty = false;
         lastOnlineMapSaveNanos = System.nanoTime();
     }
@@ -210,9 +252,9 @@ final class OnlineMapCoordinator {
     }
 
     void reportOnlineMapFailure(String header, Throwable failure) {
-        app.statusFailure(header + ": " + failure.getMessage(), failure);
-        if (!app.localApi.routes.isActionRunning() && app.primaryStage != null && app.primaryStage.isShowing()) {
-            Dialogs.error(app.primaryStage, header, failure.getMessage());
+        reporter.statusFailure(header + ": " + failure.getMessage(), failure);
+        if (!host.apiActionRunning() && host.stage() != null && host.stage().isShowing()) {
+            Dialogs.error(host.stage(), header, failure.getMessage());
         }
     }
 
@@ -223,9 +265,9 @@ final class OnlineMapCoordinator {
 
     /** Pulls the given players (all when {@code null}) to the open map and level; others stay where they are. */
     void pullOnlinePlayers(Set<String> selected) {
-        if (!onlineHosted() || app.state.getProject() == null) return;
-        if (app.state.isIoBusy()) {
-            app.status("Wait for the current map operation before pulling players.");
+        if (!onlineHosted() || state.getProject() == null) return;
+        if (state.isIoBusy()) {
+            reporter.status("Wait for the current map operation before pulling players.");
             return;
         }
         try {
@@ -255,14 +297,14 @@ final class OnlineMapCoordinator {
                 onlineDefaultMapKey = previousDefault;
                 throw failure;
             }
-            app.onlineController.publishNow();
+            host.onlineController().publishNow();
             updateOnlineMapControls();
-            if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
-            app.status(all ? "Players moved to the current map and level."
+            if (host.mapBrowser() != null) host.mapBrowser().updateCurrentMap();
+            reporter.status(all ? "Players moved to the current map and level."
                     : "Selected players moved to the current map and level.");
         } catch (IOException | RuntimeException ex) {
             reportOnlineMapFailure("Could not pull players", ex);
-            if (app.localApi.routes.isActionRunning()) {
+            if (host.apiActionRunning()) {
                 throw new LocalApiServer.ApiException(500, "Could not pull players: " + ex.getMessage());
             }
         }
@@ -270,12 +312,12 @@ final class OnlineMapCoordinator {
 
     /** Menus only open for a click on a visible button; API commands and hidden controls act directly. */
     boolean canShowOnlineMapMenu(Button button) {
-        return !app.localApi.routes.isActionRunning() && button.isVisible() && button.getScene() != null
+        return !host.apiActionRunning() && button.isVisible() && button.getScene() != null
                 && button.getScene().getWindow() != null && button.getScene().getWindow().isShowing();
     }
 
     void showPullPlayersMenu() {
-        if (!onlineHosted() || app.state.isIoBusy() || app.state.getProject() == null) return;
+        if (!onlineHosted() || state.isIoBusy() || state.getProject() == null) return;
         if (!canShowOnlineMapMenu(pullPlayersButton)) {
             pullOnlinePlayers();
             return;
@@ -287,7 +329,7 @@ final class OnlineMapCoordinator {
         }
         String live = liveOnlineMapKey();
         Set<String> connected = new HashSet<>();
-        for (var entry : app.onlineController.roster()) {
+        for (var entry : host.onlineController().roster()) {
             if (entry.connections() > 0 && entry.playerId() != null) connected.add(entry.playerId());
         }
         ContextMenu menu = new ContextMenu();
@@ -334,22 +376,22 @@ final class OnlineMapCoordinator {
     }
 
     void returnToOnlinePlayers() {
-        if (app.state.isIoBusy() || onlinePlayerMaps.isEmpty()) return;
+        if (state.isIoBusy() || onlinePlayerMaps.isEmpty()) return;
         returnToOnlinePlayers(onlinePlayerMaps.values().iterator().next());
     }
 
     void returnToOnlinePlayers(ParkedOnlineMap entry) {
-        if (app.state.isIoBusy() || !onlinePlayerMaps.containsValue(entry)) return;
+        if (state.isIoBusy() || !onlinePlayerMaps.containsValue(entry)) return;
         MapSessionController.SaveTarget target = entry.map.target();
         if (target == null) {
-            app.mapSession.leaveCurrentMap(() -> app.switchProject(entry.map.project(), null));
+            mapSession.leaveCurrentMap(() -> host.switchProject(entry.map.project(), null));
         } else {
-            app.mapSession.switchToMap(target.manifest() == null ? target.file() : target.manifest(), target.levelId());
+            mapSession.switchToMap(target.manifest() == null ? target.file() : target.manifest(), target.levelId());
         }
     }
 
     void showReturnToPlayersMenu() {
-        if (app.state.isIoBusy() || onlinePlayerMaps.isEmpty()) return;
+        if (state.isIoBusy() || onlinePlayerMaps.isEmpty()) return;
         if (onlinePlayerMaps.size() == 1 || !canShowOnlineMapMenu(returnToPlayersButton)) {
             returnToOnlinePlayers();
             return;
@@ -370,8 +412,8 @@ final class OnlineMapCoordinator {
         boolean hosted = onlineHosted();
         onlineMapControls.setVisible(hosted);
         onlineMapControls.setManaged(hosted);
-        pullPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || app.state.isIoBusy());
-        returnToPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || app.state.isIoBusy());
+        pullPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || state.isIoBusy());
+        returnToPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || state.isIoBusy());
     }
 
     HBox createOnlineMapControls() {
@@ -381,8 +423,8 @@ final class OnlineMapCoordinator {
         returnToPlayersButton = new Button("Return to players' map");
         Icons.tooltip(returnToPlayersButton, "Return to a map and level online players are on");
         returnToPlayersButton.setOnAction(event -> showReturnToPlayersMenu());
-        app.dmControlVisibility.register("online.pullPlayers", pullPlayersButton);
-        app.dmControlVisibility.register("online.returnToPlayers", returnToPlayersButton);
+        dmControlVisibility.register("online.pullPlayers", pullPlayersButton);
+        dmControlVisibility.register("online.returnToPlayers", returnToPlayersButton);
         HBox controls = new HBox(6, pullPlayersButton, returnToPlayersButton);
         controls.getStyleClass().add("level-switcher");
         controls.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
@@ -390,7 +432,7 @@ final class OnlineMapCoordinator {
     }
 
     void prepareOnlineMapSwitch(DmProject next, Path file, MapSessionController.LevelContext level) throws IOException {
-        if (onlineHosted() && app.state.getProject() != null && next != app.state.getProject()) {
+        if (onlineHosted() && state.getProject() != null && next != state.getProject()) {
             OnlinePlayerMap live = currentOnlineMap();
             String previousDefault = onlineDefaultMapKey;
             boolean parkedHere = false;
