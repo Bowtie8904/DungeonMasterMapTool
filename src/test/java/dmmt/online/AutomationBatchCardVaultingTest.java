@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,11 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The host side of card vaulting ({@code moveCard}). The batches the v2 runtime builds for Channel Raw Power, the Codex swap,
+ * The host side of card vaulting ({@code moveCard}). The batches the browser runtime builds for Channel Raw Power, the Codex swap,
  * Counterspell's vaulting and the Vitality card, pinned by the browser test {@code j4-card-vaulting.test.ts} in
- * {@code j4-card-batches.json}, apply on the host and leave the cards as v1 did. Vitality is compared with v1's
- * {@code SpecialCardActions.apply} (the frozen {@code V1SpecialCardActions}) on the same start sheet (slots, totals, the recorded effect, the vaulted card); the other
- * scenarios carry the result v1's code produced in the browser test.
+ * {@code j4-card-batches.json}, apply on the host and leave the cards where each scenario's {@code expected} says. Vitality
+ * also leaves its slots, totals and recorded effect as {@link #VITALITY} lists them.
  */
 class AutomationBatchCardVaultingTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -57,7 +55,7 @@ class AutomationBatchCardVaultingTest {
     }
 
     @Test
-    void theCardsEndWhereV1PutThem() throws Exception {
+    void theCardsEndWhereTheScenarioExpects() throws Exception {
         assertEquals(5, MAPPER.readTree(FIXTURE.toFile()).size());
         for (int i = 0; i < 3; i++) {
             JsonNode scenario = scenario(i);
@@ -73,54 +71,61 @@ class AutomationBatchCardVaultingTest {
         }
     }
 
+    /**
+     * What the Vitality scenarios (3 and 4 of the fixture, both starting with 6 of 12 HP and Stress slots) leave: the HP and
+     * Stress {slots, total}, the {slots, total} each track's grant records, the effect's text and its number of passive rules
+     * (the +2 thresholds).
+     */
+    private record VitalityResult(int[] hp, int[] stress, int[] hpRecord, int[] stressRecord, String text, int rules) { }
+
+    private static final Map<Integer, VitalityResult> VITALITY = Map.of(
+            3, new VitalityResult(new int[] {7, 12}, new int[] {7, 12}, new int[] {1, 0}, new int[] {1, 0},
+                    "Permanent benefits: +1 HP slot, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits.", 0),
+            4, new VitalityResult(new int[] {6, 12}, new int[] {7, 12}, new int[] {0, 0}, new int[] {1, 0},
+                    "Permanent benefits: +1 Stress slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.", 1));
+
     @Test
-    void vitalityLeavesTheSlotsTheEffectAndTheCardAsV1sActionDid() throws Exception {
+    void vitalityLeavesTheSlotsTheEffectAndTheCardWhereTheyBelong() throws Exception {
         for (int i = 3; i < 5; i++) {
             for (boolean testing : new boolean[] {false, true}) {
                 JsonNode scenario = scenario(i);
+                VitalityResult expected = VITALITY.get(i);
                 String name = scenario.path("name").asText() + (testing ? " (testing)" : "");
-                ObjectNode v2 = Sheets.copy(scenario.path("start"));
-                v2.put("testingCharacter", testing);
-                ObjectNode v1 = v2.deepCopy();
-                ObjectNode choices = MAPPER.createObjectNode();
-                ArrayNode picked = choices.putArray("choices");
-                scenario.path("choices").forEach(choice -> picked.add(choice.asText()));
-                var actor = Campaign.Actor.builder().id("pc-1").name("Ana").testingCharacter(testing).build();
-                Campaign campaign = Campaign.builder().id("campaign").name("Campaign").build();
-                V1SpecialCardActions.apply(v1, actor, campaign, "vitality", choices, 50, new Random(1));
-                AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(v2), 0);
+                ObjectNode sheet = Sheets.copy(scenario.path("start"));
+                sheet.put("testingCharacter", testing);
+                AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0);
 
+                Map<String, int[]> tracks = Map.of("hp", expected.hp(), "stress", expected.stress());
+                Map<String, int[]> records = Map.of("hp", expected.hpRecord(), "stress", expected.stressRecord());
                 for (String track : List.of("hp", "stress")) {
-                    assertEquals(v1.path(track).path("slots").asInt(), v2.path(track).path("slots").asInt(), name + ": " + track + " slots");
-                    assertEquals(v1.path(track).path("total").asInt(), v2.path(track).path("total").asInt(), name + ": " + track + " total");
+                    assertEquals(tracks.get(track)[0], sheet.path(track).path("slots").asInt(), name + ": " + track + " slots");
+                    assertEquals(tracks.get(track)[1], sheet.path(track).path("total").asInt(), name + ": " + track + " total");
                 }
-                // v1 keeps the card in a testing character's fixed loadout and vaults it otherwise.
-                assertEquals(names(v1.path("loadout")), names(v2.path("loadout")), name + ": loadout");
-                assertEquals(names(v1.path("vault")), names(v2.path("vault")), name + ": vault");
-                // v2 marks the card permanently vaulted (v1 recognized it by the saved benefits).
-                JsonNode kept = testing ? v2.path("loadout").path(1) : v2.path("vault").path(0);
+                // A testing character's fixed loadout keeps the card; any other character vaults it.
+                assertEquals(testing ? List.of("Alpha", "Vitality") : List.of("Alpha"), names(sheet.path("loadout")), name + ": loadout");
+                assertEquals(testing ? List.of() : List.of("Vitality"), names(sheet.path("vault")), name + ": vault");
+                JsonNode kept = testing ? sheet.path("loadout").path(1) : sheet.path("vault").path(0);
                 assertEquals("Vitality", kept.path("name").asText(), name);
                 assertTrue(kept.path("permanentlyVaulted").asBoolean(), name + ": permanently vaulted");
-                // The effect records what edit-mode removal reverses: v1's manual changes and total changes.
-                JsonNode legacy = v1.path("effects").get(0);
-                JsonNode effect = v2.path("effects").get(0);
+                // The effect records what edit-mode removal reverses: the slots granted and the totals they raised.
+                JsonNode effect = sheet.path("effects").get(0);
                 assertEquals("permanent", effect.path("until").asText());
                 for (String track : List.of("hp", "stress")) {
                     int slots = 0, total = 0;
                     for (JsonNode grant : effect.path("permanentGrants"))
                         if (track.equals(grant.path("stat").asText())) { slots += grant.path("slots").asInt(); total += grant.path("total").asInt(); }
-                    assertEquals(legacy.path("manualChanges").path(track).asInt(0), slots, name + ": " + track + " slots recorded");
-                    assertEquals(legacy.path("vitalityTotalChanges").path(track).asInt(0), total, name + ": " + track + " total recorded");
+                    assertEquals(records.get(track)[0], slots, name + ": " + track + " slots recorded");
+                    assertEquals(records.get(track)[1], total, name + ": " + track + " total recorded");
                 }
-                assertEquals(legacy.path("text").asText(), effect.path("text").asText(), name + ": the effect's text");
-                assertEquals(legacy.path("modifiers").size(), effect.path("automation").path("rules").size(), name + ": the thresholds modifier");
-                // Hydrating and saving the sheet again (v1's migrateVitality and Vitality save check) adds and changes nothing.
-                assertFalse(v2.has("vitalityBenefits"), name + ": the batch leaves no legacy benefits to migrate");
-                ObjectNode saved = v2.deepCopy();
-                SpecialCardActions.preserveSave(saved, v2, testing, true);
-                SpecialCardActions.migrateVitality(v2);
-                assertEquals(1, v2.path("effects").size(), name + ": one Vitality effect after hydration");
-                assertEquals(v2.path("effects"), saved.path("effects"), name + ": the save keeps the effect");
+                assertEquals(expected.text(), effect.path("text").asText(), name + ": the effect's text");
+                assertEquals(expected.rules(), effect.path("automation").path("rules").size(), name + ": the thresholds modifier");
+                // Hydrating and saving the sheet again (migrateVitality and the Vitality save check) adds and changes nothing.
+                assertFalse(sheet.has("vitalityBenefits"), name + ": the batch leaves no saved benefits to migrate");
+                ObjectNode saved = sheet.deepCopy();
+                SpecialCardActions.preserveSave(saved, sheet, testing, true);
+                SpecialCardActions.migrateVitality(sheet);
+                assertEquals(1, sheet.path("effects").size(), name + ": one Vitality effect after hydration");
+                assertEquals(sheet.path("effects"), saved.path("effects"), name + ": the save keeps the effect");
             }
         }
     }

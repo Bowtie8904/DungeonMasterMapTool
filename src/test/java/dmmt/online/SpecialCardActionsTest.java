@@ -4,29 +4,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
-import java.util.Random;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpecialCardActionsTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
+    /** A testing character's used Vitality (the card stays in its fixed loadout): a save that drops the benefits keeps them. */
     @Test
-    void testingVitalityKeepsFixedLoadoutAndCannotBeRepeatedOrErasedBySaves() throws Exception {
-        var actor = Campaign.Actor.builder().id("hero").name("Hero").testingCharacter(true).build();
-        var campaign = Campaign.builder().id("campaign").name("Campaign").build();
+    void testingVitalityBenefitsCannotBeErasedBySaves() throws Exception {
         ObjectNode sheet = (ObjectNode) mapper.readTree("""
-                {"loadout":[{"name":"Vitality"}],"hp":{"slots":6,"total":6},"stress":{"slots":6,"total":6}}
+                {"loadout":[{"name":"Vitality"}],"hp":{"slots":7,"total":7},"stress":{"slots":7,"total":7},
+                 "vitalityBenefits":["hp","stress"]}
                 """);
-        var request = mapper.readTree("{\"choices\":[\"hp\",\"stress\"]}");
-        V1SpecialCardActions.apply(sheet, actor, campaign, "vitality", request, 50, new Random(1));
-        assertEquals(7, sheet.path("hp").path("slots").asInt());
-        assertEquals(7, sheet.path("hp").path("total").asInt());
-        assertEquals(7, sheet.path("stress").path("slots").asInt());
-        assertEquals(1, sheet.path("loadout").size());
-        assertFalse(sheet.has("vault"));
-        assertThrows(IllegalArgumentException.class,
-                () -> V1SpecialCardActions.apply(sheet, actor, campaign, "vitality", request, 50, new Random(1)));
+        SpecialCardActions.migrateVitality(sheet);
         var incoming = sheet.deepCopy();
         incoming.remove("vitalityBenefits");
         SpecialCardActions.preserveSave(incoming, sheet, true);
@@ -62,7 +52,7 @@ class SpecialCardActionsTest {
         assertEquals(7, previous.path("hp").path("slots").asInt());
         assertEquals(1, previous.path("effects").size());
         assertEquals("buff", previous.path("effects").get(0).path("kind").asText());
-        // The v2 permanent instance (its +2 thresholds a passive modify), as the browser's migrateVitality writes it.
+        // The permanent effect instance (its +2 thresholds a passive modify), as the browser's migrateVitality writes it.
         assertEquals("permanent", previous.path("effects").get(0).path("until").asText());
         assertEquals(2, previous.path("effects").get(0).path("automation").path("rules").get(0).path("steps").get(0).path("value").asInt());
         var stale = previous.deepCopy();
@@ -85,18 +75,14 @@ class SpecialCardActionsTest {
         assertThrows(IllegalArgumentException.class, () -> SpecialCardActions.preserveSave(stale, incoming, false, true));
         SpecialCardActions.migrateVitality(incoming);
         assertTrue(incoming.path("effects").isEmpty());
-        var actor = Campaign.Actor.builder().id("hero").name("Hero").testingCharacter(true).build();
-        assertThrows(IllegalArgumentException.class, () -> V1SpecialCardActions.apply(incoming, actor,
-                Campaign.builder().id("campaign").name("Campaign").build(), "vitality",
-                mapper.readTree("{\"choices\":[\"hp\",\"stress\"]}"), 50, new Random(1)));
     }
 
     /**
-     * The host records the browser's v2 Vitality instance (vitality-migration.json, pinned by vitality.test.ts), and its
+     * The host records the browser's Vitality instance (vitality-migration.json, pinned by vitality.test.ts), and its
      * +2 thresholds apply on the host as in the browser.
      */
     @Test
-    void migrateVitalityWritesTheBrowsersV2InstanceAndItsThresholdsApply() throws Exception {
+    void migrateVitalityWritesTheBrowsersInstanceAndItsThresholdsApply() throws Exception {
         var cases = mapper.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/vitality-migration.json").toFile());
         assertTrue(cases.size() > 0);
         for (var item : cases) {
@@ -115,16 +101,19 @@ class SpecialCardActionsTest {
         }
     }
 
+    /**
+     * Vitality granted one HP and one Stress slot to a sheet with 6 HP slots and an HP total of 6, 7 or 12 (Stress 6 of 12): the
+     * HP total grew only from 6, and its record says so. Removal takes back the slots and only the total actually added.
+     */
     @Test
     void removingNewGrantReversesOnlyCapacityActuallyAdded() throws Exception {
         for (int total : new int[]{6, 7, 12}) {
-            var actor = Campaign.Actor.builder().id("hero").name("Hero").testingCharacter(true).build();
-            var campaign = Campaign.builder().id("campaign").name("Campaign").build();
             ObjectNode previous = (ObjectNode) mapper.readTree("""
-                    {"hp":{"slots":6,"total":%d,"on":6},"stress":{"slots":6,"total":12,"on":0}}
-                    """.formatted(total));
-            V1SpecialCardActions.apply(previous, actor, campaign, "vitality",
-                    mapper.readTree("{\"choices\":[\"hp\",\"stress\"]}"), 50, new Random(1));
+                    {"hp":{"slots":7,"total":%d,"on":6},"stress":{"slots":7,"total":12,"on":0},"vitalityBenefits":["hp","stress"],
+                     "effects":[{"id":"vitality-permanent","key":"Vitality","name":"Vitality","kind":"buff","until":"permanent",
+                       "stacking":"stack","source":"Vitality","vitality":true,
+                       "permanentGrants":[{"stat":"hp","slots":1,"total":%d},{"stat":"stress","slots":1,"total":0}]}]}
+                    """.formatted(Math.max(7, total), total == 6 ? 1 : 0));
             var incoming = previous.deepCopy();
             incoming.putArray("effects");
             incoming.withObject("/hp").put("slots", 6).put("total", total);
@@ -134,22 +123,5 @@ class SpecialCardActionsTest {
             assertEquals(total, incoming.path("hp").path("total").asInt());
             assertEquals(6, incoming.path("stress").path("slots").asInt());
         }
-    }
-
-    @Test
-    void nightTerrorRollsExactlyStolenFearAndAcceptsZeroWithoutDice() throws Exception {
-        var actor = Campaign.Actor.builder().id("hero").name("Hero").build();
-        var campaign = Campaign.builder().id("campaign").name("Campaign").fear(3).build();
-        var result = V1SpecialCardActions.apply(mapper.createObjectNode(), actor, campaign, "nightTerror",
-                mapper.readTree("{\"amount\":3}"), 50, new Random(1));
-        assertEquals(0, result.fear());
-        assertEquals(3, result.roll().rolls().size());
-        assertEquals("3d6", result.roll().expression());
-        assertTrue(result.roll().total() >= 3 && result.roll().total() <= 18);
-        assertEquals(3, campaign.getFear(), "Only a committed transaction changes the campaign.");
-        result = V1SpecialCardActions.apply(mapper.createObjectNode(), actor, campaign, "nightTerror",
-                mapper.readTree("{\"amount\":0}"), 50, new Random(1));
-        assertNull(result.roll());
-        assertEquals(3, result.fear());
     }
 }

@@ -7,8 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Vitality record and save checks of the host. Task M5: v1's special card actions (Vitality, Mass Disguise, Night Terror)
- * run in the v2 runtime (task I5); their v1 host code is the frozen test reference {@code V1SpecialCardActions}.
+ * The Vitality record and save checks of the host. The special card actions themselves (Vitality, Mass Disguise, Night Terror)
+ * run as automation batches ({@link AutomationBatch}).
  */
 final class SpecialCardActions {
     /**
