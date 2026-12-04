@@ -870,7 +870,8 @@
                {
                 "type": "damageRules",
                 "extraDice": 1,
-                "dropLowest": 1
+                "dropLowest": 1,
+                "label": "Aggressive"
                }
               ]
              },
@@ -1372,7 +1373,8 @@
                 "type": "damageRules",
                 "extraDice": 0,
                 "dropLowest": 0,
-                "maximumOnes": true
+                "maximumOnes": true,
+                "label": "Exacting"
                }
               ]
              }
@@ -2405,7 +2407,8 @@
                {
                 "type": "damageRules",
                 "extraDice": 1,
-                "dropLowest": 1
+                "dropLowest": 1,
+                "label": "Aggressive"
                }
               ]
              },
@@ -2907,7 +2910,8 @@
                 "type": "damageRules",
                 "extraDice": 0,
                 "dropLowest": 0,
-                "maximumOnes": true
+                "maximumOnes": true,
+                "label": "Exacting"
                }
               ]
              }

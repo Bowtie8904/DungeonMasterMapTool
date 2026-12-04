@@ -117,7 +117,7 @@ class K9HostTest {
 
     private static final String STEEDS = "{'rules':[{'id':'use','label':'Conjure','trigger':{'type':'action'},"
             + "'invite':{'rules':['ride'],'maxClaims':{'expr':'max(0, results.amount - 1)'},'excludeSourceActor':true},"
-            + "'steps':[{'type':'requestAmount','prompt':'Hope','min':1,'max':6,'as':'amount'}]},"
+            + "'steps':[{'type':'requestAmount','prompt':'Hope','min':1,'max':6,'as':'amount','unavailable':'Hope: not enough available'}]},"
             + "{'id':'fixed','label':'Fixed','trigger':{'type':'action'},'invite':{'rules':['ride'],'maxClaims':2},'steps':[]},"
             + "{'id':'ride','label':'Ride','trigger':{'type':'claim'},'steps':[{'type':'applyEffect','effect':{'key':'Steed','name':'Steed',"
             + "'kind':'buff','duration':'longRest','stacking':'replaceSource','requiresSourceEffect':'Steed'}}]}]}";

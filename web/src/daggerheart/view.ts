@@ -2630,7 +2630,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     advButtons.forEach((button, i) => button.classList.toggle('on', ['1', '0', '-1'][i] === advantage));
   };
   const blocker = () => {
-    if (combos() > 1) return 'Choose only one Combo Strike cost';
+    if (combos() > 1) return sharedText('rollDialog.blocked.oneCombo');
     // Task H1: a half-Proficiency roll (Glancing Blow) cannot start a multi-target run: v1's host refused its Deathrun option there,
     // and the run's tag and unfloored Proficiency do not survive the half-Proficiency damage path.
     const halfRun = halfProficiency ? v2Outgoing().find(s => s.minimumProficiency === 0 || s.tag) : undefined;
@@ -2639,8 +2639,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     if (v2Blocker) return v2Blocker;
     if (weapon && damagePool(weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
     if (v2Outgoing().some(s => s.rerollBelow) && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
-    if (v2Outgoing().some(s => s.matchingDice) && !supportsSeraphAutomation?.()) return 'Update the host to use Sacred Resonance.';
-    if (weapon && (damagePool(weapon, v2Pools())?.maximumOnes || combos() > 0) && !supportsBrawlerRolls?.()) return 'Update the host to roll Combo Strike or Exacting damage.';
+    if (v2Outgoing().some(s => s.matchingDice) && !supportsSeraphAutomation?.()) return sharedText('rollDialog.blocked.hostMatchingDice');
+    if (weapon && (damagePool(weapon, v2Pools())?.maximumOnes || combos() > 0) && !supportsBrawlerRolls?.()) return sharedText('rollDialog.blocked.hostBrawlerRolls');
     if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
     if (v2Outgoing().some(s => s.multiplier) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
     if (weapon && maximizing() && !maximizableDamageDice(damageText(combined()).text).length)
@@ -2711,7 +2711,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         offset += count;
       }
     }
-    return damageRollFormula(expression, contributions, v2Outgoing().filter(s => s.multiplier === 2).map(s => s.label));
+    return damageRollFormula(expression, contributions,
+      v2Outgoing().flatMap(s => s.multiplier === 2 && s.doubled !== undefined ? [{ label: s.label, doubled: s.doubled }] : []));
   };
   /** A v2 action's blocker and cost are re-read after every change of the dialog. */
   let rechecking = false;

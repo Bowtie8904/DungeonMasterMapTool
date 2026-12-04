@@ -1007,8 +1007,12 @@ class OnlineSessionServerTest {
             var parts = input.putArray("contributions");
             parts.addObject().put("label", "Weapon").put("expression", "(2d6+3)*2");
             parts.addObject().put("label", "Invoke Torment: target has full Stress").put("expression", "(0)*2");
-            for (JsonNode part : parts) ((ObjectNode) part).putArray("notes").addObject()
-                    .put("label", "Invoke Torment: target has full Stress").put("impact", "Double the rolled damage total");
+            for (JsonNode part : parts) {
+                ((ObjectNode) part).putArray("notes").addObject()
+                        .put("label", "Invoke Torment: target has full Stress").put("impact", "Double the rolled damage total");
+                // Task TX3b: the doubling marker (the rule's texts.doubled and the doubling option's applied label).
+                ((ObjectNode) part).putObject("doubling").put("label", "Invoke Torment").putArray("options").add("Invoke Torment: target has full Stress");
+            }
             ws.sendText(input.toString(), true).join();
             JsonNode roll = inbox.next("roll");
             assertEquals(2, roll.path("rolls").size());
@@ -1299,12 +1303,17 @@ class OnlineSessionServerTest {
         WebSocket ws = connect(cookie(), inbox);
         try {
             ObjectNode input = MAPPER.createObjectNode().put("type", "roll").put("actorId", "smiter")
-                    .put("expression", "(2d6+3+8+1d4+2)*2").put("source", "damage");
+                    .put("expression", "(2d6+3+8+1d4+2+0+0)*2").put("source", "damage");
             var parts = input.putArray("contributions");
             parts.addObject().put("label", "Weapon").put("expression", "(2d6+3)*2")
                     .putArray("notes").addObject().put("label", "Smite").put("impact", "Double the rolled damage total");
             parts.addObject().put("label", "Critical").put("expression", "(8)*2");
             parts.addObject().put("label", "Other bonus").put("expression", "(1d4+2)*2");
+            // Task TX3b: the combo and matching-dice options' own contributions, marked (not named), take their extra dice.
+            parts.addObject().put("label", "Brawler - Combo Strike").put("expression", "(0)*2").put("combo", "Combo Strike rolls");
+            parts.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "(0)*2").put("matchingDice", true);
+            for (JsonNode part : parts)
+                ((ObjectNode) part).putObject("doubling").put("label", "Smite").putArray("options").add("Smite");
             input.putObject("damageRules").put("comboDie", 4).put("matchingDice", true);
             ws.sendText(input.toString(), true).join();
             JsonNode roll = inbox.next("roll");
@@ -1336,16 +1345,19 @@ class OnlineSessionServerTest {
             }
             diceSeed(seed);
             ObjectNode input = MAPPER.createObjectNode().put("type", "roll").put("actorId", "smiter")
-                    .put("expression", "(2d6+3+8+1d4+2+0)*2").put("source", "damage,magicdamage");
+                    .put("expression", "(2d6+3+8+1d4+2+0+0)*2").put("source", "damage,magicdamage");
             var parts = input.putArray("contributions");
             parts.addObject().put("label", "Cutlass damage (Proficiency 2)").put("expression", "(2d6)*2");
             parts.addObject().put("label", "Cutlass damage bonus").put("expression", "(+3)*2");
             parts.addObject().put("label", "Critical hit (maximum dice)").put("expression", "(8)*2");
             parts.addObject().put("label", "Other bonus").put("expression", "(1d4+2)*2");
+            parts.addObject().put("label", "Sacred Resonance").put("expression", "(0)*2").put("matchingDice", true);
             parts.addObject().put("label", "Smite: double weapon damage (magic)").put("expression", "(0)*2");
-            for (JsonNode part : parts)
+            for (JsonNode part : parts) {
                 ((ObjectNode) part).putArray("notes").addObject().put("label", "Smite: double weapon damage (magic)")
                         .put("impact", "Double the rolled damage total");
+                ((ObjectNode) part).putObject("doubling").put("label", "Smite").putArray("options").add("Smite: double weapon damage (magic)");
+            }
             input.putObject("damageRules").put("matchingDice", true);
             ws.sendText(input.toString(), true).join();
             JsonNode roll = inbox.next("roll");
@@ -3538,7 +3550,7 @@ class OnlineSessionServerTest {
                 {"rules":[{"id":"arc","label":"Arc to the next target","trigger":{"type":"roll","phase":"after","on":"damage","activation":"optional"},
                   "presentation":{"noReport":true},
                   "steps":[{"type":"repostRoll","where":{"expr":"die.kept"},"count":2,"prompt":"Remove two dice","label":"Chain Lightning arc",
-                    "consequence":"Arcs on with {result} damage.","as":"left"}]}]}""")));
+                    "consequence":"Arcs on with {result} damage.","as":"left","unavailable":"Chain Lightning: no dice are left to remove"}]}]}""")));
         store.saveSheet(campaign.getId(), "hero", hero.toString());
         compendiumDir = null;
         String cookie = cookie();
@@ -3744,12 +3756,14 @@ class OnlineSessionServerTest {
         WebSocket ws = connect(cookie(), inbox);
         try {
             assertTrue(inbox.next("hello").path("seraphAutomation").asBoolean());
-            ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d1+1d1+9").put("source", "damage");
+            ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d1+1d1+9+0").put("source", "damage");
             msg.putObject("damageRules").put("matchingDice", true);
             var contributions = msg.putArray("contributions");
             contributions.addObject().put("label", "Weapon").put("expression", "2d1");
             contributions.addObject().put("label", "Bonus dice").put("expression", "1d1");
             contributions.addObject().put("label", "Flat modifier").put("expression", "9");
+            // Task TX3b: the matching-dice option's own contribution is marked; the bonus shows under its label.
+            ObjectNode anchor = contributions.addObject().put("label", "Sacred Resonance").put("expression", "0").put("matchingDice", true);
             ws.sendText(msg.toString(), true).join();
             JsonNode result = inbox.next("roll");
             assertEquals(15, result.path("total").asInt());
@@ -3760,7 +3774,7 @@ class OnlineSessionServerTest {
             assertEquals(3, result.path("breakdown").path(3).path("total").asInt());
             assertEquals(1, result.path("rolls").path(0).asInt());
             assertFalse(result.path("breakdown").path(1).has("notes"));
-            contributions.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "0");
+            anchor.put("label", "Divine Wielder - Sacred Resonance");
             ws.sendText(msg.toString(), true).join();
             result = inbox.next("roll");
             assertEquals(4, result.path("breakdown").size());
@@ -3776,7 +3790,7 @@ class OnlineSessionServerTest {
             msg.putObject("damageRules").put("matchingDice", true);
             contributions.removeAll();
             contributions.addObject().put("label", "Weapon").put("expression", "4d8");
-            contributions.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "0");
+            contributions.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "0").put("matchingDice", true);
             diceSeed(25332);
             ws.sendText(msg.toString(), true).join();
             result = inbox.next("roll");
@@ -6458,9 +6472,15 @@ class OnlineSessionServerTest {
                 selected.putObject("rollSource").put("name", doubled ? "First Strike" : "Combo Strike")
                         .put("text", "Original feature rules").put("source", "Class");
                 if (doubled) {
-                    for (JsonNode part : parts) ((ObjectNode) part).putArray("notes").addObject()
-                            .put("label", name).put("impact", "Double the rolled damage total");
-                } else msg.putObject("damageRules").put("comboDie", 4);
+                    for (JsonNode part : parts) {
+                        ((ObjectNode) part).putArray("notes").addObject()
+                                .put("label", name).put("impact", "Double the rolled damage total");
+                        ((ObjectNode) part).putObject("doubling").put("label", "First Strike").putArray("options").add(name);
+                    }
+                } else {
+                    msg.putObject("damageRules").put("comboDie", 4);
+                    selected.put("combo", "Combo Strike rolls");
+                }
                 ws.sendText(msg.toString(), true).join();
                 JsonNode result = inbox.next("roll");
                 assertEquals(3, result.path("breakdown").size(), result.toString());
@@ -6506,7 +6526,7 @@ class OnlineSessionServerTest {
             msg.putObject("damageRules").put("comboDie", 4);
             ArrayNode parts = msg.putArray("contributions");
             parts.addObject().put("label", "Sword").put("expression", "1d8");
-            parts.addObject().put("label", "Combo Strike").put("expression", "0")
+            parts.addObject().put("label", "Combo Strike").put("expression", "0").put("combo", "Combo Strike rolls")
                     .putObject("rollSource").put("name", "Combo Strike").put("text", "Combo rules").put("source", "Brawler");
             parts.addObject().put("label", "Sneak Attack").put("expression", "1d6");
             ws.sendText(msg.toString(), true).join();
@@ -6551,9 +6571,10 @@ class OnlineSessionServerTest {
         try {
             assertTrue(inbox.next("hello").path("brawlerRolls").asBoolean());
             diceSeed(42);
-            ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d8+2d6+3").put("source", "damage");
+            ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d8+2d6+3+0").put("source", "damage");
             msg.putObject("damageRules").put("maximumOnes", true).put("comboDie", 4);
             msg.putArray("contributions").addObject().put("label", "Strike").put("expression", "2d8+2d6+3");
+            ((ArrayNode) msg.path("contributions")).addObject().put("label", "Combo Strike").put("expression", "0").put("combo", "Combo Strike rolls");
             ws.sendText(msg.toString(), true).join();
             JsonNode result = inbox.next("roll");
             int total = 0;

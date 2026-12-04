@@ -334,7 +334,9 @@ describe('the migration', () => {
     const copyIndex = weapons.entries.findIndex(entry => entry.id === 'dm-copy-blade');
     expect(dataFiles(f)['catalogs/weapons.json']).toBe(replaceAutomationTexts(before['catalogs/weapons.json'],
       [{ pointer: `/entries/${copyIndex}/automation`, automation: weapons.entries[copyIndex].automation }]));
-    expect(weapons.entries[copyIndex].automation).toEqual(live('weapons', copyBase.id).automation);
+    // Task TX3b: the copy's damage rules are labelled with its own name, as the breakdown showed it (the source name).
+    expect(weapons.entries[copyIndex].automation).toEqual(JSON.parse(JSON.stringify(live('weapons', copyBase.id).automation)
+      .replaceAll(`"label":${JSON.stringify(copyBase.name)}`, `"label":${JSON.stringify(`${copyBase.name} of Embers`)}`)));
     // Task M5: in items.json only the converted entries' automation texts changed.
     const itemIndex = (id: string) => items.findIndex(entry => entry.id === id);
     expect(dataFiles(f)['catalogs/items.json']).toBe(replaceAutomationTexts(before['catalogs/items.json'], ['homebrew-trinket', staleItem.id]

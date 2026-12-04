@@ -82,7 +82,8 @@
           "texts": {
            "option": "Double your weapon damage as magic damage",
            "name": "Smite",
-           "applied": "Smite: double weapon damage (magic)"
+           "applied": "Smite: double weapon damage (magic)",
+           "doubled": "Smite"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -173,7 +174,8 @@
           "texts": {
            "option": "Double your weapon damage as magic damage",
            "name": "Smite",
-           "applied": "Smite: double weapon damage (magic)"
+           "applied": "Smite: double weapon damage (magic)",
+           "doubled": "Smite"
           },
           "presentation": {
            "mergeRollModifier": true,

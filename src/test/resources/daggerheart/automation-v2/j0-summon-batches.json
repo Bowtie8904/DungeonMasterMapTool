@@ -288,7 +288,8 @@
                     "type": "summonEntities",
                     "count": {
                       "expr": "actor.tier"
-                    }
+                    },
+                    "unavailable": "Your Entity limit is reached"
                   }
                 ],
                 "texts": {
@@ -1433,7 +1434,8 @@
                     "type": "summonEntities",
                     "count": {
                       "expr": "actor.tier"
-                    }
+                    },
+                    "unavailable": "Your Entity limit is reached"
                   }
                 ],
                 "texts": {
@@ -2567,7 +2569,8 @@
                     "type": "summonEntities",
                     "count": {
                       "expr": "actor.tier"
-                    }
+                    },
+                    "unavailable": "Your Entity limit is reached"
                   }
                 ],
                 "texts": {

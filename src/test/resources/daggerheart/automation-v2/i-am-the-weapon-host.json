@@ -445,7 +445,8 @@
            "texts": {
             "option": "Start a combo strike after damage",
             "name": "Combo Strike",
-            "applied": "Brawler - Combo Strike"
+            "applied": "Brawler - Combo Strike",
+            "combo": "Combo Strike rolls"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -487,7 +488,8 @@
            "texts": {
             "option": "Start a combo strike by spending Focus",
             "name": "Combo Strike",
-            "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
+            "applied": "Brawler - Combo Strike - Flow State: Combo Strike",
+            "combo": "Combo Strike rolls"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -551,7 +553,8 @@
          "texts": {
           "option": "Start a combo strike after damage",
           "name": "Combo Strike",
-          "applied": "Brawler - Combo Strike"
+          "applied": "Brawler - Combo Strike",
+          "combo": "Combo Strike rolls"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -593,7 +596,8 @@
          "texts": {
           "option": "Start a combo strike by spending Focus",
           "name": "Combo Strike",
-          "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
+          "applied": "Brawler - Combo Strike - Flow State: Combo Strike",
+          "combo": "Combo Strike rolls"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -2281,7 +2285,8 @@
            "texts": {
             "option": "Start a combo strike after damage",
             "name": "Combo Strike",
-            "applied": "Brawler - Combo Strike"
+            "applied": "Brawler - Combo Strike",
+            "combo": "Combo Strike rolls"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -2323,7 +2328,8 @@
            "texts": {
             "option": "Start a combo strike by spending Focus",
             "name": "Combo Strike",
-            "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
+            "applied": "Brawler - Combo Strike - Flow State: Combo Strike",
+            "combo": "Combo Strike rolls"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -2387,7 +2393,8 @@
          "texts": {
           "option": "Start a combo strike after damage",
           "name": "Combo Strike",
-          "applied": "Brawler - Combo Strike"
+          "applied": "Brawler - Combo Strike",
+          "combo": "Combo Strike rolls"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -2429,7 +2436,8 @@
          "texts": {
           "option": "Start a combo strike by spending Focus",
           "name": "Combo Strike",
-          "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
+          "applied": "Brawler - Combo Strike - Flow State: Combo Strike",
+          "combo": "Combo Strike rolls"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -4142,7 +4150,8 @@
            "texts": {
             "option": "Start a combo strike after damage",
             "name": "Combo Strike",
-            "applied": "Brawler - Combo Strike"
+            "applied": "Brawler - Combo Strike",
+            "combo": "Combo Strike rolls"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -4184,7 +4193,8 @@
            "texts": {
             "option": "Start a combo strike by spending Focus",
             "name": "Combo Strike",
-            "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
+            "applied": "Brawler - Combo Strike - Flow State: Combo Strike",
+            "combo": "Combo Strike rolls"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -4248,7 +4258,8 @@
          "texts": {
           "option": "Start a combo strike after damage",
           "name": "Combo Strike",
-          "applied": "Brawler - Combo Strike"
+          "applied": "Brawler - Combo Strike",
+          "combo": "Combo Strike rolls"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -4290,7 +4301,8 @@
          "texts": {
           "option": "Start a combo strike by spending Focus",
           "name": "Combo Strike",
-          "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
+          "applied": "Brawler - Combo Strike - Flow State: Combo Strike",
+          "combo": "Combo Strike rolls"
          },
          "presentation": {
           "mergeRollModifier": true,

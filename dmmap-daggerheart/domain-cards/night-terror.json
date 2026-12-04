@@ -42,7 +42,8 @@
       },
       "maxLimit": 1000,
       "as": "stolen",
-      "submit": "Steal Fear and roll"
+      "submit": "Steal Fear and roll",
+      "unavailable": "Fear stolen (number of Horrified targets): not enough available"
      },
      {
       "type": "changeFear",

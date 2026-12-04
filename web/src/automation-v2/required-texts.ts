@@ -4,8 +4,9 @@
 // every place that builds rules at runtime call it, so no reader needs a default any more.
 
 import { isObject } from './diagnostics';
-import { isPassiveRollModifier, missingRuleTexts, type RequiredText } from './validate';
-import type { Automation, Rule } from './schema';
+import { isPassiveRollModifier, missingRuleTexts, missingStepTexts, type RequiredText } from './validate';
+import type { Automation, Rule, Step } from './schema';
+import { sharedText } from '../daggerheart/text-catalog';
 
 /**
  * The names a source's rules were shown with: the source's own name (an entry, feature, spell, effect or companion option) and,
@@ -55,6 +56,16 @@ export function ruleText(rule: Pick<Rule, 'id' | 'label' | 'texts'>, field: Requ
   return value;
 }
 
+/**
+ * Task TX3b: a step's required text (`requiredStepTexts`): validation guarantees it on every catalog and stored step, so a step
+ * without it is a programming error, never shown with a default.
+ */
+export function stepText(step: Step, field: 'unavailable' | 'label'): string {
+  const value = (step as Record<string, unknown>)[field];
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`A ${step.type} step has no ${field}`);
+  return value;
+}
+
 /** Categories whose sources the sheet lists as class, subclass or heritage features, with the entry as their origin. */
 const ORIGIN_CATEGORIES: ReadonlySet<string> = new Set(['classes', 'ancestries', 'communities', 'transformations']);
 
@@ -78,6 +89,12 @@ export function catalogTextNames(category: string | undefined, entry: Record<str
 export const literalText = (text: string) => text.replace(/\{/g, '{{').replace(/\}/g, '}}');
 const literal = literalText;
 
+/**
+ * Task TX3b: the label the host gave the Combo Dice of a combo option before the label became the rule's `texts.combo`; the
+ * converter and the data migration write it into rules that lack one (a generator default, never read at runtime).
+ */
+const PRE_TX3B_COMBO_LABEL = 'Combo Strike rolls';
+
 /** The button of an action that rolls with the character's highest trait: the trait and its value, filled when shown. */
 export const HIGHEST_TRAIT_BUTTON = 'Attack {traitValue} ({trait})';
 
@@ -97,6 +114,10 @@ export function defaultRuleText(rule: Rule, field: RequiredText, names: TextName
   // A bound name or label is shown filled: repeat it as its placeholder (equal templates fill equally).
   const sourceText = names.bound || anonymous ? '{source}' : literal(names.source);
   if (field === 'name') return sourceText;
+  // Task TX3b: the host labelled a doubled damage roll's doubling entry with the doubling feature's name (v1 matched it by that
+  // name), and the Combo Dice it rolled for a combo option with a fixed label.
+  if (field === 'doubled') return sourceText;
+  if (field === 'combo') return PRE_TX3B_COMBO_LABEL;
   if (field === 'applied' && isPassiveRollModifier(rule)) return names.passive !== undefined ? literal(names.passive) : sourceText;
   if (label === undefined) return undefined;
   const labelText = names.bound ? label === names.source ? '{source}' : '{label}' : literal(label);
@@ -145,6 +166,7 @@ export function fillAutomationTexts(automation: Automation, names: TextNames): n
   for (const rule of automation.rules ?? []) {
     if (!isObject(rule)) continue;
     count += fillRuleTexts(rule, names, reportTitle).length;
+    count += fillStepTexts(rule.steps, names);
     count += fillNested(rule.steps, names.source);
   }
   return count;
@@ -157,6 +179,44 @@ export function fillAutomationTexts(automation: Automation, names: TextNames): n
  */
 export function fillEffectTexts(effect: object): number {
   return fillNested([effect], '');
+}
+
+/**
+ * Task TX3b: what the app showed for a step's required text (`requiredStepTexts`) while it was unset: the shared phrase (filled
+ * with the source's name as a literal, or its `{source}` placeholder when the name is a template or unknown), the source's name
+ * for a damage rules label, the pool ID for a bound pool. Fields the app formats (`repostRoll`/`summonEntities` reasons) are
+ * written as templates; the others are shown as is.
+ */
+export function defaultStepText(step: Step, names: TextNames): string | undefined {
+  const anonymous = !names.source.trim();
+  const source = names.bound || anonymous ? '{source}' : literal(names.source);
+  switch (step.type) {
+    case 'requestAmount': return sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });
+    case 'repostRoll': return sharedText('blocked.noDiceToRemove', { source: '\u0000' }).replace(/[{}]/g, m => m + m).replace('\u0000', source);
+    case 'requestChatRoll': return sharedText('blocked.notEnoughDice');
+    case 'summonEntities': return literal(sharedText('blocked.entityLimit'));
+    case 'damageRules': return anonymous || names.bound ? undefined : names.source;
+    case 'bindPool': return step.pool;
+    default: return undefined;
+  }
+}
+
+/**
+ * Sets every missing required text of the steps in `value` (a rule's steps, walked into branches, loops and options but not into
+ * nested automations, which `fillNested` names by their own holder) to its pre-TX3b default. Returns the number of fields set.
+ */
+export function fillStepTexts(value: unknown, names: TextNames): number {
+  if (Array.isArray(value)) return value.reduce<number>((sum, item) => sum + fillStepTexts(item, names), 0);
+  if (!isObject(value)) return 0;
+  let count = 0;
+  if (typeof value.type === 'string') for (const field of missingStepTexts(value as unknown as Step)) {
+    const text = defaultStepText(value as unknown as Step, names);
+    if (text === undefined) continue;
+    value[field] = text;
+    count++;
+  }
+  for (const [key, child] of Object.entries(value)) if (key !== 'automation') count += fillStepTexts(child, names);
+  return count;
 }
 
 function fillNested(value: unknown, outer: string): number {

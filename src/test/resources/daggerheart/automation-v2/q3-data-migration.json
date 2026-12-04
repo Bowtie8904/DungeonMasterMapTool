@@ -31,7 +31,8 @@
       {
        "type": "damageRules",
        "extraDice": 1,
-       "dropLowest": 1
+       "dropLowest": 1,
+       "label": "Greatsword of Embers"
       }
      ]
     },
@@ -1847,7 +1848,8 @@
           {
            "type": "damageRules",
            "extraDice": 1,
-           "dropLowest": 1
+           "dropLowest": 1,
+           "label": "Greatsword of Embers"
           }
          ]
         },
@@ -1894,7 +1896,8 @@
             {
              "type": "damageRules",
              "extraDice": 1,
-             "dropLowest": 1
+             "dropLowest": 1,
+             "label": "Greatsword of Embers"
             }
            ]
           },

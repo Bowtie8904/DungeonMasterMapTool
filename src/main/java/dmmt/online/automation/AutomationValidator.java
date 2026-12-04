@@ -825,8 +825,13 @@ final class AutomationValidator {
         if (SourceAutomation.isPassiveRollModifier(rule)) return List.of("applied");
         List<String> stepTypes = new ArrayList<>();
         boolean[] repeats = {false};
+        boolean[] outgoing = {false, false};
         walk(list(rule, "steps"), step -> {
             stepTypes.add(type(step));
+            if ("outgoingDamage".equals(type(step))) {
+                if (Js.numberEquals(step.get("multiplier"), 2)) outgoing[0] = true;
+                if (step.path("combo").isBoolean() && step.path("combo").asBoolean()) outgoing[1] = true;
+            }
             // A Duality repeat posts the roll again, titled like a requested roll.
             if ("dualityDice".equals(type(step)) && "repeat".equals(text(step, "operation"))) repeats[0] = true;
         });
@@ -849,6 +854,9 @@ final class AutomationValidator {
                     out.add("name");
                     out.add("option");
                     if (stepTypes.stream().anyMatch(APPLIED_STEPS::contains)) out.add("applied");
+                    // Task TX3b: the doubling entry's and the Combo Dice's breakdown labels.
+                    if (outgoing[0]) out.add("doubled");
+                    if (outgoing[1]) out.add("combo");
                 } else {
                     out.add("chatButton");
                     if (reports) out.add("reportTitle");
@@ -1989,7 +1997,43 @@ final class AutomationValidator {
                 if (output == null) throw reject(at + "/as", "output", "This operation does not return a value");
                 binding(text(step, "as"), output, at + "/as", context, "results");
             }
+            // Task TX3b: the step's player-visible texts are explicit (checked last, so its other problems are named first).
+            String missing = missingStepTexts(step).stream().findFirst().orElse(null);
+            if (missing != null) throw reject(at + "/" + missing, "texts", missingStepTextMessage(missing));
         }
+    }
+
+    private static final List<String> DAMAGE_RULE_FIELDS =
+            List.of("extraDice", "dropLowest", "maximumOnes", "proficiencyOnly", "onesAs", "onesBonus", "explode");
+
+    /**
+     * Task TX3b ({@code requiredStepTexts} in validate.ts): a step's player-visible texts that must be set explicitly: the
+     * {@code unavailable} reason of a non-inline {@code requestAmount}, a {@code repostRoll}, a {@code requestChatRoll} with a
+     * {@code minimumCount} and a {@code summonEntities}; the breakdown {@code label} of a {@code damageRules} step with damage dice
+     * rules; the {@code label} of a {@code bindPool} the sheet shows ({@code display}) or names in costs ({@code actor: "source"}).
+     */
+    public static List<String> requiredStepTexts(JsonNode step) {
+        return switch (String.valueOf(type(step))) {
+            case "requestAmount" -> Js.truthy(step.get("inline")) ? List.of() : List.of("unavailable");
+            case "repostRoll", "summonEntities" -> List.of("unavailable");
+            case "requestChatRoll" -> present(step, "minimumCount") ? List.of("unavailable") : List.of();
+            case "damageRules" -> DAMAGE_RULE_FIELDS.stream().anyMatch(field -> present(step, field)) ? List.of("label") : List.of();
+            case "bindPool" -> present(step, "display") || "source".equals(text(step, "actor")) ? List.of("label") : List.of();
+            default -> List.of();
+        };
+    }
+
+    /** Task TX3b: the required step texts ({@link #requiredStepTexts}) a step does not set (blank counts as missing). */
+    public static List<String> missingStepTexts(JsonNode step) {
+        return requiredStepTexts(step).stream().filter(field -> {
+            JsonNode value = step.get(field);
+            return value == null || !value.isTextual() || Js.trim(value.asText()).isEmpty();
+        }).toList();
+    }
+
+    /** Task TX3b: the message of a step's missing required text (identical in validate.ts). */
+    static String missingStepTextMessage(String field) {
+        return "This step requires " + field + ": every player-visible text is set explicitly";
     }
 
     /** {@code Number.isInteger(value) && min <= value <= max}. */

@@ -302,7 +302,7 @@ describe('H1 reuse of repostRoll by another feature', () => {
     texts: { chatButton: 'Arc to the next target', roll: 'Arc to the next target' },
     trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'optional' }, presentation: { noReport: true },
     steps: [{ type: 'repostRoll', where: { expr: 'die.kept' }, count: 2, prompt: 'Remove two dice', label: 'Chain Lightning arc',
-      consequence: 'Arcs on with {result} damage.', as: 'left' }, { type: 'report', text: '{left} dice remain.', values: { left: { expr: 'results.left' } } }] } as Rule] };
+      consequence: 'Arcs on with {result} damage.', as: 'left', unavailable: 'Chain Lightning: no dice are left to remove' }, { type: 'report', text: '{left} dice remain.', values: { left: { expr: 'results.left' } } }] } as Rule] };
 
   it('validates, picks two dice and binds how many remain', async () => {
     expect(() => loadCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards',

@@ -16,7 +16,7 @@ import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Autom
 import { CLAIM_STEPS, eventScope, isPassiveRollModifier, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
-import { ruleText } from './required-texts';
+import { ruleText, stepText } from './required-texts';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -74,7 +74,8 @@ export function sourcePoolLabel(sources: Iterable<RuntimeSource>, key: string): 
   for (const source of sources) {
     if (source.applier === undefined) continue;
     for (const binding of poolDeclarations(source.automation).bound)
-      if (binding.actor === 'source' && sourcePoolKey(source.applier, binding.pool) === key) return binding.label ?? binding.pool;
+      // Task TX3b: a binding of another character's pool names it with its required label.
+      if (binding.actor === 'source' && sourcePoolKey(source.applier, binding.pool) === key) return binding.label!;
   }
   return key.slice(key.lastIndexOf(':') + 1);
 }
@@ -1560,8 +1561,7 @@ class Execution {
       eligible.push(i);
     });
     if (eligible.length <= step.count)
-      this.fail(frame, `${path}/where`, 'unavailable', step.unavailable !== undefined ? formatText(step.unavailable, { source: frame.source.name })
-        : sharedText('blocked.noDiceToRemove', { source: frame.source.name }));
+      this.fail(frame, `${path}/where`, 'unavailable', formatText(stepText(step, 'unavailable'), { source: frame.source.name }));
     const options = eligible.map(i => ({ id: String(i), label: `Die ${i + 1}: ${roll.data.dice[i].face}` }));
     const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min: step.count, max: step.count }));
     const dice = this.selection(frame, answer, options.map(option => option.id), step.count, step.count, path).map(Number).sort((a, b) => a - b);
@@ -1847,7 +1847,7 @@ class Execution {
     const count = this.number(frame, step.count, `${path}/count`);
     if (!Number.isInteger(count) || count < 0 || count > 1000) this.fail(frame, `${path}/count`, 'value', 'The dice count must be a whole number from 0 to 1000');
     if (step.minimumCount !== undefined && count < step.minimumCount)
-      this.fail(frame, `${path}/count`, 'unavailable', step.unavailable ?? sharedText('blocked.notEnoughDice'));
+      this.fail(frame, `${path}/count`, 'unavailable', stepText(step, 'unavailable'));
     const base = step.base && { label: step.base.label, value: this.number(frame, step.base.value, `${path}/base/value`) };
     if (base && !Number.isInteger(base.value)) this.fail(frame, `${path}/base/value`, 'value', 'The base must be a whole number');
     const bonus = step.bonus === undefined ? undefined : this.number(frame, step.bonus, `${path}/bonus`);
@@ -2359,7 +2359,7 @@ class Execution {
     const { pools, total, held, room } = this.at(frame, path, () => this.entityPools(frame.source));
     // v1 actionBlocker: "Your Entity limit is reached" when the group is full or no pool has room.
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
-      this.fail(frame, path, 'unavailable', step.unavailable !== undefined ? formatText(step.unavailable, { source: frame.source.name }) : sharedText('blocked.entityLimit'));
+      this.fail(frame, path, 'unavailable', formatText(stepText(step, 'unavailable'), { source: frame.source.name }));
     const request: SummonRequest = { prompt: this.promptLabel(frame),
       pools: pools.map(({ id, name, label, held: count, space }) => ({ id, name, label, held: count, space })), perAction, total, held, room };
     const answer = await this.answer(path, this.provider(frame, 'summonEntities', path)(request));
@@ -3192,7 +3192,7 @@ export function summonUnavailable(ctx: RuntimeContext, source: RuntimeSource, st
   try {
     const { pools, room } = new Execution({ ...ctx, interactions: undefined }, false).entityPools(source);
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
-      return step.unavailable !== undefined ? formatText(step.unavailable, { source: source.name }) : sharedText('blocked.entityLimit');
+      return formatText(stepText(step, 'unavailable'), { source: source.name });
     return undefined;
   } catch (error) {
     if (error instanceof RuntimeFailure) return error.detail;

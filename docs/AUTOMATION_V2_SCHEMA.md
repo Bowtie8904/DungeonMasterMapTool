@@ -4415,7 +4415,7 @@ missing). By what the app shows of the rule:
 | action, action timing | `button` unless chat-only or `presentation.hidden`; `chatButton` when the chat offers it (`visibility` `chat`/`both`, `offer: "allyDamage"`); `reportTitle` unless `noReport` |
 | action, `downtime`/`rest` timing (a rest choice) | `button` |
 | action or roll rule that requests, posts or reposts a roll (`requestRoll`, `requestChatRoll`, `requestDamage`, `repostRoll`, `dualityDice repeat`, nested steps included) | `roll` |
-| before-roll rule | `name`, `option` (its row and run label); `applied` when it adds a `rollModifier` or `outgoingDamage` |
+| before-roll rule | `name`, `option` (its row and run label); `applied` when it adds a `rollModifier` or `outgoingDamage`; `doubled` when its `outgoingDamage` has `multiplier: 2`, `combo` when it has `combo: true` (TX3b) |
 | after-roll rule | `chatButton`; `reportTitle` unless `noReport` |
 | claim | `chatButton`, `reportTitle` |
 | `damage.before` (a mitigation option) | `name`, `option` |
@@ -4442,6 +4442,64 @@ transformation features; nested sources (an effect's own automation, its feature
 converts a row as the catalog object it follows), and every generator of rules writes them: the help effect, a dice pool's die,
 the Beastform effect, the state-field and resource-adjust rules, the host's DM effects (`DmCustomEffects.toV2`), Earth aura grant,
 Unloaded effect, Forager options (`texts.chatButton`/`reportTitle`) and its rest runs. The host batch requires `label`.
+
+### Required step texts, doubling and combo labels (TX3b)
+
+**Rule texts.** Two more `texts` fields (`TEXT_FIELDS` in texts.ts, `TextTemplates.FIELDS`, the JSON Schema's `texts`), each
+required on a before-roll rule by what it does (`requiredRuleTexts`, same code `texts` and message as above):
+
+| Field | Required when | Shown as |
+|---|---|---|
+| `texts.doubled` | the rule's `outgoingDamage` has `multiplier: 2` | the doubling entry of the doubled damage roll's breakdown (e.g. `"Smite"`) |
+| `texts.combo` | the rule's `outgoingDamage` has `combo: true` | the Combo Dice entry of the damage roll's breakdown (e.g. `"Combo Strike rolls"`) |
+
+**Doubling is decided by the data.** `outgoingDamage {multiplier: 2}` is a rule's explicit doubling flag; in the maintained
+catalogs only Smite (both rules), Invoke Torment and First Strike set it, as their card texts double the damage. Sigil of
+Retribution adds d8s and has no multiplier, so it never doubles. The browser doubles the roll for the selected flagged options
+(`damageRollFormula`) and marks every contribution of the request `doubling: {label, options}` (the first option's
+`texts.doubled` and the applied labels of the doubling options, `RollContribution.doubling`); the host resolves the doubled roll
+from that marker and labels its doubling entry with `label` (`OnlineSessionServer.resolveDice`; an invalid marker is refused
+"Invalid roll contribution"). The host no longer matches the labels Smite / Invoke Torment / First Strike on requests. The
+posted doubling entry keeps `doubling: true`; rolls posted before TX2a are still recognized by those labels
+(`PostedRollEdits.LEGACY_DOUBLING_LABELS`, stored chat history only).
+
+**Combo and matching dice are found by markers.** A combo option's own (zero) contribution carries `combo: <texts.combo>` and a
+matching-dice option's `matchingDice: true` (`RollContribution`); the host rolls the Combo Dice in place of the first marked
+contribution, labelled with its `combo` text, and shows the matching-dice bonus on the marked contribution under its own label
+(`OnlineSessionServer.anchorIndex`). A damage roll with `damageRules.comboDie` or `matchingDice` but no marked contribution is
+refused ("Invalid Combo Die." / "Invalid roll contribution"); the host's old label searches ("Combo Strike", "Sacred Resonance")
+and its fallback entry "Sacred Resonance" are gone. The posted Combo Dice entry is marked `comboDice: true`
+(`PostedRollEdits.COMBO_ENTRY`, `RollDetail.comboDice`), which posted-roll edits, `repostRoll` and the browser's dice pools read
+instead of the label; rolls posted before TX3b are recognized by the label prefix "Combo Strike"
+(`LEGACY_COMBO_LABEL_PREFIX`, stored chat history only).
+
+**Step texts.** A step's player-visible texts are required too (`requiredStepTexts` in validate.ts,
+`AutomationValidator.requiredStepTexts`; code `texts`, path `<step>/<field>`, message
+`This step requires <field>: every player-visible text is set explicitly`; checked after the step's other checks; blank counts as
+missing):
+
+| Step | Required | Shown as |
+|---|---|---|
+| `requestAmount` without `inline` | `unavailable` | the blocker when no amount is available (shown as is) |
+| `repostRoll` | `unavailable` | the blocker when no die is left to remove (`{source}` filled) |
+| `requestChatRoll` with `minimumCount` | `unavailable` | the blocker when too few dice can be rolled (shown as is) |
+| `summonEntities` | `unavailable` | the blocker when the Entity limit is reached (`{source}` filled) |
+| `damageRules` with a dice rule (any field but `typeChoice` and `label`) | `label` | its damage pool's breakdown and weapon-rule label |
+| `bindPool` with `display` or `actor: "source"` | `label` | the bound pool's sheet field and its name in costs |
+
+The readers have no fallback any more (`stepText` in required-texts.ts throws for a missing one): the shared phrases
+`blocked.notEnoughAvailable`, `blocked.noDiceToRemove`, `blocked.notEnoughDice` and `blocked.entityLimit`, the source name of
+a damage pool and the pool ID of a binding are only the converter's defaults. A transform or summon prompt is the calling
+rule's required `label` (`promptLabel`, no fallback).
+
+**Filled with what players saw (TX3b).** `fillAutomationTexts` also fills these (`defaultRuleText`, `defaultStepText`):
+`doubled` the source's name (the name the host's label match normalized to), `combo` "Combo Strike rolls" (the host's former
+label), each `unavailable` the shared phrase it showed (a `repostRoll`'s with the source's name as a literal), a `damageRules`
+`label` the source's name, a `bindPool` `label` its pool ID. In the maintained catalogs that wrote 31 fields (20 `damageRules`
+labels, 4 `requestAmount` reasons, 1 `summonEntities` reason, 4 `doubled`, 2 `combo`); the other step texts were already set.
+The two `damage.after` rules labelled with their rule ID by TX2b (Blood-Touched and Valor-Touched, `damage-reward-1`) keep it:
+the label shows only in the "<source>: <label> was not applied (...)" line of a rule that cannot be applied, which these valid
+rules never produce.
 
 ### Sheet UI surfaces
 

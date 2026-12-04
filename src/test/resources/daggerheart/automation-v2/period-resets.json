@@ -479,7 +479,8 @@
          "prompt": "HP marked by the target",
          "min": 1,
          "max": 6,
-         "as": "tokens"
+         "as": "tokens",
+         "unavailable": "HP marked by the target: not enough available"
         },
         {
          "type": "spend",

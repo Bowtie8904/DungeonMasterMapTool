@@ -56,6 +56,17 @@ final class PostedRollEdits {
     /** The labels of doubling entries in rolls posted before the {@link #DOUBLING_ENTRY} flag (stored chat history). */
     static final List<String> LEGACY_DOUBLING_LABELS = List.of("Smite", "Invoke Torment", "First Strike");
 
+    /** Task TX3b: the breakdown entry flag of a damage roll's Combo Dice (machine marker; its label is the rule's texts.combo). */
+    static final String COMBO_ENTRY = "comboDice";
+    /** The label prefix of Combo Dice entries in rolls posted before the {@link #COMBO_ENTRY} flag (stored chat history). */
+    static final String LEGACY_COMBO_LABEL_PREFIX = "Combo Strike";
+
+    /** Task TX3b: whether a breakdown entry holds a damage roll's Combo Dice: the flag, or the label of older rolls. */
+    static boolean isComboEntry(JsonNode entry) {
+        return entry.path(COMBO_ENTRY).asBoolean(false)
+                || !entry.has(COMBO_ENTRY) && entry.path("label").asText().startsWith(LEGACY_COMBO_LABEL_PREFIX);
+    }
+
     /** Whether a breakdown entry is a doubling feature's dice-less doubled part: the flag, or the label of older rolls. */
     static boolean isDoublingEntry(JsonNode entry) {
         return entry.path("rolls").isEmpty() && (entry.path(DOUBLING_ENTRY).asBoolean(false)

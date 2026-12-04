@@ -9,7 +9,7 @@ import { actionPreview, keptRolls } from '../chat';
 import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
-import type { ActionBenefitSourceActor, ChatMessage, RollContribution, RollMessage, RollSource } from '../protocol';
+import type { ActionBenefitSourceActor, ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { ActorSnapshot, JsonValue, RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
@@ -1381,8 +1381,12 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         const rollSource = v2RollSource(c, source);
         // The option's own roll tag on its contribution, which the host keeps on the breakdown entry (task G2e, RollDie.option).
         const optionTag = contributionOptionTag(c, source, rule.presentation?.optionId);
+        // Task TX3b: a combo or matching-dice option's own contribution is where the host puts its extra dice (marked, not named).
+        const outgoing = rule.steps.find((step): step is Extract<Step, { type: 'outgoingDamage' }> => step.type === 'outgoingDamage');
         const contributions = rollModifierParts({ source, rule }, result.operations, labels)
-          .map(part => ({ ...part, ...rollSource && { rollSource }, ...optionTag && { option: optionTag } }));
+          .map((part, i) => ({ ...part, ...rollSource && { rollSource }, ...optionTag && { option: optionTag },
+            ...i === 0 && outgoing?.combo === true && { combo: ruleText(rule, 'combo') },
+            ...i === 0 && outgoing?.matchingDice === true && { matchingDice: true as const } }));
         parts.push(...contributions);
         if (rule.presentation?.mergeRollModifier) {
           const values = rollModifierValues(result.operations);
@@ -1475,6 +1479,11 @@ export interface SentSheetRoll {
 
 const DIE_TERMS = /([+-]?)(\d*)d(\d+)/gi;
 const DUALITY_POOLS = new Map([['Hope die', 'hope'], ['Fear die', 'fear']]);
+/** The label prefix of Combo Dice entries in rolls posted before the host marked them (`comboDice`, task TX3b; stored chat). */
+const LEGACY_COMBO_LABEL_PREFIX = 'Combo Strike';
+/** Task TX3b: whether a posted breakdown entry holds Combo Dice: the host's marker, or the label of older rolls. */
+const isComboDetail = (detail: Pick<RollDetail, 'label' | 'comboDice'>): boolean => detail.comboDice === true
+  || !('comboDice' in detail) && detail.label.startsWith(LEGACY_COMBO_LABEL_PREFIX);
 
 /**
  * Dice of a posted roll from its breakdown (a plain roll without one is its own single entry). Each dice term of a detail's
@@ -1501,7 +1510,7 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
     const resource = (Array.isArray(notes) ? notes as { label?: unknown; impact?: unknown }[] : [])
       .find(note => note?.label === DICE_RESOURCE_NOTE && typeof note.impact === 'string')?.impact as string | undefined ?? '';
     const pool = (m.kind === 'duality' ? DUALITY_POOLS.get(detail.label) : undefined)
-      ?? (detail.label.startsWith('Combo Strike') ? 'combo' : kind === 'damage' ? 'damage' : 'dice');
+      ?? (isComboDetail(detail) ? 'combo' : kind === 'damage' ? 'damage' : 'dice');
     let claimed = 0;
     for (const term of detail.expression.matchAll(DIE_TERMS)) {
       const sides = Number(term[3]);

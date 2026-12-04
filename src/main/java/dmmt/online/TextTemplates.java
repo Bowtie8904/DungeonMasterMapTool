@@ -133,7 +133,8 @@ public final class TextTemplates {
     }
 
     /** Text fields and placeholders; must equal TEXT_FIELDS and TEXT_PLACEHOLDERS in web/src/daggerheart/texts.ts. */
-    public static final List<String> FIELDS = List.of("button", "blocked", "chatButton", "roll", "reportTitle", "report", "name", "option", "optionNote", "applied");
+    public static final List<String> FIELDS = List.of("button", "blocked", "chatButton", "roll", "reportTitle", "report", "name", "option", "optionNote", "applied",
+            "doubled", "combo");
     public static final List<String> NAMES = List.of("actor", "target", "source", "origin", "label", "amount", "dice", "result",
             "trait", "traitValue", "effect", "item", "qty", "uses", "usesMax", "effects");
 

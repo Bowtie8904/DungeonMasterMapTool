@@ -149,7 +149,8 @@
              "type": "damageRules",
              "extraDice": 1,
              "dropLowest": 0,
-             "proficiencyOnly": true
+             "proficiencyOnly": true,
+             "label": "Elemental Dominion: Fire"
             }
            ]
           }

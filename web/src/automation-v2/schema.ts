@@ -56,6 +56,10 @@ export interface Texts {
   option?: string;
   optionNote?: string;
   applied?: string;
+  /** Task TX3b: the doubling entry's breakdown label of a rule whose `outgoingDamage` doubles (`multiplier: 2`). */
+  doubled?: string;
+  /** Task TX3b: the Combo Dice breakdown label of a rule whose `outgoingDamage` starts a combo (`combo`). */
+  combo?: string;
 }
 
 export const TRIGGER_EVENTS = ['source.acquired', 'source.removed', 'character.created', 'character.leveled',

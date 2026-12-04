@@ -93,7 +93,7 @@ describe('G2b field conversion', () => {
   it('converts tokenGain to an amount request and a capped gain with v1\'s host line', () => {
     const resources = { resources: [{ id: 'feed', label: 'Feed', initial: 0, max: 6 }] };
     expect(steps(convert(trigger({ tokenGain: { resource: 'feed', max: 6 }, cost: { stress: 1 } }, resources)))).toEqual([
-      { type: 'requestAmount', prompt: 'HP marked by the target', min: 1, max: 6, as: 'tokens' },
+      { type: 'requestAmount', prompt: 'HP marked by the target', min: 1, max: 6, as: 'tokens', unavailable: 'HP marked by the target: not enough available' },
       { type: 'spend', resource: { track: 'stress' }, amount: 1 },
       { type: 'let', as: 'tokensBefore', value: { expr: 'resources["feed"]' } },
       { type: 'change', resource: { resource: 'feed' }, operation: 'set', amount: { expr: 'min(6, resources["feed"] + results.tokens)' } },
@@ -103,7 +103,7 @@ describe('G2b field conversion', () => {
 
   it('converts the selectAmount heal form (G2c) to an uncharged amount whose marked HP are cleared after the steps', () => {
     expect(steps(convert(trigger({ selectAmount: { resource: 'hp', label: 'HP', min: 0, heal: true }, steps: [{ op: 'gain', resource: 'hope', amount: 1 }] })))).toEqual([
-      { type: 'requestAmount', prompt: 'HP', min: 0, max: 1000, as: 'amount' },
+      { type: 'requestAmount', prompt: 'HP', min: 0, max: 1000, as: 'amount', unavailable: 'HP: not enough available' },
       { type: 'report', text: 'Selected {amount} HP.', values: { amount: { expr: 'results.amount' } } },
       { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 },
       { type: 'change', resource: { track: 'hp' }, operation: 'clear', amount: { expr: 'results.amount' } }]);

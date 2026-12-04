@@ -122,7 +122,8 @@
       "prompt": "HP marked by the adversary",
       "min": 0,
       "max": 1000,
-      "as": "amount"
+      "as": "amount",
+      "unavailable": "HP marked by the adversary: not enough available"
      },
      {
       "type": "report",

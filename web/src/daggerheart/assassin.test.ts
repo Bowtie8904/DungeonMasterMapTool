@@ -32,7 +32,7 @@ describe('Assassin catalog automation', () => {
     const critical = criticalBonus(base);
     expect(critical).toBe(16);
     const parts = [...damageContributions(c, weapon, bonus), { label: 'Critical', expression: String(critical) }];
-    const result = damageRollFormula(`${base}+${critical}`, parts, ['First Strike']);
+    const result = damageRollFormula(`${base}+${critical}`, parts, [{ label: 'First Strike', doubled: 'First Strike' }]);
     expect(result.expression).toBe('(2d8+2+16)*2');
     expect(result.contributions.map((p) => p.expression)).toEqual(parts.map((p) => `(${p.expression})*2`));
     expect(result.contributions[0].notes).toContainEqual({ label: 'First Strike', impact: 'Double the rolled damage total' });

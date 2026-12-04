@@ -78,7 +78,7 @@ describe('J0 conversion', () => {
     const c = summoner(2, 'theurgy');
     const auto = (name: string) => c.features.find(f => f.name === name)!.automation as unknown as Automation;
     expect(auto('Summon Entity').rules.find(rule => rule.id === 'action-summon')!.steps)
-      .toEqual([{ type: 'spend', resource: { track: 'stress' }, amount: 1 }, { type: 'summonEntities', count: { expr: 'actor.tier' } }]);
+      .toEqual([{ type: 'spend', resource: { track: 'stress' }, amount: 1 }, { type: 'summonEntities', count: { expr: 'actor.tier' }, unavailable: 'Your Entity limit is reached' }]);
     expect(auto('Second Circle - Angel').rules).toEqual([
       { id: 'pool-bindings', trigger: { type: 'passive' }, steps: [{ type: 'bindPool', id: 'summoner-circle-2', pool: 'summoner-circle-2', access: 'write' }] },
       { id: 'entity', trigger: { type: 'passive' }, steps: [{ type: 'entityPool', resource: 'summoner-circle-2', name: 'Angel' }] },
