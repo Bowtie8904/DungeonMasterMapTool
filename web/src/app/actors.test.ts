@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
-import { mockCharacter } from './daggerheart/data';
-import type { Actor } from './protocol';
+import { mockCharacter } from '../daggerheart/data';
+import type { Actor } from '../protocol';
 
 class Element {
   children: Array<Element | string> = [];

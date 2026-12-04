@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
-import { InventoryConflict, saveSheet } from './api';
-import { mockCharacter } from './daggerheart/data';
-import { autosave } from './daggerheart/persist';
-import type { Token } from './protocol';
+import { InventoryConflict, saveSheet } from '../api';
+import { mockCharacter } from '../daggerheart/data';
+import { autosave } from '../daggerheart/persist';
+import type { Token } from '../protocol';
 
-vi.mock('./api', async () => {
-  const actual = await vi.importActual<typeof import('./api')>('./api');
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api');
   return { ...actual, saveSheet: vi.fn() };
 });
 

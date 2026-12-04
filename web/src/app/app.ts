@@ -1,44 +1,44 @@
-import { cardRequest, logout, damageTaken, takeDeathMove, getDeathOptions, hostFetch } from './api';
-import { installHostTexts, retryTexts, TextsLoadError } from './daggerheart/text-catalog';
-import { decodeBitset, encodeBitset } from './bitset';
-import { backoffDelay, Connection } from './net';
-import { ChatMessage, Actor, GameState, Overlay, RollMessage, ServerMessage } from './protocol';
-import { emoteCommand } from './chat-command';
-import { iconButton } from './icons';
-import { noticeDialog } from './dialogs';
-import { LogEntry, renderLogEntry } from './chat';
-import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from './chat-panel';
-import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
-import { applyImportedPortrait } from './token-artwork';
-import { INVENTORY_DRAG, postCard, postCompendiumCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from './shared-cards';
-import { SheetWindow, ToolWindow } from './daggerheart/window';
-import { SheetBus } from './daggerheart/view';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
-import { cardPreferences } from './daggerheart/card-preferences';
-import { renderEffects } from './effects';
-import { renderCountdowns } from './countdowns';
-import { rosterPlayerName } from './roster';
-import { setGmFear } from './daggerheart/engine';
-import { rollButtons } from './daggerheart/rollbuttons';
-import { ChatActionReports } from './chat-action-reports';
-import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities } from './daggerheart/compendium';
-import { CompendiumPanel } from './compendium';
-import { pickActor } from './actor-picker';
-import { setDisabledCopycatSources } from './daggerheart/copycat';
-import type { CharacterSheet } from './daggerheart/data';
-import type { DrawMode } from './tools';
-import { MapView, MoveCommit } from './render';
-import { el, openDialog } from './core/dom';
-import { OnlineAudio } from './audio';
-import { markAudioGesture, settings } from './settings';
-import { tokenResourcesOf, type TokenResources } from './token-resources';
-import { Store } from './store';
-import { NotesPanel } from './notes';
-import { HandoutsPanel } from './handouts';
-import { openPopout } from './popout';
-import './conditions.css';
-import { CUSTOM_CONDITION_ICON_IDS, DEFAULT_CUSTOM_CONDITION_ICON, conditionIconId, conditionIconUrl } from './conditions';
-import { isAnyKey, isKey, keyOf } from './keys';
+import { cardRequest, logout, damageTaken, takeDeathMove, getDeathOptions, hostFetch } from '../api';
+import { installHostTexts, retryTexts, TextsLoadError } from '../daggerheart/text-catalog';
+import { decodeBitset, encodeBitset } from '../bitset';
+import { backoffDelay, Connection } from '../net';
+import { ChatMessage, Actor, GameState, Overlay, RollMessage, ServerMessage } from '../protocol';
+import { emoteCommand } from '../chat-command';
+import { iconButton } from '../icons';
+import { noticeDialog } from '../dialogs';
+import { LogEntry, renderLogEntry } from '../chat';
+import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
+import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from '../daggerheart/persist';
+import { applyImportedPortrait } from '../token-artwork';
+import { INVENTORY_DRAG, postCard, postCompendiumCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from '../shared-cards';
+import { SheetWindow, ToolWindow } from '../daggerheart/window';
+import { SheetBus } from '../daggerheart/view';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
+import { cardPreferences } from '../daggerheart/card-preferences';
+import { renderEffects } from '../effects';
+import { renderCountdowns } from '../countdowns';
+import { rosterPlayerName } from '../roster';
+import { setGmFear } from '../daggerheart/engine';
+import { rollButtons } from '../daggerheart/rollbuttons';
+import { ChatActionReports } from '../chat-action-reports';
+import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities } from '../daggerheart/compendium';
+import { CompendiumPanel } from '../compendium';
+import { pickActor } from '../actor-picker';
+import { setDisabledCopycatSources } from '../daggerheart/copycat';
+import type { CharacterSheet } from '../daggerheart/data';
+import type { DrawMode } from '../tools';
+import { MapView, MoveCommit } from '../render';
+import { el, openDialog } from '../core/dom';
+import { OnlineAudio } from '../audio';
+import { markAudioGesture, settings } from '../settings';
+import { tokenResourcesOf, type TokenResources } from '../token-resources';
+import { Store } from '../store';
+import { NotesPanel } from '../notes';
+import { HandoutsPanel } from '../handouts';
+import { openPopout } from '../popout';
+import '../conditions.css';
+import { CUSTOM_CONDITION_ICON_IDS, DEFAULT_CUSTOM_CONDITION_ICON, conditionIconId, conditionIconUrl } from '../conditions';
+import { isAnyKey, isKey, keyOf } from '../keys';
 
 const EXPLORED_MIN_INTERVAL_MS = 2000;
 
@@ -977,7 +977,7 @@ export class App {
     if (!this.conditionMenu.contains(event.target as Node)) this.closeTokenConditionMenu();
   };
 
-  private showTokenConditionMenu(token: import('./protocol').Token, x: number, y: number): void {
+  private showTokenConditionMenu(token: import('../protocol').Token, x: number, y: number): void {
     const active = token.conditions ?? [];
     const items: HTMLElement[] = [];
     const builtIns = [
@@ -1464,7 +1464,7 @@ export class App {
 
   private actionReports?: ChatActionReports;
 
-  private rollActions(m: RollMessage | import('./protocol').ChatMessage): HTMLElement | null {
+  private rollActions(m: RollMessage | import('../protocol').ChatMessage): HTMLElement | null {
     return rollButtons(m, {
       playerId: this.playerId,
       sessionId: () => this.conn.sessionId,

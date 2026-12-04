@@ -1,6 +1,6 @@
 import './style.css';
 import './daggerheart/sheet.css';
-import { App } from './app';
+import { App } from './app/app';
 import { showLogin } from './login';
 import { startSheet } from './sheet';
 import { startToolPopout } from './compendium-popout';

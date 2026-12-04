@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { App } from './app';
-import { renderLogEntry } from './chat';
+import { renderLogEntry } from '../chat';
 
-vi.mock('./chat', () => ({ renderLogEntry: vi.fn() }));
-vi.mock('./chat-action-reports', () => ({ ChatActionReports: class { reset() {} } }));
+vi.mock('../chat', () => ({ renderLogEntry: vi.fn() }));
+vi.mock('../chat-action-reports', () => ({ ChatActionReports: class { reset() {} } }));
 
 class Card {
   dataset: Record<string, string> = {};

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './app';
-import { Store } from './store';
-import type { MoveCommit } from './render';
-import type { ServerMessage, Token } from './protocol';
-import { normalizeState } from './protocol';
+import { Store } from '../store';
+import type { MoveCommit } from '../render';
+import type { ServerMessage, Token } from '../protocol';
+import { normalizeState } from '../protocol';
 
 function fixture() {
   const store = new Store();

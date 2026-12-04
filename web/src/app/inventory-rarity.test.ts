@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './app';
-import { configureDmSheet } from './api';
-import { cachedInventoryRarity, invalidateCompendium } from './daggerheart/compendium';
-import { emptyCharacter, type CharacterSheet } from './daggerheart/data';
+import { configureDmSheet } from '../api';
+import { cachedInventoryRarity, invalidateCompendium } from '../daggerheart/compendium';
+import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 
 afterEach(() => { configureDmSheet(''); invalidateCompendium(); vi.unstubAllGlobals(); });
 

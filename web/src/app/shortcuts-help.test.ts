@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './app';
-import { confirmDialog, noticeDialog } from './dialogs';
+import { confirmDialog, noticeDialog } from '../dialogs';
 
 class Element {
   className = '';
