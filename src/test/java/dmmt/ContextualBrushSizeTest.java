@@ -463,8 +463,8 @@ class ContextualBrushSizeTest {
         fogCanvas.setMouseTransparent(true);
         set(app, "dmFogCanvas", fogCanvas);
         Label label = (Label) app.canvas.createBrushSizeLabel();
-        HBox fogRow = (HBox) invoke(app, "brushSlider");
-        HBox effectRow = (HBox) invoke(app, "brushSlider");
+        HBox fogRow = (HBox) app.atmosphere.brushSlider();
+        HBox effectRow = (HBox) app.atmosphere.brushSlider();
         Pane root = new Pane(canvas, fogCanvas, label, fogRow, effectRow);
         new Scene(root, 400, 300);
         app.canvas.installDmInteractions();

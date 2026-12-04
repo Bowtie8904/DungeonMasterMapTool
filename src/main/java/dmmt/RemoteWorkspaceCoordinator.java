@@ -326,7 +326,7 @@ final class RemoteWorkspaceCoordinator {
         SettingsWindow.refresh(app.preferences);
         app.applySectionVisibility();
         app.playerWindow.applyPlayerGridSetting();
-        app.syncWeatherIndoorsToggle();
+        app.atmosphere.syncWeatherIndoorsToggle();
         app.applyApiUrlOptionVisibility();
         app.playerWindow.refreshPlayerScreenSelector();
         boolean wasSyncing = app.syncingControls;
@@ -772,8 +772,8 @@ final class RemoteWorkspaceCoordinator {
     boolean remoteWorkspaceGestureInProgress() {
         return app.canvas.interactionInProgress() || app.groupSelection.draggingGroup || app.groupSelection.nudgeStartPositions != null || app.textEditing.editingTextId != null
                 || app.overlayEditing.overlayStyleBefore != null
-                || java.util.stream.Stream.of(app.ambientBrightnessSlider, app.lightTintSlider, app.brightCoreSlider,
-                        app.weatherIntensitySlider, app.lightningIntervalSlider, app.playerZoomSlider, app.overlayAlphaSlider)
+                || java.util.stream.Stream.of(app.atmosphere.ambientBrightnessSlider, app.atmosphere.lightTintSlider, app.atmosphere.brightCoreSlider,
+                        app.atmosphere.weatherIntensitySlider, app.atmosphere.lightningIntervalSlider, app.playerZoomSlider, app.overlayAlphaSlider)
                 .anyMatch(slider -> slider != null && slider.isValueChanging());
     }
 
@@ -817,11 +817,11 @@ final class RemoteWorkspaceCoordinator {
         if (app.groupSelection.nudgeStartPositions != null) {
             app.groupSelection.nudgeStartPositions.keySet().forEach(key -> addRemoteMovementTarget(targets, key));
         }
-        protectRemoteSlider(targets, app.ambientBrightnessSlider, "lighting:ambientBrightness");
-        protectRemoteSlider(targets, app.lightTintSlider, "lighting:lightTint");
-        protectRemoteSlider(targets, app.brightCoreSlider, "lighting:brightCore");
-        protectRemoteSlider(targets, app.weatherIntensitySlider, "project:weather");
-        protectRemoteSlider(targets, app.lightningIntervalSlider, "project:weather");
+        protectRemoteSlider(targets, app.atmosphere.ambientBrightnessSlider, "lighting:ambientBrightness");
+        protectRemoteSlider(targets, app.atmosphere.lightTintSlider, "lighting:lightTint");
+        protectRemoteSlider(targets, app.atmosphere.brightCoreSlider, "lighting:brightCore");
+        protectRemoteSlider(targets, app.atmosphere.weatherIntensitySlider, "project:weather");
+        protectRemoteSlider(targets, app.atmosphere.lightningIntervalSlider, "project:weather");
         if (targets.contains("fog:geometry")) {
             targets.add("fog:enabled");
             targets.add("fog:maskResolution");

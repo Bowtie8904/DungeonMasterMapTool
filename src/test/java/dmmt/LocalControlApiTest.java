@@ -38,7 +38,7 @@ class LocalControlApiTest {
         onFx(() -> {
             Fixture fixture = fixture();
             try {
-                ToggleButton toggle = (ToggleButton) get(fixture.app(), "weatherIndoorsToggle");
+                ToggleButton toggle = (ToggleButton) fixture.app().atmosphere.weatherIndoorsToggle;
                 AppSettings preferences = (AppSettings) get(fixture.app(), "preferences");
                 assertTrue(toggle.isDisabled());
                 var disabled = assertThrows(dmmt.api.LocalApiServer.ApiException.class,
@@ -70,9 +70,7 @@ class LocalControlApiTest {
                 assertFalse(WeatherType.RAIN.indoors());
                 assertEquals("false", new AppSettings(preferences.getFile()).get("weather.rain.indoors", null));
                 preferences.applyEdit("weather.rain.indoors", "true");
-                Method sync = fixture.app().getClass().getDeclaredMethod("syncWeatherIndoorsToggle");
-                sync.setAccessible(true);
-                sync.invoke(fixture.app());
+                fixture.app().atmosphere.syncWeatherIndoorsToggle();
                 assertTrue(toggle.isSelected(), "Settings edits refresh toggle without firing an action");
                 fixture.api().execute("weather.type", Map.of("value", "Mist"));
                 assertTrue(toggle.isSelected());
@@ -195,7 +193,7 @@ class LocalControlApiTest {
             Fixture fixture = fixture();
             assertEquals(WeatherType.RAIN.toString(), fixture.api().execute("weather.type",
                     Map.of("value", WeatherType.RAIN.toString())).get("value"));
-            ComboBox<?> weather = (ComboBox<?>) get(fixture.app(), "weatherBox");
+            ComboBox<?> weather = (ComboBox<?>) fixture.app().atmosphere.weatherBox;
             assertSame(WeatherType.RAIN, weather.getValue());
             int clearIndex = weather.getItems().indexOf(WeatherType.NONE);
             fixture.api().execute("weather.type", Map.of("index", Integer.toString(clearIndex)));

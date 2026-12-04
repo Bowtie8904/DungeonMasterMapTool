@@ -190,9 +190,9 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final String PREF_PERFORMANCE_MODE = "ui.performanceMode";
     private static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
     private static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
-    private static final String PREF_FOG_CELLS_PER_GRID = "fog.cellsPerGrid";
-    private static final String PREF_FOG_SOFTNESS = "fog.softness";
-    private static final String PREF_FOG_FADE = "fog.fadeAnimation";
+    static final String PREF_FOG_CELLS_PER_GRID = "fog.cellsPerGrid";
+    static final String PREF_FOG_SOFTNESS = "fog.softness";
+    static final String PREF_FOG_FADE = "fog.fadeAnimation";
     static final String PREF_AUTOSAVE_ENABLED = "autosave.enabled";
     static final String PREF_AUTOSAVE_MINUTES = "autosave.minutes";
     private static final String APP_ICON_RESOURCE = "/dmmt/icon.png";
@@ -352,30 +352,9 @@ public class DungeonMasterMapToolApplication extends Application {
     private Button deleteTextButton;
     private Button deleteEffectButton;
     private ToggleButton fogToggleButton;
-    Slider ambientBrightnessSlider;
     Slider playerZoomSlider;
     private Label playerZoomValue;
-    private Label ambientBrightnessValue;
-    /** Last committed ambient brightness of the current preset; the "before" value for undo. */
-    private double ambientBrightnessCommitted;
-    private ComboBox<WeatherType> weatherBox;
-    private ToggleButton weatherIndoorsToggle;
-    Slider weatherIntensitySlider;
-    private Label weatherIntensityValue;
-    private double weatherIntensityCommitted = WeatherEffects.defaultIntensity();
-    Slider lightningIntervalSlider;
-    private Label lightningIntervalValue;
-    private double lightningIntervalCommitted = Tuning.WEATHER_LIGHTNING_INTERVAL.get();
-    Slider lightTintSlider;
-    private Label lightTintValue;
-    /** Last committed light tint of the current map; the "before" value for undo. */
-    private double lightTintCommitted = CanvasMapRenderer.defaultLightTint();
-    Slider brightCoreSlider;
-    private Label brightCoreValue;
-    /** Last committed bright core strength of the current map; the "before" value for undo. */
-    private double brightCoreCommitted = CanvasMapRenderer.defaultBrightCore();
     private ToggleButton freezePlayerButton;
-    private final Map<TimeOfDayPreset, ToggleButton> timeButtons = new EnumMap<>(TimeOfDayPreset.class);
     final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
 
     /** Package-private for tests. */
@@ -944,7 +923,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 // The reload already applied tuning values and texture settings edited by hand.
                 applySectionVisibility();
                 playerWindow.applyPlayerGridSetting();
-                syncWeatherIndoorsToggle();
+                atmosphere.syncWeatherIndoorsToggle();
                 applyApiUrlOptionVisibility();
                 synchronizeAudioControls();
                 status("Settings reloaded from " + preferences.getFile().getFileName()
@@ -1133,16 +1112,16 @@ public class DungeonMasterMapToolApplication extends Application {
                 Icons.button(MaterialDesignE.EYE_OFF_OUTLINE, "Cover the whole map with fog", () -> fogEditing.fillFog(false)),
                 toolButtons.get(EditorTool.REVEAL_ROOM),
                 Icons.separator(),
-                brushSlider());
-        HBox fogSharpnessRow = fogSharpnessSlider();
-        HBox fogEffectsRow = fogEffectsRow();
+                atmosphere.brushSlider());
+        HBox fogSharpnessRow = atmosphere.fogSharpnessSlider();
+        HBox fogEffectsRow = atmosphere.fogEffectsRow();
 
         // Lighting
         HBox timeSegment = new HBox();
         timeSegment.getStyleClass().add("segmented");
         ToggleGroup timeGroup = new ToggleGroup();
         for (TimeOfDayPreset preset : TimeOfDayPreset.values()) {
-            ToggleButton button = Icons.toggle(timeOfDayIcon(preset), "Time of day: " + preset.label());
+            ToggleButton button = Icons.toggle(AtmosphereControls.timeOfDayIcon(preset), "Time of day: " + preset.label());
             button.setToggleGroup(timeGroup);
             button.setOnAction(e -> {
                 if (syncingControls) {
@@ -1152,9 +1131,9 @@ public class DungeonMasterMapToolApplication extends Application {
                     button.setSelected(true);
                     return;
                 }
-                changeTimeOfDay(preset);
+                atmosphere.changeTimeOfDay(preset);
             });
-            timeButtons.put(preset, button);
+            atmosphere.timeButtons.put(preset, button);
             timeSegment.getChildren().add(button);
         }
         removeLightButton = Icons.button(MaterialDesignL.LIGHTBULB_OFF_OUTLINE,
@@ -1202,9 +1181,9 @@ public class DungeonMasterMapToolApplication extends Application {
         // itself too short once the text wraps and shows a needless scrollbar.
         lightHint.setPrefWidth(220);
         lightHint.setMinHeight(Region.USE_PREF_SIZE);
-        HBox lightTintRow = lightTintSlider();
-        HBox brightCoreRow = brightCoreSlider();
-        HBox ambientBrightnessRow = ambientBrightnessSlider();
+        HBox lightTintRow = atmosphere.lightTintSlider();
+        HBox brightCoreRow = atmosphere.brightCoreSlider();
+        HBox ambientBrightnessRow = atmosphere.ambientBrightnessSlider();
 
         // Effects
         overlayColorPicker = new ColorPicker(Color.web(overlayEditing.overlayColor));
@@ -1374,7 +1353,7 @@ public class DungeonMasterMapToolApplication extends Application {
             playerWindow.renderPlayer();
         });
         HBox effectTextureRow = row(overlayTextureBox, overlayBorderToggle, overlayLightToggle, overlayAboveToggle, effectAnimationsToggle);
-        HBox effectBrushRow = row(brushSlider());
+        HBox effectBrushRow = row(atmosphere.brushSlider());
 
         // Text
         textLayerToggle = Icons.toggle(MaterialDesignE.EYE_OUTLINE,
@@ -1627,20 +1606,20 @@ public class DungeonMasterMapToolApplication extends Application {
         HBox playerZoomRow = row(Icons.icon(MaterialDesignM.MAGNIFY), playerZoomSlider, playerZoomValue);
         HBox.setHgrow(playerZoomRow, Priority.ALWAYS);
 
-        HBox weatherRow = weatherRow();
-        weatherIndoorsToggle = Icons.toggle(org.kordamp.ikonli.materialdesign2.MaterialDesignH.HOME_OUTLINE,
+        HBox weatherRow = atmosphere.weatherRow();
+        atmosphere.weatherIndoorsToggle = Icons.toggle(org.kordamp.ikonli.materialdesign2.MaterialDesignH.HOME_OUTLINE,
                 "Weather indoors - allow the selected weather inside enclosed rooms; saved globally for this weather type.");
-        weatherIndoorsToggle.setOnAction(e -> {
-            WeatherType type = WeatherType.from(currentWeather().getType());
+        atmosphere.weatherIndoorsToggle.setOnAction(e -> {
+            WeatherType type = WeatherType.from(atmosphere.currentWeather().getType());
             if (type != WeatherType.NONE) {
-                LOG.info("Weather indoors for {} set to {}", type.label(), weatherIndoorsToggle.isSelected());
+                LOG.info("Weather indoors for {} set to {}", type.label(), atmosphere.weatherIndoorsToggle.isSelected());
                 preferences.applyEdit(Tuning.weather(type.key()).indoors().key(),
-                        String.valueOf(weatherIndoorsToggle.isSelected()));
+                        String.valueOf(atmosphere.weatherIndoorsToggle.isSelected()));
             }
-            syncWeatherIndoorsToggle();
+            atmosphere.syncWeatherIndoorsToggle();
         });
-        HBox weatherIndoorsRow = row(weatherIndoorsToggle, new Label("Weather indoors"));
-        HBox lightningIntervalRow = lightningIntervalRow();
+        HBox weatherIndoorsRow = row(atmosphere.weatherIndoorsToggle, new Label("Weather indoors"));
+        HBox lightningIntervalRow = atmosphere.lightningIntervalRow();
 
         dmControlVisibility.registerRow("tools", toolsRow, "select", "ping", "laser", null, "undo", "redo");
         dmControlVisibility.registerRow("fog", fogToolsRow, "enabled", null, "revealBrush", "hideBrush", "revealRect", "hideRect");
@@ -1945,7 +1924,7 @@ public class DungeonMasterMapToolApplication extends Application {
             LOG.info("Settings applied from the settings window");
             applySectionVisibility();
             playerWindow.applyPlayerGridSetting();
-            syncWeatherIndoorsToggle();
+            atmosphere.syncWeatherIndoorsToggle();
             applyApiUrlOptionVisibility();
             applyLocalApiSettings();
             synchronizeAudioControls();
@@ -2088,7 +2067,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dock.setManaged(showParty);
     }
 
-    private HBox row(javafx.scene.Node... nodes) {
+    HBox row(javafx.scene.Node... nodes) {
         HBox row = new HBox(nodes);
         row.getStyleClass().add("control-row");
         return row;
@@ -2108,496 +2087,8 @@ public class DungeonMasterMapToolApplication extends Application {
         return label;
     }
 
-    /** A brush size slider; all brush sliders share one value. */
-    private HBox brushSlider() {
-        Slider slider = new Slider(Math.min(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()), Math.max(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()), brushSize.get());
-        slider.setMajorTickUnit(0.1);
-        slider.setMinorTickCount(0);
-        slider.setSnapToTicks(true);
-        slider.setBlockIncrement(0.1);
-        slider.valueProperty().bindBidirectional(brushSize);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        slider.setPrefWidth(90);
-        Icons.tooltip(slider, "Brush size in tiles — Alt + mouse wheel over the map with a fog brush, Draw or Line");
-        Label value = new Label();
-        value.getStyleClass().add("value-label");
-        value.textProperty().bind(brushSize.asString("%.1f t"));
-        FontIcon icon = Icons.icon(MaterialDesignB.BRUSH);
-        icon.getStyleClass().add("muted-icon");
-        HBox box = row(icon, slider, value);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
-    }
-
-    /**
-     * Global fog edge sharpness (fog cells per grid cell). Stored in the settings file so it applies
-     * to every project; the fog mask is resampled when the slider is released.
-     */
-    private HBox fogSharpnessSlider() {
-        int initial = FogService.getCellsPerGrid();
-        Slider slider = new Slider(FogService.minCellsPerGrid(), FogService.maxCellsPerGrid(), initial);
-        slider.setMajorTickUnit(1);
-        slider.setMinorTickCount(0);
-        slider.setSnapToTicks(true);
-        slider.setBlockIncrement(1);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        slider.setPrefWidth(90);
-        Icons.tooltip(slider, "Fog shadow edge sharpness (fog cells per tile, applies to all maps). "
-                + "Higher is smoother but uses more memory and CPU.");
-        Label value = new Label(initial + "/t");
-        value.getStyleClass().add("value-label");
-        Runnable apply = () -> {
-            int cells = (int) Math.round(slider.getValue());
-            if (cells != FogService.getCellsPerGrid()) {
-                FogService.setCellsPerGrid(cells);
-                preferences.putInt(PREF_FOG_CELLS_PER_GRID, FogService.getCellsPerGrid());
-                status("Fog sharpness: " + FogService.getCellsPerGrid() + " cells per tile.");
-            }
-        };
-        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            value.setText(Math.round(newValue.doubleValue()) + "/t");
-            if (!slider.isValueChanging()) {
-                apply.run();
-            }
-        });
-        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing) {
-                apply.run();
-            }
-        });
-        FontIcon icon = Icons.icon(MaterialDesignB.BLUR);
-        icon.getStyleClass().add("muted-icon");
-        HBox box = row(icon, slider, value);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
-    }
-
-    /** Global soft fog edge width and the fade-in/out toggle; both are stored in the settings file. */
-    private HBox fogEffectsRow() {
-        ToggleButton fade = Icons.toggle(MaterialDesignA.ANIMATION_OUTLINE,
-                "Fade fog in and out when it is revealed or hidden (applies to all maps)");
-        fade.setSelected(CanvasMapRenderer.isFogFadeEnabled());
-        fade.setOnAction(e -> {
-            CanvasMapRenderer.setFogFadeEnabled(fade.isSelected());
-            preferences.putBoolean(PREF_FOG_FADE, fade.isSelected());
-            lastInputNanos = System.nanoTime();
-        });
-        Slider slider = new Slider(0, CanvasMapRenderer.maxFogSoftness(), CanvasMapRenderer.getFogSoftness());
-        slider.setBlockIncrement(0.05);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        slider.setPrefWidth(90);
-        Icons.tooltip(slider, "Soft fog edge width in tiles (0 = hard edge, applies to all maps)");
-        Label value = new Label(Math.round(slider.getValue() * 100) + "%");
-        value.getStyleClass().add("value-label");
-        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            double softness = Math.round(newValue.doubleValue() * 20) / 20.0;
-            value.setText(Math.round(softness * 100) + "%");
-            CanvasMapRenderer.setFogSoftness(softness);
-            preferences.putDouble(PREF_FOG_SOFTNESS, softness);
-            lastInputNanos = System.nanoTime();
-        });
-        FontIcon icon = Icons.icon(MaterialDesignB.BLUR_LINEAR);
-        icon.getStyleClass().add("muted-icon");
-        HBox box = row(fade, icon, slider, value);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
-    }
-
-    /**
-     * Global strength of the light colour tint over lit areas. Stored in the settings file so it
-     * applies to every light in every project; the renderer picks it up on the next frame.
-     */
-    /**
-     * Strength of the light colour tint over lit areas on this map. Saved with the map (in {@code lighting.lightTint}
-     * of the project file) so different maps can use different strengths; the renderer picks it up on the next frame.
-     */
-    HBox lightTintSlider() {
-        double initial = CanvasMapRenderer.defaultLightTint();
-        Slider slider = new Slider(CanvasMapRenderer.MIN_LIGHT_TINT, CanvasMapRenderer.maxLightTint(), initial);
-        slider.setMajorTickUnit(0.01);
-        slider.setMinorTickCount(0);
-        slider.setSnapToTicks(true);
-        slider.setBlockIncrement(0.01);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        slider.setPrefWidth(90);
-        Icons.tooltip(slider, "Light colour tint strength on this map (saved with the map). "
-                + "Lower keeps the map's own colours, higher tints lit areas with the light colour. Double-click to reset.");
-        Label value = new Label(Math.round(initial * 100) + "%");
-        value.getStyleClass().add("value-label");
-        lightTintSlider = slider;
-        lightTintValue = value;
-        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (syncingControls) {
-                return;
-            }
-            state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(newValue.doubleValue()));
-            if (!slider.isValueChanging()) {
-                commitLightTint();
-            }
-        });
-        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !syncingControls) {
-                commitLightTint();
-            }
-        });
-        slider.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                slider.setValue(CanvasMapRenderer.defaultLightTint());
-                commitLightTint();
-            }
-        });
-        FontIcon icon = Icons.icon(MaterialDesignP.PALETTE_OUTLINE);
-        icon.getStyleClass().add("muted-icon");
-        HBox box = row(icon, slider, value);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
-    }
-
-    /**
-     * Strength of each light's bright-core highlight on this map: a small additive hot-spot at each light's own
-     * position that brightens the map art underneath (not a flat overlay). Saved with the map (in
-     * {@code lighting.brightCore} of the project file); the renderer picks it up on the next frame.
-     */
-    HBox brightCoreSlider() {
-        double initial = CanvasMapRenderer.defaultBrightCore();
-        Slider slider = new Slider(CanvasMapRenderer.MIN_BRIGHT_CORE, CanvasMapRenderer.maxBrightCore(), initial);
-        slider.setMajorTickUnit(0.01);
-        slider.setMinorTickCount(0);
-        slider.setSnapToTicks(true);
-        slider.setBlockIncrement(0.01);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        slider.setPrefWidth(90);
-        Icons.tooltip(slider, "Bright core strength on this map (saved with the map). "
-                + "0% is off; higher brightens the map art at each light's own center instead of covering it. Double-click to reset.");
-        Label value = new Label(Math.round(initial * 100) + "%");
-        value.getStyleClass().add("value-label");
-        brightCoreSlider = slider;
-        brightCoreValue = value;
-        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (syncingControls) {
-                return;
-            }
-            state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(newValue.doubleValue()));
-            if (!slider.isValueChanging()) {
-                commitBrightCore();
-            }
-        });
-        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !syncingControls) {
-                commitBrightCore();
-            }
-        });
-        slider.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                slider.setValue(CanvasMapRenderer.defaultBrightCore());
-                commitBrightCore();
-            }
-        });
-        FontIcon icon = Icons.icon(MaterialDesignW.WHITE_BALANCE_SUNNY);
-        icon.getStyleClass().add("muted-icon");
-        HBox box = row(icon, slider, value);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
-    }
-
-    /**
-     * Ambient brightness of the current time-of-day preset for this map (saved in the project).
-     * Updates live while dragging; the change is recorded as one undo step on release.
-     */
-    HBox ambientBrightnessSlider() {
-        Slider slider = new Slider(TimeOfDayPreset.MIN_BRIGHTNESS, TimeOfDayPreset.MAX_BRIGHTNESS, 0);
-        slider.setMajorTickUnit(0.05);
-        slider.setMinorTickCount(0);
-        slider.setSnapToTicks(true);
-        slider.setBlockIncrement(0.05);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        slider.setPrefWidth(90);
-        Icons.tooltip(slider, "Ambient brightness for the current time of day on this map "
-                + "(saved with the map). Raise it if e.g. Night is too dark without a light. Double-click to reset.");
-        Label value = new Label(formatAmbientBrightness(0));
-        value.getStyleClass().add("value-label");
-        ambientBrightnessSlider = slider;
-        ambientBrightnessValue = value;
-        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            value.setText(formatAmbientBrightness(newValue.doubleValue()));
-            if (syncingControls) {
-                return;
-            }
-            state.getProject().getLighting().putAmbientBrightness(state.getProject().getLighting().getTimeOfDayPreset(), newValue.doubleValue());
-            if (!slider.isValueChanging()) {
-                commitAmbientBrightness();
-            }
-        });
-        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !syncingControls) {
-                commitAmbientBrightness();
-            }
-        });
-        slider.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                slider.setValue(0);
-                commitAmbientBrightness();
-            }
-        });
-        FontIcon icon = Icons.icon(MaterialDesignB.BRIGHTNESS_6);
-        icon.getStyleClass().add("muted-icon");
-        HBox box = row(icon, slider, value);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
-    }
-
-    /** Ambient weather of this map: type dropdown plus a subtle-to-stronger intensity slider, both undoable. */
-    private HBox weatherRow() {
-        weatherBox = new ComboBox<>();
-        weatherBox.getItems().addAll(WeatherType.values());
-        weatherBox.setValue(WeatherType.NONE);
-        weatherBox.setMaxWidth(Double.MAX_VALUE);
-        Icons.tooltip(weatherBox, "Ambient weather for this map, shown to DM and players above the map and below fog and text.");
-        weatherBox.setOnAction(e -> {
-            if (!syncingControls && weatherBox.getValue() != null) {
-                changeWeather(weatherBox.getValue().key(), currentWeather().getIntensity());
-            }
-        });
-
-        Slider slider = new Slider(WeatherEffects.MIN_INTENSITY, WeatherEffects.MAX_INTENSITY,
-                WeatherEffects.defaultIntensity());
-        slider.setMajorTickUnit(0.05);
-        slider.setMinorTickCount(0);
-        slider.setSnapToTicks(true);
-        slider.setBlockIncrement(0.05);
-        slider.setPrefWidth(70);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        Icons.tooltip(slider, "Weather intensity (rain amount for thunderstorms, not lightning frequency). Double-click to reset.");
-        Label value = new Label(Math.round(slider.getValue() * 100) + "%");
-        value.getStyleClass().add("value-label");
-        weatherIntensitySlider = slider;
-        weatherIntensityValue = value;
-        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            value.setText(Math.round(newValue.doubleValue() * 100) + "%");
-            if (syncingControls) {
-                return;
-            }
-            state.getProject().getWeather().setIntensity(newValue.doubleValue());
-            if (!slider.isValueChanging()) {
-                commitWeatherIntensity();
-            }
-        });
-        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !syncingControls) {
-                commitWeatherIntensity();
-            }
-        });
-        slider.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                slider.setValue(WeatherEffects.defaultIntensity());
-                commitWeatherIntensity();
-            }
-        });
-        HBox box = row(weatherBox, slider, value);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
-    }
-
-    private DmProject.WeatherState currentWeather() {
-        if (state.getProject().getWeather() == null) {
-            state.getProject().setWeather(DmProject.WeatherState.builder().build());
-        }
-        return state.getProject().getWeather();
-    }
-
-    void syncWeatherIndoorsToggle() {
-        if (weatherIndoorsToggle != null) {
-            WeatherType type = WeatherType.from(currentWeather().getType());
-            weatherIndoorsToggle.setSelected(type.indoors());
-            weatherIndoorsToggle.setDisable(type == WeatherType.NONE);
-        }
-    }
-
-    private HBox lightningIntervalRow() {
-        Label label = new Label("Lightning interval");
-        Slider slider = new Slider(WeatherEffects.MIN_LIGHTNING_INTERVAL, WeatherEffects.MAX_LIGHTNING_INTERVAL,
-                Tuning.WEATHER_LIGHTNING_INTERVAL.get());
-        slider.setBlockIncrement(1);
-        slider.setPrefWidth(70);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        Icons.tooltip(slider, "Seconds between lightning strikes, with natural variation. Lower = more frequent; independent of rain intensity. Double-click to reset.");
-        Label value = new Label();
-        value.getStyleClass().add("value-label");
-        lightningIntervalSlider = slider;
-        lightningIntervalValue = value;
-        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            value.setText(String.format(java.util.Locale.ROOT, "%.1f s", newValue.doubleValue()));
-            if (syncingControls) {
-                return;
-            }
-            currentWeather().setLightningIntervalSeconds(newValue.doubleValue());
-            if (!slider.isValueChanging()) {
-                commitLightningInterval();
-            }
-        });
-        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
-            if (!changing && !syncingControls) {
-                commitLightningInterval();
-            }
-        });
-        slider.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                slider.setValue(Tuning.WEATHER_LIGHTNING_INTERVAL.get());
-                commitLightningInterval();
-            }
-        });
-        slider.setDisable(true);
-        value.setText(String.format(java.util.Locale.ROOT, "%.1f s", slider.getValue()));
-        return row(label, slider, value);
-    }
-
-    private void commitLightningInterval() {
-        double before = lightningIntervalCommitted;
-        double after = currentWeather().getLightningIntervalSeconds();
-        if (Math.abs(after - before) < 1e-9) {
-            return;
-        }
-        lightningIntervalCommitted = after;
-        editorHistory.record("Change lightning interval",
-                () -> setLightningInterval(after), () -> setLightningInterval(before));
-    }
-
-    private void setLightningInterval(double seconds) {
-        currentWeather().setLightningIntervalSeconds(WeatherEffects.clampLightningInterval(seconds));
-        syncControlsFromProject();
-    }
-
-    private void changeWeather(String typeKey, double intensity) {
-        DmProject.WeatherState weather = currentWeather();
-        String beforeType = weather.getType();
-        double beforeIntensity = weather.getIntensity();
-        if (WeatherType.from(beforeType) == WeatherType.from(typeKey)) {
-            return;
-        }
-        editorHistory.execute(
-                "Change weather",
-                () -> setWeather(typeKey, intensity),
-                () -> setWeather(beforeType, beforeIntensity)
-        );
-        status("Weather: " + WeatherType.from(typeKey).label());
-    }
-
-    private void commitWeatherIntensity() {
-        double before = weatherIntensityCommitted;
-        double after = currentWeather().getIntensity();
-        if (Math.abs(after - before) < 1e-9) {
-            return;
-        }
-        weatherIntensityCommitted = after;
-        String typeKey = currentWeather().getType();
-        editorHistory.record(
-                "Change weather intensity",
-                () -> setWeather(typeKey, after),
-                () -> setWeather(typeKey, before)
-        );
-    }
-
-    private void setWeather(String typeKey, double intensity) {
-        DmProject.WeatherState weather = currentWeather();
-        weather.setType(WeatherType.from(typeKey).key());
-        weather.setIntensity(WeatherEffects.clampIntensity(intensity));
-        syncControlsFromProject();
-    }
-
     private static String formatPlayerZoom(double step) {
         return Math.round(Math.pow(2, step) * 100) + "%";
-    }
-
-    private static String formatAmbientBrightness(double brightness) {
-        long percent = Math.round(brightness * 100);
-        return (percent > 0 ? "+" : "") + percent + "%";
-    }
-
-    private void commitAmbientBrightness() {
-        String presetName = state.getProject().getLighting().getTimeOfDayPreset();
-        double before = ambientBrightnessCommitted;
-        double after = state.getProject().getLighting().ambientBrightnessFor(presetName);
-        if (Math.abs(after - before) < 1e-9) {
-            return;
-        }
-        ambientBrightnessCommitted = after;
-        TimeOfDayPreset preset = TimeOfDayPreset.from(presetName);
-        editorHistory.record(
-                "Change " + preset.label().toLowerCase(Locale.ROOT) + " brightness",
-                () -> setAmbientBrightness(presetName, after),
-                () -> setAmbientBrightness(presetName, before)
-        );
-        status(preset.label() + " brightness on this map: " + formatAmbientBrightness(after) + ".");
-    }
-
-    private void setAmbientBrightness(String presetName, double brightness) {
-        state.getProject().getLighting().putAmbientBrightness(presetName, brightness);
-        syncControlsFromProject();
-    }
-
-    private void commitLightTint() {
-        double before = lightTintCommitted;
-        double after = state.getProject().getLighting().getLightTint();
-        if (Math.abs(after - before) < 1e-9) {
-            return;
-        }
-        lightTintCommitted = after;
-        editorHistory.record(
-                "Change light tint",
-                () -> setLightTint(after),
-                () -> setLightTint(before)
-        );
-        status("Light tint on this map: " + Math.round(after * 100) + "%.");
-    }
-
-    private void setLightTint(double value) {
-        state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(value));
-        syncControlsFromProject();
-    }
-
-    private void commitBrightCore() {
-        double before = brightCoreCommitted;
-        double after = state.getProject().getLighting().getBrightCore();
-        if (Math.abs(after - before) < 1e-9) {
-            return;
-        }
-        brightCoreCommitted = after;
-        editorHistory.record(
-                "Change bright core",
-                () -> setBrightCore(after),
-                () -> setBrightCore(before)
-        );
-        status("Bright core on this map: " + Math.round(after * 100) + "%.");
-    }
-
-    private void setBrightCore(double value) {
-        state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(value));
-        syncControlsFromProject();
-    }
-
-    private static Ikon timeOfDayIcon(TimeOfDayPreset preset) {
-        return switch (preset) {
-            case DAY -> MaterialDesignW.WEATHER_SUNNY;
-            case DAWN -> MaterialDesignW.WEATHER_SUNSET_UP;
-            case DUSK -> MaterialDesignW.WEATHER_SUNSET_DOWN;
-            case NIGHT -> MaterialDesignW.WEATHER_NIGHT;
-        };
-    }
-
-    private void changeTimeOfDay(TimeOfDayPreset preset) {
-        String before = state.getProject().getLighting().getTimeOfDayPreset();
-        String after = preset.name();
-        if (after.equalsIgnoreCase(before)) {
-            return;
-        }
-        editorHistory.execute(
-                "Change time of day",
-                () -> setTimeOfDay(after),
-                () -> setTimeOfDay(before)
-        );
-        status("Time of day: " + preset.label());
     }
 
     // ---- Active tool feedback (chip + cursor) ----
@@ -3403,11 +2894,6 @@ public class DungeonMasterMapToolApplication extends Application {
         imageLockToggle.setGraphic(Icons.icon(locked ? MaterialDesignL.LOCK_OUTLINE : MaterialDesignL.LOCK_OPEN_VARIANT_OUTLINE));
     }
 
-    private void setTimeOfDay(String presetName) {
-        state.getProject().getLighting().setTimeOfDayPreset(presetName);
-        syncControlsFromProject();
-    }
-
     // ---- Project switching & control sync ----
 
     void switchProject(DmProject next, Path file) {
@@ -3515,14 +3001,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 fogToggleButton.setSelected(state.getProject().getFog().isEnabled());
             }
             TimeOfDayPreset preset = TimeOfDayPreset.from(state.getProject().getLighting().getTimeOfDayPreset());
-            timeButtons.forEach((key, button) -> button.setSelected(key == preset));
-            if (ambientBrightnessSlider != null) {
+            atmosphere.timeButtons.forEach((key, button) -> button.setSelected(key == preset));
+            if (atmosphere.ambientBrightnessSlider != null) {
                 double brightness = state.getProject().getLighting().ambientBrightnessFor(preset.name());
-                ambientBrightnessCommitted = brightness;
-                ambientBrightnessSlider.setValue(brightness);
-                ambientBrightnessValue.setText(formatAmbientBrightness(brightness));
+                atmosphere.ambientBrightnessCommitted = brightness;
+                atmosphere.ambientBrightnessSlider.setValue(brightness);
+                atmosphere.ambientBrightnessValue.setText(AtmosphereControls.formatAmbientBrightness(brightness));
                 // Day has no ambient darkness, so there is nothing to adjust.
-                ambientBrightnessSlider.setDisable(preset.darkness() <= 0);
+                atmosphere.ambientBrightnessSlider.setDisable(preset.darkness() <= 0);
             }
             if (playerZoomSlider != null) {
                 playerZoomSlider.setValue(state.getProject().getViews().getPlayerZoomStep());
@@ -3532,30 +3018,30 @@ public class DungeonMasterMapToolApplication extends Application {
                         ? playerWindow.frozenPlayerProject != null : state.getProject().getViews().isPlayerFrozen());
             }
             updateImageLockToggle();
-            if (weatherBox != null) {
-                DmProject.WeatherState weather = currentWeather();
-                weatherBox.setValue(WeatherType.from(weather.getType()));
-                weatherIntensityCommitted = weather.getIntensity();
-                weatherIntensitySlider.setValue(weather.getIntensity());
-                weatherIntensityValue.setText(Math.round(weather.getIntensity() * 100) + "%");
-                weatherIntensitySlider.setDisable(WeatherType.from(weather.getType()) == WeatherType.NONE);
-                lightningIntervalCommitted = weather.getLightningIntervalSeconds();
-                lightningIntervalSlider.setValue(weather.getLightningIntervalSeconds());
-                lightningIntervalValue.setText(String.format(java.util.Locale.ROOT, "%.1f s", weather.getLightningIntervalSeconds()));
-                lightningIntervalSlider.setDisable(WeatherType.from(weather.getType()) != WeatherType.THUNDERSTORM);
-                syncWeatherIndoorsToggle();
+            if (atmosphere.weatherBox != null) {
+                DmProject.WeatherState weather = atmosphere.currentWeather();
+                atmosphere.weatherBox.setValue(WeatherType.from(weather.getType()));
+                atmosphere.weatherIntensityCommitted = weather.getIntensity();
+                atmosphere.weatherIntensitySlider.setValue(weather.getIntensity());
+                atmosphere.weatherIntensityValue.setText(Math.round(weather.getIntensity() * 100) + "%");
+                atmosphere.weatherIntensitySlider.setDisable(WeatherType.from(weather.getType()) == WeatherType.NONE);
+                atmosphere.lightningIntervalCommitted = weather.getLightningIntervalSeconds();
+                atmosphere.lightningIntervalSlider.setValue(weather.getLightningIntervalSeconds());
+                atmosphere.lightningIntervalValue.setText(String.format(java.util.Locale.ROOT, "%.1f s", weather.getLightningIntervalSeconds()));
+                atmosphere.lightningIntervalSlider.setDisable(WeatherType.from(weather.getType()) != WeatherType.THUNDERSTORM);
+                atmosphere.syncWeatherIndoorsToggle();
             }
-            if (lightTintSlider != null) {
+            if (atmosphere.lightTintSlider != null) {
                 double tint = CanvasMapRenderer.clampLightTint(state.getProject().getLighting().getLightTint());
-                lightTintCommitted = tint;
-                lightTintSlider.setValue(tint);
-                lightTintValue.setText(Math.round(tint * 100) + "%");
+                atmosphere.lightTintCommitted = tint;
+                atmosphere.lightTintSlider.setValue(tint);
+                atmosphere.lightTintValue.setText(Math.round(tint * 100) + "%");
             }
-            if (brightCoreSlider != null) {
+            if (atmosphere.brightCoreSlider != null) {
                 double core = CanvasMapRenderer.clampBrightCore(state.getProject().getLighting().getBrightCore());
-                brightCoreCommitted = core;
-                brightCoreSlider.setValue(core);
-                brightCoreValue.setText(Math.round(core * 100) + "%");
+                atmosphere.brightCoreCommitted = core;
+                atmosphere.brightCoreSlider.setValue(core);
+                atmosphere.brightCoreValue.setText(Math.round(core * 100) + "%");
             }
             if (textLayerToggle != null) {
                 textLayerToggle.setSelected(state.getProject().isTextLayerVisible());
@@ -3915,4 +3401,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final FogEditing fogEditing = new FogEditing(this);
 
     final DmCanvasController canvas = new DmCanvasController(this);
+
+    final AtmosphereControls atmosphere = new AtmosphereControls(this);
 }
