@@ -7,10 +7,6 @@ import { TRAITS, type Automation, type Duration, type Effect, type EffectEnd, ty
 import { fillEffectTexts } from './required-texts';
 import { walkSteps } from './step-tree';
 
-/** The Beastform form family, and the label its effects, page and messages are named with. */
-export const V1_FORM_GROUP = 'beastform';
-export const V1_FORM_LABEL = 'Beastform';
-
 /** The player's choice of a form: the form, and for evolved and hybrid forms their parts. */
 export interface TransformChoice {
   form: string;

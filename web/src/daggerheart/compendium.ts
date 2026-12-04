@@ -51,6 +51,8 @@ export interface CompendiumEntry {
   starter?: boolean;
   /** Part of the starting kit every new character gets (items). */
   startingKit?: boolean;
+  /** The Character Mancer's starting potion for this potion choice (consumables). */
+  startingPotion?: 'health' | 'stamina';
   /** Other spellings of the name the Demiplane import also accepts for equipment (matched after the exact name). */
   aliases?: string[];
 }

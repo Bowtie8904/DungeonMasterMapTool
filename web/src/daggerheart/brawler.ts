@@ -25,11 +25,6 @@ export function setKnownStances(c: CharacterSheet, names: string[] | undefined):
   }
 }
 
-export function missingStanceChoices(c: CharacterSheet): number {
-  const foundationLevel = c.levelUps?.find(l => l.advancements.some(a => a.multiclass?.subclass === 'Brawler: Martial Artist'))?.level ?? 1;
-  return Math.max(0, 2 + c.level - foundationLevel - (c.knownStances?.length ?? 0));
-}
-
 export function stanceProblems(catalog: Stance[], names: string[], count: number, tier: number, known: string[] = []): string[] {
   return names.length !== count || new Set(names).size !== count
     || names.some(name => known.includes(name) || !catalog.some(s => s.name === name && s.tier <= tier))

@@ -56,10 +56,10 @@ export function isTransformationEffect(e: object): boolean {
   return typeof transformation === 'object' && transformation !== null;
 }
 
-/** The label of the character's transformation form, if any. */
+/** The label of the character's transformation form (the `transform` step's required `label`), if any. */
 export function transformationLabel(c: CharacterSheet): string | undefined {
   const form = c.effects.find(isTransformationEffect);
-  return form && ((form as { transformation?: { label?: string } }).transformation?.label ?? 'Beastform');
+  return form && ((form as { transformation?: { label?: string } }).transformation?.label ?? '');
 }
 
 export function activeFeatures(c: CharacterSheet): Feature[] {

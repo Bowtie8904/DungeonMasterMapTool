@@ -36,8 +36,8 @@ export interface RollButtonHost {
 }
 
 /**
- * The tag of a plain chat roll a rule posted (`requestChatRoll` without damage or spent resource), which the card-named roll
- * contexts below never claim: Invigoration's Hope dice carry a `featureAction:` tag for its own trigger.
+ * The tag of a plain chat roll a rule posted (`requestChatRoll` without damage or spent resource). Such a roll is neither a
+ * duality nor a damage roll, so it has no roll context; its `featureAction:` tag selects the source's own after-roll rules.
  */
 export const PLAIN_ROLL_TAG = 'v2plain';
 
@@ -49,10 +49,6 @@ export function rollContext(m: RollMessage): RollContext | null {
   if (m.kind !== 'duality' && m.source?.split(',').includes('damage')) {
     return { source: m.source, hope: 0, fear: 0, total: m.total, weapon: m.weapon, kind: 'damage', resourceOnes, dice: m.rolls as number[], deathrun: m.deathrun, damageSource: m.rollSource?.name };
   }
-  if (m.kind !== 'duality' && !m.source?.split(',').includes(PLAIN_ROLL_TAG) && (m.source?.includes('featureAction:card:Redirect:use')
-      || m.source?.split(',').some(tag => tag === 'card:Invigoration' || tag.endsWith('/Invigoration'))
-      || m.source?.split(',').some(tag => tag.startsWith('featureAction:') && tag.includes('Invigoration:'))))
-    return { source: m.source, hope: 0, fear: 0, total: m.total, kind: 'damage', dice: m.rolls as number[] };
   const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
   if (m.kind !== 'duality' || values.length < 2) return null;
   return { source: m.source ?? '', hope: values[0], fear: values[1], total: m.total, outcome: m.outcome, weapon: m.weapon, difficulty: m.difficulty, resourceOnes } as RollContext;

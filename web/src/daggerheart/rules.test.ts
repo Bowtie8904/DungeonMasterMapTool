@@ -13,7 +13,7 @@ import { COMMON_BACKGROUND_FIELDS } from './data';
 import { stanceCatalog } from './creation-declarations';
 import {
   advancementLeft, applyLevelUp, buildCharacter, classEntries, creationProblems, emptyChoices, guideFor, levelUpCards, levelUpProblems, RulesData,
-  startingCards, subclassesOf, suggestedTraits, setTransformation, starterGear, startingKitItems, tier1, creationAllowances,
+  startingCards, subclassesOf, suggestedTraits, setTransformation, starterGear, startingKitItems, startingPotion, tier1, creationAllowances,
   creationCompanionRules, creationUnarmedWeapon, elementChoices, subclassCard,
 } from './rules';
 
@@ -106,12 +106,11 @@ describe('character mancer rules', () => {
     expect(c.gold).toBe(10);
   });
 
-  it('grants the chosen starting potion', () => {
-    // The potion is still looked up by the names rules.ts holds (a name-keyed rule): inline entries under those code names.
-    const potions = ['Minor Health Potion', 'Minor Stamina Potion'].map(name => ({ id: `test-${name}`, name, text: `${name} test text` }));
-    const d = { ...data, consumables: [...data.consumables, ...potions] };
+  it('grants the consumable flagged as the chosen starting potion', () => {
+    const potions = [testEntry('consumables', 'starting-potion-health'), testEntry('consumables', 'starting-potion-stamina')];
     for (const [choice, potion] of [['health', potions[0]], ['stamina', potions[1]]] as const) {
-      const c = buildCharacter(d, { ...choicesFor(CLASS), potion: choice });
+      expect(startingPotion(data, choice)).toMatchObject({ id: potion.id });
+      const c = buildCharacter(data, { ...choicesFor(CLASS), potion: choice });
       expect(c.inventory.filter(i => i.name === potion.name), choice).toHaveLength(1);
       expect(c.inventory.some(i => i.name === potions[choice === 'health' ? 1 : 0].name), choice).toBe(false);
     }

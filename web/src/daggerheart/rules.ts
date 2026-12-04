@@ -242,6 +242,10 @@ export function emptyChoices(): CreationChoices {
 /** The starting kit every new character gets: the Items entries flagged `startingKit: true`. */
 export const startingKitItems = (d: RulesData): CompendiumEntry[] => d.items.filter(e => e.startingKit === true);
 
+/** The starting potion of a Mancer potion choice: the first Consumables entry flagged `startingPotion` with that choice. */
+export const startingPotion = (d: RulesData, choice: CreationChoices['potion']): CompendiumEntry | undefined =>
+  d.consumables.find(e => e.startingPotion === choice);
+
 const foldItemName = (name: string) => name.trim().toLowerCase().replace(/[‘’]/g, "'");
 const sameItemName = (a: string, b: string) => foldItemName(a) === foldItemName(b);
 
@@ -397,7 +401,7 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
 
   c.gold = 10;
   for (const item of startingKitItems(d)) addToSheet(c, 'items', structuredClone(item));
-  const potion = d.consumables.find((e) => e.name === (ch.potion === 'stamina' ? 'Minor Stamina Potion' : 'Minor Health Potion'));
+  const potion = startingPotion(d, ch.potion);
   if (potion) addToSheet(c, 'consumables', potion);
   if (ch.classItem.trim()) {
     const name = ch.classItem.trim();
