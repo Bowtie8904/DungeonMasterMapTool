@@ -371,9 +371,9 @@ class MapBuildingToolsTest {
             Fixture f = fixture();
             reference.set(f);
             set(f.app, "statusLabel", new javafx.scene.control.Label());
-            invoke(f.app, "addImageLayerFromFile", first);
-            invoke(f.app, "addImageLayerFromFile", second);
-            invoke(f.app, "addImageLayerFromFile", invalid);
+            f.app.mapSession.addImageLayerFromFile(first);
+            f.app.mapSession.addImageLayerFromFile(second);
+            f.app.mapSession.addImageLayerFromFile(invalid);
         });
         for (int i = 0; i < 3; i++) {
             dmmt.service.WorkScheduler.shared().run(dmmt.service.WorkScheduler.Kind.IMAGE, () -> null);
@@ -391,8 +391,8 @@ class MapBuildingToolsTest {
             assertEquals(1, f.project.getImageLayers().size());
             f.api.execute("tools.redo", Map.of());
             assertEquals(2, f.project.getImageLayers().size());
-            invoke(f.app, "addImageLayerFromFile", first);
-            invoke(f.app, "cancelImageAdds");
+            f.app.mapSession.addImageLayerFromFile(first);
+            f.app.mapSession.cancelImageAdds();
         });
         dmmt.service.WorkScheduler.shared().run(dmmt.service.WorkScheduler.Kind.IMAGE, () -> null);
         onFx(() -> assertEquals(2, reference.get().project.getImageLayers().size()));
@@ -415,7 +415,7 @@ class MapBuildingToolsTest {
             f.app.playerWindow.frozenPlayerProject = frozen;
             set(f.app, "statusLabel", new javafx.scene.control.Label());
             set(f.app, "mapCenter", new javafx.scene.layout.StackPane());
-            invoke(f.app, "switchToMap", map, null);
+            f.app.mapSession.switchToMap(map, null);
         });
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean(true);

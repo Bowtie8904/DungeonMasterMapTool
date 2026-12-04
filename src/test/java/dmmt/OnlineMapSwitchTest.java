@@ -505,12 +505,9 @@ class OnlineMapSwitchTest {
         }
 
         void switchToLevel(Path manifest, MultiLevelService.LoadedLevel loaded) throws Exception {
-            Class<?> type = Class.forName("dmmt.DungeonMasterMapToolApplication$LevelContext");
-            var of = type.getDeclaredMethod("of", Path.class, MultiLevelService.LoadedLevel.class);
-            of.setAccessible(true);
-            Object level = of.invoke(null, manifest, loaded);
+            var level = MapSessionController.LevelContext.of(manifest, loaded);
             var method = DungeonMasterMapToolApplication.class.getDeclaredMethod(
-                    "switchProject", DmProject.class, Path.class, type);
+                    "switchProject", DmProject.class, Path.class, MapSessionController.LevelContext.class);
             method.setAccessible(true);
             method.invoke(app, loaded.project(), loaded.levelFile(), level);
         }

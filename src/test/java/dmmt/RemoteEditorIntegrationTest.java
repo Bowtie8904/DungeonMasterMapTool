@@ -86,7 +86,7 @@ class RemoteEditorIntegrationTest {
             var f = clientFixture();
             fixture.set(f);
             set(f.host.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService()));
-            invoke(f.client, "handleSave");
+            f.client.mapSession.handleSave();
             Platform.runLater(() -> {
                 try {
                     var window = javafx.stage.Window.getWindows().stream()
@@ -148,7 +148,7 @@ class RemoteEditorIntegrationTest {
             var token = project.getTokens().getFirst();
             f.client.editorHistory.execute("Client move before Save",
                     (Runnable) () -> token.setX(55), (Runnable) () -> token.setX(0));
-            invoke(f.client, "handleSave");
+            f.client.mapSession.handleSave();
         });
         try {
             awaitFx(() -> {
@@ -228,7 +228,7 @@ class RemoteEditorIntegrationTest {
             onFx(() -> {
                 var f = fixture.get();
                 assertEquals(91, f.project.getTokens().getFirst().getX());
-                assertNotEquals(get(f.app, "savedFingerprint"),
+                assertNotEquals(f.app.mapSession.savedFingerprint,
                         new dmmt.service.ProjectService().fingerprint(f.project));
             });
         } finally {

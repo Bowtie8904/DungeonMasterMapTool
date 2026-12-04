@@ -188,7 +188,7 @@ class TokenSupportTest
             assertEquals(100, placed.getY());
             assertFalse(placed.isPlayerVisible());
             assertFalse(placed.isNameVisible());
-            assertTrue((boolean)invoke(f.app, "hasContent", f.project));
+            assertTrue((boolean)f.app.mapSession.hasContent(f.project));
             f.drag(100, 100, 136, 157, false);
             assertEquals(150, token(f, id).getX());
             assertEquals(150, token(f, id).getY());

@@ -193,8 +193,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final String PREF_FOG_CELLS_PER_GRID = "fog.cellsPerGrid";
     private static final String PREF_FOG_SOFTNESS = "fog.softness";
     private static final String PREF_FOG_FADE = "fog.fadeAnimation";
-    private static final String PREF_AUTOSAVE_ENABLED = "autosave.enabled";
-    private static final String PREF_AUTOSAVE_MINUTES = "autosave.minutes";
+    static final String PREF_AUTOSAVE_ENABLED = "autosave.enabled";
+    static final String PREF_AUTOSAVE_MINUTES = "autosave.minutes";
     private static final String APP_ICON_RESOURCE = "/dmmt/icon.png";
     private static List<Image> appIcons;
 
@@ -208,7 +208,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private RemoteWorkspaceHost remoteWorkspaceHost;
     RemoteWorkspaceReplica remoteWorkspaceReplica;
     private dmmt.remote.RemoteOperationLink remoteOperationLink;
-    private dmmt.remote.RemoteMaps remoteMapsHost;
+    dmmt.remote.RemoteMaps remoteMapsHost;
     private HBox applicationStatusBar;
     private HBox audioStatusSection;
     private boolean remoteOnlyAudioControls;
@@ -224,7 +224,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private LocalWorkspace retainedLocalWorkspace;
     UUID remoteDisplayedContext;
     private boolean applyingReplica;
-    private String remoteEditLabel;
+    String remoteEditLabel;
     private Button undoButton;
     private Button redoButton;
     private RemoteWorkspaceAuthority.History displayedRemoteHistory;
@@ -233,7 +233,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private dmmt.ui.OnlinePlayPanel onlinePanel;
     private VBox leftColumn;
     private Region onlineScroll;
-    private dmmt.online.OnlineSessionController onlineController;
+    dmmt.online.OnlineSessionController onlineController;
     private final dmmt.online.ActorTokenResources.Reader actorResourceReader = new dmmt.online.ActorTokenResources.Reader();
     private Map<String, dmmt.online.ActorTokenResources> actorResourceCache = Map.of();
     private String actorResourceCampaignId;
@@ -247,7 +247,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private UUID displayedRemoteApproval;
     private RemoteSessionStorage remoteSessionStorage;
     private RemoteHostingController remoteHostingController;
-    private RemoteConnectionController remoteConnectionController;
+    RemoteConnectionController remoteConnectionController;
     private java.util.concurrent.ExecutorService remoteSessionWorker;
     private DmProject remoteTransitionProject;
     private long remoteTransitionVersion;
@@ -267,7 +267,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private String startupProjectId;
     /** Maps online players are on other than the open DM map, keyed by {@link OnlinePlayerMap#key()}. */
-    private final Map<String, ParkedOnlineMap> onlinePlayerMaps = new LinkedHashMap<>();
+    final Map<String, ParkedOnlineMap> onlinePlayerMaps = new LinkedHashMap<>();
     /** Player id to map key for players explicitly placed on a map; others use {@link #onlineDefaultMapKey}. */
     private final Map<String, String> onlinePlayerLocations = new LinkedHashMap<>();
     /** Map key for players without an explicit location; {@code null} means the open DM map. */
@@ -275,9 +275,9 @@ public class DungeonMasterMapToolApplication extends Application {
     private HBox onlineMapControls;
     private Button pullPlayersButton;
     private Button returnToPlayersButton;
-    private long lastOnlineMapSaveNanos = System.nanoTime();
+    long lastOnlineMapSaveNanos = System.nanoTime();
 
-    private record OnlinePlayerMap(DmProject project, SaveTarget target, String mapId, String levelId,
+    record OnlinePlayerMap(DmProject project, MapSessionController.SaveTarget target, String mapId, String levelId,
                                    String mapName, String levelName, boolean showGrid) {
         String key() {
             return mapId + "/" + levelId;
@@ -285,7 +285,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     }
 
-    private static final class ParkedOnlineMap {
+    static final class ParkedOnlineMap {
         final OnlinePlayerMap map;
         final LightingEngine lighting = new LightingEngine();
         boolean dirty = true;
@@ -300,15 +300,10 @@ public class DungeonMasterMapToolApplication extends Application {
     private Button levelUpButton;
     private Label levelPositionLabel;
     private boolean syncingLevelSelector;
-    private final dmmt.ui.LevelPreviewCache levelPreviews = new dmmt.ui.LevelPreviewCache(projectService);
-    private AdjacentLevelPrefetch<ImagePyramidStore.PreparedImages> adjacentPrefetch;
-    private long prefetchGeneration;
+    final dmmt.ui.LevelPreviewCache levelPreviews = new dmmt.ui.LevelPreviewCache(projectService);
     boolean stopping;
-    private final java.util.ArrayDeque<Path> pendingImageAdds = new java.util.ArrayDeque<>();
-    private java.util.concurrent.Future<?> imageAddTask;
-    private long imageAddGeneration;
 
-    private Canvas dmBaseCanvas;
+    Canvas dmBaseCanvas;
     private Canvas dmFloorEffectsCanvas;
     private Canvas dmTokenCanvas = new Canvas(1280, 800);
     private final CanvasMapRenderer.TokenLayerState dmTokenState = new CanvasMapRenderer.TokenLayerState();
@@ -321,13 +316,13 @@ public class DungeonMasterMapToolApplication extends Application {
     private Canvas dmForegroundCanvas;
     private Canvas dmFogMaskCanvas;
     private Canvas dmFogCanvas;
-    private Label statusLabel;
+    Label statusLabel;
     Label playerOutputLabel;
     private javafx.scene.control.Tooltip statusTooltip;
     ComboBox<String> playerScreenSelector;
-    private Stage primaryStage;
-    private MapLibraryService mapLibrary;
-    private MapBrowser mapBrowser;
+    Stage primaryStage;
+    MapLibraryService mapLibrary;
+    MapBrowser mapBrowser;
     private dmmt.ui.TokenBrowser tokenBrowser;
     private ToggleButton sidebarToggle;
     private VBox librarySidebar;
@@ -484,22 +479,20 @@ public class DungeonMasterMapToolApplication extends Application {
     private HandoutWindow retainedLocalHandoutWindow;
     private RemoteHandoutSession remoteHandoutHost;
     RemoteHandoutLink remoteHandoutLink;
-    private RemoteSaveLink remoteSaveLink;
-    private boolean remoteSaveQueued;
-    private java.util.UUID remoteSaveContext;
+    RemoteSaveLink remoteSaveLink;
+    boolean remoteSaveQueued;
+    java.util.UUID remoteSaveContext;
     private dmmt.remote.RemoteHandoutLibrary remoteHandoutLibrary;
     private DmProject.WallSegment draftWall;
     /** One-tile door/window suggested on the wall under the cursor when the current portal stroke was pressed. */
     private PortalSuggestion pressedPortalSuggestion;
     private boolean snapLayersToGrid;
-    private StackPane mapCenter;
+    StackPane mapCenter;
     private Region dmControls;
     private AudioControls audioControls;
     private final java.util.Map<String, ControlSection> dmSections = new java.util.LinkedHashMap<>();
     private final ControlVisibility dmControlVisibility = new ControlVisibility();
-    private StackPane loadingOverlay;
-    private String savedFingerprint;
-    private long lastAutoSaveNanos = System.nanoTime();
+    StackPane loadingOverlay;
     long lastInputNanos = System.nanoTime();
     private volatile int targetFps = DEFAULT_FPS_TARGET;
     private volatile int animationFps = DEFAULT_FPS_ANIMATION;
@@ -638,7 +631,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private Map<String, double[]> groupStartPositions;
     private FogMask.Snapshot groupFogBefore;
     private final java.util.Set<KeyCode> nudgeArrowKeys = java.util.EnumSet.noneOf(KeyCode.class);
-    private Map<String, double[]> nudgeStartPositions;
+    Map<String, double[]> nudgeStartPositions;
     private FogMask.Snapshot nudgeFogBefore;
     private boolean canvasMouseDown;
     private boolean marqueeActive;
@@ -778,17 +771,17 @@ public class DungeonMasterMapToolApplication extends Application {
 
         @Override
         public boolean hasContent(DmProject project) {
-            return DungeonMasterMapToolApplication.this.hasContent(project);
+            return mapSession.hasContent(project);
         }
 
         @Override
         public void switchToMap(Path file, String levelId) {
-            DungeonMasterMapToolApplication.this.switchToMap(file, levelId);
+            mapSession.switchToMap(file, levelId);
         }
 
         @Override
         public Path openMapFile() {
-            return DungeonMasterMapToolApplication.this.openMapFile();
+            return mapSession.openMapFile();
         }
 
         @Override
@@ -1085,7 +1078,7 @@ public class DungeonMasterMapToolApplication extends Application {
         scene.setOnKeyPressed(event -> {
             if (embeddedContentHasFocus(scene)) return;
             if (event.isControlDown() && event.getCode() == KeyCode.S) {
-                handleSave();
+                mapSession.handleSave();
                 event.consume();
                 return;
             }
@@ -1209,7 +1202,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             stopping = true;
             LOG.info("Closing application window; saving pending changes and stopping services.");
-            saveOnExit();
+            mapSession.saveOnExit();
             if (diagnosticsPopup != null) {
                 diagnosticsPopup.hide();
             }
@@ -1227,7 +1220,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 Platform.exit();
             }));
         });
-        updateWindowTitle();
+        mapSession.updateWindowTitle();
         stage.show();
         LOG.info("Main window shown; map library at {}", libraryRoot);
         applyLocalApiSettings();
@@ -1237,7 +1230,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 roomHidePreview = false;
                 finishNudge();
                 finishPlayerViewportDrag();
-                autoSaveIfDirty();
+                mapSession.autoSaveIfDirty();
             } else if (preferences.pollExternalChange()) {
                 // The reload already applied tuning values and texture settings edited by hand.
                 applySectionVisibility();
@@ -1251,7 +1244,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         });
         javafx.animation.Timeline autoSaveTicker = new javafx.animation.Timeline(
-                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> autoSaveTick()));
+                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> mapSession.autoSaveTick()));
         autoSaveTicker.setCycleCount(javafx.animation.Animation.INDEFINITE);
         autoSaveTicker.play();
 
@@ -1798,7 +1791,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 Icons.separator(), imageLockToggle, snapLayers,
                 Icons.button(MaterialDesignI.IMAGE_PLUS,
                         "Add an image layer (or drag image files onto the map). Move it with Select, resize at the corner.",
-                        () -> chooseImageLayers(stage)));
+                        () -> mapSession.chooseImageLayers(stage)));
 
         // Player view
         playerWindowToggle = Icons.toggle(MaterialDesignP.PROJECTOR,
@@ -2232,10 +2225,10 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteSessionWorker != null) {
             remoteSessionWorker.shutdown();
         }
-        prefetchGeneration++;
-        cancelImageAdds();
-        if (adjacentPrefetch != null) {
-            adjacentPrefetch.close();
+        mapSession.prefetchGeneration++;
+        mapSession.cancelImageAdds();
+        if (mapSession.adjacentPrefetch != null) {
+            mapSession.adjacentPrefetch.close();
         }
         levelPreviews.close();
         if (localApiServer != null) {
@@ -2906,21 +2899,6 @@ public class DungeonMasterMapToolApplication extends Application {
         status("Time of day: " + preset.label());
     }
 
-    private void chooseImageLayers(Stage stage) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Add image layer");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.png", "*.jpg", "*.jpeg", "*.webp"));
-        applyInitialImportDirectory(chooser);
-        List<File> files = chooser.showOpenMultipleDialog(stage);
-        if (files == null || files.isEmpty()) {
-            return;
-        }
-        rememberImportDirectory(files.get(0).toPath().getParent());
-        for (File file : files) {
-            addImageLayerFromFile(file.toPath());
-        }
-    }
-
     // ---- Active tool feedback (chip + cursor) ----
 
     private HBox createToolChip() {
@@ -3104,7 +3082,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private VBox createLibrarySidebar() {
         mapBrowser = new MapBrowser(mapLibrary, createBrowserHost(), new RecentMaps(preferences));
-        mapBrowser.addAction(createAutoSaveMenu());
+        mapBrowser.addAction(mapSession.createAutoSaveMenu());
         tokenBrowser = new dmmt.ui.TokenBrowser(tokenLibrary, this::tokenDefinitionChanged);
         mapBrowserToggle = new ToggleButton("Maps");
         mapBrowserToggle.setGraphic(Icons.icon(MaterialDesignM.MAP_OUTLINE));
@@ -3207,12 +3185,12 @@ public class DungeonMasterMapToolApplication extends Application {
         return new MapBrowser.Host() {
             @Override
             public void newMap() {
-                handleNewMap();
+                mapSession.handleNewMap();
             }
 
             @Override
             public void newMapIn(Path folder) {
-                handleNewMapIn(folder);
+                mapSession.handleNewMapIn(folder);
             }
 
             @Override
@@ -3227,7 +3205,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
             @Override
             public void saveMap() {
-                handleSave();
+                mapSession.handleSave();
             }
 
             @Override
@@ -3237,17 +3215,17 @@ public class DungeonMasterMapToolApplication extends Application {
 
             @Override
             public void openMap(Path mapFile) {
-                openMapFromLibrary(mapFile);
+                mapSession.openMapFromLibrary(mapFile);
             }
 
             @Override
             public Path currentMapFile() {
-                return openMapFile();
+                return mapSession.openMapFile();
             }
 
             @Override
             public String currentLevelName() {
-                MultiLevelManifest.Level level = currentLevel();
+                MultiLevelManifest.Level level = mapSession.currentLevel();
                 return level == null ? null : level.getName();
             }
 
@@ -3306,7 +3284,7 @@ public class DungeonMasterMapToolApplication extends Application {
             @Override
             public void runLibraryOperation(String busyMessage, Path affectedPath, MapBrowser.LibraryOperation operation,
                                             Consumer<MapLibraryService.Result> onDone) {
-                DungeonMasterMapToolApplication.this.runLibraryOperation(busyMessage, affectedPath, operation, onDone);
+                mapSession.runLibraryOperation(busyMessage, affectedPath, operation, onDone);
             }
         };
     }
@@ -3345,7 +3323,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     .filter(map -> openFile.toAbsolutePath().normalize().startsWith(map.path().toAbsolutePath().normalize()))
                     .map(MapLibraryService.Entry::path).findFirst().orElse(null);
             List<String> liveTags = new ArrayList<>();
-            runLibraryOperation("Updating tags...", affected, () -> {
+            mapSession.runLibraryOperation("Updating tags...", affected, () -> {
                 tags.updateTags(maps.stream().map(MapLibraryService.Entry::mapFile).toList(),
                         changes.additions(), changes.removals());
                 if (affected != null) {
@@ -3354,10 +3332,10 @@ public class DungeonMasterMapToolApplication extends Application {
                 return new MapLibraryService.Result(Map.of(), null);
             }, result -> {
                 if (affected != null && state.getProject() == openProject) {
-                    boolean clean = !hasUnsavedChanges();
+                    boolean clean = !mapSession.hasUnsavedChanges();
                     state.getProject().getMap().setTags(new ArrayList<>(liveTags));
                     if (clean) {
-                        savedFingerprint = fingerprintOrNull(state.getProject());
+                        mapSession.savedFingerprint = mapSession.fingerprintOrNull(state.getProject());
                     }
                 }
                 mapBrowser.refresh();
@@ -3539,7 +3517,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } else if (board.hasFiles()) {
                 for (File file : board.getFiles()) {
                     if (isImageFile(file)) {
-                        addImageLayerFromFile(file.toPath());
+                        mapSession.addImageLayerFromFile(file.toPath());
                         success = true;
                     }
                 }
@@ -4538,87 +4516,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 && l.getFlicker() != null && l.getFlicker().isEnabled() && l.getFlicker().getStrength() > 0);
     }
 
-    private DmProject freshProject() {
-        DmProject fresh = DmProject.builder().build();
-        fresh.getMap().setSourceType("custom");
-        return fresh;
-    }
-
-    private boolean hasContent(DmProject candidate) {
-        return !candidate.getImageLayers().isEmpty()
-                || !candidate.getWalls().isEmpty()
-                || !candidate.getLighting().getLights().isEmpty()
-                || !candidate.getOverlays().isEmpty()
-                || !candidate.getTextBoxes().isEmpty()
-                || !candidate.getTokens().isEmpty()
-                || (candidate.getMap().getImagePath() != null && !candidate.getMap().getImagePath().isBlank());
-    }
-
-    /**
-     * Runs {@code next} once the current map may be left: saved maps are saved automatically, unsaved new maps
-     * with content ask whether to save them into the library first.
-     */
-    private void leaveCurrentMap(Runnable next) {
-        if (state.getProjectFile() != null) {
-            saveCurrentThen(next);
-            return;
-        }
-        if (!hasContent(state.getProject())) {
-            next.run();
-            return;
-        }
-        switch (Dialogs.askSaveChanges(primaryStage, "Save the new map first?",
-                "This map has not been saved yet. Save it to your map library before leaving it?")) {
-            case SAVE -> saveNewMap(next);
-            case DISCARD -> next.run();
-            case CANCEL -> {
-            }
-        }
-    }
-
-    private void handleNewMap() {
-        if (remoteWorkspaceReplica != null) {
-            mapBrowser.remoteNewMap();
-            return;
-        }
-        leaveCurrentMap(() -> {
-            switchProject(freshProject(), null);
-            status("New empty map. Drop images onto it to build it, then save with Ctrl+S.");
-        });
-    }
-
-    private void handleNewMapIn(Path folder) {
-        if (remoteWorkspaceReplica != null) {
-            mapBrowser.remoteNewMap();
-            return;
-        }
-        String folderName = folder.equals(mapLibrary.getRoot()) ? "Library" : folder.getFileName().toString();
-        Optional<String> name = Dialogs.askText(primaryStage, "New map", "Create an empty map in \"" + folderName + "\"",
-                MaterialDesignM.MAP_PLUS, "Create", "New map", text -> {
-                    try {
-                        mapLibrary.newMapFile(folder, text);
-                        return null;
-                    } catch (IOException ex) {
-                        return ex.getMessage();
-                    }
-                });
-        if (name.isEmpty()) {
-            return;
-        }
-        leaveCurrentMap(() -> runInBackground("Creating map...", "Could not create the map: ", () -> {
-            Path file = mapLibrary.newMapFile(folder, name.get());
-            DmProject fresh = freshProject();
-            new FogService().ensureMask(fresh);
-            projectService.save(file, fresh);
-            return new LoadedProject(fresh, file);
-        }, loaded -> {
-            switchProject(loaded.project(), loaded.file());
-            mapBrowser.refresh();
-            mapBrowser.select(loaded.file());
-            status("Created " + MapBrowser.displayName(loaded.file()) + ". Drop images onto it to build the map.");
-        }));
-    }
-
     private void handleExportMaps(List<MapLibraryService.Entry> maps) {
         if (remoteWorkspaceReplica != null) {
             mapBrowser.remoteExportMaps();
@@ -4647,7 +4544,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 .filter(map -> openFile.toAbsolutePath().normalize().startsWith(map.path().toAbsolutePath().normalize()))
                 .map(MapLibraryService.Entry::path).findFirst().orElse(null);
         MapExportService exporter = new MapExportService(mapLibrary);
-        runLibraryOperation("Exporting maps...", affected, () -> {
+        mapSession.runLibraryOperation("Exporting maps...", affected, () -> {
             exporter.export(maps, exportTarget);
             return new MapLibraryService.Result(Map.of(), null);
         }, result -> status("Exported " + (maps.size() == 1 ? maps.getFirst().name() : maps.size() + " maps")
@@ -4693,14 +4590,14 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         MapLocationDialog.Selection target = selection.get();
-        leaveCurrentMap(() -> {
+        mapSession.leaveCurrentMap(() -> {
             if (state.isIoBusy()) {
                 status("Still working on the previous file operation.");
                 return;
             }
-            ImagePyramidStore.Viewport dm = imageViewport(dmBaseCanvas);
-            ImagePyramidStore.Viewport player = imageViewport(playerWindow.playerBaseCanvas);
-            setMapLoading(true, "Importing " + sourceName + "...");
+            ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(dmBaseCanvas);
+            ImagePyramidStore.Viewport player = MapSessionController.imageViewport(playerWindow.playerBaseCanvas);
+            mapSession.setMapLoading(true, "Importing " + sourceName + "...");
             runInBackground("Importing " + sourceName + "...", "Import failed: ", () -> {
                 Path targetPath = mapLibrary.newMapFile(target.folder(), target.name());
                 Path projectDir = targetPath.getParent();
@@ -4709,7 +4606,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     DmProject imported = dd2vttImportService.importToProject(sourcePath, projectDir);
                     new MapTagService(mapLibrary, projectService).applyKnownTags(imported, sourcePath);
                     projectService.save(targetPath, imported);
-                    return prepareLoadedProject(imported, targetPath, null, dm, player);
+                    return mapSession.prepareLoadedProject(imported, targetPath, null, dm, player);
                 } catch (IOException | RuntimeException ex) {
                     try {
                         MapLibraryService.deleteRecursive(projectDir);
@@ -4725,9 +4622,9 @@ public class DungeonMasterMapToolApplication extends Application {
                     mapBrowser.select(loaded.file());
                     status("Imported " + sourceName + " as " + MapBrowser.displayName(loaded.file()) + ".");
                 } finally {
-                    setMapLoading(false, null);
+                    mapSession.setMapLoading(false, null);
                 }
-            }, ex -> setMapLoading(false, null));
+            }, ex -> mapSession.setMapLoading(false, null));
         });
     }
 
@@ -4849,299 +4746,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 });
     }
 
-    private void openMapFromLibrary(Path file) {
-        Path open = openMapFile();
-        if (open != null && file.toAbsolutePath().normalize().equals(open.toAbsolutePath().normalize())) {
-            status("That map is already open.");
-            return;
-        }
-        if (localApiRoutes.isActionRunning()) {
-            commitTextEdit();
-            if (state.getProjectFile() == null && hasContent(state.getProject())) {
-                throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
-            }
-        }
-        if (state.getProjectFile() == null && hasContent(state.getProject())) {
-            switch (Dialogs.askSaveChanges(primaryStage, "Save the new map first?",
-                    "This map has not been saved yet. Save it to your map library before opening another one?")) {
-                case SAVE -> saveNewMap(() -> switchToMap(file));
-                case DISCARD -> switchToMap(file);
-                case CANCEL -> {
-                }
-            }
-            return;
-        }
-        switchToMap(file);
-        if (localApiRoutes.isActionRunning() && !state.isIoBusy()) {
-            throw new LocalApiServer.ApiException(500, "Map switch could not be started; see the DM status bar.");
-        }
-    }
-
-    private void handleSave() {
-        finishNudge();
-        if (remoteWorkspaceReplica != null) {
-            commitTextEdit();
-            if (remoteSaveLink == null) {
-                status("The host save service is unavailable.");
-            } else if (remoteWorkspaceReplica.accepted() == null) {
-                status("Wait for the host map to synchronize before saving.");
-            } else if (remoteSaveQueued || remoteSaveLink.busy()) {
-                status("A host save is already pending; wait for its acknowledgement.");
-            } else {
-                remoteSaveQueued = true;
-                remoteSaveContext = remoteWorkspaceReplica.accepted().contextId();
-                status("Waiting for completed edits to be accepted before saving on host A.");
-                flushReplicaCommit();
-                flushRemoteSave();
-            }
-            return;
-        }
-        if (state.getProjectFile() == null) {
-            saveNewMap(null);
-        } else {
-            saveCurrentThen(null);
-        }
-    }
-
-    private void flushRemoteSave() {
-        if (!remoteSaveQueued || remoteSaveLink == null || !remoteEditsReady()
-                || remoteWorkspaceGestureInProgress() || remoteEditLabel != null) return;
-        remoteSaveQueued = false;
-        if (remoteSaveContext != null && !remoteSaveContext.equals(remoteWorkspaceReplica.accepted().contextId())) {
-            status("The host switched maps. The queued save was cancelled.");
-            return;
-        }
-        remoteSaveLink.save(remoteWorkspaceReplica.accepted(), this::chooseRemoteSaveDestination);
-    }
-
-    private RemoteSaveLink.Destination chooseRemoteSaveDestination(RemoteSaves.Target target) {
-        var dialog = new javafx.scene.control.Dialog<RemoteSaveLink.Destination>();
-        dialog.initOwner(primaryStage);
-        dialog.setTitle("Save map on host A");
-        var name = new TextField("New map");
-        name.setId("remote-save-name");
-        var folder = new TextField(target.libraryFolder());
-        folder.setId("remote-save-folder");
-        var browse = new Button("Browse host");
-        browse.setOnAction(event -> dmmt.ui.RemoteDirectoryWindow.show(dialog.getDialogPane().getScene().getWindow(),
-                query -> remoteConnectionController == null
-                        ? java.util.concurrent.CompletableFuture.failedFuture(new IOException("Host folder browsing is unavailable."))
-                        : remoteConnectionController.directories(query),
-                selected -> { if (dialog.isShowing()) folder.setText(selected); }));
-        dialog.getDialogPane().setContent(new VBox(10,
-                new Label("Name and destination in A's map library. Nothing is saved on this PC."),
-                new Label("Map name"), name, new Label("Host library folder"), new HBox(8, folder, browse)));
-        var save = new javafx.scene.control.ButtonType("Save on host", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(save, javafx.scene.control.ButtonType.CANCEL);
-        dialog.getDialogPane().lookupButton(save).disableProperty().bind(
-                name.textProperty().isEmpty().or(folder.textProperty().isEmpty()));
-        dialog.setResultConverter(button -> button == save
-                ? new RemoteSaveLink.Destination(name.getText().strip(), folder.getText().strip()) : null);
-        return dialog.showAndWait().orElse(null);
-    }
-
-    private java.util.concurrent.CompletableFuture<String> saveRemoteSnapshot(RemoteSaves.Request request) {
-        var completion = new java.util.concurrent.CompletableFuture<String>();
-        if (state.isIoBusy() || stopping || remoteWorkspaceReplica != null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host cannot start a save now."));
-        }
-        SaveTarget existing = currentSaveTarget();
-        DmProject savedProject = state.getProject();
-        long version = editorHistory.version();
-        DmProject snapshot;
-        try {
-            snapshot = projectService.copy(state.getProject());
-        } catch (IOException failure) {
-            statusFailure("Save failed: " + failure.getMessage(), failure);
-            return java.util.concurrent.CompletableFuture.failedFuture(failure);
-        }
-        var library = mapLibrary;
-        var service = projectService;
-        var originalLayerPaths = new java.util.HashMap<String, String>();
-        for (var layer : snapshot.getImageLayers()) originalLayerPaths.put(layer.getId(), layer.getPath());
-        String originalMapPath = snapshot.getMap() == null ? null : snapshot.getMap().getImagePath();
-        runInBackground("Saving remote request on host...", "Save failed: ", () -> {
-            SaveTarget destination = existing;
-            if (destination == null) {
-                Path folder = Path.of(request.folder());
-                if (!folder.isAbsolute() || !java.nio.file.Files.isDirectory(folder)) {
-                    throw new IOException("Choose an existing absolute host map-library folder.");
-                }
-                destination = new SaveTarget(library.newMapFile(folder, request.name()), null, null);
-            }
-            saveTo(destination, snapshot, library, service);
-            return destination;
-        }, saved -> {
-            try {
-                if (state.getProject() == savedProject) {
-                    if (existing == null) state.setProjectFile(saved.file());
-                    for (var layer : snapshot.getImageLayers()) {
-                        var live = findLayerById(layer.getId());
-                        if (live != null && java.util.Objects.equals(live.getPath(), originalLayerPaths.get(layer.getId()))) {
-                            live.setPath(layer.getPath());
-                        }
-                    }
-                    if (state.getProject().getMap() != null && snapshot.getMap() != null
-                            && java.util.Objects.equals(state.getProject().getMap().getImagePath(), originalMapPath)) {
-                        state.getProject().getMap().setImagePath(snapshot.getMap().getImagePath());
-                    }
-                    requestRemoteWorkspaceCommit();
-                    markSaved(snapshot, version);
-                    updateWindowTitle();
-                }
-                if (mapBrowser != null) {
-                    if (existing == null) {
-                        mapBrowser.refresh();
-                        mapBrowser.select(saved.file());
-                    } else {
-                        mapBrowser.invalidateThumbnails();
-                    }
-                }
-                String message = "Saved " + saved.displayName() + " on host A."
-                        + (state.getProject() == savedProject && editorHistory.version() != version ? " Newer edits remain unsaved." : "");
-                status(message);
-                completion.complete(message);
-            } catch (RuntimeException failure) {
-                System.getLogger(getClass().getName()).log(System.Logger.Level.ERROR,
-                        "Map persisted but host save reconciliation failed.", failure);
-                status("Map persisted, but host reconciliation failed; inspect the saved map before retrying.");
-                completion.completeExceptionally(failure);
-            }
-        }, completion::completeExceptionally);
-        return completion;
-    }
-
-    private void saveCurrentThen(Runnable next) {
-        SaveTarget target = currentSaveTarget();
-        DmProject savedProject = state.getProject();
-        DmProject snapshot;
-        long version = editorHistory.version();
-        try {
-            snapshot = projectService.copy(state.getProject());
-        } catch (IOException ex) {
-            statusFailure("Save failed: " + ex.getMessage(), ex);
-            return;
-        }
-        runInBackground("Saving...", "Save failed: ", () -> {
-            saveTo(target, snapshot);
-            return target;
-        }, saved -> {
-            if (state.getProject() == savedProject) {
-                adoptCopiedAssetPaths(snapshot);
-                markSaved(snapshot, version);
-            }
-            mapBrowser.invalidateThumbnails();
-            status("Saved " + saved.displayName() + ".");
-            if (next != null) {
-                next.run();
-            }
-        });
-    }
-
-    /** Where the open map is saved: a plain map file, or a level of a multilevel map. */
-    private record SaveTarget(Path file, Path manifest, String levelId) {
-        String displayName() {
-            return MapBrowser.displayName(manifest != null ? manifest : file);
-        }
-    }
-
-    private SaveTarget currentSaveTarget() {
-        return state.getProjectFile() == null ? null : new SaveTarget(state.getProjectFile(), state.getMultiLevelFile(), state.getCurrentLevelId());
-    }
-
-    /** Blocking save (background thread); a level also stores the shared settings of its multilevel map. */
-    private void saveTo(SaveTarget target, DmProject snapshot) throws IOException {
-        saveTo(target, snapshot, mapLibrary, projectService);
-    }
-
-    private static void saveTo(SaveTarget target, DmProject snapshot,
-                               MapLibraryService library, ProjectService service) throws IOException {
-        if (target.manifest() != null) {
-            library.multiLevels().saveLevel(target.manifest(), target.levelId(), snapshot);
-        } else {
-            service.save(target.file(), snapshot);
-        }
-    }
-
-    /** The open map as the library knows it: the multilevel map's manifest, else the map file. */
-    private Path openMapFile() {
-        return state.getMultiLevelFile() != null ? state.getMultiLevelFile() : state.getProjectFile();
-    }
-
-    private MultiLevelManifest.Level currentLevel() {
-        return state.getMultiLevelManifest() == null ? null : state.getMultiLevelManifest().findLevel(state.getCurrentLevelId());
-    }
-
-    private String fingerprintOrNull(DmProject candidate) {
-        try {
-            return projectService.fingerprint(candidate);
-        } catch (IOException | RuntimeException ex) {
-            return null;
-        }
-    }
-
-    /** Records the just-saved state; edits made while the save ran keep the map dirty. */
-    private void markSaved(DmProject snapshot, long versionAtSnapshot) {
-        if (remoteMapsHost != null) remoteMapsHost.invalidate();
-        savedFingerprint = fingerprintOrNull(editorHistory.version() == versionAtSnapshot ? state.getProject() : snapshot);
-    }
-
-    private boolean autoSaveEnabled() {
-        return preferences.getBoolean(PREF_AUTOSAVE_ENABLED, true);
-    }
-
-    private int autoSaveMinutes() {
-        return preferences.getInt(PREF_AUTOSAVE_MINUTES, 2);
-    }
-
-    private HBox createAutoSaveMenu() {
-        CheckMenuItem enabled = new CheckMenuItem("Auto-save");
-        enabled.setSelected(autoSaveEnabled());
-        enabled.selectedProperty().addListener((obs, was, on) -> {
-            preferences.putBoolean(PREF_AUTOSAVE_ENABLED, on);
-            lastAutoSaveNanos = System.nanoTime();
-        });
-        javafx.scene.control.MenuButton button = new javafx.scene.control.MenuButton();
-        button.setGraphic(Icons.icon(MaterialDesignA.AUTORENEW));
-        Icons.tooltip(button, "Auto-save settings: saves maps that are already on disk in the background");
-        button.getItems().add(enabled);
-        button.getItems().add(new SeparatorMenuItem());
-        ToggleGroup group = new ToggleGroup();
-        int[] minuteOptions = Tuning.AUTOSAVE_MINUTE_OPTIONS.get().stream()
-                .mapToInt(v -> (int) Math.round(v)).distinct().toArray();
-        for (int minutes : minuteOptions) {
-            RadioMenuItem item = new RadioMenuItem("Every " + minutes + (minutes == 1 ? " minute" : " minutes"));
-            item.setToggleGroup(group);
-            item.setSelected(minutes == autoSaveMinutes());
-            item.setOnAction(e -> {
-                preferences.putInt(PREF_AUTOSAVE_MINUTES, minutes);
-                lastAutoSaveNanos = System.nanoTime();
-            });
-            button.getItems().add(item);
-        }
-        return new HBox(button);
-    }
-
-    private void autoSaveTick() {
-        long intervalNanos = autoSaveMinutes() * 60_000_000_000L;
-        if (onlinePlayerMaps.values().stream().anyMatch(entry -> entry.dirty && entry.map.target() != null)
-                && !state.isIoBusy() && System.nanoTime() - lastOnlineMapSaveNanos >= intervalNanos) {
-            lastOnlineMapSaveNanos = System.nanoTime();
-            for (ParkedOnlineMap entry : List.copyOf(onlinePlayerMaps.values())) {
-                if (entry.map.target() == null) continue;
-                try {
-                    saveOnlinePlayerMap(entry);
-                } catch (IOException | RuntimeException ex) {
-                    statusFailure("Could not save the players' map: " + ex.getMessage(), ex);
-                }
-            }
-        }
-        if (System.nanoTime() - lastAutoSaveNanos >= intervalNanos) {
-            autoSaveIfDirty();
-        }
-    }
-
-    private boolean interactionInProgress() {
+    boolean interactionInProgress() {
         return draggingToken || resizingToken || rotatingToken || draggingLayer || resizingLayer || draggingLight || fogDragging || draggingOverlay || resizingOverlay
                 || draggingText || resizingTextHandle >= 0 || draftText != null
                 || draggingPlayerViewport || panningDmCamera
@@ -5169,263 +4774,16 @@ public class DungeonMasterMapToolApplication extends Application {
         });
     }
 
-    private boolean hasUnsavedChanges() {
-        if (state.getProjectFile() == null || state.getProject() == null) {
-            return false;
-        }
-        String current = fingerprintOrNull(state.getProject());
-        return current != null && !current.equals(savedFingerprint);
-    }
-
-    /** Background save of a map that already exists on disk; postponed during drags, skipped while another save runs. */
-    private void autoSaveIfDirty() {
-        if (remoteWorkspaceReplica != null) {
-            return;
-        }
-        if (!autoSaveEnabled() || state.getProjectFile() == null || state.isIoBusy() || interactionInProgress()
-                || nudgeStartPositions != null || !hasUnsavedChanges()) {
-            return;
-        }
-        lastAutoSaveNanos = System.nanoTime();
-        SaveTarget target = currentSaveTarget();
-        DmProject savedProject = state.getProject();
-        long version = editorHistory.version();
-        DmProject snapshot;
-        try {
-            snapshot = projectService.copy(state.getProject());
-        } catch (IOException ex) {
-            statusFailure("Auto-save failed: " + ex.getMessage(), ex);
-            return;
-        }
-        runInBackground("Auto-saving...", "Auto-save failed: ", () -> {
-            saveTo(target, snapshot);
-            return target;
-        }, saved -> {
-            if (state.getProject() == savedProject) {
-                adoptCopiedAssetPaths(snapshot);
-                markSaved(snapshot, version);
-            }
-            mapBrowser.invalidateThumbnails();
-            status("Auto-saved " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
-        });
-    }
-
-    /** The app is about to exit, so the save has to finish before the window closes. */
-    private void saveOnExit() {
-        if (remoteWorkspaceReplica != null) {
-            return;
-        }
-        if (!autoSaveEnabled() || state.isIoBusy() || !hasUnsavedChanges()) {
-            return;
-        }
-        try {
-            saveTo(currentSaveTarget(), projectService.copy(state.getProject()));
-        } catch (IOException | RuntimeException ex) {
-            statusFailure("Auto-save failed: " + ex.getMessage(), ex);
-        }
-    }
-
-    /** Saving a new map asks for a name and a folder inside the map library. */
-    private void saveNewMap(Runnable next) {
-        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(primaryStage, mapLibrary, "Save map",
-                MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save", "New map", mapBrowser.selectedFolder());
-        if (selection.isEmpty()) {
-            return;
-        }
-        Path target;
-        DmProject snapshot;
-        try {
-            target = mapLibrary.newMapFile(selection.get().folder(), selection.get().name());
-            snapshot = projectService.copy(state.getProject());
-        } catch (IOException ex) {
-            Dialogs.error(primaryStage, "Could not save the map", ex.getMessage());
-            return;
-        }
-        DmProject savedProject = state.getProject();
-        long version = editorHistory.version();
-        runInBackground("Saving...", "Save failed: ", () -> {
-            projectService.save(target, snapshot);
-            return target;
-        }, saved -> {
-            if (state.getProject() == savedProject) {
-                state.setProjectFile(saved);
-                adoptCopiedAssetPaths(snapshot);
-                markSaved(snapshot, version);
-                updateWindowTitle();
-            }
-            mapBrowser.refresh();
-            mapBrowser.select(saved);
-            status("Saved " + MapBrowser.displayName(saved) + " to the map library.");
-            if (next != null) {
-                next.run();
-            }
-        });
-    }
-
-    private record LibraryOutcome(MapLibraryService.Result result, Path openMapMovedTo, DmProject reloadedOpenMap,
-                                  Path manifestMovedTo) {
-    }
-
-    /**
-     * Runs a map library operation (move, rename, copy, delete, ...). If it touches the open map, the map is saved
-     * first and its file reference is updated afterwards.
-     */
-    private void runLibraryOperation(String busyMessage, Path affectedPath, MapBrowser.LibraryOperation operation,
-                                     Consumer<MapLibraryService.Result> onDone) {
-        if (onlineController != null && onlineController.running()) {
-            status("Stop Online Play before changing the map library.");
-            return;
-        }
-        Path openFile = state.getProjectFile() == null ? null : state.getProjectFile().toAbsolutePath().normalize();
-        Path openManifest = state.getMultiLevelFile() == null ? null : state.getMultiLevelFile().toAbsolutePath().normalize();
-        SaveTarget saveTarget = currentSaveTarget();
-        boolean touchesOpenMap = openFile != null && affectedPath != null
-                && openFile.startsWith(affectedPath.toAbsolutePath().normalize());
-        DmProject savedProject = state.getProject();
-        long version = editorHistory.version();
-        DmProject snapshot = null;
-        if (touchesOpenMap) {
-            try {
-                snapshot = projectService.copy(state.getProject());
-            } catch (IOException ex) {
-                statusFailure("Could not save the open map: " + ex.getMessage(), ex);
-                return;
-            }
-        }
-        DmProject toSave = snapshot;
-        if (touchesOpenMap && adjacentPrefetch != null) {
-            prefetchGeneration++;
-            adjacentPrefetch.clear();
-        }
-        runInBackground(busyMessage, "Library operation failed: ", () -> {
-            if (toSave != null) {
-                saveTo(saveTarget, toSave);
-            }
-            MapLibraryService.Result result = operation.run();
-            Path movedTo = touchesOpenMap ? movedLocation(result, openFile) : null;
-            DmProject reloaded = movedTo != null ? projectService.load(movedTo) : null;
-            Path manifestMovedTo = touchesOpenMap && openManifest != null ? movedLocation(result, openManifest) : null;
-            return new LibraryOutcome(result, movedTo, reloaded, manifestMovedTo);
-        }, outcome -> {
-            if (touchesOpenMap && state.getProject() == savedProject) {
-                if (toSave != null) {
-                    markSaved(toSave, version);
-                }
-                if (outcome.openMapMovedTo() != null) {
-                    state.setProjectFile(outcome.openMapMovedTo());
-                    if (outcome.manifestMovedTo() != null) {
-                        state.setMultiLevelFile(outcome.manifestMovedTo());
-                    }
-                    adoptCopiedAssetPaths(outcome.reloadedOpenMap());
-                } else if (!Files.exists(openFile)) {
-                    switchProject(freshProject(), null);
-                    status("The open map was deleted.");
-                }
-            }
-            if (playerWindow.frozenPlayerProjectFile != null) {
-                Path frozenMoved = movedLocation(outcome.result(), playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
-                if (frozenMoved != null) {
-                    playerWindow.frozenPlayerProjectFile = frozenMoved;
-                }
-            }
-            onDone.accept(outcome.result());
-            if (remoteMapsHost != null) remoteMapsHost.invalidate();
-            mapBrowser.updateCurrentMap();
-            updateWindowTitle();
-            if (touchesOpenMap) {
-                scheduleAdjacentPrefetch();
-            }
-            if (statusLabel.getText().equals(busyMessage)) {
-                status("Done.");
-            }
-        }, ex -> {
-            Dialogs.error(primaryStage, "That did not work", ex.getMessage());
-            mapBrowser.refresh();
-            if (touchesOpenMap) {
-                scheduleAdjacentPrefetch();
-            }
-        });
-    }
-
-    private static Path movedLocation(MapLibraryService.Result result, Path file) {
-        for (Map.Entry<Path, Path> entry : result.movedMaps().entrySet()) {
-            if (entry.getKey().toAbsolutePath().normalize().equals(file)) {
-                return entry.getValue();
-            }
-        }
-        return null;
-    }
-
-    private void updateWindowTitle() {
-        if (primaryStage != null) {
-            String name;
-            if (state.getProjectFile() == null) {
-                name = "Unsaved new map";
-            } else if (state.getMultiLevelFile() != null) {
-                MultiLevelManifest.Level level = currentLevel();
-                name = MapBrowser.displayName(state.getMultiLevelFile()) + (level == null ? "" : " — " + level.getName());
-            } else {
-                name = MapBrowser.displayName(state.getProjectFile());
-            }
-            primaryStage.setTitle("Dungeon Master Map Tool — " + name);
-        }
-    }
-
-    /** After a save the snapshot points at the copies inside the project folder; the live project should too. */
-    private void adoptCopiedAssetPaths(DmProject saved) {
-        if (saved == null) {
-            return;
-        }
-        for (DmProject.ImageLayer savedLayer : saved.getImageLayers()) {
-            DmProject.ImageLayer live = findLayerById(savedLayer.getId());
-            if (live != null) {
-                live.setPath(savedLayer.getPath());
-            }
-        }
-        if (saved.getMap() != null && saved.getMap().getImagePath() != null) {
-            state.getProject().getMap().setImagePath(saved.getMap().getImagePath());
-        }
-        requestRemoteWorkspaceCommit();
-    }
-
-    private record LoadedProject(DmProject project, Path file, LevelContext level,
-                                 ImagePyramidStore.PreparedImages images) {
-        LoadedProject(DmProject project, Path file) {
-            this(project, file, null, null);
-        }
-
-        LoadedProject(DmProject project, Path file, LevelContext level) {
-            this(project, file, level, null);
-        }
-    }
-
-    private LoadedProject prepareLoadedProject(DmProject loaded, Path file, LevelContext level,
-                                               ImagePyramidStore.Viewport dm, ImagePyramidStore.Viewport player)
-            throws IOException {
-        if (onlineController != null) onlineController.refreshEquipmentLights(loaded);
-        centerUnsetCameras(loaded);
-        ImagePyramidStore.PreparedImages images = ImagePyramidStore.shared().prepareProject(
-                loaded, file, dm, player, false, () -> false);
-        return new LoadedProject(loaded, file, level, images);
-    }
-
-    /** The multilevel map a loaded level belongs to. */
-    private record LevelContext(Path manifestFile, MultiLevelManifest manifest, String levelId) {
-        static LevelContext of(Path manifestFile, MultiLevelService.LoadedLevel loaded) {
-            return new LevelContext(manifestFile.toAbsolutePath().normalize(), loaded.manifest(), loaded.level().getId());
-        }
-    }
-
-    private interface IoWork<T> {
+    interface IoWork<T> {
         T run() throws IOException;
     }
 
-    private <T> void runInBackground(String busyMessage, String failurePrefix, IoWork<T> work, Consumer<T> onSuccess) {
+    <T> void runInBackground(String busyMessage, String failurePrefix, IoWork<T> work, Consumer<T> onSuccess) {
         runInBackground(busyMessage, failurePrefix, work, onSuccess, null);
     }
 
     /** Runs blocking file work off the FX thread; result handling happens back on the FX thread. */
-    private <T> void runInBackground(String busyMessage, String failurePrefix, IoWork<T> work, Consumer<T> onSuccess,
+    <T> void runInBackground(String busyMessage, String failurePrefix, IoWork<T> work, Consumer<T> onSuccess,
                                      Consumer<Exception> onFailure) {
         if (remoteWorkspaceReplica != null) {
             status("Local workspace file operations are unavailable while controlling host A.");
@@ -5469,92 +4827,6 @@ public class DungeonMasterMapToolApplication extends Application {
         }, "dmmt-io");
         thread.setDaemon(true);
         thread.start();
-    }
-
-    private void addImageLayerFromFile(Path imagePath) {
-        if (pendingImageAdds.size() >= 128) {
-            status("Too many queued images. Wait for the current images to finish.");
-            return;
-        }
-        pendingImageAdds.addLast(imagePath);
-        startNextImageAdd();
-    }
-
-    private void cancelImageAdds() {
-        imageAddGeneration++;
-        pendingImageAdds.clear();
-        if (imageAddTask != null) {
-            imageAddTask.cancel(true);
-            imageAddTask = null;
-        }
-    }
-
-    private void startNextImageAdd() {
-        if (imageAddTask != null || pendingImageAdds.isEmpty()) {
-            return;
-        }
-        Path imagePath = pendingImageAdds.removeFirst();
-        DmProject destination = state.getProject();
-        long generation = imageAddGeneration;
-        try {
-            imageAddTask = WorkScheduler.shared().submit(WorkScheduler.Kind.IMAGE, true, () -> {
-                try {
-                    int[] size = ImagePyramidBuilder.requireDimensions(imagePath);
-                    Platform.runLater(() -> {
-                        if (generation == imageAddGeneration && state.getProject() == destination) {
-                            imageAddTask = null;
-                            applyImageLayer(imagePath, size);
-                            startNextImageAdd();
-                        }
-                    });
-                } catch (IOException | RuntimeException ex) {
-                    Platform.runLater(() -> {
-                        if (generation == imageAddGeneration) {
-                            imageAddTask = null;
-                            statusFailure("Could not add image: " + ex.getMessage(), ex);
-                            startNextImageAdd();
-                        }
-                    });
-                }
-                return null;
-            });
-        } catch (java.util.concurrent.RejectedExecutionException ex) {
-            statusFailure("Could not queue image: " + ex.getMessage(), ex);
-            pendingImageAdds.clear();
-        }
-    }
-
-    private void applyImageLayer(Path imagePath, int[] size) {
-        if (state.getProject() == null) {
-            state.setProject(DmProject.builder().build());
-        }
-        state.getProject().getMap().setSourceType("custom");
-        if (isImageLayerLocked()) {
-            setImageLayerLocked(false);
-        }
-        DmProject.ImageLayer layer = DmProject.ImageLayer.builder()
-                .id("layer-" + UUID.randomUUID())
-                .path(imagePath.toAbsolutePath().toString())
-                .x(0)
-                .y(0)
-                .width(size[0])
-                .height(size[1])
-                .zIndex(state.getProject().getImageLayers().size())
-                .build();
-        state.getProject().getImageLayers().add(layer);
-        clearGroup();
-        state.setSelectedLayer(layer);
-        state.setSelectedLight(null);
-        editorHistory.execute(
-                "Add image layer",
-                () -> {
-                    if (findLayerById(layer.getId()) == null) {
-                        state.getProject().getImageLayers().add(cloneLayer(layer));
-                    }
-                },
-                () -> state.getProject().getImageLayers().removeIf(l -> l.getId().equals(layer.getId()))
-        );
-        status("Added image layer: " + imagePath.getFileName());
     }
 
     private void deleteSelectedLayer() {
@@ -5950,11 +5222,11 @@ public class DungeonMasterMapToolApplication extends Application {
         status(visible ? "Wall layer shown (walls, doors and windows)." : "Wall layer hidden — doors and windows can't be clicked until it is shown again.");
     }
 
-    private boolean isImageLayerLocked() {
+    boolean isImageLayerLocked() {
         return state.getProject() != null && state.getProject().getMap().imageLayersLockedOrDefault();
     }
 
-    private void setImageLayerLocked(boolean locked) {
+    void setImageLayerLocked(boolean locked) {
         finishNudge();
         state.getProject().getMap().setImageLayersLocked(locked);
         if (locked) {
@@ -6460,15 +5732,15 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Project switching & control sync ----
 
-    private OnlinePlayerMap currentOnlineMap() {
-        return new OnlinePlayerMap(state.getProject(), currentSaveTarget(),
+    OnlinePlayerMap currentOnlineMap() {
+        return new OnlinePlayerMap(state.getProject(), mapSession.currentSaveTarget(),
                 state.getMultiLevelManifest() != null ? state.getMultiLevelManifest().getId() : state.getProject().getId(),
                 state.getCurrentLevelId() != null ? state.getCurrentLevelId() : state.getProject().getId(),
-                openMapFile() == null ? "Unsaved new map" : MapBrowser.displayName(openMapFile()),
-                currentLevel() == null ? null : currentLevel().getName(), showPlayerGrid);
+                mapSession.openMapFile() == null ? "Unsaved new map" : MapBrowser.displayName(mapSession.openMapFile()),
+                mapSession.currentLevel() == null ? null : mapSession.currentLevel().getName(), showPlayerGrid);
     }
 
-    private static boolean sameOnlineMap(OnlinePlayerMap map, Path file, LevelContext level, DmProject next) {
+    static boolean sameOnlineMap(OnlinePlayerMap map, Path file, MapSessionController.LevelContext level, DmProject next) {
         if (map.target() == null) return file == null && map.project().getId().equals(next.getId());
         Path wanted = level == null ? file : level.manifestFile();
         Path existing = map.target().manifest() == null ? map.target().file() : map.target().manifest();
@@ -6514,11 +5786,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 .collect(java.util.stream.Collectors.joining(", "));
     }
 
-    private static String onlineMapLabel(OnlinePlayerMap map) {
+    static String onlineMapLabel(OnlinePlayerMap map) {
         return map.levelName() == null || map.levelName().isBlank() ? map.mapName() : map.mapName() + " - " + map.levelName();
     }
 
-    private ParkedOnlineMap parkedOnlineMap(DmProject candidate) {
+    ParkedOnlineMap parkedOnlineMap(DmProject candidate) {
         if (candidate == null) return null;
         for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
             if (entry.map.project() == candidate) return entry;
@@ -6526,14 +5798,14 @@ public class DungeonMasterMapToolApplication extends Application {
         return null;
     }
 
-    private ParkedOnlineMap parkedOnlineMap(Path file, LevelContext level, DmProject next) {
+    ParkedOnlineMap parkedOnlineMap(Path file, MapSessionController.LevelContext level, DmProject next) {
         for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
             if (sameOnlineMap(entry.map, file, level, next)) return entry;
         }
         return null;
     }
 
-    private static dmmt.online.OnlineSessionController.PlayerMap toControllerMap(OnlinePlayerMap map) {
+    static dmmt.online.OnlineSessionController.PlayerMap toControllerMap(OnlinePlayerMap map) {
         return new dmmt.online.OnlineSessionController.PlayerMap(map.project(),
                 map.target() == null ? null : map.target().file(), map.mapId(), map.levelId(),
                 map.mapName(), map.showGrid());
@@ -6545,12 +5817,12 @@ public class DungeonMasterMapToolApplication extends Application {
         onlineDefaultMapKey = null;
     }
 
-    private void saveOnlinePlayerMap(ParkedOnlineMap entry) throws IOException {
+    void saveOnlinePlayerMap(ParkedOnlineMap entry) throws IOException {
         if (!entry.dirty) return;
         OnlinePlayerMap map = entry.map;
-        SaveTarget target = map.target();
+        MapSessionController.SaveTarget target = map.target();
         if (target == null && map.project().getId().equals(startupProjectId)
-                && !hasContent(map.project()) && map.project().getInteractables().isEmpty()) {
+                && !mapSession.hasContent(map.project()) && map.project().getInteractables().isEmpty()) {
             return;
         }
         if (target == null) throw new IOException("The players' map has not been saved. Return to it and save it first.");
@@ -6565,7 +5837,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     /** Saves every changed map online players are on but the DM is not; reports the first failure after trying all. */
-    private void saveOnlinePlayerMap() throws IOException {
+    void saveOnlinePlayerMap() throws IOException {
         IOException failure = null;
         for (ParkedOnlineMap entry : List.copyOf(onlinePlayerMaps.values())) {
             try {
@@ -6597,7 +5869,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void reportOnlineMapFailure(String header, Throwable failure) {
+    void reportOnlineMapFailure(String header, Throwable failure) {
         statusFailure(header + ": " + failure.getMessage(), failure);
         if (!localApiRoutes.isActionRunning() && primaryStage != null && primaryStage.isShowing()) {
             Dialogs.error(primaryStage, header, failure.getMessage());
@@ -6726,13 +5998,13 @@ public class DungeonMasterMapToolApplication extends Application {
         returnToOnlinePlayers(onlinePlayerMaps.values().iterator().next());
     }
 
-    private void returnToOnlinePlayers(ParkedOnlineMap entry) {
+    void returnToOnlinePlayers(ParkedOnlineMap entry) {
         if (state.isIoBusy() || !onlinePlayerMaps.containsValue(entry)) return;
-        SaveTarget target = entry.map.target();
+        MapSessionController.SaveTarget target = entry.map.target();
         if (target == null) {
-            leaveCurrentMap(() -> switchProject(entry.map.project(), null));
+            mapSession.leaveCurrentMap(() -> switchProject(entry.map.project(), null));
         } else {
-            switchToMap(target.manifest() == null ? target.file() : target.manifest(), target.levelId());
+            mapSession.switchToMap(target.manifest() == null ? target.file() : target.manifest(), target.levelId());
         }
     }
 
@@ -6777,11 +6049,11 @@ public class DungeonMasterMapToolApplication extends Application {
         return controls;
     }
 
-    private void switchProject(DmProject next, Path file) {
+    void switchProject(DmProject next, Path file) {
         switchProject(next, file, null);
     }
 
-    private void prepareOnlineMapSwitch(DmProject next, Path file, LevelContext level) throws IOException {
+    void prepareOnlineMapSwitch(DmProject next, Path file, MapSessionController.LevelContext level) throws IOException {
         if (onlineHosted() && state.getProject() != null && next != state.getProject()) {
             OnlinePlayerMap live = currentOnlineMap();
             String previousDefault = onlineDefaultMapKey;
@@ -6809,7 +6081,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void switchProject(DmProject next, Path file, LevelContext level) {
+    void switchProject(DmProject next, Path file, MapSessionController.LevelContext level) {
         if (measureDraft != null) cancelMeasureDraft();
         measurementDrag = null;
         state.setSelectedMeasurementId(null);
@@ -6832,11 +6104,11 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         LOG.info("Activating map {}{}", file, level == null ? "" : " (level " + level.levelId() + " of " + level.manifestFile() + ")");
         if (remoteMapsHost != null) remoteMapsHost.invalidate();
-        prefetchGeneration++;
-        cancelImageAdds();
-        if (adjacentPrefetch != null) {
-            adjacentPrefetch.close();
-            adjacentPrefetch = null;
+        mapSession.prefetchGeneration++;
+        mapSession.cancelImageAdds();
+        if (mapSession.adjacentPrefetch != null) {
+            mapSession.adjacentPrefetch.close();
+            mapSession.adjacentPrefetch = null;
         }
         levelPreviews.clear();
         finishNudge();
@@ -6861,7 +6133,7 @@ public class DungeonMasterMapToolApplication extends Application {
         state.setCurrentLevelId(level == null ? null : level.levelId());
         updateLevelSwitcher();
         new FogService().ensureMask(state.getProject());
-        centerUnsetCameras(state.getProject());
+        mapSession.centerUnsetCameras(state.getProject());
         lightingEngine.reset();
         roomBarrier = null;
         roomPreview = null;
@@ -6882,7 +6154,7 @@ public class DungeonMasterMapToolApplication extends Application {
         editorHistory.clearStacks();
         editorHistory.bumpVersion();
         editorHistory.feedback().clear();
-        savedFingerprint = fingerprintOrNull(state.getProject());
+        mapSession.savedFingerprint = mapSession.fingerprintOrNull(state.getProject());
         syncControlsFromProject();
         if (state.getActiveTool() == EditorTool.TEXT) {
             loadTextSettingsIntoControls();
@@ -6892,64 +6164,14 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         updateOnlineMapControls();
         if (onlineController != null && onlineController.running()) onlineController.publishNow();
-        updateWindowTitle();
-        scheduleAdjacentPrefetch();
+        mapSession.updateWindowTitle();
+        mapSession.scheduleAdjacentPrefetch();
         if (remoteWorkspaceHost != null) {
             playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
             state.getProject().getViews().setPlayerFrozen(playerWindow.frozenPlayerProject != null);
             remoteCommitPending = false;
             remoteWorkspaceHost.switchedContext();
             remoteViewStamp = remoteViewStamp();
-        }
-    }
-
-    private static ImagePyramidStore.Viewport imageViewport(Canvas canvas) {
-        if (canvas == null) {
-            return null;
-        }
-        var window = canvas.getScene() == null ? null : canvas.getScene().getWindow();
-        double scale = window == null ? 1 : Math.max(window.getOutputScaleX(), window.getOutputScaleY());
-        return new ImagePyramidStore.Viewport(canvas.getWidth(), canvas.getHeight(), Math.max(1, scale));
-    }
-
-    private void scheduleAdjacentPrefetch() {
-        long generation = ++prefetchGeneration;
-        if (adjacentPrefetch != null) {
-            adjacentPrefetch.close();
-            adjacentPrefetch = null;
-        }
-        if (stopping || state.getMultiLevelFile() == null || state.getMultiLevelManifest() == null) {
-            return;
-        }
-        Path manifestFile = state.getMultiLevelFile();
-        List<MultiLevelManifest.Level> levels = List.copyOf(state.getMultiLevelManifest().getLevels());
-        DmProject expectedProject = state.getProject();
-        ImagePyramidStore.Viewport dm = imageViewport(dmBaseCanvas);
-        ImagePyramidStore.Viewport player = imageViewport(playerWindow.playerBaseCanvas);
-        adjacentPrefetch = new AdjacentLevelPrefetch<>((file, cancelled) -> {
-            String id = levels.stream().filter(level -> MultiLevelService.levelFile(manifestFile, level).equals(file))
-                    .map(MultiLevelManifest.Level::getId).findFirst().orElseThrow();
-            DmProject floor = mapLibrary.multiLevels().loadLevelForPreparation(manifestFile, id).project();
-            centerUnsetCameras(floor);
-            return ImagePyramidStore.shared().prepareProject(floor, file, dm, player, true, cancelled);
-        }, (file, failure) -> Platform.runLater(() -> {
-            if (generation == prefetchGeneration && state.getProject() == expectedProject) {
-                statusFailure("Could not prepare adjacent level " + MapBrowser.displayName(file) + ": " + failure.getMessage(), failure);
-            }
-        }));
-        adjacentPrefetch.update(AdjacentLevelPrefetch.adjacentFiles(state.getMultiLevelFile(), state.getMultiLevelManifest(), state.getCurrentLevelId()));
-    }
-
-    /** Cameras still at the origin have never been positioned, so start them at the middle of the map. */
-    private void centerUnsetCameras(DmProject target) {
-        double[] bounds = new FogService().contentBounds(target);
-        double centerX = (bounds[0] + bounds[2]) / 2.0;
-        double centerY = (bounds[1] + bounds[3]) / 2.0;
-        for (DmProject.CameraState camera : List.of(target.getViews().getDmCamera(), target.getViews().getPlayerCamera())) {
-            if (camera.getX() == 0 && camera.getY() == 0) {
-                camera.setX(centerX);
-                camera.setY(centerY);
-            }
         }
     }
 
@@ -7446,120 +6668,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Map switching ----
 
-    private void switchToMap(Path file) {
-        switchToMap(file, null);
-    }
-
-    /**
-     * Saves the open map and opens {@code file}. For a multilevel map {@code levelId} picks the level ({@code null}:
-     * the level opened last, else the lowest one).
-     */
-    private void switchToMap(Path file, String levelId) {
-        switchToMapAsync(file, levelId);
-    }
-
-    private java.util.concurrent.CompletableFuture<Void> switchToMapAsync(Path file, String levelId) {
-        var completion = new java.util.concurrent.CompletableFuture<Void>();
-        if (remoteWorkspaceReplica != null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Use the host map browser to switch remote maps."));
-        }
-        Path target = file.toAbsolutePath().normalize();
-        boolean multiLevel = MultiLevelService.isMultiLevelFile(target);
-        if (multiLevel) {
-            if (state.getMultiLevelFile() != null && target.equals(state.getMultiLevelFile().toAbsolutePath().normalize())
-                    && (levelId == null || levelId.equals(state.getCurrentLevelId()))) {
-                status("That level is already open.");
-                return java.util.concurrent.CompletableFuture.completedFuture(null);
-            }
-        } else if (state.getProjectFile() != null && target.equals(state.getProjectFile().toAbsolutePath().normalize())) {
-            status("That map is already open.");
-            return java.util.concurrent.CompletableFuture.completedFuture(null);
-        }
-        SaveTarget current = currentSaveTarget();
-        DmProject snapshot;
-        try {
-            snapshot = current == null ? null : projectService.copy(state.getProject());
-        } catch (IOException ex) {
-            statusFailure("Could not switch map: " + ex.getMessage(), ex);
-            return java.util.concurrent.CompletableFuture.failedFuture(ex);
-        }
-        if (state.isIoBusy()) {
-            status("Still working on the previous file operation.");
-            updateLevelSwitcher();
-            return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host is finishing another file operation."));
-        }
-        boolean sameMultiLevel = multiLevel && state.getMultiLevelFile() != null
-                && target.equals(state.getMultiLevelFile().toAbsolutePath().normalize());
-        MultiLevelManifest.Level wanted = sameMultiLevel ? state.getMultiLevelManifest().findLevel(levelId) : null;
-        ImagePyramidStore.PreparedImages prefetched = adjacentPrefetch != null && wanted != null
-                ? adjacentPrefetch.take(MultiLevelService.levelFile(target, wanted)) : null;
-        prefetchGeneration++;
-        if (adjacentPrefetch != null) {
-            adjacentPrefetch.clear();
-        }
-        levelPreviews.clear();
-        ImagePyramidStore.Viewport dmViewport = imageViewport(dmBaseCanvas);
-        ImagePyramidStore.Viewport playerViewport = imageViewport(playerWindow.playerBaseCanvas);
-        String loadingName = wanted != null ? wanted.getName() : MapBrowser.displayName(file);
-        setMapLoading(true, "Loading " + loadingName + "...");
-        runInBackground(sameMultiLevel ? "Switching level..." : "Loading map...", "Could not switch map: ", () -> {
-            if (snapshot != null) {
-                saveTo(current, snapshot);
-            }
-            if (multiLevel) {
-                MultiLevelService.LoadedLevel loaded = mapLibrary.multiLevels().loadLevelForPreparation(target, levelId);
-                centerUnsetCameras(loaded.project());
-                ImagePyramidStore.PreparedImages images = prefetched != null
-                        && prefetched.matches(loaded.project(), loaded.levelFile(), dmViewport, playerViewport)
-                        ? prefetched : ImagePyramidStore.shared().prepareProject(loaded.project(), loaded.levelFile(),
-                        dmViewport, playerViewport, false, () -> false);
-                return new LoadedProject(loaded.project(), loaded.levelFile(), LevelContext.of(target, loaded), images);
-            }
-            DmProject loaded = projectService.load(file);
-            centerUnsetCameras(loaded);
-            ImagePyramidStore.PreparedImages images = ImagePyramidStore.shared().prepareProject(loaded, file,
-                    dmViewport, playerViewport, false, () -> false);
-            return new LoadedProject(loaded, file, null, images);
-        }, loaded -> {
-            try {
-                prepareOnlineMapSwitch(loaded.project(), loaded.file(), loaded.level());
-                if (loaded.level() != null) {
-                    LevelContext context = loaded.level();
-                    var level = context.manifest().findLevel(context.levelId());
-                    mapLibrary.multiLevels().activateLevel(context.manifestFile(),
-                            new MultiLevelService.LoadedLevel(context.manifest(), level, loaded.file(), loaded.project()));
-                }
-                ImagePyramidStore.shared().adopt(loaded.images());
-                switchProject(loaded.project(), loaded.file(), loaded.level());
-                String frozenNote = playerWindow.frozenPlayerProject != null
-                        ? ". Player view is still frozen on the previous " + (sameMultiLevel ? "level." : "map.") : ".";
-                if (sameMultiLevel) {
-                    MultiLevelManifest.Level level = currentLevel();
-                    status("Switched to " + (level == null ? "level" : level.getName()) + frozenNote);
-                } else {
-                    status("Switched to " + MapBrowser.displayName(file) + frozenNote);
-                }
-                if (multiLevel) {
-                    mapBrowser.invalidateThumbnails();
-                }
-                completion.complete(null);
-            } catch (IOException | RuntimeException failure) {
-                ParkedOnlineMap failedParked = parkedOnlineMap(state.getProject());
-                if (failedParked != null) onlinePlayerMaps.remove(failedParked.map.key());
-                completion.completeExceptionally(failure);
-                reportOnlineMapFailure("Could not display the map", failure);
-            } finally {
-                setMapLoading(false, null);
-            }
-        }, ex -> {
-            setMapLoading(false, null);
-            updateLevelSwitcher();
-            scheduleAdjacentPrefetch();
-            completion.completeExceptionally(ex);
-        });
-        return completion;
-    }
-
     // ---- Multilevel maps ----
 
     private HBox createLevelSwitcher() {
@@ -7642,7 +6750,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     /** Shows the level switcher for multilevel maps with at least two levels and syncs it with the open level. */
-    private void updateLevelSwitcher() {
+    void updateLevelSwitcher() {
         if (levelSwitcher == null) {
             return;
         }
@@ -7716,7 +6824,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         commitTextEdit();
-        switchToMap(state.getMultiLevelFile(), levelId);
+        mapSession.switchToMap(state.getMultiLevelFile(), levelId);
     }
 
     private List<Path> pickDd2vttFiles(javafx.stage.Window owner) {
@@ -7765,7 +6873,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         MapLocationDialog.Selection target = selection.get();
         List<MultiLevelService.PlanItem> items = plan.get().plan();
-        leaveCurrentMap(() -> runLevelChange("Creating multilevel map...", "Could not create the multilevel map", true,
+        mapSession.leaveCurrentMap(() -> runLevelChange("Creating multilevel map...", "Could not create the multilevel map", true,
                 (levels, progress) -> levels.create(target.folder(), target.name(), items, progress),
                 result -> "Created the multilevel map " + MapBrowser.displayName(result.manifestFile()) + " with "
                         + items.size() + " levels."));
@@ -7964,7 +7072,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     /** {@code loaded}: the map to open afterwards; {@code fresh}: the open map is gone; else {@code manifest} refreshes the switcher. */
-    private record LevelPlanOutcome(MultiLevelService.ApplyResult result, LoadedProject loaded, boolean fresh,
+    private record LevelPlanOutcome(MultiLevelService.ApplyResult result, MapSessionController.LoadedProject loaded, boolean fresh,
                                     MultiLevelManifest manifest) {
     }
 
@@ -7988,7 +7096,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         Path openFile = state.getProjectFile() == null ? null : state.getProjectFile().toAbsolutePath().normalize();
         Path openManifest = state.getMultiLevelFile() == null ? null : state.getMultiLevelFile().toAbsolutePath().normalize();
-        SaveTarget saveTarget = currentSaveTarget();
+        MapSessionController.SaveTarget saveTarget = mapSession.currentSaveTarget();
         DmProject savedProject = state.getProject();
         long version = editorHistory.version();
         DmProject snapshot = null;
@@ -8002,28 +7110,28 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         DmProject toSave = snapshot;
         // The open map may be moved or replaced, so it must not be edited while the change runs.
-        ImagePyramidStore.Viewport dm = imageViewport(dmBaseCanvas);
-        ImagePyramidStore.Viewport player = imageViewport(playerWindow.playerBaseCanvas);
-        prefetchGeneration++;
-        if (adjacentPrefetch != null) {
-            adjacentPrefetch.clear();
+        ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(dmBaseCanvas);
+        ImagePyramidStore.Viewport player = MapSessionController.imageViewport(playerWindow.playerBaseCanvas);
+        mapSession.prefetchGeneration++;
+        if (mapSession.adjacentPrefetch != null) {
+            mapSession.adjacentPrefetch.clear();
         }
         levelPreviews.clear();
-        setMapLoading(true, busy);
+        mapSession.setMapLoading(true, busy);
         runInBackground(busy, failureTitle + ": ", () -> {
             if (toSave != null) {
-                saveTo(saveTarget, toSave);
+                mapSession.saveTo(saveTarget, toSave);
             }
             MultiLevelService levels = mapLibrary.multiLevels();
             MultiLevelService.Progress progress = (index, total, levelName) -> Platform.runLater(
                     () -> status(busy.replace("...", "") + " " + index + "/" + total + ": " + levelName + "..."));
             MultiLevelService.ApplyResult result = work.run(levels, progress);
             Path movedTo = openFile == null ? null
-                    : movedLocation(new MapLibraryService.Result(result.movedMaps(), null), openFile);
+                    : MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null), openFile);
             if (openResult && result.manifestFile() != null) {
                 MultiLevelService.LoadedLevel loaded = levels.loadLevelForPreparation(result.manifestFile(), null);
-                LoadedProject ready = prepareLoadedProject(loaded.project(), loaded.levelFile(),
-                        LevelContext.of(result.manifestFile(), loaded), dm, player);
+                MapSessionController.LoadedProject ready = mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
+                        MapSessionController.LevelContext.of(result.manifestFile(), loaded), dm, player);
                 levels.activateLevel(result.manifestFile(), loaded);
                 return new LevelPlanOutcome(result, ready, false, null);
             }
@@ -8049,22 +7157,22 @@ public class DungeonMasterMapToolApplication extends Application {
             try {
                 MultiLevelService.ApplyResult result = outcome.result();
                 if (toSave != null && state.getProject() == savedProject) {
-                    markSaved(toSave, version);
+                    mapSession.markSaved(toSave, version);
                 }
                 if (outcome.loaded() != null) {
                     ImagePyramidStore.shared().adopt(outcome.loaded().images());
                     switchProject(outcome.loaded().project(), outcome.loaded().file(), outcome.loaded().level());
                 } else if (outcome.fresh()) {
-                    switchProject(freshProject(), null);
+                    switchProject(mapSession.freshProject(), null);
                 } else if (outcome.manifest() != null && state.getProject() == savedProject) {
                     state.setMultiLevelManifest(outcome.manifest());
                     updateLevelSwitcher();
-                    updateWindowTitle();
+                    mapSession.updateWindowTitle();
                     mapBrowser.updateCurrentMap();
-                    scheduleAdjacentPrefetch();
+                    mapSession.scheduleAdjacentPrefetch();
                 }
                 if (playerWindow.frozenPlayerProjectFile != null) {
-                    Path frozenMoved = movedLocation(new MapLibraryService.Result(result.movedMaps(), null),
+                    Path frozenMoved = MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null),
                             playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
                     if (frozenMoved != null) {
                         playerWindow.frozenPlayerProjectFile = frozenMoved;
@@ -8082,55 +7190,33 @@ public class DungeonMasterMapToolApplication extends Application {
                 status(doneMessage.apply(result));
                 if (remoteMapsHost != null) remoteMapsHost.invalidate();
             } finally {
-                setMapLoading(false, null);
+                mapSession.setMapLoading(false, null);
             }
         }, ex -> {
-            setMapLoading(false, null);
+            mapSession.setMapLoading(false, null);
             Dialogs.error(primaryStage, failureTitle, ex.getMessage());
             mapBrowser.refresh();
         });
     }
 
     /** Loads {@code file} as whatever it is now: a multilevel map, a level of one, or an ordinary map. */
-    private LoadedProject loadAnyMap(MultiLevelService levels, Path file, String levelId,
+    private MapSessionController.LoadedProject loadAnyMap(MultiLevelService levels, Path file, String levelId,
                                      ImagePyramidStore.Viewport dm, ImagePyramidStore.Viewport player) throws IOException {
         Path manifestFile = file;
         String id = levelId;
         if (!MultiLevelService.isMultiLevelFile(file)) {
             MultiLevelService.LevelRef ref = levels.locateLevel(file);
             if (ref == null) {
-                return prepareLoadedProject(projectService.load(file), file, null, dm, player);
+                return mapSession.prepareLoadedProject(projectService.load(file), file, null, dm, player);
             }
             manifestFile = ref.manifestFile();
             id = ref.levelId();
         }
         MultiLevelService.LoadedLevel loaded = levels.loadLevelForPreparation(manifestFile, id);
-        LoadedProject ready = prepareLoadedProject(loaded.project(), loaded.levelFile(),
-                LevelContext.of(manifestFile, loaded), dm, player);
+        MapSessionController.LoadedProject ready = mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
+                MapSessionController.LevelContext.of(manifestFile, loaded), dm, player);
         levels.activateLevel(manifestFile, loaded);
         return ready;
-    }
-
-    /** Shows or hides a spinner over the DM canvas while a map is being switched. */
-    private void setMapLoading(boolean loading, String message) {
-        if (loadingOverlay == null) {
-            javafx.scene.control.ProgressIndicator spinner = new javafx.scene.control.ProgressIndicator();
-            spinner.setPrefSize(56, 56);
-            Label label = new Label();
-            label.setStyle("-fx-text-fill: white; -fx-font-size: 14px;");
-            VBox box = new VBox(12, spinner, label);
-            box.setAlignment(Pos.CENTER);
-            loadingOverlay = new StackPane(box);
-            loadingOverlay.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55);");
-            loadingOverlay.setVisible(false);
-            loadingOverlay.setUserData(label);
-            mapCenter.getChildren().add(loadingOverlay);
-        }
-        if (loading) {
-            ((Label) loadingOverlay.getUserData()).setText(message);
-        }
-        loadingOverlay.setVisible(loading);
-        loadingOverlay.toFront();
     }
 
     // ---- Effects (AOE overlays) ----
@@ -8985,7 +8071,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     /** Writes the editor content into its box, records one undo step, and closes the editor. */
-    private void commitTextEdit() {
+    void commitTextEdit() {
         if (editingTextId == null) {
             return;
         }
@@ -9990,7 +9076,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return kind + ":" + id;
     }
 
-    private void clearGroup() {
+    void clearGroup() {
         finishNudge();
         state.getGroupKeys().clear();
         draggingGroup = false;
@@ -10304,7 +9390,7 @@ public class DungeonMasterMapToolApplication extends Application {
         event.consume();
     }
 
-    private void finishNudge() {
+    void finishNudge() {
         Map<String, double[]> before = nudgeStartPositions;
         FogMask.Snapshot fogBefore = nudgeFogBefore;
         nudgeStartPositions = null;
@@ -10928,11 +10014,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 "dmmap-projects");
     }
 
-    private void applyInitialImportDirectory(FileChooser chooser) {
+    void applyInitialImportDirectory(FileChooser chooser) {
         lastImportDirectory().ifPresent(chooser::setInitialDirectory);
     }
 
-    private void applyInitialImportDirectory(DirectoryChooser chooser) {
+    void applyInitialImportDirectory(DirectoryChooser chooser) {
         lastImportDirectory().ifPresent(chooser::setInitialDirectory);
     }
 
@@ -10945,7 +10031,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return dir.exists() && dir.isDirectory() ? Optional.of(dir) : Optional.empty();
     }
 
-    private void rememberImportDirectory(Path directory) {
+    void rememberImportDirectory(Path directory) {
         if (directory == null) {
             return;
         }
@@ -11076,7 +10162,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (stopping || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
                 || remoteHostingController != null && remoteHostingController.active()
                 || remoteConnectionController != null && remoteConnectionController.active()
-                || state.isIoBusy() || imageAddTask != null || !pendingImageAdds.isEmpty()) {
+                || state.isIoBusy() || mapSession.imageAddTask != null || !mapSession.pendingImageAdds.isEmpty()) {
             throw new IllegalStateException("Finish or stop the current workspace operation before connecting.");
         }
         finishNudge();
@@ -11089,14 +10175,14 @@ public class DungeonMasterMapToolApplication extends Application {
             if (stopping || retainedLocalWorkspace != null || remoteWorkspaceHost != null
                     || remoteHostingController != null && remoteHostingController.active()
                     || remoteConnectionController != null && remoteConnectionController.active()
-                    || state.isIoBusy() || imageAddTask != null || !pendingImageAdds.isEmpty()
+                    || state.isIoBusy() || mapSession.imageAddTask != null || !mapSession.pendingImageAdds.isEmpty()
                     || remoteWorkspaceGestureInProgress()) {
                 status("The local workspace is busy or its session role changed; remote connection was not started.");
                 return;
             }
             DmProject expectedLocal = state.getProject();
             long expectedVersion = editorHistory.version();
-            String expectedFingerprint = fingerprintOrNull(state.getProject());
+            String expectedFingerprint = mapSession.fingerprintOrNull(state.getProject());
             if (expectedFingerprint == null) {
                 status("Could not capture the local workspace before connecting; no connection was started.");
                 return;
@@ -11116,13 +10202,13 @@ public class DungeonMasterMapToolApplication extends Application {
                         }
                     }));
         };
-        if (state.getProjectFile() == null && hasContent(state.getProject()) || hasUnsavedChanges()) {
+        if (state.getProjectFile() == null && mapSession.hasContent(state.getProject()) || mapSession.hasUnsavedChanges()) {
             switch (Dialogs.askSaveChanges(primaryStage, "Save the local workspace before connecting?",
                     "Remote control uses the host's workspace. Your local workspace is retained for Disconnect. "
                             + "Save its current changes before connecting?")) {
                 case SAVE -> {
-                    if (state.getProjectFile() == null) saveNewMap(connect);
-                    else saveCurrentThen(connect);
+                    if (state.getProjectFile() == null) mapSession.saveNewMap(connect);
+                    else mapSession.saveCurrentThen(connect);
                 }
                 case DISCARD -> connect.run();
                 case CANCEL -> { }
@@ -11139,7 +10225,7 @@ public class DungeonMasterMapToolApplication extends Application {
                                                        RemoteSettingsLink.Connection settings, RemoteAssetStore store,
                                                        Path cache, java.util.concurrent.Executor worker) {
                         if (state.getProject() != remoteTransitionProject || editorHistory.version() != remoteTransitionVersion
-                                || !java.util.Objects.equals(remoteTransitionFingerprint, fingerprintOrNull(state.getProject()))) {
+                                || !java.util.Objects.equals(remoteTransitionFingerprint, mapSession.fingerprintOrNull(state.getProject()))) {
                             throw new RemoteConnectionController.LocalWorkspaceChangedException();
                         }
                         return beginRemoteReplica(workspace, settings, store, cache, worker);
@@ -11670,7 +10756,7 @@ public class DungeonMasterMapToolApplication extends Application {
                                                RemoteAssetStore store, Path cache,
                                                java.util.concurrent.Executor workerExecutor) {
         if (!Platform.isFxApplicationThread() || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
-                || state.isIoBusy() || imageAddTask != null || !pendingImageAdds.isEmpty()) {
+                || state.isIoBusy() || mapSession.imageAddTask != null || !mapSession.pendingImageAdds.isEmpty()) {
             throw new IllegalStateException("Finish local file operations before entering remote control.");
         }
         finishNudge();
@@ -11680,7 +10766,7 @@ public class DungeonMasterMapToolApplication extends Application {
             throw new IllegalStateException("Finish the local edit and close its dialog before entering remote control.");
         }
         retainedLocalWorkspace = new LocalWorkspace(state.getProject(), state.getProjectFile(), state.getMultiLevelFile(), state.getMultiLevelManifest(),
-                state.getCurrentLevelId(), editorHistory.undoEntries(), editorHistory.redoEntries(), editorHistory.version(), savedFingerprint,
+                state.getCurrentLevelId(), editorHistory.undoEntries(), editorHistory.redoEntries(), editorHistory.version(), mapSession.savedFingerprint,
                 state.getActiveTool(), state.getSelectedTokenId(), state.getSelectedLayer(), state.getSelectedLight(), state.getSelectedOverlayId(), state.getSelectedTextId(),
                 Set.copyOf(state.getGroupKeys()), playerWindow.frozenPlayerProject, playerWindow.frozenPlayerProjectFile, playerWindow.frozenPlayerCamera,
                 showScaleTestSquare, laserToolActive, pingArmed);
@@ -11699,10 +10785,10 @@ public class DungeonMasterMapToolApplication extends Application {
             localApiServer.close();
             localApiServer = null;
         }
-        prefetchGeneration++;
-        if (adjacentPrefetch != null) {
-            adjacentPrefetch.close();
-            adjacentPrefetch = null;
+        mapSession.prefetchGeneration++;
+        if (mapSession.adjacentPrefetch != null) {
+            mapSession.adjacentPrefetch.close();
+            mapSession.adjacentPrefetch = null;
         }
         // Keep the original object exclusively in the retained local context, even before assets finish loading.
         try {
@@ -11831,7 +10917,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (retainedLocalWorkspace == null) {
             return;
         }
-        cancelImageAdds();
+        mapSession.cancelImageAdds();
         cancelReplicaGesture();
         var local = retainedLocalWorkspace;
         retainedLocalWorkspace = null;
@@ -11845,7 +10931,7 @@ public class DungeonMasterMapToolApplication extends Application {
         state.setMultiLevelManifest(local.manifest());
         state.setCurrentLevelId(local.levelId());
         editorHistory.restore(local.undo(), local.redo(), local.historyVersion());
-        savedFingerprint = local.savedFingerprint();
+        mapSession.savedFingerprint = local.savedFingerprint();
         state.setActiveTool(local.tool());
         laserToolActive = local.laserTool();
         pingArmed = local.pingTool();
@@ -11876,7 +10962,7 @@ public class DungeonMasterMapToolApplication extends Application {
         playerWindow.syncPlayerWindowToggle();
         if (scaleTestToggle != null) scaleTestToggle.setSelected(showScaleTestSquare);
         updateLevelSwitcher();
-        updateWindowTitle();
+        mapSession.updateWindowTitle();
         if (mapBrowser != null) {
             mapBrowser.endRemote();
             mapBrowser.getProperties().remove("remote.lifecycle");
@@ -11884,7 +10970,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         if (!stopping) {
             applyLocalApiSettings();
-            scheduleAdjacentPrefetch();
+            mapSession.scheduleAdjacentPrefetch();
         }
         status("Returned to the local workspace. Local player output and audio remain stopped.");
     }
@@ -11981,7 +11067,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private boolean remoteEditsReady() {
+    boolean remoteEditsReady() {
         return remoteWorkspaceReplica != null && remoteSettingsLink.usable() && remoteWorkspaceReplica.canEdit();
     }
 
@@ -12112,7 +11198,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void flushReplicaCommit() {
+    void flushReplicaCommit() {
         if (remoteWorkspaceReplica == null || remoteEditLabel == null || applyingReplica
                 || remoteWorkspaceGestureInProgress() || !remoteEditsReady()) {
             return;
@@ -12155,7 +11241,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteHandoutLink != null) remoteHandoutLink.tick();
         if (remoteSaveLink != null) {
             remoteSaveLink.tick();
-            flushRemoteSave();
+            mapSession.flushRemoteSave();
         }
         var accepted = remoteWorkspaceReplica.accepted();
         if (undoButton != null && accepted != null) {
@@ -12278,7 +11364,7 @@ public class DungeonMasterMapToolApplication extends Application {
                                 if (remoteSaveLink == null) {
                                     finishRemoteMapOperation(operation, null, new IOException("Host saving is unavailable."));
                                 } else {
-                                    remoteSaveLink.saveAsync(accepted, this::chooseRemoteSaveDestination)
+                                    remoteSaveLink.saveAsync(accepted, mapSession::chooseRemoteSaveDestination)
                                             .whenComplete((saved, saveFailure) -> {
                                                 if (queuedMapOperation != operation) return;
                                                 if (saveFailure != null) finishRemoteMapOperation(operation, null, saveFailure);
@@ -12443,7 +11529,7 @@ public class DungeonMasterMapToolApplication extends Application {
         } else remoteBusyDialog.progress(-1, null);
     }
 
-    private record RemoteLibraryOutcome(MapLibraryService.Result result, LoadedProject loaded,
+    private record RemoteLibraryOutcome(MapLibraryService.Result result, MapSessionController.LoadedProject loaded,
                                         boolean preserveHistory, boolean deleted, MultiLevelManifest manifest,
                                         List<String> tags, com.fasterxml.jackson.databind.JsonNode reply) { }
 
@@ -12452,7 +11538,7 @@ public class DungeonMasterMapToolApplication extends Application {
         var completion = new java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
         try {
             if (stopping || remoteWorkspaceHost == null || !remoteWorkspaceHost.ready()
-                    || remoteWorkspaceGestureInProgress() || state.isIoBusy() || !pendingImageAdds.isEmpty() || imageAddTask != null) {
+                    || remoteWorkspaceGestureInProgress() || state.isIoBusy() || !mapSession.pendingImageAdds.isEmpty() || mapSession.imageAddTask != null) {
                 throw new IOException("A is finishing a local operation. Repeat the action after synchronization.");
             }
             var state = remoteWorkspaceHost.state();
@@ -12461,14 +11547,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 throw new IOException("A changed the workspace before this map action. Synchronize and repeat it.");
             }
             boolean leaving = Set.of("new", "open", "openLevel", "import", "importMultiLevel").contains(request.action());
-            if (leaving && this.state.getProjectFile() == null && hasContent(this.state.getProject())
+            if (leaving && this.state.getProjectFile() == null && mapSession.hasContent(this.state.getProject())
                     && !request.options().path("discardUnsaved").asBoolean(false)) {
                 throw new IOException("Save or explicitly discard the new host map before leaving it.");
             }
             if (request.action().equals("open") || request.action().equals("openLevel")) {
                 var entry = request.entries().getFirst();
                 if (!entry.isMap()) throw new IOException("Choose a map, not a folder.");
-                return switchToMapAsync(entry.mapFile(), request.action().equals("openLevel")
+                return mapSession.switchToMapAsync(entry.mapFile(), request.action().equals("openLevel")
                         ? request.options().path("id").asText() : null)
                         .thenApply(ignored -> com.fasterxml.jackson.databind.node.NullNode.getInstance());
             }
@@ -12485,20 +11571,20 @@ public class DungeonMasterMapToolApplication extends Application {
             if (request.destination() != null && request.destination().isMap()) selected.add(request.destination());
             boolean touches = oldFile != null && selected.stream().anyMatch(entry ->
                     oldFile.startsWith(entry.path().toAbsolutePath().normalize()));
-            SaveTarget saveTarget = currentSaveTarget();
+            MapSessionController.SaveTarget saveTarget = mapSession.currentSaveTarget();
             DmProject live = this.state.getProject();
             long version = editorHistory.version();
             DmProject snapshot = saveTarget != null && (touches || leaving) ? service.copy(this.state.getProject()) : null;
-            var dmViewport = imageViewport(dmBaseCanvas);
-            var playerViewport = imageViewport(playerWindow.playerBaseCanvas);
-            if (adjacentPrefetch != null && touches) {
-                prefetchGeneration++;
-                adjacentPrefetch.clear();
+            var dmViewport = MapSessionController.imageViewport(dmBaseCanvas);
+            var playerViewport = MapSessionController.imageViewport(playerWindow.playerBaseCanvas);
+            if (mapSession.adjacentPrefetch != null && touches) {
+                mapSession.prefetchGeneration++;
+                mapSession.adjacentPrefetch.clear();
             }
             runInBackground("Applying remote map operation...", "Remote map operation failed: ", () -> {
-                if (snapshot != null) saveTo(saveTarget, snapshot, library, service);
+                if (snapshot != null) mapSession.saveTo(saveTarget, snapshot, library, service);
                 MapLibraryService.Result result = new MapLibraryService.Result(Map.of(), null);
-                LoadedProject loaded = null;
+                MapSessionController.LoadedProject loaded = null;
                 boolean preserveHistory = false;
                 boolean deleted = false;
                 MultiLevelManifest manifest = null;
@@ -12507,10 +11593,10 @@ public class DungeonMasterMapToolApplication extends Application {
                 switch (request.action()) {
                     case "new" -> {
                         Path target = library.newMapFile(request.destination().path(), request.name());
-                        var fresh = freshProject();
+                        var fresh = mapSession.freshProject();
                         new FogService().ensureMask(fresh);
                         service.save(target, fresh);
-                        loaded = prepareLoadedProject(fresh, target, null, dmViewport, playerViewport);
+                        loaded = mapSession.prepareLoadedProject(fresh, target, null, dmViewport, playerViewport);
                         result = new MapLibraryService.Result(Map.of(), target);
                     }
                     case "import", "importFolder", "importMultiLevel" -> {
@@ -12558,7 +11644,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     }
                 }
                 if (touches && loaded == null && !request.action().equals("export") && !request.action().equals("copy")) {
-                    Path moved = movedLocation(result, oldFile);
+                    Path moved = MapSessionController.movedLocation(result, oldFile);
                     if (moved != null) {
                         loaded = loadAnyMap(library.multiLevels(), moved, null, dmViewport, playerViewport);
                         preserveHistory = Set.of("rename", "move").contains(request.action());
@@ -12578,8 +11664,8 @@ public class DungeonMasterMapToolApplication extends Application {
             }, outcome -> {
                 try {
                     if (this.state.getProject() == live && snapshot != null) {
-                        adoptCopiedAssetPaths(snapshot);
-                        markSaved(snapshot, version);
+                        mapSession.adoptCopiedAssetPaths(snapshot);
+                        mapSession.markSaved(snapshot, version);
                     }
                     if (outcome.loaded() != null) {
                         var loaded = outcome.loaded();
@@ -12587,23 +11673,23 @@ public class DungeonMasterMapToolApplication extends Application {
                         if (outcome.preserveHistory() && this.state.getProject() == live) {
                             this.state.setProjectFile(loaded.file());
                             if (oldManifest != null) {
-                                Path movedManifest = movedLocation(outcome.result(), oldManifest);
+                                Path movedManifest = MapSessionController.movedLocation(outcome.result(), oldManifest);
                                 if (movedManifest != null) this.state.setMultiLevelFile(movedManifest);
                             }
-                            adoptCopiedAssetPaths(loaded.project());
+                            mapSession.adoptCopiedAssetPaths(loaded.project());
                             requestRemoteWorkspaceCommit();
                         } else switchProject(loaded.project(), loaded.file(), loaded.level());
-                    } else if (outcome.deleted()) switchProject(freshProject(), null);
+                    } else if (outcome.deleted()) switchProject(mapSession.freshProject(), null);
                     else if (this.state.getProject() == live) {
                         if (outcome.manifest() != null) this.state.setMultiLevelManifest(outcome.manifest());
                         if (outcome.tags() != null) {
                             this.state.getProject().getMap().setTags(new ArrayList<>(outcome.tags()));
-                            savedFingerprint = fingerprintOrNull(this.state.getProject());
+                            mapSession.savedFingerprint = mapSession.fingerprintOrNull(this.state.getProject());
                             requestRemoteWorkspaceCommit();
                         }
                     }
                     if (playerWindow.frozenPlayerProjectFile != null) {
-                        Path moved = movedLocation(outcome.result(), playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
+                        Path moved = MapSessionController.movedLocation(outcome.result(), playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
                         if (moved != null) playerWindow.frozenPlayerProjectFile = moved;
                     }
                     if (remoteMapsHost != null) remoteMapsHost.invalidate();
@@ -12614,8 +11700,8 @@ public class DungeonMasterMapToolApplication extends Application {
                         mapBrowser.updateCurrentMap();
                     }
                     updateLevelSwitcher();
-                    updateWindowTitle();
-                    scheduleAdjacentPrefetch();
+                    mapSession.updateWindowTitle();
+                    mapSession.scheduleAdjacentPrefetch();
                     status("Remote map operation completed on host A.");
                     completion.complete(outcome.reply());
                 } catch (RuntimeException failure) {
@@ -12732,7 +11818,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 var value = dmmt.service.JsonMappers.create().createObjectNode();
                 value.put("context", state.contextId().toString()).put("revision", state.revision())
                         .put("historyVersion", editorHistory.version())
-                        .put("saved", DungeonMasterMapToolApplication.this.state.getProjectFile() != null).put("hasContent", hasContent(DungeonMasterMapToolApplication.this.state.getProject()));
+                        .put("saved", DungeonMasterMapToolApplication.this.state.getProjectFile() != null).put("hasContent", mapSession.hasContent(DungeonMasterMapToolApplication.this.state.getProject()));
                 return java.util.concurrent.CompletableFuture.completedFuture(value);
             }
             @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> execute(
@@ -12741,21 +11827,21 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         });
         remoteMapsHost = new dmmt.remote.RemoteMaps(
-                () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, openMapFile(),
-                        state.getProjectFile() == null ? "Unsaved new map" : currentSaveTarget().displayName(),
+                () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, mapSession.openMapFile(),
+                        state.getProjectFile() == null ? "Unsaved new map" : mapSession.currentSaveTarget().displayName(),
                         saveHost.state().contextId()),
                 () -> new RecentMaps(preferences).snapshot(), store, workerExecutor, Platform::runLater,
                 request -> executeRemoteMapRequest(request, store, cache.resolve("map-files")));
         saveHost.operations().register("maps", remoteMapsHost);
         saveHost.configureSaves(new RemoteSaves(saveHost::state,
                 () -> new RemoteSaves.Target(state.getProjectFile() != null,
-                        state.getProjectFile() == null ? "New map" : currentSaveTarget().displayName(),
+                        state.getProjectFile() == null ? "New map" : mapSession.currentSaveTarget().displayName(),
                         mapLibrary.getRoot().toString()),
                 () -> saveHost.ready() && !remoteWorkspaceGestureInProgress(),
-                this::saveRemoteSnapshot, Platform::runLater));
+                mapSession::saveRemoteSnapshot, Platform::runLater));
         saveHost.configureMaps(new dmmt.remote.RemoteMapCatalog(
-                () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, openMapFile(),
-                        state.getProjectFile() == null ? "Unsaved new map" : currentSaveTarget().displayName(),
+                () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, mapSession.openMapFile(),
+                        state.getProjectFile() == null ? "Unsaved new map" : mapSession.currentSaveTarget().displayName(),
                         saveHost.state().contextId()),
                 workerExecutor, Platform::runLater));
         return remoteWorkspaceHost;
@@ -12840,7 +11926,7 @@ public class DungeonMasterMapToolApplication extends Application {
                                    double zoomStep, boolean frozen) {
     }
 
-    private boolean remoteWorkspaceGestureInProgress() {
+    boolean remoteWorkspaceGestureInProgress() {
         return interactionInProgress() || draggingGroup || nudgeStartPositions != null || editingTextId != null
                 || overlayStyleBefore != null
                 || java.util.stream.Stream.of(ambientBrightnessSlider, lightTintSlider, brightCoreSlider,
@@ -13010,7 +12096,7 @@ public class DungeonMasterMapToolApplication extends Application {
         remoteWorkspaceReplica.history(operation);
     }
 
-    private DmProject.ImageLayer findLayerById(String id) {
+    DmProject.ImageLayer findLayerById(String id) {
         if (id == null) {
             return null;
         }
@@ -13066,7 +12152,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private DmProject.ImageLayer cloneLayer(DmProject.ImageLayer source) {
+    DmProject.ImageLayer cloneLayer(DmProject.ImageLayer source) {
         return DmProject.ImageLayer.builder()
                 .id(source.getId())
                 .path(source.getPath())
@@ -13106,4 +12192,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
+
+    final MapSessionController mapSession = new MapSessionController(this);
 }
