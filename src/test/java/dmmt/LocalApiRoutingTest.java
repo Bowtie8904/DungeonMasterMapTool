@@ -89,14 +89,14 @@ class LocalApiRoutingTest {
         var app = fixture();
         FxApiDispatcher.call(() -> {
             var host = app.library.createBrowserHost();
-            var settings = (AppSettings) get(app, "preferences");
+            var settings = (AppSettings) app.preferences;
             var recent = new dmmt.service.RecentMaps(settings);
             recent.record(temp.resolve("maps").resolve("Test.dmmap"));
-            var browser = new dmmt.ui.MapBrowser((MapLibraryService) get(app, "mapLibrary"), host, recent);
+            var browser = new dmmt.ui.MapBrowser((MapLibraryService) app.mapLibrary, host, recent);
             var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
             api.add("maps.previous", browser.previousMapButton());
-            set(app, "mapBrowser", browser);
-            set(app, "controlApi", api);
+            app.mapBrowser = browser;
+            app.controlApi = api;
             (app.state.getProject()).getOverlays()
                     .add(DmProject.OverlayShape.builder().id("unsaved").build());
             return null;
@@ -124,7 +124,7 @@ class LocalApiRoutingTest {
         var app = fixture();
         try {
             FxApiDispatcher.call(() -> {
-                AppSettings settings = (AppSettings) get(app, "preferences");
+                AppSettings settings = (AppSettings) app.preferences;
                 var button = new javafx.scene.control.Button();
                 var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
                 api.add("player.freeze", button);
@@ -163,7 +163,7 @@ class LocalApiRoutingTest {
                 var app = new DungeonMasterMapToolApplication();
                 var service = new ProjectService();
                 service.save(temp.resolve("maps").resolve("Test.dmmap"), DmProject.builder().build());
-                set(app, "mapLibrary", new MapLibraryService(temp.resolve("maps"), service));
+                app.mapLibrary = new MapLibraryService(temp.resolve("maps"), service);
                 app.state.setProject(DmProject.builder().build());
                 return app;
             } finally {
@@ -286,7 +286,7 @@ class LocalApiRoutingTest {
             private static void applyApiSettings(DungeonMasterMapToolApplication app, boolean enabled, int port) {
                 FxApiDispatcher.call(() -> {
                     app.statusBarView.statusLabel = new javafx.scene.control.Label();
-                    AppSettings settings = (AppSettings) get(app, "preferences");
+                    AppSettings settings = (AppSettings) app.preferences;
                     settings.applyEdit("api.enabled", Boolean.toString(enabled));
                     settings.applyEdit("api.port", Integer.toString(port));
                     app.localApi.applySettings();
@@ -420,7 +420,7 @@ class LocalApiRoutingTest {
             var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
             api.add("effects.opacity", new javafx.scene.control.Slider(0.1, 1, 0.5));
             api.add("fog.enabled", new javafx.scene.control.ToggleButton());
-            set(app, "controlApi", api);
+            app.controlApi = api;
             return null;
         });
     }

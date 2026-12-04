@@ -62,16 +62,16 @@ class DmChatWiringTest {
                 Region controls = app.controls.createControlsPanel(stage[0]);
                 stage[0].setScene(new Scene(new StackPane(controls), 1000, 800));
                 stage[0].show();
-                set(app, "primaryStage", stage[0]);
-                AppSettings settings = (AppSettings) get(app, "preferences");
-                DmChatView chat = (DmChatView) get(app, "chatView");
-                ControlSection chatSection = (ControlSection) get(app, "chatSection");
+                app.primaryStage = stage[0];
+                AppSettings settings = (AppSettings) app.preferences;
+                DmChatView chat = (DmChatView) app.chatView;
+                ControlSection chatSection = (ControlSection) app.chatSection;
                 var sections = (Map<?, ?>) app.controls.dmSections;
                 assertSame(chat, chatSection.body().getChildren().getFirst(), "the WebView chat replaces the native panel");
                 assertNull(chat.url(), "not hosting: placeholder");
 
                 controller[0] = new OnlineSessionController(temp.resolve("campaigns"), new TestApp(project));
-                set(app, "onlineController", controller[0]);
+                app.onlineController = controller[0];
                 Campaign campaign = controller[0].store().create("Chat");
                 controller[0].start(campaign);
                 app.controls.applySectionVisibility();

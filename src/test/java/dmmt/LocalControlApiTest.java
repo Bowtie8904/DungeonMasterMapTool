@@ -39,7 +39,7 @@ class LocalControlApiTest {
             Fixture fixture = fixture();
             try {
                 ToggleButton toggle = (ToggleButton) fixture.app().atmosphere.weatherIndoorsToggle;
-                AppSettings preferences = (AppSettings) get(fixture.app(), "preferences");
+                AppSettings preferences = (AppSettings) fixture.app().preferences;
                 assertTrue(toggle.isDisabled());
                 var disabled = assertThrows(dmmt.api.LocalApiServer.ApiException.class,
                         () -> fixture.api().execute("weather.indoors", Map.of()));
@@ -59,7 +59,7 @@ class LocalControlApiTest {
                 assertFalse(toggle.isSelected());
                 fixture.api().execute("weather.type", Map.of("value", "Rain"));
                 assertTrue(toggle.isSelected());
-                ControlVisibility visibility = (ControlVisibility) get(fixture.app(), "dmControlVisibility");
+                ControlVisibility visibility = (ControlVisibility) fixture.app().dmControlVisibility;
                 preferences.setHiddenControls(java.util.Set.of("weather.indoors"));
                 visibility.apply(preferences.hiddenControls());
                 assertFalse(toggle.getParent().isVisible());
@@ -147,7 +147,7 @@ class LocalControlApiTest {
             try {
                 fixture.api().execute("fog.sharpness", Map.of("value", Integer.toString(target)));
                 assertEquals(target, FogService.getCellsPerGrid());
-                AppSettings preferences = (AppSettings) get(fixture.app(), "preferences");
+                AppSettings preferences = (AppSettings) fixture.app().preferences;
                 assertEquals(target, preferences.getInt("fog.cellsPerGrid", -1));
             } finally {
                 FogService.setCellsPerGrid(sharpnessBefore);
@@ -216,15 +216,15 @@ class LocalControlApiTest {
             DmProject project = DmProject.builder().build();
             app.state.setProject(project);
             app.controls.createControlsPanel(owner);
-            DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
-            set(app, "controlApi", api);
+            DmControlApi api = new DmControlApi((ControlVisibility) app.dmControlVisibility);
+            app.controlApi = api;
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("selected").color("#445566").alpha(.4).build());
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("other").color("#ABCDEF").alpha(.3).build());
             app.state.setSelectedOverlayId("selected");
             app.overlayEditing.syncOverlayControls(project.getOverlays().getFirst());
-            return new Fixture(app, project, (DmControlApi) get(app, "controlApi"));
+            return new Fixture(app, project, (DmControlApi) app.controlApi);
         } finally {
             owner.close();
             if (previous == null) System.clearProperty(AppSettings.SYSTEM_PROPERTY);

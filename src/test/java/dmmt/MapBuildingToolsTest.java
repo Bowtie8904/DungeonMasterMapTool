@@ -52,8 +52,8 @@ class MapBuildingToolsTest {
                     ? directory.resolve("campaigns").toString() : null);
             try {
                 f.app.onlinePlay.createOnlinePlay();
-                var controller = (dmmt.online.OnlineSessionController) get(f.app, "onlineController");
-                var panel = (dmmt.ui.OnlinePlayPanel) get(f.app, "onlinePanel");
+                var controller = (dmmt.online.OnlineSessionController) f.app.onlineController;
+                var panel = (dmmt.ui.OnlinePlayPanel) f.app.onlinePanel;
                 var campaign = controller.store().create("Lights");
                 campaign.getActors().add(dmmt.online.Campaign.Actor.builder().id("actor").name("Actor").build());
                 controller.store().save(campaign);
@@ -247,7 +247,7 @@ class MapBuildingToolsTest {
             f.move(20, 20);
             f.app.mapView.renderPointerOverlay();
             long count = (long) f.app.mapView.overlayRedraws;
-            Canvas canvas = (Canvas) get(f.app, "dmFogCanvas");
+            Canvas canvas = (Canvas) f.app.dmFogCanvas;
             javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
             parameters.setFill(javafx.scene.paint.Color.TRANSPARENT);
             int normal = canvas.snapshot(parameters, null).getPixelReader().getArgb(100, 85);
@@ -339,7 +339,7 @@ class MapBuildingToolsTest {
             f.app.mapView.renderPointerOverlay();
             assertEquals(count, f.app.mapView.overlayRedraws, "Expired trails clear once, then retain the overlay");
             Canvas replacement = new Canvas(400, 300);
-            set(f.app, "dmFogCanvas", replacement);
+            f.app.dmFogCanvas = replacement;
             f.app.mapView.renderPointerOverlay();
             assertEquals(++count, f.app.mapView.overlayRedraws);
             replacement.setWidth(420);
@@ -406,7 +406,7 @@ class MapBuildingToolsTest {
             reference.set(f);
             f.app.playerWindow.frozenPlayerProject = frozen;
             f.app.statusBarView.statusLabel = new javafx.scene.control.Label();
-            set(f.app, "mapCenter", new javafx.scene.layout.StackPane());
+            f.app.mapCenter = new javafx.scene.layout.StackPane();
             f.app.mapSession.switchToMap(map, null);
         });
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -421,7 +421,7 @@ class MapBuildingToolsTest {
             assertSame(f.project, f.app.state.getProject());
             assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertTrue(f.app.statusBarView.statusLabel.getText().contains("Could not switch map"));
-            assertFalse(((javafx.scene.layout.StackPane) get(f.app, "loadingOverlay")).isVisible());
+            assertFalse(((javafx.scene.layout.StackPane) f.app.loadingOverlay).isVisible());
         });
     }
 
@@ -514,7 +514,7 @@ class MapBuildingToolsTest {
             }
             assertEquals(4, f.project.getWalls().size());
             assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(100.0, 100.0)).leaked());
-            var engine = (dmmt.lighting.LightingEngine) get(f.app, "lightingEngine");
+            var engine = (dmmt.lighting.LightingEngine) f.app.lightingEngine;
             FogMask mask = f.project.getFog().getMask();
             FogMask.Snapshot completed = mask.snapshot();
             f.api.execute("tools.undo", Map.of());
@@ -570,14 +570,14 @@ class MapBuildingToolsTest {
             assertEquals(200, wall.getX2(), 1e-9);
             assertEquals(150, wall.getY2(), 1e-9);
             Canvas player = new Canvas(400, 300);
-            CanvasMapRenderer renderer = (CanvasMapRenderer) get(f.app, "renderer");
+            CanvasMapRenderer renderer = (CanvasMapRenderer) f.app.renderer;
             renderer.render(player.getGraphicsContext2D(), f.project, null, 400, 300,
                     f.project.getViews().getDmCamera(), true, null);
             javafx.scene.SnapshotParameters transparent = new javafx.scene.SnapshotParameters();
             transparent.setFill(javafx.scene.paint.Color.TRANSPARENT);
             assertEquals(0, player.snapshot(transparent, null).getPixelReader().getColor(200, 150).getOpacity());
             DmProject next = DmProject.builder().build();
-            invoke(f.app, "switchProject", next, null);
+            f.app.switchProject(next, null);
             assertNull(f.app.wallEditing.draftWall);
             f.click(50, 50, MouseButton.PRIMARY, false);
             assertTrue(next.getWalls().isEmpty(), "first click on the new map starts a fresh chain");
@@ -591,7 +591,7 @@ class MapBuildingToolsTest {
             Fixture f = fixture();
             for (String tool : new String[]{"building.drawDoor", "building.drawWindow"}) {
                 f.api.execute(tool, Map.of());
-                assertTrue(((CanvasMapRenderer) get(f.app, "renderer")).isWallLayerVisible());
+                assertTrue(((CanvasMapRenderer) f.app.renderer).isWallLayerVisible());
                 f.drag(23, 28, 176, 131, false);
                 DmProject.Interactable portal = f.project.getInteractables().getLast();
                 assertEquals(tool.endsWith("Door") ? "door" : "window", portal.getType());
@@ -848,7 +848,7 @@ class MapBuildingToolsTest {
     void mapBuildingControlsAreIndividuallyHiddenYetApiSelectableWithSpecificArtwork() throws Exception {
         onFx(() -> {
             Fixture f = fixture();
-            ControlVisibility controls = (ControlVisibility) get(f.app, "dmControlVisibility");
+            ControlVisibility controls = (ControlVisibility) f.app.dmControlVisibility;
             Set<String> ids = Set.of("building.drawWall", "building.drawDoor", "building.drawWindow", "building.roomLabel");
             controls.apply(ids);
             for (String id : ids) {
@@ -959,7 +959,7 @@ class MapBuildingToolsTest {
             DmProject.TextBox label = DmProject.TextBox.builder().id("label").x(50).y(50).width(100).height(60)
                     .roomLabel(true).playerVisible(true).backgroundColor("#FF0000").build();
             f.project.getTextBoxes().add(label);
-            CanvasMapRenderer renderer = (CanvasMapRenderer) get(f.app, "renderer");
+            CanvasMapRenderer renderer = (CanvasMapRenderer) f.app.renderer;
             Canvas canvas = new Canvas(400, 300);
             var camera = f.project.getViews().getDmCamera();
             invoke(renderer, "drawTextBoxes", canvas.getGraphicsContext2D(), f.project, 400.0, 300.0, camera, false);
@@ -1059,7 +1059,7 @@ class MapBuildingToolsTest {
             f.app.textEditing.commitTextEdit();
             f.move(60, 60);
             previewPixel(f, 100, 100);
-            invoke(f.app, "switchProject", DmProject.builder().build(), null);
+            f.app.switchProject(DmProject.builder().build(), null);
             assertNull(f.app.fogEditing.roomPreview);
             assertNull(f.app.fogEditing.roomBarrier);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity());
@@ -1123,7 +1123,7 @@ class MapBuildingToolsTest {
                 else f.project.getInteractables().add(portal);
                 f.project.getLighting().getLights().add(DmProject.LightSource.builder().id("persistent")
                         .x(80).y(150).range(200).revealMode(DmProject.RevealMode.PERSISTENT).build());
-                dmmt.lighting.LightingEngine engine = (dmmt.lighting.LightingEngine) get(f.app, "lightingEngine");
+                dmmt.lighting.LightingEngine engine = (dmmt.lighting.LightingEngine) f.app.lightingEngine;
                 engine.update(f.project);
                 FogMask mask = f.project.getFog().getMask();
                 int behind = (int) ((150 - mask.getOriginY()) / mask.getCellSize()) * mask.getCols()
@@ -1224,7 +1224,7 @@ class MapBuildingToolsTest {
             enclose(f.project);
             f.project.getFog().setEnabled(false);
             DmProject.CameraState camera = f.project.getViews().getDmCamera();
-            CanvasMapRenderer renderer = (CanvasMapRenderer) get(f.app, "renderer");
+            CanvasMapRenderer renderer = (CanvasMapRenderer) f.app.renderer;
             Canvas player = new Canvas(400, 300);
             for (String tool : new String[]{"building.roomLabel", "building.eraseWall"}) {
                 String fingerprint = new ProjectService().fingerprint(f.project);
@@ -1248,7 +1248,7 @@ class MapBuildingToolsTest {
         onFx(() -> {
             Fixture f = fixture();
             dmmt.service.Tuning.reset();
-            CanvasMapRenderer renderer = (CanvasMapRenderer) get(f.app, "renderer");
+            CanvasMapRenderer renderer = (CanvasMapRenderer) f.app.renderer;
             Canvas canvas = new Canvas(400, 300);
             var camera = f.project.getViews().getDmCamera();
             DmProject.Interactable door = DmProject.Interactable.builder().id("door")
@@ -1308,7 +1308,7 @@ class MapBuildingToolsTest {
                     new ProjectService().save(file, f.project);
                     assertTrue(new ProjectService().load(file).getInteractables().getFirst().isLocked());
                     Canvas canvas = new Canvas(400, 300);
-                    CanvasMapRenderer renderer = (CanvasMapRenderer) get(f.app, "renderer");
+                    CanvasMapRenderer renderer = (CanvasMapRenderer) f.app.renderer;
                     var camera = f.project.getViews().getDmCamera();
                     invoke(renderer, "drawInteractableBadges", canvas.getGraphicsContext2D(), f.project.getInteractables(),
                             400.0, 300.0, camera, null);
@@ -1333,7 +1333,7 @@ class MapBuildingToolsTest {
             DmProject.TextSettings ordinary = DmProject.TextSettings.builder().fontSize(72).textColor("#112233")
                     .backgroundColor("#AABBCC").borderColor("#445566").build();
             f.project.setLastTextSettings(ordinary);
-            AppSettings preferences = (AppSettings) get(f.app, "preferences");
+            AppSettings preferences = (AppSettings) f.app.preferences;
             preferences.putInt("text.fontSize", 72);
             preferences.put("text.textColor", "#112233");
             f.api.execute("text.add", Map.of());
@@ -1380,7 +1380,7 @@ class MapBuildingToolsTest {
     void customDefaultsApplyOnlyToNewLabelsAndSettingsProvideSearchableAlphaColorsWithoutDmControls() throws Exception {
         onFx(() -> {
             Fixture f = fixture();
-            AppSettings settings = (AppSettings) get(f.app, "preferences");
+            AppSettings settings = (AppSettings) f.app.preferences;
             settings.applyEdit("roomLabel.fontSize", "23");
             settings.applyEdit("roomLabel.textColor", "#ABCDEF");
             settings.applyEdit("roomLabel.backgroundColor", "#01020344");
@@ -1402,7 +1402,7 @@ class MapBuildingToolsTest {
             assertEquals(19, editor.typingSize());
             assertEquals("#AA000099", f.project.getTextBoxes().getLast().getBackgroundColor());
             f.app.textEditing.commitTextEdit();
-            assertFalse(((ControlVisibility) get(f.app, "dmControlVisibility")).registeredIds().stream()
+            assertFalse(((ControlVisibility) f.app.dmControlVisibility).registeredIds().stream()
                     .anyMatch(id -> id.startsWith("roomLabel.")));
             for (int size : new int[]{1, 2000}) {
                 settings.applyEdit("roomLabel.fontSize", Integer.toString(size));
@@ -1508,7 +1508,7 @@ class MapBuildingToolsTest {
             assertCentered(rotated, 190, 30);
             assertTrue(rotated.isRoomLabelAnchored());
             rotated.getRuns().getFirst().setText("Longer rotated room name");
-            ((CanvasMapRenderer) get(f.app, "renderer")).fitTextBox(rotated, 1200, 18);
+            ((CanvasMapRenderer) f.app.renderer).fitTextBox(rotated, 1200, 18);
             assertCentered(rotated, 190, 30);
             f.app.state.setSelectedTextId(label.getId());
             assertTrue((boolean) f.app.clipboard.copySelection());
@@ -1523,7 +1523,7 @@ class MapBuildingToolsTest {
             DmProject.TextBox legacy = new ObjectMapper().readValue(
                     "{\"roomLabel\":true,\"x\":42,\"y\":73,\"width\":90,\"height\":40}", DmProject.TextBox.class);
             assertFalse(legacy.isRoomLabelAnchored());
-            ((CanvasMapRenderer) get(f.app, "renderer")).fitTextBox(legacy, 1200, 18);
+            ((CanvasMapRenderer) f.app.renderer).fitTextBox(legacy, 1200, 18);
             assertEquals(42, legacy.getX());
             assertEquals(73, legacy.getY());
             DmProject frozen = service.copy(f.project);
@@ -1588,7 +1588,7 @@ class MapBuildingToolsTest {
     }
 
     private static javafx.scene.paint.Color previewPixel(Fixture f, int x, int y) throws Exception {
-        Canvas canvas = (Canvas) get(f.app, "dmFogCanvas");
+        Canvas canvas = (Canvas) f.app.dmFogCanvas;
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
         f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         javafx.scene.SnapshotParameters transparent = new javafx.scene.SnapshotParameters();
@@ -1616,8 +1616,8 @@ class MapBuildingToolsTest {
             new Scene(new Pane(canvas, panel, editor), 400, 300);
             app.textEditing.initTextEditor();
             app.canvas.installDmInteractions();
-            DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
-            set(app, "controlApi", api);
+            DmControlApi api = new DmControlApi((ControlVisibility) app.dmControlVisibility);
+            app.controlApi = api;
             return new Fixture(app, project, canvas, api);
         } finally {
             if (prior == null) System.clearProperty(AppSettings.SYSTEM_PROPERTY);

@@ -237,11 +237,11 @@ class ContextualBrushSizeTest {
             f.app.state.setSelectedLight(light);
             for (String flag : new String[]{"draggingLight", "draggingGroup", "marqueeActive", "fogDragging",
                     "panningDmCamera", "pingArmed", "laserActive", "laserToolActive"}) {
-                set(FxTestSupport.fieldOwner(f.app, flag), flag, true);
+                FxTestSupport.setGestureFlag(f.app, flag, true);
                 assertTrue(f.scroll(40, false, true).isConsumed());
                 assertEquals(300, light.getRange());
                 assertFalse(f.label.isVisible());
-                set(FxTestSupport.fieldOwner(f.app, flag), flag, false);
+                FxTestSupport.setGestureFlag(f.app, flag, false);
             }
             f.scroll(0, false, true);
             f.tool("LIGHT_ADD");
@@ -285,7 +285,7 @@ class ContextualBrushSizeTest {
             f.app.state.setSelectedLight(second);
             f.app.groupSelection.seedGroupFromSingleSelection();
             f.app.groupSelection.clearSingleSelection();
-            LightingEngine engine = (LightingEngine) get(f.app, "lightingEngine");
+            LightingEngine engine = (LightingEngine) f.app.lightingEngine;
             engine.update(f.project);
             FogMask mask = f.project.getFog().getMask();
             var before = mask.copyBits();
@@ -460,7 +460,7 @@ class ContextualBrushSizeTest {
         Pane root = new Pane(canvas, fogCanvas, label, fogRow, effectRow);
         new Scene(root, 400, 300);
         app.canvas.installDmInteractions();
-        return new Fixture(app, project, canvas, root, label, (DoubleProperty) get(app, "brushSize"),
+        return new Fixture(app, project, canvas, root, label, (DoubleProperty) app.brushSize,
                 (Slider) fogRow.getChildren().get(1), (Slider) effectRow.getChildren().get(1));
     }
 
@@ -523,7 +523,7 @@ class ContextualBrushSizeTest {
     }
 
     private static void assertRoomPreviewColor(Fixture f, Color expected) throws Exception {
-        Canvas canvas = (Canvas) get(f.app, "dmFogCanvas");
+        Canvas canvas = (Canvas) f.app.dmFogCanvas;
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
         f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         SnapshotParameters parameters = new SnapshotParameters();
@@ -656,10 +656,10 @@ class ContextualBrushSizeTest {
                     "resizingOverlay", "draggingText", "draggingPlayerViewport", "panningDmCamera",
                     "draggingGroup", "marqueeActive", "fogDragging", "canvasMouseDown",
                     "pingArmed", "laserActive", "laserToolActive"}) {
-                set(FxTestSupport.fieldOwner(f.app, flag), flag, true);
+                FxTestSupport.setGestureFlag(f.app, flag, true);
                 assertFalse(f.press(KeyCode.RIGHT, false).isConsumed(), flag);
                 assertEquals(0, light.getX(), flag);
-                set(FxTestSupport.fieldOwner(f.app, flag), flag, false);
+                FxTestSupport.setGestureFlag(f.app, flag, false);
             }
             f.app.textEditing.resizingTextHandle = 0;
             assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
@@ -667,16 +667,15 @@ class ContextualBrushSizeTest {
             f.app.textEditing.editingTextId = "light";
             assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
             f.app.textEditing.editingTextId = null;
-            for (String draft : new String[]{"draftOverlay", "draftWall", "draftText"}) {
-                Object value = switch (draft) {
-                    case "draftOverlay" -> DmProject.OverlayShape.builder().build();
-                    case "draftWall" -> DmProject.WallSegment.builder().build();
-                    default -> DmProject.TextBox.builder().build();
-                };
-                set(FxTestSupport.fieldOwner(f.app, draft), draft, value);
-                assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
-                set(FxTestSupport.fieldOwner(f.app, draft), draft, null);
-            }
+            f.app.overlayEditing.draftOverlay = DmProject.OverlayShape.builder().build();
+            assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
+            f.app.overlayEditing.draftOverlay = null;
+            f.app.wallEditing.draftWall = DmProject.WallSegment.builder().build();
+            assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
+            f.app.wallEditing.draftWall = null;
+            f.app.textEditing.draftText = DmProject.TextBox.builder().build();
+            assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
+            f.app.textEditing.draftText = null;
             for (Node control : new Node[]{f.fogSlider, new TextArea(), new javafx.scene.control.ComboBox<>(),
                     new javafx.scene.control.TreeView<>()}) {
                 if (control.getParent() == null) {
@@ -710,7 +709,7 @@ class ContextualBrushSizeTest {
             f.canvas.requestFocus();
             f.press(KeyCode.RIGHT, false);
             f.app.state.setSelectedLight(second);
-            invoke(f.app, "renderDm");
+            f.app.renderDm();
             assertEquals(2, f.app.editorHistory.undoEntries().size());
             f.press(KeyCode.RIGHT, false);
             f.app.editorHistory.undo();
@@ -734,7 +733,7 @@ class ContextualBrushSizeTest {
                     .revealMode(DmProject.RevealMode.PERSISTENT).build();
             f.project.getLighting().getLights().add(light);
             f.app.state.setSelectedLight(light);
-            LightingEngine engine = (LightingEngine) get(f.app, "lightingEngine");
+            LightingEngine engine = (LightingEngine) f.app.lightingEngine;
             engine.update(f.project);
             FogMask mask = f.project.getFog().getMask();
             var before = mask.copyBits();
@@ -877,7 +876,7 @@ class ContextualBrushSizeTest {
             Region controls = new Region();
             controls.resizeRelocate(300, 0, 100, 200);
             f.root.getChildren().add(controls);
-            set(f.app, "dmControls", controls);
+            f.app.dmControls = controls;
             HBox chip = new HBox();
             chip.resizeRelocate(120, 0, 100, 40);
             f.root.getChildren().add(chip);
@@ -948,7 +947,7 @@ class ContextualBrushSizeTest {
             overlay.resizeRelocate(360, 260, 40, 40);
             mapCenter.getChildren().add(overlay);
             f.root.getChildren().add(mapCenter);
-            set(f.app, "mapCenter", mapCenter);
+            f.app.mapCenter = mapCenter;
             tickViewport(f, 10_000_000_000L);
             assertEquals(beforeX, dm.getX());
             assertEquals(beforeY, dm.getY());
@@ -965,7 +964,7 @@ class ContextualBrushSizeTest {
             next.getViews().getPlayerCamera().setX(60);
             DmProject frozen = DmProject.builder().build();
             f.app.playerWindow.frozenPlayerProject = frozen;
-            invoke(f.app, "switchProject", new Class<?>[]{DmProject.class, Path.class}, next, null);
+            f.app.switchProject(next, null);
             assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
             assertEquals(0L, f.app.playerViewport.viewportScrollNanos);
             assertTrue(f.app.editorHistory.undoEntries().isEmpty());
@@ -1027,7 +1026,7 @@ class ContextualBrushSizeTest {
 
     private static void assertViewportAnchor(Fixture f, double x, double y) throws Exception {
         var rect = (dmmt.render.CanvasMapRenderer.WorldRect) f.app.playerViewport.getPlayerViewportRect();
-        var renderer = (dmmt.render.CanvasMapRenderer) get(f.app, "renderer");
+        var renderer = (dmmt.render.CanvasMapRenderer) f.app.renderer;
         var camera = f.project.getViews().getDmCamera();
         assertEquals(x, renderer.worldToScreenX(rect.x() + (double) f.app.playerViewport.viewportDragOffsetX, 400, camera), 1e-7);
         assertEquals(y, renderer.worldToScreenY(rect.y() + (double) f.app.playerViewport.viewportDragOffsetY, 300, camera), 1e-7);

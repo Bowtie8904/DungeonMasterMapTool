@@ -45,7 +45,7 @@ class PlayerLayerRetentionTest {
             project.getTokens().add(DmProject.TokenInstance.builder().id("instance").definitionId("hero")
                     .x(64).y(48).playerVisible(true).build());
             app.state.setProject(project);
-            ((LightingEngine) get(app, "lightingEngine")).update(project);
+            ((LightingEngine) app.lightingEngine).update(project);
             Stage stage = new Stage();
             StackPane root = new StackPane();
             for (String name : List.of("playerBaseCanvas", "playerFloorEffectsCanvas", "playerTokenCanvas", "playerBrightCoreCanvas", "playerAmbientCanvas",
@@ -104,12 +104,12 @@ class PlayerLayerRetentionTest {
                 app.playerWindow.pruneLaserTrail();
                 render(app);
                 assertFalse(pointers.isVisible());
-                set(app, "showScaleTestSquare", true);
+                app.showScaleTestSquare = true;
                 render(app);
                 assertTrue(pointers.isVisible());
-                set(app, "showScaleTestSquare", false);
+                app.showScaleTestSquare = false;
 
-                set(app, "handoutWindow", handout);
+                app.handoutWindow = handout;
                 ((ToggleButton) get(handout, "showToggle")).fire();
                 render(app);
                 assertFalse(((Canvas) app.playerWindow.playerBaseCanvas).isVisible());

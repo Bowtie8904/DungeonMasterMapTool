@@ -512,7 +512,8 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void handoutsChanged() {
+    /** Handouts changed locally: shared with the remote client or host; package-private for tests. */
+    void handoutsChanged() {
         lastInputNanos = System.nanoTime();
         if (remoteHandoutHost != null) remoteHandoutHost.changed();
         if (remoteHandoutLink != null && !handoutWindow.isRemoteReadOnly()) remoteHandoutLink.changed(handoutWindow.snapshot());
