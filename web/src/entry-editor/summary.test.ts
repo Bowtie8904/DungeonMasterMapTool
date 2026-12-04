@@ -111,7 +111,11 @@ describe('CE1 plain-words summary', () => {
       steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'rollModifier', dice: { count: 1, sides: 6 } }] };
     expect(summaryLines(rule)).toEqual(['Before you make an attack roll, you may choose to:', '  1. Spend 1 Hope.', '  2. Add 1d6 to the roll.']);
     expect(ruleSentence(rule)).toBe('Before you make an attack roll, you may choose to: Spend 1 Hope. Add 1d6 to the roll.');
-    expect(summarizeRule({ ...rule, condition: { expr: 'results.x' } }).condition).toBe('only if the result “x”');
+    expect(summarizeRule({ ...rule, condition: { expr: 'results.x' } }).condition).toBe('only if an earlier step\'s result');
+    // Task CE2: a formula with a pattern reads in words, a short custom one is quoted.
+    expect(summarizeRule({ ...rule, condition: { expr: 'actor.tier >= 2 && !hasEffect("Wolf Form")' } }).condition)
+      .toBe('only if your tier is at least 2 and you do not hold “Wolf Form”');
+    expect(summarizeRule({ ...rule, condition: { expr: 'min(1, 2) > 0' } }).condition).toBe('only if the formula “min(1, 2) > 0”');
     expect(describeTrigger({ type: 'roll', phase: 'after', on: 'source:card:Fireball', activation: 'optional', audience: 'ally' }))
       .toBe('After an ally makes the roll of “Fireball”, you may choose to');
   });
