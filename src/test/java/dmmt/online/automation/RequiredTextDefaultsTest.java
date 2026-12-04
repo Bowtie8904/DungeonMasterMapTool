@@ -39,21 +39,16 @@ class RequiredTextDefaultsTest {
     }
 
     /**
-     * A case's expected default with the texts in use. The fixture (shared with the browser) pins the format; a default that is a
-     * shared phrase is compared with that phrase of the texts in use, not with the fixture's wording. A repost names its source as
-     * a template does: braces escaped, an unnamed source as the {@code {source}} placeholder.
+     * A case's expected default: a shared phrase (the fixture's {@code text}, its key and variables) filled from the texts in use,
+     * else the fixture's literal {@code expected} (a name, a pool ID). A repost names its source as a template does: braces
+     * escaped, an unnamed source as the {@code {source}} placeholder (the fixture's variables).
      */
     private static String expected(JsonNode item) {
-        JsonNode step = item.path("step");
-        String source = item.path("source").asText();
-        return switch (step.path("type").asText()) {
-            case "requestAmount" -> TextCatalog.sharedText("blocked.notEnoughAvailable", Map.of("prompt", step.path("prompt").asText()));
-            case "repostRoll" -> TextCatalog.sharedText("blocked.noDiceToRemove", Map.of("source", "\u0000"))
-                    .replace("\u0000", source.isEmpty() ? "{source}" : source.replace("{", "{{").replace("}", "}}"));
-            case "requestChatRoll" -> TextCatalog.sharedText("blocked.notEnoughDice");
-            case "summonEntities" -> TextCatalog.sharedText("blocked.entityLimit");
-            default -> item.path("expected").asText();
-        };
+        JsonNode text = item.path("text");
+        if (!text.isObject()) return item.path("expected").asText();
+        Map<String, Object> vars = new java.util.LinkedHashMap<>();
+        text.path("vars").properties().forEach(entry -> vars.put(entry.getKey(), entry.getValue().asText()));
+        return TextCatalog.sharedText(text.path("key").asText(), vars);
     }
 
     @Test
