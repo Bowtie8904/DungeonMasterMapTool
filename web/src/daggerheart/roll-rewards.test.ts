@@ -24,10 +24,10 @@ function hero(features: Feature[], setup: (c: CharacterSheet) => void = () => {}
   return c;
 }
 
-function render(c: CharacterSheet) {
+function render(c: CharacterSheet, fear = { value: 0 }) {
   const bus = new SheetBus();
   const commit = vi.fn(async (_request: V2CommitRequest) => true);
-  renderSheetView({ character: c, bus, onRoll: () => true, onLog: () => {}, onV2Commit: commit, actorId: 'hero' });
+  renderSheetView({ character: c, bus, onRoll: () => true, onLog: () => {}, onV2Commit: commit, actorId: 'hero', gmFear: () => fear.value });
   return { bus, commit };
 }
 
@@ -78,6 +78,27 @@ describe('rewards taken instead of Hope', () => {
     expect(ui.commit.mock.calls[0][0].runs[0].result.operations).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: 'rollReward', instead: true }),
       expect.objectContaining({ type: 'change', operation: 'gain', amount: 1 })]));
+  });
+
+  it('Ethereal Visage: removes a Fear instead, reported as cleared Fear, and needs Fear to remove', async () => {
+    const { body } = installFakeDom();
+    const fear = { value: 0 };
+    const ui = render(hero([feature('seraph-winged-sentinel-specialization', 'Ethereal Visage')]), fear);
+    await settle();
+    const presence = (hope: number, fear: number) => roll(hope, fear, { label: 'Presence', source: 'action,trait:Presence', rewardClaimed: false });
+    const none = (await buttons(ui.bus, presence(9, 4))).find(button => button.text().startsWith('Remove 1 Fear instead'))!;
+    expect([none.disabled, none.getAttribute('data-chat-action-detail')]).toEqual([true, 'There is not enough GM Fear to remove.']);
+    fear.value = 3;
+    const remove = (await buttons(ui.bus, presence(10, 2))).find(button => button.text().startsWith('Remove 1 Fear instead'))!;
+    body.append(remove.parent!);
+    await remove.click();
+
+    await settle();
+    expect(ui.commit).toHaveBeenCalledOnce();
+    const request = ui.commit.mock.calls[0][0];
+    expect(request.runs[0].result.operations).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'rollReward', instead: true }),
+      expect.objectContaining({ type: 'changeFear', operation: 'clear' })]));
+    expect(request.reports[0].lines).toEqual(['cleared 1 Fear', 'Instead of gaining Hope from this roll.']);
   });
 
   it('is not offered once the reward was claimed, on a Fear result or on a critical', async () => {

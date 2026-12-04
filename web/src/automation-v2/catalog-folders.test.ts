@@ -52,6 +52,20 @@ describe('the maintained catalogs', () => {
   });
 });
 
+describe('catalog sources of a directory', () => {
+  it('lists a single category file as a file source, and a folder of the same category in its place with the file ignored', () => {
+    const root = temp();
+    writeFileSync(join(root, 'items.json'), '{}');
+    writeFileSync(join(root, 'armor.json'), '{}');
+    mkdirSync(join(root, 'armor'));
+    writeFileSync(join(root, 'armor', '_category.json'), '{}');
+    writeFileSync(join(root, 'notes.txt'), '');
+    expect(catalogSources(root).map(source => [source.category, source.kind, source.ignored])).toEqual([
+      ['armor', 'folder', join(root, 'armor.json')], ['items', 'file', undefined]]);
+    expect(catalogSources(join(root, 'missing'))).toEqual([]);
+  });
+});
+
 describe('splitting an old single file', () => {
   it('keeps every entry\'s text, the order and the envelope, and keeps the old file as a backup', () => {
     const root = temp();
