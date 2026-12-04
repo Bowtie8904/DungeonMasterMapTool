@@ -43,6 +43,7 @@ final class SessionContext {
     final FeatureSteps steps;
     final RestService rest;
     final FeatureClaims claims;
+    final SceneService scenes;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -68,6 +69,7 @@ final class SessionContext {
         this.steps = new FeatureSteps(this);
         this.rest = new RestService(this);
         this.claims = new FeatureClaims(this);
+        this.scenes = new SceneService(this);
     }
 
     Campaign campaign() {

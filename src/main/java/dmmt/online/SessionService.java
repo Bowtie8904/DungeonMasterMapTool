@@ -106,6 +106,10 @@ abstract class SessionService {
         return session.claims;
     }
 
+    final SceneService scenes() {
+        return session.scenes;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }

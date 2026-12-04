@@ -2073,203 +2073,34 @@ public final class OnlineSessionServer {
     }
 
     /** DM button: ends the current scene, refreshing per-scene uses and removing scene-duration effects. */
-    public synchronized String endScene() {
-        return resetPeriod(false);
+    public String endScene() {
+        return session.scenes.endScene();
     }
 
     /** DM button: starts a new play session, ends the scene and clears or refills session resource pools. */
-    public synchronized String newSession() {
-        return resetPeriod(true);
+    public String newSession() {
+        return session.scenes.newSession();
     }
 
     /** Apply a separate instance to each selected, saved character in one transaction. */
-    public synchronized void applyDmEffect(List<String> actorIds, JsonNode definition, boolean replace) throws IOException {
-        if (!isRunning()) throw new IllegalStateException("Start an online session first.");
-        if (actorIds == null || actorIds.isEmpty()) throw new IllegalArgumentException("Select at least one character.");
-        DmCustomEffects.create(definition);
-        Map<String, ObjectNode> changed = new LinkedHashMap<>();
-        for (String id : actorIds) {
-            if (changed.containsKey(id)) throw new IllegalArgumentException("A character was selected more than once.");
-            Campaign.Actor actor = campaign().actor(id);
-            if (actor == null || actor.isDisabled() || !session.sheets.hasPlayerSheet(actor))
-                throw new IllegalArgumentException("A selected character is unavailable or has no saved sheet.");
-            ObjectNode sheet = session.sheets.storedSheet(id);
-            ObjectNode effect = DmCustomEffects.create(definition);
-            ArrayNode effects = sheet.withArray("effects");
-            if (replace) {
-                for (int i = effects.size() - 1; i >= 0; i--)
-                    if (effects.get(i).path("dmManaged").asBoolean()
-                            && effect.path("name").asText().equals(effects.get(i).path("name").asText()))
-                        effects.remove(i);
-            }
-            effects.add(effect);
-            changed.put(id, sheet);
-        }
-        session.commits.commitFeatureSheets(changed);
-        for (var entry : changed.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+    public void applyDmEffect(List<String> actorIds, JsonNode definition, boolean replace) throws IOException {
+        session.scenes.applyDmEffect(actorIds, definition, replace);
     }
 
-    public synchronized ArrayNode dmEffects(String actorId) throws IOException {
-        if (!isRunning()) throw new IllegalStateException("Start an online session first.");
-        Campaign.Actor actor = campaign().actor(actorId);
-        if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
-        ArrayNode result = MAPPER.createArrayNode();
-        for (JsonNode effect : session.sheets.storedSheet(actorId).path("effects"))
-            if (effect.path("dmManaged").asBoolean()) result.add(effect.deepCopy());
-        return result;
+    public ArrayNode dmEffects(String actorId) throws IOException {
+        return session.scenes.dmEffects(actorId);
     }
 
     /**
      * The remaining uses of the character's DM effect, or null when it has no use limit or is gone: the use state of a v2 DM
      * effect ({@link DmCustomEffects#usesRemaining}).
      */
-    public synchronized Integer dmEffectUsesRemaining(String actorId, String effectId) throws IOException {
-        if (!isRunning()) throw new IllegalStateException("Start an online session first.");
-        Campaign.Actor actor = campaign().actor(actorId);
-        if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
-        ObjectNode sheet = session.sheets.storedSheet(actorId);
-        for (JsonNode effect : sheet.path("effects"))
-            if (effect.path("dmManaged").asBoolean() && effectId.equals(effect.path("id").asText()))
-                return DmCustomEffects.usesRemaining(sheet, effect);
-        return null;
+    public Integer dmEffectUsesRemaining(String actorId, String effectId) throws IOException {
+        return session.scenes.dmEffectUsesRemaining(actorId, effectId);
     }
 
-    public synchronized void removeDmEffect(String actorId, String effectId) throws IOException {
-        if (!isRunning()) throw new IllegalStateException("Start an online session first.");
-        Campaign.Actor actor = campaign().actor(actorId);
-        if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
-        ObjectNode sheet = session.sheets.storedSheet(actorId);
-        ArrayNode effects = sheet.withArray("effects");
-        boolean found = false;
-        for (int i = effects.size() - 1; i >= 0; i--) {
-            JsonNode effect = effects.get(i);
-            if (effect.path("dmManaged").asBoolean() && effectId.equals(effect.path("id").asText())) {
-                effects.remove(i);
-                found = true;
-            }
-        }
-        if (!found) throw new IllegalArgumentException("This effect has already ended.");
-        session.commits.commitFeatureSheets(Map.of(actorId, sheet));
-        session.commits.sendFeatureState(actor, sheet);
-    }
-
-    private String resetPeriod(boolean session) {
-        Campaign c = campaign();
-        if (c == null) return "No online session is running.";
-        Set<String> periods = session ? Set.of("scene", "session") : Set.of("scene");
-        Map<String, ObjectNode> changed = new LinkedHashMap<>();
-        List<String> lines = new ArrayList<>();
-        try {
-            for (Campaign.Actor actor : c.getActors()) {
-                if (store.loadSheet(c.getId(), actor.getId()) == null) continue;
-                ObjectNode sheet = this.session.sheets.storedSheet(actor.getId());
-                if (actor.isDisabled()) {
-                    if (sheet.get("effects") instanceof ArrayNode effects) {
-                        List<String> ended = new ArrayList<>();
-                        for (int i = effects.size() - 1; i >= 0; i--) {
-                            JsonNode effect = effects.get(i);
-                            if (effect.path("dmManaged").asBoolean() && periods.contains(effect.path("until").asText())) {
-                                ended.add(effect.path("name").asText("Effect"));
-                                effects.remove(i);
-                            }
-                        }
-                        if (!ended.isEmpty()) {
-                            changed.put(actor.getId(), sheet);
-                            lines.add(TextTemplates.otherActorLine(actor.getName(), TextCatalog.sharedText("period.ended",
-                                    Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended))))));
-                        }
-                    }
-                    continue;
-                }
-                int uses = 0;
-                if (sheet.get("usage") instanceof ObjectNode usage) {
-                    List<String> stale = new ArrayList<>();
-                    usage.fields().forEachRemaining(entry -> {
-                        if (periods.contains(entry.getValue().path("per").asText())) stale.add(entry.getKey());
-                    });
-                    stale.forEach(usage::remove);
-                    uses = stale.size();
-                }
-                // v2 sources keep their use counters in their saved automation state; each refreshes by the period it records.
-                uses += SavedAutomationState.resetCounters(sheet, periods);
-                List<String> ended = new ArrayList<>();
-                if (sheet.get("effects") instanceof ArrayNode effects) {
-                    ArrayNode kept = MAPPER.createArrayNode();
-                    for (JsonNode effect : effects) {
-                        if (periods.contains(effect.path("until").asText())) ended.add(effect.path("name").asText("Effect"));
-                        else kept.add(effect);
-                    }
-                    if (!ended.isEmpty()) sheet.set("effects", kept);
-                }
-                List<String> cleared = new ArrayList<>();
-                // V2 sources run their `session.started` / `scene.ended` rules (a new session also ends the scene) before
-                // their resources reset, since a rule reads the value the reset clears (Slayer Dice into Hope); then the v2
-                // resources reset by their period (a new session: scene and session, a scene end: scene).
-                List<String> v2Parts = new ArrayList<>();
-                {
-                    var disabledActors = CharacterSheetRules.disabledActors(c);
-                    // The resets are evaluated first: when one cannot be evaluated the event rules (a Hope gain from the pool the reset
-                    // clears) are skipped, so the next reset does not gain it again.
-                    var resets = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).periodResets(periods);
-                    v2Parts.addAll(resets.problems());
-                    if (resets.problems().isEmpty()) {
-                        for (String event : session ? List.of("scene.ended", "session.started") : List.of("scene.ended")) {
-                            var run = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).runHostEvent(sheet, event);
-                            v2Parts.addAll(run.lines());
-                            v2Parts.addAll(run.problems());
-                        }
-                    } else v2Parts.add(TextCatalog.sharedText(session ? "period.eventsSkipped.session" : "period.eventsSkipped.scene"));
-                    ObjectNode pools = resets.pools().isEmpty() ? null : sheet.withObject("/resources");
-                    for (var entry : resets.pools().entrySet()) {
-                        double value = entry.getValue();
-                        double before = pools.path(entry.getKey()).asDouble(0);
-                        if (value == Math.rint(value) && Math.abs(value) < Integer.MAX_VALUE) pools.put(entry.getKey(), (int) value);
-                        else pools.put(entry.getKey(), value);
-                        if (before != value) v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", entry.getKey(),
-                                "amount", HostValues.numberText(value))));
-                    }
-                    for (var entry : resets.resources().entrySet()) {
-                        var info = resets.sources().get(entry.getKey());
-                        if (!(sheet.get("automationState") instanceof ObjectNode state) || !(state.get("sources") instanceof ObjectNode sources)) continue;
-                        ObjectNode record = sources.get(entry.getKey()) instanceof ObjectNode existing ? existing : sources.putObject(entry.getKey());
-                        if (record.path("legacy").asBoolean(false)) continue;
-                        if (!record.has("source")) record.putObject("source").put("kind", info.get(0)).put("name", info.get(1));
-                        ObjectNode values = record.withObject("/resources");
-                        for (var value : entry.getValue().entrySet()) {
-                            double next = value.getValue();
-                            if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) values.put(value.getKey(), (int) next);
-                            else values.put(value.getKey(), next);
-                            v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", value.getKey(),
-                                    "amount", HostValues.numberText(next))));
-                        }
-                    }
-                }
-                // Only v2 resources are reset here; they
-                // reset by their period above.
-                if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) continue;
-                changed.put(actor.getId(), sheet);
-                List<String> parts = new ArrayList<>();
-                // Texts.json period.*; the first line of the message is its protocol marker (never shown).
-                String partsJoin = TextCatalog.sharedJoin("period.partsJoin");
-                if (uses > 0) parts.add(TextCatalog.sharedPlural("period.usesRefreshed", uses, Map.of("count", uses)));
-                if (!v2Parts.isEmpty()) parts.add(String.join(partsJoin, v2Parts));
-                if (!ended.isEmpty()) parts.add(TextCatalog.sharedText("period.ended",
-                        Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended)))));
-                if (!cleared.isEmpty()) parts.add(TextCatalog.sharedText("period.tokensCleared", Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), cleared))));
-                lines.add(TextTemplates.otherActorLine(actor.getName(), String.join(partsJoin, parts)));
-            }
-            if (lines.isEmpty()) lines.add(TextCatalog.sharedText(session ? "period.none.session" : "period.none.scene"));
-            String text = (session ? "NEW SESSION\n" + TextCatalog.sharedText("period.subtitle.session") : "SCENE ENDED\n" + TextCatalog.sharedText("period.subtitle.scene"))
-                    + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
-            ObjectNode message = this.session.chat.chatMessage("dm", "DM", null, ChatService.clip(text));
-            message.put("system", session ? "newSession" : "sceneEnd");
-            this.session.commits.commitFeatureSheets(changed, message, true);
-            for (var entry : changed.entrySet()) this.session.commits.sendFeatureState(c.actor(entry.getKey()), entry.getValue());
-            this.session.chat.deliver(message, null, false);
-            return null;
-        } catch (IOException | RuntimeException e) {
-            return "Could not reset " + (session ? "the session" : "the scene") + ": " + e.getMessage();
-        }
+    public void removeDmEffect(String actorId, String effectId) throws IOException {
+        session.scenes.removeDmEffect(actorId, effectId);
     }
 
     private synchronized void handleDamageTaken(Context ctx) {
