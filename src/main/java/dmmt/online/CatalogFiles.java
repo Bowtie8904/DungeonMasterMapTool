@@ -15,6 +15,7 @@ import dmmt.online.automation.CatalogSources;
 import dmmt.online.automation.CatalogValidationException;
 import dmmt.online.automation.Diagnostic;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.service.AtomicFiles;
 import dmmt.service.JsonMappers;
 
 import java.io.IOException;
@@ -24,7 +25,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.text.Normalizer;
 import java.time.Instant;
@@ -428,7 +428,7 @@ final class CatalogFiles {
                 backup.write(replaced);
                 if (!CampaignStore.sha256(Files.readAllBytes(target)).equals(revision)) throw new Rejected(409, conflict);
             }
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.moveAtomically(temporary, target, true);
         } finally {
             Files.deleteIfExists(temporary);
         }
@@ -468,8 +468,7 @@ final class CatalogFiles {
         Path temporary = Files.createTempFile(target.getParent(), "." + target.getFileName() + "-", ".tmp");
         try {
             writeSynced(temporary, bytes);
-            if (replace) Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            else Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.moveAtomically(temporary, target, replace);
         } finally {
             Files.deleteIfExists(temporary);
         }

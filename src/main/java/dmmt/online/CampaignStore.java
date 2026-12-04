@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.log.Log;
+import dmmt.service.AtomicFiles;
 import dmmt.service.JsonMappers;
 
 import java.awt.Graphics2D;
@@ -15,7 +16,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -128,7 +128,7 @@ public final class CampaignStore {
         Path target = folder.resolve("campaign.json");
         Path temp = folder.resolve("campaign.json.tmp");
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), campaign);
-        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+        AtomicFiles.replace(temp, target);
     }
 
     public synchronized void delete(String campaignId) throws IOException {
@@ -480,7 +480,7 @@ public final class CampaignStore {
         Path journal = dir(campaignId).resolve("sheet-transfer.json");
         Path temp = journal.resolveSibling("sheet-transfer.json.tmp");
         Files.writeString(temp, transaction.toString(), StandardCharsets.UTF_8);
-        Files.move(temp, journal, StandardCopyOption.REPLACE_EXISTING);
+        AtomicFiles.replace(temp, journal);
         recoverSheetTransfer(campaignId);
     }
 
@@ -524,7 +524,7 @@ public final class CampaignStore {
             }
             Path temp = file.resolveSibling("campaign.json.tmp");
             MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), saved);
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, file);
         }
         Files.delete(journal);
     }
@@ -537,7 +537,7 @@ public final class CampaignStore {
         JsonNode sheet = MAPPER.readTree(json);
         if (sheet instanceof ObjectNode object) SheetReferences.compact(object);
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), sheet);
-        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+        AtomicFiles.replace(temp, file);
     }
 
     private void invalidateSheet(Path file) {

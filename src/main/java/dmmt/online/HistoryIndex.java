@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.AtomicFiles;
 import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -208,7 +208,7 @@ final class HistoryIndex {
             Path journal = appendJournal(file);
             Path temp = journal.resolveSibling(journal.getFileName() + ".tmp");
             Files.writeString(temp, intent.toString(), StandardCharsets.UTF_8);
-            Files.move(temp, journal, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, journal);
         }
         Files.write(file, payload, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         if (journaled) Files.delete(appendJournal(file));
@@ -305,7 +305,7 @@ final class HistoryIndex {
                 if (!found) throw new IOException("Chat message no longer exists.");
                 copy(source, target, copied, stamp.size);
             }
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, file);
             lines = updated;
             identities.clear();
             cards.clear();

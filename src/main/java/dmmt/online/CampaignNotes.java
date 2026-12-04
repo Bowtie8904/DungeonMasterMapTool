@@ -1,11 +1,11 @@
 package dmmt.online;
 
+import dmmt.service.AtomicFiles;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -160,7 +160,7 @@ public final class CampaignNotes {
         Path temp = Files.createTempFile(file.getParent(), ".note-", ".tmp");
         try {
             Files.write(temp, bytes);
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, file);
         } finally {
             Files.deleteIfExists(temp);
         }

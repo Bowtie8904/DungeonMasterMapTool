@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.log.Log;
+import dmmt.service.AtomicFiles;
 import dmmt.service.JsonMappers;
 
 import java.io.ByteArrayInputStream;
@@ -11,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -183,7 +183,7 @@ public final class CampaignHandouts {
         Path temp = Files.createTempFile(root, ".index-", ".tmp");
         try {
             MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), index);
-            Files.move(temp, indexFile(), StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, indexFile());
         } finally {
             Files.deleteIfExists(temp);
         }
