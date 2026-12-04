@@ -122,85 +122,111 @@ final class RemoteMapTransfers {
     void finishRemoteImport(String action, Path destination, Path root, java.util.List<Path> sources,
                             dmmt.remote.RemoteMaps.Listing guard, long generation, dmmt.remote.RemoteOperations.Connection connection,
                             com.fasterxml.jackson.databind.JsonNode preflight) {
-            var options = source.remoteMapper.createObjectNode();
-            options.set("preflight", preflight.path("preflight"));
-            options.set("duplicateAccepted", preflight.path("duplicateAccepted"));
-            options.put("multiLevel", action.equals("importMultiLevel"));
-            options.put("batch", action.equals("importFolder") || sources.size() != 1);
-            Path targetFolder = destination;
-            if (action.equals("import") && sources.size() == 1
-                    && !sources.getFirst().getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".dmmpack")) {
-                var location = MapLocationDialog.show(browser.window(), remoteLocationLibrary(), "Import map", MaterialDesignF.FILE_IMPORT_OUTLINE,
-                        "Import", MapLibraryService.stripExtension(sources.getFirst().getFileName().toString()), targetFolder);
-                if (location.isEmpty()) { source.remoteCommandPending = false; browser.catalogStatus.setText(""); return; }
-                targetFolder = location.get().folder();
-                options.put("name", location.get().name());
-            } else if (!action.equals("importMultiLevel")) {
-                var location = MapLocationDialog.showFolder(browser.window(), remoteLocationLibrary(), "Import maps",
-                        MaterialDesignF.FILE_IMPORT_OUTLINE, "Import", targetFolder);
-                if (location.isEmpty()) { source.remoteCommandPending = false; browser.catalogStatus.setText(""); return; }
-                targetFolder = location.get();
-            }
-            java.util.List<Path> transferSources = sources;
-            if (action.equals("importMultiLevel")) {
-                var name = MapLocationDialog.show(browser.window(), remoteLocationLibrary(), "Import multilevel map",
-                        MaterialDesignL.LAYERS_PLUS, "Continue", "Multilevel map", targetFolder);
-                if (name.isEmpty()) { source.remoteCommandPending = false; return; }
-                options.put("name", name.get().name());
-                targetFolder = name.get().folder();
-                var names = MultiLevelService.defaultLevelNames(sources.stream()
-                        .map(p -> MapLibraryService.stripExtension(p.getFileName().toString())).toList());
-                var rows = new java.util.ArrayList<LevelListDialog.Row>();
-                for (int i = 0; i < sources.size(); i++)
-                    rows.add(new LevelListDialog.Row(new MultiLevelService.Dd2vtt(sources.get(i)), names.get(i),
-                            sources.get(i).getFileName().toString()));
-                Entry projection = source.remoteRoot;
-                var projectedLibrary = new MapLibraryService(projection.path(), new dmmt.service.ProjectService()) {
-                    @Override public Entry scan() {
-                        return new Entry(MapLibraryService.Kind.FOLDER, projection.name(), projection.path(), null, java.util.List.of());
-                    }
-                };
-                var edited = LevelListDialog.show(browser.window(), projectedLibrary, "Import multilevel map", name.get().name(),
-                        MaterialDesignL.LAYERS_PLUS, "Import", rows, false, RemoteLevelTransfers::pickLocalLevels);
-                if (edited.isEmpty()) { source.remoteCommandPending = false; browser.catalogStatus.setText(""); return; }
-                var prepared = prepareRemoteLevelImport(edited.get(), options);
-                transferSources = prepared;
-            }
-            Path acceptedFolder = targetFolder;
-            if (action.equals("importMultiLevel") && !transferSources.isEmpty()) {
-                var original = transferSources;
-                preflightRemoteImport(original, guard, generation, true, (approved, result) -> {
-                    options.set("preflight", result.path("preflight"));
-                    options.set("duplicateAccepted", result.path("duplicateAccepted"));
-                    var retained = source.remoteMapper.createArrayNode();
-                    var levelNames = source.remoteMapper.createArrayNode();
-                    for (var level : options.path("plan")) {
-                        int index = level.path("source").asInt(-1);
-                        if (index == -1) retained.add(level);
-                        else {
-                            int replacement = approved.indexOf(original.get(index));
-                            if (replacement >= 0) {
-                                var row = level.deepCopy();
-                                ((com.fasterxml.jackson.databind.node.ObjectNode) row).put("source", replacement);
-                                retained.add(row);
-                            }
-                        }
-                    }
-                    for (Path source : approved) {
-                        int index = original.indexOf(source);
-                        for (var level : options.path("plan"))
-                            if (level.path("source").asInt(-1) == index) { levelNames.add(level.path("name").asText()); break; }
-                    }
-                    if (retained.size() < 2) {
-                        source.remoteCommandPending = false;
-                        browser.catalogStatus.setText("Fewer than two levels remain after duplicate filtering. Reopen the import and choose more levels.");
-                        return;
-                    }
-                    options.set("plan", retained);
-                    options.set("levelNames", levelNames);
+        var options = source.remoteMapper.createObjectNode();
+        options.set("preflight", preflight.path("preflight"));
+        options.set("duplicateAccepted", preflight.path("duplicateAccepted"));
+        options.put("multiLevel", action.equals("importMultiLevel"));
+        options.put("batch", action.equals("importFolder") || sources.size() != 1);
+        Path targetFolder = destination;
+        if (action.equals("import") && sources.size() == 1
+                && !sources.getFirst().getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".dmmpack")) {
+            var location = MapLocationDialog.show(browser.window(), remoteLocationLibrary(), "Import map", MaterialDesignF.FILE_IMPORT_OUTLINE,
+                    "Import", MapLibraryService.stripExtension(sources.getFirst().getFileName().toString()), targetFolder);
+            if (location.isEmpty()) { source.remoteCommandPending = false; browser.catalogStatus.setText(""); return; }
+            targetFolder = location.get().folder();
+            options.put("name", location.get().name());
+        } else if (!action.equals("importMultiLevel")) {
+            var location = MapLocationDialog.showFolder(browser.window(), remoteLocationLibrary(), "Import maps",
+                    MaterialDesignF.FILE_IMPORT_OUTLINE, "Import", targetFolder);
+            if (location.isEmpty()) { source.remoteCommandPending = false; browser.catalogStatus.setText(""); return; }
+            targetFolder = location.get();
+        }
+        java.util.List<Path> transferSources = sources;
+        if (action.equals("importMultiLevel")) {
+            var edited = editMultiLevelImport(sources, targetFolder, options);
+            if (edited == null) return;
+            targetFolder = edited.folder();
+            transferSources = edited.sources();
+        }
+        Path acceptedFolder = targetFolder;
+        if (action.equals("importMultiLevel") && !transferSources.isEmpty()) {
+            var original = transferSources;
+            preflightRemoteImport(original, guard, generation, true, (approved, result) -> {
+                if (retainApprovedLevels(options, original, approved, result))
                     uploadRemoteImports(action, acceptedFolder, root, approved, options, guard, generation, connection);
-                });
-            } else uploadRemoteImports(action, acceptedFolder, root, transferSources, options, guard, generation, connection);
+            });
+        } else uploadRemoteImports(action, acceptedFolder, root, transferSources, options, guard, generation, connection);
+    }
+
+    /** The folder and the level source files of a multilevel import after its dialogs. */
+    record MultiLevelImport(Path folder, java.util.List<Path> sources) {
+    }
+
+    /**
+     * Asks for the name and folder of a new multilevel map and lets the user arrange its levels, writing the name and
+     * the level plan into {@code options}; {@code null} when the user cancelled.
+     */
+    private MultiLevelImport editMultiLevelImport(java.util.List<Path> sources, Path targetFolder,
+                                                  com.fasterxml.jackson.databind.node.ObjectNode options) {
+        var name = MapLocationDialog.show(browser.window(), remoteLocationLibrary(), "Import multilevel map",
+                MaterialDesignL.LAYERS_PLUS, "Continue", "Multilevel map", targetFolder);
+        if (name.isEmpty()) { source.remoteCommandPending = false; return null; }
+        options.put("name", name.get().name());
+        Path folder = name.get().folder();
+        var names = MultiLevelService.defaultLevelNames(sources.stream()
+                .map(p -> MapLibraryService.stripExtension(p.getFileName().toString())).toList());
+        var rows = new java.util.ArrayList<LevelListDialog.Row>();
+        for (int i = 0; i < sources.size(); i++)
+            rows.add(new LevelListDialog.Row(new MultiLevelService.Dd2vtt(sources.get(i)), names.get(i),
+                    sources.get(i).getFileName().toString()));
+        Entry projection = source.remoteRoot;
+        var projectedLibrary = new MapLibraryService(projection.path(), new dmmt.service.ProjectService()) {
+            @Override public Entry scan() {
+                return new Entry(MapLibraryService.Kind.FOLDER, projection.name(), projection.path(), null, java.util.List.of());
+            }
+        };
+        var edited = LevelListDialog.show(browser.window(), projectedLibrary, "Import multilevel map", name.get().name(),
+                MaterialDesignL.LAYERS_PLUS, "Import", rows, false, RemoteLevelTransfers::pickLocalLevels);
+        if (edited.isEmpty()) { source.remoteCommandPending = false; browser.catalogStatus.setText(""); return null; }
+        var prepared = prepareRemoteLevelImport(edited.get(), options);
+        return new MultiLevelImport(folder, prepared);
+    }
+
+    /**
+     * Drops the levels whose source files the duplicate check rejected from the level plan in {@code options} and
+     * renumbers the rest to {@code approved}; false (with a status) when fewer than two levels remain.
+     */
+    private boolean retainApprovedLevels(com.fasterxml.jackson.databind.node.ObjectNode options, java.util.List<Path> original,
+                                         java.util.List<Path> approved, com.fasterxml.jackson.databind.JsonNode result) {
+        options.set("preflight", result.path("preflight"));
+        options.set("duplicateAccepted", result.path("duplicateAccepted"));
+        var retained = source.remoteMapper.createArrayNode();
+        var levelNames = source.remoteMapper.createArrayNode();
+        for (var level : options.path("plan")) {
+            int index = level.path("source").asInt(-1);
+            if (index == -1) retained.add(level);
+            else {
+                int replacement = approved.indexOf(original.get(index));
+                if (replacement >= 0) {
+                    var row = level.deepCopy();
+                    ((com.fasterxml.jackson.databind.node.ObjectNode) row).put("source", replacement);
+                    retained.add(row);
+                }
+            }
+        }
+        for (Path approvedFile : approved) {
+            int index = original.indexOf(approvedFile);
+            for (var level : options.path("plan"))
+                if (level.path("source").asInt(-1) == index) { levelNames.add(level.path("name").asText()); break; }
+        }
+        if (retained.size() < 2) {
+            source.remoteCommandPending = false;
+            browser.catalogStatus.setText("Fewer than two levels remain after duplicate filtering. Reopen the import and choose more levels.");
+            return false;
+        }
+        options.set("plan", retained);
+        options.set("levelNames", levelNames);
+        return true;
     }
 
     void uploadRemoteImports(String action, Path acceptedFolder, Path root, java.util.List<Path> sources,
