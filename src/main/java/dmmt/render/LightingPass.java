@@ -94,8 +94,8 @@ final class LightingPass {
      * the bright-core layer and below the base map's own walls/overlays/light-glow canvas. Multiplying the
      * map underneath by a per-pixel {@code lerp(white, presetColor, darknessHere)} colour darkens/tints it in
      * proportion to the map's own brightness and detail instead of overwriting it with a flat colour, so
-     * texture and contrast stay visible even in heavily darkened areas (most noticeable at Dawn/Dusk, which
-     * previously washed the whole map toward one flat colour). Day darkens enclosed rooms only when indoor darkness is on.
+     * texture and contrast stay visible even in heavily darkened areas (most noticeable at Dawn and Dusk). Day darkens
+     * enclosed rooms only when indoor darkness is on.
      */
     void renderAmbientLight(GraphicsContext gc, DmProject project, double width, double height, DmProject.CameraState camera, boolean playerMode) {
         LayerCache cache = playerMode ? playerAmbientCache : dmAmbientCache;
@@ -151,7 +151,7 @@ final class LightingPass {
      * {@link #drawLighting} and {@link #renderAmbientLight}: the light-glow overlay (colour highlight over lit
      * areas, normal alpha blend) and the ambient darkness/tint image (opaque, meant for a multiply-blended
      * layer). Both outputs are derived from the same per-pixel "how lit is this point" raster, computed once
-     * per frame and cached, so computing both costs no more than the glow alone used to.
+     * per frame and cached, so computing both costs about as much as the glow alone.
      */
     LightComposite ensureLightComposite(DmProject project, double width, double height, DmProject.CameraState camera,
                                         boolean playerMode, TimeOfDayPreset preset, double ambientBrightness, double darkness) {
