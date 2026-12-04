@@ -105,6 +105,11 @@ public class MultiLevelService {
         void report(int index, int total, String name);
     }
 
+    /**
+     * Guards reading and replacing manifest files. On Windows a file that is open for reading cannot be replaced, so a
+     * save waits for a read in progress instead of failing.
+     */
+    private static final Object MANIFEST_FILES = new Object();
     private final ObjectMapper mapper = JsonMappers.create()
             .enable(SerializationFeature.INDENT_OUTPUT)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -152,8 +157,16 @@ public class MultiLevelService {
         return manifestFile.toAbsolutePath().normalize().getParent();
     }
 
+    /**
+     * Reads the manifest. The file is read into memory under {@link #MANIFEST_FILES} and parsed afterwards, so a read on
+     * a background thread (adjacent-level prefetch, previews) never holds the file while a save replaces it.
+     */
     public MultiLevelManifest loadManifest(Path manifestFile) throws IOException {
-        var json = mapper.readTree(manifestFile.toFile());
+        byte[] bytes;
+        synchronized (MANIFEST_FILES) {
+            bytes = Files.readAllBytes(manifestFile);
+        }
+        var json = mapper.readTree(bytes);
         MultiLevelManifest manifest = mapper.treeToValue(json, MultiLevelManifest.class);
         manifest.setId(json.path("id").isTextual() ? json.path("id").asText() : null);
         if (manifest.getLevels() == null) {
@@ -170,8 +183,12 @@ public class MultiLevelService {
             }
             Files.createDirectories(manifestFile.toAbsolutePath().getParent());
             Path temp = manifestFile.resolveSibling(manifestFile.getFileName() + ".tmp");
-            mapper.writeValue(temp.toFile(), manifest);
-            Files.move(temp, manifestFile, StandardCopyOption.REPLACE_EXISTING);
+            byte[] bytes = mapper.writeValueAsBytes(manifest);
+            synchronized (MANIFEST_FILES) {
+                Files.write(temp, bytes);
+                // An atomic replace: a reader never finds the manifest missing or half written.
+                AtomicFiles.replace(temp, manifestFile);
+            }
         }
     }
 
