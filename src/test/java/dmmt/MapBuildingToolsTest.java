@@ -45,6 +45,25 @@ class MapBuildingToolsTest {
     }
 
     @Test
+    void placingALightNamesThePlacedLightAndReturnsToSelect() throws Exception {
+        onFx(() -> {
+            Fixture f = fixture();
+            f.app.statusBarView.statusLabel = new javafx.scene.control.Label();
+            f.app.canvas.setActiveTool(dmmt.app.editor.EditorTool.LIGHT_CANDLE);
+            f.click(200, 150, MouseButton.PRIMARY, false);
+            assertEquals(dmmt.app.editor.EditorTool.SELECT, f.app.state.getActiveTool());
+            assertEquals(1, f.project.getLighting().getLights().size());
+            assertTrue(f.app.statusBarView.statusLabel.getText().startsWith("Added candle."),
+                    f.app.statusBarView.statusLabel.getText());
+
+            f.app.canvas.setActiveTool(dmmt.app.editor.EditorTool.LIGHT_ADD);
+            f.click(100, 100, MouseButton.PRIMARY, false);
+            assertTrue(f.app.statusBarView.statusLabel.getText().startsWith("Added torch."),
+                    f.app.statusBarView.statusLabel.getText());
+        });
+    }
+
+    @Test
     void characterLightsShareTokenMenusAndPersistThroughHistoryAndHiddenMenuApiEdits() throws Exception {
         onFx(() -> {
             Fixture f = fixture();
