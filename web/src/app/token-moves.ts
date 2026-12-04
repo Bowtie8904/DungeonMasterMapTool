@@ -1,4 +1,4 @@
-import type { MoveCommit } from '../render';
+import type { MoveCommit } from '../map/input';
 import type { Store } from '../store';
 
 /** What token moves need from the App shell. */

@@ -2,7 +2,7 @@ import { logout } from '../api';
 import type { OnlineAudio } from '../audio';
 import { el } from '../core/dom';
 import { noticeDialog } from '../dialogs';
-import type { MapView } from '../render';
+import type { MapView } from '../map/map-view';
 import { markAudioGesture, settings } from '../settings';
 
 /** What the Settings section needs from the App shell. */

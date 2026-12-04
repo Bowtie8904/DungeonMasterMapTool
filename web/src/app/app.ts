@@ -12,7 +12,7 @@ import { backoffDelay, Connection } from '../net';
 import { NotesPanel } from '../notes';
 import { openPopout } from '../popout';
 import type { Actor, ServerMessage } from '../protocol';
-import { MapView } from '../render';
+import { MapView } from '../map/map-view';
 import { settings } from '../settings';
 import { postCompendiumCard, type SharedEntry } from '../shared-cards';
 import { Store } from '../store';

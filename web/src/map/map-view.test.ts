@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameState, Measurement, Overlay } from './protocol';
-import { MapView } from './render';
-import { Store } from './store';
+import { GameState, Measurement, Overlay } from '../protocol';
+import { MapView } from './map-view';
+import { Store } from '../store';
 
 class CanvasStub {
   style = { cursor: '', touchAction: '' };
