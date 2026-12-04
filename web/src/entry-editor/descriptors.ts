@@ -360,6 +360,13 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
           }),
         },
       })),
+      // Task TX3c: the Elemental Aura: Earth bonus.
+      partyGrant: advanced(field('Gives the party', 'group', 'While a character has this effect, every party character has a copy of another effect they cannot remove.', {
+        fields: {
+          effect: field('Effect for the party', 'effect', 'The effect each party character gets, one per character who has this one.', { shape: 'effect' }),
+          dismiss: field('Why it cannot be removed', 'text', 'Shown on the copy\'s Remove button.'),
+        },
+      })),
       lockedHp: advanced(field('Locked HP', 'number', 'HP slots the effect keeps marked.')),
       weapon: advanced(field('Weapon', 'group', 'A weapon the effect gives.', { shape: 'effectWeapon' })),
       features: advanced(field('Features', 'list', 'Features the effect gives.', { shape: 'effectFeature' })),
@@ -1405,6 +1412,32 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       move: choice('Opens', 'The death move the action opens.', opts(['risk', 'Risk It All'], ['avoid', 'Avoid Death'], ['spectral', 'spectral form'],
         ['egg', 'egg'], ['battleHardened', 'battle-hardened'], ['unbreakable', 'unbreakable']),
         { placement: place(['action'], 'Only in an action.') }),
+      // Task TX3c: what the death move dialog, the chat and the reports show of this option; which ones are needed depends on the kind.
+      texts: field('What players see', 'group', 'The death move\'s texts. Which ones are needed depends on its kind.', {
+        placement: place(['passive'], 'Only in an always-on behaviour.'),
+        fields: {
+          title: field('Option title', 'name', 'The option\'s name in the death move dialog and on its chat roll, such as "Spectral Form".'),
+          description: field('Dialog text', 'text', 'What the dialog says about the option before it is chosen.'),
+          result: field('Result', 'text', 'The chat line after the move. {amount} is the HP cleared (or the recovery for Won\'t Stay Dead); {narrative} is the narrative below.'),
+          narrative: field('Narrative', 'text', 'The line added to the character\'s death narrative (the Cathartoid Egg).'),
+          blocked: field('Why it is unavailable', 'text', 'Shown when the option cannot be used (no token left, no egg, not in the loadout).'),
+          effectName: field('Effect name', 'name', 'The name of the effect the move gives (Spectral Form).'),
+          effectText: field('Effect text', 'text', 'The text of the effect the move gives.'),
+          ended: field('Ended line', 'text', 'The report line when the effect ends. {actor} is the character.'),
+          contribution: field('Roll label', 'name', 'The label of the move\'s d6 in the roll breakdown (Unbreakable).'),
+          field: field('Dialog field', 'name', 'The label of the bonus\'s field in the dialog, such as "Optional Hope spend (Blessed)".'),
+          confirm: field('Confirmation', 'name', 'The Mask\'s "I am wearing it" box, or Won\'t Stay Dead\'s confirm button.'),
+          confirmMissing: field('Unconfirmed message', 'text', 'Shown when the Mask is spent without confirming it is worn.'),
+          wrongMove: field('Wrong move message', 'text', 'Shown when the Hope spend is used with a move it does not apply to.'),
+          notEnough: field('Not enough Hope message', 'text', 'Shown when the character does not have the Hope to spend.'),
+          resultLast: field('Last HP result', 'text', 'Won\'t Stay Dead\'s chat line when it marks the last HP.'),
+          applied: field('Recovery line', 'text', 'Won\'t Stay Dead\'s line for the recovery that follows; {recovery} is the applied recovery.'),
+          unavailable: field('Unavailable message', 'text', 'Shown when Won\'t Stay Dead cannot be used for this roll.'),
+          consumed: field('Used line', 'text', 'The report line when the ward is used. {actor} is its holder, {caster} who gave it, {amount} the HP cleared.'),
+          consumedNone: field('Used, nothing cleared', 'text', 'The report line when the ward is used but no HP could be cleared; same placeholders.'),
+          restEnded: field('Rest line', 'text', 'The report line when the caster\'s long rest ends their wards. {actor} is the caster.'),
+        },
+      }),
     },
     defaults: { kind: 'hopeBonus' },
     summary: 'Death move:[ {kind}][ opens {move}].',
@@ -1481,6 +1514,14 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       dice: field('Damage dice steps', 'list', 'The damage dice it grows through.', { item: 'name' }),
       ranges: field('Range steps', 'list', 'The ranges it grows through.', { item: 'name' }),
       options: field('Training', 'list', 'The training options.', { shape: 'companionOption' }),
+      // Task TX3c: the companion's attack row and the text of its rolls' source.
+      texts: field('What players see', 'group', 'The companion\'s attack row and command texts.', {
+        fields: {
+          weaponFeature: field('Attack feature name', 'name', 'The feature named on the companion\'s attack row, such as "Companion".'),
+          weaponText: field('Attack feature text', 'text', 'The text of that feature.'),
+          command: field('Command text', 'text', 'Shown with a companion roll: how commanding the companion works.'),
+        },
+      }),
     },
     defaults: { evasion: 10, stress: 0, maxStress: 3, damage: 'd6', range: 'Melee', dice: ['d6'], ranges: ['Melee'], options: [] },
     summary: 'A companion (Evasion {evasion}, {maxStress} Stress slots).',
