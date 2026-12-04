@@ -510,81 +510,94 @@ final class MultiLevelController {
             if (toSave != null) {
                 app.mapSession.saveTo(saveTarget, toSave);
             }
-            MultiLevelService levels = app.mapLibrary.multiLevels();
-            MultiLevelService.Progress progress = (index, total, levelName) -> Platform.runLater(
-                    () -> app.status(busy.replace("...", "") + " " + index + "/" + total + ": " + levelName + "..."));
-            MultiLevelService.ApplyResult result = work.run(levels, progress);
-            Path movedTo = openFile == null ? null
-                    : MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null), openFile);
-            if (openResult && result.manifestFile() != null) {
-                MultiLevelService.LoadedLevel loaded = levels.loadLevelForPreparation(result.manifestFile(), null);
-                MapSessionController.LoadedProject ready = app.mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
-                        MapSessionController.LevelContext.of(result.manifestFile(), loaded), dm, player);
-                levels.activateLevel(result.manifestFile(), loaded);
-                return new LevelPlanOutcome(result, ready, false, null);
-            }
-            if (movedTo != null) {
-                return new LevelPlanOutcome(result, loadAnyMap(levels, movedTo, null, dm, player), false, null);
-            }
-            if (openFile != null && !Files.exists(openFile)) {
-                if (openManifest != null && Files.isRegularFile(openManifest)) {
-                    return new LevelPlanOutcome(result, loadAnyMap(levels, openManifest, null, dm, player), false, null);
-                }
-                Path collapsed = result.collapsedMap();
-                if (openManifest != null && collapsed != null
-                        && collapsed.toAbsolutePath().normalize().getParent().equals(openManifest.getParent())) {
-                    return new LevelPlanOutcome(result, loadAnyMap(levels, collapsed, null, dm, player), false, null);
-                }
-                return new LevelPlanOutcome(result, null, true, null);
-            }
-            if (openManifest != null && Files.isRegularFile(openManifest)) {
-                return new LevelPlanOutcome(result, null, false, levels.loadManifest(openManifest));
-            }
-            return new LevelPlanOutcome(result, null, false, null);
-        }, outcome -> {
-            try {
-                MultiLevelService.ApplyResult result = outcome.result();
-                if (toSave != null && app.state.getProject() == savedProject) {
-                    app.mapSession.markSaved(toSave, version);
-                }
-                if (outcome.loaded() != null) {
-                    ImagePyramidStore.shared().adopt(outcome.loaded().images());
-                    app.switchProject(outcome.loaded().project(), outcome.loaded().file(), outcome.loaded().level());
-                } else if (outcome.fresh()) {
-                    app.switchProject(app.mapSession.freshProject(), null);
-                } else if (outcome.manifest() != null && app.state.getProject() == savedProject) {
-                    app.state.setMultiLevelManifest(outcome.manifest());
-                    updateLevelSwitcher();
-                    app.mapSession.updateWindowTitle();
-                    app.mapBrowser.updateCurrentMap();
-                    app.mapSession.scheduleAdjacentPrefetch();
-                }
-                if (app.playerWindow.frozenPlayerProjectFile != null) {
-                    Path frozenMoved = MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null),
-                            app.playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
-                    if (frozenMoved != null) {
-                        app.playerWindow.frozenPlayerProjectFile = frozenMoved;
-                    }
-                }
-                app.mapBrowser.refresh();
-                app.mapBrowser.invalidateThumbnails();
-                Path select = result.manifestFile() != null ? result.manifestFile() : result.collapsedMap();
-                if (select == null && !result.movedMaps().isEmpty()) {
-                    select = result.movedMaps().values().iterator().next();
-                }
-                if (select != null) {
-                    app.mapBrowser.select(select);
-                }
-                app.status(doneMessage.apply(result));
-                if (app.remoteMapsHost != null) app.remoteMapsHost.invalidate();
-            } finally {
-                app.mapSession.setMapLoading(false, null);
-            }
-        }, ex -> {
+            return planLevelChange(busy, openResult, work, openFile, openManifest, dm, player);
+        }, outcome -> showLevelChange(outcome, toSave, savedProject, version, doneMessage), ex -> {
             app.mapSession.setMapLoading(false, null);
             Dialogs.error(app.primaryStage, failureTitle, ex.getMessage());
             app.mapBrowser.refresh();
         });
+    }
+
+    /**
+     * Background part of a level change: runs the work and finds what to open afterwards (the new multilevel map, the
+     * open map where it moved, the nearest remaining level or collapsed map, a fresh map, or a reloaded manifest).
+     */
+    private LevelPlanOutcome planLevelChange(String busy, boolean openResult, LevelWork work, Path openFile, Path openManifest,
+                                             ImagePyramidStore.Viewport dm, ImagePyramidStore.Viewport player) throws IOException {
+        MultiLevelService levels = app.mapLibrary.multiLevels();
+        MultiLevelService.Progress progress = (index, total, levelName) -> Platform.runLater(
+                () -> app.status(busy.replace("...", "") + " " + index + "/" + total + ": " + levelName + "..."));
+        MultiLevelService.ApplyResult result = work.run(levels, progress);
+        Path movedTo = openFile == null ? null
+                : MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null), openFile);
+        if (openResult && result.manifestFile() != null) {
+            MultiLevelService.LoadedLevel loaded = levels.loadLevelForPreparation(result.manifestFile(), null);
+            MapSessionController.LoadedProject ready = app.mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
+                    MapSessionController.LevelContext.of(result.manifestFile(), loaded), dm, player);
+            levels.activateLevel(result.manifestFile(), loaded);
+            return new LevelPlanOutcome(result, ready, false, null);
+        }
+        if (movedTo != null) {
+            return new LevelPlanOutcome(result, loadAnyMap(levels, movedTo, null, dm, player), false, null);
+        }
+        if (openFile != null && !Files.exists(openFile)) {
+            if (openManifest != null && Files.isRegularFile(openManifest)) {
+                return new LevelPlanOutcome(result, loadAnyMap(levels, openManifest, null, dm, player), false, null);
+            }
+            Path collapsed = result.collapsedMap();
+            if (openManifest != null && collapsed != null
+                    && collapsed.toAbsolutePath().normalize().getParent().equals(openManifest.getParent())) {
+                return new LevelPlanOutcome(result, loadAnyMap(levels, collapsed, null, dm, player), false, null);
+            }
+            return new LevelPlanOutcome(result, null, true, null);
+        }
+        if (openManifest != null && Files.isRegularFile(openManifest)) {
+            return new LevelPlanOutcome(result, null, false, levels.loadManifest(openManifest));
+        }
+        return new LevelPlanOutcome(result, null, false, null);
+    }
+
+    /** Opens what the level change left to open and refreshes the library and the frozen player map's file. */
+    private void showLevelChange(LevelPlanOutcome outcome, DmProject toSave, DmProject savedProject, long version,
+                                 Function<MultiLevelService.ApplyResult, String> doneMessage) {
+        try {
+            MultiLevelService.ApplyResult result = outcome.result();
+            if (toSave != null && app.state.getProject() == savedProject) {
+                app.mapSession.markSaved(toSave, version);
+            }
+            if (outcome.loaded() != null) {
+                ImagePyramidStore.shared().adopt(outcome.loaded().images());
+                app.switchProject(outcome.loaded().project(), outcome.loaded().file(), outcome.loaded().level());
+            } else if (outcome.fresh()) {
+                app.switchProject(app.mapSession.freshProject(), null);
+            } else if (outcome.manifest() != null && app.state.getProject() == savedProject) {
+                app.state.setMultiLevelManifest(outcome.manifest());
+                updateLevelSwitcher();
+                app.mapSession.updateWindowTitle();
+                app.mapBrowser.updateCurrentMap();
+                app.mapSession.scheduleAdjacentPrefetch();
+            }
+            if (app.playerWindow.frozenPlayerProjectFile != null) {
+                Path frozenMoved = MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null),
+                        app.playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
+                if (frozenMoved != null) {
+                    app.playerWindow.frozenPlayerProjectFile = frozenMoved;
+                }
+            }
+            app.mapBrowser.refresh();
+            app.mapBrowser.invalidateThumbnails();
+            Path select = result.manifestFile() != null ? result.manifestFile() : result.collapsedMap();
+            if (select == null && !result.movedMaps().isEmpty()) {
+                select = result.movedMaps().values().iterator().next();
+            }
+            if (select != null) {
+                app.mapBrowser.select(select);
+            }
+            app.status(doneMessage.apply(result));
+            if (app.remoteMapsHost != null) app.remoteMapsHost.invalidate();
+        } finally {
+            app.mapSession.setMapLoading(false, null);
+        }
     }
 
     /** Loads {@code file} as whatever it is now: a multilevel map, a level of one, or an ordinary map. */

@@ -153,163 +153,8 @@ final class OnlinePlayController {
     void createOnlinePlay() {
         Path campaigns = AppSettings.resolveConfiguredFolder(app.preferences.getFile(), Tuning.ONLINE_CAMPAIGNS_DIR.get(),
                 "dmmap-campaigns");
-        app.onlineController = new OnlineSessionController(campaigns, new OnlineSessionController.App() {
-            @Override public DmProject project() { return app.state.getProject(); }
-            @Override public Path projectFile() { return app.state.getProjectFile(); }
-            @Override public String mapId() {
-                return app.state.getMultiLevelManifest() != null ? app.state.getMultiLevelManifest().getId() : app.state.getProject().getId();
-            }
-            @Override public String levelId() {
-                return app.state.getMultiLevelManifest() != null && app.state.getCurrentLevelId() != null ? app.state.getCurrentLevelId() : app.state.getProject().getId();
-            }
-            @Override public boolean showGrid() { return app.showPlayerGrid; }
-            @Override public String mapName() {
-                return app.state.getProjectFile() == null ? "" : MapBrowser.displayName(app.state.getMultiLevelFile() != null ? app.state.getMultiLevelFile() : app.state.getProjectFile());
-            }
-            @Override public OnlineSessionController.PlayerMap playerMap() {
-                OnlineMapCoordinator.OnlinePlayerMap live = app.onlineMaps.currentOnlineMap();
-                OnlineMapCoordinator.ParkedOnlineMap parked = app.onlineMaps.onlinePlayerMaps.get(app.onlineMaps.onlineMapKeyOf(null, live.key()));
-                return OnlineMapCoordinator.toControllerMap(parked == null ? live : parked.map);
-            }
-            @Override public List<OnlineSessionController.PlayerMap> playerMaps() {
-                OnlineMapCoordinator.OnlinePlayerMap live = app.onlineMaps.currentOnlineMap();
-                List<OnlineSessionController.PlayerMap> maps = new ArrayList<>();
-                if (app.onlineMaps.onlineMapOccupied(live.key(), live.key())) maps.add(OnlineMapCoordinator.toControllerMap(live));
-                for (OnlineMapCoordinator.ParkedOnlineMap entry : app.onlineMaps.onlinePlayerMaps.values()) {
-                    if (!entry.map.key().equals(live.key())) maps.add(OnlineMapCoordinator.toControllerMap(entry.map));
-                }
-                if (maps.isEmpty()) maps.add(playerMap());
-                return maps;
-            }
-            @Override public Map<String, String> playerMapAssignments() {
-                String live = app.onlineMaps.liveOnlineMapKey();
-                Map<String, String> assignments = new LinkedHashMap<>();
-                app.onlineMaps.onlinePlayerLocations.forEach((playerId, key) -> {
-                    if (app.onlineMaps.validOnlineMapKey(key, live) != null) assignments.put(playerId, key);
-                });
-                return assignments;
-            }
-            @Override public void applyMove(String tokenId, double x, double y) {
-                app.tokenEditing.applyPlayerMove(tokenId, x, y);
-                app.renderDm();
-                app.playerWindow.renderPlayer();
-            }
-            @Override public void applyRotation(String tokenId, double rotationDeg) {
-                app.tokenEditing.changeToken(tokenId, "Rotate player token", token -> token.setRotationDeg(rotationDeg));
-                app.renderDm();
-                app.playerWindow.renderPlayer();
-            }
-            @Override public void togglePortal(DmProject.Interactable portal) {
-                app.wallEditing.toggleInteractable(portal);
-            }
-            @Override public void applyOverlay(String id, DmProject.OverlayShape shape) {
-                DmProject.OverlayShape before = app.overlayEditing.cloneOverlayOrNull(app.overlayEditing.findOverlay(id));
-                app.overlayEditing.applyOverlayState(id, shape);
-                app.overlayEditing.recordOverlayChange("Player drawing", id, before, shape);
-                app.renderDm();
-                app.playerWindow.renderPlayer();
-            }
-            private OnlineMapCoordinator.ParkedOnlineMap requireParked(DmProject target) {
-                OnlineMapCoordinator.ParkedOnlineMap entry = app.onlineMaps.parkedOnlineMap(target);
-                if (entry == null) throw new IllegalStateException("Players are no longer on that map.");
-                return entry;
-            }
-            @Override public void applyPlayerMove(DmProject target, String tokenId, double x, double y) {
-                if (target == app.state.getProject()) {
-                    applyMove(tokenId, x, y);
-                } else {
-                    var token = requireParked(target).map.project().getTokens().stream()
-                            .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
-                    token.setX(x);
-                    token.setY(y);
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void applyPlayerRotation(DmProject target, String tokenId, double rotationDeg) {
-                if (target == app.state.getProject()) {
-                    applyRotation(tokenId, rotationDeg);
-                } else {
-                    var token = requireParked(target).map.project().getTokens().stream()
-                            .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
-                    token.setRotationDeg(rotationDeg);
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void togglePlayerPortal(DmProject target, DmProject.Interactable portal) {
-                if (target == app.state.getProject()) {
-                    togglePortal(portal);
-                } else {
-                    requireParked(target);
-                    portal.setState("open".equalsIgnoreCase(portal.getState()) ? "closed" : "open");
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
-                if (target == app.state.getProject()) {
-                    applyOverlay(id, shape);
-                } else {
-                    var overlays = requireParked(target).map.project().getOverlays();
-                    int index = -1;
-                    for (int i = 0; i < overlays.size(); i++) {
-                        if (id.equals(overlays.get(i).getId())) { index = i; break; }
-                    }
-                    if (shape == null) {
-                        if (index >= 0) overlays.remove(index);
-                    } else if (index >= 0) {
-                        overlays.set(index, app.overlayEditing.cloneOverlay(shape));
-                    } else {
-                        overlays.add(app.overlayEditing.cloneOverlay(shape));
-                    }
-                    playerStateChanged(target);
-                }
-            }
-            @Override public void playerStateChanged(DmProject changed) {
-                OnlineMapCoordinator.ParkedOnlineMap entry = app.onlineMaps.parkedOnlineMap(changed);
-                if (entry != null) {
-                    entry.dirty = true;
-                    entry.lighting.update(entry.map.project());
-                }
-            }
-            @Override public void beforeStop() throws IOException {
-                if (app.state.isIoBusy()) throw new IOException("Wait for the current file operation.");
-                try {
-                    app.onlineMaps.saveOnlinePlayerMap();
-                } catch (IOException | RuntimeException ex) {
-                    app.onlineMaps.reportOnlineMapFailure("Could not stop Online Play", ex);
-                    throw ex;
-                }
-                app.onlineMaps.clearOnlinePlayerMaps();
-            }
-            @Override public void measurementsChanged() {
-                if (app.dmBaseCanvas != null) app.renderDm();
-            }
-            @Override public void status(String text) { app.status(text); }
-            @Override public void actorResourcesChanged() { app.tokenEditing.refreshActorTokenResources(); }
-            @Override public AudioEngine audioEngine() {
-                return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.engine();
-            }
-            @Override public AudioLibraryService audioLibrary() {
-                return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.library();
-            }
-            @Override public void changed() {
-                if (app.onlinePanel != null) app.onlinePanel.refresh();
-                updateOnlinePausedBanner();
-                updateFearOverlay();
-                app.controls.applySectionVisibility();
-                app.onlineMaps.updateOnlineMapControls();
-                if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
-            }
-            @Override public void actorLightSettingsChanged(String campaignId, String actorId,
-                                                           Campaign.ActorLightSettings settings) {
-                if (app.onlinePanel != null) app.onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);
-            }
-            @Override public void equipmentLightRevealChanged(DmProject changedProject, String lightId) {
-                if (changedProject == app.state.getProject()) app.lightingEngine.invalidatePersistentReveal(lightId);
-                OnlineMapCoordinator.ParkedOnlineMap parked = app.onlineMaps.parkedOnlineMap(changedProject);
-                if (parked != null) parked.lighting.invalidatePersistentReveal(lightId);
-            }
-        });
-        // Task CE3: with the setting empty, the working catalog folder beside the settings file is brought up to the shipped
+        app.onlineController = new OnlineSessionController(campaigns, new SessionHost());
+        // With the setting empty, the working catalog folder beside the settings file is brought up to the shipped
         // catalogs once per run (entries the DM saved or edited are kept and reported, never replaced).
         app.onlineController.setCompendiumDirectory(() -> ShippedCatalogs.compendiumFolder(app.preferences.getFile(),
                 Tuning.ONLINE_DAGGERHEART_DIR.get()));
@@ -318,90 +163,7 @@ final class OnlinePlayController {
         } catch (IOException | IllegalArgumentException ex) {
             app.statusFailure("Could not refresh character lights: " + ex.getMessage(), ex);
         }
-        app.onlinePanel = new OnlinePlayPanel(app.onlineController, new OnlinePlayPanel.Actions() {
-            @Override public void rosterChanged(List<OnlineSessionServer.RosterEntry> entries) {
-                if (app.connectedPlayersOverlay != null) {
-                    app.connectedPlayersOverlay.update(app.onlineController.running() ? app.onlineController.campaign() : null,
-                            entries, app.onlineController.paused());
-                }
-            }
-            @Override public void placeActor(Campaign campaign, Campaign.Actor actor) {
-                app.tokenEditing.placeCampaignActor(campaign, actor);
-            }
-            @Override public void locateOrPlaceActor(Campaign campaign, Campaign.Actor actor) {
-                app.tokenEditing.locateOrPlaceCampaignActor(campaign, actor);
-            }
-            @Override public void selectActorToken(Campaign campaign, Campaign.Actor actor) {
-                if (app.state.getProject() == null || campaign == null || actor == null) return;
-                app.state.getProject().getTokens().stream()
-                        .filter(token -> actor.getId().equals(token.getActorId())
-                                && campaign.getId().equals(token.getCampaignId()))
-                        .findFirst().ifPresent(token -> {
-                            app.groupSelection.clearSingleSelection();
-                            app.state.setSelectedTokenId(token.getId());
-                            app.renderDm();
-                        });
-            }
-            @Override public void openSheet(Campaign campaign, Campaign.Actor actor) {
-                openCharacterSheet(campaign, actor);
-            }
-            @Override public List<OnlinePlayPanel.MapAdversary> mapAdversaries() {
-                if (app.state.getProject() == null) return List.of();
-                return app.state.getProject().getTokens().stream().filter(app.tokenEditing::isAdversary)
-                        .map(token -> {
-                            DmProject.TokenDefinition definition =
-                                    app.state.getProject().getTokenDefinitions().get(token.getDefinitionId());
-                            DaggerheartAdversary adversary = definition.getAdversary();
-                            DaggerheartAdversary.CombatState state = token.getAdversaryState();
-                            return new OnlinePlayPanel.MapAdversary(token.getId(),
-                                    Objects.requireNonNullElse(definition.getName(),
-                                            Objects.requireNonNullElse(adversary.getName(),
-                                                    token.getDefinitionId())),
-                                    state == null ? 0 : state.getMarkedHp(), adversary.getMaxHp(),
-                                    state != null && state.isDead());
-                        }).toList();
-            }
-            @Override public void locateToken(String tokenId) {
-                app.tokenEditing.focusTokenOnMap(tokenId);
-            }
-            @Override public void mapAdversariesChanged() {
-                app.controls.updateOnlineSidebarVisibility();
-            }
-            @Override public int foreignActorTokens(Campaign campaign) {
-                return app.state.getProject() == null ? 0 : (int) app.state.getProject().getTokens().stream()
-                        .filter(t -> TokenEditing.isForeignActorToken(t, campaign)).count();
-            }
-            @Override public Set<String> actorsOnMap(Campaign campaign) {
-                if (app.state.getProject() == null || campaign == null) return Set.of();
-                return app.state.getProject().getTokens().stream()
-                        .filter(t -> t.getActorId() != null && campaign.getId().equals(t.getCampaignId()))
-                        .map(DmProject.TokenInstance::getActorId)
-                        .collect(Collectors.toUnmodifiableSet());
-            }
-            @Override public Map<String, ActorTokenResources> actorResources(
-                    Campaign campaign) {
-                return campaign != null && campaign.getId().equals(actorResourceCampaignId)
-                        ? actorResourceCache : Map.of();
-            }
-            @Override public void removeForeignActorTokens(Campaign campaign) {
-                app.tokenEditing.removeForeignActorTokensOf(campaign);
-            }
-            @Override public void campaignSelected(Campaign campaign) {
-                app.tokenEditing.refreshActorTokenResources(campaign);
-                app.controls.updateOnlineSidebarVisibility();
-                String id = campaign == null ? null : campaign.getId();
-                if (Objects.equals(colorCampaignId, id)) return;
-                colorCampaignId = id;
-                app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
-                if (app.controls.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
-                    app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
-                }
-                if (app.controls.measureColorPicker != null) {
-                    app.controls.measureColorPicker.setValue(Color.web(campaign == null
-                            ? Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
-                }
-            }
-        });
+        app.onlinePanel = new OnlinePlayPanel(app.onlineController, new PanelActions());
         if (app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true)) {
             app.onlinePanel.restoreCampaign(app.preferences.get(DungeonMasterMapToolApplication.PREF_ONLINE_LAST_CAMPAIGN, ""));
         }
@@ -487,6 +249,250 @@ final class OnlinePlayController {
             return KeyCode.valueOf(name.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return null;
+        }
+    }
+
+    /** What the online session needs from the editor: the open map, the maps players are on, and player edits. */
+    private final class SessionHost implements OnlineSessionController.App {
+        @Override public DmProject project() { return app.state.getProject(); }
+        @Override public Path projectFile() { return app.state.getProjectFile(); }
+        @Override public String mapId() {
+            return app.state.getMultiLevelManifest() != null ? app.state.getMultiLevelManifest().getId() : app.state.getProject().getId();
+        }
+        @Override public String levelId() {
+            return app.state.getMultiLevelManifest() != null && app.state.getCurrentLevelId() != null ? app.state.getCurrentLevelId() : app.state.getProject().getId();
+        }
+        @Override public boolean showGrid() { return app.showPlayerGrid; }
+        @Override public String mapName() {
+            return app.state.getProjectFile() == null ? "" : MapBrowser.displayName(app.state.getMultiLevelFile() != null ? app.state.getMultiLevelFile() : app.state.getProjectFile());
+        }
+        @Override public OnlineSessionController.PlayerMap playerMap() {
+            OnlineMapCoordinator.OnlinePlayerMap live = app.onlineMaps.currentOnlineMap();
+            OnlineMapCoordinator.ParkedOnlineMap parked = app.onlineMaps.onlinePlayerMaps.get(app.onlineMaps.onlineMapKeyOf(null, live.key()));
+            return OnlineMapCoordinator.toControllerMap(parked == null ? live : parked.map);
+        }
+        @Override public List<OnlineSessionController.PlayerMap> playerMaps() {
+            OnlineMapCoordinator.OnlinePlayerMap live = app.onlineMaps.currentOnlineMap();
+            List<OnlineSessionController.PlayerMap> maps = new ArrayList<>();
+            if (app.onlineMaps.onlineMapOccupied(live.key(), live.key())) maps.add(OnlineMapCoordinator.toControllerMap(live));
+            for (OnlineMapCoordinator.ParkedOnlineMap entry : app.onlineMaps.onlinePlayerMaps.values()) {
+                if (!entry.map.key().equals(live.key())) maps.add(OnlineMapCoordinator.toControllerMap(entry.map));
+            }
+            if (maps.isEmpty()) maps.add(playerMap());
+            return maps;
+        }
+        @Override public Map<String, String> playerMapAssignments() {
+            String live = app.onlineMaps.liveOnlineMapKey();
+            Map<String, String> assignments = new LinkedHashMap<>();
+            app.onlineMaps.onlinePlayerLocations.forEach((playerId, key) -> {
+                if (app.onlineMaps.validOnlineMapKey(key, live) != null) assignments.put(playerId, key);
+            });
+            return assignments;
+        }
+        @Override public void applyMove(String tokenId, double x, double y) {
+            app.tokenEditing.applyPlayerMove(tokenId, x, y);
+            app.renderDm();
+            app.playerWindow.renderPlayer();
+        }
+        @Override public void applyRotation(String tokenId, double rotationDeg) {
+            app.tokenEditing.changeToken(tokenId, "Rotate player token", token -> token.setRotationDeg(rotationDeg));
+            app.renderDm();
+            app.playerWindow.renderPlayer();
+        }
+        @Override public void togglePortal(DmProject.Interactable portal) {
+            app.wallEditing.toggleInteractable(portal);
+        }
+        @Override public void applyOverlay(String id, DmProject.OverlayShape shape) {
+            DmProject.OverlayShape before = app.overlayEditing.cloneOverlayOrNull(app.overlayEditing.findOverlay(id));
+            app.overlayEditing.applyOverlayState(id, shape);
+            app.overlayEditing.recordOverlayChange("Player drawing", id, before, shape);
+            app.renderDm();
+            app.playerWindow.renderPlayer();
+        }
+        private OnlineMapCoordinator.ParkedOnlineMap requireParked(DmProject target) {
+            OnlineMapCoordinator.ParkedOnlineMap entry = app.onlineMaps.parkedOnlineMap(target);
+            if (entry == null) throw new IllegalStateException("Players are no longer on that map.");
+            return entry;
+        }
+        @Override public void applyPlayerMove(DmProject target, String tokenId, double x, double y) {
+            if (target == app.state.getProject()) {
+                applyMove(tokenId, x, y);
+            } else {
+                var token = requireParked(target).map.project().getTokens().stream()
+                        .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
+                token.setX(x);
+                token.setY(y);
+                playerStateChanged(target);
+            }
+        }
+        @Override public void applyPlayerRotation(DmProject target, String tokenId, double rotationDeg) {
+            if (target == app.state.getProject()) {
+                applyRotation(tokenId, rotationDeg);
+            } else {
+                var token = requireParked(target).map.project().getTokens().stream()
+                        .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
+                token.setRotationDeg(rotationDeg);
+                playerStateChanged(target);
+            }
+        }
+        @Override public void togglePlayerPortal(DmProject target, DmProject.Interactable portal) {
+            if (target == app.state.getProject()) {
+                togglePortal(portal);
+            } else {
+                requireParked(target);
+                portal.setState("open".equalsIgnoreCase(portal.getState()) ? "closed" : "open");
+                playerStateChanged(target);
+            }
+        }
+        @Override public void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
+            if (target == app.state.getProject()) {
+                applyOverlay(id, shape);
+            } else {
+                var overlays = requireParked(target).map.project().getOverlays();
+                int index = -1;
+                for (int i = 0; i < overlays.size(); i++) {
+                    if (id.equals(overlays.get(i).getId())) { index = i; break; }
+                }
+                if (shape == null) {
+                    if (index >= 0) overlays.remove(index);
+                } else if (index >= 0) {
+                    overlays.set(index, app.overlayEditing.cloneOverlay(shape));
+                } else {
+                    overlays.add(app.overlayEditing.cloneOverlay(shape));
+                }
+                playerStateChanged(target);
+            }
+        }
+        @Override public void playerStateChanged(DmProject changed) {
+            OnlineMapCoordinator.ParkedOnlineMap entry = app.onlineMaps.parkedOnlineMap(changed);
+            if (entry != null) {
+                entry.dirty = true;
+                entry.lighting.update(entry.map.project());
+            }
+        }
+        @Override public void beforeStop() throws IOException {
+            if (app.state.isIoBusy()) throw new IOException("Wait for the current file operation.");
+            try {
+                app.onlineMaps.saveOnlinePlayerMap();
+            } catch (IOException | RuntimeException ex) {
+                app.onlineMaps.reportOnlineMapFailure("Could not stop Online Play", ex);
+                throw ex;
+            }
+            app.onlineMaps.clearOnlinePlayerMaps();
+        }
+        @Override public void measurementsChanged() {
+            if (app.dmBaseCanvas != null) app.renderDm();
+        }
+        @Override public void status(String text) { app.status(text); }
+        @Override public void actorResourcesChanged() { app.tokenEditing.refreshActorTokenResources(); }
+        @Override public AudioEngine audioEngine() {
+            return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.engine();
+        }
+        @Override public AudioLibraryService audioLibrary() {
+            return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.library();
+        }
+        @Override public void changed() {
+            if (app.onlinePanel != null) app.onlinePanel.refresh();
+            updateOnlinePausedBanner();
+            updateFearOverlay();
+            app.controls.applySectionVisibility();
+            app.onlineMaps.updateOnlineMapControls();
+            if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
+        }
+        @Override public void actorLightSettingsChanged(String campaignId, String actorId,
+                                                       Campaign.ActorLightSettings settings) {
+            if (app.onlinePanel != null) app.onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);
+        }
+        @Override public void equipmentLightRevealChanged(DmProject changedProject, String lightId) {
+            if (changedProject == app.state.getProject()) app.lightingEngine.invalidatePersistentReveal(lightId);
+            OnlineMapCoordinator.ParkedOnlineMap parked = app.onlineMaps.parkedOnlineMap(changedProject);
+            if (parked != null) parked.lighting.invalidatePersistentReveal(lightId);
+        }
+    }
+
+    /** What the online play panel asks of the editor: placing and finding actor tokens, sheets and adversaries. */
+    private final class PanelActions implements OnlinePlayPanel.Actions {
+        @Override public void rosterChanged(List<OnlineSessionServer.RosterEntry> entries) {
+            if (app.connectedPlayersOverlay != null) {
+                app.connectedPlayersOverlay.update(app.onlineController.running() ? app.onlineController.campaign() : null,
+                        entries, app.onlineController.paused());
+            }
+        }
+        @Override public void placeActor(Campaign campaign, Campaign.Actor actor) {
+            app.tokenEditing.placeCampaignActor(campaign, actor);
+        }
+        @Override public void locateOrPlaceActor(Campaign campaign, Campaign.Actor actor) {
+            app.tokenEditing.locateOrPlaceCampaignActor(campaign, actor);
+        }
+        @Override public void selectActorToken(Campaign campaign, Campaign.Actor actor) {
+            if (app.state.getProject() == null || campaign == null || actor == null) return;
+            app.state.getProject().getTokens().stream()
+                    .filter(token -> actor.getId().equals(token.getActorId())
+                            && campaign.getId().equals(token.getCampaignId()))
+                    .findFirst().ifPresent(token -> {
+                        app.groupSelection.clearSingleSelection();
+                        app.state.setSelectedTokenId(token.getId());
+                        app.renderDm();
+                    });
+        }
+        @Override public void openSheet(Campaign campaign, Campaign.Actor actor) {
+            openCharacterSheet(campaign, actor);
+        }
+        @Override public List<OnlinePlayPanel.MapAdversary> mapAdversaries() {
+            if (app.state.getProject() == null) return List.of();
+            return app.state.getProject().getTokens().stream().filter(app.tokenEditing::isAdversary)
+                    .map(token -> {
+                        DmProject.TokenDefinition definition =
+                                app.state.getProject().getTokenDefinitions().get(token.getDefinitionId());
+                        DaggerheartAdversary adversary = definition.getAdversary();
+                        DaggerheartAdversary.CombatState state = token.getAdversaryState();
+                        return new OnlinePlayPanel.MapAdversary(token.getId(),
+                                Objects.requireNonNullElse(definition.getName(),
+                                        Objects.requireNonNullElse(adversary.getName(),
+                                                token.getDefinitionId())),
+                                state == null ? 0 : state.getMarkedHp(), adversary.getMaxHp(),
+                                state != null && state.isDead());
+                    }).toList();
+        }
+        @Override public void locateToken(String tokenId) {
+            app.tokenEditing.focusTokenOnMap(tokenId);
+        }
+        @Override public void mapAdversariesChanged() {
+            app.controls.updateOnlineSidebarVisibility();
+        }
+        @Override public int foreignActorTokens(Campaign campaign) {
+            return app.state.getProject() == null ? 0 : (int) app.state.getProject().getTokens().stream()
+                    .filter(t -> TokenEditing.isForeignActorToken(t, campaign)).count();
+        }
+        @Override public Set<String> actorsOnMap(Campaign campaign) {
+            if (app.state.getProject() == null || campaign == null) return Set.of();
+            return app.state.getProject().getTokens().stream()
+                    .filter(t -> t.getActorId() != null && campaign.getId().equals(t.getCampaignId()))
+                    .map(DmProject.TokenInstance::getActorId)
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+        @Override public Map<String, ActorTokenResources> actorResources(
+                Campaign campaign) {
+            return campaign != null && campaign.getId().equals(actorResourceCampaignId)
+                    ? actorResourceCache : Map.of();
+        }
+        @Override public void removeForeignActorTokens(Campaign campaign) {
+            app.tokenEditing.removeForeignActorTokensOf(campaign);
+        }
+        @Override public void campaignSelected(Campaign campaign) {
+            app.tokenEditing.refreshActorTokenResources(campaign);
+            app.controls.updateOnlineSidebarVisibility();
+            String id = campaign == null ? null : campaign.getId();
+            if (Objects.equals(colorCampaignId, id)) return;
+            colorCampaignId = id;
+            app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
+            if (app.controls.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
+                app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
+            }
+            if (app.controls.measureColorPicker != null) {
+                app.controls.measureColorPicker.setValue(Color.web(campaign == null
+                        ? Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
+            }
         }
     }
 }

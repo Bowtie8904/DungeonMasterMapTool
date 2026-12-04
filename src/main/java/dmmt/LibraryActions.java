@@ -82,22 +82,7 @@ final class LibraryActions {
         app.controls.sessionToggle = new ToggleButton("DM Link");
         app.controls.sessionToggle.setGraphic(Icons.icon(MaterialDesignL.LAN_CONNECT));
         app.controls.sessionToggle.getProperties().put("remote.lifecycle", true);
-        app.sessionPanel = new RemoteSessionPanel(new RemoteSessionPanel.Actions() {
-            @Override public RemoteHostingController host() { return app.remoteSession.remoteHostingController; }
-            @Override public RemoteConnectionController client() { return app.remoteSession.remoteConnectionController; }
-            @Override public CompletableFuture<RemoteHostingController.Details> start(
-                    RemoteHostingController.Configuration configuration) {
-                return app.remoteSession.startRemoteHosting(configuration);
-            }
-            @Override public void connect(RemoteConnectionController.Configuration configuration, String code) {
-                app.remoteSession.connectRemoteSession(configuration, code);
-            }
-            @Override public void disconnect() { app.remoteSession.disconnectRemoteSession(); }
-        }, app.remoteSession.defaultRemoteSessionStorage(), app.remoteSession.remoteSessionWorker());
-        app.sessionScroll = new ScrollPane(app.sessionPanel);
-        app.sessionScroll.setFitToWidth(true);
-        app.sessionScroll.getStyleClass().add("session-scroll");
-        app.sessionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        createSessionPanel();
         app.controls.onlineToggle = new ToggleButton("Online Play");
         app.controls.onlineToggle.setGraphic(Icons.icon(MaterialDesignE.EARTH));
         app.onlinePlay.createOnlinePlay();
@@ -142,6 +127,40 @@ final class LibraryActions {
         });
         libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.preferences.get(DungeonMasterMapToolApplication.PREF_LIBRARY_LAST_TAB, "maps"))
                 ? tokenBrowserToggle : mapBrowserToggle);
+        registerSidebarControls();
+        app.leftColumn = new VBox(librarySidebar);
+        app.leftColumn.getStyleClass().add("left-column");
+        app.leftColumn.setPrefWidth(290);
+        VBox.setVgrow(librarySidebar, Priority.ALWAYS);
+        app.controls.applySectionVisibility();
+        return librarySidebar;
+    }
+
+    /** The DM Link panel, connected to the remote session coordinator. */
+    private void createSessionPanel() {
+        app.sessionPanel = new RemoteSessionPanel(new RemoteSessionPanel.Actions() {
+            @Override public RemoteHostingController host() { return app.remoteSession.remoteHostingController; }
+            @Override public RemoteConnectionController client() { return app.remoteSession.remoteConnectionController; }
+            @Override public CompletableFuture<RemoteHostingController.Details> start(
+                    RemoteHostingController.Configuration configuration) {
+                return app.remoteSession.startRemoteHosting(configuration);
+            }
+            @Override public void connect(RemoteConnectionController.Configuration configuration, String code) {
+                app.remoteSession.connectRemoteSession(configuration, code);
+            }
+            @Override public void disconnect() { app.remoteSession.disconnectRemoteSession(); }
+        }, app.remoteSession.defaultRemoteSessionStorage(), app.remoteSession.remoteSessionWorker());
+        app.sessionScroll = new ScrollPane(app.sessionPanel);
+        app.sessionScroll.setFitToWidth(true);
+        app.sessionScroll.getStyleClass().add("session-scroll");
+        app.sessionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+    }
+
+    /**
+     * Registers the sidebar tabs, online play controls and rail buttons for visibility settings, and places the party
+     * dock with its remembered pin and filter.
+     */
+    private void registerSidebarControls() {
         app.dmControlVisibility.register("tokens.browser", tokenBrowserToggle);
         app.dmControlVisibility.register("session.browser", app.controls.sessionToggle);
         app.dmControlVisibility.register("online.browser", app.controls.onlineToggle);
@@ -164,12 +183,6 @@ final class LibraryActions {
         partyDock.showDisabledProperty().addListener((obs, oldValue, value) ->
                 app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, value));
         app.controls.placePartyDock(partyDock);
-        app.leftColumn = new VBox(librarySidebar);
-        app.leftColumn.getStyleClass().add("left-column");
-        app.leftColumn.setPrefWidth(290);
-        VBox.setVgrow(librarySidebar, Priority.ALWAYS);
-        app.controls.applySectionVisibility();
-        return librarySidebar;
     }
 
     MapBrowser.Host createBrowserHost() {

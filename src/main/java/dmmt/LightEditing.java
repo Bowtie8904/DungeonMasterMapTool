@@ -70,6 +70,28 @@ final class LightEditing {
         power.setSelected(light.isEnabled());
         power.setOnAction(e -> updateLight(id, power.isSelected() ? "Turn light on" : "Turn light off", l -> l.setEnabled(power.isSelected())));
 
+        Menu revealMenu = revealMenu(light, id);
+        Menu rangeMenu = rangeMenu(light, id);
+        Menu flickerMenu = flickerMenu(light, id);
+        Menu colorMenu = colorMenu(light, id);
+        Menu brightnessMenu = brightnessMenu(light, id);
+
+        CheckMenuItem shadows = new CheckMenuItem("Blocked by walls");
+        shadows.setSelected(light.isCastsShadows());
+        shadows.setOnAction(e -> updateLight(id, "Toggle light wall blocking", l -> l.setCastsShadows(shadows.isSelected())));
+
+        List<MenuItem> items = new ArrayList<>(List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
+        if (withRemove) {
+            MenuItem remove = new MenuItem("Remove light");
+            remove.setOnAction(e -> removeLight(id));
+            items.add(new SeparatorMenuItem());
+            items.add(remove);
+        }
+        return items;
+    }
+
+    /** Fog reveal mode of the light. */
+    private Menu revealMenu(DmProject.LightSource light, String id) {
         Menu revealMenu = new Menu("Fog reveal");
         ToggleGroup revealGroup = new ToggleGroup();
         Object[][] revealOptions = {
@@ -86,7 +108,11 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light reveal mode", l -> l.setRevealMode(mode)));
             revealMenu.getItems().add(item);
         }
+        return revealMenu;
+    }
 
+    /** Range presets in tiles. */
+    private Menu rangeMenu(DmProject.LightSource light, String id) {
         double cell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
         Menu rangeMenu = new Menu("Range (" + lightValue(light.getRange() / cell) + " tiles)");
         ToggleGroup rangeGroup = new ToggleGroup();
@@ -97,7 +123,11 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light range", l -> l.setRange(tiles * cell)));
             rangeMenu.getItems().add(item);
         }
+        return rangeMenu;
+    }
 
+    /** Flicker presets; the first preset without strength turns flicker off. */
+    private Menu flickerMenu(DmProject.LightSource light, String id) {
         var currentFlicker = light.getFlicker();
         Menu flickerMenu = new Menu(currentFlicker == null || !currentFlicker.isEnabled() ? "Flicker (off)"
                 : "Flicker (" + lightValue(currentFlicker.getStrength()) + ", speed " + lightValue(currentFlicker.getSpeed()) + ")");
@@ -125,7 +155,11 @@ final class LightEditing {
             }));
             flickerMenu.getItems().add(item);
         }
+        return flickerMenu;
+    }
 
+    /** Color presets with a swatch. */
+    private Menu colorMenu(DmProject.LightSource light, String id) {
         Menu colorMenu = new Menu("Color (" + light.getColor() + ")");
         ToggleGroup colorGroup = new ToggleGroup();
         for (Tuning.Choice<String> option : Tuning.lightMenuColors()) {
@@ -138,7 +172,11 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light color", l -> l.setColor(color)));
             colorMenu.getItems().add(item);
         }
+        return colorMenu;
+    }
 
+    /** Brightness presets. */
+    private Menu brightnessMenu(DmProject.LightSource light, String id) {
         Menu brightnessMenu = new Menu("Brightness (" + lightValue(light.getIntensity() * 100) + "%)");
         ToggleGroup brightnessGroup = new ToggleGroup();
         for (Tuning.Choice<Double> option : Tuning.lightMenuBrightness()) {
@@ -149,19 +187,7 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light brightness", l -> l.setIntensity(value)));
             brightnessMenu.getItems().add(item);
         }
-
-        CheckMenuItem shadows = new CheckMenuItem("Blocked by walls");
-        shadows.setSelected(light.isCastsShadows());
-        shadows.setOnAction(e -> updateLight(id, "Toggle light wall blocking", l -> l.setCastsShadows(shadows.isSelected())));
-
-        List<MenuItem> items = new ArrayList<>(List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
-        if (withRemove) {
-            MenuItem remove = new MenuItem("Remove light");
-            remove.setOnAction(e -> removeLight(id));
-            items.add(new SeparatorMenuItem());
-            items.add(remove);
-        }
-        return items;
+        return brightnessMenu;
     }
 
     static String lightValue(double value) {
