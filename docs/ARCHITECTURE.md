@@ -116,6 +116,17 @@ chat and compendium pages, or a tool pop-out.
   - sidebar: `sidebar` (section rail), `player-chat`, `actors-panel`, `settings-panel`;
   - sheets: `sheet-host` (loading, autosave and windows of the player's sheets, Quick Access);
   - `player-shortcuts` (keyboard shortcuts).
+- `web/src/map`: the player's map canvas. `map-view.ts` (`MapView`) owns the state and the settings, schedules frames and
+  draws the layers in order; it is the only module the App uses. `input.ts` (`MapInput`) handles pointer and keyboard input
+  and holds the selection and the gesture in progress; `camera.ts` (`Viewport`) holds the camera, the canvas size and the
+  world and screen transforms; `vision.ts` (`MapVision`) computes sight and light polygons and the fog cells they reveal;
+  `image-cache.ts` loads map images and pyramid tiles. `layers/` has one module per drawn layer: `map-images`, `grid`,
+  `doors`, `overlays` (drawings and effects), `tokens`, `lighting`, `weather` (particles and lightning exposure), `texts`,
+  `fog`, `pings` and `annotations` (the tools' selections, previews and measurements).
+- `web/src/entry-editor`: the catalog entry editor. Its "Test it" tab runs the working copy in a sandbox:
+  `test-sandbox.ts` builds the catalogs, the settings, the sample sheets and the runtime context, `test-run.ts` runs
+  buttons, rolls and after-roll buttons, and `test-results.ts` turns runs into the plain-words trace, the player view and
+  the reasons an after-roll behaviour is or is not offered.
 - Server messages: `app/message-router.ts` defines `MessageHandlers`, a map with one handler per `ServerMessage` type,
   so the compiler rejects a message type without a handler. The handlers live with the feature they serve in
   `app/handlers/` (`session`, `map`, `chat`, `sheet`); a message the page does not act on is listed with
