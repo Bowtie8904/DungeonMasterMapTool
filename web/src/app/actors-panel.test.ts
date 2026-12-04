@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from './app';
+import { ActorsPanel } from './actors-panel';
+import { SheetHost } from './sheet-host';
 import { mockCharacter } from '../daggerheart/data';
 import type { Actor } from '../protocol';
 
@@ -42,20 +43,17 @@ function fixture(actors = [actor]) {
   character.subclass = 'School of Knowledge';
   character.level = 4;
   const handle = { character, bus: { artwork: actor.artwork, notify: vi.fn() } };
-  const actorsEl = new Element('div');
-  const context = {
-    playerId: 'player', myActors: [] as Actor[], actorsEl,
-    actorRowUpdates: new Map<string, () => void>(),
-    sheetHandles: new Map([[actor.id, handle]]),
-    ensureSheet: vi.fn().mockResolvedValue(handle),
-    scheduleEffects: vi.fn(), syncTokenConditionEffects: vi.fn(),
-    openSheet: vi.fn(), view: { focus: vi.fn() },
-    logContent: { querySelectorAll: () => [] },
-    quickAccessButton: { disabled: true, title: '' },
-    sheetWindows: new Map(),
+  const quickAccessButton = { disabled: true, title: '' };
+  const sheets = {
+    handles: new Map([[actor.id, handle]]), windows: new Map(), quickAccessButton,
+    ensureSheet: vi.fn().mockResolvedValue(handle), openSheet: vi.fn(),
+    updateQuickAccess(active: Actor | undefined) { Reflect.get(SheetHost.prototype, 'updateQuickAccess').call(this, active); },
   };
-  const render = () => Reflect.get(App.prototype, 'renderActors').call(context, { actors, tokens: [{ actorId: actor.id }] });
-  return { context, character, handle, actorsEl, render };
+  const panel = new ActorsPanel({ playerId: 'player', sheets, conditions: { syncEffects: vi.fn() },
+    scheduleEffects: vi.fn(), scheduleRollActions: vi.fn() } as never);
+  const actorsEl = panel.element as unknown as Element;
+  const render = () => panel.render({ actors });
+  return { panel, sheets, character, handle, actorsEl, render };
 }
 
 describe('compact player actor list', () => {
@@ -78,16 +76,15 @@ describe('compact player actor list', () => {
     const row = f.actorsEl.find('actor');
     row.fire('click');
     row.find('name').fire('click');
-    expect(f.context.openSheet).not.toHaveBeenCalled();
-    expect(f.context.view.focus).not.toHaveBeenCalled();
+    expect(f.sheets.openSheet).not.toHaveBeenCalled();
     row.fire('dblclick');
-    expect(f.context.openSheet).toHaveBeenCalledWith(actor);
+    expect(f.sheets.openSheet).toHaveBeenCalledWith(actor);
     const preventDefault = vi.fn();
     row.fire('keydown', { key: 'Enter', preventDefault });
     row.fire('keydown', { key: ' ', preventDefault });
     row.fire('keydown', { key: 'Enter', repeat: true, preventDefault });
     row.fire('keydown', { key: 'ArrowDown', preventDefault });
-    expect(f.context.openSheet).toHaveBeenCalledTimes(3);
+    expect(f.sheets.openSheet).toHaveBeenCalledTimes(3);
     expect(preventDefault).toHaveBeenCalledTimes(3);
   });
 
@@ -99,7 +96,7 @@ describe('compact player actor list', () => {
     f.character.className = 'Bard';
     f.character.subclass = 'Wordsmith';
     f.handle.bus.artwork = '/a/new.png';
-    f.context.actorRowUpdates.get(actor.id)!();
+    f.panel.rowChanged(actor.id);
     expect(f.actorsEl.find('actor')).toBe(row);
     expect(row.find('actor-class').text()).toBe('Bard / Wordsmith');
     expect(row.find('actor-level').text()).toBe('LVL7');
@@ -108,15 +105,15 @@ describe('compact player actor list', () => {
 
   it('fills a loading row when its existing sheet handle becomes available', async () => {
     const f = fixture();
-    f.context.sheetHandles.clear();
+    f.sheets.handles.clear();
     let finish!: (handle: typeof f.handle) => void;
     const loading = new Promise<typeof f.handle>(resolve => { finish = resolve; });
-    f.context.ensureSheet.mockReturnValue(loading);
+    f.sheets.ensureSheet.mockReturnValue(loading);
     f.render();
     const row = f.actorsEl.find('actor');
     expect(row.find('actor-class').text()).toBe('Loading character...');
     expect(row.find('actor-level').text()).toBe('LVL--');
-    f.context.sheetHandles.set(actor.id, f.handle);
+    f.sheets.handles.set(actor.id, f.handle);
     finish(f.handle);
     await loading;
     expect(f.actorsEl.find('actor')).toBe(row);
@@ -132,14 +129,14 @@ describe('compact player actor list', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].find('actor-identity').text()).toBe('LyraDisabledTesting');
     rows[0].fire('dblclick');
-    expect(f.context.openSheet).toHaveBeenCalledWith(disabled);
-    expect(f.context.quickAccessButton.disabled).toBe(true);
+    expect(f.sheets.openSheet).toHaveBeenCalledWith(disabled);
+    expect(f.sheets.quickAccessButton.disabled).toBe(true);
   });
 
   it('enables the rail Quick Access star for the first active character', () => {
     const f = fixture([{ ...actor, id: 'off', name: 'Off', disabled: true }, actor]);
     f.render();
-    expect(f.context.quickAccessButton).toEqual({ disabled: false, title: `Quick Access (${actor.name})` });
+    expect(f.sheets.quickAccessButton).toEqual({ disabled: false, title: `Quick Access (${actor.name})` });
   });
 
   it('uses an initial for missing portraits and handles uncreated characters', () => {
@@ -154,8 +151,8 @@ describe('compact player actor list', () => {
 
   it('shows loading failures inline and ignores completions for replaced rows', async () => {
     const f = fixture();
-    f.context.sheetHandles.clear();
-    f.context.ensureSheet.mockRejectedValue(new Error('Not connected'));
+    f.sheets.handles.clear();
+    f.sheets.ensureSheet.mockRejectedValue(new Error('Not connected'));
     f.render();
     const first = f.actorsEl.find('actor-class');
     expect(first.text()).toBe('Loading character...');

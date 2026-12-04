@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from './app';
+import { ToolsPanel } from './tools-panel';
 
 class Element {
   className = '';
@@ -67,22 +67,14 @@ describe('map tool controls', () => {
       createElementNS: (_namespace: string, tag: string) => new Element(tag),
       querySelector: () => null,
     });
-    const view = { tool: 'navigate', drawMode: 'pen', measureMode: 'radius', paused: false, setTool(tool: string) { this.tool = tool; } };
-    const context = {
-      view, toolButtons: new Map<string, Element>(), flyout: new Element('aside'),
-      drawingOptions: new Element('div'), measuringOptions: new Element('div'), toolTitle: new Element('h2'),
-      quickAccessButton: new Element('button'), textureSelect: new Select(), colorInput: new Input(),
-      sizeInput: new Input(), alphaInput: new Input(), borderInput: new Input(), emitsInput: new Input(),
-      aboveInput: new Input(), measureColorInput: new Input(), deleteButton: new Element('button'),
-      selectionHint: new Element('p'), effectsEl: new Element('aside'), lastInkMode: 'pen', lastEffectMode: 'brush',
-      readStyle: vi.fn(),
-      drawingCategory(mode: string) { return Reflect.get(App.prototype, 'drawingCategory').call(context, mode); },
-      activateDrawingMode(mode: string) { Reflect.get(App.prototype, 'activateDrawingMode').call(context, mode); },
-      updateDrawingMode(mode: string) { Reflect.get(App.prototype, 'updateDrawingMode').call(context, mode); },
-      closeTools() { Reflect.get(App.prototype, 'closeTools').call(context); },
+    const view = { tool: 'navigate', drawMode: 'pen', measureMode: 'radius', paused: false, style: {},
+      setTool(tool: string) { this.tool = tool; }, invalidate: vi.fn(), editStyle: vi.fn() };
+    const panel = new ToolsPanel({ view, store: { state: undefined }, drawings: { pendingShape: () => undefined } } as never);
+    const context = panel as unknown as {
+      toolButtons: Map<string, Element>; flyout: Element; drawingOptions: Element; sizeInput: Element;
+      distanceRulerButton: Element; updateDrawingMode(mode: string): void;
     };
-    context.flyout.classList.add('hidden');
-    Reflect.get(App.prototype, 'buildTools').call(context);
+    panel.build(new Element('button') as never, new Element('aside') as never);
     const size = context.sizeInput.closest('.drawing-size')!;
     const value = size.children.find(child => child.tag === 'output')!;
     const effectsOptions = size.parent!;
@@ -118,10 +110,9 @@ describe('map tool controls', () => {
     expect(size.classList.contains('hidden')).toBe(true);
 
     context.toolButtons.get('measure')!.disabled = false;
-    const pressR = () => Reflect.get(App.prototype, 'playerShortcut').call(context,
-      { key: 'r', target: null, preventDefault: vi.fn() });
+    const pressR = () => panel.activateDistanceRuler();
     expect(pressR()).toBe(true);
-    const distance = Reflect.get(context, 'distanceRulerButton') as Element;
+    const distance = context.distanceRulerButton;
     const modes = distance.parent!;
     const cone = modes.children.find(button => button.attributes.get('aria-label') === 'Cone (60 degrees)')!;
     expect(view.tool).toBe('measure');

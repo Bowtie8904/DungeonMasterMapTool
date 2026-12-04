@@ -1,0 +1,227 @@
+import { cardRequest } from '../api';
+import { pickActor } from '../actor-picker';
+import { LogEntry, renderLogEntry } from '../chat';
+import { ChatActionReports } from '../chat-action-reports';
+import { emoteCommand } from '../chat-command';
+import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
+import { rollButtons } from '../daggerheart/rollbuttons';
+import type { Actor, ChatMessage, GameState, RollMessage } from '../protocol';
+import { INVENTORY_DRAG, postCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from '../shared-cards';
+import type { Store } from '../store';
+import type { SheetHandle } from './sheet-host';
+
+/** What the player chat needs from the App shell. */
+export interface PlayerChatHost {
+  readonly playerId: string;
+  readonly store: Store;
+  readonly conn: {
+    readonly isOpen: boolean;
+    readonly sessionId: string;
+    readonly chatActionReports: boolean;
+    send(message: Record<string, unknown>): boolean;
+  };
+  readonly sheets: {
+    readonly handles: ReadonlyMap<string, SheetHandle>;
+    ensureSheet(actor: Actor): Promise<SheetHandle>;
+  };
+  readonly actors: { readonly mine: readonly Actor[]; active(): Actor | undefined; enabled(): Actor[] };
+  toast(text: string): void;
+  /** Whether the Chat section is the open sidebar section. */
+  chatVisible(): boolean;
+  /** Opens the Chat section, after a card was posted. */
+  showChat(): void;
+  /** Marks the Chat section button while there are unread messages. */
+  setUnread(unread: boolean): void;
+}
+
+/**
+ * The player's chat: the log with roll and action buttons for the player's sheets, the composer (messages, `/em` emotes
+ * and `/roll`), and the shared cards. Inventory entries dropped on the chat are posted as cards; a card's items can be
+ * grabbed into another owned character.
+ */
+export class PlayerChat {
+  readonly panel: ChatPanel;
+  private submitting = false;
+  private actionReports?: ChatActionReports;
+  private rollActionsPending = false;
+
+  constructor(private readonly host: PlayerChatHost) {
+    this.panel = new ChatPanel({
+      renderCard: e => this.renderEntry(e),
+      submit: text => this.submit(text),
+      placeholder: 'Message, /em action or /roll 2d6+3',
+      fixedRecipients: [{ value: '', label: 'Everyone' }, { value: 'dm', label: 'Gamemaster' }],
+      onUnreadChanged: unread => host.setUnread(unread),
+    });
+    this.listenForDrops();
+  }
+
+  get element(): HTMLElement { return this.panel.element; }
+  get log(): LogEntry[] { return this.panel.log; }
+  set log(log: LogEntry[]) { this.panel.log = log; }
+
+  /** Re-renders the log; `updatedEntry` gets a new card, the other entries keep theirs. */
+  render(updatedEntry?: LogEntry): void {
+    this.actionReports ??= new ChatActionReports(this.panel.logContent,
+      report => this.host.conn.chatActionReports && this.host.conn.send(report));
+    renderChatLog(this.panel, this.host.chatVisible(), updatedEntry, e => this.renderEntry(e));
+  }
+
+  add(e: LogEntry): void {
+    this.panel.noteNewMessage();
+    this.log.push(e);
+    if (this.log.length > MAX_CHAT_ENTRIES) this.log.shift();
+    this.render();
+  }
+
+  /** Replaces the log with the chat tail of a snapshot. */
+  replace(tail: NonNullable<GameState['chatTail']>): void {
+    this.log = tail.map(c => c.type === 'roll' ? { kind: 'roll', m: c as RollMessage } : { kind: 'chat', m: c as ChatMessage });
+    this.render();
+  }
+
+  /** Forgets the action reports sent on an earlier connection. */
+  resetActionReports(): void {
+    this.actionReports?.reset();
+  }
+
+  /** Repaints the roll and action buttons of every card once, after the sheets, actors or Fear changed. */
+  scheduleRollActions(): void {
+    if (this.rollActionsPending) return;
+    this.rollActionsPending = true;
+    queueMicrotask(() => {
+      this.rollActionsPending = false;
+      this.panel.logContent.querySelectorAll('.roll-actions').forEach(box => box.dispatchEvent(new Event('refresh-roll-actions')));
+    });
+  }
+
+  /** Lists the other players as recipients, by name. */
+  updateRecipients(players: Array<{ playerId: string; playerName: string }>): void {
+    this.panel.setRecipients(players.filter(p => p.playerId !== this.host.playerId)
+      .sort((a, b) => a.playerName.localeCompare(b.playerName))
+      .map(p => ({ value: p.playerId, label: p.playerName })));
+  }
+
+  refreshCardStock(actorId?: string): void {
+    this.panel.refreshCardStock(actorId || undefined);
+  }
+
+  /** Posts a sheet entry as a card to the chosen recipient, after saving the sheet. */
+  async shareEntry(actorId: string, entry: SharedEntry, offerQuantity?: number): Promise<void> {
+    if (!this.host.conn.isOpen) throw new Error('Not connected. Your card was not posted.');
+    const recipient = this.panel.recipient;
+    if (recipient.selectedOptions[0]?.disabled) throw new Error('That player is offline. Choose a recipient before sharing.');
+    const handle = this.host.sheets.handles.get(actorId);
+    if (handle) await handle.save.flush();
+    await postCard(actorId, entry, recipient.value || undefined, offerQuantity);
+    this.host.showChat();
+  }
+
+  dispose(): void {
+    this.panel.dispose();
+  }
+
+  private renderEntry(e: LogEntry): HTMLElement {
+    return renderLogEntry(e, this.host.playerId, (card, quantity) => this.grabCard(card, quantity),
+      (message) => this.host.toast(message), (m) => this.rollActions(m));
+  }
+
+  private async submit(text: string): Promise<void> {
+    const { conn, actors, sheets } = this.host;
+    const input = this.panel.input;
+    const recipient = this.panel.recipient;
+    if (this.submitting) return;
+    if (recipient.selectedOptions[0]?.disabled) {
+      this.host.toast('That player is offline. Choose a recipient before sending.');
+      return;
+    }
+    const toId = recipient.value || undefined;
+    const whisper = toId === 'dm';
+    const identity = actors.active();
+    const emote = emoteCommand(text, [...actors.mine]);
+    if (emote && 'error' in emote) {
+      this.host.toast(emote.error);
+      return;
+    }
+    // A renamed character speaks under its new name only once the sheet is saved.
+    const handle = identity && sheets.handles.get(identity.id);
+    if (handle && handle.character.name !== identity.name) {
+      this.submitting = true;
+      try {
+        await handle.save.flush();
+      } catch {
+        return;
+      } finally {
+        this.submitting = false;
+      }
+    }
+    const roll = /^\/(?:roll|r)\s+(.+)$/i.exec(text);
+    const sent = roll ? conn.send({ type: 'roll', expression: roll[1], toId, whisper })
+      : conn.send({ type: 'chat', ...(emote ?? { text }), toId, whisper });
+    if (sent && input.value.trim() === text) input.value = '';
+    else this.host.toast('Not connected. Your message was not sent.');
+  }
+
+  private listenForDrops(): void {
+    const section = this.panel.element;
+    section.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer?.types.includes(INVENTORY_DRAG)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      section.classList.add('inventory-drop-target');
+    });
+    section.addEventListener('dragleave', (e) => {
+      if (!(e.relatedTarget instanceof Node) || !section.contains(e.relatedTarget)) section.classList.remove('inventory-drop-target');
+    });
+    section.addEventListener('drop', (e) => {
+      section.classList.remove('inventory-drop-target');
+      if (!e.dataTransfer?.types.includes(INVENTORY_DRAG)) return;
+      e.preventDefault();
+      const drop = async () => {
+        const payload: { actorId: string; entry: SharedEntry; token: string } = JSON.parse(e.dataTransfer!.getData(INVENTORY_DRAG));
+        await waitForInventoryDrag(payload.token);
+        await this.shareEntry(payload.actorId, payload.entry);
+      };
+      void drop().catch((e: Error) => this.host.toast(e.message));
+    });
+  }
+
+  private async grabCard(card: SharedCard, quantity: GrabQuantity): Promise<void> {
+    const actors = this.host.actors.mine.filter(a => !a.disabled && a.id !== card.actorId);
+    if (!actors.length) throw new Error(`You need a different owned character to receive this ${card.category === 'gold' ? 'gold' : 'item'}.`);
+    const picked = await pickActor(actors, `Receive ${card.item.name}`, quantity === 'all' ? 'Grab all' : 'Grab');
+    const actor = picked ? actors.find(a => a.id === picked.id) : null;
+    if (!actor) return;
+    const handle = await this.host.sheets.ensureSheet(actor);
+    await handle.save.flush();
+    try {
+      await cardRequest(`/${encodeURIComponent(card.cardId)}/grab`,
+        quantity === 'all' ? { actorId: actor.id, all: true } : { actorId: actor.id, all: false, quantity });
+      await handle.save.refresh();
+      handle.bus.notify();
+      this.host.toast(`${card.item.name} transferred to ${actor.name}.`);
+    } finally {
+      this.refreshCardStock(card.actorId);
+    }
+  }
+
+  private rollActions(m: RollMessage | ChatMessage): HTMLElement | null {
+    const { store, conn, actors, sheets } = this.host;
+    return rollButtons(m, {
+      playerId: this.host.playerId,
+      sessionId: () => conn.sessionId,
+      actorIds: () => actors.enabled().map(a => a.id),
+      targetActors: () => (store.state?.actors ?? []).filter(a => !a.disabled),
+      isActorActive: id => store.state?.actors.find(a => a.id === id)?.disabled !== true,
+      sheet: async (id) => {
+        const actor = actors.mine.find(a => a.id === id && !a.disabled);
+        if (!actor) return undefined;
+        await sheets.ensureSheet(actor);
+        return sheets.handles.get(id);
+      },
+      send: (roll) => conn.send({ type: 'roll', ...roll }),
+      log: (text, rollSource) => { conn.send({ type: 'chat', text, rollSource, whisper: false }); },
+      toast: (message) => this.host.toast(message),
+    });
+  }
+}
