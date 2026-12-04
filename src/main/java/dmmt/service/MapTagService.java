@@ -15,7 +15,6 @@ import dmmt.model.MultiLevelManifest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -296,7 +295,7 @@ public class MapTagService {
                 Path restore = tempFile(file);
                 try {
                     Files.write(restore, originals.get(file));
-                    Files.move(restore, file, StandardCopyOption.REPLACE_EXISTING);
+                    ProjectService.moveMapFile(restore, file);
                 } catch (IOException | RuntimeException restoreFailure) {
                     LOG.error("Could not restore {} after a failed tag update", file, restoreFailure);
                     ex.addSuppressed(restoreFailure);
@@ -317,9 +316,12 @@ public class MapTagService {
         }
     }
 
-    /** Replaces {@code target} with {@code prepared}; a seam for tests that simulate a failing disk. */
+    /**
+     * Replaces {@code target} with {@code prepared} under the map file lock ({@link ProjectService#moveMapFile}); a seam
+     * for tests that simulate a failing disk.
+     */
     void moveIntoPlace(Path prepared, Path target) throws IOException {
-        Files.move(prepared, target, StandardCopyOption.REPLACE_EXISTING);
+        ProjectService.moveMapFile(prepared, target);
     }
 
     private static Path tempFile(Path file) {

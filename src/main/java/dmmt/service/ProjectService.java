@@ -166,6 +166,18 @@ public class ProjectService
     }
 
     /**
+     * Moves {@code source} over the map file {@code target} under {@link #MAP_FILES}, so the move waits for a read in
+     * progress instead of failing.
+     */
+    static void moveMapFile(Path source, Path target) throws IOException
+    {
+        synchronized (MAP_FILES)
+        {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
      * Replaces a map file atomically: the content goes to a temporary file {@code <name>.*.tmp} beside it, which is moved
      * over the map file under {@link #MAP_FILES}. A reader finds either the old or the new content, never a truncated
      * file, and a crash mid-save leaves the old file intact.
