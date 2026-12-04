@@ -1,8 +1,9 @@
 // Import-graph rules for the browser client (docs/REFACTOR_PLAN.md, "Target architecture").
-// architecture-baseline.json lists the violations that existed when the rules were introduced. A new violation fails;
+// architecture-baseline.json lists the import cycles that existed when the rules were introduced. A new cycle fails;
 // so does a baseline entry that no longer occurs, so that every improvement is recorded. After an intended change,
 // rewrite the baseline with: UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts
-// Test fixtures and helpers live in test-support/; production modules never import them (no baseline for that rule).
+// Two rules have no baseline: the automation engine (automation/) imports only itself, core/ and random-id.ts, never the
+// game (daggerheart/) or the app; and production modules never import test-support/, which holds test fixtures and helpers.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,12 +12,13 @@ import { describe, expect, it } from 'vitest';
 const SRC = dirname(fileURLToPath(import.meta.url));
 const BASELINE_FILE = join(SRC, 'architecture-baseline.json');
 const TEST_SUPPORT = 'test-support';
+const ENGINE = 'automation/';
+/** What the engine may import besides itself: shared primitives without feature knowledge. */
+const ENGINE_DEPENDENCIES = ['core/', 'random-id.ts'];
 
 interface Baseline {
   /** Each import cycle among production modules, as its sorted member list. */
   cycles: string[][];
-  /** Production imports from automation (the generic engine) into daggerheart, as "from -> to". */
-  engineToDaggerheart: string[];
 }
 
 function productionFiles(dir: string): string[] {
@@ -98,15 +100,16 @@ function cycles(graph: Map<string, Set<string>>): string[][] {
   return result.sort((a, b) => a[0].localeCompare(b[0]));
 }
 
-function current(): Baseline {
-  const graph = importGraph();
-  const engineToDaggerheart = [...graph].flatMap(([from, targets]) =>
-    from.startsWith('automation/') ? [...targets].filter((t) => t.startsWith('daggerheart/')).map((t) => `${from} -> ${t}`) : []);
-  return { cycles: cycles(graph), engineToDaggerheart: engineToDaggerheart.sort() };
+/** Production imports from the engine to anything outside it and its allowed dependencies, as "from -> to". */
+function engineImportsOutside(graph: Map<string, Set<string>>): string[] {
+  const allowed = (target: string) => [ENGINE, ...ENGINE_DEPENDENCIES].some((prefix) => target.startsWith(prefix));
+  return [...graph].flatMap(([from, targets]) =>
+    from.startsWith(ENGINE) ? [...targets].filter((t) => !allowed(t)).map((t) => `${from} -> ${t}`) : []).sort();
 }
 
 describe('browser client import graph', () => {
-  const now = current();
+  const graph = importGraph();
+  const now: Baseline = { cycles: cycles(graph) };
   if (process.env.UPDATE_ARCH_BASELINE) writeFileSync(BASELINE_FILE, `${JSON.stringify(now, null, 2)}\n`);
   const baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as Baseline;
 
@@ -114,8 +117,8 @@ describe('browser client import graph', () => {
     expect(now.cycles).toEqual(baseline.cycles);
   });
 
-  it('has no automation -> daggerheart imports beyond the recorded baseline', () => {
-    expect(now.engineToDaggerheart).toEqual(baseline.engineToDaggerheart);
+  it('keeps the automation engine independent of the game and the app', () => {
+    expect(engineImportsOutside(graph)).toEqual([]);
   });
 
   it('keeps test-support out of production code', () => {

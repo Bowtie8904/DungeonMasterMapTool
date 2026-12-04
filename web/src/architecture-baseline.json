@@ -52,6 +52,5 @@
       "entry-editor/expression-words.ts",
       "entry-editor/expressions.ts"
     ]
-  ],
-  "engineToDaggerheart": []
+  ]
 }
