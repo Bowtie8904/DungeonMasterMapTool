@@ -1018,7 +1018,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       when: field('Condition', 'condition', 'Continues only while this is true.'),
       unavailable: field('Message', 'text', 'Shown when it is not true; {source} is the entry\'s name.'),
     },
-    defaults: { when: true, unavailable: '' },
+    defaults: { when: true, unavailable: 'This is not possible right now.' },
     summary: 'Only continue if {when} (otherwise: "{unavailable}").',
     placement: ANYWHERE_OR_CLAIM,
   },
