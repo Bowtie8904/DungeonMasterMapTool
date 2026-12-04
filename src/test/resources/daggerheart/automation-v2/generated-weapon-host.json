@@ -731,7 +731,13 @@
             "proficiency": 1,
             "critical": true
           }
-        ]
+        ],
+        "label": "Pummeljoy",
+        "texts": {
+          "name": "Pummeljoy",
+          "option": "Pummeljoy",
+          "applied": "Class - Pummeljoy"
+        }
       }
     ]
   }

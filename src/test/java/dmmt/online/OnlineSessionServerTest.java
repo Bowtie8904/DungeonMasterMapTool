@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -1729,7 +1730,8 @@ class OnlineSessionServerTest {
         stored.withArray("effects").add(MAPPER.readTree("""
                 {"id":"calm","key":"Calm","name":"Calm","kind":"buff","until":"manual","stacking":"replaceKey","source":"Calm","params":{},
                  "automation":{"rules":[{"id":"calm","label":"Calm","trigger":{"type":"event","event":"damage.before","activation":"optional"},
-                   "steps":[{"type":"damageGate","gate":"marksHp"},{"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1}]}]}}
+                   "steps":[{"type":"damageGate","gate":"marksHp"},{"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1}],
+                   "texts":{"name":"Calm","option":"Calm"}}]}}
                 """));
         stored.withObject("/stress").put("on", 2);
         store.saveSheet(campaign.getId(), "pc-1", stored.toString());
@@ -2784,10 +2786,11 @@ class OnlineSessionServerTest {
         assertEquals(before, MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter")));
     }
 
+    /** Task TX2b: a batch without its label (the browser always sends one) is labelled by its source, as the host used to. */
     private HttpResponse<String> automationBatchHttp(String cookie, ObjectNode body) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/automation/batch"))
                 .header("Cookie", cookie).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+                .POST(HttpRequest.BodyPublishers.ofString(TestBatches.labeled(body).toString())).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private ObjectNode sageArcanaSheet(String... names) throws Exception {
@@ -4475,7 +4478,8 @@ class OnlineSessionServerTest {
     private ObjectNode claimsCard(String name, String instanceId, JsonNode automation) {
         ObjectNode card = MAPPER.createObjectNode().put("name", name).put("domain", "Valor").put("level", 1).put("type", "Ability")
                 .put("instanceId", instanceId);
-        card.set("automation", automation.deepCopy());
+        // Task TX2b: the card's rules get their required texts, named by the card.
+        card.set("automation", TestTexts.filled(automation, name));
         return card;
     }
 
@@ -6345,6 +6349,7 @@ class OnlineSessionServerTest {
         ObjectNode feature = sheet.putArray("features").addObject().put("name", "Crushing Joy").put("instanceId", "feat-7");
         ObjectNode automation = GeneratedWeaponHostTest.fixture().get("pummeljoy").deepCopy();
         automation.withArray("rules").add(MAPPER.readTree("{\"id\":\"use\",\"label\":\"Use\",\"trigger\":{\"type\":\"action\"},\"steps\":[]}"));
+        TestTexts.fill(automation, "Crushing Joy");
         feature.set("automation", automation);
         sheet.putArray("activeWeapons").addObject().put("name", "Brawler's Strike").put("range", "Melee");
         store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());

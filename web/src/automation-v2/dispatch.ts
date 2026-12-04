@@ -522,8 +522,8 @@ export interface PassiveFoldSession {
   rollModifiers(automations: readonly object[], roll: RollContextData, meta: RollMeta): Map<object, PassiveRollValue>;
 }
 
-/** A passive roll modifier contribution: a whole flat value and/or dice text such as `1d4`. */
-export interface PassiveRollTerm { value: number; dice?: string }
+/** A passive roll modifier contribution: a whole flat value and/or dice text such as `1d4`, labelled by its rule's `texts.applied`. */
+export interface PassiveRollTerm { label: string; value: number; dice?: string }
 
 /** A v2 source's passive roll modifiers for one roll; `problem` is set when they could not be evaluated (no terms). */
 export interface PassiveRollValue { terms: PassiveRollTerm[]; problem?: string }
@@ -618,7 +618,7 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
           : fraction ? { terms: [], problem: `Passive roll modifier must be a whole number, got ${String(fraction.value)}; `
             + 'round it explicitly with floor() or ceil()' }
           : badDice?.dice ? { terms: [], problem: `Passive roll modifier dice must be a whole number of dice with sides, got ${diceString(badDice.dice)}` }
-          : { terms: modifiers.map(item => ({ value: item.value, ...item.dice && { dice: diceString(item.dice) } })) });
+          : { terms: modifiers.map(item => ({ label: item.label, value: item.value, ...item.dice && { dice: diceString(item.dice) } })) });
       }
       rollMemo.set(key, values);
       return values;

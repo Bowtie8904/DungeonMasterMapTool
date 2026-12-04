@@ -180,6 +180,8 @@ public final class DmCustomEffects {
         if (!rules.isEmpty()) effect.putObject("automation").set("rules", rules);
         if (uses) effect.putObject("while").put("expr", "state." + USES_STATE + " > 0");
         effect.put("id", v1.path("id").asText()).put("until", v1.path("until").asText("manual")).put("dmManaged", true);
+        // Task TX3a: the rules' required texts, as convert-v1.ts's convertV1DmEffect writes them.
+        dmmt.online.automation.RuleTexts.fillEffect(effect);
         return effect;
     }
 

@@ -22,6 +22,7 @@
           "id": "action-rest",
           "label": "Pause",
           "trigger": { "type": "action", "timing": "downtime" },
+          "texts": { "button": "Pause" },
           "steps": [
             { "type": "use", "counter": "source" },
             { "type": "change", "operation": "clear", "resource": { "track": "stress" }, "amount": 1 }

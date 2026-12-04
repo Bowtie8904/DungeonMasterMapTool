@@ -257,7 +257,8 @@
            "texts": {
             "button": "Square Up",
             "chatButton": "Square Up",
-            "roll": "Square Up"
+            "roll": "Square Up",
+            "reportTitle": "Brawler - Square Up"
            }
           }
          ]
@@ -286,7 +287,8 @@
          "texts": {
           "button": "Square Up",
           "chatButton": "Square Up",
-          "roll": "Square Up"
+          "roll": "Square Up",
+          "reportTitle": "Brawler - Square Up"
          }
         }
        ]
@@ -441,7 +443,9 @@
            ],
            "description": "After a successful Melee weapon attack.",
            "texts": {
-            "option": "Start a combo strike after damage"
+            "option": "Start a combo strike after damage",
+            "name": "Combo Strike",
+            "applied": "Brawler - Combo Strike"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -481,7 +485,9 @@
            ],
            "description": "After a successful Melee weapon attack.",
            "texts": {
-            "option": "Start a combo strike by spending Focus"
+            "option": "Start a combo strike by spending Focus",
+            "name": "Combo Strike",
+            "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -543,7 +549,9 @@
          ],
          "description": "After a successful Melee weapon attack.",
          "texts": {
-          "option": "Start a combo strike after damage"
+          "option": "Start a combo strike after damage",
+          "name": "Combo Strike",
+          "applied": "Brawler - Combo Strike"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -583,7 +591,9 @@
          ],
          "description": "After a successful Melee weapon attack.",
          "texts": {
-          "option": "Start a combo strike by spending Focus"
+          "option": "Start a combo strike by spending Focus",
+          "name": "Combo Strike",
+          "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -673,7 +683,8 @@
            "texts": {
             "button": "Overwhelm",
             "chatButton": "Overwhelm",
-            "roll": "Overwhelm"
+            "roll": "Overwhelm",
+            "reportTitle": "Juggernaut - Overwhelm"
            }
           },
           {
@@ -698,7 +709,8 @@
            ],
            "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
            "texts": {
-            "chatButton": "Overwhelm: throw or mark Stress"
+            "chatButton": "Overwhelm: throw or mark Stress",
+            "reportTitle": "Juggernaut - Overwhelm: throw or mark Stress"
            }
           }
          ]
@@ -727,7 +739,8 @@
          "texts": {
           "button": "Overwhelm",
           "chatButton": "Overwhelm",
-          "roll": "Overwhelm"
+          "roll": "Overwhelm",
+          "reportTitle": "Juggernaut - Overwhelm"
          }
         },
         {
@@ -752,7 +765,8 @@
          ],
          "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
          "texts": {
-          "chatButton": "Overwhelm: throw or mark Stress"
+          "chatButton": "Overwhelm: throw or mark Stress",
+          "reportTitle": "Juggernaut - Overwhelm: throw or mark Stress"
          }
         }
        ]
@@ -814,7 +828,9 @@
            ],
            "description": "Successful Melee attack; resolve knockback manually.",
            "texts": {
-            "option": "Kick for +2d6 damage and knock back"
+            "option": "Kick for +2d6 damage and knock back",
+            "name": "Kick",
+            "applied": "Faun - Kick"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -858,7 +874,9 @@
          ],
          "description": "Successful Melee attack; resolve knockback manually.",
          "texts": {
-          "option": "Kick for +2d6 damage and knock back"
+          "option": "Kick for +2d6 damage and knock back",
+          "name": "Kick",
+          "applied": "Faun - Kick"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -897,7 +915,10 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "button": "clear 1 HP"
+           }
           }
          ]
         }
@@ -925,7 +946,10 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "button": "clear 1 HP"
+         }
         }
        ]
       }
@@ -1545,7 +1569,9 @@
            ],
            "description": "Successful attack with a Melee weapon.",
            "texts": {
-            "option": "Add your Strength to damage"
+            "option": "Add your Strength to damage",
+            "name": "Body Basher",
+            "applied": "Body Basher"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -1584,7 +1610,9 @@
          ],
          "description": "Successful attack with a Melee weapon.",
          "texts": {
-          "option": "Add your Strength to damage"
+          "option": "Add your Strength to damage",
+          "name": "Body Basher",
+          "applied": "Body Basher"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -1645,7 +1673,8 @@
            "texts": {
             "button": "Critical attack",
             "chatButton": "Critical Inspiration: critical attack",
-            "roll": "Critical Inspiration: critical attack"
+            "roll": "Critical Inspiration: critical attack",
+            "reportTitle": "Critical Inspiration: critical attack"
            },
            "invite": {
             "rules": [
@@ -1669,7 +1698,11 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "chatButton": "Within Very Close range: clear 1 Stress",
+            "reportTitle": "Within Very Close range: clear 1 Stress"
+           }
           },
           {
            "id": "action-use-claim-hope",
@@ -1686,7 +1719,11 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "chatButton": "Within Very Close range: gain 1 Hope",
+            "reportTitle": "Within Very Close range: gain 1 Hope"
+           }
           }
          ]
         }
@@ -1724,7 +1761,8 @@
          "texts": {
           "button": "Critical attack",
           "chatButton": "Critical Inspiration: critical attack",
-          "roll": "Critical Inspiration: critical attack"
+          "roll": "Critical Inspiration: critical attack",
+          "reportTitle": "Critical Inspiration: critical attack"
          },
          "invite": {
           "rules": [
@@ -1748,7 +1786,11 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "chatButton": "Within Very Close range: clear 1 Stress",
+          "reportTitle": "Within Very Close range: clear 1 Stress"
+         }
         },
         {
          "id": "action-use-claim-hope",
@@ -1765,7 +1807,11 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "chatButton": "Within Very Close range: gain 1 Hope",
+          "reportTitle": "Within Very Close range: gain 1 Hope"
+         }
         }
        ]
       }
@@ -2045,7 +2091,8 @@
            "texts": {
             "button": "Square Up",
             "chatButton": "Square Up",
-            "roll": "Square Up"
+            "roll": "Square Up",
+            "reportTitle": "Brawler - Square Up"
            }
           }
          ]
@@ -2074,7 +2121,8 @@
          "texts": {
           "button": "Square Up",
           "chatButton": "Square Up",
-          "roll": "Square Up"
+          "roll": "Square Up",
+          "reportTitle": "Brawler - Square Up"
          }
         }
        ]
@@ -2231,7 +2279,9 @@
            ],
            "description": "After a successful Melee weapon attack.",
            "texts": {
-            "option": "Start a combo strike after damage"
+            "option": "Start a combo strike after damage",
+            "name": "Combo Strike",
+            "applied": "Brawler - Combo Strike"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -2271,7 +2321,9 @@
            ],
            "description": "After a successful Melee weapon attack.",
            "texts": {
-            "option": "Start a combo strike by spending Focus"
+            "option": "Start a combo strike by spending Focus",
+            "name": "Combo Strike",
+            "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -2333,7 +2385,9 @@
          ],
          "description": "After a successful Melee weapon attack.",
          "texts": {
-          "option": "Start a combo strike after damage"
+          "option": "Start a combo strike after damage",
+          "name": "Combo Strike",
+          "applied": "Brawler - Combo Strike"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -2373,7 +2427,9 @@
          ],
          "description": "After a successful Melee weapon attack.",
          "texts": {
-          "option": "Start a combo strike by spending Focus"
+          "option": "Start a combo strike by spending Focus",
+          "name": "Combo Strike",
+          "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -2465,7 +2521,8 @@
            "texts": {
             "button": "Overwhelm",
             "chatButton": "Overwhelm",
-            "roll": "Overwhelm"
+            "roll": "Overwhelm",
+            "reportTitle": "Juggernaut - Overwhelm"
            }
           },
           {
@@ -2490,7 +2547,8 @@
            ],
            "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
            "texts": {
-            "chatButton": "Overwhelm: throw or mark Stress"
+            "chatButton": "Overwhelm: throw or mark Stress",
+            "reportTitle": "Juggernaut - Overwhelm: throw or mark Stress"
            }
           }
          ]
@@ -2519,7 +2577,8 @@
          "texts": {
           "button": "Overwhelm",
           "chatButton": "Overwhelm",
-          "roll": "Overwhelm"
+          "roll": "Overwhelm",
+          "reportTitle": "Juggernaut - Overwhelm"
          }
         },
         {
@@ -2544,7 +2603,8 @@
          ],
          "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
          "texts": {
-          "chatButton": "Overwhelm: throw or mark Stress"
+          "chatButton": "Overwhelm: throw or mark Stress",
+          "reportTitle": "Juggernaut - Overwhelm: throw or mark Stress"
          }
         }
        ]
@@ -2608,7 +2668,9 @@
            ],
            "description": "Successful Melee attack; resolve knockback manually.",
            "texts": {
-            "option": "Kick for +2d6 damage and knock back"
+            "option": "Kick for +2d6 damage and knock back",
+            "name": "Kick",
+            "applied": "Faun - Kick"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -2652,7 +2714,9 @@
          ],
          "description": "Successful Melee attack; resolve knockback manually.",
          "texts": {
-          "option": "Kick for +2d6 damage and knock back"
+          "option": "Kick for +2d6 damage and knock back",
+          "name": "Kick",
+          "applied": "Faun - Kick"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -2692,7 +2756,10 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "button": "clear 1 HP"
+           }
           }
          ]
         }
@@ -2720,7 +2787,10 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "button": "clear 1 HP"
+         }
         }
        ]
       },
@@ -3353,7 +3423,9 @@
            ],
            "description": "Successful attack with a Melee weapon.",
            "texts": {
-            "option": "Add your Strength to damage"
+            "option": "Add your Strength to damage",
+            "name": "Body Basher",
+            "applied": "Body Basher"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -3392,7 +3464,9 @@
          ],
          "description": "Successful attack with a Melee weapon.",
          "texts": {
-          "option": "Add your Strength to damage"
+          "option": "Add your Strength to damage",
+          "name": "Body Basher",
+          "applied": "Body Basher"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -3454,7 +3528,8 @@
            "texts": {
             "button": "Critical attack",
             "chatButton": "Critical Inspiration: critical attack",
-            "roll": "Critical Inspiration: critical attack"
+            "roll": "Critical Inspiration: critical attack",
+            "reportTitle": "Critical Inspiration: critical attack"
            },
            "invite": {
             "rules": [
@@ -3478,7 +3553,11 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "chatButton": "Within Very Close range: clear 1 Stress",
+            "reportTitle": "Within Very Close range: clear 1 Stress"
+           }
           },
           {
            "id": "action-use-claim-hope",
@@ -3495,7 +3574,11 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "chatButton": "Within Very Close range: gain 1 Hope",
+            "reportTitle": "Within Very Close range: gain 1 Hope"
+           }
           }
          ]
         }
@@ -3533,7 +3616,8 @@
          "texts": {
           "button": "Critical attack",
           "chatButton": "Critical Inspiration: critical attack",
-          "roll": "Critical Inspiration: critical attack"
+          "roll": "Critical Inspiration: critical attack",
+          "reportTitle": "Critical Inspiration: critical attack"
          },
          "invite": {
           "rules": [
@@ -3557,7 +3641,11 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "chatButton": "Within Very Close range: clear 1 Stress",
+          "reportTitle": "Within Very Close range: clear 1 Stress"
+         }
         },
         {
          "id": "action-use-claim-hope",
@@ -3574,7 +3662,11 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "chatButton": "Within Very Close range: gain 1 Hope",
+          "reportTitle": "Within Very Close range: gain 1 Hope"
+         }
         }
        ]
       },
@@ -3860,7 +3952,8 @@
            "texts": {
             "button": "Square Up",
             "chatButton": "Square Up",
-            "roll": "Square Up"
+            "roll": "Square Up",
+            "reportTitle": "Brawler - Square Up"
            }
           }
          ]
@@ -3889,7 +3982,8 @@
          "texts": {
           "button": "Square Up",
           "chatButton": "Square Up",
-          "roll": "Square Up"
+          "roll": "Square Up",
+          "reportTitle": "Brawler - Square Up"
          }
         }
        ]
@@ -4046,7 +4140,9 @@
            ],
            "description": "After a successful Melee weapon attack.",
            "texts": {
-            "option": "Start a combo strike after damage"
+            "option": "Start a combo strike after damage",
+            "name": "Combo Strike",
+            "applied": "Brawler - Combo Strike"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -4086,7 +4182,9 @@
            ],
            "description": "After a successful Melee weapon attack.",
            "texts": {
-            "option": "Start a combo strike by spending Focus"
+            "option": "Start a combo strike by spending Focus",
+            "name": "Combo Strike",
+            "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -4148,7 +4246,9 @@
          ],
          "description": "After a successful Melee weapon attack.",
          "texts": {
-          "option": "Start a combo strike after damage"
+          "option": "Start a combo strike after damage",
+          "name": "Combo Strike",
+          "applied": "Brawler - Combo Strike"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -4188,7 +4288,9 @@
          ],
          "description": "After a successful Melee weapon attack.",
          "texts": {
-          "option": "Start a combo strike by spending Focus"
+          "option": "Start a combo strike by spending Focus",
+          "name": "Combo Strike",
+          "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -4280,7 +4382,8 @@
            "texts": {
             "button": "Overwhelm",
             "chatButton": "Overwhelm",
-            "roll": "Overwhelm"
+            "roll": "Overwhelm",
+            "reportTitle": "Juggernaut - Overwhelm"
            }
           },
           {
@@ -4305,7 +4408,8 @@
            ],
            "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
            "texts": {
-            "chatButton": "Overwhelm: throw or mark Stress"
+            "chatButton": "Overwhelm: throw or mark Stress",
+            "reportTitle": "Juggernaut - Overwhelm: throw or mark Stress"
            }
           }
          ]
@@ -4334,7 +4438,8 @@
          "texts": {
           "button": "Overwhelm",
           "chatButton": "Overwhelm",
-          "roll": "Overwhelm"
+          "roll": "Overwhelm",
+          "reportTitle": "Juggernaut - Overwhelm"
          }
         },
         {
@@ -4359,7 +4464,8 @@
          ],
          "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
          "texts": {
-          "chatButton": "Overwhelm: throw or mark Stress"
+          "chatButton": "Overwhelm: throw or mark Stress",
+          "reportTitle": "Juggernaut - Overwhelm: throw or mark Stress"
          }
         }
        ]
@@ -4423,7 +4529,9 @@
            ],
            "description": "Successful Melee attack; resolve knockback manually.",
            "texts": {
-            "option": "Kick for +2d6 damage and knock back"
+            "option": "Kick for +2d6 damage and knock back",
+            "name": "Kick",
+            "applied": "Faun - Kick"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -4467,7 +4575,9 @@
          ],
          "description": "Successful Melee attack; resolve knockback manually.",
          "texts": {
-          "option": "Kick for +2d6 damage and knock back"
+          "option": "Kick for +2d6 damage and knock back",
+          "name": "Kick",
+          "applied": "Faun - Kick"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -4507,7 +4617,10 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "button": "clear 1 HP"
+           }
           }
          ]
         }
@@ -4535,7 +4648,10 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "button": "clear 1 HP"
+         }
         }
        ]
       },
@@ -5166,7 +5282,9 @@
            ],
            "description": "Successful attack with a Melee weapon.",
            "texts": {
-            "option": "Add your Strength to damage"
+            "option": "Add your Strength to damage",
+            "name": "Body Basher",
+            "applied": "Body Basher"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -5205,7 +5323,9 @@
          ],
          "description": "Successful attack with a Melee weapon.",
          "texts": {
-          "option": "Add your Strength to damage"
+          "option": "Add your Strength to damage",
+          "name": "Body Basher",
+          "applied": "Body Basher"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -5267,7 +5387,8 @@
            "texts": {
             "button": "Critical attack",
             "chatButton": "Critical Inspiration: critical attack",
-            "roll": "Critical Inspiration: critical attack"
+            "roll": "Critical Inspiration: critical attack",
+            "reportTitle": "Critical Inspiration: critical attack"
            },
            "invite": {
             "rules": [
@@ -5291,7 +5412,11 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "chatButton": "Within Very Close range: clear 1 Stress",
+            "reportTitle": "Within Very Close range: clear 1 Stress"
+           }
           },
           {
            "id": "action-use-claim-hope",
@@ -5308,7 +5433,11 @@
              },
              "amount": 1
             }
-           ]
+           ],
+           "texts": {
+            "chatButton": "Within Very Close range: gain 1 Hope",
+            "reportTitle": "Within Very Close range: gain 1 Hope"
+           }
           }
          ]
         }
@@ -5346,7 +5475,8 @@
          "texts": {
           "button": "Critical attack",
           "chatButton": "Critical Inspiration: critical attack",
-          "roll": "Critical Inspiration: critical attack"
+          "roll": "Critical Inspiration: critical attack",
+          "reportTitle": "Critical Inspiration: critical attack"
          },
          "invite": {
           "rules": [
@@ -5370,7 +5500,11 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "chatButton": "Within Very Close range: clear 1 Stress",
+          "reportTitle": "Within Very Close range: clear 1 Stress"
+         }
         },
         {
          "id": "action-use-claim-hope",
@@ -5387,7 +5521,11 @@
            },
            "amount": 1
           }
-         ]
+         ],
+         "texts": {
+          "chatButton": "Within Very Close range: gain 1 Hope",
+          "reportTitle": "Within Very Close range: gain 1 Hope"
+         }
         }
        ]
       },

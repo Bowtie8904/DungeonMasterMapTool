@@ -33,7 +33,8 @@
           "texts": {
             "button": "Nemesis",
             "chatButton": "Nemesis",
-            "roll": "Nemesis"
+            "roll": "Nemesis",
+            "reportTitle": "Vengeance - Nemesis"
           }
         },
         {
@@ -55,7 +56,8 @@
           ],
           "description": "Only against your prioritized adversary.",
           "texts": {
-            "chatButton": "Nemesis: swap Hope and Fear"
+            "chatButton": "Nemesis: swap Hope and Fear",
+            "reportTitle": "Vengeance - Nemesis: swap Hope and Fear"
           },
           "condition": {
             "expr": "(hasEffect(\"Prioritized\")) && (event.roll.hasDuality && event.roll.hope != event.roll.fear)"

@@ -5,7 +5,7 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
 import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
-import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
+import { noUsesLeftText, signedDice, type ExtraDamagePool } from '../daggerheart/engine';
 import { applyReportLines, formatText, notEnoughTrackText, pluralName, trackCountText, trackNoun, type TextVars } from '../daggerheart/texts';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
@@ -13,7 +13,8 @@ import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassi
   summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
-import { isRollRewardRule } from './validate';
+import { isRollRewardRule, requiredRuleTexts } from './validate';
+import { fillRuleTexts, ruleText, sourceActionLabel } from './required-texts';
 
 type ResourceStep = Extract<Step, { type: 'resource' }>;
 type CounterStep = Extract<Step, { type: 'counter' }>;
@@ -191,17 +192,21 @@ export async function probe(ctx: RuntimeContext, source: RuntimeSource, value: V
 }
 
 function textVars(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): TextVars {
-  return { actor: labels.actor, source: source.name, origin: labels.origin, label: rule.label ?? source.name };
+  return { actor: labels.actor, source: source.name, origin: labels.origin, label: rule.label };
 }
 
-/** Title of a roll a rule makes or requests: `texts.roll`, else the rule label, else the source name. */
-export function ruleRollTitle(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string {
-  return rule.texts?.roll ? formatText(rule.texts.roll, textVars(source, rule, labels)) : rule.label ?? source.name;
+/**
+ * Title of a roll a rule makes or requests: its `texts.roll` (task TX2b: required exactly when the rule requests, posts or reposts a
+ * roll); undefined for a rule that makes none.
+ */
+export function ruleRollTitle(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string | undefined {
+  return rule.texts?.roll !== undefined || requiredRuleTexts(rule).includes('roll')
+    ? formatText(ruleText(rule, 'roll'), textVars(source, rule, labels)) : undefined;
 }
 
-/** Text of a rule's chat button (a follow-up, task G2e): `texts.chatButton`, else the rule label, else the source name. */
+/** Text of a rule's chat button (a follow-up, task G2e; an after-roll trigger; a claim): its `texts.chatButton` (required). */
 export function ruleChatButtonText(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string {
-  return rule.texts?.chatButton ? formatText(rule.texts.chatButton, textVars(source, rule, labels)) : rule.label ?? source.name;
+  return formatText(ruleText(rule, 'chatButton'), textVars(source, rule, labels));
 }
 
 /** A pool's name; a core track's noun for `n` (task TX0: "1 Armor Slot", "2 Armor Slots"). */
@@ -339,6 +344,8 @@ export async function resourceAdjustment(ctx: RuntimeContext, source: RuntimeSou
   if (next === current) return undefined;
   const rule: Rule = { id: ADJUST_RULE, label: step.label, trigger: { type: 'action' },
     steps: [{ type: 'change', resource: { resource: id }, operation: 'set', amount: next }] };
+  // Task TX3a: the edit's report is titled as the field's run always was ("<origin> - <source> - <field>").
+  fillRuleTexts(rule, { source: source.name, ...labels.origin && { origin: labels.origin } });
   const derived: RuntimeSource = { ...source, automation: { ...source.automation,
     rules: [...source.automation.rules.filter(item => item.id !== ADJUST_RULE), rule] } };
   const result = await runRule({ ...ctx, interactions: undefined }, derived, ADJUST_RULE);
@@ -389,6 +396,7 @@ export const STATE_FIELD_RULE = 'state-field';
 export function stateFieldEdit(source: RuntimeSource, view: StateFieldView, value: number | string | undefined): { source: RuntimeSource; rule: Rule } {
   const rule: Rule = { id: STATE_FIELD_RULE, label: view.label, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
     steps: [value === undefined ? { type: 'setState', state: view.state, clear: true } : { type: 'setState', state: view.state, value }] };
+  fillRuleTexts(rule, { source: source.name });
   return { source: { ...source, automation: { ...source.automation, rules: [...source.automation.rules.filter(item => item.id !== STATE_FIELD_RULE), rule] } }, rule };
 }
 
@@ -588,8 +596,8 @@ function blockedTitle(rule: Rule, blocker: string, vars: TextVars): string {
   return rule.texts?.blocked ? `${formatText(rule.texts.blocked, vars)} ${blocker}`.trim() : blocker;
 }
 
-function buttonText(template: string | undefined, fallback: string, vars: TextVars, cost: string): string {
-  const text = template ? formatText(template, vars) : fallback;
+function buttonText(template: string, vars: TextVars, cost: string): string {
+  const text = formatText(template, vars);
   return cost ? `${text} (${cost})` : text;
 }
 
@@ -612,8 +620,8 @@ async function actionView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
   const cost = await ruleCost(ctx, source, rule);
   const blocker = condition.ok ? await ruleBlocker(ctx, source, rule) : `Unavailable: ${condition.diagnostic.message}`;
   const counters = [...walkSteps(rule.steps)].flatMap(step => step.type === 'use' ? [step.counter] : []);
-  return { rule, text: buttonText(rule.texts?.button, highest ? `Attack ${signed(traits[trait])} (${trait})` : rule.label ?? source.name,
-    vars, highest ? '' : costText(cost)), cost,
+  // An attack with the highest trait (`texts.button` "Attack {traitValue} ({trait})") shows no cost.
+  return { rule, text: buttonText(ruleText(rule, 'button'), vars, highest ? '' : costText(cost)), cost,
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) }, counters: [...new Set(counters)] };
 }
 
@@ -718,7 +726,7 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
       if (typeof value !== 'string' || !options.some(option => option.id === value))
         throw new Error(`${step.prompt}: the default is not an available choice`);
       choices.push({ binding: step.as, label: step.prompt,
-        ariaLabel: step.inline.ariaLabel?.replace(/\{sourceAction\}/g, sourceActionLabel(labels.origin, source.name, rule.label ?? source.name))
+        ariaLabel: step.inline.ariaLabel?.replace(/\{sourceAction\}/g, sourceActionLabel(labels.origin, source.name, ruleText(rule, 'label')))
           ?? step.prompt, value, options });
       lets.push({ type: 'let', as: step.as, value: [value] });
     } else if (step.type !== 'require') break;
@@ -749,11 +757,12 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const quantity = ctx.state.quantities[source.key];
   if (consumption && quantity === undefined) throw new Error(`Inventory quantity is unavailable for ${source.name}`);
   const note = [consumption ? `uses up 1 ${source.name} (${quantity} left)` : '', optionNote].filter(Boolean).join('; ');
-  const label = rule.label ?? source.name;
+  const before = trigger.phase === 'before';
   return {
     source, rule, activation,
-    name: rule.texts?.name ? formatText(rule.texts.name, vars) : source.name,
-    text: rule.texts?.option ? formatText(rule.texts.option, vars) : label,
+    // A before-roll row shows its `texts.name` and `texts.option`; an after-roll rule is named by its label (task TX2b: required).
+    name: before ? formatText(ruleText(rule, 'name'), vars) : ruleText(rule, 'label'),
+    text: before ? formatText(ruleText(rule, 'option'), vars) : ruleText(rule, 'label'),
     ...displayValue && { value: displayValue }, preview, dice, cost, costText: costLabel, ...amount && { amount },
     ...choices.length && { choices },
     ...counter && { counter },
@@ -762,7 +771,8 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
     checked: !blocker && (activation !== 'optional' || !!trigger.defaultOn),
     disabled: !!blocker || activation !== 'optional',
     section: rollSection(trigger),
-    button: buttonText(rule.texts?.chatButton, label, vars, costLabel),
+    // Only an after-roll rule is a chat button.
+    button: before ? '' : buttonText(ruleText(rule, 'chatButton'), vars, costLabel),
   };
 }
 
@@ -846,7 +856,6 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
 export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed,
   labels: SurfaceLabels): { title: string; lines: string[] } {
   const vars = textVars(source, rule, labels);
-  const title = rule.texts?.reportTitle ?? source.automation.texts?.reportTitle;
   const actorName = (id: string) => result.state.actors[id]?.name ?? ctx.state.actors[id]?.name ?? id;
   const prefix = (actor: string) => actor === ctx.actor ? '' : `${actorName(actor)}: `;
   const operations = result.operations;
@@ -887,7 +896,10 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
   const reported = applyReportLines(rule.texts, lines, vars, costLine !== undefined);
   return {
-    title: title ? formatText(title, vars) : sourceActionLabel(labels.origin, source.name, rule.label ?? source.name),
+    // Task TX2b: every reporting rule sets its own title (an entry-level `texts.reportTitle` is no longer read); a rule of a kind
+    // that posts no titled report (a before-roll option, an event rule other than rest.reported) has none.
+    title: rule.texts?.reportTitle !== undefined || requiredRuleTexts(rule).includes('reportTitle')
+      ? formatText(ruleText(rule, 'reportTitle'), vars) : '',
     // `explicitReport` (task I5): a run without a cost line or report step of its own reports nothing; its chat roll is its record.
     lines: reported.length || rule.presentation?.explicitReport || !operations.some(op => op.type === 'requestChatRoll') ? reported : ['used'],
   };
@@ -1101,7 +1113,7 @@ export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
   // After a roll, changes of the posted roll are state changes the host applies; everything else of the pipeline is folded.
   const folded = (op: Operation) => FOLDED_OPERATIONS.has(op.type) && !(options.phase === 'after' && isPostedRollChange(op));
   return {
-    source, rule: rule.id, label: options.label ?? rule.label ?? source.name,
+    source, rule: rule.id, label: options.label ?? ruleText(rule, 'label'),
     ...options.event && { event: options.event }, ...options.phase && { phase: options.phase },
     // Every after-roll run names its roll: the host records the rule's per-roll claims on it (G2b) and applies its changes.
     ...options.phase === 'after' && options.roll && { roll: options.roll },
@@ -1157,7 +1169,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
     confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined;
     /** The request's chat reports (`V2CommitRequest.reports`), derived from its run. */
     reports?: (run: V2CommitRun) => V2Report[] } = {}): Promise<RunOutcome> {
-  const label = rule.label ?? source.name;
+  const label = ruleText(rule, 'label');
   const blockerBefore = await ruleBlocker(ctx, source, rule, options.event);
   if (blockerBefore) return { status: 'blocked', message: blockerBefore };
   const confirm = async () => !rule.presentation?.confirm || !options.confirm
@@ -1198,9 +1210,10 @@ export function needsCommit(request: V2CommitRequest): boolean {
 /** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */
 export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, operations: readonly Operation[], labels: SurfaceLabels):
   { label: string; expression: string; notes?: { label: string; impact: string }[] }[] {
-  const label = ruleAppliedLabel(view, labels);
   return operations.flatMap(op => {
     if (op.type !== 'rollModifier') return [];
+    // Task TX2b: only a rule that adds a modifier has (and needs) its texts.applied.
+    const label = ruleAppliedLabel(view, labels);
     const value = number(op.value);
     const dice = diceText(op.dice);
     return [{ label, expression: `${value ?? 0}${dice ?? ''}`, ...diceResourceNotes(op.diceResource) }];
@@ -1217,10 +1230,9 @@ export function diceResourceNotes(pool: JsonValue | undefined): { notes?: { labe
   return typeof pool === 'string' && pool ? { notes: [{ label: DICE_RESOURCE_NOTE, impact: pool }] } : {};
 }
 
-/** Label of a selected roll rule's contributions: `texts.applied`, otherwise the generated source label. */
+/** Label of a selected roll rule's contributions: its `texts.applied` (required on rules that add a modifier or outgoing damage). */
 export function ruleAppliedLabel(view: Pick<RollRuleView, 'source' | 'rule'>, labels: SurfaceLabels): string {
-  return view.rule.texts?.applied ? formatText(view.rule.texts.applied, textVars(view.source, view.rule, labels))
-    : sourceActionLabel(labels.origin, view.source.name, view.rule.label ?? view.source.name);
+  return formatText(ruleText(view.rule, 'applied'), textVars(view.source, view.rule, labels));
 }
 
 /** Concrete modifier values from a completed run, for the roll owner's combined expression. */
@@ -1290,9 +1302,10 @@ export interface OutgoingDamageSetting {
 export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false, helperDice: [] });
 
 /** The `outgoingDamage` settings of a rule's steps (they are constants, so previews and staged runs agree). */
-export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamageSetting | undefined {
+/** `label` is read only for a rule with an outgoing damage step (task TX2b: its required `texts.applied`). */
+export function outgoingDamageSettings(rule: Rule, label: string | (() => string)): OutgoingDamageSetting | undefined {
   const step = rule.steps.find((item): item is Extract<Step, { type: 'outgoingDamage' }> => item.type === 'outgoingDamage');
-  return step && { label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
+  return step && { label: typeof label === 'function' ? label() : label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
     ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
     ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice },

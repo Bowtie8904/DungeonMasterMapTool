@@ -151,7 +151,9 @@ describe('G3a conversion of v1 effect lifecycle fields', () => {
     const prepared = convert({ modifiers: [{ roll: 'trait:Agility', value: 1, consume: true }] });
     expect(prepared.automation!.rules).toEqual([{ id: 'prepared-0', label: 'prepared',
       trigger: { type: 'roll', phase: 'before', on: 'trait:Agility', activation: 'optional', defaultOn: true },
-      texts: { optionNote: 'ready - already used up' }, presentation: { mergeRollModifier: true, optionId: 'prepared-0' },
+      // Task TX3a: with the filled required texts, named by the effect.
+      texts: { optionNote: 'ready - already used up', name: 'Ward', option: 'prepared', applied: 'Ward - prepared' },
+      presentation: { mergeRollModifier: true, optionId: 'prepared-0' },
       steps: [{ type: 'rollModifier', value: 1 }, { type: 'removeEffect', key: 'Ward' }] }]);
     expect(convert({ modifiers: [{ roll: 'action', dice: '1d8', consume: true }] }).automation!.rules[0].steps[0])
       .toEqual({ type: 'rollModifier', value: 0, dice: { count: 1, sides: 8 } });

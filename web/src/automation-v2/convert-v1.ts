@@ -5,6 +5,7 @@ import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_I
   type Texts, type Trigger, type ValidationOptions } from './schema';
 import { linkFormFeatures, V1_FORM_GROUP, V1_FORM_LABEL } from './transform';
 import { requireEnvelope, validateCatalog } from './validate';
+import { catalogTextNames, fillAutomationTexts, fillEffectTexts, type TextNames } from './required-texts';
 import { fillBoundTexts } from './runtime';
 import { notEnoughTrackText, trackNoun, validateTexts } from '../daggerheart/texts';
 
@@ -6424,7 +6425,10 @@ export function convertV1Effect(value: unknown, hostRun: boolean, path = '/effec
   const converter = new SourceConverter();
   (converter as unknown as { hostRun: boolean }).hostRun = hostRun;
   if (sourcePools) (converter as unknown as { linkedSourcePools: Readonly<Record<string, string>> }).linkedSourcePools = sourcePools;
-  return (converter as unknown as { effect(value: unknown, path: string): Effect }).effect(value, path);
+  const effect = (converter as unknown as { effect(value: unknown, path: string): Effect }).effect(value, path);
+  // Task TX3a: with every required text of its rules.
+  fillEffectTexts(effect);
+  return effect;
 }
 
 /** A stored v2 DM-managed effect instance (task K6): the effect without `duration`, plus the host-stamped `id`, `until` and `dmManaged`. */
@@ -6509,6 +6513,8 @@ export function convertV1DmEffect(value: unknown, path = '/effect'): DmEffectIns
     automation.rules.unshift({ id: 'dm-uses', trigger: { type: 'passive' },
       steps: [{ type: 'state', id: DM_USES_STATE, valueType: 'number', initial: remaining, max }] });
     effect.automation = automation;
+    // Task TX3a: the use-on-roll rule's required texts, as for every rule of the effect (DmCustomEffects.toV2 writes the same).
+    fillEffectTexts(effect);
     const uses = `state.${DM_USES_STATE} > 0`;
     const current = effect.while;
     effect.while = current === undefined ? formula(uses)
@@ -6637,7 +6643,10 @@ export function helpAllyEffect(grant: HelpAllyGrant): HelpEffectInstance {
       description: `Fixed d${grant.die} helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.`,
       trigger: { type: 'roll', phase: 'before', on: target, activation: 'optional', defaultOn: true },
       condition: formula('!contains(event.roll.tags, "reaction") && !contains(event.roll.tags, "damage")'),
-      presentation: { mergeRollModifier: true, optionId: HELP_OPTION }, steps }] },
+      presentation: { mergeRollModifier: true, optionId: HELP_OPTION }, steps,
+      // Task TX3a: the row shows the effect's name and "Help an Ally"; a chosen Experience's modifier is labelled by both.
+      texts: { name: literalText(`Help from ${grant.helper.name}`), option: HELP_SOURCE,
+        ...experiences.length && { applied: literalText(`Help from ${grant.helper.name} - ${HELP_SOURCE}`) } } }] },
   };
 }
 
@@ -6763,7 +6772,7 @@ function rollDicePoolSteps(pool: DicePoolSpec): Step[] {
 export function poolDieEffect(label: string): Effect {
   const pool = literalText(label);
   const self: Step = { type: 'removeEffect', self: true };
-  return {
+  const effect: Effect = {
     key: label, name: `${pool} {n} ({value})`, kind: 'buff', duration: 'session', stacking: 'stack',
     automation: { rules: [
       { id: 'trigger-spend', trigger: { type: 'roll', phase: 'after', on: 'any', activation: 'optional', audience: 'any' },
@@ -6785,6 +6794,9 @@ export function poolDieEffect(label: string): Effect {
         steps: [self] },
     ] },
   };
+  // Task TX3a: the other required texts, repeating the die's bound name and labels as placeholders (filled when applied).
+  fillAutomationTexts(effect.automation!, { source: effect.name, bound: true });
+  return effect;
 }
 
 /**
@@ -6944,8 +6956,12 @@ export function compactAutomation<T>(automation: T): T {
   return walk(automation) as T;
 }
 
+/**
+ * Converts one v1 automation source. Task TX3a: the result carries every required text (`requiredRuleTexts`), each written with
+ * what the app showed for it before texts were required (`fillAutomationTexts`), named by `names` (default: the source's name).
+ */
 export function convertV1Automation(value: unknown, category: Category | undefined, path: string,
-  resourceOwners = new Map<string, string>(), entryName?: string, sourceName?: string): Automation {
+  resourceOwners = new Map<string, string>(), entryName?: string, sourceName?: string, names?: TextNames): Automation {
   const input = object(value, path);
   if (Array.isArray(input.resources)) input.resources.forEach((resource: unknown, i: number) => {
     if (!isObject(resource) || typeof resource.id !== 'string') return;
@@ -6955,7 +6971,9 @@ export function convertV1Automation(value: unknown, category: Category | undefin
       reject(`${path}/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
     resourceOwners.set(id, path);
   });
-  return new SourceConverter(category, undefined, entryName, sourceName).convert(input, path);
+  const automation = new SourceConverter(category, undefined, entryName, sourceName).convert(input, path);
+  fillAutomationTexts(automation, names ?? { source: sourceName ?? entryName ?? '' });
+  return automation;
 }
 
 /** Converts only the documented, losslessly representable subset. Never wraps legacy payloads in a handler. */
@@ -6966,8 +6984,10 @@ export function convertV1Catalog(value: unknown, options: ValidationOptions = {}
     if (value.templates !== undefined) reject('/templates', 'v1-ambiguous', 'v1 templates metadata conflicts with the v2 template namespace');
     const result = structuredClone(value);
     const resourceOwners = new Map<string, string>();
+    let top: LegacyObject = {};
     const visit = (value: unknown, path: string, entry = false): LegacyObject => {
       const source = object(value, path);
+      if (entry) top = source;
       text(source.name, `${path}/name`);
       if (entry) identifier(source.id, `${path}/id`);
       if (source.automation !== undefined
@@ -6982,8 +7002,11 @@ export function convertV1Catalog(value: unknown, options: ValidationOptions = {}
           resourceOwners.set(id, path);
         });
         // Task Z1: a catalog's converted source leaves out the action triggers' defaults (`compactAutomation`).
-        source.automation = compactAutomation(new SourceConverter(category, undefined, entry ? source.name as string : undefined, source.name as string)
-          .convert(automation, `${path}/automation`));
+        const converted = new SourceConverter(category, undefined, entry ? source.name as string : undefined, source.name as string)
+          .convert(automation, `${path}/automation`);
+        // Task TX3a: with every required text (`fillAutomationTexts`).
+        fillAutomationTexts(converted, catalogTextNames(category, top, source));
+        source.automation = compactAutomation(converted);
       }
       for (const key of ['features', 'spells'] as const) if (source[key] !== undefined)
         source[key] = array(source[key], `${path}/${key}`).map((child, i) => visit(child, `${path}/${key}/${i}`));

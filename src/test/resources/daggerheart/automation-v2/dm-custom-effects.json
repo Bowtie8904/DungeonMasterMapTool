@@ -179,7 +179,10 @@
                     "sides": 4
                   }
                 }
-              ]
+              ],
+              "texts": {
+                "applied": "Blessing"
+              }
             },
             {
               "id": "modifiers-2",
@@ -233,7 +236,11 @@
                     "expr": "state.dmUses - 1"
                   }
                 }
-              ]
+              ],
+              "texts": {
+                "button": "Recover",
+                "reportTitle": "Blessing - Recover"
+              }
             },
             {
               "id": "option-part-3",
@@ -286,6 +293,11 @@
                 "mergeRollModifier": true,
                 "optionId": "part-3",
                 "selectionGroup": "dm-effect:dm-fixture"
+              },
+              "texts": {
+                "name": "Blessing",
+                "option": "Blessing",
+                "applied": "Blessing"
               }
             }
           ]
@@ -404,6 +416,11 @@
                 "mergeRollModifier": true,
                 "optionId": "part-0",
                 "selectionGroup": "dm-effect:dm-fixture"
+              },
+              "texts": {
+                "name": "Fleeting Blessing",
+                "option": "Fleeting Blessing",
+                "applied": "Fleeting Blessing"
               }
             },
             {
@@ -431,6 +448,11 @@
                 "mergeRollModifier": true,
                 "optionId": "part-1",
                 "selectionGroup": "dm-effect:dm-fixture"
+              },
+              "texts": {
+                "name": "Fleeting Blessing",
+                "option": "Fleeting Blessing",
+                "applied": "Fleeting Blessing"
               }
             },
             {
@@ -456,7 +478,11 @@
                     "expr": "state.dmUses - 1"
                   }
                 }
-              ]
+              ],
+              "label": "Fleeting Blessing",
+              "texts": {
+                "chatButton": "Fleeting Blessing"
+              }
             }
           ]
         },
@@ -568,7 +594,10 @@
                   "type": "rollModifier",
                   "value": -1
                 }
-              ]
+              ],
+              "texts": {
+                "applied": "Hex"
+              }
             },
             {
               "id": "modifiers-1",
@@ -600,7 +629,11 @@
                   },
                   "amount": 1
                 }
-              ]
+              ],
+              "texts": {
+                "button": "Drain",
+                "reportTitle": "Hex - Drain"
+              }
             },
             {
               "id": "dm-use-on-roll",
@@ -625,7 +658,11 @@
                     "expr": "state.dmUses - 1"
                   }
                 }
-              ]
+              ],
+              "label": "Hex",
+              "texts": {
+                "chatButton": "Hex"
+              }
             }
           ]
         },
@@ -709,7 +746,11 @@
                     "expr": "state.dmUses - 1"
                   }
                 }
-              ]
+              ],
+              "label": "Shaken",
+              "texts": {
+                "chatButton": "Shaken"
+              }
             }
           ]
         },
@@ -844,7 +885,10 @@
                     "sides": 8
                   }
                 }
-              ]
+              ],
+              "texts": {
+                "applied": "Fortified"
+              }
             },
             {
               "id": "action-part-2",
@@ -870,7 +914,11 @@
                   },
                   "amount": 1
                 }
-              ]
+              ],
+              "texts": {
+                "button": "Brace",
+                "reportTitle": "Fortified - Brace"
+              }
             },
             {
               "id": "action-part-3",
@@ -889,7 +937,11 @@
                   },
                   "amount": 2
                 }
-              ]
+              ],
+              "texts": {
+                "button": "Rally",
+                "reportTitle": "Fortified - Rally"
+              }
             }
           ]
         },
@@ -958,7 +1010,11 @@
                   "type": "adjustDamage",
                   "operation": "halve"
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Aegis",
+                "option": "Aegis"
+              }
             }
           ]
         },
@@ -1138,6 +1194,11 @@
                 "mergeRollModifier": true,
                 "optionId": "part-5",
                 "selectionGroup": "dm-effect:dm-fixture"
+              },
+              "texts": {
+                "name": "Bulwark",
+                "option": "Bulwark",
+                "applied": "Bulwark"
               }
             },
             {
@@ -1161,7 +1222,11 @@
                   "operation": "reduce",
                   "amount": 3
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Bulwark",
+                "option": "Bulwark"
+              }
             },
             {
               "id": "mitigation-part-2",
@@ -1177,7 +1242,11 @@
                   "operation": "severity",
                   "amount": 1
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Bulwark",
+                "option": "Bulwark"
+              }
             },
             {
               "id": "mitigation-part-3",
@@ -1192,7 +1261,11 @@
                   "type": "adjustDamage",
                   "operation": "negate"
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Bulwark",
+                "option": "Bulwark"
+              }
             },
             {
               "id": "mitigation-part-4",
@@ -1214,7 +1287,11 @@
                   "type": "adjustDamage",
                   "operation": "double"
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Bulwark",
+                "option": "Bulwark"
+              }
             }
           ]
         },
@@ -1325,6 +1402,11 @@
                 "mergeRollModifier": true,
                 "optionId": "part-0",
                 "selectionGroup": "dm-effect:dm-fixture"
+              },
+              "texts": {
+                "name": "Bane",
+                "option": "Bane",
+                "applied": "Bane"
               }
             }
           ]
@@ -1394,7 +1476,10 @@
                     "subtract": true
                   }
                 }
-              ]
+              ],
+              "texts": {
+                "applied": "Curse"
+              }
             }
           ]
         },

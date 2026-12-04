@@ -338,6 +338,106 @@ export function isRollRewardRule(rule: Rule): boolean {
 }
 
 /**
+ * Whether a rule is a passive roll modifier: an automatic before-roll rule without `presentation` whose steps are all
+ * `rollModifier`. Such a rule is the v2 form of a v1 roll-scoped `modifier`: the sheet folds it into the roll's bonus
+ * (`collectPassiveRollModifiers`) instead of listing it as an option row. Rules with a `presentation` stay option rows.
+ * Task TX2a: derived from the trigger, steps and presentation only; `label`, `description` and `texts` are display data and
+ * never change the classification (it used to require their absence).
+ */
+export function isPassiveRollModifier(rule: Rule): boolean {
+  const trigger = rule.trigger;
+  return trigger.type === 'roll' && trigger.phase === 'before' && trigger.activation === 'automatic'
+    && rule.presentation === undefined
+    && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollModifier');
+}
+
+/** A rule's player-visible text that must be set explicitly (task TX2b): its `label` or one of its `texts` fields. */
+export type RequiredText = 'label' | 'button' | 'chatButton' | 'roll' | 'reportTitle' | 'name' | 'option' | 'applied';
+
+/** Steps whose roll is titled by the rule's `texts.roll`. */
+const ROLL_REQUEST_STEPS: ReadonlySet<string> = new Set(['requestRoll', 'requestChatRoll', 'requestDamage', 'repostRoll']);
+/** Before-roll steps whose roll contribution is labelled by the rule's `texts.applied` (breakdown line, damage multiplier). */
+const APPLIED_STEPS: ReadonlySet<string> = new Set(['rollModifier', 'outgoingDamage']);
+
+/**
+ * Task TX2b: the texts a rule must set, by what the app shows of it (docs/AUTOMATION_V2_SCHEMA.md, "Required texts"). Every text a
+ * player sees is explicit data, so a missing one is a validation error (code `texts`), never a default in code:
+ * - every rule that runs (all but passive rules, passive roll modifiers and roll reward bonuses): `label` (run notices, commit
+ *   label, the `{label}` placeholder);
+ * - a passive roll modifier: `applied` (its roll breakdown line);
+ * - an action: `button` when the sheet shows it (action timing, not chat-only, not hidden), `chatButton` when the chat offers it
+ *   (visibility `chat`/`both`, `offer: "allyDamage"`), `reportTitle` when it reports (action timing, not `noReport`); a downtime
+ *   or rest action (a rest choice): `button`;
+ * - an action or roll rule that requests, posts or reposts a roll (a Duality `repeat` too): `roll`;
+ * - a before-roll rule: `name` and `option` (its option row and run label), `applied` when it adds a roll modifier or outgoing
+ *   damage;
+ * - an after-roll rule: `chatButton`, and `reportTitle` unless `noReport`;
+ * - a claim: `chatButton` and `reportTitle`;
+ * - a `damage.before` rule (a mitigation option): `name` and `option`; a rest-event rule (a rest choice): `button`; a
+ *   `rest.reported` rule: `reportTitle`;
+ * - a watch rule: `reportTitle`.
+ */
+export function requiredRuleTexts(rule: Rule): RequiredText[] {
+  const trigger = rule.trigger;
+  if (trigger.type === 'passive' || isRollRewardRule(rule)) return [];
+  if (isPassiveRollModifier(rule)) return ['applied'];
+  const steps: Step[] = [];
+  walk(rule.steps, step => steps.push(step));
+  // A Duality repeat posts the roll again, titled like a requested roll.
+  const has = (types: ReadonlySet<string>) => steps.some(step => types.has(step.type)
+    || types === ROLL_REQUEST_STEPS && step.type === 'dualityDice' && step.operation === 'repeat');
+  const reports = rule.presentation?.noReport !== true;
+  const out: RequiredText[] = ['label'];
+  switch (trigger.type) {
+    case 'action':
+      if (restRule(trigger)) out.push('button');
+      else {
+        if (trigger.visibility !== 'chat' && !rule.presentation?.hidden) out.push('button');
+        if (trigger.visibility === 'chat' || trigger.visibility === 'both' || trigger.offer === 'allyDamage') out.push('chatButton');
+        if (reports) out.push('reportTitle');
+      }
+      if (has(ROLL_REQUEST_STEPS)) out.push('roll');
+      break;
+    case 'roll':
+      if (trigger.phase === 'before') {
+        out.push('name', 'option');
+        if (has(APPLIED_STEPS)) out.push('applied');
+      } else {
+        out.push('chatButton');
+        if (reports) out.push('reportTitle');
+      }
+      if (has(ROLL_REQUEST_STEPS)) out.push('roll');
+      break;
+    case 'claim':
+      out.push('chatButton', 'reportTitle');
+      break;
+    case 'event':
+      if (trigger.event === 'damage.before') out.push('name', 'option');
+      else if ((REST_EVENTS as readonly string[]).includes(trigger.event)) out.push('button');
+      else if (trigger.event === 'rest.reported') out.push('reportTitle');
+      break;
+    case 'watch':
+      out.push('reportTitle');
+      break;
+  }
+  return out;
+}
+
+/** The required texts (`requiredRuleTexts`) a rule does not set (blank counts as missing). */
+export function missingRuleTexts(rule: Rule): RequiredText[] {
+  return requiredRuleTexts(rule).filter(field => {
+    const value = field === 'label' ? rule.label : rule.texts?.[field];
+    return typeof value !== 'string' || !value.trim();
+  });
+}
+
+/** Task TX2b: the message of a rule's missing required text (identical in the host's AutomationValidator). */
+export function missingTextMessage(field: RequiredText): string {
+  return field === 'label' ? 'This rule requires a label: every player-visible text is set explicitly'
+    : `This rule requires texts.${field}: every player-visible text is set explicitly`;
+}
+
+/**
  * Task I8: whether a rule is an alternative roll reward: an optional after-roll rule for the roller's own roll (audience self, not
  * repeatable) with exactly one top-level `rollReward {instead: true}` step (no amounts) and at least one other step, which are the
  * reward. The roll card offers it beside the reward claim button; running it closes the roll's one claim, so the roll pays either
@@ -682,6 +782,9 @@ class Validator {
     // Task K9: an expression-valued claim limit is evaluated when the run completes, so it reads the run's results.
     if (rule.invite !== undefined && typeof rule.invite.maxClaims === 'object')
       this.value(rule.invite.maxClaims, `${path}/invite/maxClaims`, context, 'number');
+    // Task TX2b: every player-visible text of the rule is explicit (checked last, so a rule's other problems are named first).
+    const missing = missingRuleTexts(rule)[0];
+    if (missing) reject(missing === 'label' ? `${path}/label` : `${path}/texts/${missing}`, 'texts', missingTextMessage(missing));
   }
 
   /**

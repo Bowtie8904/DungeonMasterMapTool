@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -39,7 +40,7 @@ class AutomationBatchClaimsTest {
     }
 
     private static SourceAutomation.V2 rules(String... rules) {
-        return SourceAutomation.of(json("{\"rules\":[" + String.join(",", rules) + "]}")).v2("classes", "Trick");
+        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":[" + String.join(",", rules) + "]}"), "Trick")).v2("classes", "Trick");
     }
 
     private static String rule(String id, String triggerExtra, String steps) {

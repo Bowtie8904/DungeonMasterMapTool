@@ -12,9 +12,10 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type SpentUse, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
+import { CLAIM_STEPS, eventScope, isPassiveRollModifier, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
+import { ruleText } from './required-texts';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -2318,7 +2319,7 @@ class Execution {
       choice = { form: step.form };
     } else {
       const rule = frame.rule === undefined ? undefined : frame.source.automation.rules.find(item => item.id === frame.rule);
-      const request: TransformRequest = { prompt: rule?.label ?? frame.source.name, label, evolution: !!step.evolution, tier: actor.tier,
+      const request: TransformRequest = { prompt: ruleText(rule ?? { id: frame.rule ?? '' }, 'label'), label, evolution: !!step.evolution, tier: actor.tier,
         forms: structuredClone(catalog) };
       const answer = await this.answer(path, this.provider(frame, 'transform', path)(request));
       if (typeof answer !== 'object' || answer === null || Array.isArray(answer) || typeof (answer as { form?: unknown }).form !== 'string')
@@ -2355,7 +2356,7 @@ class Execution {
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
       this.fail(frame, path, 'unavailable', formatText(step.unavailable ?? 'Your Entity limit is reached', { source: frame.source.name }));
     const rule = frame.rule === undefined ? undefined : frame.source.automation.rules.find(item => item.id === frame.rule);
-    const request: SummonRequest = { prompt: rule?.label ?? frame.source.name,
+    const request: SummonRequest = { prompt: ruleText(rule ?? { id: frame.rule ?? '' }, 'label'),
       pools: pools.map(({ id, name, label, held: count, space }) => ({ id, name, label, held: count, space })), perAction, total, held, room };
     const answer = await this.answer(path, this.provider(frame, 'summonEntities', path)(request));
     if (typeof answer !== 'object' || answer === null || Array.isArray(answer))
@@ -3231,19 +3232,8 @@ export function collectPassiveStats(ctx: RuntimeContext, sources: readonly Runti
   return { operations, diagnostics };
 }
 
-/**
- * Whether a rule is a passive roll modifier: an automatic before-roll rule without `presentation` whose steps are all
- * `rollModifier`. Such a rule is the v2 form of a v1 roll-scoped `modifier`: the sheet folds it into the roll's bonus
- * (`collectPassiveRollModifiers`) instead of listing it as an option row. Rules with a `presentation` stay option rows.
- * Task TX2a: derived from the trigger, steps and presentation only; `label`, `description` and `texts` are display data and
- * never change the classification (it used to require their absence).
- */
-export function isPassiveRollModifier(rule: Rule): boolean {
-  const trigger = rule.trigger;
-  return trigger.type === 'roll' && trigger.phase === 'before' && trigger.activation === 'automatic'
-    && rule.presentation === undefined
-    && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollModifier');
-}
+/** Task TX2b: defined beside the other rule classes in validate.ts (the required texts depend on it). */
+export { isPassiveRollModifier };
 
 /**
  * Whether a passive roll modifier applies to a roll. Like a v1 modifier's `roll` target, `action`, `reaction` and
@@ -3256,8 +3246,8 @@ function passiveRollMatches(trigger: Trigger, roll: RollContextData, meta: RollM
   return rollMatches(byTag ? { ...trigger, on: 'any' } : trigger, roll, meta, holder, sourceKey) && (!byTag || roll.tags.includes(trigger.on));
 }
 
-/** One passive roll modifier contribution of a source: its evaluated flat value and dice. */
-export interface PassiveRollModifier { source: string; rule: string; value: number;
+/** One passive roll modifier contribution of a source: its evaluated flat value and dice, and its breakdown label (`texts.applied`). */
+export interface PassiveRollModifier { source: string; rule: string; label: string; value: number;
   dice?: { count: number; sides: number; bonus?: number; subtract?: true } }
 
 /**
@@ -3288,7 +3278,8 @@ export function collectPassiveRollModifiers(ctx: RuntimeContext, sources: readon
                 message: 'A roll modifier value must be a number' });
               continue;
             }
-            modifiers.push({ source: source.key, rule: rule.id, value: operation.value ?? 0,
+            modifiers.push({ source: source.key, rule: rule.id,
+              label: formatText(ruleText(rule, 'applied'), { source: source.name, label: rule.label }), value: operation.value ?? 0,
               ...operation.dice && { dice: operation.dice as unknown as PassiveRollModifier['dice'] } });
           }
       } catch (error) {

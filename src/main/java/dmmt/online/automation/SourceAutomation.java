@@ -199,6 +199,21 @@ public final class SourceAutomation {
         return true;
     }
 
+    /**
+     * Whether a rule is a passive roll modifier ({@code isPassiveRollModifier} in validate.ts): an automatic before-roll rule without
+     * {@code presentation} whose steps are all {@code rollModifier}. The sheet folds it into the roll's bonus instead of listing it as
+     * an option row; its breakdown line is its {@code texts.applied} (task TX2b).
+     */
+    public static boolean isPassiveRollModifier(JsonNode rule) {
+        JsonNode trigger = rule.path("trigger");
+        if (!"roll".equals(trigger.path("type").asText(null)) || !"before".equals(trigger.path("phase").asText(null))
+                || !"automatic".equals(trigger.path("activation").asText(null)) || rule.has("presentation")) return false;
+        JsonNode steps = rule.path("steps");
+        if (!steps.isArray() || steps.isEmpty()) return false;
+        for (JsonNode step : steps) if (!"rollModifier".equals(step.path("type").asText(null))) return false;
+        return true;
+    }
+
     /** Whether a step is a {@code rollReward} marked {@code instead: true} (task I8). */
     public static boolean isInstead(JsonNode step) {
         return step.path("instead").isBoolean() && step.path("instead").booleanValue();

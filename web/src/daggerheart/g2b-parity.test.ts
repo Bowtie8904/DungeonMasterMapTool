@@ -20,6 +20,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import type { Automation } from '../automation-v2/v1-types';
 import { postedRoll, ruleClaims } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
+import { convertedFor, withTexts } from '../automation-v2/test-texts';
 
 type Entry = { id: string; name: string; text?: string; domain?: string; automation?: Automation;
   features?: { name: string; text?: string; automation?: Automation }[] };
@@ -29,8 +30,9 @@ function entry(file: string, id: string): Entry {
   return found;
 }
 
-function convert(automation: unknown, category: Category = 'classes'): V2Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category, entries: [{ id: 'x', name: 'X', automation }] })
+// Task TX3a: the entry is named as the sheet row (or the maintained entry) the converted texts name.
+function convert(automation: unknown, category: Category = 'classes', name = 'X'): V2Automation {
+  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category, entries: [{ id: 'x', name, automation }] })
     .entries[0].automation as V2Automation;
 }
 
@@ -191,7 +193,7 @@ describe('G2b conditioned trigger cost', () => {
     for (const [hp, blocked] of [[3, true], [0, false]] as const) {
       const v2 = emptyCharacter('Hero');
       v2.stress.on = 4; v2.stress.slots = 6; v2.hp.on = hp;
-      v2.features = [{ source: 'Class', name: 'Trick', text: '', automation: convert(v1) as unknown as Automation }];
+      v2.features = [{ source: 'Class', name: 'Trick', text: '', automation: convertedFor<Automation>(v1, 'classes', { source: 'Trick', origin: 'Class' }) }];
       expect(syncAutomationState(v2)).toBeUndefined();
       const source = sheetSources(v2).sources[0];
       const result = await runRule(sheetContext(v2, { sources: [source] }), source, 'trigger-t', { roll: postedRoll(v2, message())!.roll });
@@ -216,14 +218,14 @@ interface EntryCase {
 function card(file: string, id: string, v2: boolean): CharacterSheet['loadout'][number] {
   const found = entry(file, id);
   return { name: found.name, domain: found.domain ?? 'Grace', level: 1, type: 'Spell', recall: 0, text: found.text ?? '',
-    automation: (v2 ? convert(found.automation, 'domain-cards') : found.automation) as Automation } as CharacterSheet['loadout'][number];
+    automation: (v2 ? convert(found.automation, 'domain-cards', found.name) : found.automation) as Automation } as CharacterSheet['loadout'][number];
 }
 
 const ENTRIES: EntryCase[] = [
   { id: 'failsafe-brigandine', holder: 'hero',
     place: (c, v2) => { const armor = entry('armor.json', 'failsafe-brigandine');
       c.activeArmor = { name: armor.name, score: 4, major: 7, severe: 15, tier: 2,
-        automation: (v2 ? convert(armor.automation, 'armor') : armor.automation) as Automation }; },
+        automation: (v2 ? convert(armor.automation, 'armor', armor.name) : armor.automation) as Automation }; },
     message: () => message({ label: 'Strength Reaction', source: 'trait:Strength,reaction', difficulty: 15 }) },
   { id: 'endless-charisma', holder: 'hero', place: (c, v2) => { c.loadout = [card('domain-cards.json', 'endless-charisma', v2)]; },
     message: () => message({ label: 'Presence', source: 'trait:Presence,action' }) },
@@ -320,7 +322,8 @@ describe('G2b shared host fixture', () => {
     const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/roll-claims-parity.json',
       import.meta.url)), 'utf8')) as Record<string, { entry: string; automation: unknown }>;
     for (const key of ['endlessCharisma', 'supportTank'])
-      expect(convert(entry('domain-cards.json', fixture[key].entry).automation, 'domain-cards'), key).toEqual(fixture[key].automation);
+      expect(convert(entry('domain-cards.json', fixture[key].entry).automation, 'domain-cards', entry('domain-cards.json', fixture[key].entry).name), key)
+        .toEqual(fixture[key].automation);
   });
 });
 
@@ -362,7 +365,7 @@ async function appliedBatch(test: AppliedCase) {
   c.hope = { ...c.hope, on: 5, slots: 6 }; c.hp = { ...c.hp, on: 4, slots: 6 }; c.stress = { ...c.stress, on: 3, slots: 6 };
   c.armorTrack = { ...c.armorTrack, on: 3, slots: 6 };
   const found = entry(test.file, test.id);
-  const automation = convert(found.automation, test.category) as unknown as Automation;
+  const automation = convert(found.automation, test.category, found.name) as unknown as Automation;
   if (test.placement === 'activeArmor') c.activeArmor = { name: found.name, score: 4, major: 7, severe: 15, tier: 2, automation, instanceId: test.instance } as CharacterSheet['activeArmor'];
   else c.loadout = [{ ...card(test.file, test.id, true), instanceId: test.instance } as CharacterSheet['loadout'][number]];
   expect(syncAutomationState(c)).toBeUndefined();
@@ -379,7 +382,7 @@ async function appliedBatch(test: AppliedCase) {
   const batch = buildBatch(ctx.state, run.result, { actor: 'self', actors: { self: 'v2' }, source, sources: [source], rule: test.rule, label: test.name, roll: posted.ref });
   // The host test names its own posted roll.
   delete batch.roll;
-  return { ...test, automation: found.automation === undefined ? undefined : convert(found.automation, test.category), batch };
+  return { ...test, automation: found.automation === undefined ? undefined : convert(found.automation, test.category, found.name), batch };
 }
 
 describe('G2b applied-state fixture', () => {
@@ -417,7 +420,7 @@ describe('G2b another character\'s roll on this sheet', () => {
       { id: 'again', label: 'Again', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional', repeatable: true }, steps: [{ type: 'report', text: 'x' }] },
       { id: 'once', label: 'Once', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps: [{ type: 'report', text: 'y' }] },
     ];
-    c.features = [{ source: 'Class', name: 'Trick', text: '', automation: { rules } as unknown as Automation }];
+    c.features = [{ source: 'Class', name: 'Trick', text: '', automation: withTexts({ rules }, 'Trick', 'Class') as unknown as Automation }];
     expect(syncAutomationState(c)).toBeUndefined();
     const bus = new SheetBus();
     renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: async () => true, actorId: 'hero' });

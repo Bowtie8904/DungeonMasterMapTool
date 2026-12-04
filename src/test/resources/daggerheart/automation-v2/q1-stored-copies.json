@@ -521,7 +521,8 @@
        ],
        "description": "A Duality Die matches your chosen number.",
        "texts": {
-        "chatButton": "Strange Patterns: gain a Hope"
+        "chatButton": "Strange Patterns: gain a Hope",
+        "reportTitle": "Homebrew feature - Odd Patterns - Strange Patterns: gain a Hope"
        },
        "condition": {
         "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
@@ -550,7 +551,8 @@
        ],
        "description": "A Duality Die matches your chosen number.",
        "texts": {
-        "chatButton": "Strange Patterns: clear a Stress"
+        "chatButton": "Strange Patterns: clear a Stress",
+        "reportTitle": "Homebrew feature - Odd Patterns - Strange Patterns: clear a Stress"
        },
        "condition": {
         "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
@@ -790,7 +792,8 @@
        "texts": {
         "button": "Full Surge",
         "chatButton": "Full Surge",
-        "roll": "Full Surge"
+        "roll": "Full Surge",
+        "reportTitle": "Homebrew Surge - Full Surge"
        }
       }
      ]
@@ -841,6 +844,10 @@
          },
          "condition": {
           "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+         },
+         "texts": {
+          "chatButton": "Successful Power Push",
+          "roll": "Successful Power Push"
          }
         }
        ]
@@ -982,6 +989,10 @@
          },
          "condition": {
           "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+         },
+         "texts": {
+          "chatButton": "Successful Ice Spike",
+          "roll": "Successful Ice Spike"
          }
         }
        ]

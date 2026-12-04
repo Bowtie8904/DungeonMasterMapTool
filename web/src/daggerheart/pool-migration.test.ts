@@ -10,13 +10,15 @@ import { automationMigrationProblems, syncAutomationState } from './automation-s
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';
 import { evalValue, syncResources } from './engine';
 import type { Automation } from '../automation-v2/v1-types';
+import { withTexts } from '../automation-v2/test-texts';
 
 const auto = (value: unknown) => value as Automation;
-const feature = (name: string, automation: unknown): Feature => ({ source: 'Class', name, text: '', automation: auto(automation) });
+// Task TX2b: the rules carry the texts the sheet showed for them.
+const feature = (name: string, automation: unknown): Feature => ({ source: 'Class', name, text: '', automation: auto(withTexts(automation, name, 'Class')) });
 const card = (name: string, extra: Partial<DomainCard> = {}): DomainCard =>
   ({ level: 1, domain: 'Grace', type: 'Ability', name, text: '', recall: 0, ...extra });
 const item = (name: string, qty: number, automation: unknown): InventoryItem =>
-  ({ name, note: '', type: 'gear', qty, automation: auto(automation) } as InventoryItem);
+  ({ name, note: '', type: 'gear', qty, automation: auto(withTexts(automation, name)) } as InventoryItem);
 const passive = (...steps: unknown[]) => ({ id: 'pools', trigger: { type: 'passive' }, steps });
 const shares = (id: string, pool: string, initial = 0) => ({ rules: [passive({ type: 'resource', id, label: id, initial, pool })] });
 const binds = (id: string, pool: string) => ({ rules: [passive({ type: 'bindPool', id, pool, access: 'write' }),
@@ -139,8 +141,8 @@ describe('shared pools live in the sheet\'s resources map', () => {
     c.mancer = { done: true };
     c.features = [feature('Favor', shares('favor', 'favor', 3)), feature('Commander', binds('fiends', 'fiends'))];
     c.loadout = [card('Copycat', { borrowedCard: { sourceActorId: 'ally', sourceActorName: 'Ally', card: card('Dark Army', {
-      automation: auto({ rules: [...binds('favor', 'favor').rules,
-        passive({ type: 'resource', id: 'fiends', label: 'Fiends', initial: 0, pool: 'fiends' })].map((rule, i) => ({ ...rule, id: `r${i}` })) }),
+      automation: auto(withTexts({ rules: [...binds('favor', 'favor').rules,
+        passive({ type: 'resource', id: 'fiends', label: 'Fiends', initial: 0, pool: 'fiends' })].map((rule, i) => ({ ...rule, id: `r${i}` })) }, 'Dark Army')),
     }) } } as Partial<DomainCard>)];
     c.resources = { favor: 2, 'Copycat/Dark Army/fiends': 3 };
     expect(syncAutomationState(c)).toBeUndefined();

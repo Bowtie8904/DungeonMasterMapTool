@@ -39,7 +39,7 @@ class AutomationBatchI2Test {
 
     @Test
     void batchesOfTheV2RuntimeLeaveTheSheetAsV1sHostDid() throws Exception {
-        JsonNode scenarios = MAPPER.readTree(FIXTURE.toFile());
+        JsonNode scenarios = TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile()));
         assertEquals(7, scenarios.size());
         for (JsonNode raw : scenarios) {
             JsonNode scenario = MAPPER.readTree(raw.toString().replace("ACTOR", "pc-1"));
@@ -53,7 +53,7 @@ class AutomationBatchI2Test {
 
     @Test
     void aSpendOfMoreFavorThanTheCharacterHoldsIsRejectedAndLeavesTheSheetUntouched() throws Exception {
-        JsonNode scenario = MAPPER.readTree(MAPPER.readTree(FIXTURE.toFile()).get(0).toString().replace("ACTOR", "pc-1"));
+        JsonNode scenario = MAPPER.readTree(TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile())).get(0).toString().replace("ACTOR", "pc-1"));
         ObjectNode sheet = sheet(scenario.path("start"));
         sheet.withObject("/resources").put("favor", 2);
         ObjectNode before = sheet.deepCopy();

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -129,8 +130,8 @@ class K1HelpAllyTest {
     }
 
     private static AutomationBatch.Result apply(ObjectNode request, Map<String, ObjectNode> sheets) throws Exception {
-        SourceAutomation.V2 rules = SourceAutomation.of(MAPPER.readTree(HELP_RULES)).v2("classes", "Epic Poetry");
-        return AutomationBatch.apply(request, "helper", sheets, 0, null, Set.of(), (card, spell) -> false, key -> "f1".equals(key) ? rules : null);
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(MAPPER.readTree(HELP_RULES), "Epic Poetry")).v2("classes", "Epic Poetry");
+        return AutomationBatch.apply(TestBatches.labeled(request), "helper", sheets, 0, null, Set.of(), (card, spell) -> false, key -> "f1".equals(key) ? rules : null);
     }
 
     private static int status(org.junit.jupiter.api.function.Executable call) {

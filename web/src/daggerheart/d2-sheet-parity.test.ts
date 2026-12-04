@@ -7,23 +7,26 @@ import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surface
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
 import type { Category, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
+import { convertedFor } from '../automation-v2/test-texts';
+import type { TextNames } from '../automation-v2/required-texts';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type DomainCard } from './data';
 import type { Automation } from '../automation-v2/v1-types';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
-function converted(automation: Automation, category: Category = 'classes'): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'ward', name: 'Ward', automation }] }).entries[0].automation as unknown as Automation;
+// Task TX3a: the texts are named as the sheet row that holds the automation shows them (default: the class feature "Ward").
+function converted(automation: Automation, category: Category = 'classes', names: TextNames = { source: 'Ward', origin: 'Class' }): Automation {
+  return convertedFor<Automation>(automation, category, names);
 }
 
-function character(automation: Automation, version: 1 | 2) {
+function character(automation: Automation, version: 1 | 2, name = 'Ward') {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.hope.on = 4;
   c.stress.on = 2;
-  c.features = [{ source: 'Class', name: 'Ward', text: '', automation: version === 1 ? automation : converted(automation) }];
+  c.features = [{ source: 'Class', name, text: '', automation: version === 1 ? automation
+    : converted(automation, 'classes', { source: name, origin: 'Class' }) }];
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -82,10 +85,9 @@ describe('D2 real sheet and dialog parity', () => {
       const transcripts: unknown[] = [];
       for (const version of [2] as Array<1 | 2>) {
         const { body } = installFakeDom();
-        const c = character(replacement as Automation, version);
-        c.features[0].name = name;
+        const c = character(replacement as Automation, version, name);
         c.features.push({ source: 'Subclass', name: refundName, text: '',
-          automation: version === 1 ? refund as Automation : converted(refund as Automation) });
+          automation: version === 1 ? refund as Automation : converted(refund as Automation, 'classes', { source: refundName, origin: 'Subclass' }) });
         c.experiences = [{ name: 'Trail', mod: 2 }];
         expect(syncAutomationState(c)).toBeUndefined();
         const ui = render(c);
@@ -122,11 +124,10 @@ describe('D2 real sheet and dialog parity', () => {
   it('blocks combined Experience and option costs before clicking', async () => {
     for (const [resource, remaining, chosen] of [['stress', 1, true], ['hope', 1, false]] as const) {
       const { body } = installFakeDom();
-      const c = character(catalogAutomation('classes.json', 'Adept'), 2);
-      c.features[0].name = 'Adept';
+      const c = character(catalogAutomation('classes.json', 'Adept'), 2, 'Adept');
       const cost: Automation = { rollOptions: [{ id: 'cost', label: 'Cost', roll: 'duality', cost: { [resource]: 1 } }] };
       c.features.push({ source: 'Class', name: 'Another Cost', text: '',
-        automation: converted(cost) });
+        automation: converted(cost, 'classes', { source: 'Another Cost', origin: 'Class' }) });
       c.experiences = [{ name: 'Trail', mod: 2 }];
       if (resource === 'stress') { c.stress.slots = 3; c.stress.on = c.stress.slots - remaining; }
       else c.hope.on = remaining;
@@ -165,7 +166,7 @@ describe('D2 real sheet and dialog parity', () => {
       c.hope.on = hope; c.stress.on = stress; c.stress.slots = slots;
       c.experiences = [{ name: 'Trail', mod: 2 }];
       if (extra) c.features.push({ source: 'Class', name: 'Second', text: '',
-        automation: version === 1 ? { rollOptions: [extra] } : converted({ rollOptions: [extra] }) });
+        automation: version === 1 ? { rollOptions: [extra] } : converted({ rollOptions: [extra] }, 'classes', { source: 'Second', origin: 'Class' }) });
       expect(syncAutomationState(c)).toBeUndefined();
       const ui = render(c);
       await settle();
@@ -188,11 +189,11 @@ describe('D2 real sheet and dialog parity', () => {
       const { body } = installFakeDom();
       const c = character({}, 2);
       c.experiences = [{ name: 'Trail', mod: 2 }];
-      const legacy = { source: 'Class', name: 'First Refund', text: '', automation: converted({ experienceRefund: { dice: '1d4', min: 4 } }) };
-      const modern = { source: 'Class', name: 'Second Refund', text: '', automation: converted({ experienceRefund: { dice: '1d6', min: 5 } }) };
+      const legacy = { source: 'Class', name: 'First Refund', text: '', automation: converted({ experienceRefund: { dice: '1d4', min: 4 } }, 'classes', { source: 'First Refund', origin: 'Class' }) };
+      const modern = { source: 'Class', name: 'Second Refund', text: '', automation: converted({ experienceRefund: { dice: '1d6', min: 5 } }, 'classes', { source: 'Second Refund', origin: 'Class' }) };
       c.features = legacyFirst ? [legacy, modern] : [modern, legacy];
       c.heritage = [{ source: 'Heritage', name: 'Last Refund', text: '',
-        automation: converted({ experienceRefund: { dice: '1d8', min: 1 } }) }];
+        automation: converted({ experienceRefund: { dice: '1d8', min: 1 } }, 'classes', { source: 'Last Refund', origin: 'Heritage' }) }];
       expect(syncAutomationState(c)).toBeUndefined();
       const ui = render(c);
       await settle();
@@ -221,9 +222,9 @@ describe('D2 real sheet and dialog parity', () => {
       c.features = [];
       if (kind === 'card')
         c.loadout = [{ name: 'Another Source', level: 1, domain: 'Arcana', type: 'Ability', recall: 0, text: '',
-          automation: version === 1 ? auto : converted(auto, 'domain-cards') }];
+          automation: version === 1 ? auto : converted(auto, 'domain-cards', { source: 'Another Source' }) }];
       else c.inventory = [{ name: 'Another Source', type: 'gear', qty: 1,
-        automation: version === 1 ? auto : converted(auto, 'items') }];
+        automation: version === 1 ? auto : converted(auto, 'items', { source: 'Another Source' }) }];
       expect(syncAutomationState(c)).toBeUndefined();
       const ui = render(c);
       await settle();
@@ -484,7 +485,7 @@ describe('D2 real sheet and dialog parity', () => {
       const c = character({}, version);
       c.features = [];
       c.inventory = [{ name: 'Another Tonic', type: 'gear', qty: 1,
-        automation: version === 1 ? auto : converted(auto, 'items') }];
+        automation: version === 1 ? auto : converted(auto, 'items', { source: 'Another Tonic' }) }];
       expect(syncAutomationState(c)).toBeUndefined();
       const ui = render(c);
       await settle();
@@ -511,7 +512,7 @@ describe('D2 real sheet and dialog parity', () => {
       const c = character({}, version);
       c.features = [];
       c.inventory = [{ name: 'Another Tonic', type: 'gear', qty: 2,
-        automation: version === 1 ? auto : converted(auto, 'items') }];
+        automation: version === 1 ? auto : converted(auto, 'items', { source: 'Another Tonic' }) }];
       expect(syncAutomationState(c)).toBeUndefined();
       const ui = render(c);
       await settle();
@@ -555,7 +556,7 @@ describe('D2 real sheet and dialog parity', () => {
         const auto: Automation = layout === 'same' ? { ...modifier, rollOptions: [choice] } : { rollOptions: [choice] };
         const c = character(auto, version);
         if (layout === 'other') c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
-          automation: version === 1 ? modifier : converted(modifier) });
+          automation: version === 1 ? modifier : converted(modifier, 'classes', { source: 'Another Modifier', origin: 'Class' }) });
         const played = await playTrait(c, false);
         expect(played.blocked).toBeUndefined();
         expect(played.preview).toContain('Modifier +8');
@@ -581,7 +582,7 @@ describe('D2 real sheet and dialog parity', () => {
           const auto = (layout === 'same' ? { ...modifier, ...fields } : fields) as Automation;
           const c = character(auto, version);
           if (layout === 'other') c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
-            automation: version === 1 ? modifier : converted(modifier) });
+            automation: version === 1 ? modifier : converted(modifier, 'classes', { source: 'Another Modifier', origin: 'Class' }) });
           c.experiences = [{ name: 'Trail', mod: 2 }];
           vi.spyOn(Math, 'random').mockReturnValue(random);
           const played = await playTrait(c, experience);
@@ -609,7 +610,7 @@ describe('D2 real sheet and dialog parity', () => {
       await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
       await settle();
       expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-      c.features.push({ source: 'Class', name: 'Another Modifier', text: '', automation: version === 1 ? modifier : converted(modifier) });
+      c.features.push({ source: 'Class', name: 'Another Modifier', text: '', automation: version === 1 ? modifier : converted(modifier, 'classes', { source: 'Another Modifier', origin: 'Class' }) });
       expect(syncAutomationState(c)).toBeUndefined();
       await dialog.buttons('Roll to chat')[0].click();
       await settle();
@@ -627,7 +628,7 @@ describe('D2 real sheet and dialog parity', () => {
       const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
       if (version === 1) { if (active) c.features.push({ source: 'Class', name: 'Another Nested Modifier', text: '', automation: modifier }); }
       else {
-        const automation = converted(modifier);
+        const automation = converted(modifier, 'classes', { source: 'Another Nested Modifier', origin: 'Class' });
         const passive = (automation as unknown as { rules: Rule[] }).rules.find(rule => rule.steps.some(step => step.type === 'modify'))!;
         passive.steps = [{ type: 'branch', condition: active, then: passive.steps }];
         c.features.push({ source: 'Class', name: 'Another Nested Modifier', text: '', automation });
@@ -763,7 +764,8 @@ describe('D2 real sheet and dialog parity', () => {
     const auto: Automation = { rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', value: 2, exclusive: 'payment' }] };
     const c = character(auto, 2);
     c.features.push({ source: 'Class', name: 'Legacy', text: '',
-      automation: converted({ rollOptions: [{ id: 'other', label: 'Other', roll: 'action', value: 1, exclusive: 'payment' }] }) });
+      automation: converted({ rollOptions: [{ id: 'other', label: 'Other', roll: 'action', value: 1, exclusive: 'payment' }] }, 'classes',
+        { source: 'Legacy', origin: 'Class' }) });
     expect(syncAutomationState(c)).toBeUndefined();
     const ui = render(c);
     await settle();
@@ -820,12 +822,12 @@ describe('D2 real sheet and dialog parity', () => {
     if (kind !== 'feature') {
       c.features = [];
       const card: DomainCard = { name: 'Ward', level: 1, domain: 'Arcana', type: 'Spell', recall: 0, text: '',
-        automation: converted(auto, 'domain-cards') };
+        automation: converted(auto, 'domain-cards', { source: 'Ward' }) };
       if (kind === 'spell') {
         card.name = 'Grimoire';
         card.type = 'Grimoire';
         card.automation = undefined;
-        card.spells = [{ name: 'Ward', text: '', automation: converted(auto, 'domain-cards') }];
+        card.spells = [{ name: 'Ward', text: '', automation: converted(auto, 'domain-cards', { source: 'Ward' }) }];
       }
       c.loadout = [card];
       tag = kind === 'spell' ? 'card:Grimoire/Ward' : 'card:Ward';
@@ -871,8 +873,8 @@ describe('D2 real sheet and dialog parity', () => {
       const card: DomainCard = { name: 'Ward', level: 1, domain: 'Arcana', type: nested ? 'Grimoire' : 'Spell',
         recall: 0, spellcast: 'Instinct', text: nested ? '' : 'Make a Spellcast roll.',
         ...(nested ? { spells: [{ name: 'Ward Spell', text: 'Make a Spellcast roll.',
-          automation: version === 1 ? auto : converted(auto, 'domain-cards') }] }
-          : { automation: version === 1 ? auto : converted(auto, 'domain-cards') }) };
+          automation: version === 1 ? auto : converted(auto, 'domain-cards', { source: 'Ward Spell' }) }] }
+          : { automation: version === 1 ? auto : converted(auto, 'domain-cards', { source: 'Ward' }) }) };
       c.loadout = [card];
       expect(syncAutomationState(c)).toBeUndefined();
       const ui = render(c);
@@ -1156,7 +1158,8 @@ describe('D2 real sheet and dialog parity', () => {
     for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(one('first'), version);
-      c.features.push({ source: 'Class', name: 'Other', text: '', automation: version === 1 ? one('second') : converted(one('second')) });
+      c.features.push({ source: 'Class', name: 'Other', text: '', automation: version === 1 ? one('second')
+        : converted(one('second'), 'classes', { source: 'Other', origin: 'Class' }) });
       c.hope.on = 5;
       c.hp.slots = 6;
       c.hp.on = 1;

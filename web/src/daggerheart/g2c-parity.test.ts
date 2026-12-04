@@ -324,7 +324,9 @@ describe('G2c spellcast success steps', () => {
     expect(rule(automation, 'spellcast-success')).toEqual({ id: 'spellcast-success', label: 'Gift',
       trigger: { type: 'roll', phase: 'after', on: 'source:card:Gift', activation: 'automatic', audience: 'self', scope: 'any' },
       condition: { expr: 'event.roll.hasDuality && contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction") && (event.roll.critical || event.roll.total >= 13)' },
-      steps: [{ type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 }], presentation: { noReport: true } });
+      steps: [{ type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 }], presentation: { noReport: true },
+      // Task TX3a: an after-roll rule's chat button text, its label as shown before it was required.
+      texts: { chatButton: 'Gift' } });
     expect(() => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'gift', name: 'Gift',
       automation: { spellcastSuccessSteps: [{ op: 'gain', resource: 'hope', amount: 1 }] } }] })).toThrow(/spellcastDifficulty/);
   });

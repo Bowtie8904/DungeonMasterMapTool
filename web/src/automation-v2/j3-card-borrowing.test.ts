@@ -17,6 +17,7 @@ import { CANCELLED, runRule, type BorrowChoice, type Interactions, type RuntimeS
 import type { Automation, Rule } from './schema';
 import { actionReport, ruleBlocker } from './surfaces';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 
 type Entry = { id: string; name: string; level?: number; automation?: V1Automation | Automation };
 const entries = (text: string) => (JSON.parse(text) as { entries: Entry[] }).entries;
@@ -139,6 +140,8 @@ describe('J3 reuse: another source, name and parameters', () => {
     { type: 'spend', resource: { track: 'stress' }, amount: { expr: 'results.target.level' } },
     { type: 'report', text: 'Mimicked {card} of {who}.', values: { card: { expr: 'results.target.name' }, who: { expr: 'results.target.from' } } },
   ] }] };
+  // Task TX2b: with its required texts, as the card "Mimic" shows them.
+  withTexts(mimic, 'Mimic');
 
   it('validates in a catalog and asks the picker with its own prompt and maximum', async () => {
     expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards', label: 'Fixture',
@@ -157,9 +160,9 @@ describe('J3 reuse: another source, name and parameters', () => {
 });
 
 describe('J3 borrowed v2 cards', () => {
-  const grouped = (): DomainCard => ({ name: 'Stance Card', level: 3, domain: 'Grace', type: 'Ability', recall: 1, text: '', automation: { rules: [
+  const grouped = (): DomainCard => ({ name: 'Stance Card', level: 3, domain: 'Grace', type: 'Ability', recall: 1, text: '', automation: withTexts({ rules: [
     { id: 'use', label: 'Take stance', trigger: { type: 'action' }, steps: [{ type: 'applyEffect', effect: { key: 'Stance', name: 'Stance',
-      kind: 'buff', duration: 'rest', stacking: 'stack', group: 'stance' } }] }] } as never });
+      kind: 'buff', duration: 'rest', stacking: 'stack', group: 'stance' } }] }] }, 'Stance Card') as never });
 
   it('namespaces a v2 effect name and group so the copied card still validates', () => {
     const borrowed = prepareBorrowedCard(grouped());

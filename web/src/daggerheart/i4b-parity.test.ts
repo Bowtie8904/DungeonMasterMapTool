@@ -16,6 +16,7 @@ import { derivedStats } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import type { Automation, RollTrigger } from '../automation-v2/v1-types';
 
+import { convertedFor } from '../automation-v2/test-texts';
 type Row = Record<string, unknown>;
 type Entry = Row & { id: string; features?: { name: string; automation?: Automation }[]; automation?: Automation };
 
@@ -307,7 +308,8 @@ async function damageRoll(automation: Automation, v2: boolean, setup: (c: Charac
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.proficiency.on = 3;
-  c.features = [{ source: 'Class', name: 'Trick', text: '', automation: v2 ? converted(automation, 'classes') : automation }];
+  // Task TX3a: the texts named as this row ("Trick", a class feature) shows them.
+  c.features = [{ source: 'Class', name: 'Trick', text: '', automation: v2 ? convertedFor<Automation>(automation, 'classes', { source: 'Trick', origin: 'Class' }) : automation }];
   c.activeWeapons.push({ ...SWORD });
   setup(c);
   expect(syncAutomationState(c)).toBeUndefined();

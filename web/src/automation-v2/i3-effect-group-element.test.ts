@@ -107,7 +107,9 @@ function rulesData(classes: Entry[]): RulesData {
 describe('I3 element choice conversion', () => {
   it('converts elementChoice to the optional enum state element and a set-once choice field', () => {
     const v1 = elementalist(v1Classes()).automation as V1Automation;
-    const converted = convert(v1);
+    // Task TX3a: named as the maintained catalog names it (the subclass feature "Elementalist" of Elemental Origin).
+    const converted = convertV1Automation(structuredClone(v1), 'classes', '/automation', new Map(), undefined, 'Elementalist',
+      { source: 'Elementalist', origin: 'Elemental Origin' }) as Automation;
     expect(converted.rules[0]).toEqual({ id: 'element-choice', trigger: { type: 'passive' },
       steps: [{ type: 'state', id: 'element', valueType: { enum: ['Air', 'Earth', 'Fire', 'Lightning', 'Water'] }, optional: true }] });
     expect(converted.presentation?.stateFields).toEqual([{ state: 'element', label: 'Element', once: true }]);

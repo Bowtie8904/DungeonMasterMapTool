@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { rollBonus } from './engine';
+import { withTexts } from '../automation-v2/test-texts';
 import type { Automation } from '../automation-v2/v1-types';
 
 function bonusWith(step: Record<string, unknown>) {
@@ -11,7 +12,7 @@ function bonusWith(step: Record<string, unknown>) {
   c.mancer = { done: true };
   const automation = { rules: [{ id: 'odd', trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'automatic' },
     steps: [step] }] } as unknown as Automation;
-  c.features = [{ source: 'Class', name: 'Odd Modifier', text: '', automation }];
+  c.features = [{ source: 'Class', name: 'Odd Modifier', text: '', automation: withTexts(automation, 'Odd Modifier', 'Class') }];
   expect(syncAutomationState(c)).toBeUndefined();
   return rollBonus(c, ['damage']);
 }

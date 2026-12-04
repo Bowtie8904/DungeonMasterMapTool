@@ -183,7 +183,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Aid of the Spirits",
+                  "reportTitle": "Summoner - Aid of the Spirits"
+                }
               }
             ]
           },
@@ -286,7 +290,11 @@
                       "expr": "actor.tier"
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Summon Entities",
+                  "reportTitle": "Summoner - Summon Entity - Summon Entities"
+                }
               },
               {
                 "id": "action-command",
@@ -303,7 +311,12 @@
                     "trait": "spellcast",
                     "as": "actionRoll"
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Command entity",
+                  "reportTitle": "Summoner - Summon Entity - Command entity",
+                  "roll": "Command entity"
+                }
               }
             ],
             "presentation": {
@@ -377,7 +390,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Expend Fate Spirit",
+                  "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+                }
               }
             ]
           },
@@ -469,6 +486,11 @@
                 },
                 "condition": {
                   "expr": "(resources[\"summoner-circle-2\"] > 0)"
+                },
+                "texts": {
+                  "name": "Angelic Presence",
+                  "option": "Angelic Presence: influence others",
+                  "applied": "Subclass foundation - Angelic Presence: influence others"
                 }
               }
             ]
@@ -561,6 +583,11 @@
                             "presentation": {
                               "mergeRollModifier": true,
                               "optionId": "damage"
+                            },
+                            "texts": {
+                              "name": "Hopeful Strike damage",
+                              "option": "Extra magic damage",
+                              "applied": "Hopeful Strike damage - Extra magic damage"
                             }
                           }
                         ]
@@ -570,6 +597,10 @@
                 ],
                 "condition": {
                   "expr": "(resources[\"summoner-circle-3\"] == 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Hopeful Strike: 1d10 magic",
+                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d10 magic"
                 }
               },
               {
@@ -631,6 +662,11 @@
                             "presentation": {
                               "mergeRollModifier": true,
                               "optionId": "damage"
+                            },
+                            "texts": {
+                              "name": "Hopeful Strike damage",
+                              "option": "Extra magic damage",
+                              "applied": "Hopeful Strike damage - Extra magic damage"
                             }
                           }
                         ]
@@ -640,6 +676,10 @@
                 ],
                 "condition": {
                   "expr": "(resources[\"summoner-circle-3\"] > 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Hopeful Strike: 1d12 magic",
+                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d12 magic"
                 }
               }
             ]
@@ -742,7 +782,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Fly with Archangel",
+                  "reportTitle": "Subclass specialization - Heavenly Aid - Fly with Archangel"
+                }
               },
               {
                 "id": "action-help",
@@ -765,7 +809,11 @@
                     "die": 6
                   }
                 ],
-                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
+                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears.",
+                "texts": {
+                  "button": "Help an Ally",
+                  "reportTitle": "Subclass specialization - Heavenly Aid - Help an Ally"
+                }
               }
             ]
           },
@@ -826,7 +874,8 @@
                     },
                     "amount": 3
                   }
-                ]
+                ],
+                "label": "Fourth Circle - Divine Manifestation"
               }
             ]
           },
@@ -896,7 +945,9 @@
                 ],
                 "description": "Rolls the extra Hope die with your normal Hope die and keeps the highest result. The Divine Manifestation disappears when no dice are left.",
                 "texts": {
-                  "option": "Roll and expend an extra Hope die; keep the higher Hope die"
+                  "option": "Roll and expend an extra Hope die; keep the higher Hope die",
+                  "name": "Hallowed Hope",
+                  "applied": "Subclass mastery - Hallowed Hope"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -946,7 +997,11 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "texts": {
+                  "chatButton": "Hallowed Hope",
+                  "reportTitle": "Subclass mastery - Hallowed Hope"
+                }
               }
             ]
           },
@@ -1273,7 +1328,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Aid of the Spirits",
+                  "reportTitle": "Summoner - Aid of the Spirits"
+                }
               }
             ]
           },
@@ -1376,7 +1435,11 @@
                       "expr": "actor.tier"
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Summon Entities",
+                  "reportTitle": "Summoner - Summon Entity - Summon Entities"
+                }
               },
               {
                 "id": "action-command",
@@ -1393,7 +1456,12 @@
                     "trait": "spellcast",
                     "as": "actionRoll"
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Command entity",
+                  "reportTitle": "Summoner - Summon Entity - Command entity",
+                  "roll": "Command entity"
+                }
               }
             ],
             "presentation": {
@@ -1467,7 +1535,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Expend Fate Spirit",
+                  "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+                }
               }
             ]
           },
@@ -1559,6 +1631,11 @@
                 },
                 "condition": {
                   "expr": "(resources[\"summoner-circle-2\"] > 0)"
+                },
+                "texts": {
+                  "name": "Angelic Presence",
+                  "option": "Angelic Presence: influence others",
+                  "applied": "Subclass foundation - Angelic Presence: influence others"
                 }
               }
             ]
@@ -1651,6 +1728,11 @@
                             "presentation": {
                               "mergeRollModifier": true,
                               "optionId": "damage"
+                            },
+                            "texts": {
+                              "name": "Hopeful Strike damage",
+                              "option": "Extra magic damage",
+                              "applied": "Hopeful Strike damage - Extra magic damage"
                             }
                           }
                         ]
@@ -1660,6 +1742,10 @@
                 ],
                 "condition": {
                   "expr": "(resources[\"summoner-circle-3\"] == 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Hopeful Strike: 1d10 magic",
+                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d10 magic"
                 }
               },
               {
@@ -1721,6 +1807,11 @@
                             "presentation": {
                               "mergeRollModifier": true,
                               "optionId": "damage"
+                            },
+                            "texts": {
+                              "name": "Hopeful Strike damage",
+                              "option": "Extra magic damage",
+                              "applied": "Hopeful Strike damage - Extra magic damage"
                             }
                           }
                         ]
@@ -1730,6 +1821,10 @@
                 ],
                 "condition": {
                   "expr": "(resources[\"summoner-circle-3\"] > 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Hopeful Strike: 1d12 magic",
+                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d12 magic"
                 }
               }
             ]
@@ -1832,7 +1927,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Fly with Archangel",
+                  "reportTitle": "Subclass specialization - Heavenly Aid - Fly with Archangel"
+                }
               },
               {
                 "id": "action-help",
@@ -1855,7 +1954,11 @@
                     "die": 6
                   }
                 ],
-                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
+                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears.",
+                "texts": {
+                  "button": "Help an Ally",
+                  "reportTitle": "Subclass specialization - Heavenly Aid - Help an Ally"
+                }
               }
             ]
           },
@@ -1916,7 +2019,8 @@
                     },
                     "amount": 3
                   }
-                ]
+                ],
+                "label": "Fourth Circle - Divine Manifestation"
               }
             ]
           },
@@ -1986,7 +2090,9 @@
                 ],
                 "description": "Rolls the extra Hope die with your normal Hope die and keeps the highest result. The Divine Manifestation disappears when no dice are left.",
                 "texts": {
-                  "option": "Roll and expend an extra Hope die; keep the higher Hope die"
+                  "option": "Roll and expend an extra Hope die; keep the higher Hope die",
+                  "name": "Hallowed Hope",
+                  "applied": "Subclass mastery - Hallowed Hope"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -2036,7 +2142,11 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "texts": {
+                  "chatButton": "Hallowed Hope",
+                  "reportTitle": "Subclass mastery - Hallowed Hope"
+                }
               }
             ]
           },
@@ -2352,7 +2462,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Aid of the Spirits",
+                  "reportTitle": "Summoner - Aid of the Spirits"
+                }
               }
             ]
           },
@@ -2455,7 +2569,11 @@
                       "expr": "actor.tier"
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Summon Entities",
+                  "reportTitle": "Summoner - Summon Entity - Summon Entities"
+                }
               },
               {
                 "id": "action-command",
@@ -2472,7 +2590,12 @@
                     "trait": "spellcast",
                     "as": "actionRoll"
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Command entity",
+                  "reportTitle": "Summoner - Summon Entity - Command entity",
+                  "roll": "Command entity"
+                }
               }
             ],
             "presentation": {
@@ -2546,7 +2669,11 @@
                       }
                     }
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Expend Fate Spirit",
+                  "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+                }
               }
             ]
           },
@@ -2627,7 +2754,12 @@
                     "attack": true,
                     "as": "actionRoll"
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Spellcast roll",
+                  "reportTitle": "Subclass foundation - Hunger of the Grave - Spellcast roll",
+                  "roll": "Spellcast roll"
+                }
               },
               {
                 "id": "trigger-hit",
@@ -2668,6 +2800,10 @@
                 "description": "Confirm success against a target within Far range; deal 5 physical damage per corpse before spending one.",
                 "condition": {
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Hunger of the Grave: hit",
+                  "reportTitle": "Subclass foundation - Hunger of the Grave: hit"
                 }
               }
             ],
@@ -2715,7 +2851,11 @@
                     },
                     "amount": 1
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Grim Harvest",
+                  "reportTitle": "Subclass foundation - Grim Harvest"
+                }
               }
             ]
           },
@@ -2835,7 +2975,12 @@
                     "trait": "spellcast",
                     "as": "actionRoll"
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Spellcast roll",
+                  "reportTitle": "Subclass specialization - Spectral Terror - Spellcast roll",
+                  "roll": "Spellcast roll"
+                }
               },
               {
                 "id": "trigger-hit",
@@ -2874,6 +3019,10 @@
                 "description": "Confirm success against a target within Far range.",
                 "condition": {
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Spectral Terror: target marks 1 Stress",
+                  "reportTitle": "Subclass specialization - Spectral Terror: target marks 1 Stress"
                 }
               }
             ],
@@ -2997,6 +3146,11 @@
                             "presentation": {
                               "mergeRollModifier": true,
                               "optionId": "damage"
+                            },
+                            "texts": {
+                              "name": "Deathly Warrior damage",
+                              "option": "Extra damage",
+                              "applied": "Deathly Warrior damage - Extra damage"
                             }
                           }
                         ]
@@ -3011,6 +3165,10 @@
                 ],
                 "condition": {
                   "expr": "(resources[\"summoner-circle-4\"] > 0) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && (!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.hasDuality && !event.roll.critical)"
+                },
+                "texts": {
+                  "chatButton": "Deathly Warrior: succeed with Fear",
+                  "reportTitle": "Subclass mastery - Deathly Warrior: succeed with Fear"
                 }
               }
             ]
@@ -3070,7 +3228,11 @@
                     "type": "report",
                     "text": "Knightly Bulwark: The Death Knight absorbs one HP and disappears."
                   }
-                ]
+                ],
+                "texts": {
+                  "name": "Knightly Bulwark",
+                  "option": "Knightly Bulwark"
+                }
               }
             ]
           },

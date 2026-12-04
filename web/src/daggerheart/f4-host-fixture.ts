@@ -20,7 +20,9 @@ const classes = (): Entry[] => (JSON.parse(v1CatalogText('classes')) as { entrie
 /** The converted automation of a real catalog feature. */
 export function convertedFeature(entry: string, name: string): { name: string; text: string; automation: Automation } {
   const feature = structuredClone(classes().find(item => item.id === entry)!.features.find(item => item.name === name)!);
-  return { ...feature, automation: convertV1Automation(feature.automation, 'classes', '/automation') as unknown as Automation };
+  // Task TX3a: its texts named as the class feature row (source "Class") the tests and the host fixture hold it on shows them.
+  return { ...feature, automation: convertV1Automation(feature.automation, 'classes', '/automation', new Map(), feature.name, feature.name,
+    { source: feature.name, origin: 'Class' }) as unknown as Automation };
 }
 
 /** A differently named generated weapon whose own modifiers include Proficiency, which the host folds (reuse of the primitive). */

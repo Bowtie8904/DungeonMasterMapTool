@@ -1,0 +1,80 @@
+package dmmt.online.automation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Task TX2b/TX3a (required-texts.ts on the browser): writes a host-built rule's missing required texts
+ * ({@link AutomationValidator#requiredRuleTexts}) with exactly what the app showed for them before the texts became required, as
+ * literal text, so the host's generated effects (DM effects, the Earth aura grant, the Unloaded reload) validate and no reader needs a
+ * default. Only the defaults of effect rules (no origin, no entry-level report title) are needed here.
+ */
+public final class RuleTexts {
+    private RuleTexts() {
+    }
+
+    /** "<source> - <action>" without repeats, as v1 generated report titles and applied labels ({@code sourceActionLabel}). */
+    public static String sourceActionLabel(String origin, String source, String action) {
+        List<String> parts = new ArrayList<>();
+        for (String raw : new String[]{origin, source, action}) {
+            if (raw == null || Js.trim(raw).isEmpty()) continue;
+            String name = Js.trim(raw);
+            String previous = parts.isEmpty() ? null : parts.getLast();
+            if (name.equals(previous)) continue;
+            if (previous != null && (name.startsWith(previous + " (") || name.startsWith(previous + ":") || name.startsWith(previous + " - ")))
+                parts.set(parts.size() - 1, name);
+            else parts.add(name);
+        }
+        return String.join(" - ", parts);
+    }
+
+    private static String literal(String text) {
+        return text.replace("{", "{{").replace("}", "}}");
+    }
+
+    /** The pre-TX2b default of a rule's required {@code field} for a source named {@code source} (no origin). */
+    static String defaultText(JsonNode rule, String field, String source) {
+        if ("label".equals(field)) return source;
+        String label = rule.path("label").isTextual() ? rule.path("label").asText() : source;
+        return switch (field) {
+            case "button" -> {
+                for (JsonNode step : rule.path("steps"))
+                    if ("requestRoll".equals(step.path("type").asText()) && "highest".equals(step.path("trait").asText()))
+                        yield "Attack {traitValue} ({trait})";
+                yield literal(label);
+            }
+            case "chatButton", "roll", "option" -> literal(label);
+            case "name" -> literal(source);
+            case "reportTitle" -> literal("claim".equals(rule.path("trigger").path("type").asText()) ? label : sourceActionLabel(null, source, label));
+            case "applied" -> literal(SourceAutomation.isPassiveRollModifier(rule) ? source : sourceActionLabel(null, source, label));
+            default -> throw new IllegalArgumentException("Unknown required text " + field);
+        };
+    }
+
+    /** Sets every missing required text of {@code rule} to its default for a source named {@code source}. */
+    public static void fillRule(ObjectNode rule, String source) {
+        for (String field : AutomationValidator.missingRuleTexts(rule)) {
+            String text = defaultText(rule, field, source);
+            if ("label".equals(field)) rule.put("label", text);
+            else (rule.path("texts").isObject() ? (ObjectNode) rule.get("texts") : rule.putObject("texts")).put(field, text);
+        }
+    }
+
+    /**
+     * Fills the rules of an effect's own automation (named by the effect) and of its features' (named by each feature), as
+     * {@code fillEffectTexts} does. Effects with bindings are not built by the host.
+     */
+    public static void fillEffect(ObjectNode effect) {
+        fillAutomation(effect.path("automation"), effect.path("name").asText());
+        for (JsonNode feature : effect.path("features"))
+            if (feature.isObject()) fillAutomation(feature.path("automation"), feature.path("name").asText());
+    }
+
+    /** Fills the rules of one automation block, named by {@code source} (no origin). */
+    public static void fillAutomation(JsonNode automation, String source) {
+        for (JsonNode rule : automation.path("rules")) if (rule instanceof ObjectNode object) fillRule(object, source);
+    }
+}

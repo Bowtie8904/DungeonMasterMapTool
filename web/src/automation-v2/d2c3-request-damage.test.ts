@@ -6,9 +6,10 @@ import type { ActorSnapshot } from './evaluate';
 import { CANCELLED, runRule, type DamageRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Step } from './schema';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 
 const catalog = (steps: Step[], trigger: Rule['trigger'] = { type: 'action' }) => ({ format: 'dmmap-daggerheart', version: 2, category: 'classes',
-  entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'r', label: 'R', trigger, steps }] } }] });
+  entries: [{ id: 'x', name: 'X', automation: withTexts({ rules: [{ id: 'r', label: 'R', trigger, steps }] } as Automation, 'X') }] });
 
 function reason(fn: () => unknown): string {
   try { fn(); } catch (error) {
@@ -83,6 +84,7 @@ function context(requests: DamageRequest[], answer: boolean | 'cancel' = true, i
 
 const source = (step: Step): RuntimeSource => {
   const automation: Automation = { rules: [{ id: 'act', label: 'Act', trigger: { type: 'action' }, steps: [step, { type: 'spend', resource: { track: 'stress' }, amount: 1 }] }] };
+  withTexts(automation, 'Source');
   validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: 'src', name: 'Source', automation }] });
   return { key: 'src-1', kind: 'feature', id: 'src', name: 'Source', category: 'classes', automation, inventory: false };
 };

@@ -13,6 +13,7 @@ import { autosave, loadCharacter, updateCharacterAutomation } from './persist';
 import { catalogNames, convertStoredCopies, storedCopyReports } from './stored-copies';
 import type { Automation } from '../automation-v2/v1-types';
 
+import type { Rule } from '../automation-v2/schema';
 // Task Q1: v1 automation stored on a sheet row that no catalog names (a custom card, feature or piece of equipment) converts on
 // load as a whole, keeps its saved state through task B's mapping, and is saved by the load's own save. Every other stored
 // copy is left as it is (see stored-copies.ts and the schema reference, "Stored copies (Q1)").
@@ -120,8 +121,12 @@ describe('custom sheet rows (stored copies no catalog names)', () => {
       ['loadout', 'Homebrew Surge', 'converted'], ['loadout', 'Homebrew Grimoire', 'converted'],
       ['activeArmor', 'Homebrew Padding', 'converted'], ['inventory', 'Homebrew Jam', 'converted'],
     ]);
-    // The converted copy is exactly what the converter makes of the catalog entry it came from (the rewrite's output).
-    expect(c.loadout[0].automation).toEqual(live('domain-cards', 'full-surge').automation);
+    // The converted copy is exactly what the converter makes of the catalog entry it came from (the rewrite's output), but for
+    // the texts that name it (task TX3a): the renamed copy keeps the title the sheet showed for it.
+    const surge = live('domain-cards', 'full-surge').automation as unknown as { rules: Rule[] };
+    const renamed = structuredClone(surge);
+    renamed.rules.find(rule => rule.id === 'action-use')!.texts!.reportTitle = 'Homebrew Surge - Full Surge';
+    expect(c.loadout[0].automation).toEqual(renamed);
     expect(c.activeArmor!.automation).toEqual(live('armor', 'gambeson-armor').automation);
     expect(sheetSources(c).problems).toEqual([]);
   });

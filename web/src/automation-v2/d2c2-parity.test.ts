@@ -6,6 +6,7 @@ import type { ActorSnapshot } from './evaluate';
 import { CANCELLED, runRule, type AmountRequest, type ChatRollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Category, Rule } from './schema';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 
 const convert = (automation: unknown, category: Category = 'domain-cards'): Automation => convertV1Automation(automation, category, '/automation');
 const rule = (automation: Automation, id: string): Rule => automation.rules.find(item => item.id === id)!;
@@ -154,7 +155,7 @@ describe('D2-c2 option conversion', () => {
 describe('D2-c2 validation of the new step fields', () => {
   const catalogWith = (step: Record<string, unknown>, trigger: Record<string, unknown> = { type: 'action' }, presentation?: Record<string, unknown>) => ({
     format: 'dmmap-daggerheart', version: 2, category: 'domain-cards',
-    entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'r', label: 'R', trigger, ...presentation && { presentation }, steps: [step] }] } }] });
+    entries: [{ id: 'x', name: 'X', automation: withTexts({ rules: [{ id: 'r', label: 'R', trigger, ...presentation && { presentation }, steps: [step] }] }, 'X') }] });
   const before = { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' };
 
   it('accepts the new fields', () => {

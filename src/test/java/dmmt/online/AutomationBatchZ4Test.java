@@ -43,7 +43,7 @@ class AutomationBatchZ4Test {
     }
 
     private static JsonNode scenarios() throws Exception {
-        return MAPPER.readTree(MAPPER.readTree(FIXTURE.toFile()).toString().replace("ACTOR", "pc-1"));
+        return MAPPER.readTree(TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile())).toString().replace("ACTOR", "pc-1"));
     }
 
     @Test

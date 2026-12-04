@@ -5,6 +5,7 @@ import type { Automation as V1Automation } from './v1-types';
 import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import type { Automation, Reset } from './schema';
+import { withTexts } from './test-texts';
 import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './surfaces';
 import { runRule } from './runtime';
 import { FakeElement, installFakeDom, openDialog } from './test-dom';
@@ -36,8 +37,9 @@ const spark: Automation = { rules: [
   { id: 'after-feature', label: 'Echo', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps: [] },
 ] };
 
+// Task TX2b: the rules carry their required texts, as the feature row shows them with the labels these tests pass (no origin).
 const feature = (name: string, automation: Automation): Feature =>
-  ({ source: 'Class', name, text: '', automation: automation as unknown as V1Automation });
+  ({ source: 'Class', name, text: '', automation: withTexts(automation, name) as unknown as V1Automation });
 
 function setup(automation: Automation = spark, configure?: (c: ReturnType<typeof emptyCharacter>) => void) {
   const c = emptyCharacter('Hero');

@@ -1,5 +1,6 @@
 import { assertJson, CatalogValidationError, isObject, pointer, reject } from './diagnostics';
 import { compactAutomation, convertV1Automation } from './convert-v1';
+import { catalogTextNames } from './required-texts';
 import { inspectAutomation, owningTasks } from './inventory';
 import { validateCatalog, validateTemplateLibrary } from './validate';
 import type { Catalog, CatalogSource, Category, TemplateLibrary, ValidationOptions } from './schema';
@@ -115,17 +116,17 @@ export function automationKind(automation: unknown): AutomationKind {
 /** Malformed containers are skipped here; the structural validator that runs afterwards reports them with their JSON Pointer. */
 function visitSources(
   entries: unknown[],
-  visit: (source: CatalogSource, path: string, entry: boolean) => void,
+  visit: (source: CatalogSource, path: string, entry: boolean, top: CatalogSource) => void,
 ): void {
-  const walk = (source: unknown, path: string, entry: boolean): void => {
+  const walk = (source: unknown, path: string, entry: boolean, top: CatalogSource): void => {
     if (!isObject(source)) return;
-    visit(source as CatalogSource, path, entry);
+    visit(source as CatalogSource, path, entry, top);
     for (const key of ['features', 'spells'] as const) {
       const children = source[key];
-      if (Array.isArray(children)) children.forEach((child, i) => walk(child, `${path}/${key}/${i}`, false));
+      if (Array.isArray(children)) children.forEach((child, i) => walk(child, `${path}/${key}/${i}`, false, top));
     }
   };
-  entries.forEach((entry, i) => walk(entry, `/entries/${i}`, true));
+  entries.forEach((entry, i) => { if (isObject(entry)) walk(entry, `/entries/${i}`, true, entry as CatalogSource); });
 }
 
 /** Converts/validates each explicit source independently and returns unsupported v1 sources separately. */
@@ -143,7 +144,7 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
     const sources: SourceReport[] = [];
     const legacy: LegacySource[] = [];
     const resourceOwners = new Map<string, string>();
-    if (Array.isArray(result.entries)) visitSources(result.entries, (source, path, entry) => {
+    if (Array.isArray(result.entries)) visitSources(result.entries, (source, path, entry, top) => {
       const automation = source.automation;
       if (automation === undefined) return;
       const identity = {
@@ -161,7 +162,7 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
       try {
         // Task Z1: a catalog's converted source leaves out the action triggers' default timing and visibility (`compactAutomation`).
         source.automation = compactAutomation(convertV1Automation(automation, value.category as Category, identity.path, resourceOwners,
-          entry ? identity.name : undefined, identity.name));
+          entry ? identity.name : undefined, identity.name, catalogTextNames(value.category as string | undefined, top, source)));
         sources.push({ ...identity, status: 'converted' });
       } catch (error) {
         if (!(error instanceof CatalogValidationError)) throw error;

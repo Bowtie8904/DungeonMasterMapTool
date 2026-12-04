@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -39,7 +40,7 @@ class AutomationBatchG3xTest {
     }
 
     private static SourceAutomation.V2 v2(String opens) {
-        return SourceAutomation.of(json(rules(opens))).v2("classes", "Cannonball");
+        return SourceAutomation.of(TestTexts.filled(json(rules(opens)), "Cannonball")).v2("classes", "Cannonball");
     }
 
     @Test

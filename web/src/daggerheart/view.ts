@@ -292,10 +292,18 @@ function offersActions(automation: Automation | undefined): boolean {
   return Array.isArray(rules) && rules.some(rule => (rule as { trigger?: { type?: unknown } } | null)?.trigger?.type === 'action');
 }
 
+/**
+ * The Use button of a Hope feature without a v2 action (it only spends its Hope): the feature's own `texts.button`, else the
+ * generic word (task TX2c moves generic phrasing into texts.json).
+ */
+function hopeUseText(f: Feature): string {
+  return f.automation?.texts?.button ?? 'Use';
+}
+
 function featureCard(f: Feature, onUse?: () => void): HTMLElement {
   const name = el('div', { class: 'ft' }, el('span', { class: 'feature-name' }, f.name));
   if (onUse) {
-    const b = el('button', { class: 'small', type: 'button', textContent: actionButtonText(f.automation?.texts?.button, 'Use', { source: f.name }, `${f.cost ?? 0} Hope`) });
+    const b = el('button', { class: 'small', type: 'button', textContent: actionButtonText(hopeUseText(f), { source: f.name }, `${f.cost ?? 0} Hope`) });
     b.addEventListener('click', onUse);
     name.append(b);
   }
@@ -1734,7 +1742,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       c.hope.on -= f.cost ?? 0;
       render();
     } : undefined;
-    const useButton = quick && use ? el('button', { type: 'button', class: 'small', disabled: c.hope.on < (f.cost ?? 0) }, actionButtonText(f.automation?.texts?.button, 'Use', { actor: c.name, source: f.name }, `${f.cost ?? 0} Hope`)) : undefined;
+    const useButton = quick && use ? el('button', { type: 'button', class: 'small', disabled: c.hope.on < (f.cost ?? 0) }, actionButtonText(hopeUseText(f), { actor: c.name, source: f.name }, `${f.cost ?? 0} Hope`)) : undefined;
     if (useButton && use) useButton.addEventListener('click', use);
     const node = quick ? quickEntry('feature', f, f.source, [rich(f.text)], useButton ? [useButton] : []) : featureCard(f, use);
     const actions = actionRow(`feat:${f.name}`, f.automation, f.name);

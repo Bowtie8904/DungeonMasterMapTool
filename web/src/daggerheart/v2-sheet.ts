@@ -26,6 +26,7 @@ import { CATEGORIES, type Automation, type Category, type Rule, type SpentUse, t
 import { isInsteadRewardRule, NESTED_OPTION_TABLE, validateCatalog } from '../automation-v2/validate';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
+import { fillRuleTexts, ruleText } from '../automation-v2/required-texts';
 import { sourceInstances } from './automation-state';
 import { companionAvailable, companionWeapon } from './companion';
 import { deathActionBlocker } from './death';
@@ -295,6 +296,7 @@ export async function v2SetState(c: CharacterSheet, opts: V2SheetOptions, automa
   if (!current) return 'This source changed. Try again.';
   const rule: Rule = { id: STATE_FIELD_RULE, label: current.name, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
     steps: [{ type: 'setState', state, value }] };
+  fillRuleTexts(rule, { source: current.name });
   const source = { ...current, automation: { ...current.automation, rules: [...current.automation.rules.filter(item => item.id !== STATE_FIELD_RULE), rule] } };
   const sources = all.map(item => item.key === current.key ? source : item);
   const outcome = await runAndCommit(context(c, opts, sources), sources, source, rule, sourceLabels(c, current),
@@ -406,7 +408,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
       else show('Death moves are not available here.');
       return;
     }
-    const message = await v2RunAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: rule.label ?? initial.name,
+    const message = await v2RunAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: ruleText(rule, 'label'),
       rowLabel: input.label, ...input.rollSource && { rollSource: input.rollSource } });
     if (message) show(message);
     await refresh();
@@ -466,7 +468,7 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
   const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, sources), source, rule);
   const rollSource = v2RollSource(c, source);
   return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
-    run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: rule.label ?? source.name, rowLabel: source.name }) };
+    run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: ruleText(rule, 'label'), rowLabel: source.name }) };
 }
 
 /**
@@ -485,7 +487,7 @@ export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOpti
       const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, sources), source, rule);
       const rollSource = v2RollSource(c, source);
       out.push({ key: `${source.key}/${rule.id}`, text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
-        run: () => v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: rule.label ?? source.name, rowLabel: source.name }) });
+        run: () => v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name }) });
     }
   }
   return out;
@@ -526,7 +528,7 @@ async function openClaimed(c: CharacterSheet, opts: V2SheetOptions, opens: { eff
   const source = instance && sheetSources(c).sources.find(item => item.key === `${instance.key}/feature:${opens.feature}`);
   const rule = source?.automation.rules.find(item => item.id === opens.rule);
   if (!source || !rule) return `${opens.effect} is ready. Open its effect on your sheet to use its action.`;
-  return await v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: rule.label ?? source.name, rowLabel: source.name });
+  return await v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name });
 }
 
 /**
@@ -551,7 +553,7 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
     automation: meta.automation as Automation, inactive: true };
   const rule = source.automation.rules.find(item => item.id === option.rule && item.trigger.type === 'claim');
   if (!rule) return undefined;
-  const label = rule.label ?? meta.name;
+  const label = ruleText(rule, 'label');
   // The host keys the report's sources by the inviting character and its instance key (`claim:<actor>:<key>`), so the claimed
   // source never shares a key with this sheet's own sources, and its effects stack per inviting character, as v1's.
   const withSource = () => [...sheetSources(c).sources, source];
@@ -566,12 +568,11 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
     const ctx = context(c, opts, sources, undefined, actors);
     const commit = opts.commit ?? unavailableCommit;
     const claim = { message: { id: message.id, ts: message.ts }, benefit: option.id };
-    // v1 titles the claim report with the benefit's label (or its reportTitle) and sources it by that label.
     // v1 titles the claim report with the benefit's label; the inviting report's source text (when it carries one) gives it its hover.
     const rollSource: RollSource = { name: label, text: message.rollSource?.text ?? '', source: message.rollSource?.source ?? '' };
     const outcome = await runAndCommit({ ...ctx, interactions: interactionsFor(opts, label) }, sources, source, rule, { actor: c.name },
       request => commit({ ...request, claim }), { event, confirm: text => confirmDialog(text, label),
-        reports: run => [{ ...chatReport(c, run.report, rollSource), title: rule.texts?.reportTitle ? run.report.title : label }] });
+        reports: run => [chatReport(c, run.report, rollSource)] });
     if (outcome.status === 'applied') {
       logReport(c, opts, outcome.request.runs[0].report, rollSource, outcome.request);
       const opens = rule.trigger.type === 'claim' ? rule.trigger.opens : undefined;
@@ -607,7 +608,7 @@ export async function v2HelpChoices(c: CharacterSheet, opts: V2SheetOptions): Pr
       const step = helpStep(rule);
       if (!step) continue;
       const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(ctx, source, rule);
-      out.push({ source: source.key, rule: rule.id, name: source.name, label: rule.label ?? source.name,
+      out.push({ source: source.key, rule: rule.id, name: source.name, label: ruleText(rule, 'label'),
         cost: costText(await ruleCost(ctx, source, rule)), die: step.die, spellcastOnly: !!step.spellcastOnly, ...blocker && { blocker } });
     }
   }
@@ -638,7 +639,7 @@ export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input:
   const source = all.find(item => item.key === input.source);
   const rule = source?.automation.rules.find(item => item.id === input.rule);
   if (!source || !rule || !helpStep(rule)) return 'This Help feature is no longer available. Reopen Help an Ally.';
-  const label = rule.label ?? source.name;
+  const label = ruleText(rule, 'label');
   const commit = opts.commit ?? unavailableCommit;
   const outcome = await runAndCommit({ ...context(c, opts, all), interactions: interactionsFor(opts, label) }, all, source, rule,
     sourceLabels(c, source), request => commit({ ...request, runs: request.runs.map(run => ({ ...run, result: { ...run.result,
@@ -677,7 +678,7 @@ export async function v2RestRerolls(c: CharacterSheet, opts: V2SheetOptions, mes
       const now = sources.find(item => item.key === source.key);
       const latest = now?.automation.rules.find(item => item.id === rule.id);
       if (!now || !latest) return `${source.name} changed. Try again.`;
-      const label = latest.label ?? now.name;
+      const label = ruleText(latest, 'label');
       const rollSource = v2RollSource(c, now);
       const commit = opts.commit ?? unavailableCommit;
       const outcome = await runAndCommit({ ...context(c, opts, sources), interactions: interactionsFor(opts, label) }, sources, now, latest,
@@ -731,7 +732,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     if (readsAncestryCatalog(latest)) {
       try { await loadAncestryCatalog(); } catch (error) { return `Could not load the ancestry catalog: ${(error as Error).message}`; }
     }
-    const label = latest.label ?? source.name;
+    const label = ruleText(latest, 'label');
     const labels = sourceLabels(c, source);
     // The cost and blocker a damage dialog enforces, read from the sheet as it is when asked.
     const pending: DamagePending = { check: async () => {
@@ -1291,7 +1292,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       return row && { trait: row.trait!, rank: row.rank ?? 0 };
     },
     outgoing: () => selected().flatMap(row => {
-      const setting = outgoingDamageSettings(row.view.rule, ruleAppliedLabel(row.view, sourceLabels(c, row.view.source)));
+      const setting = outgoingDamageSettings(row.view.rule, () => ruleAppliedLabel(row.view, sourceLabels(c, row.view.source)));
       // Task H1: the option's tag, when a rule of its source reads it, marks the weapon damage roll and the dice it scales.
       const tag = contributionOptionTag(c, row.view.source, row.view.rule.presentation?.optionId);
       return setting ? [{ ...setting, source: row.view.source.key, rule: row.view.rule.id,
@@ -1624,6 +1625,10 @@ interface RepeatPosts { posted: boolean; unsent?: string }
  * repeat that could not be sent commits nothing; a commit the host rejects after a repeat was posted leaves the repeat in chat
  * with the "roll was sent" notice (`rollSent`). The repeats' own automatic triggers wait for the commit. `posts` records the outcome.
  */
+/** The title of a roll a rule reposts (a repeat): its required `texts.roll` (a reposting rule always has one). */
+const repeatTitle = (source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string =>
+  ruleRollTitle(source, rule, labels) ?? ruleText(rule, 'roll');
+
 function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, title: (run: V2CommitRun) => string,
   posts: RepeatPosts): V2Commit {
   const commit = opts.commit ?? unavailableCommit;
@@ -1655,7 +1660,7 @@ function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
  */
 function afterRollRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, source: RuntimeSource, rule: Rule, text: string,
   posts: RepeatPosts): { interactions: Interactions; commit: (inner: V2Commit) => V2Commit; done(): void } {
-  const label = rule.label ?? source.name;
+  const label = ruleText(rule, 'label');
   const rollSource = v2RollSource(c, source);
   const event = { roll: posted.roll };
   const amounts = new Map<string, number>();
@@ -1832,7 +1837,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
         // A rule whose own roll is its record (presentation.noReport, v1's follow-up damage) reports nothing.
         const silent = rule.presentation?.noReport === true;
         const outcome = await runAndCommit(context(c, opts, current, rolls.interactions),
-          current, source, rule, labels, rolls.commit(commitAfterRepeats(c, opts, posted, () => ruleRollTitle(source, rule, labels), posts)),
+          current, source, rule, labels, rolls.commit(commitAfterRepeats(c, opts, posted, () => repeatTitle(source, rule, labels), posts)),
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
@@ -1962,7 +1967,7 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
     const posts: RepeatPosts = { posted: false };
     const title = (run: V2CommitRun) => {
       const rule = run.source.automation.rules.find(item => item.id === run.rule);
-      return rule ? ruleRollTitle(run.source, rule, sourceLabels(c, run.source)) : run.label;
+      return rule ? repeatTitle(run.source, rule, sourceLabels(c, run.source)) : run.label;
     };
     let committed = false;
     try {

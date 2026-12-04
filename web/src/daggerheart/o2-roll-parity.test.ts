@@ -5,6 +5,8 @@
 // v1-only sheet produced, checked equal to the v1 engine's output when v1 was retired.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Automation } from '../automation-v2/convert-v1';
+import type { TextNames } from '../automation-v2/required-texts';
+import { withTexts } from '../automation-v2/test-texts';
 import { passiveRollModifierValues } from '../automation-v2/dispatch';
 import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
@@ -99,16 +101,27 @@ function v1Sheet(s: Scenario): CharacterSheet {
   return c;
 }
 
+/**
+ * Task TX3a: the texts are named as the sheet shows the row's passive roll modifiers (`namedSources`: a weapon with a feature as
+ * "<weapon> - <feature>").
+ */
+function names(row: Row): TextNames {
+  const feature = (row as { feature?: { name: string } }).feature;
+  return { source: row.name, ...feature && { passive: `${row.name} - ${feature.name}` } };
+}
+
 function withV2(c: CharacterSheet, convert: ReadonlySet<string>): CharacterSheet {
   for (const ref of SOURCES) {
     if (!convert.has(ref.id)) continue;
     const row = ref.row(c);
     if (!row) continue;
     if (ref.effect) {
-      (row as { automation?: unknown }).automation = convertV1Automation({ modifiers: row.modifiers }, ref.category, `/effects/${ref.id}`);
+      (row as { automation?: unknown }).automation = convertV1Automation({ modifiers: row.modifiers }, ref.category, `/effects/${ref.id}`,
+        new Map(), row.name, row.name, names(row));
       delete row.modifiers;
     } else {
-      row.automation = convertV1Automation(row.automation, ref.category, `/${ref.id}`) as unknown as Automation;
+      row.automation = convertV1Automation(row.automation, ref.category, `/${ref.id}`, new Map(), row.name, row.name,
+        names(row)) as unknown as Automation;
     }
   }
   expect(syncAutomationState(c)).toBeUndefined();
@@ -185,8 +198,9 @@ describe('O2 v2 passive roll modifiers in roll bonuses', () => {
 });
 
 /** A native v2 feature on a sheet, with its source name. */
-function v2Feature(c: CharacterSheet, name: string, rules: Rule[]): V2Automation {
-  const automation: V2Automation = { rules };
+function v2Feature(c: CharacterSheet, name: string, rules: Rule[], texts = true): V2Automation {
+  // Task TX2b: with the texts the sheet showed for its rules (a row of source "Class").
+  const automation: V2Automation = texts ? withTexts({ rules }, name, 'Class') : { rules };
   c.features.push({ source: 'Class', name, text: '', automation: automation as unknown as Automation });
   return automation;
 }
@@ -222,7 +236,7 @@ describe('O2 native passive roll modifiers and failures', () => {
       { ...passiveRoll('hidden', [{ type: 'rollModifier', value: 1 }]), presentation: { hidden: true } },
       passiveRoll('mixed', [{ type: 'rollModifier', value: 1 }, { type: 'changeFear', operation: 'gain', amount: 1 }]),
       { id: 'optional', trigger: { type: 'roll', phase: 'before', on: 'action', activation: 'optional' }, steps: [{ type: 'rollModifier', value: 1 }] },
-    ]);
+    ], false);
     expect(syncAutomationState(c)).toBeUndefined();
     expect(roll(c)).toMatchObject({ value: 0, names: [], contributions: [] });
   });
@@ -253,7 +267,7 @@ describe('O2 native passive roll modifiers and failures', () => {
     expect(roll(c).value).toBe(5);
     const { roll: event, meta } = sheetRollEvent(c, { tags: ['action'] });
     expect(withDerivedValues(c, () => [passiveRollModifierValues(c, [automation], event, meta), passiveRollModifierValues(c, [automation], event, meta)])
-      .map(values => values.get(automation)!.terms)).toEqual([[{ value: 5 }], [{ value: 5 }]]);
+      .map(values => values.get(automation)!.terms)).toEqual([[{ label: 'Hopeful', value: 5 }], [{ label: 'Hopeful', value: 5 }]]);
     c.hope.on = 2;
     expect(roll(c).value).toBe(2);
   });

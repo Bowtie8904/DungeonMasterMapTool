@@ -21,6 +21,7 @@ import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
 import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import { postedRoll } from './v2-sheet';
+import { convertedFor } from '../automation-v2/test-texts';
 
 const parityFixture = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/posted-roll-parity.json', import.meta.url));
 
@@ -442,7 +443,8 @@ describe('G2a entry parity: Duality swaps through to the host batch', () => {
 
   it('matches the shared host fixture: the converted Nemesis rule and the batch the host applies', async () => {
     const fixture = JSON.parse(readFileSync(parityFixture, 'utf8')) as { nemesis: { automation: unknown; batch: { rule: string; operations: unknown[] } } };
-    expect(convert(nemesis().automation, 'classes')).toEqual(fixture.nemesis.automation);
+    // Task TX3a: converted with the texts the maintained Nemesis shows (a Vengeance subclass feature).
+    expect(convertedFor(nemesis().automation, 'classes', { source: 'Nemesis', origin: 'Vengeance' })).toEqual(fixture.nemesis.automation);
     const c = swapSheet(SWAPS[0], true);
     const source = sheetSources(c).sources[0];
     const ctx = sheetContext(c, { sources: [source] });

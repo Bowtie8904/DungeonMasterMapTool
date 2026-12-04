@@ -14,7 +14,8 @@ import { holdsBrowserWatch, isHostWatch, settleEffects, takeLifecycleReports, wa
 import { syncEffectDependencies } from '../daggerheart/engine';
 import { counterOverride, runRule } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
-import { validateCatalog } from './validate';
+import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation; features?: { name: string; automation?: V1Automation }[] };
@@ -30,8 +31,10 @@ function sheet(): CharacterSheet {
   return c;
 }
 
-const v2 = (automation: unknown, category: Parameters<typeof convertV1Automation>[1]) =>
-  convertV1Automation(structuredClone(automation), category, '/automation') as unknown as Automation;
+// Task TX3a: `name` names the converted texts as the row that holds it shows them.
+const v2 = (automation: unknown, category: Parameters<typeof convertV1Automation>[1], name?: string) =>
+  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name,
+    name === undefined ? undefined : { source: name }) as unknown as Automation;
 
 function reject(fn: () => unknown): { path: string; code: string; message: string } {
   try { fn(); } catch (error) {
@@ -42,7 +45,9 @@ function reject(fn: () => unknown): { path: string; code: string; message: strin
   throw new Error('converted');
 }
 
-const feature = (name: string, automation: unknown): Feature => ({ name, text: '', automation: automation as V1Automation } as Feature);
+// Task TX2b: a v2 automation carries its required texts, as the row shows them.
+const feature = (name: string, automation: unknown): Feature => ({ name, text: '',
+  automation: (automation as { rules?: unknown }).rules ? withTexts(automation, name) as V1Automation : automation as V1Automation } as Feature);
 
 describe('G3h usesOverrides -> counterMax', () => {
   it('converts each entry to a counterMax of the named source\'s source counter', () => {
@@ -106,7 +111,7 @@ describe('G3h usesOverrides -> counterMax', () => {
 
 describe('G3h surgeResource -> effect.expired consequences', () => {
   const surge = entry('domain-cards', 'wild-surge');
-  const converted = () => v2(surge.automation, 'domain-cards');
+  const converted = () => v2(surge.automation, 'domain-cards', 'Wild Surge');
   const definition = (): Effect => {
     const step = converted().rules.find(rule => rule.id === 'action-use')!.steps.find(item => item.type === 'applyEffect');
     return (step as Extract<Rule['steps'][number], { type: 'applyEffect' }>).effect;
@@ -174,7 +179,7 @@ describe('G3h surgeResource -> effect.expired consequences', () => {
 
   it('accepts only consequences the lifecycle applies in an effect.expired rule', () => {
     const catalogOf = (steps: unknown[]) => ({ format: 'dmmap-daggerheart', version: 2, category: 'classes',
-      entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'gone', trigger: { type: 'event', event: 'effect.expired' }, steps }] } }] });
+      entries: [{ id: 'x', name: 'X', automation: withTexts({ rules: [{ id: 'gone', trigger: { type: 'event', event: 'effect.expired' }, steps }] }, 'X') }] });
     expect(() => validateCatalog(catalogOf([{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }, { type: 'report', text: 'Gone.' }]))).not.toThrow();
     for (const step of [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: { expr: 'actor.level' } },
       { type: 'changeFear', operation: 'gain', amount: 1 }, { type: 'report', text: 'Gone {x}.', values: { x: 1 } }])
@@ -217,7 +222,7 @@ describe('G3h equipEffect -> host-applied watch rules', () => {
   const panoply = entry('armor', 'vowkeepers-panoply');
 
   it('converts to an enter rule that applies the effect unless it is held and an exit rule that removes it', () => {
-    const rules = v2(panoply.automation, 'armor').rules;
+    const rules = v2(panoply.automation, 'armor', panoply.name).rules;
     const enter = rules.find(rule => rule.id === 'equip-effect')!;
     const exit = rules.find(rule => rule.id === 'unequip-effect')!;
     expect(enter.trigger).toEqual({ type: 'watch', condition: { expr: 'equipped("armor", source.id)' }, edge: 'enter' });
@@ -234,7 +239,7 @@ describe('G3h equipEffect -> host-applied watch rules', () => {
   });
 
   it('leaves host-applied watch rules to the host and resolves equipped() to the catalog ID', () => {
-    const automation = v2(panoply.automation, 'armor');
+    const automation = v2(panoply.automation, 'armor', panoply.name);
     const armor = { name: panoply.name, score: 5, major: 11, severe: 27, tier: 3, catalog: { id: 'vowkeepers-panoply', category: 'armor' },
       automation } as unknown as NonNullable<CharacterSheet['activeArmor']>;
     const before = sheet();
@@ -254,9 +259,10 @@ describe('G3h equipEffect -> host-applied watch rules', () => {
 
   it('pins the converted entries the host tests read (g3h-conversions.json)', () => {
     const converted = {
-      'vowkeepers-panoply': v2(panoply.automation, 'armor'),
-      'seraph-divine-wielder-specialization': v2(entry('classes', 'seraph-divine-wielder-specialization').features![0].automation, 'classes'),
-      'wild-surge': v2(entry('domain-cards', 'wild-surge').automation, 'domain-cards'),
+      'vowkeepers-panoply': v2(panoply.automation, 'armor', panoply.name),
+      'seraph-divine-wielder-specialization': v2(entry('classes', 'seraph-divine-wielder-specialization').features![0].automation, 'classes',
+        entry('classes', 'seraph-divine-wielder-specialization').features![0].name),
+      'wild-surge': v2(entry('domain-cards', 'wild-surge').automation, 'domain-cards', 'Wild Surge'),
     };
     if (process.env.UPDATE_G3H_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(converted, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(converted)));
@@ -282,7 +288,7 @@ describe('G3h equipEffect -> host-applied watch rules', () => {
   it('skips sheets without a browser-run watch rule before building any source', () => {
     const plain = sheet();
     expect(holdsBrowserWatch(plain)).toBe(false);
-    const armor = { name: panoply.name, instanceId: 'armor-1', automation: v2(panoply.automation, 'armor') } as never;
+    const armor = { name: panoply.name, instanceId: 'armor-1', automation: v2(panoply.automation, 'armor', panoply.name) } as never;
     plain.activeArmor = armor;
     // Host-applied rules (the panoply's) are not the browser's.
     expect(holdsBrowserWatch(plain)).toBe(false);
@@ -296,7 +302,7 @@ describe('G3h equipEffect -> host-applied watch rules', () => {
     const watch = (edge: 'enter' | 'exit'): Rule => ({ id: `w-${edge}`, trigger: { type: 'watch', condition: { expr: 'equipped("armor", source.id)' }, edge },
       steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: { expr: '1' } }] });
     const armor = { name: 'Plate', score: 5, major: 11, severe: 27, tier: 3, catalog: { id: 'plate', category: 'armor' },
-      automation: { rules: [watch('enter'), watch('exit')] } } as unknown as NonNullable<CharacterSheet['activeArmor']>;
+      automation: withTexts({ rules: [watch('enter'), watch('exit')] }, 'Plate') } as unknown as NonNullable<CharacterSheet['activeArmor']>;
     const off = sheet();
     off.carriedArmor = [armor];
     syncAutomationState(off);

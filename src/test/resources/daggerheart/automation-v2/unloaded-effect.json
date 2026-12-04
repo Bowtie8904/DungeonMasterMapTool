@@ -26,7 +26,11 @@
               "type": "removeEffect",
               "self": true
             }
-          ]
+          ],
+          "texts": {
+            "button": "Reload",
+            "reportTitle": "Blunderbuss: Unloaded - Reload"
+          }
         }
       ]
     },

@@ -8,7 +8,8 @@ import { notEnoughTrackText, trackCountText } from './texts';
 import { syncDeathState } from './death';
 import { armoredTraining, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
-import { endEffects } from '../automation-v2/lifecycle';
+import { endEffects } from '../automation-v2/lifecycle';
+import { ruleText } from '../automation-v2/required-texts';
 import type { Automation, EffectDef, ModValue, Resource } from '../automation-v2/v1-types';
 import {
   applyV2Consequences, applyV2DamageRules, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
@@ -245,13 +246,17 @@ export function availableMitigations(c: CharacterSheet): AvailableMitigation[] {
  * an `@hp` cost as nothing there). A rule that cannot be read keeps its label and reports the problem as its blocker.
  */
 function v2Listing(scope: V2Scope, v2: V2Mitigation, source: string): ListedOption {
-  if (v2.problem || !v2.rule) return { id: v2.rule?.id ?? 'unavailable', label: v2.rule?.label ?? source, passive: v2.rule?.trigger.type === 'event' && v2.rule.trigger.activation !== 'optional' || !v2.rule };
+  // A source that cannot run has no rule to name the row: the row is the problem notice, named by the source.
+  if (v2.problem || !v2.rule) return { id: v2.rule?.id ?? 'unavailable', label: v2.rule ? ruleText(v2.rule, 'label') : source,
+    texts: v2.rule?.texts ?? { name: source, option: source },
+    passive: v2.rule?.trigger.type === 'event' && v2.rule.trigger.activation !== 'optional' || !v2.rule };
   try {
     const { cost, armorCost } = v2Costs(scope, v2, staticDamage());
     return { ...v2Option(scope, v2, staticDamage()), ...Object.keys(cost).length && { cost }, ...Object.keys(armorCost).length && { armorCost } };
   } catch (error) {
-    v2.problem = `${v2.rule.label ?? v2.rule.id}: ${(error as Error).message}`;
-    return { id: v2.rule.id, label: v2.rule.label ?? v2.rule.id, ...v2.rule.trigger.type === 'event' && v2.rule.trigger.activation !== 'optional' && { passive: true } };
+    v2.problem = `${ruleText(v2.rule, 'label')}: ${(error as Error).message}`;
+    return { id: v2.rule.id, label: ruleText(v2.rule, 'label'), ...v2.rule.texts && { texts: v2.rule.texts },
+      ...v2.rule.trigger.type === 'event' && v2.rule.trigger.activation !== 'optional' && { passive: true } };
   }
 }
 

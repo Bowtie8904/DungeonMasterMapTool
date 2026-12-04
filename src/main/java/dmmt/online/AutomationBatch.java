@@ -281,8 +281,9 @@ final class AutomationBatch {
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
                         Set<String> disabledActors, CatalogSpells catalogSpells,
                         java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource, Claim claim) {
+        // Task TX2b: the label (the rule's, shown as the report title when the client sends no reports) is required, never defaulted.
         closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs", "claim"),
-                Set.of("version", "actorId", "source", "rule", "sources", "operations"));
+                Set.of("version", "actorId", "source", "rule", "sources", "operations", "label"));
         if (request.has("claim") != (claim != null))
             reject(400, request.has("claim") ? "This host cannot resolve that claim." : "A claim needs its claimed benefit.", actorId);
         checkVersion(request, actorId);
@@ -295,7 +296,7 @@ final class AutomationBatch {
         String sourceKey = text(sourceInfo.path("key"), "source.key", 1, 300);
         String sourceName = text(sourceInfo.path("name"), "source.name", 1, 1024);
         String ruleId = localId(request.path("rule"), "rule ID", actorId);
-        String label = request.has("label") ? text(request.path("label"), "label", 1, 240) : sourceName;
+        String label = text(request.path("label"), "label", 1, 240);
         if (sheets.isEmpty() || !sheets.containsKey(actorId))
             reject(400, "The acting character sheet is unavailable.", actorId);
         ObjectNode actingSheet = sheets.get(actorId);

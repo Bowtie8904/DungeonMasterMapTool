@@ -68,6 +68,9 @@ final class HelpAllyRules {
             }
         }
         steps.addObject().put("type", "removeEffect").put("key", id);
+        // Task TX3a: the row shows the effect's name and "Help an Ally"; a chosen Experience's modifier is labelled by both
+        // (convert-v1.ts helpAllyEffect writes the same texts).
+        dmmt.online.automation.RuleTexts.fillEffect(effect);
         return effect;
     }
 

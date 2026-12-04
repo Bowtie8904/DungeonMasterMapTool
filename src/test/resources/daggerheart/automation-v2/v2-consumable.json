@@ -15,7 +15,7 @@
       "rules": [{
         "id": "action-drink",
         "label": "Drink",
-        "texts": { "button": "Drink {item}", "report": ["{effects}"] },
+        "texts": { "button": "Drink {item}", "reportTitle": "Steady Draught - Drink", "report": ["{effects}"] },
         "trigger": { "type": "action" },
         "steps": [{
           "type": "applyEffect",

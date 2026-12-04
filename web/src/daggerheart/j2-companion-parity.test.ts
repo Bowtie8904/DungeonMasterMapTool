@@ -26,6 +26,7 @@ import type { Automation } from '../automation-v2/schema';
 import { validateCatalog } from '../automation-v2/validate';
 import type { Automation as V1Automation } from '../automation-v2/v1-types';
 
+import { withTexts } from '../automation-v2/test-texts';
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j2-companion-batches.json', import.meta.url));
 type Feature = { name: string; text?: string; automation?: V1Automation };
 type Entry = { id: string; kind: string; stage?: string; features?: Feature[] };
@@ -415,8 +416,9 @@ describe('J2 reuse: a differently named companion with other parameters', () => 
         { type: 'damageGate', gate: 'lastHp' },
         { type: 'adjustDamage', operation: 'replaceHp' },
         { type: 'companionIntercept', armored: true }] }] };
-    c.features = [{ name: 'Familiar', source: 'Class feature - Druid', text: '', automation: familiar as unknown as V1Automation },
-      { name: 'Familiar Bond', source: 'Class feature - Druid', text: '', automation: bond as unknown as V1Automation }];
+    // Task TX2b: with the texts the sheet showed for their rules.
+    c.features = [{ name: 'Familiar', source: 'Class feature - Druid', text: '', automation: withTexts(familiar, 'Familiar', 'Druid') as unknown as V1Automation },
+      { name: 'Familiar Bond', source: 'Class feature - Druid', text: '', automation: withTexts(bond, 'Familiar Bond', 'Druid') as unknown as V1Automation }];
     expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: 'druid', name: 'Druid',
       features: c.features.map(f => ({ name: f.name, automation: f.automation as unknown as Automation })) }] })).not.toThrow();
     c.companion = buildCompanion({ name: 'Mote', animal: 'Owl', attack: 'Talon', damageType: 'magic', experiences: ['Watch', 'Fly'] }, companionRules(c)!);

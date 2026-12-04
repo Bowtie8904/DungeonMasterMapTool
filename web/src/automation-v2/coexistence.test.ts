@@ -3,11 +3,14 @@ import { automationKind, loadCatalog, loadCatalogSources, loadTemplateLibrary } 
 import { CatalogValidationError } from './diagnostics';
 import { validateTemplateLibrary } from './validate';
 import type { Template } from './schema';
+import { withTexts } from './test-texts';
 
 const v1Catalog = (entries: unknown[]) => ({
   format: 'dmmap-daggerheart', version: 1, category: 'items', entries,
 });
-const source = (id: string, automation: unknown) => ({ id, name: id, automation });
+// Task TX2b: a v2 source carries its required texts.
+const source = (id: string, automation: unknown) => ({ id, name: id,
+  automation: (automation as { rules?: unknown }).rules ? withTexts(automation, id) : automation });
 
 describe('incremental v1/v2 coexistence', () => {
   it('uses the presence of rules as the per-source discriminator; an empty object stays v1', () => {

@@ -24,7 +24,9 @@ function sheet(companion: { range: string; unavailable?: boolean }): CharacterSh
     .map(feature => {
       let automation = feature.automation;
       if (automation) {
-        try { automation = convertV1Automation(structuredClone(automation), 'classes', '/automation') as unknown as Automation; }
+        // Task TX3a: with the texts named as this class feature row (source "Class") shows them.
+        try { automation = convertV1Automation(structuredClone(automation), 'classes', '/automation', new Map(), feature.name, feature.name,
+          { source: feature.name, origin: 'Class' }) as unknown as Automation; }
         catch (error) { if (!(error instanceof CatalogValidationError)) throw error; }
       }
       return { source: 'Class', name: feature.name, text: feature.text, ...automation && { automation } };

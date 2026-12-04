@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -46,7 +47,7 @@ class AutomationBatchI8Test {
              "steps":[{"type":"changeFear","operation":"clear","amount":1}]}""";
 
     private static SourceAutomation.V2 rules(String... rules) {
-        return SourceAutomation.of(json("{\"rules\":[" + String.join(",", rules) + "]}")).v2("classes", "Ethereal Visage");
+        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":[" + String.join(",", rules) + "]}"), "Ethereal Visage")).v2("classes", "Ethereal Visage");
     }
 
     private static ObjectNode request(String actor, String ruleId, JsonNode roll, String... extraOperations) {

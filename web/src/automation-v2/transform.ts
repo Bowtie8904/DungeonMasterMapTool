@@ -5,6 +5,7 @@
 // keyed to a family or feature name: the family, the label and every number come from the declarations and the step.
 import { TRAITS, type Automation, type Duration, type Effect, type EffectEnd, type EffectFeature, type FormStep, type Rule,
   type Step, type Trait } from './schema';
+import { fillEffectTexts } from './required-texts';
 
 /** The form family v1 Beastform data converts into, and the label v1 names its effects, page and messages with. */
 export const V1_FORM_GROUP = 'beastform';
@@ -176,6 +177,8 @@ export function composeForm(catalog: readonly FormStep[], choice: TransformChoic
     features: [advantageFeature, ...linkFormFeatures(firstDamageRules(features), name)],
     transformation: { label },
   };
+  // Task TX3a: the required texts of its rules, named by the form and its Advantages feature as they were shown.
+  fillEffectTexts(effect);
   return { effect, stress: form.hybrid?.stress ?? 0, form, base };
 }
 

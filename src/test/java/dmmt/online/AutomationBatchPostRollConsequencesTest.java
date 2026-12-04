@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -67,9 +68,9 @@ class AutomationBatchPostRollConsequencesTest {
         return request;
     }
 
-    private static final SourceAutomation.V2 RULES = SourceAutomation.of(json("""
+    private static final SourceAutomation.V2 RULES = SourceAutomation.of(TestTexts.filled(json("""
             {"rules":[{"id":"r","label":"Trick","trigger":{"type":"roll","phase":"after","on":"any","activation":"optional"},
-             "steps":[{"type":"rollModifier","value":2}]}]}""")).v2("classes", "Trick");
+             "steps":[{"type":"rollModifier","value":2}]}]}"""), "Trick")).v2("classes", "Trick");
 
     private static final String MODIFIER = "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":2}";
 

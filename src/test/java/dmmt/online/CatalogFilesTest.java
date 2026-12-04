@@ -357,7 +357,7 @@ class CatalogFilesTest {
         ObjectNode mixed = file("""
                 [{"id":"one","name":"One","automation":{"modifiers":[{"stat":"evasion","value":1}]}},
                  {"id":"two","name":"Two","automation":{"rules":[{"id":"use","label":"Use","trigger":{"type":"action"},
-                   "steps":[{"type":"spend","resource":{"track":"hope"},"amount":1}]}]}}]
+                   "steps":[{"type":"spend","resource":{"track":"hope"},"amount":1}],"texts":{"button":"Use","reportTitle":"Two - Use"}}]}}]
                 """);
         assertDoesNotThrow(() -> CatalogFiles.validate(mixed, "items"));
 

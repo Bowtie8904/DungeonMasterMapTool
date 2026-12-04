@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -67,7 +68,7 @@ class AutomationBatchG2eTest {
     private static final String AFTER = "{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"any\",\"activation\":\"automatic\"}";
 
     private static SourceAutomation.V2 rules(String rules) {
-        return SourceAutomation.of(json("{\"rules\":" + rules + "}")).v2("classes", "Hallowed Hope");
+        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":" + rules + "}"), "Hallowed Hope")).v2("classes", "Hallowed Hope");
     }
 
     private static ObjectNode sheet() {

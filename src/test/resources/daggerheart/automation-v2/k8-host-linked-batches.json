@@ -90,6 +90,10 @@
                   ],
                   "condition": {
                     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 20)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                  },
+                  "texts": {
+                    "chatButton": "Resurrection: roll consequence",
+                    "reportTitle": "Resurrection: roll consequence"
                   }
                 }
               ],
@@ -278,7 +282,8 @@
                   "texts": {
                     "button": "Luckbringer",
                     "chatButton": "Luckbringer",
-                    "roll": "Luckbringer"
+                    "roll": "Luckbringer",
+                    "reportTitle": "Halfling - Luckbringer"
                   }
                 }
               ]
@@ -563,7 +568,8 @@
                                   "texts": {
                                     "button": "Spend die: clear Stress",
                                     "chatButton": "Spend Rally Die: clear Stress",
-                                    "roll": "Spend Rally Die: clear Stress"
+                                    "roll": "Spend Rally Die: clear Stress",
+                                    "reportTitle": "{source} - {label}"
                                   }
                                 },
                                 {
@@ -599,7 +605,9 @@
                                   ],
                                   "description": "One action, reaction or damage roll.",
                                   "texts": {
-                                    "option": "Add the Rally Die to the roll"
+                                    "option": "Add the Rally Die to the roll",
+                                    "name": "{source}",
+                                    "applied": "{source} - {label}"
                                   },
                                   "presentation": {
                                     "mergeRollModifier": true,
@@ -642,7 +650,9 @@
                                   ],
                                   "description": "One action, reaction or damage roll.",
                                   "texts": {
-                                    "option": "Add the Rally Die to the roll"
+                                    "option": "Add the Rally Die to the roll",
+                                    "name": "{source}",
+                                    "applied": "{source} - {label}"
                                   },
                                   "presentation": {
                                     "mergeRollModifier": true,
@@ -685,7 +695,9 @@
                                   ],
                                   "description": "One action, reaction or damage roll.",
                                   "texts": {
-                                    "option": "Add the Rally Die to the roll"
+                                    "option": "Add the Rally Die to the roll",
+                                    "name": "{source}",
+                                    "applied": "{source} - {label}"
                                   },
                                   "presentation": {
                                     "mergeRollModifier": true,
@@ -708,7 +720,8 @@
                   "texts": {
                     "button": "Rally",
                     "chatButton": "Rally",
-                    "roll": "Rally"
+                    "roll": "Rally",
+                    "reportTitle": "Bard - Rally"
                   }
                 }
               ]
@@ -827,7 +840,8 @@
                   "texts": {
                     "button": "Spend die: clear Stress",
                     "chatButton": "Spend Rally Die: clear Stress",
-                    "roll": "Spend Rally Die: clear Stress"
+                    "roll": "Spend Rally Die: clear Stress",
+                    "reportTitle": "{source} - {label}"
                   }
                 },
                 {
@@ -863,7 +877,9 @@
                   ],
                   "description": "One action, reaction or damage roll.",
                   "texts": {
-                    "option": "Add the Rally Die to the roll"
+                    "option": "Add the Rally Die to the roll",
+                    "name": "{source}",
+                    "applied": "{source} - {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -906,7 +922,9 @@
                   ],
                   "description": "One action, reaction or damage roll.",
                   "texts": {
-                    "option": "Add the Rally Die to the roll"
+                    "option": "Add the Rally Die to the roll",
+                    "name": "{source}",
+                    "applied": "{source} - {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -949,7 +967,9 @@
                   ],
                   "description": "One action, reaction or damage roll.",
                   "texts": {
-                    "option": "Add the Rally Die to the roll"
+                    "option": "Add the Rally Die to the roll",
+                    "name": "{source}",
+                    "applied": "{source} - {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -1024,7 +1044,8 @@
                   "texts": {
                     "button": "Spend die: clear Stress",
                     "chatButton": "Spend Rally Die: clear Stress",
-                    "roll": "Spend Rally Die: clear Stress"
+                    "roll": "Spend Rally Die: clear Stress",
+                    "reportTitle": "{source} - {label}"
                   }
                 },
                 {
@@ -1060,7 +1081,9 @@
                   ],
                   "description": "One action, reaction or damage roll.",
                   "texts": {
-                    "option": "Add the Rally Die to the roll"
+                    "option": "Add the Rally Die to the roll",
+                    "name": "{source}",
+                    "applied": "{source} - {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -1103,7 +1126,9 @@
                   ],
                   "description": "One action, reaction or damage roll.",
                   "texts": {
-                    "option": "Add the Rally Die to the roll"
+                    "option": "Add the Rally Die to the roll",
+                    "name": "{source}",
+                    "applied": "{source} - {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -1146,7 +1171,9 @@
                   ],
                   "description": "One action, reaction or damage roll.",
                   "texts": {
-                    "option": "Add the Rally Die to the roll"
+                    "option": "Add the Rally Die to the roll",
+                    "name": "{source}",
+                    "applied": "{source} - {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -1294,7 +1321,8 @@
                   "texts": {
                     "button": "Eye of the Storm",
                     "chatButton": "Eye of the Storm",
-                    "roll": "Eye of the Storm"
+                    "roll": "Eye of the Storm",
+                    "reportTitle": "Skykin - Eye of the Storm"
                   }
                 }
               ]
@@ -1546,7 +1574,8 @@
                   "texts": {
                     "button": "Wall Walk",
                     "chatButton": "Wall Walk",
-                    "roll": "Wall Walk"
+                    "roll": "Wall Walk",
+                    "reportTitle": "Wall Walk"
                   }
                 }
               ]

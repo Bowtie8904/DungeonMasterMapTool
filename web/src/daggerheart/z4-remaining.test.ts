@@ -81,11 +81,12 @@ describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every
   };
 
   it('converts to an armor.cleared rule that only armor may hold, with literal track changes only', () => {
-    expect(live.automation).toEqual({ rules: [{ id: 'overflow-hope', trigger: { type: 'event', event: 'armor.cleared' },
+    // Task TX3a: its label, the armor's name as its run was named before labels were required.
+    expect(live.automation).toEqual({ rules: [{ id: 'overflow-hope', label: 'Reservoir Plate', trigger: { type: 'event', event: 'armor.cleared' },
       condition: { expr: 'event.armor.requested > event.armor.cleared' },
       steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }] }] });
     const catalog = (category: string, steps: unknown[]) => () => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category,
-      entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'a', trigger: { type: 'event', event: 'armor.cleared' }, steps }] } }] } as never);
+      entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'a', label: 'A', trigger: { type: 'event', event: 'armor.cleared' }, steps }] } }] } as never);
     expect(catalog('armor', [{ type: 'change', resource: { track: 'stress' }, operation: 'clear', amount: 1 }])).not.toThrow();
     // An Armor change would clear Armor again (and the host reads the rule on the sheet before the clear), so it is refused.
     expect(catalog('armor', [{ type: 'change', resource: { track: 'armor' }, operation: 'clear', amount: 1 }])).toThrow(/would clear Armor again/);

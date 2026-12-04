@@ -526,7 +526,8 @@ export function rollBonus(c: CharacterSheet, targets: string[], weapon?: Charact
   const takeV2 = (s: { name: string; key: string; auto?: unknown }) => {
     const value = isV2Automation(s.auto) ? folded?.get(s.auto) : undefined;
     if (value?.problem) (out.problems ??= []).push({ label: s.name, problem: value.problem });
-    for (const term of value?.terms ?? []) add(s.name, term.value, term.dice, s.key);
+    // Task TX2b: each passive roll modifier names its breakdown line (`texts.applied`).
+    for (const term of value?.terms ?? []) add(term.label, term.value, term.dice, s.key);
   };
   // Active effects first, then equipped gear, features, heritage, cards and items (the order v1 listed contributions in).
   for (const s of sources) if (s.effect) takeV2(s);
@@ -606,38 +607,26 @@ export function actionTextVars(parts: { actor?: string; source?: string; origin?
     amount: action?.selectedAmount, dice: action?.dice, effect: action?.toggleEffect?.name ?? action?.endEffect };
 }
 
-/** Roll-dialog / mitigation row parts: the bold feature name and the short description shown after it. */
-export function optionRowParts(s: { source: string; origin?: string; option: { label: string; texts?: ActionTexts } }): { name: string; text: string } {
+/**
+ * Mitigation row parts: the bold feature name (`texts.name`) and the short description shown after it (`texts.option`), both
+ * required (task TX2b).
+ */
+export function optionRowParts(s: { source: string; origin?: string; option: { id?: string; label: string; texts?: ActionTexts } }): { name: string; text: string } {
   const vars = actionTextVars({ source: s.source, origin: s.origin, action: s.option as Pick<ActionDef, 'label'> });
   const { name, option } = s.option.texts ?? {};
-  return { name: name ? formatText(name, vars) : s.source, text: option ? formatText(option, vars) : s.option.label };
+  if (!name || !option) throw new Error(`Mitigation option "${s.option.id ?? s.option.label}" has no texts.${name ? 'option' : 'name'}`);
+  return { name: formatText(name, vars), text: formatText(option, vars) };
 }
 
-/** Sheet/chat button text: the configured template (or the default) followed by the automatic cost. */
-export function actionButtonText(template: string | undefined, fallback: string, vars: TextVars, cost: string): string {
-  const text = template ? formatText(template, vars) : fallback;
+/** Sheet/chat button text: the configured template followed by the automatic cost. */
+export function actionButtonText(template: string, vars: TextVars, cost: string): string {
+  const text = formatText(template, vars);
   return cost ? `${text} (${cost})` : text;
 }
 
 /** Disabled-button tooltip: the configured prefix followed by the specific blocker. */
 export function blockedTitle(action: ActionDef, blocker: string, vars: TextVars): string {
   return action.texts?.blocked ? `${formatText(action.texts.blocked, vars)} ${blocker}`.trim() : blocker;
-}
-
-export function sourceActionLabel(origin: string | undefined, source: string, action: string): string {
-  const parts: string[] = [];
-  for (const name of [origin, source, action]
-    .filter((name): name is string => !!name?.trim())
-    .map((name) => name.trim())) {
-    const previous = parts[parts.length - 1];
-    if (previous === name) continue;
-    if (previous && [' (', ':', ' - '].some(suffix => name.startsWith(previous + suffix))) {
-      parts[parts.length - 1] = name;
-    } else {
-      parts.push(name);
-    }
-  }
-  return parts.join(' - ');
 }
 
 /** Doubles the damage roll for the applied labels of the selected v2 doubling options (`outgoingDamage multiplier: 2`). */

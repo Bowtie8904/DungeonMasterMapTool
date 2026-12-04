@@ -167,7 +167,8 @@ describe('K9 Lunar Phases (lunarPhases, witchAction lunarRoll/lunarAdvance)', ()
         automation: { rules: [{ id: 'counter', trigger: { type: 'passive' }, steps: [{ ...state(5) }] }] } } },
       { type: 'require', when: { expr: 'hasEffect("Moon")' }, unavailable: 'No effect' },
       { type: 'let', value: { expr: 'coalesce(effectState("Moon", "counter"), 0)' }, as: 'face' },
-      { type: 'let', value: { expr: 'present(effectState("Moon", "phase"))' }, as: 'other' }] }] } as never });
+      { type: 'let', value: { expr: 'present(effectState("Moon", "phase"))' }, as: 'other' }],
+      texts: { button: 'Probe', reportTitle: 'Test - Probe' } }] } as never });
     expect(syncAutomationState(c)).toBeUndefined();
     const result = await run(c, 'probe');
     expect(result.results).toMatchObject({ face: 5, other: false });

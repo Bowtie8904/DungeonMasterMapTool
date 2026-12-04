@@ -19,6 +19,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { CANCELLED, runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
+import { withTexts } from './test-texts';
 import { commitRuns, type V2CommitRequest } from './surfaces';
 import type { Automation as V1Automation } from './v1-types';
 
@@ -31,8 +32,10 @@ const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/a
 const card = (name: string, level: number, domain = 'Arcana', extra: Partial<DomainCard> = {}): DomainCard =>
   ({ name, level, domain, type: 'Spell', text: '', recall: 1, ...extra } as DomainCard);
 
-const convert = (automation: V1Automation | undefined, category: 'classes' | 'domain-cards') => automation
-  ? convertV1Automation(structuredClone(automation), category, '/automation') as unknown as V1Automation : undefined;
+// Task TX3a: the texts named as the row shows them (`name`, and a class or subclass feature row's origin).
+const convert = (automation: V1Automation | undefined, category: 'classes' | 'domain-cards', name: string, origin?: string) => automation
+  ? convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name,
+    { source: name, ...origin && { origin } }) as unknown as V1Automation : undefined;
 
 /** A Sorcerer (Elemental Origin mastery) holding the given loadout and vault, with v1 or converted (`version` 2) feature automation. */
 function sorcerer(version: 1 | 2, loadout: DomainCard[], vault: DomainCard[] = []): CharacterSheet {
@@ -43,7 +46,8 @@ function sorcerer(version: 1 | 2, loadout: DomainCard[], vault: DomainCard[] = [
   c.hope.slots = 6; c.hope.on = 2;
   c.features = classes.filter(e => e.id === 'sorcerer' || e.id.startsWith('sorcerer-elemental-origin-')).flatMap(e => (e.features ?? [])
     .map(f => ({ ...structuredClone(f), text: f.text ?? '', source: e.kind === 'class' ? 'Class feature - Sorcerer' : `Subclass ${e.stage} - Elemental Origin`,
-      ...f.automation && { automation: version === 2 ? convert(f.automation, 'classes') : f.automation } })));
+      ...f.automation && { automation: version === 2 ? convert(f.automation, 'classes', f.name, e.kind === 'class' ? 'Sorcerer' : 'Elemental Origin')
+        : f.automation } })));
   c.loadout = structuredClone(loadout);
   c.vault = structuredClone(vault);
   syncDerived(c);
@@ -181,7 +185,7 @@ function holder(loadout: DomainCard[], vault: DomainCard[] = [], fixed = false):
   c.hope.slots = 6; c.stress.slots = 6; c.hp.slots = 6; c.stress.on = 2;
   const withAutomation = (item: DomainCard) => {
     const entry = domainCards.entries.find(candidate => candidate.name === item.name);
-    return { ...item, ...entry?.automation && { automation: convert(entry.automation, 'domain-cards') } } as DomainCard;
+    return { ...item, ...entry?.automation && { automation: convert(entry.automation, 'domain-cards', item.name) } } as DomainCard;
   };
   c.loadout = loadout.map(withAutomation);
   c.vault = vault.map(withAutomation);
@@ -314,6 +318,8 @@ describe('J4 batches for the host', () => {
 // ---- reuse: differently named sources with other values ----
 
 function fixture(name: string, automation: Automation, row: 'features' | 'loadout' = 'features', cards: DomainCard[] = [], vault: DomainCard[] = []) {
+  // Task TX2b: with its required texts, as the row shows them.
+  withTexts(automation, name);
   const c = emptyCharacter('Fixture');
   c.hope.slots = 6; c.stress.slots = 6; c.stress.on = 4; c.hope.on = 0;
   c.features = [];

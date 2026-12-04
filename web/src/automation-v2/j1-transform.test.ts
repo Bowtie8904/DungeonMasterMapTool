@@ -25,7 +25,8 @@ import { CANCELLED, runRule, type Operation, type RuntimeContext } from './runti
 import type { Automation, Effect, FormStep } from './schema';
 import { actionReport, commitRuns, ruleBlocker, ruleCost } from './surfaces';
 import { composeForm, linkFormFeatures, type TransformChoice, type TransformRequest } from './transform';
-import { validateCatalog } from './validate';
+import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 import type { Automation as V1Automation, BeastformDef } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };
@@ -131,7 +132,8 @@ function expectedEffect(v1: ActiveEffect, duration: Effect['duration'] = 'manual
   // v1 links what a feature's sheet action applies (Retracted Shell) to the form (`requiresEffect`), which `linkFormFeatures` does.
   return { ...converted, duration, weapon: ownWeapon as Effect['weapon'],
     features: linkFormFeatures(features!.map(feature => ({ name: feature.name, text: feature.text,
-      ...feature.automation && { automation: convertV1Automation(feature.automation, 'classes', '/automation') } })), converted.key),
+      ...feature.automation && { automation: convertV1Automation(feature.automation, 'classes', '/automation', new Map(), undefined,
+        feature.name, { source: feature.name }) } })), converted.key),
     transformation: { label: 'Beastform' } };
 }
 
@@ -468,7 +470,8 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
 });
 
 /** A differently named family reusing the steps: its own label, forms, tier limits, waiver and Stress. */
-const ELEMENTALIST: Automation = { rules: [
+// Task TX2b: with its required texts, as the feature row "Elemental Shift" (source "Class feature") shows them.
+const ELEMENTALIST: Automation = withTexts({ rules: [
   { id: 'forms', trigger: { type: 'passive' }, steps: [
     { type: 'form', group: 'elemental', name: 'Fire Spirit', tier: 1, trait: 'Presence', bonus: 2, evasion: 1, damage: 'd10+1', range: 'Close',
       advantages: ['burn', 'scare'], features: [{ name: 'Flicker', text: 'Unstable.', ends: [{ event: 'damage.after', when: { expr: 'event.damage.amount > 0' } }] }] },
@@ -476,7 +479,7 @@ const ELEMENTALIST: Automation = { rules: [
   ] },
   { id: 'shift', label: 'Elemental Shift', trigger: { type: 'action' }, presentation: { explicitReport: true },
     steps: [{ type: 'transform', group: 'elemental', label: 'Elemental Form', stress: 2 }] },
-] };
+] }, 'Elemental Shift', 'Class feature');
 const CENSER: Automation = { rules: [{ id: 'free', trigger: { type: 'passive' }, steps: [{ type: 'formWaiver', group: 'elemental', forms: ['Fire Spirit'] }] }] };
 
 describe('J1 reuse: a differently named transformation family', () => {

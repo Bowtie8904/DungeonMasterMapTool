@@ -223,7 +223,8 @@
                 "texts": {
                   "button": "Deathless Embrace",
                   "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace"
+                  "roll": "Deathless Embrace",
+                  "reportTitle": "{source} - Deathless Embrace"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -591,7 +592,8 @@
                 "texts": {
                   "button": "Deathless Embrace",
                   "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace"
+                  "roll": "Deathless Embrace",
+                  "reportTitle": "{source} - Deathless Embrace"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -951,7 +953,8 @@
                 "texts": {
                   "button": "Deathless Embrace",
                   "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace"
+                  "roll": "Deathless Embrace",
+                  "reportTitle": "{source} - Deathless Embrace"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -1327,7 +1330,8 @@
                 "texts": {
                   "button": "Deathless Embrace",
                   "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace"
+                  "roll": "Deathless Embrace",
+                  "reportTitle": "{source} - Deathless Embrace"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -1650,7 +1654,8 @@
                 "texts": {
                   "button": "Otherworldly Ire",
                   "chatButton": "Otherworldly Ire",
-                  "roll": "Otherworldly Ire"
+                  "roll": "Otherworldly Ire",
+                  "reportTitle": "{source} - Otherworldly Ire"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -1977,7 +1982,8 @@
                 "texts": {
                   "button": "Deadly Vengeance",
                   "chatButton": "Deadly Vengeance",
-                  "roll": "Deadly Vengeance"
+                  "roll": "Deadly Vengeance",
+                  "reportTitle": "{source} - Deadly Vengeance"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -2212,7 +2218,8 @@
                 "texts": {
                   "button": "Diminish My Foes",
                   "chatButton": "Diminish My Foes",
-                  "roll": "Diminish My Foes"
+                  "roll": "Diminish My Foes",
+                  "reportTitle": "{source} - Diminish My Foes"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -2263,7 +2270,8 @@
                 ],
                 "description": "Only after a successful action roll against a target.",
                 "texts": {
-                  "chatButton": "Diminish My Foes"
+                  "chatButton": "Diminish My Foes",
+                  "reportTitle": "{source} - Diminish My Foes"
                 },
                 "condition": {
                   "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && ((!event.roll.successKnown || event.roll.total >= event.roll.difficulty))"

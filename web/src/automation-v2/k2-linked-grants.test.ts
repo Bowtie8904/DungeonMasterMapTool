@@ -39,7 +39,7 @@ function v1Feature(name: string): V1Automation {
 function applied(name: string): { v1: Record<string, unknown>; v2: Effect } {
   const v1 = v1Feature(name);
   const action = v1.actions![0] as unknown as { steps: { op: string; effect: Record<string, unknown> }[] };
-  const automation = convertV1Automation(structuredClone(v1), 'classes', '/automation') as unknown as Automation;
+  const automation = convertV1Automation(structuredClone(v1), 'classes', '/automation', new Map(), undefined, name, { source: name }) as unknown as Automation;
   const steps: Step[] = [];
   const walk = (list: readonly Step[]) => list.forEach(step => { steps.push(step); if (step.type === 'branch') { walk(step.then); walk(step.else ?? []); } });
   for (const rule of automation.rules) walk(rule.steps);
@@ -117,7 +117,8 @@ describe('K2 linked grants (witchGrant -> Effect.linked)', () => {
     expect(moon).toMatchObject({ key: 'Moonbeam source', duration: 'scene', linked: { to: 'party', effect: { name: 'Moonbeam benefits', duration: 'scene' } } });
     expect(moon.linked!.effect.automation!.rules.map(rule => rule.id)).toEqual(['option-moonbeam']);
     // The converted catalogs load (validate) with the grant.
-    const entry = { id: 'example', name: 'Example', automation: { rules: [{ id: 'use', label: 'Use', trigger: { type: 'action' }, steps: [{ type: 'applyEffect', effect: circle }] }] } };
+    const entry = { id: 'example', name: 'Example', automation: { rules: [{ id: 'use', label: 'Use', trigger: { type: 'action' },
+      texts: { button: 'Use', reportTitle: 'Example - Use' }, steps: [{ type: 'applyEffect', effect: circle }] }] } };
     expect(loadCatalogSources({ format: 'dmmap-daggerheart', version: 2, category: 'classes', label: 'K2', entries: [entry] }).sources)
       .toEqual([expect.objectContaining({ status: 'v2' })]);
   });

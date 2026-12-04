@@ -160,7 +160,8 @@
        "texts": {
         "button": "Perform ritual",
         "chatButton": "Perform battle ritual",
-        "roll": "Perform battle ritual"
+        "roll": "Perform battle ritual",
+        "reportTitle": "Call of the Brave - Battle Ritual - Perform battle ritual"
        }
       }
      ]
@@ -228,7 +229,8 @@
        "texts": {
         "button": "Brew concoctions",
         "chatButton": "Brew toxic concoctions",
-        "roll": "Brew toxic concoctions"
+        "roll": "Brew toxic concoctions",
+        "reportTitle": "Poisoners Guild - Toxic Concoctions - Brew toxic concoctions"
        }
       },
       {
@@ -249,7 +251,8 @@
        "texts": {
         "button": "Afflict with poison",
         "chatButton": "Afflict with poison",
-        "roll": "Afflict with poison"
+        "roll": "Afflict with poison",
+        "reportTitle": "Poisoners Guild - Toxic Concoctions - Afflict with poison"
        }
       },
       {
@@ -281,7 +284,9 @@
        ],
        "description": "Successful weapon attack; don't spend another token for the same poison.",
        "texts": {
-        "option": "Afflict with Leech Weed poison"
+        "option": "Afflict with Leech Weed poison",
+        "name": "Toxic Concoctions",
+        "applied": "Poisoners Guild - Toxic Concoctions - Leech Weed"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -310,7 +315,8 @@
        ],
        "description": "Use after a successful weapon attack to afflict the target with a poison you know. Leech Weed and Fear Leaf damage options spend their own token instead.",
        "texts": {
-        "chatButton": "Afflict with poison"
+        "chatButton": "Afflict with poison",
+        "reportTitle": "Poisoners Guild - Toxic Concoctions - Afflict with poison"
        },
        "condition": {
         "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\"))"
@@ -374,7 +380,9 @@
         }
        ],
        "texts": {
-        "option": "Spend a Feed token for a bonus"
+        "option": "Spend a Feed token for a bonus",
+        "name": "Feed",
+        "applied": "Vampire - Feed - Spend a token (Fear d20)"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -405,7 +413,9 @@
        ],
        "description": "Only while you hold none.",
        "texts": {
-        "option": "Disadvantage with no Feed tokens"
+        "option": "Disadvantage with no Feed tokens",
+        "name": "Feed",
+        "applied": "Vampire - Feed - No Feed tokens (disadvantage)"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -439,7 +449,9 @@
        ],
        "description": "Only while you hold none.",
        "texts": {
-        "option": "Disadvantage with no Feed tokens"
+        "option": "Disadvantage with no Feed tokens",
+        "name": "Feed",
+        "applied": "Vampire - Feed - No Feed tokens (disadvantage)"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -511,7 +523,8 @@
        ],
        "description": "Use only after a successful Fangs attack against a creature that can bleed.",
        "texts": {
-        "chatButton": "Feed"
+        "chatButton": "Feed",
+        "reportTitle": "Vampire - Feed"
        },
        "condition": {
         "expr": "(event.roll.weaponName == \"Fangs\")"
@@ -662,7 +675,9 @@
         }
        ],
        "texts": {
-        "option": "Spend Slayer Dice on the roll"
+        "option": "Spend Slayer Dice on the roll",
+        "name": "Slayer",
+        "applied": "Call of the Slayer - Slayer - Slayer Dice"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -715,7 +730,9 @@
         }
        ],
        "texts": {
-        "option": "Spend Slayer Dice on the roll"
+        "option": "Spend Slayer Dice on the roll",
+        "name": "Slayer",
+        "applied": "Call of the Slayer - Slayer - Slayer Dice"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -766,7 +783,8 @@
        "texts": {
         "button": "Hallowed Aura",
         "chatButton": "Hallowed Aura",
-        "roll": "Hallowed Aura"
+        "roll": "Hallowed Aura",
+        "reportTitle": "Aetheris - Hallowed Aura"
        }
       },
       {
@@ -792,7 +810,8 @@
        ],
        "description": "An ally within Close range rolled with Fear.",
        "texts": {
-        "chatButton": "Hallowed Aura: change Fear into Hope"
+        "chatButton": "Hallowed Aura: change Fear into Hope",
+        "reportTitle": "Aetheris - Hallowed Aura: change Fear into Hope"
        },
        "condition": {
         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
@@ -850,7 +869,8 @@
        ],
        "description": "Once per scene while flying, instead of marking an Armor Slot.",
        "texts": {
-        "option": "Spend Hope instead of an Armor Slot"
+        "option": "Spend Hope instead of an Armor Slot",
+        "name": "Celestial Wings"
        }
       }
      ]
@@ -904,7 +924,8 @@
        "texts": {
         "button": "Roll Duality Dice",
         "chatButton": "Luckbender: roll Duality Dice",
-        "roll": "Luckbender: roll Duality Dice"
+        "roll": "Luckbender: roll Duality Dice",
+        "reportTitle": "Faerie - Luckbender: roll Duality Dice"
        }
       },
       {
@@ -945,7 +966,9 @@
        ],
        "description": "You or a willing ally within Close range made an action roll.",
        "texts": {
-        "chatButton": "Luckbender: reroll Duality Dice"
+        "chatButton": "Luckbender: reroll Duality Dice",
+        "reportTitle": "Faerie - Luckbender: reroll Duality Dice",
+        "roll": "Luckbender: reroll Duality Dice"
        }
       }
      ]
@@ -987,7 +1010,8 @@
        "texts": {
         "button": "Danger Sense",
         "chatButton": "Danger Sense",
-        "roll": "Danger Sense"
+        "roll": "Danger Sense",
+        "reportTitle": "Goblin - Danger Sense"
        }
       }
      ]
@@ -1066,7 +1090,9 @@
         }
        ],
        "texts": {
-        "option": "Spend Tide tokens for a bonus"
+        "option": "Spend Tide tokens for a bonus",
+        "name": "Know the Tide",
+        "applied": "Seaborne - Know the Tide - Spend Tide token"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -1095,7 +1121,8 @@
         }
        ],
        "texts": {
-        "chatButton": "Gain Tide token"
+        "chatButton": "Gain Tide token",
+        "reportTitle": "Seaborne - Know the Tide - Gain Tide token"
        },
        "condition": {
         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\")"
@@ -1284,7 +1311,9 @@
        ],
        "description": "Once per short rest.",
        "texts": {
-        "option": "Advantage on an attack roll"
+        "option": "Advantage on an attack roll",
+        "name": "Corrector Sprite",
+        "applied": "Corrector Sprite"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -1352,7 +1381,8 @@
          ],
          "description": "Once per long rest; an ally must be within Very Close range.",
          "texts": {
-          "option": "Negate an attack's damage to you or a nearby ally"
+          "option": "Negate an attack's damage to you or a nearby ally",
+          "name": "Arcane Deflection"
          }
         }
        ]
@@ -1424,6 +1454,10 @@
          },
          "condition": {
           "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+         },
+         "texts": {
+          "chatButton": "Successful Wall of Flame: passage damage",
+          "roll": "Successful Wall of Flame: passage damage"
          }
         }
        ],
@@ -1584,7 +1618,8 @@
        "description": "Only damage to the chosen target.",
        "texts": {
         "option": "Spend tokens to add a d12 each to damage",
-        "applied": "{source} - Twilight Toll token"
+        "applied": "{source} - Twilight Toll token",
+        "name": "Twilight Toll"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -1707,7 +1742,9 @@
        ],
        "description": "Only the first Close attack against this adversary; choose one card benefit.",
        "texts": {
-        "option": "Advantage on your first Close attack"
+        "option": "Advantage on your first Close attack",
+        "name": "Strategic Approach",
+        "applied": "Strategic Approach: first Close attack advantage"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -1743,7 +1780,9 @@
        ],
        "description": "Only the first Close attack against this adversary, if you did not choose another benefit.",
        "texts": {
-        "option": "Add a d8 to damage"
+        "option": "Add a d8 to damage",
+        "name": "Strategic Approach",
+        "applied": "Strategic Approach: +d8 damage"
        },
        "presentation": {
         "mergeRollModifier": true,
@@ -1833,7 +1872,11 @@
          "type": "report",
          "text": "The ally clears 1 Stress."
         }
-       ]
+       ],
+       "texts": {
+        "chatButton": "Ally clears 1 Stress",
+        "reportTitle": "Ally clears 1 Stress"
+       }
       },
       {
        "id": "action-give-claim-hp",
@@ -1855,7 +1898,11 @@
          "type": "report",
          "text": "The ally clears 1 Hit Point."
         }
-       ]
+       ],
+       "texts": {
+        "chatButton": "Ally clears 1 HP",
+        "reportTitle": "Ally clears 1 HP"
+       }
       },
       {
        "id": "action-give-claim-hope",
@@ -1877,7 +1924,11 @@
          "type": "report",
          "text": "The ally gains 1 Hope."
         }
-       ]
+       ],
+       "texts": {
+        "chatButton": "Ally gains 1 Hope",
+        "reportTitle": "Ally gains 1 Hope"
+       }
       }
      ]
     },

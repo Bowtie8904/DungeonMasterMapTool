@@ -70,7 +70,7 @@ describe('G3f effect movement block', () => {
   for (const item of fixture.effects) it(`converts "${item.name}"`, () => {
     const converted = convertV1Effect(structuredClone(item.v1), false);
     expect(converted).toEqual(item.v2);
-    expect(() => validateCatalog(catalog({ rules: [{ id: 'use', label: 'Use', trigger: { type: 'action' },
+    expect(() => validateCatalog(catalog({ rules: [{ id: 'use', label: 'Use', trigger: { type: 'action' }, texts: { button: 'Use', reportTitle: 'Host - Use' },
       steps: [{ type: 'applyEffect', effect: converted }] }] }, 'items'))).not.toThrow();
   });
 

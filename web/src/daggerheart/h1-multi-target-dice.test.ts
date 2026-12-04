@@ -73,7 +73,8 @@ describe('H1 conversion of v1 Deathrun', () => {
         unavailable: 'That die was already removed or {source} has no more targets.', as: 'left' });
       const end = rules.find(item => item.id === 'trigger-end')!;
       expect(end.label).toBe('End Deathrun');
-      expect(end.texts).toEqual({ chatButton: 'End Deathrun' });
+      // Task TX3a: with its report title as the chat showed it.
+      expect(end.texts).toEqual({ chatButton: 'End Deathrun', reportTitle: 'Deathrun - End Deathrun' });
       expect(end.trigger).toEqual({ type: 'roll', phase: 'after', on: 'damage', activation: 'optional', audience: 'self', section: 'feature' });
       expect(end.steps).toEqual([{ type: 'removeEffect', key: 'Deathrun' }]);
     }
@@ -298,6 +299,7 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
 /** The reuse fixture: a differently named v2 card with other parameters (two dice per target, its own label). */
 describe('H1 reuse of repostRoll by another feature', () => {
   const chain: V2Automation = { rules: [{ id: 'arc', label: 'Arc to the next target',
+    texts: { chatButton: 'Arc to the next target', roll: 'Arc to the next target' },
     trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'optional' }, presentation: { noReport: true },
     steps: [{ type: 'repostRoll', where: { expr: 'die.kept' }, count: 2, prompt: 'Remove two dice', label: 'Chain Lightning arc',
       consequence: 'Arcs on with {result} damage.', as: 'left' }, { type: 'report', text: '{left} dice remain.', values: { left: { expr: 'results.left' } } }] } as Rule] };

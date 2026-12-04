@@ -25,8 +25,10 @@ const bastion = (): unknown => {
   return automation;
 };
 const FIXTURE =fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k5-conversions.json', import.meta.url));
-const v2 = (automation: unknown, category: Parameters<typeof convertV1Automation>[1] = 'armor') =>
-  convertV1Automation(structuredClone(automation), category, '/automation') as unknown as Automation;
+// `name` names the converted texts (task TX3a), as the armor row the sheet holds it on.
+const v2 = (automation: unknown, category: Parameters<typeof convertV1Automation>[1] = 'armor', name?: string) =>
+  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), name, name,
+    name === undefined ? undefined : { source: name }) as unknown as Automation;
 
 const FULL = 'actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max';
 const HALF = 'actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max';
@@ -110,7 +112,7 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
   });
 
   it('pins the converted entries the host tests read (k5-conversions.json)', () => {
-    const converted = Object.fromEntries(['Beacon of Despair', 'Reinforced', 'Last Bastion'].map(feature => [feature, v2(feature === 'Last Bastion' ? bastion() : entry(feature).automation)]));
+    const converted = Object.fromEntries(['Beacon of Despair', 'Reinforced', 'Last Bastion'].map(feature => [feature, v2(feature === 'Last Bastion' ? bastion() : entry(feature).automation, 'armor', feature)]));
     if (process.env.UPDATE_K5_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(converted, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(converted)));
   });

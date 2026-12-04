@@ -86,14 +86,18 @@ const STANCE_ENDS: NonNullable<Effect['ends']> = [
   { event: 'hp.marked', when: { expr: 'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max' } },
 ];
 
-/** The v1 stance effects (the catalog effect, plus Favored's chosen-trait damage modifier) as the converter writes them. */
+/**
+ * The v1 stance effects (the catalog effect, plus Favored's chosen-trait damage modifier) as the converter writes them (task TX3a: a
+ * roll modifier labelled by the stance's name, as its breakdown line showed it).
+ */
 const roll = (on: string) => ({ type: 'roll', phase: 'before', on, activation: 'automatic', scope: 'any' });
 const STANCE_EFFECTS: Record<string, unknown> = {
   Reliable: { key: 'Reliable', name: 'Reliable', kind: 'buff', duration: 'scene', stacking: 'replaceKey', text: 'Gain a +1 bonus to your attack rolls.',
-    automation: { rules: [{ id: 'modifiers-0', trigger: roll('attack'), steps: [{ type: 'rollModifier', value: 1 }] }] } },
+    automation: { rules: [{ id: 'modifiers-0', trigger: roll('attack'), steps: [{ type: 'rollModifier', value: 1 }], texts: { applied: 'Reliable' } }] } },
   Favored: { key: 'Favored', name: 'Favored', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
     text: 'Gain a bonus to damage rolls equal to a trait of your choice.',
-    automation: { rules: [{ id: 'modifiers-0', trigger: roll('damage'), steps: [{ type: 'rollModifier', value: { expr: 'actor.stats.traits.Finesse' } }] }] } },
+    automation: { rules: [{ id: 'modifiers-0', trigger: roll('damage'), steps: [{ type: 'rollModifier', value: { expr: 'actor.stats.traits.Finesse' } }],
+      texts: { applied: 'Favored' } }] } },
   Aggressive: { key: 'Aggressive', name: 'Aggressive', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
     text: 'Gain a −1 penalty to your Evasion. On a successful attack, roll an additional damage die and discard the lowest result.',
     automation: { rules: [
@@ -315,7 +319,8 @@ describe('F2 reuse: a differently named stance feature', () => {
     expect(withoutEnds(applied)).toEqual({ key: 'Crane', name: 'Crane', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
       text: 'Light on your feet.', automation: { rules: [
         { id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 2 }] },
-        { id: 'modifiers-1', trigger: roll('damage'), steps: [{ type: 'rollModifier', value: { expr: 'actor.stats.traits.Presence' } }] },
+        { id: 'modifiers-1', trigger: roll('damage'), steps: [{ type: 'rollModifier', value: { expr: 'actor.stats.traits.Presence' } }],
+          texts: { applied: 'Crane' } },
       ] } });
     const after = { ...ctx, state: completed.state };
     expect(modeViews(after, source)).toEqual([{ group: 'stance', mode: 'Crane', label: 'Crane' }]);

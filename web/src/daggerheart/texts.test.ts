@@ -45,7 +45,7 @@ describe('catalog button labels', () => {
       if (name && (/\.(?:actions|conditionalActions)\[\d+\]$/.test(path) || v2Action) && typeof record.label === 'string') {
         const template = record.texts && typeof record.texts === 'object'
           && 'button' in record.texts && typeof record.texts.button === 'string' ? record.texts.button : undefined;
-        const button = actionButtonText(template, record.label, { source: name }, '');
+        const button = actionButtonText(template ?? record.label, { source: name }, '');
         const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         if (button.toLowerCase() !== name.toLowerCase()) {
           expect(button, path).not.toMatch(new RegExp(`\\b${escaped}\\b`, 'i'));
@@ -81,9 +81,8 @@ describe('validateTexts', () => {
 
 describe('applied texts', () => {
   it('keeps the cost suffix automatic', () => {
-    expect(actionButtonText('Drink it', 'Use', {}, '1 Hope')).toBe('Drink it (1 Hope)');
-    expect(actionButtonText(undefined, 'Use', {}, '1 Hope')).toBe('Use (1 Hope)');
-    expect(actionButtonText(undefined, 'Use', {}, '')).toBe('Use');
+    expect(actionButtonText('Drink it', {}, '1 Hope')).toBe('Drink it (1 Hope)');
+    expect(actionButtonText('Use', {}, '')).toBe('Use');
   });
   it('keeps "spent" first in reports', () => {
     expect(applyReportLines({ report: ['{actor} feels better', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], { actor: 'Ayla' }, true))
@@ -100,9 +99,11 @@ describe('applied texts', () => {
 describe('per-field overrides', () => {
   // The v1 roll option texts (rollOptionText, rollOptionAppliedLabel) were retired (task M2).
   it('formats option and blocked texts', () => {
-    const option = { label: 'Boost', texts: { option: 'Big {label}', applied: 'Used {source}' } };
+    const option = { label: 'Boost', texts: { name: '{source}', option: 'Big {label}', applied: 'Used {source}' } };
     const s = { source: 'Card', origin: undefined, option } as Parameters<typeof optionRowParts>[0];
     expect(optionRowParts(s)).toEqual({ name: 'Card', text: 'Big Boost' });
+    // Task TX2b: both texts are required, never defaulted.
+    expect(() => optionRowParts({ ...s, option: { id: 'boost', label: 'Boost', texts: { option: 'Big' } } })).toThrow('Mitigation option "boost" has no texts.name');
     expect(optionRowParts({ ...s, option: { label: 'Boost', texts: { name: 'Nm', option: 'Does it' } } } as typeof s)).toEqual({ name: 'Nm', text: 'Does it' });
     expect(blockedTitle({ label: 'X', texts: { blocked: 'Nope.' } } as ActionDef, 'No Hope', {})).toBe('Nope. No Hope');
     expect(blockedTitle({ label: 'X' } as ActionDef, 'No Hope', {})).toBe('No Hope');

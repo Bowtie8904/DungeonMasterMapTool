@@ -11,6 +11,7 @@ import { hpHealingFloor } from './death';
 import { formatText, applyReportLines, countText, noUsesLeftText, notEnoughTrackText, trackCountText } from './texts';
 import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { ruleText } from '../automation-v2/required-texts';
 import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
   ruleValue, type Operation, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { ActorSnapshot, JsonValue, RuntimeValue } from '../automation-v2/evaluate';
@@ -49,10 +50,9 @@ function activeSources(c: CharacterSheet): RuntimeSource[] {
 const RANKS: Record<string, number> = { feature: 0, effectFeature: 0, heritage: 1, effect: 2, card: 3, spell: 3, borrowed: 3, item: 4, weapon: 5, armor: 6 };
 const rank = (source: RuntimeSource) => RANKS[source.kind] ?? 7;
 
-/** A label like v1's rest labels: `<source>: <texts.button or label>`. */
+/** A label like v1's rest labels: `<source>: <texts.button>` (a rest choice's button is required, task TX2b). */
 function label(source: RuntimeSource, rule: Rule): string {
-  const own = rule.label ?? rule.id;
-  return `${source.name}: ${rule.texts?.button ? formatText(rule.texts.button, { source: source.name, label: own }) : own}`;
+  return `${source.name}: ${formatText(ruleText(rule, 'button'), { source: source.name, label: ruleText(rule, 'label') })}`;
 }
 
 /** Passive `restConfig` declarations of the active sources (v1 `Automation.rest.extraMoves`/`longMovesInShort`). */
@@ -230,13 +230,13 @@ export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Recor
     if (operations.length) {
       if (!options.allyRuns) throw new Error(`${entry.source.name}: this rest cannot change other characters here`);
       options.allyRuns.push({ source: entry.source.key, kind: entry.source.kind, name: entry.source.name, rule: entry.rule.id,
-        label: entry.rule.label ?? entry.rule.id, operations });
+        label: ruleText(entry.rule, 'label'), operations });
     }
     // Task RD2: v1 reports a move benefit only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
     if (options.quiet && !lines.length) return null;
     // v1 titles a rest move's line by its source and label (its switch or move shows the button text instead).
-    const title = `${entry.source.name}: ${entry.rule.label ?? entry.rule.id}`;
-    const reported = applyReportLines(entry.rule.texts, lines, { actor: c.name, source: title, label: entry.rule.label ?? entry.rule.id }, leadingCost);
+    const title = `${entry.source.name}: ${ruleText(entry.rule, 'label')}`;
+    const reported = applyReportLines(entry.rule.texts, lines, { actor: c.name, source: title, label: ruleText(entry.rule, 'label') }, leadingCost);
     return `${title}: ${reported.join(', ') || 'used'}`;
   } catch (error) {
     if (error instanceof Blocked) throw new Error(`${entry.source.name}: ${error.message}`);

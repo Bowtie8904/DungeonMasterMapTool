@@ -255,7 +255,9 @@ describe('L2c conversion rules', () => {
   it('converts a DM effect\'s mitigation preset to its own damage.before rule since L3, as the host does (DmCustomEffects.toV2)', () => {
     expect(convertV1DmEffect({ id: 'dm-1', name: 'Shielded', kind: 'buff', dmManaged: true,
       mitigation: [{ id: 'm', label: 'Shield', passive: true, reduce: 1 }] }).automation!.rules).toEqual([{ id: 'mitigation-m', label: 'Shield',
-      trigger: { type: 'event', event: 'damage.before', activation: 'automatic' }, steps: [{ type: 'adjustDamage', operation: 'reduce', amount: 1 }] }]);
+      trigger: { type: 'event', event: 'damage.before', activation: 'automatic' }, steps: [{ type: 'adjustDamage', operation: 'reduce', amount: 1 }],
+      // Task TX3a: the row's name (the effect) and text, as the dialog showed them.
+      texts: { name: 'Shielded', option: 'Shield' } }]);
   });
 
   it('ships the newly converting entries as v2 and keeps Stance Fighter on v1 with its named blocker', () => {

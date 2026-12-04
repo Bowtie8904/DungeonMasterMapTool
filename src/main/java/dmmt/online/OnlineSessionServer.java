@@ -2924,7 +2924,8 @@ public final class OnlineSessionServer {
                     throw new IllegalArgumentException("The character sheet is too large.");
             }
             String sourceName = request.path("source").path("name").asText("Automation");
-            String label = request.path("label").asText(sourceName);
+            // AutomationBatch.apply checked the required label (task TX2b).
+            String label = request.path("label").asText();
             Campaign.Player player = c.player(playerId);
             String sender = player == null ? sourceActor.getName() : player.getName();
             ObjectNode defaultSource = MAPPER.createObjectNode().put("name", sourceName).put("text", "")
@@ -3727,8 +3728,11 @@ public final class OnlineSessionServer {
                     ArrayNode choices = MAPPER.createArrayNode();
                     for (String id : FORAGED_ITEMS) {
                         JsonNode item = foragedItem(id);
-                        ObjectNode choice = choices.addObject().put("id", id).put("label", "Forager: " + item.path("name").asText())
+                        String label = "Forager: " + item.path("name").asText();
+                        ObjectNode choice = choices.addObject().put("id", id).put("label", label)
                                 .put("sourceOnly", true).put("exclusiveClaim", true);
+                        // Task TX2b: the option's button and report title are explicit, as a claim rule's are.
+                        choice.putObject("texts").put("chatButton", label).put("reportTitle", label);
                         choice.putArray("steps").addObject().put("op", "inventory").put("itemId", id);
                     }
                     attachActionBenefits(message, actor, next, MAPPER.createObjectNode().put("allowSourceOwner", true), choices);
@@ -3791,9 +3795,11 @@ public final class OnlineSessionServer {
                     throw new AutomationBatch.Rejection(400, "A rest's own changes are in its sheet; its operations act on other characters only.", actorId);
                 operations.add(op);
             }
-            String label = run.path("label").asText(ruleId).strip();
+            // Task TX2b: a run names its rule's label (required), never its ID.
+            String label = run.path("label").asText("").strip();
+            if (label.isEmpty()) throw new AutomationBatch.Rejection(400, "A rest run needs its rule's label.", actorId);
             runs.addObject().put("source", key).put("rule", ruleId).put("operations", ops.size())
-                    .put("label", label.isEmpty() ? ruleId : label.substring(0, Math.min(240, label.length())));
+                    .put("label", label.substring(0, Math.min(240, label.length())));
             if (!sources.has(key)) {
                 ObjectNode declaration = sources.putObject(key);
                 declaration.set("expected", saved.has(key) ? saved.get(key).deepCopy() : MAPPER.nullNode());
@@ -3804,6 +3810,11 @@ public final class OnlineSessionServer {
         String first = runs.get(0).path("source").asText();
         batch.putObject("source").put("key", first).put("name", sources.path(first).path("name").asText());
         batch.put("rule", runs.get(0).path("rule").asText());
+        // Task TX2b: the batch's required label, its runs' rule labels joined as the browser joins a multi-run request's.
+        List<String> labels = new ArrayList<>();
+        runs.forEach(run -> labels.add(run.path("label").asText()));
+        String joined = String.join(", ", labels);
+        batch.put("label", joined.substring(0, Math.min(240, joined.length())));
         batch.set("sources", sources);
         batch.set("operations", operations);
         batch.set("runs", runs);
@@ -4277,7 +4288,7 @@ public final class OnlineSessionServer {
         ObjectNode source = MAPPER.createObjectNode().put("name", benefit.path("label").asText());
         String benefitLabel = benefit.path("label").asText();
         applyConfiguredReport(benefit, lines, benefitLabel, benefitLabel, actor);
-        ObjectNode report = actionReportMessage(actor, source, configuredTitle(benefit, benefitLabel, textVars(actor, source, benefitLabel)), lines, null);
+        ObjectNode report = actionReportMessage(actor, source, configuredTitle(benefit, textVars(actor, source, benefitLabel)), lines, null);
         List<String> deathReports = normalizeDeathChanges(changed);
         if (!deathReports.isEmpty()) report.put("text", report.path("text").asText() + "\n" + String.join("\n", deathReports));
         persistFeatureSheets(changed, message, false, report);
@@ -5137,11 +5148,12 @@ public final class OnlineSessionServer {
         return TextTemplates.applyReport(templates, new ArrayList<>(generated), vars, false);
     }
 
-    /** definition.texts.reportTitle formatted, or the fallback when absent or blank. */
-    static String configuredTitle(JsonNode definition, String fallback, Map<String, Object> vars) {
+    /** definition.texts.reportTitle formatted (task TX2b: required, never defaulted). */
+    static String configuredTitle(JsonNode definition, Map<String, Object> vars) {
         String template = definition == null ? "" : definition.path("texts").path("reportTitle").asText("");
         String title = template.isBlank() ? "" : TextTemplates.format(template, vars).strip();
-        return title.isEmpty() ? fallback : title;
+        if (title.isEmpty()) throw new IllegalArgumentException("This benefit has no report title.");
+        return title;
     }
 
     private ObjectNode actionReportMessage(Campaign.Actor actor, JsonNode source, String title, List<String> lines, ObjectNode roll) {
@@ -7001,6 +7013,8 @@ public final class OnlineSessionServer {
         spend.put("amount", 1);
         steps.addObject().put("type", "removeEffect").put("self", true);
         effect.put("until", "manual").put("unloadedWeapon", weaponName).put("source", weaponName);
+        // Task TX3a: the Reload button and its report title, as they were shown.
+        dmmt.online.automation.RuleTexts.fillEffect(effect);
         return effect;
     }
 

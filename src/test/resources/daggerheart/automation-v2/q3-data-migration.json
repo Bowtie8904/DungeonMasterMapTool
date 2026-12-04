@@ -723,6 +723,11 @@
           "mergeRollModifier": true,
           "optionId": "part-0",
           "selectionGroup": "dm-effect:dm-q2-rally"
+         },
+         "texts": {
+          "name": "Rally Die",
+          "option": "Rally Die",
+          "applied": "Rally Die"
          }
         }
        ]
@@ -832,7 +837,10 @@
            "type": "rollModifier",
            "value": 1
           }
-         ]
+         ],
+         "texts": {
+          "applied": "Broadsword - Reliable"
+         }
         }
        ]
       },
@@ -909,7 +917,10 @@
                 "defaultOn": true
                },
                "texts": {
-                "optionNote": "ready - already used up"
+                "optionNote": "ready - already used up",
+                "name": "Next Agility Roll +1",
+                "option": "prepared",
+                "applied": "Next Agility Roll +1 - prepared"
                },
                "presentation": {
                 "mergeRollModifier": true,
@@ -965,7 +976,8 @@
          ],
          "texts": {
           "option": "+1 to your next Agility Roll",
-          "applied": "{source} - Drink"
+          "applied": "{source} - Drink",
+          "name": "Stride Potion"
          },
          "presentation": {
           "mergeRollModifier": true,
@@ -1013,7 +1025,10 @@
                   "defaultOn": true
                  },
                  "texts": {
-                  "optionNote": "ready - already used up"
+                  "optionNote": "ready - already used up",
+                  "name": "Next Agility Roll +1",
+                  "option": "prepared",
+                  "applied": "Next Agility Roll +1 - prepared"
                  },
                  "presentation": {
                   "mergeRollModifier": true,
@@ -1069,7 +1084,8 @@
            ],
            "texts": {
             "option": "+1 to your next Agility Roll",
-            "applied": "{source} - Drink"
+            "applied": "{source} - Drink",
+            "name": "Stride Potion"
            },
            "presentation": {
             "mergeRollModifier": true,
@@ -1157,7 +1173,8 @@
          "texts": {
           "button": "Full Surge",
           "chatButton": "Full Surge",
-          "roll": "Full Surge"
+          "roll": "Full Surge",
+          "reportTitle": "Homebrew Surge - Full Surge"
          }
         }
        ]
@@ -1237,7 +1254,8 @@
          "texts": {
           "button": "Full Surge",
           "chatButton": "Full Surge",
-          "roll": "Full Surge"
+          "roll": "Full Surge",
+          "reportTitle": "Full Surge"
          }
         }
        ]
@@ -1318,7 +1336,8 @@
            "texts": {
             "button": "Full Surge",
             "chatButton": "Full Surge",
-            "roll": "Full Surge"
+            "roll": "Full Surge",
+            "reportTitle": "Full Surge"
            }
           }
          ]
@@ -2574,7 +2593,11 @@
            "expr": "params.value"
           }
          }
-        ]
+        ],
+        "texts": {
+         "chatButton": "{label}",
+         "reportTitle": "{source} - {label}"
+        }
        },
        {
         "id": "mitigation-spend",
@@ -2596,7 +2619,11 @@
           "type": "removeEffect",
           "self": true
          }
-        ]
+        ],
+        "texts": {
+         "name": "{source}",
+         "option": "{label}"
+        }
        },
        {
         "id": "action-hope",
@@ -2707,7 +2734,11 @@
            "expr": "params.value"
           }
          }
-        ]
+        ],
+        "texts": {
+         "chatButton": "{label}",
+         "reportTitle": "{source} - {label}"
+        }
        },
        {
         "id": "mitigation-spend",
@@ -2729,7 +2760,11 @@
           "type": "removeEffect",
           "self": true
          }
-        ]
+        ],
+        "texts": {
+         "name": "{source}",
+         "option": "{label}"
+        }
        },
        {
         "id": "action-hope",
@@ -2932,7 +2967,8 @@
         "texts": {
          "button": "Life Support",
          "chatButton": "Life Support",
-         "roll": "Life Support"
+         "roll": "Life Support",
+         "reportTitle": "Seraph - Life Support"
         }
        }
       ]
@@ -3052,7 +3088,11 @@
                    "expr": "params.value"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "chatButton": "{label}",
+                 "reportTitle": "{source} - {label}"
+                }
                },
                {
                 "id": "mitigation-spend",
@@ -3074,7 +3114,11 @@
                   "type": "removeEffect",
                   "self": true
                  }
-                ]
+                ],
+                "texts": {
+                 "name": "{source}",
+                 "option": "{label}"
+                }
                },
                {
                 "id": "action-hope",
@@ -3229,7 +3273,8 @@
         "texts": {
          "button": "Roll dice",
          "chatButton": "Roll Prayer Dice",
-         "roll": "Roll Prayer Dice"
+         "roll": "Roll Prayer Dice",
+         "reportTitle": "Seraph - Prayer Dice - Roll Prayer Dice"
         },
         "presentation": {
          "explicitReport": true

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -234,7 +235,7 @@ class RepostedRollsTest {
                 {"rules":[{"id":"r","label":"Continue","trigger":{"type":"roll","phase":"after","on":"damage","activation":"optional"},
                   "steps":[{"type":"repostRoll","where":{"expr":"die.kept"},"count":1,"prompt":"Remove a die","label":"Next target",
                     "consequence":"Reused for the next target: {result}.","as":"left"}]}]}""";
-        SourceAutomation.V2 rules = SourceAutomation.of(json(rule)).v2("classes", "Trick");
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(json(rule), "Trick")).v2("classes", "Trick");
         ObjectNode request = JSON.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "r").put("label", "Continue");
         request.putObject("source").put("key", "f1").put("name", "Trick");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");

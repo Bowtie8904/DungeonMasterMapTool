@@ -48,6 +48,8 @@ final class DruidEffects {
         rule.put("description", "Select only while within Close range of the granting druid.");
         rule.putObject("presentation").put("mergeRollModifier", true).put("optionId", "strength").put("selectionGroup", "earth-aura");
         effect.put("until", "manual").put("source", "Elemental Aura: Earth").put("sourceActorId", id).put("earthAuraGrant", true);
+        // Task TX3a: the option row's name and text and its applied label, as they were shown.
+        dmmt.online.automation.RuleTexts.fillEffect(effect);
         return effect;
     }
 

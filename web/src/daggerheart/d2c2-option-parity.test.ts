@@ -15,7 +15,8 @@ import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 function converted(automation: Automation, category: Category = 'domain-cards'): Automation {
   return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
+    // Named as the card the sheet holds it on (task TX3a: the conversion writes the texts that name it).
+    entries: [{ id: 'host', name: 'Ward', automation }] }).entries[0].automation as unknown as Automation;
 }
 
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '1d8', hands: 1, tier: 1 };

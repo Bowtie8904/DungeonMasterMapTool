@@ -22,7 +22,9 @@ const classes = (JSON.parse(v1CatalogText('classes.json')) as
   { entries: Entry[] }).entries;
 const catalogFeature = (entry: string, name: string) =>
   structuredClone(classes.find(item => item.id === entry)!.features.find(feature => feature.name === name)!);
-const v2 = (auto: Automation): Automation => convertV1Automation(structuredClone(auto), 'classes', '/automation') as unknown as Automation;
+// Task TX3a: texts named as the feature row holding the converted source shows them (unnamed: no names in the texts).
+const v2 = (auto: Automation, name?: string, origin?: string): Automation => convertV1Automation(structuredClone(auto), 'classes', '/automation',
+  new Map(), name, name, name === undefined ? undefined : { source: name, origin }) as unknown as Automation;
 const hostFixture = JSON.parse(readFileSync(F4_HOST_FIXTURE, 'utf8')) as { cases: Array<{ name: string; sheet: CharacterSheet; proficiency: number; evasion: number }> };
 
 function brawler(setup: (c: CharacterSheet) => void = () => undefined): CharacterSheet {
@@ -30,7 +32,7 @@ function brawler(setup: (c: CharacterSheet) => void = () => undefined): Characte
   c.mancer = { done: true };
   c.evasion = 10;
   const feature = catalogFeature('brawler', 'I Am The Weapon');
-  c.features = [{ source: 'Class', name: feature.name, text: feature.text, automation: v2(feature.automation) }];
+  c.features = [{ source: 'Class', name: feature.name, text: feature.text, automation: v2(feature.automation, feature.name, 'Class') }];
   c.traits.find(t => t.name === 'Instinct')!.mod = 2;
   c.traits.find(t => t.name === 'Presence')!.mod = 2;
   setup(c);
@@ -149,7 +151,7 @@ describe('F4 criticalMelee parity (Pummeljoy)', () => {
     const c = emptyCharacter('Kai');
     c.mancer = { done: true };
     const feature = pummeljoy();
-    c.features = [{ source: 'Subclass', name: feature.name, text: feature.text, automation: v2(feature.automation) }];
+    c.features = [{ source: 'Subclass', name: feature.name, text: feature.text, automation: v2(feature.automation, feature.name, 'Subclass') }];
     c.activeWeapons = [structuredClone(weapon)];
     c.stress.on = 3;
     expect(syncAutomationState(c)).toBeUndefined();

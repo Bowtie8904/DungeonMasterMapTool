@@ -25,7 +25,11 @@
               "text": "All enemies have advantage on attacks against you while at least half your Armor Slots are marked."
             }
           }
-        ]
+        ],
+        "label": "Beacon of Despair",
+        "texts": {
+          "reportTitle": "Beacon of Despair"
+        }
       },
       {
         "id": "armor-half-exit",
@@ -42,7 +46,11 @@
             "key": "Beacon of Despair",
             "fromSource": true
           }
-        ]
+        ],
+        "label": "Beacon of Despair",
+        "texts": {
+          "reportTitle": "Beacon of Despair"
+        }
       }
     ]
   },
@@ -92,7 +100,11 @@
               }
             }
           }
-        ]
+        ],
+        "label": "Reinforced",
+        "texts": {
+          "reportTitle": "Reinforced"
+        }
       },
       {
         "id": "armor-full-held-exit",
@@ -109,7 +121,11 @@
             "key": "Reinforced",
             "fromSource": true
           }
-        ]
+        ],
+        "label": "Reinforced",
+        "texts": {
+          "reportTitle": "Reinforced"
+        }
       }
     ]
   },
@@ -139,7 +155,11 @@
               "text": "Resistance to all damage until the end of the scene."
             }
           }
-        ]
+        ],
+        "label": "Last Bastion",
+        "texts": {
+          "reportTitle": "Last Bastion"
+        }
       },
       {
         "id": "armor-full-exit",
@@ -156,7 +176,11 @@
             "key": "Last Bastion",
             "fromSource": true
           }
-        ]
+        ],
+        "label": "Last Bastion",
+        "texts": {
+          "reportTitle": "Last Bastion"
+        }
       }
     ]
   }

@@ -5,6 +5,7 @@ import { convertV1Automation, convertV1Catalog } from './convert-v1';
 import { emptyBeforeRollFold, foldBeforeRoll, outgoingDamageSettings } from './surfaces';
 import type { Automation, Rule, Step } from './schema';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 
 const convert = (automation: unknown, category: 'classes' | 'weapons' = 'classes'): Automation =>
   convertV1Automation(automation, category, '/automation');
@@ -65,7 +66,7 @@ describe('D2-c1 outgoing damage conversion', () => {
 describe('D2-c1 outgoingDamage validation and folding', () => {
   const catalogWith = (step: Record<string, unknown>, trigger: Record<string, unknown> = { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' }) => ({
     format: 'dmmap-daggerheart', version: 2, category: 'classes',
-    entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'r', label: 'R', trigger, steps: [step] }] } }] });
+    entries: [{ id: 'x', name: 'X', automation: withTexts({ rules: [{ id: 'r', label: 'R', trigger, steps: [step] }] } as Automation, 'X') }] });
 
   it('accepts a before-roll step and rejects empty, doubled, out-of-range and misplaced forms', () => {
     expect(() => validateCatalog(catalogWith({ type: 'outgoingDamage', proficiency: 1 }))).not.toThrow();
@@ -117,6 +118,7 @@ function chatContext(requests: ChatRollRequest[], answer: boolean | 'cancel' = t
 const chatSource = (step: Step): RuntimeSource => {
   const automation: Automation = { rules: [{ id: 'act', label: 'Act', trigger: { type: 'action' }, steps: [step,
     { type: 'spend', resource: { track: 'stress' }, amount: 1 }] }] };
+  withTexts(automation, 'Source');
   validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: 'src', name: 'Source', automation }] });
   return { key: 'src-1', kind: 'feature', id: 'src', name: 'Source', category: 'classes', automation, inventory: false };
 };
@@ -149,7 +151,7 @@ describe('D2-c1 requestChatRoll runtime', () => {
 
   it('rejects a count outside 0-1000 and an invalid roll in a before-roll rule', () => {
     const catalog = (steps: Step[], trigger: Rule['trigger'] = { type: 'action' }) => ({ format: 'dmmap-daggerheart', version: 2, category: 'classes',
-      entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'r', label: 'R', trigger, steps }] } }] });
+      entries: [{ id: 'x', name: 'X', automation: withTexts({ rules: [{ id: 'r', label: 'R', trigger, steps }] } as Automation, 'X') }] });
     expect(reason(() => validateCatalog(catalog([{ type: 'requestChatRoll', label: 'A', count: 2, sides: 1 }])))).toContain('steps/0');
     expect(reason(() => validateCatalog(catalog([{ type: 'requestChatRoll', label: 'A', count: 2, keep: 1 }])))).toContain('keep');
     expect(reason(() => validateCatalog(catalog([{ type: 'requestChatRoll', label: 'A', count: 2 }],

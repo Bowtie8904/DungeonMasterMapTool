@@ -36,7 +36,7 @@ public final class MitigationRules {
         for (SourceAutomation.Rule rule : automation.rules("event")) {
             JsonNode trigger = rule.node().path("trigger");
             if (!"damage.before".equals(trigger.path("event").asText()) || !id.equals(rule.id())) continue;
-            ObjectNode option = JsonNodeFactory.instance.objectNode().put("id", id).put("label", rule.node().path("label").asText(id));
+            ObjectNode option = JsonNodeFactory.instance.objectNode().put("id", id).put("label", rule.node().path("label").asText());
             if (!"optional".equals(trigger.path("activation").asText("automatic"))) option.put("passive", true);
             ObjectNode when = JsonNodeFactory.instance.objectNode();
             ObjectNode cost = JsonNodeFactory.instance.objectNode();

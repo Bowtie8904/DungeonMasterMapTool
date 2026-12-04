@@ -55,7 +55,7 @@ describe('G3c Share the Burden conversion', () => {
 
   it('validates and rejects a claim change of anything else than a core track of the inviting character', () => {
     const rule = (steps: unknown[]) => ({ format: 'dmmap-daggerheart' as const, version: 2 as const, category: 'domain-cards' as const,
-      entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'c', label: 'C', trigger: { type: 'claim' }, steps }] } }] });
+      entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'c', label: 'C', texts: { chatButton: 'C', reportTitle: 'C' }, trigger: { type: 'claim' }, steps }] } }] });
     const source = { expr: 'event.claim.source' };
     expect(() => validateCatalog(rule([{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1, target: source }]) as never)).not.toThrow();
     expect(() => validateCatalog(rule([{ type: 'change', resource: { track: 'gold' }, operation: 'gain', amount: 1, target: source }]) as never))
