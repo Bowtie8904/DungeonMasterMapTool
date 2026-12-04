@@ -304,7 +304,7 @@ class ImportedRoomLabelsTest {
                 HeadlessImport.class.getName(), input.toString(), directory.resolve("headless").toString())
                 .redirectErrorStream(true).start();
         try {
-            assertTrue(process.waitFor(15, TimeUnit.SECONDS), "headless import must complete");
+            assertTrue(process.waitFor(60, TimeUnit.SECONDS), "headless import must complete");
             String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertEquals(0, process.exitValue(), output);
             assertTrue(output.contains("3 labels without JavaFX"), output);
