@@ -25,12 +25,8 @@ class PlayerWindowTest {
         FutureTask<Void> task = new FutureTask<>(() -> {
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             Stage dmStage = new Stage();
-            var primaryStage = DungeonMasterMapToolApplication.class.getDeclaredField("primaryStage");
-            primaryStage.setAccessible(true);
-            primaryStage.set(app, dmStage);
-            var appIcons = DungeonMasterMapToolApplication.class.getDeclaredMethod("appIcons");
-            appIcons.setAccessible(true);
-            var dmIcons = ((java.util.List<?>) appIcons.invoke(null)).stream().map(Image.class::cast).toList();
+            app.primaryStage = dmStage;
+            var dmIcons = DungeonMasterMapToolApplication.appIcons();
             dmStage.getIcons().setAll(dmIcons);
             try {
                 for (int i = 0; i < 2; i++) {

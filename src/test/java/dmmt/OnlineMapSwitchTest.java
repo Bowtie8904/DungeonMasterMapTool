@@ -21,7 +21,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Files;
@@ -121,7 +120,7 @@ class OnlineMapSwitchTest {
             Fixture f = new Fixture(false);
             try {
                 f.app.onlineMaps.onlineMapControls = f.app.onlineMaps.createOnlineMapControls();
-                var visibility = (dmmt.ui.ControlVisibility) f.get("dmControlVisibility");
+                var visibility = f.app.dmControlVisibility;
                 var api = new DmControlApi(visibility);
                 f.switchTo(f.other, f.otherFile);
                 f.initial.getMap().setTags(java.util.List.of("Player edit"));
@@ -172,7 +171,7 @@ class OnlineMapSwitchTest {
             for (boolean automatic : new boolean[]{false, true}) {
                 Fixture f = new Fixture(automatic);
                 try {
-                    f.set("startupProjectId", f.initial.getId());
+                    f.app.startupProjectId = f.initial.getId();
                     f.app.state.setProjectFile(null);
                     f.switchTo(f.other, f.otherFile);
                     if (!automatic) {
@@ -198,7 +197,7 @@ class OnlineMapSwitchTest {
                 try {
                     f.app.state.setProjectFile(null);
                     if (startup) {
-                        f.set("startupProjectId", f.initial.getId());
+                        f.app.startupProjectId = f.initial.getId();
                         f.initial.getTokens().add(DmProject.TokenInstance.builder().id("new-token").build());
                     }
                     f.switchTo(f.other, f.otherFile);
@@ -222,7 +221,7 @@ class OnlineMapSwitchTest {
             try {
                 stage.setScene(new Scene(new HBox(), 300, 100));
                 stage.show();
-                f.set("primaryStage", stage);
+                f.app.primaryStage = stage;
                 f.app.state.setProjectFile(null);
                 f.switchTo(f.other, f.otherFile);
                 FutureTask<String> dismiss = new FutureTask<>(() -> {
@@ -240,10 +239,10 @@ class OnlineMapSwitchTest {
                 f.app.onlineMaps.pullOnlinePlayers();
                 assertTrue(dismiss.get(5, TimeUnit.SECONDS).contains("Return to it and save it first"));
                 assertSame(f.initial, f.parkedProject());
-                Field running = dmmt.app.LocalApiRoutes.class.getDeclaredField("actionRunning");
-                running.setAccessible(true);
-                running.set(f.app.localApi.routes, true);
-                assertThrows(dmmt.api.LocalApiServer.ApiException.class, () -> f.app.onlineMaps.pullOnlinePlayers());
+                assertThrows(dmmt.api.LocalApiServer.ApiException.class, () -> f.app.localApi.routes.runAction(() -> {
+                    f.app.onlineMaps.pullOnlinePlayers();
+                    return null;
+                }));
                 assertSame(f.initial, f.parkedProject());
             } finally {
                 stage.close();
@@ -260,10 +259,10 @@ class OnlineMapSwitchTest {
             OnlineSessionController live = null;
             try {
                 f.controller.stop();
-                f.set("startupProjectId", f.initial.getId());
+                f.app.startupProjectId = f.initial.getId();
                 f.app.state.setProjectFile(null);
                 f.app.onlinePlay.createOnlinePlay();
-                live = (OnlineSessionController) f.get("onlineController");
+                live = f.app.onlineController;
                 live.start(live.store().create("Startup workspace"));
                 f.switchTo(f.other, f.otherFile);
                 live.stop();
@@ -282,7 +281,7 @@ class OnlineMapSwitchTest {
         onFx(() -> {
             Fixture f = new Fixture(false);
             try {
-                var library = (MapLibraryService) f.get("mapLibrary");
+                var library = f.app.mapLibrary;
                 Path root = library.getRoot();
                 Path ground = root.resolve("Ground").resolve("Ground.dmmap");
                 Path upper = root.resolve("Upper").resolve("Upper.dmmap");
@@ -335,7 +334,7 @@ class OnlineMapSwitchTest {
             try {
                 f.controller.stop();
                 f.app.onlinePlay.createOnlinePlay();
-                live = (OnlineSessionController) f.get("onlineController");
+                live = f.app.onlineController;
                 Campaign campaign = live.store().create("Scattered");
                 campaign.getPlayers().add(Campaign.Player.builder().id("a").name("Alice").build());
                 campaign.getPlayers().add(Campaign.Player.builder().id("b").name("Bob").build());
@@ -386,7 +385,7 @@ class OnlineMapSwitchTest {
                     DmProject.TokenInstance.builder().id("token").definitionId("image").playerVisible(true).build())));
             fixture.projects.save(fixture.initialFile, fixture.initial);
             fixture.app.onlinePlay.createOnlinePlay();
-            var controller = (OnlineSessionController) fixture.get("onlineController");
+            var controller = fixture.app.onlineController;
             Campaign campaign = controller.store().create("Live player map");
             campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
             campaign.getControlledTokens().add(new Campaign.TokenLink("player", fixture.initial.getId(), "token"));
@@ -394,7 +393,7 @@ class OnlineMapSwitchTest {
             fixture.switchTo(fixture.other, fixture.otherFile);
             return fixture;
         });
-        OnlineSessionController live = (OnlineSessionController) f.get("onlineController");
+        OnlineSessionController live = f.app.onlineController;
         try {
             String key = f.initial.getId() + "/" + f.initial.getId();
             assertTrue(live.moveToken("player", "token", 3, 0, key).get(5, TimeUnit.SECONDS).ok());
@@ -452,9 +451,9 @@ class OnlineMapSwitchTest {
             projects.save(otherFile, other);
             app.state.setProject(initial);
             app.state.setProjectFile(initialFile);
-            set("mapLibrary", new MapLibraryService(temp.resolve("library"), projects));
+            app.mapLibrary = new MapLibraryService(temp.resolve("library"), projects);
             controller = new OnlineSessionController(temp.resolve("campaigns"), new TestApp());
-            set("onlineController", controller);
+            app.onlineController = controller;
             Campaign campaign = controller.store().create("Test");
             controller.start(campaign);
         }
@@ -472,27 +471,9 @@ class OnlineMapSwitchTest {
             app.switchProject(next, path);
         }
 
-        void call(String name) throws Exception {
-            var method = DungeonMasterMapToolApplication.class.getDeclaredMethod(name);
-            method.setAccessible(true);
-            method.invoke(app);
-        }
-
         void switchToLevel(Path manifest, MultiLevelService.LoadedLevel loaded) throws Exception {
             var level = MapSessionController.LevelContext.of(manifest, loaded);
             app.switchProject(loaded.project(), loaded.levelFile(), level);
-        }
-
-        Object get(String name) throws Exception {
-            Field field = DungeonMasterMapToolApplication.class.getDeclaredField(name);
-            field.setAccessible(true);
-            return field.get(app);
-        }
-
-        void set(String name, Object value) throws Exception {
-            Field field = DungeonMasterMapToolApplication.class.getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(app, value);
         }
 
         void close() {

@@ -34,8 +34,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -1083,28 +1081,6 @@ class ContextualBrushSizeTest {
 
     private static DmProject.CameraState copy(DmProject.CameraState camera) {
         return DmProject.CameraState.builder().x(camera.getX()).y(camera.getY()).zoom(camera.getZoom()).build();
-    }
-
-    private static Object get(Object object, String name) throws Exception {
-        Field field = object.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(object);
-    }
-
-    private static void set(Object object, String name, Object value) throws Exception {
-        Field field = object.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(object, value);
-    }
-
-    private static Object invoke(Object object, String name) throws Exception {
-        return invoke(object, name, new Class<?>[0]);
-    }
-
-    private static Object invoke(Object object, String name, Class<?>[] types, Object... args) throws Exception {
-        Method method = object.getClass().getDeclaredMethod(name, types);
-        method.setAccessible(true);
-        return method.invoke(object, args);
     }
 
     @FunctionalInterface
