@@ -62,7 +62,7 @@ final class OverlayEditing {
                 .height(source.getHeight())
                 .radius(source.getRadius())
                 .strokeWidth(source.getStrokeWidth())
-                .points(new java.util.ArrayList<>(source.getPoints()))
+                .points(new ArrayList<>(source.getPoints()))
                 .color(source.getColor())
                 .alpha(source.getAlpha())
                 .playerVisible(source.isPlayerVisible())
@@ -353,7 +353,7 @@ final class OverlayEditing {
         if (app.state.getProject().getOverlays().isEmpty()) {
             return;
         }
-        List<DmProject.OverlayShape> backup = new java.util.ArrayList<>();
+        List<DmProject.OverlayShape> backup = new ArrayList<>();
         for (DmProject.OverlayShape shape : app.state.getProject().getOverlays()) {
             backup.add(cloneOverlay(shape));
         }

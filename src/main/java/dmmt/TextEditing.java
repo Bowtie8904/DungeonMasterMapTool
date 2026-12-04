@@ -105,7 +105,7 @@ final class TextEditing {
     }
 
     DmProject.TextBox cloneText(DmProject.TextBox source) {
-        List<DmProject.TextRun> runs = new java.util.ArrayList<>();
+        List<DmProject.TextRun> runs = new ArrayList<>();
         for (DmProject.TextRun run : source.getRuns()) {
             runs.add(DmProject.TextRun.builder().text(run.getText()).fontSize(run.getFontSize()).color(run.getColor()).build());
         }

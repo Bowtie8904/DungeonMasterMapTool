@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import javafx.scene.shape.StrokeLineCap;
 
 /**
  * Editing walls, doors and windows: drawing wall chains, suggesting and placing one-tile portals on walls, erasing,
@@ -264,7 +265,7 @@ final class WallPortalEditing {
         gc.save();
         gc.setStroke(Color.web("#FFD24A", 0.95));
         gc.setLineWidth(6);
-        gc.setLineCap(javafx.scene.shape.StrokeLineCap.BUTT);
+        gc.setLineCap(StrokeLineCap.BUTT);
         gc.strokeLine(sx1, sy1, sx2, sy2);
         gc.setFill(Color.web("#FFD24A"));
         gc.fillOval(sx1 - 4, sy1 - 4, 8, 8);
@@ -355,7 +356,7 @@ final class WallPortalEditing {
         gc.save();
         gc.setStroke(Color.web("#FF6B6B", 0.95));
         gc.setLineWidth(8);
-        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        gc.setLineCap(StrokeLineCap.ROUND);
         gc.strokeLine(sx1, sy1, sx2, sy2);
         if (target.portal() != null) {
             double radius = CanvasMapRenderer.INTERACTABLE_BADGE_RADIUS + 3;

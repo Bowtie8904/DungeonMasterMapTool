@@ -378,7 +378,7 @@ final class AtmosphereControls {
         lightningIntervalSlider = slider;
         lightningIntervalValue = value;
         slider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            value.setText(String.format(java.util.Locale.ROOT, "%.1f s", newValue.doubleValue()));
+            value.setText(String.format(Locale.ROOT, "%.1f s", newValue.doubleValue()));
             if (app.controls.syncingControls) {
                 return;
             }
@@ -399,7 +399,7 @@ final class AtmosphereControls {
             }
         });
         slider.setDisable(true);
-        value.setText(String.format(java.util.Locale.ROOT, "%.1f s", slider.getValue()));
+        value.setText(String.format(Locale.ROOT, "%.1f s", slider.getValue()));
         return app.controls.row(label, slider, value);
     }
 

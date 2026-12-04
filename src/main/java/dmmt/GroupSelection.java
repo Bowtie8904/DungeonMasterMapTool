@@ -14,6 +14,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import dmmt.model.DaggerheartAdversary;
+import dmmt.render.TokenGeometry;
+import dmmt.service.DaggerheartAdversaryClipboard;
+import dmmt.service.TokenLibraryService;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.KeyEvent;
 
 /**
  * The multi-selection on the DM map: group keys, marquee selection, moving and nudging the group with history,
@@ -27,7 +36,7 @@ final class GroupSelection {
     double groupLastY;
     Map<String, double[]> groupStartPositions;
     FogMask.Snapshot groupFogBefore;
-    final java.util.Set<KeyCode> nudgeArrowKeys = java.util.EnumSet.noneOf(KeyCode.class);
+    final Set<KeyCode> nudgeArrowKeys = EnumSet.noneOf(KeyCode.class);
     Map<String, double[]> nudgeStartPositions;
     FogMask.Snapshot nudgeFogBefore;
     boolean marqueeActive;
@@ -45,11 +54,11 @@ final class GroupSelection {
 
     /** Copied items in the coordinates of the map they came from; survives map switches. */
     static final class CopiedItems {
-        final java.util.List<DmProject.TokenInstance> tokens = new java.util.ArrayList<>();
-        final Map<String, DmProject.TokenDefinition> definitions = new java.util.LinkedHashMap<>();
-        final java.util.List<DmProject.LightSource> lights = new java.util.ArrayList<>();
-        final java.util.List<DmProject.OverlayShape> overlays = new java.util.ArrayList<>();
-        final java.util.List<DmProject.TextBox> texts = new java.util.ArrayList<>();
+        final List<DmProject.TokenInstance> tokens = new ArrayList<>();
+        final Map<String, DmProject.TokenDefinition> definitions = new LinkedHashMap<>();
+        final List<DmProject.LightSource> lights = new ArrayList<>();
+        final List<DmProject.OverlayShape> overlays = new ArrayList<>();
+        final List<DmProject.TextBox> texts = new ArrayList<>();
         double centerX;
         double centerY;
 
@@ -212,8 +221,8 @@ final class GroupSelection {
         return capturePositions(app.state.getGroupKeys());
     }
 
-    Map<String, double[]> capturePositions(java.util.Set<String> keys) {
-        Map<String, double[]> positions = new java.util.LinkedHashMap<>();
+    Map<String, double[]> capturePositions(Set<String> keys) {
+        Map<String, double[]> positions = new LinkedHashMap<>();
         for (String key : keys) {
             double[] position = groupPosition(key);
             if (position != null) {
@@ -282,7 +291,7 @@ final class GroupSelection {
                                     FogMask.Snapshot fogBefore) {
         boolean changed = before.entrySet().stream().anyMatch(e -> {
             double[] now = after.get(e.getKey());
-            return now != null && !java.util.Arrays.equals(e.getValue(), now);
+            return now != null && !Arrays.equals(e.getValue(), now);
         });
         if (!changed) {
             FogMask.Snapshot fogAfter = fogBefore == null ? null : app.editorHistory.snapshotFog();
@@ -311,8 +320,8 @@ final class GroupSelection {
         }
     }
 
-    java.util.Set<String> selectedMovementKeys() {
-        java.util.Set<String> keys = new java.util.LinkedHashSet<>(app.state.getGroupKeys());
+    Set<String> selectedMovementKeys() {
+        Set<String> keys = new LinkedHashSet<>(app.state.getGroupKeys());
         if (keys.isEmpty()) {
             if (app.state.getSelectedTokenId() != null) keys.add(groupKey("token", app.state.getSelectedTokenId()));
             if (app.state.getSelectedLight() != null) {
@@ -332,7 +341,7 @@ final class GroupSelection {
         return keys;
     }
 
-    void handleNudgePressed(javafx.scene.input.KeyEvent event) {
+    void handleNudgePressed(KeyEvent event) {
         KeyCode code = event.getCode();
         if (code != KeyCode.UP && code != KeyCode.DOWN && code != KeyCode.LEFT && code != KeyCode.RIGHT) {
             return;
@@ -346,7 +355,7 @@ final class GroupSelection {
                 || app.canvas.pingArmed || app.playerWindow.laserActive || app.canvas.laserToolActive) {
             return;
         }
-        java.util.Set<String> keys = selectedMovementKeys();
+        Set<String> keys = selectedMovementKeys();
         if (nudgeStartPositions != null && !nudgeStartPositions.keySet().equals(keys)) {
             finishNudge();
         }
@@ -389,8 +398,8 @@ final class GroupSelection {
 
     void deleteGroup() {
         app.textEditing.commitTextEdit();
-        java.util.List<String> keys = new java.util.ArrayList<>(app.state.getGroupKeys());
-        Map<String, Object> backups = new java.util.LinkedHashMap<>();
+        List<String> keys = new ArrayList<>(app.state.getGroupKeys());
+        Map<String, Object> backups = new LinkedHashMap<>();
         for (String key : keys) {
             String id = keyId(key);
             if (key.startsWith("token:")) {
@@ -455,7 +464,7 @@ final class GroupSelection {
         if (key.startsWith("token:")) {
             DmProject.TokenInstance token = app.tokenEditing.findToken(id);
             if (token == null) return null;
-            double r = dmmt.render.TokenGeometry.halfExtent(app.state.getProject(), token);
+            double r = TokenGeometry.halfExtent(app.state.getProject(), token);
             return new double[]{token.getX() - r, token.getY() - r, token.getX() + r, token.getY() + r};
         }
         if (key.startsWith("light:")) {
@@ -493,18 +502,18 @@ final class GroupSelection {
         }
     }
 
-    java.util.List<String> keysInMarquee() {
+    List<String> keysInMarquee() {
         double minX = Math.min(marqueeStartX, marqueeCurrentX);
         double maxX = Math.max(marqueeStartX, marqueeCurrentX);
         double minY = Math.min(marqueeStartY, marqueeCurrentY);
         double maxY = Math.max(marqueeStartY, marqueeCurrentY);
-        java.util.List<String> candidates = new java.util.ArrayList<>();
+        List<String> candidates = new ArrayList<>();
         app.state.getProject().getTokens().forEach(t -> candidates.add(groupKey("token", t.getId())));
         app.state.getProject().getLighting().getLights().forEach(l -> candidates.add(groupKey("light", l.getId())));
         app.state.getProject().getTextBoxes().forEach(t -> candidates.add(groupKey("text", t.getId())));
         app.state.getProject().getOverlays().forEach(o -> candidates.add(groupKey("overlay", o.getId())));
         app.state.getProject().getImageLayers().forEach(l -> candidates.add(groupKey("layer", l.getId())));
-        java.util.List<String> result = new java.util.ArrayList<>();
+        List<String> result = new ArrayList<>();
         for (String key : candidates) {
             double[] b = groupBounds(key);
             if (b == null) {
@@ -550,7 +559,7 @@ final class GroupSelection {
             }
         }
         if (marqueeActive) {
-            java.util.List<String> inside = keysInMarquee();
+            List<String> inside = keysInMarquee();
             boolean any = !inside.isEmpty();
             Color accent = any ? Color.LIMEGREEN : Color.CYAN;
             double x = app.renderer.worldToScreenX(Math.min(marqueeStartX, marqueeCurrentX), w, camera);
@@ -576,9 +585,9 @@ final class GroupSelection {
     }
 
     /** Keys of the copyable items (lights, text boxes, effect shapes) in the current selection. */
-    java.util.List<String> copyableKeys() {
+    List<String> copyableKeys() {
         pruneGroup();
-        java.util.List<String> keys = new java.util.ArrayList<>(app.state.getGroupKeys());
+        List<String> keys = new ArrayList<>(app.state.getGroupKeys());
         if (keys.isEmpty()) {
             if (app.tokenEditing.findToken(app.state.getSelectedTokenId()) != null) {
                 keys.add(groupKey("token", app.state.getSelectedTokenId()));
@@ -598,7 +607,7 @@ final class GroupSelection {
     }
 
     boolean copySelection() {
-        java.util.List<String> keys = copyableKeys();
+        List<String> keys = copyableKeys();
         if (keys.isEmpty()) {
             app.status("Select tokens, lights, effects or text boxes first, then copy them with Ctrl+C.");
             return false;
@@ -615,12 +624,12 @@ final class GroupSelection {
                 DmProject.TokenInstance copy = TokenEditing.cloneToken(token);
                 if (app.tokenEditing.isAdversary(token)) {
                     copy.setPlayerVisible(false);
-                    copy.setConditions(new java.util.ArrayList<>());
-                    copy.setAdversaryState(new dmmt.model.DaggerheartAdversary.CombatState(0, 0, 0, false));
+                    copy.setConditions(new ArrayList<>());
+                    copy.setAdversaryState(new DaggerheartAdversary.CombatState(0, 0, 0, false));
                 }
                 content.tokens.add(copy);
                 content.definitions.put(token.getDefinitionId(),
-                        dmmt.service.TokenLibraryService.copy(app.state.getProject().getTokenDefinitions().get(token.getDefinitionId())));
+                        TokenLibraryService.copy(app.state.getProject().getTokenDefinitions().get(token.getDefinitionId())));
             } else if (key.startsWith("light:")) {
                 content.lights.add(LightEditing.cloneLight(app.lightEditing.findLightById(id)));
             } else if (key.startsWith("text:")) {
@@ -640,7 +649,7 @@ final class GroupSelection {
         content.centerY = (minY + maxY) / 2.0;
         copiedItems = content;
         // A leftover adversary export on the system clipboard would otherwise win over the copied tokens when pasting.
-        javafx.scene.input.Clipboard.getSystemClipboard().clear();
+        Clipboard.getSystemClipboard().clear();
         app.status("Copied " + keys.size() + (keys.size() == 1 ? " item" : " items")
                 + ". Paste with Ctrl+V, also on another map.");
         return true;
@@ -648,8 +657,8 @@ final class GroupSelection {
 
     /** Pastes the copied items centered on the cursor as one undo step. */
     boolean pasteSelection() {
-        String systemText = javafx.scene.input.Clipboard.getSystemClipboard().getString();
-        if (systemText != null && systemText.contains(dmmt.service.DaggerheartAdversaryClipboard.FORMAT)) {
+        String systemText = Clipboard.getSystemClipboard().getString();
+        if (systemText != null && systemText.contains(DaggerheartAdversaryClipboard.FORMAT)) {
             app.tokenEditing.pasteAdversary(systemText);
             return true;
         }
@@ -667,7 +676,7 @@ final class GroupSelection {
         double dx = content.tokens.isEmpty() ? targetDx : app.tokenEditing.snapToken(targetDx, false);
         double dy = content.tokens.isEmpty() ? targetDy : app.tokenEditing.snapToken(targetDy, false);
 
-        java.util.List<DmProject.LightSource> lights = new java.util.ArrayList<>();
+        List<DmProject.LightSource> lights = new ArrayList<>();
         for (DmProject.LightSource source : content.lights) {
             DmProject.LightSource copy = LightEditing.cloneLight(source);
             copy.setId("light-" + UUID.randomUUID());
@@ -675,14 +684,14 @@ final class GroupSelection {
             copy.setY(copy.getY() + dy);
             lights.add(copy);
         }
-        java.util.List<DmProject.OverlayShape> overlays = new java.util.ArrayList<>();
+        List<DmProject.OverlayShape> overlays = new ArrayList<>();
         for (DmProject.OverlayShape source : content.overlays) {
             DmProject.OverlayShape copy = app.overlayEditing.cloneOverlay(source);
             copy.setId("overlay-" + UUID.randomUUID());
             app.overlayEditing.translateOverlay(copy, dx, dy);
             overlays.add(copy);
         }
-        java.util.List<DmProject.TextBox> texts = new java.util.ArrayList<>();
+        List<DmProject.TextBox> texts = new ArrayList<>();
         for (DmProject.TextBox source : content.texts) {
             DmProject.TextBox copy = app.textEditing.cloneText(source);
             copy.setRoomLabelAnchored(false);
@@ -692,21 +701,21 @@ final class GroupSelection {
             texts.add(copy);
         }
 
-        java.util.List<DmProject.TokenInstance> tokens = new java.util.ArrayList<>();
-        Map<String, DmProject.TokenDefinition> adversaryDefinitions = new java.util.LinkedHashMap<>();
+        List<DmProject.TokenInstance> tokens = new ArrayList<>();
+        Map<String, DmProject.TokenDefinition> adversaryDefinitions = new LinkedHashMap<>();
         for (DmProject.TokenInstance source : content.tokens) {
             var copy = TokenEditing.cloneToken(source);
             copy.setId(UUID.randomUUID().toString());
             DmProject.TokenDefinition sourceDefinition = content.definitions.get(source.getDefinitionId());
             if (sourceDefinition != null && sourceDefinition.getAdversary() != null) {
                 // Each adversary token owns its definition; the copy keeps the original's color, shape and artwork.
-                DmProject.TokenDefinition own = dmmt.service.TokenLibraryService.copy(sourceDefinition);
+                DmProject.TokenDefinition own = TokenLibraryService.copy(sourceDefinition);
                 own.setId("adversary:" + UUID.randomUUID());
                 adversaryDefinitions.put(own.getId(), own);
                 copy.setDefinitionId(own.getId());
                 copy.setPlayerVisible(false);
-                copy.setConditions(new java.util.ArrayList<>());
-                copy.setAdversaryState(new dmmt.model.DaggerheartAdversary.CombatState(0, 0, 0, false));
+                copy.setConditions(new ArrayList<>());
+                copy.setAdversaryState(new DaggerheartAdversary.CombatState(0, 0, 0, false));
             }
             if (copy.getLight() != null) {
                 copy.getLight().setId(DmProject.tokenLightId(copy.getId()));
@@ -720,10 +729,10 @@ final class GroupSelection {
         Runnable redo = () -> {
             content.definitions.forEach((id, definition) -> {
                 if (definition.getAdversary() == null) app.state.getProject().getTokenDefinitions().putIfAbsent(id,
-                        dmmt.service.TokenLibraryService.copy(definition));
+                        TokenLibraryService.copy(definition));
             });
             adversaryDefinitions.forEach((id, definition) -> app.state.getProject().getTokenDefinitions().put(id,
-                    dmmt.service.TokenLibraryService.copy(definition)));
+                    TokenLibraryService.copy(definition)));
             tokens.forEach(token -> app.tokenEditing.applyTokenState(token.getId(), token));
             for (DmProject.LightSource light : lights) {
                 if (app.lightEditing.findLightById(light.getId()) == null) {
@@ -745,7 +754,7 @@ final class GroupSelection {
 
         clearGroup();
         clearSingleSelection();
-        java.util.List<String> pasted = new java.util.ArrayList<>();
+        List<String> pasted = new ArrayList<>();
         tokens.forEach(t -> pasted.add(groupKey("token", t.getId())));
         lights.forEach(l -> pasted.add(groupKey("light", l.getId())));
         overlays.forEach(o -> pasted.add(groupKey("overlay", o.getId())));

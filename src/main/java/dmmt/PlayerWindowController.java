@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.Objects;
 
 /**
  * The player window: its stage and canvas layers, rendering the player view, the laser pointer, the
@@ -56,9 +57,9 @@ final class PlayerWindowController {
     DmProject.CameraState frozenPlayerCamera;
     DmProject frozenPlayerProject;
     Path frozenPlayerProjectFile;
-    final java.util.ArrayList<CanvasMapRenderer.LaserPoint> laserTrail = new java.util.ArrayList<>();
+    final ArrayList<CanvasMapRenderer.LaserPoint> laserTrail = new ArrayList<>();
     boolean laserActive;
-    final java.util.ArrayList<CanvasMapRenderer.LaserPoint> remoteLaserTrail = new java.util.ArrayList<>();
+    final ArrayList<CanvasMapRenderer.LaserPoint> remoteLaserTrail = new ArrayList<>();
     boolean remoteLaserActive;
     long remoteLaserReceivedMillis;
     UUID remotePointerContext;
@@ -207,7 +208,7 @@ final class PlayerWindowController {
 
     RemotePlayerSession.Output remotePlayerOutput() {
         return app.remotePlayerLink == null || app.remotePlayerLink.state() == null
-                || !java.util.Objects.equals(app.remoteWorkspace.remoteDisplayedContext, app.remotePlayerLink.state().contextId())
+                || !Objects.equals(app.remoteWorkspace.remoteDisplayedContext, app.remotePlayerLink.state().contextId())
                 ? null : app.remotePlayerLink.state().output();
     }
 
@@ -268,7 +269,7 @@ final class PlayerWindowController {
 
     void receiveRemotePointer(RemotePlayerSession.Pointer pointer) {
         long now = System.currentTimeMillis();
-        if (!java.util.Objects.equals(remotePointerContext, pointer.contextId())) remoteLaserTrail.clear();
+        if (!Objects.equals(remotePointerContext, pointer.contextId())) remoteLaserTrail.clear();
         remotePointerContext = pointer.contextId();
         remoteLaserActive = pointer.laser() != null;
         remoteLaserReceivedMillis = now;

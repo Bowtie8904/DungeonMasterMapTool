@@ -12,6 +12,18 @@ import dmmt.ui.Dialogs;
 import javafx.application.Platform;
 import java.nio.file.Path;
 import java.util.UUID;
+import dmmt.remote.RemoteProtocol;
+import dmmt.remote.RemoteSessionAccess;
+import dmmt.remote.RemoteWorkspaceEndpoint;
+import dmmt.ui.RemoteApprovalDialog;
+import dmmt.ui.RemoteErrorDialogs;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Remote sessions between DM instances: hosting and connecting, the session controllers and their worker,
@@ -21,12 +33,12 @@ import java.util.UUID;
 final class RemoteSessionCoordinator {
     private static final Log LOG = Log.of(RemoteSessionCoordinator.class);
     private final DungeonMasterMapToolApplication app;
-    dmmt.ui.RemoteApprovalDialog remoteApprovalDialog;
-    dmmt.ui.RemoteErrorDialogs remoteErrors;
+    RemoteApprovalDialog remoteApprovalDialog;
+    RemoteErrorDialogs remoteErrors;
     RemoteSessionStorage remoteSessionStorage;
     RemoteHostingController remoteHostingController;
     RemoteConnectionController remoteConnectionController;
-    java.util.concurrent.ExecutorService remoteSessionWorker;
+    ExecutorService remoteSessionWorker;
     boolean sessionWasActive;
     UUID displayedRemoteApproval;
 
@@ -34,7 +46,7 @@ final class RemoteSessionCoordinator {
         this.app = app;
     }
 
-    java.util.concurrent.CompletableFuture<RemoteHostingController.Details> startRemoteHosting(
+    CompletableFuture<RemoteHostingController.Details> startRemoteHosting(
             RemoteHostingController.Configuration configuration) {
         if (app.stopping || app.remoteWorkspace.retainedLocalWorkspace != null
                 || remoteConnectionController != null && remoteConnectionController.active()) {
@@ -44,8 +56,8 @@ final class RemoteSessionCoordinator {
         if (remoteHostingController == null) {
             remoteHostingController = new RemoteHostingController(app.preferences, new RemoteHostingController.Workspace() {
                 @Override
-                public dmmt.remote.RemoteWorkspaceEndpoint open(RemoteAssetStore store, Path cache,
-                                                                java.util.concurrent.Executor worker) {
+                public RemoteWorkspaceEndpoint open(RemoteAssetStore store, Path cache,
+                                                                Executor worker) {
                     return app.remoteWorkspace.beginRemoteWorkspace(store, cache, worker);
                 }
                 @Override public void close() { app.remoteWorkspace.endRemoteWorkspace(); }
@@ -56,9 +68,9 @@ final class RemoteSessionCoordinator {
     }
 
     void connectRemoteSession(RemoteConnectionController.Configuration configuration, String pairingCode) {
-        java.util.Objects.requireNonNull(configuration, "configuration");
-        if (pairingCode == null) new dmmt.remote.RemoteProtocol.ControlRequest(configuration.clientName());
-        else new dmmt.remote.RemoteProtocol.Pair(pairingCode, configuration.clientName());
+        Objects.requireNonNull(configuration, "configuration");
+        if (pairingCode == null) new RemoteProtocol.ControlRequest(configuration.clientName());
+        else new RemoteProtocol.Pair(pairingCode, configuration.clientName());
         remoteSessionStorage = configuration.storage();
         LOG.info("Remote connect requested as '{}' ({})", configuration.clientName(),
                 pairingCode == null ? "control request" : "pairing code");
@@ -126,9 +138,9 @@ final class RemoteSessionCoordinator {
                     @Override
                     public RemoteWorkspaceReplica open(RemoteWorkspaceReplica.Connection workspace,
                                                        RemoteSettingsLink.Connection settings, RemoteAssetStore store,
-                                                       Path cache, java.util.concurrent.Executor worker) {
+                                                       Path cache, Executor worker) {
                         if (app.state.getProject() != app.remoteWorkspace.remoteTransitionProject || app.editorHistory.version() != app.remoteWorkspace.remoteTransitionVersion
-                                || !java.util.Objects.equals(app.remoteWorkspace.remoteTransitionFingerprint, app.mapSession.fingerprintOrNull(app.state.getProject()))) {
+                                || !Objects.equals(app.remoteWorkspace.remoteTransitionFingerprint, app.mapSession.fingerprintOrNull(app.state.getProject()))) {
                             throw new RemoteConnectionController.LocalWorkspaceChangedException();
                         }
                         return app.remoteWorkspace.beginRemoteReplica(workspace, settings, store, cache, worker);
@@ -147,24 +159,24 @@ final class RemoteSessionCoordinator {
         return remoteSessionStorage;
     }
 
-    java.util.concurrent.CompletableFuture<Void> disconnectRemoteSession() {
+    CompletableFuture<Void> disconnectRemoteSession() {
         if (remoteConnectionController != null && remoteConnectionController.active()) LOG.info("Remote: disconnecting from the host");
         return remoteConnectionController != null && remoteConnectionController.active()
                 ? remoteConnectionController.disconnect()
                 : closeInternalReplica();
     }
 
-    java.util.concurrent.CompletableFuture<Void> closeInternalReplica() {
+    CompletableFuture<Void> closeInternalReplica() {
         app.remoteWorkspace.endRemoteReplica();
-        return java.util.concurrent.CompletableFuture.completedFuture(null);
+        return CompletableFuture.completedFuture(null);
     }
 
-    java.util.concurrent.CompletableFuture<Void> stopRemoteSessions() {
+    CompletableFuture<Void> stopRemoteSessions() {
         if (remoteHostingController != null && remoteHostingController.active()) LOG.info("Remote host: stopping hosting session");
-        var host = remoteHostingController == null ? java.util.concurrent.CompletableFuture.<Void>completedFuture(null)
+        var host = remoteHostingController == null ? CompletableFuture.<Void>completedFuture(null)
                 : remoteHostingController.stop();
         var client = disconnectRemoteSession();
-        return java.util.concurrent.CompletableFuture.allOf(host, client);
+        return CompletableFuture.allOf(host, client);
     }
 
     void remoteSessionLifecycleBoundary() {
@@ -200,8 +212,8 @@ final class RemoteSessionCoordinator {
     }
 
     /** Shows a modal prompt for an incoming request; the Session tab buttons stay usable as an alternative. */
-    void showRemoteApprovalDialog(dmmt.remote.RemoteSessionAccess.ApprovalRequest request,
-                                          dmmt.remote.RemoteSessionAccess.Client current) {
+    void showRemoteApprovalDialog(RemoteSessionAccess.ApprovalRequest request,
+                                          RemoteSessionAccess.Client current) {
         Platform.runLater(() -> {
             if (remoteHostingController == null || !remoteHostingController.active()) return;
             var access = remoteHostingController.status().access();
@@ -210,7 +222,7 @@ final class RemoteSessionCoordinator {
             if (app.primaryStage.isIconified()) app.primaryStage.setIconified(false);
             app.primaryStage.toFront();
             var client = request.client();
-            var dialog = new dmmt.ui.RemoteApprovalDialog(app.primaryStage, client.name(), client.address(),
+            var dialog = new RemoteApprovalDialog(app.primaryStage, client.name(), client.address(),
                     current == null ? null : current.name(), decision -> {
                 remoteApprovalDialog = null;
                 LOG.info("Remote access request from '{}' ({}): {}", client.name(), client.address(), decision);
@@ -222,7 +234,7 @@ final class RemoteSessionCoordinator {
                         case BLOCK -> remoteHostingController.block(request.id());
                         case DENY -> remoteHostingController.reject(request.id());
                     }
-                } catch (IllegalStateException | dmmt.remote.RemoteSessionAccess.AccessException expired) {
+                } catch (IllegalStateException | RemoteSessionAccess.AccessException expired) {
                     // The request expired or was cancelled while the prompt was open.
                 }
             });
@@ -239,8 +251,8 @@ final class RemoteSessionCoordinator {
         app.sessionPanel.show();
     }
 
-    dmmt.ui.RemoteErrorDialogs remoteErrorDialogs() {
-        if (remoteErrors == null) remoteErrors = new dmmt.ui.RemoteErrorDialogs(app.primaryStage);
+    RemoteErrorDialogs remoteErrorDialogs() {
+        if (remoteErrors == null) remoteErrors = new RemoteErrorDialogs(app.primaryStage);
         return remoteErrors;
     }
 
@@ -248,10 +260,10 @@ final class RemoteSessionCoordinator {
         remoteErrorDialogs().report(failure);
     }
 
-    java.util.concurrent.ExecutorService remoteSessionWorker() {
+    ExecutorService remoteSessionWorker() {
         if (remoteSessionWorker == null) {
-            var worker = new java.util.concurrent.ThreadPoolExecutor(2, 2, 1,
-                    java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
+            var worker = new ThreadPoolExecutor(2, 2, 1,
+                    TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
                     Thread.ofPlatform().daemon().name("dmmt-remote-prepare-", 0).factory());
             worker.allowCoreThreadTimeOut(true);
             remoteSessionWorker = worker;

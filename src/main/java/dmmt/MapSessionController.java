@@ -46,6 +46,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+import dmmt.ui.RemoteDirectoryWindow;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.ProgressIndicator;
 
 /**
  * The open map's session: new, open, save (local and remote), autosave, unsaved-change tracking, switching maps
@@ -57,8 +70,8 @@ final class MapSessionController {
     private final DungeonMasterMapToolApplication app;
     AdjacentLevelPrefetch<ImagePyramidStore.PreparedImages> adjacentPrefetch;
     long prefetchGeneration;
-    final java.util.ArrayDeque<Path> pendingImageAdds = new java.util.ArrayDeque<>();
-    java.util.concurrent.Future<?> imageAddTask;
+    final ArrayDeque<Path> pendingImageAdds = new ArrayDeque<>();
+    Future<?> imageAddTask;
     long imageAddGeneration;
     String savedFingerprint;
     long lastAutoSaveNanos = System.nanoTime();
@@ -214,7 +227,7 @@ final class MapSessionController {
     }
 
     RemoteSaveLink.Destination chooseRemoteSaveDestination(RemoteSaves.Target target) {
-        var dialog = new javafx.scene.control.Dialog<RemoteSaveLink.Destination>();
+        var dialog = new Dialog<RemoteSaveLink.Destination>();
         dialog.initOwner(app.primaryStage);
         dialog.setTitle("Save map on host A");
         var name = new TextField("New map");
@@ -222,16 +235,16 @@ final class MapSessionController {
         var folder = new TextField(target.libraryFolder());
         folder.setId("remote-save-folder");
         var browse = new Button("Browse host");
-        browse.setOnAction(event -> dmmt.ui.RemoteDirectoryWindow.show(dialog.getDialogPane().getScene().getWindow(),
+        browse.setOnAction(event -> RemoteDirectoryWindow.show(dialog.getDialogPane().getScene().getWindow(),
                 query -> app.remoteSession.remoteConnectionController == null
-                        ? java.util.concurrent.CompletableFuture.failedFuture(new IOException("Host folder browsing is unavailable."))
+                        ? CompletableFuture.failedFuture(new IOException("Host folder browsing is unavailable."))
                         : app.remoteSession.remoteConnectionController.directories(query),
                 selected -> { if (dialog.isShowing()) folder.setText(selected); }));
         dialog.getDialogPane().setContent(new VBox(10,
                 new Label("Name and destination in A's map library. Nothing is saved on this PC."),
                 new Label("Map name"), name, new Label("Host library folder"), new HBox(8, folder, browse)));
-        var save = new javafx.scene.control.ButtonType("Save on host", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(save, javafx.scene.control.ButtonType.CANCEL);
+        var save = new ButtonType("Save on host", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
         dialog.getDialogPane().lookupButton(save).disableProperty().bind(
                 name.textProperty().isEmpty().or(folder.textProperty().isEmpty()));
         dialog.setResultConverter(button -> button == save
@@ -239,10 +252,10 @@ final class MapSessionController {
         return dialog.showAndWait().orElse(null);
     }
 
-    java.util.concurrent.CompletableFuture<String> saveRemoteSnapshot(RemoteSaves.Request request) {
-        var completion = new java.util.concurrent.CompletableFuture<String>();
+    CompletableFuture<String> saveRemoteSnapshot(RemoteSaves.Request request) {
+        var completion = new CompletableFuture<String>();
         if (app.state.isIoBusy() || app.stopping || app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host cannot start a save now."));
+            return CompletableFuture.failedFuture(new IOException("The host cannot start a save now."));
         }
         SaveTarget existing = currentSaveTarget();
         DmProject savedProject = app.state.getProject();
@@ -252,18 +265,18 @@ final class MapSessionController {
             snapshot = app.projectService.copy(app.state.getProject());
         } catch (IOException failure) {
             app.statusFailure("Save failed: " + failure.getMessage(), failure);
-            return java.util.concurrent.CompletableFuture.failedFuture(failure);
+            return CompletableFuture.failedFuture(failure);
         }
         var library = app.mapLibrary;
         var service = app.projectService;
-        var originalLayerPaths = new java.util.HashMap<String, String>();
+        var originalLayerPaths = new HashMap<String, String>();
         for (var layer : snapshot.getImageLayers()) originalLayerPaths.put(layer.getId(), layer.getPath());
         String originalMapPath = snapshot.getMap() == null ? null : snapshot.getMap().getImagePath();
         app.background.run("Saving remote request on host...", "Save failed: ", () -> {
             SaveTarget destination = existing;
             if (destination == null) {
                 Path folder = Path.of(request.folder());
-                if (!folder.isAbsolute() || !java.nio.file.Files.isDirectory(folder)) {
+                if (!folder.isAbsolute() || !Files.isDirectory(folder)) {
                     throw new IOException("Choose an existing absolute host map-library folder.");
                 }
                 destination = new SaveTarget(library.newMapFile(folder, request.name()), null, null);
@@ -276,12 +289,12 @@ final class MapSessionController {
                     if (existing == null) app.state.setProjectFile(saved.file());
                     for (var layer : snapshot.getImageLayers()) {
                         var live = app.findLayerById(layer.getId());
-                        if (live != null && java.util.Objects.equals(live.getPath(), originalLayerPaths.get(layer.getId()))) {
+                        if (live != null && Objects.equals(live.getPath(), originalLayerPaths.get(layer.getId()))) {
                             live.setPath(layer.getPath());
                         }
                     }
                     if (app.state.getProject().getMap() != null && snapshot.getMap() != null
-                            && java.util.Objects.equals(app.state.getProject().getMap().getImagePath(), originalMapPath)) {
+                            && Objects.equals(app.state.getProject().getMap().getImagePath(), originalMapPath)) {
                         app.state.getProject().getMap().setImagePath(snapshot.getMap().getImagePath());
                     }
                     app.remoteWorkspace.requestRemoteWorkspaceCommit();
@@ -400,7 +413,7 @@ final class MapSessionController {
             app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_AUTOSAVE_ENABLED, on);
             lastAutoSaveNanos = System.nanoTime();
         });
-        javafx.scene.control.MenuButton button = new javafx.scene.control.MenuButton();
+        MenuButton button = new MenuButton();
         button.setGraphic(Icons.icon(MaterialDesignA.AUTORENEW));
         Icons.tooltip(button, "Auto-save settings: saves maps that are already on disk in the background");
         button.getItems().add(enabled);
@@ -477,7 +490,7 @@ final class MapSessionController {
                 markSaved(snapshot, version);
             }
             app.mapBrowser.invalidateThumbnails();
-            app.status("Auto-saved " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+            app.status("Auto-saved " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         });
     }
 
@@ -734,7 +747,7 @@ final class MapSessionController {
                 }
                 return null;
             });
-        } catch (java.util.concurrent.RejectedExecutionException ex) {
+        } catch (RejectedExecutionException ex) {
             app.statusFailure("Could not queue image: " + ex.getMessage(), ex);
             pendingImageAdds.clear();
         }
@@ -800,10 +813,10 @@ final class MapSessionController {
         switchToMapAsync(file, levelId);
     }
 
-    java.util.concurrent.CompletableFuture<Void> switchToMapAsync(Path file, String levelId) {
-        var completion = new java.util.concurrent.CompletableFuture<Void>();
+    CompletableFuture<Void> switchToMapAsync(Path file, String levelId) {
+        var completion = new CompletableFuture<Void>();
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Use the host map browser to switch remote maps."));
+            return CompletableFuture.failedFuture(new IOException("Use the host map browser to switch remote maps."));
         }
         Path target = file.toAbsolutePath().normalize();
         boolean multiLevel = MultiLevelService.isMultiLevelFile(target);
@@ -811,11 +824,11 @@ final class MapSessionController {
             if (app.state.getMultiLevelFile() != null && target.equals(app.state.getMultiLevelFile().toAbsolutePath().normalize())
                     && (levelId == null || levelId.equals(app.state.getCurrentLevelId()))) {
                 app.status("That level is already open.");
-                return java.util.concurrent.CompletableFuture.completedFuture(null);
+                return CompletableFuture.completedFuture(null);
             }
         } else if (app.state.getProjectFile() != null && target.equals(app.state.getProjectFile().toAbsolutePath().normalize())) {
             app.status("That map is already open.");
-            return java.util.concurrent.CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(null);
         }
         SaveTarget current = currentSaveTarget();
         DmProject snapshot;
@@ -823,12 +836,12 @@ final class MapSessionController {
             snapshot = current == null ? null : app.projectService.copy(app.state.getProject());
         } catch (IOException ex) {
             app.statusFailure("Could not switch map: " + ex.getMessage(), ex);
-            return java.util.concurrent.CompletableFuture.failedFuture(ex);
+            return CompletableFuture.failedFuture(ex);
         }
         if (app.state.isIoBusy()) {
             app.status("Still working on the previous file operation.");
             app.multiLevel.updateLevelSwitcher();
-            return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host is finishing another file operation."));
+            return CompletableFuture.failedFuture(new IOException("The host is finishing another file operation."));
         }
         boolean sameMultiLevel = multiLevel && app.state.getMultiLevelFile() != null
                 && target.equals(app.state.getMultiLevelFile().toAbsolutePath().normalize());
@@ -955,7 +968,7 @@ final class MapSessionController {
     /** Shows or hides a spinner over the DM canvas while a map is being switched. */
     void setMapLoading(boolean loading, String message) {
         if (app.loadingOverlay == null) {
-            javafx.scene.control.ProgressIndicator spinner = new javafx.scene.control.ProgressIndicator();
+            ProgressIndicator spinner = new ProgressIndicator();
             spinner.setPrefSize(56, 56);
             Label label = new Label();
             label.setStyle("-fx-text-fill: white; -fx-font-size: 14px;");

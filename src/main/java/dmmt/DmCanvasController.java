@@ -35,6 +35,18 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import dmmt.online.Campaign;
+import dmmt.online.OnlineMeasurement;
+import dmmt.render.TokenGeometry;
+import dmmt.ui.OnlineMeasurementOverlay;
+import dmmt.ui.OnlinePlayPanel;
+import dmmt.ui.TokenBrowser;
+import java.util.Objects;
+import javafx.geometry.VPos;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextAlignment;
 
 /**
  * Mouse, keyboard, scroll and drag-and-drop input on the DM map, and the active editor tool: what a press, drag,
@@ -80,11 +92,11 @@ final class DmCanvasController {
     FogMask.Snapshot lightDragFogBefore;
     FogMask.Snapshot tokenDragFogBefore;
     String measureMode;
-    dmmt.online.OnlineMeasurement measureDraft;
+    OnlineMeasurement measureDraft;
     boolean measureDraftPublished;
     long measureLastSend;
     String colorCampaignId;
-    dmmt.online.OnlineMeasurement measurementDrag;
+    OnlineMeasurement measurementDrag;
     double measurementStartX;
     double measurementStartY;
     String measurementMapKey;
@@ -132,7 +144,7 @@ final class DmCanvasController {
                 canvasMouseDown = event.isPrimaryButtonDown() || event.isSecondaryButtonDown() || event.isMiddleButtonDown());
         app.dmCanvas.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if (measureMode == null || app.state.getProject() == null || app.onlineController == null || app.onlineController.server() == null
-                    || event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
+                    || event.getButton() != MouseButton.PRIMARY) return;
             if (!app.onlineController.server().isPublished(app.onlineController.mapKey())) {
                 app.status("Go to a map online players are on before using online measurements.");
                 event.consume();
@@ -141,12 +153,12 @@ final class DmCanvasController {
             app.dmCanvas.requestFocus();
             var camera = app.state.getProject().getViews().getDmCamera();
             var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
-            var deleteHit = dmmt.ui.OnlineMeasurementOverlay.pickDelete(app.onlineController.server().measurements(),
+            var deleteHit = OnlineMeasurementOverlay.pickDelete(app.onlineController.server().measurements(),
                     point.x(), point.y(), camera.getZoom());
             if (deleteHit != null) {
                 app.onlineController.server().dmMeasurement(deleteHit, true);
             } else {
-                measureDraft = new dmmt.online.OnlineMeasurement("dm-" + java.util.UUID.randomUUID(), "dm", measureMode,
+                measureDraft = new OnlineMeasurement("dm-" + UUID.randomUUID(), "dm", measureMode,
                         point.x(), point.y(), point.x(), point.y(), OverlayEditing.toHex(app.controls.measureColorPicker.getValue()));
                 measureDraftPublished = false;
                 measureLastSend = 0;
@@ -159,13 +171,13 @@ final class DmCanvasController {
             if (measureDraft == null) return;
             event.consume();
             if (app.onlineController == null || app.onlineController.server() == null
-                    || !java.util.Objects.equals(measurementMapKey, app.onlineController.mapKey())) {
+                    || !Objects.equals(measurementMapKey, app.onlineController.mapKey())) {
                 cancelMeasureDraft();
                 return;
             }
             var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(),
                     app.state.getProject().getViews().getDmCamera());
-            measureDraft = new dmmt.online.OnlineMeasurement(measureDraft.id(), "dm", measureDraft.kind(),
+            measureDraft = new OnlineMeasurement(measureDraft.id(), "dm", measureDraft.kind(),
                     measureDraft.x1(), measureDraft.y1(), point.x(), point.y(), measureDraft.color());
             long now = System.currentTimeMillis();
             if (now - measureLastSend >= 100) {
@@ -175,12 +187,12 @@ final class DmCanvasController {
             app.renderDm();
         });
         app.dmCanvas.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
-            if (measureDraft == null || event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
+            if (measureDraft == null || event.getButton() != MouseButton.PRIMARY) return;
             event.consume();
             var draft = measureDraft;
             measureDraft = null;
             if (app.onlineController != null && app.onlineController.server() != null
-                    && java.util.Objects.equals(measurementMapKey, app.onlineController.mapKey())
+                    && Objects.equals(measurementMapKey, app.onlineController.mapKey())
                     && !app.onlineController.server().dmMeasurementUpsert(draft)) {
                 app.status("Measurement limit reached; delete old measurements.");
             }
@@ -192,21 +204,21 @@ final class DmCanvasController {
                     || !app.onlineController.server().isPublished(app.onlineController.mapKey())) return;
             var camera = app.state.getProject().getViews().getDmCamera();
             var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
-            var deleteHit = dmmt.ui.OnlineMeasurementOverlay.pickDelete(app.onlineController.server().measurements(),
+            var deleteHit = OnlineMeasurementOverlay.pickDelete(app.onlineController.server().measurements(),
                     point.x(), point.y(), camera.getZoom());
-            if (deleteHit != null && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+            if (deleteHit != null && event.getButton() == MouseButton.PRIMARY) {
                 app.onlineController.server().dmMeasurement(deleteHit, true);
                 app.state.setSelectedMeasurementId(null);
                 event.consume();
                 app.renderDm();
                 return;
             }
-            var hit = dmmt.ui.OnlineMeasurementOverlay.pick(app.onlineController.server().measurements(),
+            var hit = OnlineMeasurementOverlay.pick(app.onlineController.server().measurements(),
                     point.x(), point.y(), 10 / camera.getZoom());
             app.state.setSelectedMeasurementId(hit == null ? null : hit.id());
             if (hit == null) return;
             app.dmCanvas.requestFocus();
-            if (event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
+            if (event.getButton() != MouseButton.PRIMARY) return;
             measurementDrag = hit;
             measurementStartX = point.x(); measurementStartY = point.y();
             measurementMapKey = app.onlineController.mapKey();
@@ -216,7 +228,7 @@ final class DmCanvasController {
         app.dmCanvas.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> {
             if (measurementDrag == null) return;
             if (app.onlineController != null && app.onlineController.server() != null
-                    && java.util.Objects.equals(measurementMapKey, app.onlineController.mapKey())) {
+                    && Objects.equals(measurementMapKey, app.onlineController.mapKey())) {
                 var point = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(),
                         app.state.getProject().getViews().getDmCamera());
                 app.onlineController.server().dmMeasurement(measurementDrag.translate(point.x() - measurementStartX,
@@ -283,8 +295,8 @@ final class DmCanvasController {
     /** Accepts library tokens, campaign actors and image files dragged over the map. */
     private void onDragOver(DragEvent event) {
         Dragboard board = event.getDragboard();
-        if (board.hasContent(dmmt.ui.TokenBrowser.TOKEN)
-                || board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && app.state.getProject() != null
+        if (board.hasContent(TokenBrowser.TOKEN)
+                || board.hasContent(OnlinePlayPanel.ACTOR) && app.state.getProject() != null
                 || board.hasFiles() && board.getFiles().stream().anyMatch(app.library::isImageFile)) {
             event.acceptTransferModes(TransferMode.COPY);
         }
@@ -295,17 +307,17 @@ final class DmCanvasController {
     private void onDragDropped(DragEvent event) {
         Dragboard board = event.getDragboard();
         boolean success = false;
-        if (board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && app.onlinePanel != null && app.state.getProject() != null) {
-            dmmt.online.Campaign campaign = app.onlinePanel.selectedCampaign();
-            dmmt.online.Campaign.Actor actor = app.onlinePanel.actorForDrop((String) board.getContent(dmmt.ui.OnlinePlayPanel.ACTOR));
+        if (board.hasContent(OnlinePlayPanel.ACTOR) && app.onlinePanel != null && app.state.getProject() != null) {
+            Campaign campaign = app.onlinePanel.selectedCampaign();
+            Campaign.Actor actor = app.onlinePanel.actorForDrop((String) board.getContent(OnlinePlayPanel.ACTOR));
             if (campaign != null && actor != null) {
                 var world = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(),
                         app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
                 app.tokenEditing.placeCampaignActor(campaign, actor, world.x(), world.y());
                 success = true;
             }
-        } else if (board.hasContent(dmmt.ui.TokenBrowser.TOKEN)) {
-            DmProject.TokenDefinition definition = app.tokenBrowser.resolveDefinition((String) board.getContent(dmmt.ui.TokenBrowser.TOKEN));
+        } else if (board.hasContent(TokenBrowser.TOKEN)) {
+            DmProject.TokenDefinition definition = app.tokenBrowser.resolveDefinition((String) board.getContent(TokenBrowser.TOKEN));
             if (definition != null) {
                 var world = app.renderer.screenToWorld(event.getX(), event.getY(), app.dmCanvas.getWidth(),
                         app.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
@@ -367,13 +379,13 @@ final class DmCanvasController {
                 if (interactionInProgress() || app.groupSelection.draggingGroup || app.groupSelection.marqueeActive) {
                     return;
                 }
-                java.util.List<String> ids = app.lightEditing.selectedLightIds();
+                List<String> ids = app.lightEditing.selectedLightIds();
                 if (ids.isEmpty()) {
                     return;
                 }
                 double cell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
-                java.util.List<DmProject.LightSource> before = new java.util.ArrayList<>();
-                java.util.List<DmProject.LightSource> after = new java.util.ArrayList<>();
+                List<DmProject.LightSource> before = new ArrayList<>();
+                List<DmProject.LightSource> after = new ArrayList<>();
                 double minRadius = Double.POSITIVE_INFINITY;
                 double maxRadius = Double.NEGATIVE_INFINITY;
                 for (String id : ids) {
@@ -421,11 +433,11 @@ final class DmCanvasController {
                 event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
         if (!event.isShiftDown() && app.state.getActiveTool() == EditorTool.SELECT && app.state.getGroupKeys().isEmpty()
                 && !pingArmed && !app.playerWindow.laserActive && !laserToolActive && selectedToken != null
-                && dmmt.render.TokenGeometry.contains(app.state.getProject(), selectedToken, wheelPoint.x(), wheelPoint.y())) {
+                && TokenGeometry.contains(app.state.getProject(), selectedToken, wheelPoint.x(), wheelPoint.y())) {
             event.consume();
             if (event.getDeltaY() != 0 && !interactionInProgress() && !app.groupSelection.draggingGroup && !app.groupSelection.marqueeActive) {
                 app.tokenEditing.changeToken(selectedToken.getId(), "Rotate token",
-                        token -> token.setRotationDeg(dmmt.render.TokenGeometry.normalizeDegrees(
+                        token -> token.setRotationDeg(TokenGeometry.normalizeDegrees(
                                 token.getRotationDeg() + event.getDeltaY() / 4.0)));
                 app.renderDm();
             }
@@ -817,11 +829,11 @@ final class DmCanvasController {
                     double angle = Math.atan2(world.y() - moving.getY(), world.x() - moving.getX());
                     double start = Math.atan2(app.tokenEditing.tokenPressY - moving.getY(), app.tokenEditing.tokenPressX - moving.getX());
                     if (app.distance(world.x(), world.y(), moving.getX(), moving.getY()) > 0.001) {
-                        moving.setRotationDeg(dmmt.render.TokenGeometry.normalizeDegrees(
+                        moving.setRotationDeg(TokenGeometry.normalizeDegrees(
                                 app.tokenEditing.tokenDragBefore.getRotationDeg() + Math.toDegrees(angle - start)));
                     }
                 } else {
-                    var local = dmmt.render.TokenGeometry.toLocal(moving, world.x(), world.y());
+                    var local = TokenGeometry.toLocal(moving, world.x(), world.y());
                     double radius = Math.max(Math.abs(local.getX()), Math.abs(local.getY()));
                     moving.setSizeTiles(Math.max(.5, Math.round(radius * 4 / app.state.getProject().getMap().getGrid().getPixelsPerCell()) / 2.0));
                 }
@@ -1171,7 +1183,7 @@ final class DmCanvasController {
             case AOE_LINE -> app.status("Line: drag to draw a straight line (brush size and color, no texture).");
             case TEXT -> app.status("Text box: drag to draw a box and type; click a text box to edit it.");
             case WALL_DRAW -> app.status("Wall: click points to draw connected walls; Esc or right-click ends the chain (half-tile snap; Shift for free placement).");
-            case DOOR_DRAW, WINDOW_DRAW -> app.status(app.state.getActiveTool().label() + ": click a wall to place a one-tile " + app.state.getActiveTool().label().substring(5).toLowerCase(java.util.Locale.ROOT)
+            case DOOR_DRAW, WINDOW_DRAW -> app.status(app.state.getActiveTool().label() + ": click a wall to place a one-tile " + app.state.getActiveTool().label().substring(5).toLowerCase(Locale.ROOT)
                     + " there, or drag endpoints (half-tile snap; Shift for free placement without wall suggestion).");
             case ROOM_LABEL -> app.status("Room label: preview a room in blue; click and type its DM-only name.");
             case WALL_ERASE -> app.status("Erase walls: hover to highlight a wall, door or window; click to remove it (doors/windows become walls).");
@@ -1374,19 +1386,19 @@ final class DmCanvasController {
     }
 
     void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
-        javafx.scene.text.Text measure = new javafx.scene.text.Text(text);
-        measure.setFont(javafx.scene.text.Font.font("System", javafx.scene.text.FontWeight.BOLD, 16));
+        Text measure = new Text(text);
+        measure.setFont(Font.font("System", FontWeight.BOLD, 16));
         double tw = measure.getLayoutBounds().getWidth();
         double th = measure.getLayoutBounds().getHeight();
         gc.setFill(Color.web("#000000", 0.65));
         gc.fillRoundRect(cx - tw / 2 - 8, cy - th / 2 - 4, tw + 16, th + 8, 8, 8);
         gc.setFont(measure.getFont());
         gc.setFill(Color.WHITE);
-        gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
-        gc.setTextBaseline(javafx.geometry.VPos.CENTER);
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
         gc.fillText(text, cx, cy);
-        gc.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
-        gc.setTextBaseline(javafx.geometry.VPos.BASELINE);
+        gc.setTextAlign(TextAlignment.LEFT);
+        gc.setTextBaseline(VPos.BASELINE);
     }
 
     static String formatTiles(double tiles) {
@@ -1599,7 +1611,7 @@ final class DmCanvasController {
     }
 
     void mapHoverChanged(String previousPortal) {
-        if (!java.util.Objects.equals(previousPortal, app.wallEditing.hoveredInteractableId())) {
+        if (!Objects.equals(previousPortal, app.wallEditing.hoveredInteractableId())) {
             app.dmHoverPending = true;
         }
         if (hoverInsideCanvas && (app.state.getActiveTool() != EditorTool.SELECT || pingArmed || laserToolActive)) {

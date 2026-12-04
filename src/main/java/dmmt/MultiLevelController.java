@@ -34,6 +34,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import javafx.scene.control.ListCell;
+import javafx.stage.Window;
+import javafx.util.StringConverter;
 
 /**
  * Multilevel maps: the level switcher, stepping between levels, importing, merging, dissolving and managing levels,
@@ -61,7 +64,7 @@ final class MultiLevelController {
         levelDownButton = Icons.button(MaterialDesignA.ARROW_DOWN_BOLD, "One level down (Page Down)", () -> stepLevel(-1));
         levelUpButton = Icons.button(MaterialDesignA.ARROW_UP_BOLD, "One level up (Page Up)", () -> stepLevel(1));
         levelSelector = new ComboBox<>();
-        levelSelector.setConverter(new javafx.util.StringConverter<>() {
+        levelSelector.setConverter(new StringConverter<>() {
             @Override
             public String toString(MultiLevelManifest.Level level) {
                 return level == null ? "" : level.getName();
@@ -77,7 +80,7 @@ final class MultiLevelController {
         levelSelector.setPrefWidth(190);
         levelSelector.setVisibleRowCount(12);
         Icons.tooltip(levelSelector, "Go to a level (lowest level at the top)");
-        levelSelector.setCellFactory(view -> new javafx.scene.control.ListCell<>() {
+        levelSelector.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(MultiLevelManifest.Level item, boolean empty) {
                 super.updateItem(item, empty);
@@ -91,13 +94,13 @@ final class MultiLevelController {
                         updateItem(item, false);
                     }
                 });
-                javafx.scene.control.Tooltip tooltip = MapBrowser.previewTooltip(item.getName()
+                Tooltip tooltip = MapBrowser.previewTooltip(item.getName()
                         + (item.getId().equals(app.state.getCurrentLevelId()) ? " (open)" : ""), preview);
-                tooltip.setShowDelay(javafx.util.Duration.millis(250));
+                tooltip.setShowDelay(Duration.millis(250));
                 setTooltip(tooltip);
             }
         });
-        levelSelector.setButtonCell(new javafx.scene.control.ListCell<>() {
+        levelSelector.setButtonCell(new ListCell<>() {
             @Override
             protected void updateItem(MultiLevelManifest.Level item, boolean empty) {
                 super.updateItem(item, empty);
@@ -212,7 +215,7 @@ final class MultiLevelController {
         app.mapSession.switchToMap(app.state.getMultiLevelFile(), levelId);
     }
 
-    List<Path> pickDd2vttFiles(javafx.stage.Window owner) {
+    List<Path> pickDd2vttFiles(Window owner) {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Select the levels (DD2VTT)");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Universal VTT", "*.dd2vtt", "*.uvtt"));

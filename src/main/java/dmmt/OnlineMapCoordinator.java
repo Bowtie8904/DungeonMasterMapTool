@@ -23,6 +23,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import dmmt.online.Campaign;
+import dmmt.online.OnlineSessionController;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import javafx.geometry.Side;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.CustomMenuItem;
+import javafx.scene.control.Separator;
 
 /**
  * Online play across several maps: maps the players are on other than the DM's open map (parked maps), pulling
@@ -78,7 +86,7 @@ final class OnlineMapCoordinator {
         Path existing = map.target().manifest() == null ? map.target().file() : map.target().manifest();
         if (wanted == null || !wanted.toAbsolutePath().normalize().equals(existing.toAbsolutePath().normalize())) return false;
         return level == null ? map.target().manifest() == null
-                : java.util.Objects.equals(map.target().levelId(), level.levelId());
+                : Objects.equals(map.target().levelId(), level.levelId());
     }
 
     boolean onlineHosted() {
@@ -89,7 +97,7 @@ final class OnlineMapCoordinator {
         return currentOnlineMap().key();
     }
 
-    List<dmmt.online.Campaign.Player> onlineCampaignPlayers() {
+    List<Campaign.Player> onlineCampaignPlayers() {
         var campaign = app.onlineController == null ? null : app.onlineController.campaign();
         return campaign == null || campaign.getPlayers() == null ? List.of() : campaign.getPlayers();
     }
@@ -106,7 +114,7 @@ final class OnlineMapCoordinator {
     }
 
     boolean onlineMapOccupied(String key, String live) {
-        List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+        List<Campaign.Player> players = onlineCampaignPlayers();
         if (players.isEmpty()) return key.equals(onlineMapKeyOf(null, live));
         return players.stream().anyMatch(player -> key.equals(onlineMapKeyOf(player.getId(), live)));
     }
@@ -115,7 +123,7 @@ final class OnlineMapCoordinator {
         return onlineCampaignPlayers().stream()
                 .filter(player -> key.equals(onlineMapKeyOf(player.getId(), live)))
                 .map(player -> player.getName() == null || player.getName().isBlank() ? player.getId() : player.getName())
-                .collect(java.util.stream.Collectors.joining(", "));
+                .collect(Collectors.joining(", "));
     }
 
     static String onlineMapLabel(OnlinePlayerMap map) {
@@ -137,8 +145,8 @@ final class OnlineMapCoordinator {
         return null;
     }
 
-    static dmmt.online.OnlineSessionController.PlayerMap toControllerMap(OnlinePlayerMap map) {
-        return new dmmt.online.OnlineSessionController.PlayerMap(map.project(),
+    static OnlineSessionController.PlayerMap toControllerMap(OnlinePlayerMap map) {
+        return new OnlineSessionController.PlayerMap(map.project(),
                 map.target() == null ? null : map.target().file(), map.mapId(), map.levelId(),
                 map.mapName(), map.showGrid());
     }
@@ -194,7 +202,7 @@ final class OnlineMapCoordinator {
         if (live.equals(onlineDefaultMapKey) || validOnlineMapKey(onlineDefaultMapKey, live) == null) {
             onlineDefaultMapKey = null;
         }
-        List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+        List<Campaign.Player> players = onlineCampaignPlayers();
         if (onlineDefaultMapKey != null && !players.isEmpty() && players.stream()
                 .noneMatch(player -> onlineDefaultMapKey.equals(onlineMapKeyOf(player.getId(), live)))) {
             onlineDefaultMapKey = null;
@@ -222,7 +230,7 @@ final class OnlineMapCoordinator {
         }
         try {
             String live = liveOnlineMapKey();
-            List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+            List<Campaign.Player> players = onlineCampaignPlayers();
             boolean all = selected == null
                     || players.stream().allMatch(player -> selected.contains(player.getId()));
             Map<String, String> previousLocations = new LinkedHashMap<>(onlinePlayerLocations);
@@ -272,7 +280,7 @@ final class OnlineMapCoordinator {
             pullOnlinePlayers();
             return;
         }
-        List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+        List<Campaign.Player> players = onlineCampaignPlayers();
         if (players.isEmpty()) {
             pullOnlinePlayers();
             return;
@@ -283,13 +291,13 @@ final class OnlineMapCoordinator {
             if (entry.connections() > 0 && entry.playerId() != null) connected.add(entry.playerId());
         }
         ContextMenu menu = new ContextMenu();
-        javafx.scene.control.CheckBox selectAll = new javafx.scene.control.CheckBox("Select all");
-        List<javafx.scene.control.CheckBox> boxes = new ArrayList<>();
+        CheckBox selectAll = new CheckBox("Select all");
+        List<CheckBox> boxes = new ArrayList<>();
         Button pull = new Button("Pull");
         pull.setDefaultButton(true);
         pull.setDisable(true);
         Runnable sync = () -> {
-            long count = boxes.stream().filter(javafx.scene.control.CheckBox::isSelected).count();
+            long count = boxes.stream().filter(CheckBox::isSelected).count();
             selectAll.setIndeterminate(count > 0 && count < boxes.size());
             selectAll.setSelected(count == boxes.size());
             pull.setDisable(count == 0);
@@ -300,7 +308,7 @@ final class OnlineMapCoordinator {
             ParkedOnlineMap parked = onlinePlayerMaps.get(key);
             String where = key.equals(live) || parked == null ? "this map" : onlineMapLabel(parked.map);
             String name = player.getName() == null || player.getName().isBlank() ? player.getId() : player.getName();
-            javafx.scene.control.CheckBox box = new javafx.scene.control.CheckBox(name + " (" + where
+            CheckBox box = new CheckBox(name + " (" + where
                     + (connected.contains(player.getId()) ? "" : ", offline") + ")");
             box.setUserData(player.getId());
             box.setOnAction(event -> sync.run());
@@ -318,11 +326,11 @@ final class OnlineMapCoordinator {
             menu.hide();
             pullOnlinePlayers(chosen);
         });
-        VBox content = new VBox(6, selectAll, new javafx.scene.control.Separator(), list, pull);
+        VBox content = new VBox(6, selectAll, new Separator(), list, pull);
         content.setPadding(new Insets(4));
-        javafx.scene.control.CustomMenuItem item = new javafx.scene.control.CustomMenuItem(content, false);
+        CustomMenuItem item = new CustomMenuItem(content, false);
         menu.getItems().add(item);
-        menu.show(pullPlayersButton, javafx.geometry.Side.BOTTOM, 0, 0);
+        menu.show(pullPlayersButton, Side.BOTTOM, 0, 0);
     }
 
     void returnToOnlinePlayers() {
@@ -354,7 +362,7 @@ final class OnlineMapCoordinator {
             item.setOnAction(event -> returnToOnlinePlayers(entry));
             menu.getItems().add(item);
         }
-        menu.show(returnToPlayersButton, javafx.geometry.Side.BOTTOM, 0, 0);
+        menu.show(returnToPlayersButton, Side.BOTTOM, 0, 0);
     }
 
     void updateOnlineMapControls() {

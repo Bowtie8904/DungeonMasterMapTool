@@ -6,6 +6,9 @@ import dmmt.render.CanvasMapRenderer;
 import dmmt.service.Tuning;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.control.Tooltip;
+import dmmt.ui.ViewportEdgeScroll;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
 
 /**
  * The player viewport frame on the DM map: dragging it by its title bar, edge scrolling while dragging, the
@@ -20,7 +23,7 @@ final class PlayerViewportDragging {
     double viewportDragSceneX;
     double viewportDragSceneY;
     long viewportScrollNanos;
-    javafx.scene.control.Tooltip viewportTitleTooltip;
+    Tooltip viewportTitleTooltip;
     boolean viewportTitleTooltipInstalled;
     double startPlayerCameraX;
     double startPlayerCameraY;
@@ -35,9 +38,9 @@ final class PlayerViewportDragging {
         }
         viewportTitleTooltipInstalled = enabled;
         if (enabled) {
-            javafx.scene.control.Tooltip.install(app.dmCanvas, viewportTitleTooltip);
+            Tooltip.install(app.dmCanvas, viewportTitleTooltip);
         } else {
-            javafx.scene.control.Tooltip.uninstall(app.dmCanvas, viewportTitleTooltip);
+            Tooltip.uninstall(app.dmCanvas, viewportTitleTooltip);
             viewportTitleTooltip.hide();
         }
     }
@@ -49,7 +52,7 @@ final class PlayerViewportDragging {
             var bounds = app.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal()));
             right = app.clamp(bounds.getMinX(), 0, right);
         }
-        for (javafx.scene.Node overlay : new javafx.scene.Node[]{app.canvas.toolChip, app.imageUnlockBanner, app.onlinePausedBanner,
+        for (Node overlay : new Node[]{app.canvas.toolChip, app.imageUnlockBanner, app.onlinePausedBanner,
                 app.multiLevel.levelSwitcher}) {
             if (overlay != null && overlay.isVisible()) {
                 var bounds = app.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
@@ -62,30 +65,30 @@ final class PlayerViewportDragging {
         return new Rectangle2D(0, top, right, app.dmCanvas.getHeight() - top);
     }
 
-    javafx.geometry.Point2D playerViewportScrollVelocity() {
+    Point2D playerViewportScrollVelocity() {
         if (!draggingPlayerViewport || !app.playerWindow.playerOutputVisible() || app.state.getActiveTool() != EditorTool.SELECT
                 || !Tuning.PLAYER_VIEWPORT_EDGE_SCROLL.get() || app.state.isIoBusy()
                 || (app.primaryStage != null && !app.primaryStage.isFocused())) {
-            return javafx.geometry.Point2D.ZERO;
+            return Point2D.ZERO;
         }
         var cursor = app.dmCanvas.sceneToLocal(viewportDragSceneX, viewportDragSceneY);
         if (app.dmControls != null && app.dmControls.isVisible()
                 && app.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal())).contains(cursor)) {
-            return javafx.geometry.Point2D.ZERO;
+            return Point2D.ZERO;
         }
         // Mouse drags are captured by the canvas, so the event target does not identify overlays beneath the cursor.
         if (app.mapCenter != null) {
-            for (javafx.scene.Node overlay : app.mapCenter.getChildren()) {
+            for (Node overlay : app.mapCenter.getChildren()) {
                 if (overlay == app.dmCanvas || overlay.isMouseTransparent() || !overlay.isVisible()) {
                     continue;
                 }
                 var bounds = app.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
                 if (bounds.contains(cursor)) {
-                    return javafx.geometry.Point2D.ZERO;
+                    return Point2D.ZERO;
                 }
             }
         }
-        return dmmt.ui.ViewportEdgeScroll.velocity(playerViewportInteractionArea(), cursor.getX(), cursor.getY(),
+        return ViewportEdgeScroll.velocity(playerViewportInteractionArea(), cursor.getX(), cursor.getY(),
                 Tuning.PLAYER_VIEWPORT_EDGE_ZONE.get(), Tuning.PLAYER_VIEWPORT_EDGE_SPEED.get());
     }
 

@@ -25,6 +25,19 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import dmmt.service.AppSettings;
+import dmmt.audio.AudioEngine;
+import dmmt.audio.AudioLibraryService;
+import dmmt.model.DaggerheartAdversary;
+import dmmt.online.ActorTokenResources;
+import dmmt.online.Campaign;
+import dmmt.online.OnlineSessionController;
+import dmmt.online.OnlineSessionServer;
+import dmmt.online.ShippedCatalogs;
+import dmmt.ui.CompendiumWindow;
+import dmmt.ui.OnlineDialogs;
+import dmmt.ui.OnlinePlayPanel;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Online play from the DM's side: starting the online play panel and its session, the DM chat (docked or popped
@@ -33,11 +46,11 @@ import dmmt.service.AppSettings;
  */
 final class OnlinePlayController {
     private final DungeonMasterMapToolApplication app;
-    final dmmt.online.ActorTokenResources.Reader actorResourceReader = new dmmt.online.ActorTokenResources.Reader();
-    Map<String, dmmt.online.ActorTokenResources> actorResourceCache = Map.of();
+    final ActorTokenResources.Reader actorResourceReader = new ActorTokenResources.Reader();
+    Map<String, ActorTokenResources> actorResourceCache = Map.of();
     String actorResourceCampaignId;
     Stage chatStage;
-    final Map<String, dmmt.ui.CompendiumWindow> characterSheets = new java.util.LinkedHashMap<>();
+    final Map<String, CompendiumWindow> characterSheets = new LinkedHashMap<>();
 
     OnlinePlayController(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -70,7 +83,7 @@ final class OnlinePlayController {
         chatStage.setMinHeight(300);
         chatStage.setOnHidden(event -> {
             chatStage = null;
-            scene.setRoot(new javafx.scene.layout.Region());
+            scene.setRoot(new Region());
             app.chatSection.body().getChildren().setAll(app.chatView);
             app.chatView.setShown(app.chatSection.railButton().isSelected());
         });
@@ -103,10 +116,10 @@ final class OnlinePlayController {
     }
 
     boolean characterSheetHasFocus() {
-        return characterSheets.values().stream().anyMatch(dmmt.ui.CompendiumWindow::containsFocus);
+        return characterSheets.values().stream().anyMatch(CompendiumWindow::containsFocus);
     }
 
-    void openCharacterSheet(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+    void openCharacterSheet(Campaign campaign, Campaign.Actor actor) {
         if (app.onlineController == null || !app.onlineController.running() || campaign == null || actor == null
                 || !campaign.getId().equals(app.onlineController.campaign().getId())) {
             app.status("Start hosting this actor's campaign before opening its character sheet.");
@@ -124,7 +137,7 @@ final class OnlinePlayController {
         }
         try {
             String url = server.dmSheetUrl(actor.getId());
-            var window = new dmmt.ui.CompendiumWindow();
+            var window = new CompendiumWindow();
             characterSheets.put(actor.getId(), window);
             window.showSheet(app.mapCenter, server, actor.getName() + " - Character sheet", url, () -> {
                 characterSheets.remove(actor.getId());
@@ -138,7 +151,7 @@ final class OnlinePlayController {
     void createOnlinePlay() {
         Path campaigns = AppSettings.resolveConfiguredFolder(app.preferences.getFile(), Tuning.ONLINE_CAMPAIGNS_DIR.get(),
                 "dmmap-campaigns");
-        app.onlineController = new dmmt.online.OnlineSessionController(campaigns, new dmmt.online.OnlineSessionController.App() {
+        app.onlineController = new OnlineSessionController(campaigns, new OnlineSessionController.App() {
             @Override public DmProject project() { return app.state.getProject(); }
             @Override public Path projectFile() { return app.state.getProjectFile(); }
             @Override public String mapId() {
@@ -151,14 +164,14 @@ final class OnlinePlayController {
             @Override public String mapName() {
                 return app.state.getProjectFile() == null ? "" : MapBrowser.displayName(app.state.getMultiLevelFile() != null ? app.state.getMultiLevelFile() : app.state.getProjectFile());
             }
-            @Override public dmmt.online.OnlineSessionController.PlayerMap playerMap() {
+            @Override public OnlineSessionController.PlayerMap playerMap() {
                 OnlineMapCoordinator.OnlinePlayerMap live = app.onlineMaps.currentOnlineMap();
                 OnlineMapCoordinator.ParkedOnlineMap parked = app.onlineMaps.onlinePlayerMaps.get(app.onlineMaps.onlineMapKeyOf(null, live.key()));
                 return OnlineMapCoordinator.toControllerMap(parked == null ? live : parked.map);
             }
-            @Override public List<dmmt.online.OnlineSessionController.PlayerMap> playerMaps() {
+            @Override public List<OnlineSessionController.PlayerMap> playerMaps() {
                 OnlineMapCoordinator.OnlinePlayerMap live = app.onlineMaps.currentOnlineMap();
-                List<dmmt.online.OnlineSessionController.PlayerMap> maps = new ArrayList<>();
+                List<OnlineSessionController.PlayerMap> maps = new ArrayList<>();
                 if (app.onlineMaps.onlineMapOccupied(live.key(), live.key())) maps.add(OnlineMapCoordinator.toControllerMap(live));
                 for (OnlineMapCoordinator.ParkedOnlineMap entry : app.onlineMaps.onlinePlayerMaps.values()) {
                     if (!entry.map.key().equals(live.key())) maps.add(OnlineMapCoordinator.toControllerMap(entry.map));
@@ -270,10 +283,10 @@ final class OnlinePlayController {
             }
             @Override public void status(String text) { app.status(text); }
             @Override public void actorResourcesChanged() { app.tokenEditing.refreshActorTokenResources(); }
-            @Override public dmmt.audio.AudioEngine audioEngine() {
+            @Override public AudioEngine audioEngine() {
                 return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.engine();
             }
-            @Override public dmmt.audio.AudioLibraryService audioLibrary() {
+            @Override public AudioLibraryService audioLibrary() {
                 return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.library();
             }
             @Override public void changed() {
@@ -285,7 +298,7 @@ final class OnlinePlayController {
                 if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
             }
             @Override public void actorLightSettingsChanged(String campaignId, String actorId,
-                                                           dmmt.online.Campaign.ActorLightSettings settings) {
+                                                           Campaign.ActorLightSettings settings) {
                 if (app.onlinePanel != null) app.onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);
             }
             @Override public void equipmentLightRevealChanged(DmProject changedProject, String lightId) {
@@ -296,27 +309,27 @@ final class OnlinePlayController {
         });
         // Task CE3: with the setting empty, the working catalog folder beside the settings file is brought up to the shipped
         // catalogs once per run (entries the DM saved or edited are kept and reported, never replaced).
-        app.onlineController.setCompendiumDirectory(() -> dmmt.online.ShippedCatalogs.compendiumFolder(app.preferences.getFile(),
+        app.onlineController.setCompendiumDirectory(() -> ShippedCatalogs.compendiumFolder(app.preferences.getFile(),
                 Tuning.ONLINE_DAGGERHEART_DIR.get()));
         try {
             app.onlineController.refreshEquipmentLights(app.state.getProject());
         } catch (IOException | IllegalArgumentException ex) {
             app.statusFailure("Could not refresh character lights: " + ex.getMessage(), ex);
         }
-        app.onlinePanel = new dmmt.ui.OnlinePlayPanel(app.onlineController, new dmmt.ui.OnlinePlayPanel.Actions() {
-            @Override public void rosterChanged(List<dmmt.online.OnlineSessionServer.RosterEntry> entries) {
+        app.onlinePanel = new OnlinePlayPanel(app.onlineController, new OnlinePlayPanel.Actions() {
+            @Override public void rosterChanged(List<OnlineSessionServer.RosterEntry> entries) {
                 if (app.connectedPlayersOverlay != null) {
                     app.connectedPlayersOverlay.update(app.onlineController.running() ? app.onlineController.campaign() : null,
                             entries, app.onlineController.paused());
                 }
             }
-            @Override public void placeActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+            @Override public void placeActor(Campaign campaign, Campaign.Actor actor) {
                 app.tokenEditing.placeCampaignActor(campaign, actor);
             }
-            @Override public void locateOrPlaceActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+            @Override public void locateOrPlaceActor(Campaign campaign, Campaign.Actor actor) {
                 app.tokenEditing.locateOrPlaceCampaignActor(campaign, actor);
             }
-            @Override public void selectActorToken(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+            @Override public void selectActorToken(Campaign campaign, Campaign.Actor actor) {
                 if (app.state.getProject() == null || campaign == null || actor == null) return;
                 app.state.getProject().getTokens().stream()
                         .filter(token -> actor.getId().equals(token.getActorId())
@@ -327,20 +340,20 @@ final class OnlinePlayController {
                             app.renderDm();
                         });
             }
-            @Override public void openSheet(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+            @Override public void openSheet(Campaign campaign, Campaign.Actor actor) {
                 openCharacterSheet(campaign, actor);
             }
-            @Override public List<dmmt.ui.OnlinePlayPanel.MapAdversary> mapAdversaries() {
+            @Override public List<OnlinePlayPanel.MapAdversary> mapAdversaries() {
                 if (app.state.getProject() == null) return List.of();
                 return app.state.getProject().getTokens().stream().filter(app.tokenEditing::isAdversary)
                         .map(token -> {
                             DmProject.TokenDefinition definition =
                                     app.state.getProject().getTokenDefinitions().get(token.getDefinitionId());
-                            dmmt.model.DaggerheartAdversary adversary = definition.getAdversary();
-                            dmmt.model.DaggerheartAdversary.CombatState state = token.getAdversaryState();
-                            return new dmmt.ui.OnlinePlayPanel.MapAdversary(token.getId(),
-                                    java.util.Objects.requireNonNullElse(definition.getName(),
-                                            java.util.Objects.requireNonNullElse(adversary.getName(),
+                            DaggerheartAdversary adversary = definition.getAdversary();
+                            DaggerheartAdversary.CombatState state = token.getAdversaryState();
+                            return new OnlinePlayPanel.MapAdversary(token.getId(),
+                                    Objects.requireNonNullElse(definition.getName(),
+                                            Objects.requireNonNullElse(adversary.getName(),
                                                     token.getDefinitionId())),
                                     state == null ? 0 : state.getMarkedHp(), adversary.getMaxHp(),
                                     state != null && state.isDead());
@@ -352,30 +365,30 @@ final class OnlinePlayController {
             @Override public void mapAdversariesChanged() {
                 app.controls.updateOnlineSidebarVisibility();
             }
-            @Override public int foreignActorTokens(dmmt.online.Campaign campaign) {
+            @Override public int foreignActorTokens(Campaign campaign) {
                 return app.state.getProject() == null ? 0 : (int) app.state.getProject().getTokens().stream()
                         .filter(t -> TokenEditing.isForeignActorToken(t, campaign)).count();
             }
-            @Override public java.util.Set<String> actorsOnMap(dmmt.online.Campaign campaign) {
-                if (app.state.getProject() == null || campaign == null) return java.util.Set.of();
+            @Override public Set<String> actorsOnMap(Campaign campaign) {
+                if (app.state.getProject() == null || campaign == null) return Set.of();
                 return app.state.getProject().getTokens().stream()
                         .filter(t -> t.getActorId() != null && campaign.getId().equals(t.getCampaignId()))
                         .map(DmProject.TokenInstance::getActorId)
-                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                        .collect(Collectors.toUnmodifiableSet());
             }
-            @Override public Map<String, dmmt.online.ActorTokenResources> actorResources(
-                    dmmt.online.Campaign campaign) {
+            @Override public Map<String, ActorTokenResources> actorResources(
+                    Campaign campaign) {
                 return campaign != null && campaign.getId().equals(actorResourceCampaignId)
                         ? actorResourceCache : Map.of();
             }
-            @Override public void removeForeignActorTokens(dmmt.online.Campaign campaign) {
+            @Override public void removeForeignActorTokens(Campaign campaign) {
                 app.tokenEditing.removeForeignActorTokensOf(campaign);
             }
-            @Override public void campaignSelected(dmmt.online.Campaign campaign) {
+            @Override public void campaignSelected(Campaign campaign) {
                 app.tokenEditing.refreshActorTokenResources(campaign);
                 app.controls.updateOnlineSidebarVisibility();
                 String id = campaign == null ? null : campaign.getId();
-                if (java.util.Objects.equals(app.canvas.colorCampaignId, id)) return;
+                if (Objects.equals(app.canvas.colorCampaignId, id)) return;
                 app.canvas.colorCampaignId = id;
                 app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
                 if (app.controls.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
@@ -383,7 +396,7 @@ final class OnlinePlayController {
                 }
                 if (app.controls.measureColorPicker != null) {
                     app.controls.measureColorPicker.setValue(Color.web(campaign == null
-                            ? dmmt.online.Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
+                            ? Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
                 }
             }
         });
@@ -447,7 +460,7 @@ final class OnlinePlayController {
             app.status("Online Play: no campaign is being hosted.");
             return;
         }
-        dmmt.ui.OnlineDialogs.createCountdown(app.primaryStage).ifPresent(value ->
+        OnlineDialogs.createCountdown(app.primaryStage).ifPresent(value ->
                 editCountdown(() -> app.onlineController.addCountdown(value.name(), value.initialValue())));
     }
 

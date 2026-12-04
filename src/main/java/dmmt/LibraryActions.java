@@ -49,6 +49,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import dmmt.ui.PartyDock;
+import dmmt.ui.TokenBrowser;
+import java.util.concurrent.CompletableFuture;
+import javafx.stage.Window;
 
 /**
  * The map library sidebar and its actions: the map and token browsers, the browser host, importing dd2vtt maps
@@ -70,18 +74,18 @@ final class LibraryActions {
     VBox createLibrarySidebar() {
         app.mapBrowser = new MapBrowser(app.mapLibrary, createBrowserHost(), new RecentMaps(app.preferences));
         app.mapBrowser.addAction(app.mapSession.createAutoSaveMenu());
-        app.tokenBrowser = new dmmt.ui.TokenBrowser(app.tokenLibrary, app.tokenEditing::tokenDefinitionChanged);
+        app.tokenBrowser = new TokenBrowser(app.tokenLibrary, app.tokenEditing::tokenDefinitionChanged);
         mapBrowserToggle = new ToggleButton("Maps");
         mapBrowserToggle.setGraphic(Icons.icon(MaterialDesignM.MAP_OUTLINE));
         tokenBrowserToggle = new ToggleButton("Tokens");
-        tokenBrowserToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignA.ACCOUNT_CIRCLE_OUTLINE));
+        tokenBrowserToggle.setGraphic(Icons.icon(MaterialDesignA.ACCOUNT_CIRCLE_OUTLINE));
         app.controls.sessionToggle = new ToggleButton("DM Link");
-        app.controls.sessionToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignL.LAN_CONNECT));
+        app.controls.sessionToggle.setGraphic(Icons.icon(MaterialDesignL.LAN_CONNECT));
         app.controls.sessionToggle.getProperties().put("remote.lifecycle", true);
         app.sessionPanel = new RemoteSessionPanel(new RemoteSessionPanel.Actions() {
             @Override public RemoteHostingController host() { return app.remoteSession.remoteHostingController; }
             @Override public RemoteConnectionController client() { return app.remoteSession.remoteConnectionController; }
-            @Override public java.util.concurrent.CompletableFuture<RemoteHostingController.Details> start(
+            @Override public CompletableFuture<RemoteHostingController.Details> start(
                     RemoteHostingController.Configuration configuration) {
                 return app.remoteSession.startRemoteHosting(configuration);
             }
@@ -95,7 +99,7 @@ final class LibraryActions {
         app.sessionScroll.getStyleClass().add("session-scroll");
         app.sessionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         app.controls.onlineToggle = new ToggleButton("Online Play");
-        app.controls.onlineToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignE.EARTH));
+        app.controls.onlineToggle.setGraphic(Icons.icon(MaterialDesignE.EARTH));
         app.onlinePlay.createOnlinePlay();
         ToggleGroup libraryTabs = new ToggleGroup();
         mapBrowserToggle.setToggleGroup(libraryTabs);
@@ -152,7 +156,7 @@ final class LibraryActions {
         app.dmControlVisibility.register("online.party.showDisabled", app.onlinePanel.partyDock().showDisabledToggle());
         if (app.fearOverlay != null) app.fearOverlay.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
         app.tokenBrowser.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
-        dmmt.ui.PartyDock partyDock = app.onlinePanel.partyDock();
+        PartyDock partyDock = app.onlinePanel.partyDock();
         partyDock.pinnedProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_PINNED, false));
         partyDock.showDisabledProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, false));
         partyDock.pinnedProperty().addListener((obs, oldValue, value) ->
@@ -450,7 +454,7 @@ final class LibraryActions {
      * Returns the filtered list (non-duplicates are always kept), or {@code null} if the user cancelled the whole
      * import.
      */
-    List<Path> filterOutDuplicates(javafx.stage.Window owner, List<Path> sources) {
+    List<Path> filterOutDuplicates(Window owner, List<Path> sources) {
         if (app.duplicateCheckService == null || sources.isEmpty()) {
             return sources;
         }

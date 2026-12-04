@@ -10,6 +10,7 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.KeyCode;
 import javafx.scene.paint.Color;
 import java.util.BitSet;
+import javafx.scene.input.KeyEvent;
 
 /**
  * Editing fog of war: the reveal and hide brushes and rectangles, filling and clearing all fog, revealing a room
@@ -162,11 +163,11 @@ final class FogEditing {
     }
 
     void installRoomPreviewKeyFilter(Scene scene) {
-        scene.addEventFilter(javafx.scene.input.KeyEvent.ANY, event -> {
-            if (event.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED
-                    || event.getEventType() == javafx.scene.input.KeyEvent.KEY_RELEASED) {
+        scene.addEventFilter(KeyEvent.ANY, event -> {
+            if (event.getEventType() == KeyEvent.KEY_PRESSED
+                    || event.getEventType() == KeyEvent.KEY_RELEASED) {
                 roomHidePreview = event.getCode() == KeyCode.SHIFT
-                        ? event.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED
+                        ? event.getEventType() == KeyEvent.KEY_PRESSED
                         : event.isShiftDown();
             }
         });

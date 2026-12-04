@@ -59,6 +59,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import dmmt.online.Campaign;
+import dmmt.ui.DmChatView;
+import dmmt.ui.DmEffectsDialog;
+import dmmt.ui.HandoutsPanel;
+import dmmt.ui.PartyDock;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.IntConsumer;
+import javafx.beans.binding.Bindings;
+import javafx.scene.Node;
+import javafx.scene.shape.Circle;
+import javafx.util.StringConverter;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignH;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignO;
 
 /**
  * The DM controls panel: its sections, rows and controls, keeping the controls in sync with the open map and the
@@ -102,7 +115,7 @@ final class ControlsPanel {
     ToggleButton textPlayerToggle;
     ToggleButton textAutoSizeToggle;
     Button removeLightButton;
-    final java.util.List<Button> lightRevealButtons = new java.util.ArrayList<>();
+    final List<Button> lightRevealButtons = new ArrayList<>();
     Button deleteTextButton;
     Button deleteEffectButton;
     ToggleButton fogToggleButton;
@@ -110,7 +123,7 @@ final class ControlsPanel {
     Label playerZoomValue;
     ToggleButton freezePlayerButton;
     final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
-    final java.util.Map<String, ControlSection> dmSections = new java.util.LinkedHashMap<>();
+    final Map<String, ControlSection> dmSections = new LinkedHashMap<>();
     ToggleButton compendiumButton;
     ToggleButton customEffectsButton;
     ControlSection filesSection;
@@ -307,7 +320,7 @@ final class ControlsPanel {
         overlayTextureBox = new ComboBox<>();
         overlayTextureBox.getItems().addAll(OverlayTextures.KINDS);
         overlayTextureBox.setValue(app.overlayEditing.overlayTexture);
-        overlayTextureBox.setConverter(new javafx.util.StringConverter<>() {
+        overlayTextureBox.setConverter(new StringConverter<>() {
             @Override
             public String toString(String kind) {
                 return kind == null ? "" : OverlayTextures.label(kind);
@@ -668,7 +681,7 @@ final class ControlsPanel {
         HBox.setHgrow(playerZoomRow, Priority.ALWAYS);
 
         HBox weatherRow = app.atmosphere.weatherRow();
-        app.atmosphere.weatherIndoorsToggle = Icons.toggle(org.kordamp.ikonli.materialdesign2.MaterialDesignH.HOME_OUTLINE,
+        app.atmosphere.weatherIndoorsToggle = Icons.toggle(MaterialDesignH.HOME_OUTLINE,
                 "Weather indoors - allow the selected weather inside enclosed rooms; saved globally for this weather type.");
         app.atmosphere.weatherIndoorsToggle.setOnAction(e -> {
             WeatherType type = WeatherType.from(app.atmosphere.currentWeather().getType());
@@ -718,20 +731,20 @@ final class ControlsPanel {
             app.audioControls.setApiControlsChangedHandler(this::registerAudioApiControls);
         }
 
-        app.chatView = new dmmt.ui.DmChatView(app.preferences.getBoolean("ui.chat.secretRoll", false),
+        app.chatView = new DmChatView(app.preferences.getBoolean("ui.chat.secretRoll", false),
                 secret -> app.preferences.putBoolean("ui.chat.secretRoll", secret));
         app.chatSection = new ControlSection("Chat", MaterialDesignC.CHAT_OUTLINE, "chat", app.chatView);
-        app.chatSection.addHeaderAction(Icons.button(org.kordamp.ikonli.materialdesign2.MaterialDesignO.OPEN_IN_NEW,
+        app.chatSection.addHeaderAction(Icons.button(MaterialDesignO.OPEN_IN_NEW,
                 "Pop the chat out into its own window", app.onlinePlay::popOutChat));
         var chatIcon = Icons.icon(MaterialDesignC.CHAT_OUTLINE);
-        var unreadDot = new javafx.scene.shape.Circle(4);
+        var unreadDot = new Circle(4);
         unreadDot.getStyleClass().add("rail-unread-dot");
         unreadDot.setMouseTransparent(true);
         unreadDot.visibleProperty().bind(app.chatView.unreadProperty());
         StackPane chatGraphic = new StackPane(chatIcon, unreadDot);
         StackPane.setAlignment(unreadDot, Pos.TOP_RIGHT);
         app.chatSection.railButton().setGraphic(chatGraphic);
-        compendiumButton = Icons.toggle(org.kordamp.ikonli.materialdesign2.MaterialDesignB.BOOK_OPEN_VARIANT, "Compendium");
+        compendiumButton = Icons.toggle(MaterialDesignB.BOOK_OPEN_VARIANT, "Compendium");
         compendiumButton.getStyleClass().add("rail-toggle");
         compendiumButton.setOnAction(event -> {
             if (!compendiumButton.isSelected()) {
@@ -744,22 +757,22 @@ final class ControlsPanel {
                 app.status("Start hosting a campaign before opening the compendium.");
             }
         });
-        customEffectsButton = Icons.toggle(org.kordamp.ikonli.materialdesign2.MaterialDesignA.AUTO_FIX,
+        customEffectsButton = Icons.toggle(MaterialDesignA.AUTO_FIX,
                 "Custom effects: give buffs and debuffs to player characters");
         customEffectsButton.getStyleClass().add("rail-toggle");
         customEffectsButton.setOnAction(event -> {
             customEffectsButton.setSelected(false);
             if (app.onlineController != null && app.onlineController.running()) {
-                dmmt.ui.DmEffectsDialog.show(app.primaryStage, app.onlineController.campaign(), app.onlineController.server());
+                DmEffectsDialog.show(app.primaryStage, app.onlineController.campaign(), app.onlineController.server());
             } else {
                 app.status("Start hosting a campaign before applying custom effects.");
             }
         });
-        app.handoutsPanel = new dmmt.ui.HandoutsPanel(() -> app.mapCenter, app::status);
-        filesSection = new ControlSection("Handouts", org.kordamp.ikonli.materialdesign2.MaterialDesignF.FOLDER_IMAGE, "files", app.handoutsPanel);
+        app.handoutsPanel = new HandoutsPanel(() -> app.mapCenter, app::status);
+        filesSection = new ControlSection("Handouts", MaterialDesignF.FOLDER_IMAGE, "files", app.handoutsPanel);
 
         measureGroup = new ToggleGroup();
-        measureColorPicker = new ColorPicker(Color.web(dmmt.online.Campaign.DEFAULT_DM_COLOR));
+        measureColorPicker = new ColorPicker(Color.web(Campaign.DEFAULT_DM_COLOR));
         Icons.tooltip(measureColorPicker, "Color for new measurements");
         HBox measureRow = row();
         for (var spec : List.of(
@@ -768,7 +781,7 @@ final class ControlsPanel {
                 new Object[]{"cone", MaterialDesignT.TRIANGLE_OUTLINE, "Cone: drag from the tip outward (60 degrees)"},
                 new Object[]{"rect", MaterialDesignR.RECTANGLE_OUTLINE, "Rectangle: drag corner to corner"})) {
             String kind = (String) spec[0];
-            ToggleButton button = Icons.toggle((org.kordamp.ikonli.Ikon) spec[1], (String) spec[2]);
+            ToggleButton button = Icons.toggle((Ikon) spec[1], (String) spec[2]);
             button.setUserData(kind);
             button.setToggleGroup(measureGroup);
             button.setOnAction(e -> app.canvas.setMeasureMode(button.isSelected() ? kind : null));
@@ -865,7 +878,7 @@ final class ControlsPanel {
             chatShown[0] = chatOpen;
             scroll.setFitToHeight(chatOpen);
             if (chatOpen) {
-                VBox.setVgrow(dmSections.get("chat"), javafx.scene.layout.Priority.ALWAYS);
+                VBox.setVgrow(dmSections.get("chat"), Priority.ALWAYS);
             }
             scroll.requestLayout();
             // The page stays loaded while the flyout is closed; it only learns whether it is on screen.
@@ -903,13 +916,13 @@ final class ControlsPanel {
         return panel;
     }
 
-    HBox row(javafx.scene.Node... nodes) {
+    HBox row(Node... nodes) {
         HBox row = new HBox(nodes);
         row.getStyleClass().add("control-row");
         return row;
     }
 
-    HBox calibrationRow(String title, javafx.scene.Node control) {
+    HBox calibrationRow(String title, Node control) {
         Label label = mutedLabel(title);
         label.setMinWidth(136);
         HBox box = new HBox(8, label, control);
@@ -945,7 +958,7 @@ final class ControlsPanel {
     }
 
     Spinner<Integer> fpsSpinner(String key, int initial, int min, int max, String tooltip,
-                                        java.util.function.IntConsumer apply) {
+                                        IntConsumer apply) {
         Spinner<Integer> spinner = new Spinner<>();
         spinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(min, max,
                 Math.max(min, Math.min(max, initial)), 5));
@@ -995,7 +1008,7 @@ final class ControlsPanel {
         app.dmControlVisibility.apply(app.preferences.hiddenControls());
         app.onlinePlay.updateCountdownOverlay();
         updateSelectionControls();
-        java.util.Set<String> hidden = app.preferences.hiddenSections();
+        Set<String> hidden = app.preferences.hiddenSections();
         if (app.library.tokenBrowserToggle != null) {
             boolean visible = !hidden.contains("tokens") && !app.preferences.hiddenControls().contains("tokens.browser");
             app.library.tokenBrowserToggle.setVisible(visible);
@@ -1062,7 +1075,7 @@ final class ControlsPanel {
      * Floats the party strip at the left edge of the map, below the DM overlays, and moves the level switcher and the
      * connected-players overlay right so the strip (or the open panel) never covers them.
      */
-    void placePartyDock(dmmt.ui.PartyDock dock) {
+    void placePartyDock(PartyDock dock) {
         if (app.mapCenter == null) return;
         StackPane.setAlignment(dock, Pos.TOP_LEFT);
         StackPane.setMargin(dock, new Insets(10));
@@ -1077,11 +1090,11 @@ final class ControlsPanel {
         if (app.connectedPlayersOverlay != null) {
             app.connectedPlayersOverlay.heightProperty().addListener((obs, was, now) -> fit.run());
             app.connectedPlayersOverlay.visibleProperty().addListener((obs, was, now) -> fit.run());
-            app.connectedPlayersOverlay.translateXProperty().bind(javafx.beans.binding.Bindings.when(dock.visibleProperty())
+            app.connectedPlayersOverlay.translateXProperty().bind(Bindings.when(dock.visibleProperty())
                     .then(dock.stripWidthProperty().add(4)).otherwise(0));
         }
         if (app.multiLevel.levelSwitcher != null) {
-            app.multiLevel.levelSwitcher.translateXProperty().bind(javafx.beans.binding.Bindings.when(dock.visibleProperty())
+            app.multiLevel.levelSwitcher.translateXProperty().bind(Bindings.when(dock.visibleProperty())
                     .then(dock.widthProperty().add(8)).otherwise(0));
         }
         fit.run();
@@ -1089,11 +1102,11 @@ final class ControlsPanel {
 
     void updateOnlineSidebarVisibility() {
         if (app.onlinePanel == null || app.onlineController == null || app.leftColumn == null) return;
-        java.util.Set<String> hiddenSections = app.preferences.hiddenSections();
-        java.util.Set<String> hiddenControls = app.preferences.hiddenControls();
+        Set<String> hiddenSections = app.preferences.hiddenSections();
+        Set<String> hiddenControls = app.preferences.hiddenControls();
         boolean available = app.onlineController.running()
                 || !hiddenSections.contains("online") && !hiddenControls.contains("online.browser");
-        dmmt.ui.PartyDock dock = app.onlinePanel.partyDock();
+        PartyDock dock = app.onlinePanel.partyDock();
         boolean showParty = available && !hiddenControls.contains("online.party")
                 && (app.onlinePanel.selectedCampaign() != null || dock.hasMapAdversaries());
         dock.setVisible(showParty);
@@ -1133,7 +1146,7 @@ final class ControlsPanel {
                 app.atmosphere.weatherIntensitySlider.setDisable(WeatherType.from(weather.getType()) == WeatherType.NONE);
                 app.atmosphere.lightningIntervalCommitted = weather.getLightningIntervalSeconds();
                 app.atmosphere.lightningIntervalSlider.setValue(weather.getLightningIntervalSeconds());
-                app.atmosphere.lightningIntervalValue.setText(String.format(java.util.Locale.ROOT, "%.1f s", weather.getLightningIntervalSeconds()));
+                app.atmosphere.lightningIntervalValue.setText(String.format(Locale.ROOT, "%.1f s", weather.getLightningIntervalSeconds()));
                 app.atmosphere.lightningIntervalSlider.setDisable(WeatherType.from(weather.getType()) != WeatherType.THUNDERSTORM);
                 app.atmosphere.syncWeatherIndoorsToggle();
             }
@@ -1197,8 +1210,8 @@ final class ControlsPanel {
             app.applyLocalApiSettings();
             app.synchronizeAudioControls();
         }, query -> app.remoteSession.remoteConnectionController == null
-                ? java.util.concurrent.CompletableFuture.failedFuture(
-                        new java.io.IOException("No connected host is available for folder browsing."))
+                ? CompletableFuture.failedFuture(
+                        new IOException("No connected host is available for folder browsing."))
                 : app.remoteSession.remoteConnectionController.directories(query));
     }
 

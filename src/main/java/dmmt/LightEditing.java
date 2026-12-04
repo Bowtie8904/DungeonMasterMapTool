@@ -23,6 +23,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import dmmt.online.Campaign;
+import dmmt.service.JsonMappers;
+import java.io.UncheckedIOException;
+import javafx.scene.shape.Rectangle;
 
 /**
  * Editing light sources: placing preset lights, the light context menu and properties, enabling, revealing and
@@ -51,7 +55,7 @@ final class LightEditing {
     }
 
     /** The shared light options; token lights omit removal because they are switched off instead. */
-    java.util.List<MenuItem> lightMenuItems(DmProject.LightSource light, boolean withRemove) {
+    List<MenuItem> lightMenuItems(DmProject.LightSource light, boolean withRemove) {
         String id = light.getId();
 
         CheckMenuItem power = new CheckMenuItem("Light on");
@@ -121,7 +125,7 @@ final class LightEditing {
             RadioMenuItem item = new RadioMenuItem(option.name());
             item.setToggleGroup(colorGroup);
             item.setSelected(color.equalsIgnoreCase(light.getColor()));
-            javafx.scene.shape.Rectangle swatch = new javafx.scene.shape.Rectangle(12, 12, Color.web(color));
+            Rectangle swatch = new Rectangle(12, 12, Color.web(color));
             item.setGraphic(swatch);
             item.setOnAction(e -> updateLight(id, "Change light color", l -> l.setColor(color)));
             colorMenu.getItems().add(item);
@@ -142,7 +146,7 @@ final class LightEditing {
         shadows.setSelected(light.isCastsShadows());
         shadows.setOnAction(e -> updateLight(id, "Toggle light wall blocking", l -> l.setCastsShadows(shadows.isSelected())));
 
-        java.util.List<MenuItem> items = new java.util.ArrayList<>(java.util.List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
+        List<MenuItem> items = new ArrayList<>(List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
         if (withRemove) {
             MenuItem remove = new MenuItem("Remove light");
             remove.setOnAction(e -> removeLight(id));
@@ -173,7 +177,7 @@ final class LightEditing {
         mutator.accept(after);
         if (equipmentLightToken(id) != null) {
             try {
-                setCharacterLight(id, dmmt.online.Campaign.ActorLightSettings.from(after,
+                setCharacterLight(id, Campaign.ActorLightSettings.from(after,
                         app.state.getProject().getMap().getGrid().getPixelsPerCell()), label);
             } catch (IOException | IllegalArgumentException ex) {
                 Dialogs.error(app.primaryStage, "Could not change character light", ex.getMessage());
@@ -191,16 +195,16 @@ final class LightEditing {
                 .findFirst().orElse(null);
     }
 
-    void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label) throws IOException {
+    void setCharacterLight(String lightId, Campaign.ActorLightSettings settings, String label) throws IOException {
         var token = equipmentLightToken(lightId);
         if (token == null) throw new IllegalArgumentException("This token no longer has an equipped character light.");
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             if (!app.remoteWorkspace.remoteEditsReady() || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.remoteOperationLink == null)
                 throw new IOException("Wait for host confirmation and finish the current edit before changing character lights.");
-            var mapper = dmmt.service.JsonMappers.create();
+            var mapper = JsonMappers.create();
             var payload = mapper.createObjectNode().put("context", app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId().toString())
                     .put("lightId", lightId);
-            payload.set("before", mapper.valueToTree(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
+            payload.set("before", mapper.valueToTree(Campaign.ActorLightSettings.from(token.getEquipmentLight(),
                     app.state.getProject().getMap().getGrid().getPixelsPerCell())));
             payload.set("after", mapper.valueToTree(settings));
             app.remoteOperationLink.command("actorLights", "update", payload).whenComplete((reply, failure) -> Platform.runLater(() -> {
@@ -233,7 +237,7 @@ final class LightEditing {
                 applyCharacterLight(campaignId, actorId, previous);
                 for (int i = 0; i < players.size(); i++) restoreCharacterLightPlayerFog(players.get(i), playerBefore.get(i));
             });
-        } catch (java.io.UncheckedIOException ex) {
+        } catch (UncheckedIOException ex) {
             throw ex.getCause();
         }
         app.status(label + ". Applies to every token for this character.");
@@ -245,11 +249,11 @@ final class LightEditing {
         if (parked != null) parked.lighting.markPersistentRevealsApplied(players);
     }
 
-    void applyCharacterLight(String campaignId, String actorId, dmmt.online.Campaign.ActorLightSettings settings) {
+    void applyCharacterLight(String campaignId, String actorId, Campaign.ActorLightSettings settings) {
         try {
             app.onlineController.setActorLightSettings(campaignId, actorId, settings);
         } catch (IOException | IllegalArgumentException ex) {
-            throw new java.io.UncheckedIOException(ex instanceof IOException io ? io : new IOException(ex.getMessage(), ex));
+            throw new UncheckedIOException(ex instanceof IOException io ? io : new IOException(ex.getMessage(), ex));
         }
     }
 
@@ -273,9 +277,9 @@ final class LightEditing {
         light.setFlicker(copy.getFlicker());
     }
 
-    java.util.List<String> selectedLightIds() {
+    List<String> selectedLightIds() {
         app.groupSelection.pruneGroup();
-        java.util.List<String> ids = new java.util.ArrayList<>();
+        List<String> ids = new ArrayList<>();
         for (String key : app.state.getGroupKeys()) {
             if (key.startsWith("light:")) {
                 ids.add(GroupSelection.keyId(key));
@@ -304,8 +308,8 @@ final class LightEditing {
     }
 
     void setSelectedLightsEnabled(boolean on) {
-        java.util.List<DmProject.LightSource> before = new java.util.ArrayList<>();
-        java.util.List<DmProject.LightSource> after = new java.util.ArrayList<>();
+        List<DmProject.LightSource> before = new ArrayList<>();
+        List<DmProject.LightSource> after = new ArrayList<>();
         for (String id : selectedLightIds()) {
             DmProject.LightSource light = findLightById(id);
             if (light != null && light.isEnabled() != on) {
@@ -325,8 +329,8 @@ final class LightEditing {
     }
 
     void setSelectedLightsReveal(DmProject.RevealMode mode) {
-        java.util.List<DmProject.LightSource> before = new java.util.ArrayList<>();
-        java.util.List<DmProject.LightSource> after = new java.util.ArrayList<>();
+        List<DmProject.LightSource> before = new ArrayList<>();
+        List<DmProject.LightSource> after = new ArrayList<>();
         for (String id : selectedLightIds()) {
             DmProject.LightSource light = findLightById(id);
             DmProject.RevealMode current = light == null || light.getRevealMode() == null
@@ -348,7 +352,7 @@ final class LightEditing {
     }
 
     void removeSelectedLights() {
-        java.util.List<String> ids = selectedLightIds();
+        List<String> ids = selectedLightIds();
         if (ids.isEmpty()) {
             return;
         }
@@ -356,7 +360,7 @@ final class LightEditing {
             removeLight(ids.get(0));
             return;
         }
-        java.util.List<DmProject.LightSource> backups = new java.util.ArrayList<>();
+        List<DmProject.LightSource> backups = new ArrayList<>();
         for (String id : ids) {
             backups.add(cloneLight(findLightById(id)));
         }

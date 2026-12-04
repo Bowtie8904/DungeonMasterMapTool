@@ -6,70 +6,39 @@ import dmmt.app.LocalApiRoutes;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorTool;
-import dmmt.api.FxApiDispatcher;
 import dmmt.api.LocalApiServer;
 import dmmt.lighting.LightingEngine;
-import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
-import dmmt.model.FogMask;
-import dmmt.model.MultiLevelManifest;
-import dmmt.remote.RemoteAssetStore;
-import dmmt.remote.RemoteProjectChanges;
 import dmmt.remote.RemoteWorkspaceAuthority;
-import dmmt.remote.RemoteWorkspaceHost;
-import dmmt.remote.RemoteWorkspaceReplica;
 import dmmt.remote.RemoteSettingsLink;
-import dmmt.remote.RemoteProjectDocument;
-import dmmt.remote.RemoteHostingController;
-import dmmt.remote.RemoteConnectionController;
-import dmmt.remote.RemoteSessionStorage;
 import dmmt.remote.RemotePlayerSession;
 import dmmt.remote.RemotePlayerLink;
 import dmmt.remote.RemoteHandoutSession;
 import dmmt.remote.RemoteHandoutLink;
-import dmmt.remote.RemoteSaves;
 import dmmt.remote.RemoteSaveLink;
 import dmmt.remote.RemoteHandouts;
 import dmmt.ui.RemoteSessionPanel;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.FrameProfiler;
-import dmmt.render.HistoryFeedback;
 import dmmt.render.OverlayTextures;
 import dmmt.render.PerformanceMode;
-import dmmt.render.WeatherEffects;
 import dmmt.render.WeatherType;
-import dmmt.service.BatchImportService;
 import dmmt.service.Dd2vttImportService;
 import dmmt.service.DuplicateCheckService;
 import dmmt.service.FogService;
 import dmmt.service.MapRotationService;
-import dmmt.service.MapExportService;
 import dmmt.service.MapLibraryService;
-import dmmt.service.MapTagService;
-import dmmt.service.MultiLevelService;
-import dmmt.service.RoomFillService;
-import dmmt.service.RecentMaps;
 import dmmt.service.ProjectService;
 import dmmt.service.Tuning;
 import dmmt.ui.AudioControls;
 import dmmt.ui.ControlSection;
 import dmmt.ui.ControlVisibility;
-import dmmt.ui.Dialogs;
-import dmmt.ui.DuplicateMapsDialog;
 import dmmt.ui.HandoutWindow;
 import dmmt.ui.RecentHandouts;
 import dmmt.ui.Icons;
-import dmmt.ui.LevelListDialog;
 import dmmt.ui.MapBrowser;
-import dmmt.ui.MapLocationDialog;
-import dmmt.ui.MapTagsDialog;
-import dmmt.ui.PlayerViewTransition;
-import dmmt.ui.SettingsWindow;
-import dmmt.ui.WindowsPlayerWindow;
-import dmmt.render.TextBoxGeometry;
 import dmmt.ui.TextBoxEditor;
 import javafx.animation.AnimationTimer;
-import javafx.animation.PauseTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.property.DoubleProperty;
@@ -77,56 +46,25 @@ import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Rectangle2D;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.effect.BlendMode;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckMenuItem;
-import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
-import javafx.scene.control.Menu;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.Slider;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.GridPane;
-import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.javafx.FontIcon;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignB;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignG;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignI;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignT;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignU;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignV;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
 import javafx.scene.image.Image;
-import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
-import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -134,40 +72,57 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.stage.DirectoryChooser;
-import javafx.stage.FileChooser;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 import javafx.util.Duration;
 
-import dmmt.render.ImagePyramidBuilder;
-import dmmt.render.ImagePyramidStore;
-import dmmt.service.AdjacentLevelPrefetch;
 import dmmt.service.WorkScheduler;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.BitSet;
-import java.util.Comparator;
-import java.util.Deque;
-import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
-import java.util.function.Function;
 import dmmt.log.Log;
 import dmmt.service.AppSettings;
+import dmmt.online.ActorTokenArtwork;
+import dmmt.online.Campaign;
+import dmmt.online.OnlineMeasurement;
+import dmmt.online.OnlineSessionController;
+import dmmt.remote.RemoteHandoutLibrary;
+import dmmt.remote.RemoteMaps;
+import dmmt.remote.RemoteOperationLink;
+import dmmt.service.TokenLibraryService;
+import dmmt.ui.CompendiumWindow;
+import dmmt.ui.ConnectedPlayersOverlay;
+import dmmt.ui.CountdownOverlay;
+import dmmt.ui.DmChatView;
+import dmmt.ui.FearOverlay;
+import dmmt.ui.HandoutsPanel;
+import dmmt.ui.LinkOpener;
+import dmmt.ui.OnlineMeasurementOverlay;
+import dmmt.ui.OnlinePlayPanel;
+import dmmt.ui.PartyDock;
+import dmmt.ui.RemoteTransferOverlay;
+import dmmt.ui.TokenBrowser;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Objects;
+import java.util.stream.IntStream;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.control.OverrunStyle;
+import javafx.scene.input.DragEvent;
+import javafx.scene.input.InputEvent;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.stage.Popup;
 
 public class DungeonMasterMapToolApplication extends Application {
     static final Log LOG = Log.of(DungeonMasterMapToolApplication.class);
@@ -205,21 +160,21 @@ public class DungeonMasterMapToolApplication extends Application {
     final EditorState state = new EditorState();
     LocalApiServer localApiServer;
     DmControlApi controlApi;
-    dmmt.remote.RemoteOperationLink remoteOperationLink;
-    dmmt.remote.RemoteMaps remoteMapsHost;
+    RemoteOperationLink remoteOperationLink;
+    RemoteMaps remoteMapsHost;
     HBox applicationStatusBar;
     HBox audioStatusSection;
     boolean remoteOnlyAudioControls;
     RemoteSettingsLink remoteSettingsLink;
     RemotePlayerLink remotePlayerLink;
     RemotePlayerSession remotePlayerHost;
-    dmmt.ui.OnlinePlayPanel onlinePanel;
+    OnlinePlayPanel onlinePanel;
     VBox leftColumn;
     Region onlineScroll;
-    dmmt.online.OnlineSessionController onlineController;
+    OnlineSessionController onlineController;
     RemoteSessionPanel sessionPanel;
     ScrollPane sessionScroll;
-    final Map<String, javafx.scene.Node> extraApiControls = new java.util.LinkedHashMap<>();
+    final Map<String, Node> extraApiControls = new LinkedHashMap<>();
     final Dd2vttImportService dd2vttImportService = new Dd2vttImportService();
     /** Created once {@link #mapLibrary} exists, see {@link #start}. */
     DuplicateCheckService duplicateCheckService;
@@ -246,21 +201,21 @@ public class DungeonMasterMapToolApplication extends Application {
     Canvas dmFogCanvas;
     Label statusLabel;
     Label playerOutputLabel;
-    private javafx.scene.control.Tooltip statusTooltip;
+    private Tooltip statusTooltip;
     ComboBox<String> playerScreenSelector;
     Stage primaryStage;
     MapLibraryService mapLibrary;
     MapBrowser mapBrowser;
-    dmmt.ui.TokenBrowser tokenBrowser;
+    TokenBrowser tokenBrowser;
     ToggleButton sidebarToggle;
-    final dmmt.service.TokenLibraryService tokenLibrary = dmmt.service.TokenLibraryService.configured();
+    final TokenLibraryService tokenLibrary = TokenLibraryService.configured();
     HBox imageUnlockBanner;
     HBox onlinePausedBanner;
-    dmmt.ui.FearOverlay fearOverlay;
-    dmmt.ui.ConnectedPlayersOverlay connectedPlayersOverlay;
-    dmmt.ui.CountdownOverlay countdownOverlay;
+    FearOverlay fearOverlay;
+    ConnectedPlayersOverlay connectedPlayersOverlay;
+    CountdownOverlay countdownOverlay;
     /** The DM chat: the browser chat page (DC3) in a WebView; it replaced the former native chat panel. */
-    dmmt.ui.DmChatView chatView;
+    DmChatView chatView;
     Runnable flyoutRelayout;
     ControlSection chatSection;
 
@@ -269,8 +224,8 @@ public class DungeonMasterMapToolApplication extends Application {
         return compendiumWindow.containsFocus() || onlinePlay.characterSheetHasFocus()
                 || chatView != null && chatView.containsFocus(scene);
     }
-    dmmt.ui.HandoutsPanel handoutsPanel;
-    final dmmt.ui.CompendiumWindow compendiumWindow = new dmmt.ui.CompendiumWindow();
+    HandoutsPanel handoutsPanel;
+    final CompendiumWindow compendiumWindow = new CompendiumWindow();
 
     final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
     boolean showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
@@ -281,8 +236,8 @@ public class DungeonMasterMapToolApplication extends Application {
     RemoteHandoutLink remoteHandoutLink;
     RemoteSaveLink remoteSaveLink;
     boolean remoteSaveQueued;
-    java.util.UUID remoteSaveContext;
-    dmmt.remote.RemoteHandoutLibrary remoteHandoutLibrary;
+    UUID remoteSaveContext;
+    RemoteHandoutLibrary remoteHandoutLibrary;
     boolean snapLayersToGrid;
     StackPane mapCenter;
     Region dmControls;
@@ -298,10 +253,10 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean dmHoverPending;
     private long dmOverlayRedraws;
     private Label metricsLabel;
-    private javafx.scene.control.Tooltip metricsTooltip;
-    private javafx.stage.Popup diagnosticsPopup;
+    private Tooltip metricsTooltip;
+    private Popup diagnosticsPopup;
     private ToggleButton diagnosticsToggle;
-    private final Map<String, Long> metricsSectionNanos = new java.util.HashMap<>();
+    private final Map<String, Long> metricsSectionNanos = new HashMap<>();
     private long metricsWindowStart;
     private int metricsFrames;
     private long metricsNanosSum;
@@ -433,7 +388,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
 
         @Override
-        public void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label)
+        public void setCharacterLight(String lightId, Campaign.ActorLightSettings settings, String label)
                 throws IOException {
             lightEditing.setCharacterLight(lightId, settings, label);
         }
@@ -465,7 +420,7 @@ public class DungeonMasterMapToolApplication extends Application {
     static List<Image> appIcons() {
         if (appIcons == null) {
             var url = DungeonMasterMapToolApplication.class.getResource(APP_ICON_RESOURCE);
-            appIcons = url == null ? List.of() : java.util.stream.IntStream.of(16, 24, 32, 48, 64, 128, 256)
+            appIcons = url == null ? List.of() : IntStream.of(16, 24, 32, 48, 64, 128, 256)
                     .mapToObj(size -> new Image(url.toExternalForm(), size, size, true, true))
                     .toList();
         }
@@ -475,7 +430,7 @@ public class DungeonMasterMapToolApplication extends Application {
     @Override
     public void start(Stage stage) {
         this.primaryStage = stage;
-        dmmt.ui.LinkOpener.install(getHostServices());
+        LinkOpener.install(getHostServices());
         FogService.setCellsPerGrid(preferences.getInt(PREF_FOG_CELLS_PER_GRID, FogService.DEFAULT_CELLS_PER_GRID));
         CanvasMapRenderer.setFogSoftness(preferences.getDouble(PREF_FOG_SOFTNESS, CanvasMapRenderer.DEFAULT_FOG_SOFTNESS));
         CanvasMapRenderer.setFogFadeEnabled(preferences.getBoolean(PREF_FOG_FADE, true));
@@ -548,7 +503,7 @@ public class DungeonMasterMapToolApplication extends Application {
         onlineMaps.onlineMapControls = onlineMaps.createOnlineMapControls();
         onlineMaps.updateOnlineMapControls();
         center.getChildren().addAll(chip, topBanners, multiLevel.levelSwitcher, controlsRegion);
-        fearOverlay = new dmmt.ui.FearOverlay(delta -> {
+        fearOverlay = new FearOverlay(delta -> {
             if (onlineController != null) onlineController.adjustFear(delta);
         }, () -> {
             if (onlineController != null) onlineController.endScene();
@@ -557,14 +512,14 @@ public class DungeonMasterMapToolApplication extends Application {
         });
         fearOverlay.setLeadingControls(onlineMaps.onlineMapControls);
         center.getChildren().add(fearOverlay);
-        connectedPlayersOverlay = new dmmt.ui.ConnectedPlayersOverlay();
+        connectedPlayersOverlay = new ConnectedPlayersOverlay();
         StackPane.setAlignment(connectedPlayersOverlay, Pos.BOTTOM_LEFT);
         StackPane.setMargin(connectedPlayersOverlay, new Insets(0, 0, 24, 25));
         center.getChildren().add(connectedPlayersOverlay);
         fearOverlay.onReservedHeightChanged(() -> {
             if (flyoutRelayout != null) flyoutRelayout.run();
         });
-        countdownOverlay = new dmmt.ui.CountdownOverlay(onlinePlay::createCountdown,
+        countdownOverlay = new CountdownOverlay(onlinePlay::createCountdown,
                 (id, delta) -> onlinePlay.editCountdown(() -> onlineController.stepCountdown(id, delta)),
                 id -> onlinePlay.editCountdown(() -> onlineController.deleteCountdown(id)));
         StackPane.setAlignment(countdownOverlay, Pos.TOP_RIGHT);
@@ -573,7 +528,7 @@ public class DungeonMasterMapToolApplication extends Application {
         center.getChildren().add(countdownOverlay);
         dmControlVisibility.register("online.countdowns.add", countdownOverlay.addButton());
         center.getChildren().add(canvas.createBrushSizeLabel());
-        remoteMaps.remoteTransferOverlay = new dmmt.ui.RemoteTransferOverlay();
+        remoteMaps.remoteTransferOverlay = new RemoteTransferOverlay();
         center.getChildren().add(remoteMaps.remoteTransferOverlay);
         if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
             center.getChildren().add(audioControls.overlayLayer());
@@ -600,7 +555,7 @@ public class DungeonMasterMapToolApplication extends Application {
         statusLabel = new Label("Ready");
         statusLabel.setMinWidth(0);
         statusLabel.setMaxWidth(Double.MAX_VALUE);
-        statusLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+        statusLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
         statusLabel.getStyleClass().add("status-message");
         statusTooltip = Icons.tooltip("Current application activity");
         statusLabel.setTooltip(statusTooltip);
@@ -628,13 +583,13 @@ public class DungeonMasterMapToolApplication extends Application {
         metricsLabel.setMaxWidth(460);
         metricsLabel.getStyleClass().add("diagnostics-metrics");
         metricsTooltip = Icons.tooltip("Waiting for the first frames...");
-        javafx.scene.control.Tooltip.install(metricsLabel, metricsTooltip);
+        Tooltip.install(metricsLabel, metricsTooltip);
         Label diagnosticsTitle = new Label("Rendering diagnostics");
         diagnosticsTitle.getStyleClass().add("diagnostics-title");
         VBox diagnosticsContent = new VBox(6, diagnosticsTitle, metricsLabel);
         diagnosticsContent.getStyleClass().add("diagnostics-popup");
         diagnosticsContent.getStylesheets().add(Icons.STYLESHEET);
-        diagnosticsPopup = new javafx.stage.Popup();
+        diagnosticsPopup = new Popup();
         diagnosticsPopup.getContent().add(diagnosticsContent);
         diagnosticsPopup.setAutoHide(false);
         diagnosticsPopup.setHideOnEscape(false);
@@ -642,7 +597,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 "Show rendering diagnostics (FPS, frame timing and memory)");
         diagnosticsToggle.setOnAction(event -> {
             if (diagnosticsToggle.isSelected()) {
-                javafx.geometry.Bounds anchor = diagnosticsToggle.localToScreen(diagnosticsToggle.getBoundsInLocal());
+                Bounds anchor = diagnosticsToggle.localToScreen(diagnosticsToggle.getBoundsInLocal());
                 if (anchor == null) {
                     diagnosticsToggle.setSelected(false);
                     return;
@@ -652,9 +607,9 @@ public class DungeonMasterMapToolApplication extends Application {
                     if (!diagnosticsPopup.isShowing()) {
                         return;
                     }
-                    javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getScreensForRectangle(
+                    Rectangle2D screen = Screen.getScreensForRectangle(
                                     anchor.getMinX(), anchor.getMinY(), 1, 1).stream()
-                            .findFirst().orElse(javafx.stage.Screen.getPrimary()).getVisualBounds();
+                            .findFirst().orElse(Screen.getPrimary()).getVisualBounds();
                     double x = Math.max(screen.getMinX(),
                             Math.min(anchor.getMinX(), screen.getMaxX() - diagnosticsPopup.getWidth()));
                     double y = Math.max(screen.getMinY(), anchor.getMinY() - diagnosticsPopup.getHeight() - 8);
@@ -701,17 +656,17 @@ public class DungeonMasterMapToolApplication extends Application {
         canvas.installDmInteractions();
 
         // Clamp to the usable screen area (minus room for window decorations) so small displays never get an oversized window.
-        javafx.geometry.Rectangle2D screenArea = javafx.stage.Screen.getPrimary().getVisualBounds();
+        Rectangle2D screenArea = Screen.getPrimary().getVisualBounds();
         double initialWidth = Math.min(Tuning.DM_WINDOW_WIDTH.get(), screenArea.getWidth() - 16);
         double initialHeight = Math.min(Tuning.DM_WINDOW_HEIGHT.get(), screenArea.getHeight() - 40);
         Scene scene = new Scene(root, initialWidth, initialHeight, Color.BLACK);
         scene.getStylesheets().add(Icons.STYLESHEET);
         // Clicks inside the popup never reach this scene, so any click here is "outside" the menu.
-        scene.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
+        scene.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             groupSelection.finishNudge();
             lightEditing.hideLightMenu();
         });
-        scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (embeddedContentHasFocus(scene)) return;
             if (onlineController == null || !onlineController.running()) return;
             KeyCode key = OnlinePlayController.onlinePauseKey();
@@ -723,15 +678,15 @@ public class DungeonMasterMapToolApplication extends Application {
             onlineController.setPaused(!onlineController.paused());
             event.consume();
         });
-        scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
-            int number = dmmt.ui.PartyDock.shortcutNumber(event.getCode());
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            int number = PartyDock.shortcutNumber(event.getCode());
             if (number == 0 || event.isControlDown() || event.isAltDown()
                     || event.isShiftDown() || event.isMetaDown()) return;
             if (embeddedContentHasFocus(scene)
                     || scene.getFocusOwner() instanceof TextInputControl || textEditing.textEditor.isFocused()) return;
             if (state.getActiveTool() != EditorTool.SELECT || canvas.laserToolActive || canvas.interactionInProgress()) return;
             if (onlinePanel == null) return;
-            javafx.scene.Node focus = scene.getFocusOwner();
+            Node focus = scene.getFocusOwner();
             if (focus != dmCanvas && !onlinePanel.partyDock().containsFocus(focus)) return;
             if (onlinePanel.partyDock().activateNumberShortcut(number)) event.consume();
         });
@@ -903,12 +858,12 @@ public class DungeonMasterMapToolApplication extends Application {
                 applyLocalApiSettings();
             }
         });
-        javafx.animation.Timeline autoSaveTicker = new javafx.animation.Timeline(
-                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> mapSession.autoSaveTick()));
-        autoSaveTicker.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        Timeline autoSaveTicker = new Timeline(
+                new KeyFrame(Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> mapSession.autoSaveTick()));
+        autoSaveTicker.setCycleCount(Animation.INDEFINITE);
         autoSaveTicker.play();
 
-        scene.addEventFilter(javafx.scene.input.InputEvent.ANY, this::recordInteractionInput);
+        scene.addEventFilter(InputEvent.ANY, this::recordInteractionInput);
         AnimationTimer timer = new AnimationTimer() {
             @Override
             public void handle(long now) {
@@ -958,31 +913,31 @@ public class DungeonMasterMapToolApplication extends Application {
                 : recentInput ? targetFps : animated ? Math.min(animationFps, targetFps) : idleFps;
     }
 
-    private void recordInteractionInput(javafx.scene.input.InputEvent event) {
-        boolean editInput = event instanceof javafx.scene.input.MouseEvent mouse
-                && (mouse.getButton() == javafx.scene.input.MouseButton.PRIMARY || mouse.isPrimaryButtonDown())
-                || event instanceof javafx.scene.input.KeyEvent key
-                && key.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED && key.getCode() != KeyCode.ESCAPE
-                || event instanceof javafx.scene.input.DragEvent;
+    private void recordInteractionInput(InputEvent event) {
+        boolean editInput = event instanceof MouseEvent mouse
+                && (mouse.getButton() == MouseButton.PRIMARY || mouse.isPrimaryButtonDown())
+                || event instanceof KeyEvent key
+                && key.getEventType() == KeyEvent.KEY_PRESSED && key.getCode() != KeyCode.ESCAPE
+                || event instanceof DragEvent;
         if (remoteWorkspace.remoteWorkspaceReplica != null && !remoteWorkspace.remoteEditsReady() && editInput) {
             if (!RemoteWorkspaceCoordinator.isRemoteLifecycleControl(event.getTarget())) {
-                if (event instanceof javafx.scene.input.MouseEvent mouse
-                        && mouse.getEventType() == javafx.scene.input.MouseEvent.MOUSE_PRESSED
-                        || event instanceof javafx.scene.input.KeyEvent key
-                        && key.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED) {
+                if (event instanceof MouseEvent mouse
+                        && mouse.getEventType() == MouseEvent.MOUSE_PRESSED
+                        || event instanceof KeyEvent key
+                        && key.getEventType() == KeyEvent.KEY_PRESSED) {
                     status("Remote editing is paused: " + remoteWorkspace.remoteWorkspaceReplica.status());
                 }
                 event.consume();
                 return;
             }
         }
-        if (event instanceof javafx.scene.input.MouseEvent mouse
+        if (event instanceof MouseEvent mouse
                 && !mouse.isPrimaryButtonDown() && !mouse.isSecondaryButtonDown() && !mouse.isMiddleButtonDown()
-                && (mouse.getEventType() == javafx.scene.input.MouseEvent.MOUSE_MOVED
-                || mouse.getEventType() == javafx.scene.input.MouseEvent.MOUSE_ENTERED
-                || mouse.getEventType() == javafx.scene.input.MouseEvent.MOUSE_EXITED
-                || mouse.getEventType() == javafx.scene.input.MouseEvent.MOUSE_ENTERED_TARGET
-                || mouse.getEventType() == javafx.scene.input.MouseEvent.MOUSE_EXITED_TARGET)) {
+                && (mouse.getEventType() == MouseEvent.MOUSE_MOVED
+                || mouse.getEventType() == MouseEvent.MOUSE_ENTERED
+                || mouse.getEventType() == MouseEvent.MOUSE_EXITED
+                || mouse.getEventType() == MouseEvent.MOUSE_ENTERED_TARGET
+                || mouse.getEventType() == MouseEvent.MOUSE_EXITED_TARGET)) {
             return;
         }
         lastInputNanos = System.nanoTime();
@@ -1132,7 +1087,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (remoteWorkspace.remoteWorkspaceReplica != null) {
                 handoutWindow.remoteStatus(true, "Loading host handouts...");
                 handoutWindow.remoteFilePaste(files -> remoteHandoutLink.pasteFiles(
-                        files.stream().map(java.io.File::toPath).toList()));
+                        files.stream().map(File::toPath).toList()));
                 handoutWindow.remoteRecents(id -> remoteHandoutLink.recent(RemoteHandouts.Operation.ADD_RECENT, id),
                         id -> remoteHandoutLink.recent(RemoteHandouts.Operation.REMOVE_RECENT, id));
             }
@@ -1202,32 +1157,32 @@ public class DungeonMasterMapToolApplication extends Application {
         CanvasMapRenderer.WorldRect viewport = playerViewport.getPlayerViewportRect();
         var camera = state.getProject().getViews().getDmCamera();
         // Store hashes, not mutable model objects, so in-place edits invalidate retained decorations.
-        List<?> key = java.util.Arrays.asList(dmFogCanvas, state.getProject(), dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
+        List<?> key = Arrays.asList(dmFogCanvas, state.getProject(), dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
                 camera.getX(), camera.getY(), camera.getZoom(), state.getProject().getMap().getGrid().getPixelsPerCell(),
                 state.getProject().getLighting().getLights().hashCode(), state.getProject().getInteractables().hashCode(),
                 renderer.isWallLayerVisible(), hoveredPortal, viewport, state.getProject().getViews().getPlayerZoomStep(),
                 state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
-                java.util.Objects.hashCode(state.getSelectedLayer()), isImageLayerLocked(),
-                java.util.Objects.hashCode(overlayEditing.findOverlay(state.getSelectedOverlayId())),
-                java.util.Objects.hashCode(textEditing.findTextBox(state.getSelectedTextId())), textEditing.editingTextId, state.getProject().isTextLayerVisible(),
-                java.util.Objects.hashCode(tokenEditing.findToken(state.getSelectedTokenId())), List.copyOf(state.getGroupKeys()),
-                state.getGroupKeys().isEmpty() ? 0 : java.util.Objects.hash(state.getProject().getImageLayers(), state.getProject().getTextBoxes(),
+                Objects.hashCode(state.getSelectedLayer()), isImageLayerLocked(),
+                Objects.hashCode(overlayEditing.findOverlay(state.getSelectedOverlayId())),
+                Objects.hashCode(textEditing.findTextBox(state.getSelectedTextId())), textEditing.editingTextId, state.getProject().isTextLayerVisible(),
+                Objects.hashCode(tokenEditing.findToken(state.getSelectedTokenId())), List.copyOf(state.getGroupKeys()),
+                state.getGroupKeys().isEmpty() ? 0 : Objects.hash(state.getProject().getImageLayers(), state.getProject().getTextBoxes(),
                         state.getProject().getOverlays(), state.getProject().getTokens()),
                 Tuning.DOOR_OPEN_COLOR.get(), Tuning.DOOR_CLOSED_COLOR.get(),
                 Tuning.WINDOW_OPEN_COLOR.get(), Tuning.WINDOW_CLOSED_COLOR.get());
         var onlineMeasurements = onlineController == null || onlineController.server() == null
                 || !onlineController.server().isPublished(onlineController.mapKey())
-                ? java.util.List.<dmmt.online.OnlineMeasurement>of() : onlineController.server().measurements();
+                ? List.<OnlineMeasurement>of() : onlineController.server().measurements();
         if (state.getSelectedMeasurementId() != null && onlineMeasurements.stream().noneMatch(m -> m.id().equals(state.getSelectedMeasurementId()))) {
             state.setSelectedMeasurementId(null);
         }
         if (canvas.measureDraft != null) {
             var draftId = canvas.measureDraft.id();
-            var withDraft = new java.util.ArrayList<>(onlineMeasurements.stream().filter(m -> !m.id().equals(draftId)).toList());
+            var withDraft = new ArrayList<>(onlineMeasurements.stream().filter(m -> !m.id().equals(draftId)).toList());
             withDraft.add(canvas.measureDraft);
             onlineMeasurements = withDraft;
         }
-        key = java.util.Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
+        key = Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
         boolean dynamic = state.getActiveTool() != EditorTool.SELECT || tokenEditing.resizingToken || tokenEditing.rotatingToken || overlayEditing.draftOverlay != null || wallEditing.draftWall != null
                 || textEditing.draftText != null || fogEditing.fogDragging || groupSelection.marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
                 || !state.getProject().getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
@@ -1251,7 +1206,7 @@ public class DungeonMasterMapToolApplication extends Application {
         tokenEditing.drawTokenSelection(fogGc);
         groupSelection.drawGroupSelection(fogGc);
         canvas.drawToolPreview(fogGc);
-        dmmt.ui.OnlineMeasurementOverlay.draw(fogGc, onlineMeasurements, camera,
+        OnlineMeasurementOverlay.draw(fogGc, onlineMeasurements, camera,
                 dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getMap().getGrid().getPixelsPerCell(), state.getSelectedMeasurementId());
         editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
                 state.getProject().getViews().getDmCamera(), System.nanoTime());
@@ -1406,7 +1361,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         state.setProject(next);
         if (onlinePanel != null && onlinePanel.selectedCampaign() != null) {
-            dmmt.online.ActorTokenArtwork.synchronize(state.getProject(), onlinePanel.selectedCampaign(), onlineController.store());
+            ActorTokenArtwork.synchronize(state.getProject(), onlinePanel.selectedCampaign(), onlineController.store());
         }
         state.setSelectedTokenId(null);
         tokenEditing.tokenDragBefore = null;

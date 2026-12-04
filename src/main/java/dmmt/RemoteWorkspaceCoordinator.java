@@ -38,6 +38,28 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import com.fasterxml.jackson.databind.JsonNode;
+import dmmt.online.Campaign;
+import dmmt.remote.RemoteActorLights;
+import dmmt.remote.RemoteAssetTransfer;
+import dmmt.remote.RemoteAudio;
+import dmmt.remote.RemoteHandoutLibrary;
+import dmmt.remote.RemoteMapCatalog;
+import dmmt.remote.RemoteMaps;
+import dmmt.remote.RemoteOperationLink;
+import dmmt.remote.RemoteOperations;
+import dmmt.remote.RemoteTokens;
+import dmmt.service.JsonMappers;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import javafx.scene.Node;
+import javafx.stage.Modality;
+import javafx.stage.Window;
 
 /**
  * The shared remote workspace: hosting the DM workspace for a remote client (commits, shared history, protected
@@ -63,7 +85,7 @@ final class RemoteWorkspaceCoordinator {
     boolean remoteControlsPending;
     RemoteViewStamp remoteViewStamp;
     /** B's own DM camera per host map; it is never sent to the host. */
-    final Map<String, DmProject.CameraState> remoteDmCameras = new java.util.HashMap<>();
+    final Map<String, DmProject.CameraState> remoteDmCameras = new HashMap<>();
 
     RemoteWorkspaceCoordinator(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -101,7 +123,7 @@ final class RemoteWorkspaceCoordinator {
     RemoteWorkspaceReplica beginRemoteReplica(RemoteWorkspaceReplica.Connection connection,
                                                RemoteSettingsLink.Connection settingsConnection,
                                                RemoteAssetStore store, Path cache,
-                                               java.util.concurrent.Executor workerExecutor) {
+                                               Executor workerExecutor) {
         if (!Platform.isFxApplicationThread() || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
                 || app.state.isIoBusy() || app.mapSession.imageAddTask != null || !app.mapSession.pendingImageAdds.isEmpty()) {
             throw new IllegalStateException("Finish local file operations before entering remote control.");
@@ -154,7 +176,7 @@ final class RemoteWorkspaceCoordinator {
                     this::remoteWorkspaceGestureInProgress, this::cancelReplicaGesture,
                     this::displayRemoteReplica, app::status, Platform::runLater, workerExecutor);
             remoteWorkspaceReplica.setErrorHandler(app.remoteSession::reportRemoteError);
-            app.remoteOperationLink = new dmmt.remote.RemoteOperationLink(
+            app.remoteOperationLink = new RemoteOperationLink(
                     () -> connection.connected() && app.remoteSettingsLink != null && app.remoteSettingsLink.usable(),
                     connection::operation, connection::transfer, store, cache.resolve("operations"),
                     workerExecutor, Platform::runLater);
@@ -162,7 +184,7 @@ final class RemoteWorkspaceCoordinator {
             app.remoteOperationLink.setUploadObserver(app.remoteMaps::beginRemoteUploadBusy);
             app.remoteOperationLink.setProgressSource(() -> app.remoteSession.remoteConnectionController != null
                     && app.remoteSession.remoteConnectionController.active()
-                    ? app.remoteSession.remoteConnectionController.transferProgress() : java.util.List.of());
+                    ? app.remoteSession.remoteConnectionController.transferProgress() : List.of());
             if (app.tokenBrowser != null) app.tokenBrowser.beginRemote(app.remoteOperationLink);
             if (app.audioControls == null) {
                 app.audioControls = AudioControls.remoteReplica(app.preferences, () -> app.primaryStage, app.remoteOperationLink);
@@ -297,8 +319,8 @@ final class RemoteWorkspaceCoordinator {
         remoteViewStamp = null;
         displayedRemoteHistory = null;
         if (app.controls.undoButton != null) {
-            app.controls.undoButton.setTooltip(new javafx.scene.control.Tooltip("Undo (Ctrl+Z)"));
-            app.controls.redoButton.setTooltip(new javafx.scene.control.Tooltip("Redo (Ctrl+Y)"));
+            app.controls.undoButton.setTooltip(new Tooltip("Undo (Ctrl+Z)"));
+            app.controls.redoButton.setTooltip(new Tooltip("Redo (Ctrl+Y)"));
             app.controls.undoButton.setDisable(false);
             app.controls.redoButton.setDisable(false);
         }
@@ -343,12 +365,12 @@ final class RemoteWorkspaceCoordinator {
 
     RemoteWorkspaceReplica.Connection settingsAwareConnection(RemoteWorkspaceReplica.Connection workspace) {
         return new RemoteWorkspaceReplica.Connection() {
-            @Override public java.util.concurrent.CompletableFuture<dmmt.remote.RemoteOperations.Reply> operation(
-                    dmmt.remote.RemoteOperations.Query query) {
+            @Override public CompletableFuture<RemoteOperations.Reply> operation(
+                    RemoteOperations.Query query) {
                 return workspace.operation(query);
             }
 
-            @Override public java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog.Listing>> maps() {
+            @Override public Supplier<CompletableFuture<RemoteMapCatalog.Listing>> maps() {
                 return workspace.maps();
             }
             @Override public RemoteSaveLink.Connection saves() { return workspace.saves(); }
@@ -365,10 +387,10 @@ final class RemoteWorkspaceCoordinator {
             }
             @Override public String unavailableReason() { return workspace.unavailableReason(); }
             @Override public RemoteWorkspaceAuthority.State latest() { return workspace.latest(); }
-            @Override public java.util.concurrent.CompletableFuture<RemoteWorkspaceAuthority.Result> send(
+            @Override public CompletableFuture<RemoteWorkspaceAuthority.Result> send(
                     RemoteWorkspaceAuthority.Request request) { return workspace.send(request); }
-            @Override public java.util.concurrent.CompletableFuture<RemoteAssetStore.AssetDescriptor> transfer(
-                    dmmt.remote.RemoteAssetTransfer.Direction direction, RemoteAssetStore.AssetDescriptor asset) {
+            @Override public CompletableFuture<RemoteAssetStore.AssetDescriptor> transfer(
+                    RemoteAssetTransfer.Direction direction, RemoteAssetStore.AssetDescriptor asset) {
                 return workspace.transfer(direction, asset);
             }
             @Override public void close() { workspace.close(); }
@@ -380,7 +402,7 @@ final class RemoteWorkspaceCoordinator {
     }
 
     static boolean isRemoteLifecycleControl(Object target) {
-        if (target instanceof javafx.scene.Node node) {
+        if (target instanceof Node node) {
             for (var current = node; current != null; current = current.getParent()) {
                 if (Boolean.TRUE.equals(current.getProperties().get("remote.lifecycle"))) {
                     return true;
@@ -465,9 +487,9 @@ final class RemoteWorkspaceCoordinator {
             } else {
                 var before = RemoteProjectDocument.capture(app.state.getProject()).parts();
                 var after = RemoteProjectDocument.capture(shown.project()).parts();
-                Set<String> changed = new java.util.LinkedHashSet<>(before.keySet());
+                Set<String> changed = new LinkedHashSet<>(before.keySet());
                 changed.addAll(after.keySet());
-                changed.removeIf(key -> java.util.Objects.equals(before.get(key), after.get(key)));
+                changed.removeIf(key -> Objects.equals(before.get(key), after.get(key)));
                 RemoteProjectChanges.apply(app.state.getProject(), shown.project(), changed);
                 app.state.setSelectedLayer(app.state.getSelectedLayer() == null ? null : app.findLayerById(app.state.getSelectedLayer().getId()));
                 app.state.setSelectedLight(app.state.getSelectedLight() == null ? null : app.lightEditing.findLightById(app.state.getSelectedLight().getId()));
@@ -537,7 +559,7 @@ final class RemoteWorkspaceCoordinator {
         }
         flushReplicaCommit();
         if (remoteWorkspaceReplica.canEdit() && !remoteWorkspaceGestureInProgress()
-                && !java.util.Objects.equals(remoteViewStamp, remoteViewStamp())) {
+                && !Objects.equals(remoteViewStamp, remoteViewStamp())) {
             requestReplicaCommit("Change player view");
         }
         remoteWorkspaceReplica.tick();
@@ -553,8 +575,8 @@ final class RemoteWorkspaceCoordinator {
             var history = accepted.history();
             if (!history.equals(displayedRemoteHistory)) {
                 displayedRemoteHistory = history;
-                app.controls.undoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Undo", history.undo())));
-                app.controls.redoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Redo", history.redo())));
+                app.controls.undoButton.setTooltip(new Tooltip(remoteHistoryDescription("Undo", history.undo())));
+                app.controls.redoButton.setTooltip(new Tooltip(remoteHistoryDescription("Redo", history.redo())));
             }
             app.controls.undoButton.setDisable(!remoteEditsReady() || history.undo() == null);
             app.controls.redoButton.setDisable(!remoteEditsReady() || history.redo() == null);
@@ -562,13 +584,13 @@ final class RemoteWorkspaceCoordinator {
     }
 
     static String remoteHistoryDescription(String operation, RemoteWorkspaceAuthority.HistoryEntry entry) {
-        return entry == null ? "Nothing to " + operation.toLowerCase(java.util.Locale.ROOT)
+        return entry == null ? "Nothing to " + operation.toLowerCase(Locale.ROOT)
                 : operation + ": " + entry.label() + " (" + (entry.origin() == RemoteWorkspaceAuthority.Origin.HOST
                 ? "Host" : "Remote") + ")";
     }
 
     RemoteWorkspaceHost beginRemoteWorkspace(RemoteAssetStore store, Path cache,
-                                            java.util.concurrent.Executor workerExecutor) {
+                                            Executor workerExecutor) {
         if (!Platform.isFxApplicationThread() || remoteWorkspaceHost != null || app.preferences.usesHostSettings()) {
             throw new IllegalStateException("Only a standalone host can start an application-owned remote workspace.");
         }
@@ -632,54 +654,54 @@ final class RemoteWorkspaceCoordinator {
                 RecentHandouts.worker(), Platform::runLater, app::status);
         var existingRecents = app.handoutWindow == null ? null : app.handoutWindow.recentStore();
         Path handoutSettingsFile = app.preferences.getFile();
-        app.remoteHandoutLibrary = new dmmt.remote.RemoteHandoutLibrary(
+        app.remoteHandoutLibrary = new RemoteHandoutLibrary(
                 existingRecents == null ? () -> RecentHandouts.open(handoutSettingsFile) : () -> existingRecents,
                 store, cache.resolve("recent-handouts"));
         app.remoteHandoutHost.configureLibrary(app.remoteHandoutLibrary, () -> Tuning.HANDOUT_RECENT_MAX.get());
         remoteWorkspaceHost.configureHandouts(app.remoteHandoutHost);
         var saveHost = remoteWorkspaceHost;
-        saveHost.configureOperations(new dmmt.remote.RemoteOperations(Platform::runLater));
-        var tokens = new dmmt.remote.RemoteTokens(
+        saveHost.configureOperations(new RemoteOperations(Platform::runLater));
+        var tokens = new RemoteTokens(
                 () -> app.tokenLibrary, store, cache.resolve("tokens"), workerExecutor, Platform::runLater,
                 app.tokenEditing::tokenDefinitionChanged);
         if (app.tokenBrowser != null) tokens.setLibraryChanged(app.tokenBrowser::refresh);
         saveHost.operations().register("tokens", tokens);
-        var audio = new dmmt.remote.RemoteAudio(
+        var audio = new RemoteAudio(
                 () -> Tuning.AUDIO_ENABLED.get() ? app.audioControls : null,
                 store, cache.resolve("audio"), workerExecutor, Platform::runLater, app::status);
         audio.configureSettings(app.preferences);
         saveHost.operations().register("audio", audio);
-        saveHost.operations().register("actorLights", new dmmt.remote.RemoteActorLights(
+        saveHost.operations().register("actorLights", new RemoteActorLights(
                 () -> saveHost.state().contextId(), (lightId, expected, settings) -> {
                     app.groupSelection.finishNudge();
                     flushRemoteWorkspaceCommit();
                     if (app.stopping || app.state.isIoBusy() || remoteCommitPending || remoteWorkspaceGestureInProgress() || remoteModalShowing())
                         throw new IOException("The host is finishing an edit; wait and reopen the token menu.");
                     var token = app.lightEditing.equipmentLightToken(lightId);
-                    if (token == null || !expected.equals(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
+                    if (token == null || !expected.equals(Campaign.ActorLightSettings.from(token.getEquipmentLight(),
                             app.state.getProject().getMap().getGrid().getPixelsPerCell())))
                         throw new IOException("The character light changed; reopen the token menu.");
                     app.lightEditing.setCharacterLight(lightId, settings, "Change character light");
                 }));
-        saveHost.operations().register("workspace", new dmmt.remote.RemoteOperations.Endpoint() {
-            @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> query(
-                    String action, com.fasterxml.jackson.databind.JsonNode payload) {
-                if (!"state".equals(action)) return java.util.concurrent.CompletableFuture.failedFuture(
+        saveHost.operations().register("workspace", new RemoteOperations.Endpoint() {
+            @Override public CompletableFuture<JsonNode> query(
+                    String action, JsonNode payload) {
+                if (!"state".equals(action)) return CompletableFuture.failedFuture(
                         new IOException("Unknown host workspace query."));
                 var state = saveHost.state();
-                var value = dmmt.service.JsonMappers.create().createObjectNode();
+                var value = JsonMappers.create().createObjectNode();
                 value.put("context", state.contextId().toString()).put("revision", state.revision())
                         .put("historyVersion", app.editorHistory.version())
                         .put("saved", app.state.getProjectFile() != null).put("hasContent", app.mapSession.hasContent(app.state.getProject()));
-                return java.util.concurrent.CompletableFuture.completedFuture(value);
+                return CompletableFuture.completedFuture(value);
             }
-            @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> execute(
-                    String action, com.fasterxml.jackson.databind.JsonNode payload) {
-                return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Use an explicit host map operation."));
+            @Override public CompletableFuture<JsonNode> execute(
+                    String action, JsonNode payload) {
+                return CompletableFuture.failedFuture(new IOException("Use an explicit host map operation."));
             }
         });
-        app.remoteMapsHost = new dmmt.remote.RemoteMaps(
-                () -> new dmmt.remote.RemoteMapCatalog.Source(app.mapLibrary, app.mapSession.openMapFile(),
+        app.remoteMapsHost = new RemoteMaps(
+                () -> new RemoteMapCatalog.Source(app.mapLibrary, app.mapSession.openMapFile(),
                         app.state.getProjectFile() == null ? "Unsaved new map" : app.mapSession.currentSaveTarget().displayName(),
                         saveHost.state().contextId()),
                 () -> new RecentMaps(app.preferences).snapshot(), store, workerExecutor, Platform::runLater,
@@ -691,8 +713,8 @@ final class RemoteWorkspaceCoordinator {
                         app.mapLibrary.getRoot().toString()),
                 () -> saveHost.ready() && !remoteWorkspaceGestureInProgress(),
                 app.mapSession::saveRemoteSnapshot, Platform::runLater));
-        saveHost.configureMaps(new dmmt.remote.RemoteMapCatalog(
-                () -> new dmmt.remote.RemoteMapCatalog.Source(app.mapLibrary, app.mapSession.openMapFile(),
+        saveHost.configureMaps(new RemoteMapCatalog(
+                () -> new RemoteMapCatalog.Source(app.mapLibrary, app.mapSession.openMapFile(),
                         app.state.getProjectFile() == null ? "Unsaved new map" : app.mapSession.currentSaveTarget().displayName(),
                         saveHost.state().contextId()),
                 workerExecutor, Platform::runLater));
@@ -755,7 +777,7 @@ final class RemoteWorkspaceCoordinator {
         if (remoteWorkspaceHost == null || applyingRemoteWorkspace || remoteWorkspaceGestureInProgress()) {
             return;
         }
-        if (!java.util.Objects.equals(remoteViewStamp, remoteViewStamp())) {
+        if (!Objects.equals(remoteViewStamp, remoteViewStamp())) {
             remoteCommitPending = true;
         }
         flushRemoteWorkspaceCommit();
@@ -772,18 +794,18 @@ final class RemoteWorkspaceCoordinator {
     boolean remoteWorkspaceGestureInProgress() {
         return app.canvas.interactionInProgress() || app.groupSelection.draggingGroup || app.groupSelection.nudgeStartPositions != null || app.textEditing.editingTextId != null
                 || app.overlayEditing.overlayStyleBefore != null
-                || java.util.stream.Stream.of(app.atmosphere.ambientBrightnessSlider, app.atmosphere.lightTintSlider, app.atmosphere.brightCoreSlider,
+                || Stream.of(app.atmosphere.ambientBrightnessSlider, app.atmosphere.lightTintSlider, app.atmosphere.brightCoreSlider,
                         app.atmosphere.weatherIntensitySlider, app.atmosphere.lightningIntervalSlider, app.controls.playerZoomSlider, app.controls.overlayAlphaSlider)
                 .anyMatch(slider -> slider != null && slider.isValueChanging());
     }
 
     boolean remoteModalShowing() {
-        return javafx.stage.Window.getWindows().stream().anyMatch(window -> window.isShowing()
-                && window instanceof Stage stage && stage.getModality() != javafx.stage.Modality.NONE);
+        return Window.getWindows().stream().anyMatch(window -> window.isShowing()
+                && window instanceof Stage stage && stage.getModality() != Modality.NONE);
     }
 
     Set<String> remoteProtectedTargets() {
-        Set<String> targets = new java.util.LinkedHashSet<>();
+        Set<String> targets = new LinkedHashSet<>();
         if ((app.tokenEditing.draggingToken || app.tokenEditing.resizingToken || app.tokenEditing.rotatingToken) && app.state.getSelectedTokenId() != null) {
             targets.add("tokens:" + app.state.getSelectedTokenId());
         }
