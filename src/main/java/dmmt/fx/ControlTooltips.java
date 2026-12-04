@@ -1,6 +1,5 @@
-package dmmt.api;
+package dmmt.fx;
 
-import dmmt.ui.Icons;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Control;

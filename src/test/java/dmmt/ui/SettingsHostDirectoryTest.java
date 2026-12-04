@@ -1,9 +1,9 @@
 package dmmt.ui;
 
+import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
 import dmmt.remote.RemoteDirectories;
 import dmmt.service.AppSettings;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;

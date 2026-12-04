@@ -3,9 +3,9 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.remote.RemoteProjectDocument;
 import dmmt.service.JsonMappers;
-import dmmt.service.Tuning;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;

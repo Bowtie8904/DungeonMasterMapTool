@@ -2,6 +2,7 @@ package dmmt.service;
 
 import dmmt.log.Log;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.OverlayTextures;
 import lombok.Getter;
@@ -823,9 +824,13 @@ public final class AppSettings {
         OverlayTextures.applySettings(this::lookup);
     }
 
-    /** Loads the {@link Tuning} values and texture defaults from this file; called whenever the file is (re)read. */
+    /**
+     * Loads the {@link Tuning} values and texture defaults from this file and lets the shared {@link WorkScheduler}
+     * follow the work mode; called whenever the file is (re)read.
+     */
     private void applyRuntimeSettings() {
         Tuning.apply(this::lookup);
+        WorkScheduler.refreshSharedPolicy();
         applyTextureSettings();
     }
 

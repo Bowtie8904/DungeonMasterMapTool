@@ -2,6 +2,7 @@ package dmmt.service;
 
 import dmmt.log.Log;
 import dmmt.model.DmProject;
+import dmmt.model.MapTags;
 import lombok.Getter;
 
 import java.io.IOException;
@@ -109,7 +110,7 @@ public class MapLibraryService {
      */
     public record Entry(Kind kind, String name, Path path, Path mapFile, List<Entry> children, List<String> tags) {
         public Entry {
-            tags = List.copyOf(MapTagService.normalize(tags));
+            tags = List.copyOf(MapTags.normalize(tags));
         }
 
         public Entry(Kind kind, String name, Path path, Path mapFile, List<Entry> children) {

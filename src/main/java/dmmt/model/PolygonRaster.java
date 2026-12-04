@@ -1,4 +1,4 @@
-package dmmt.lighting;
+package dmmt.model;
 
 import java.util.Arrays;
 

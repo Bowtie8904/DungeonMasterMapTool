@@ -11,6 +11,7 @@
   "src/app/token-conditions.test.ts",
   "src/app/token-moves.test.ts",
   "src/app/tools-panel.test.ts",
+  "src/automation/required-text-defaults.test.ts",
   "src/daggerheart/action-summary.test.ts",
   "src/daggerheart/ancestry-replacement.test.ts",
   "src/daggerheart/ancestry.test.ts",

@@ -3,7 +3,7 @@ package dmmt.render;
 import dmmt.lighting.IndoorLighting;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;

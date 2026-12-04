@@ -2,12 +2,12 @@ package dmmt;
 
 import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.FrameProfiler;
 import dmmt.render.OverlayTextures;
 import dmmt.render.PerformanceMode;
 import dmmt.render.WeatherType;
-import dmmt.service.Tuning;
 import javafx.animation.AnimationTimer;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.InputEvent;

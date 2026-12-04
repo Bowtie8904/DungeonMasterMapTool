@@ -2,8 +2,8 @@ package dmmt.lighting;
 
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.Tuning;
 import dmmt.service.FogService;
-import dmmt.service.Tuning;
 import lombok.Getter;
 
 import java.util.Arrays;

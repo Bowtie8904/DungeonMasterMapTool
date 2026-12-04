@@ -8,6 +8,8 @@ import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.RuleTexts;
 import dmmt.online.automation.SourceAutomation;
 import dmmt.online.protocol.ServerMessage;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 
 import java.io.IOException;
 import java.util.Collections;

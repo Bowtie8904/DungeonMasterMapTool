@@ -1,4 +1,6 @@
-package dmmt.online;
+package dmmt.online.text;
+
+import dmmt.online.TestCatalogs;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

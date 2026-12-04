@@ -1,4 +1,4 @@
-package dmmt.api;
+package dmmt.fx;
 
 import java.io.IOException;
 import java.io.InputStreamReader;

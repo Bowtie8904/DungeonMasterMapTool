@@ -1,4 +1,4 @@
-package dmmt.ui;
+package dmmt.handout;
 
 import dmmt.testkit.Fx;
 import javafx.scene.image.WritableImage;

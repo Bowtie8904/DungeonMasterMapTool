@@ -1,7 +1,6 @@
-package dmmt.ui;
+package dmmt.handout;
 
 import dmmt.log.Log;
-import dmmt.service.AppSettings;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.PixelReader;
@@ -55,16 +54,6 @@ public final class RecentHandouts {
     public RecentHandouts(Path folder) {
         this.folder = folder;
         load();
-    }
-
-    /** The store next to the settings file, like the map and audio libraries. */
-    public static RecentHandouts openDefault() {
-        return open(AppSettings.resolveFile());
-    }
-
-    public static RecentHandouts open(Path settingsFile) {
-        return new RecentHandouts(AppSettings.resolveConfiguredFolder(settingsFile, DEFAULT_FOLDER,
-                DEFAULT_FOLDER));
     }
 
     /** Ids of the stored images, most recent first. */

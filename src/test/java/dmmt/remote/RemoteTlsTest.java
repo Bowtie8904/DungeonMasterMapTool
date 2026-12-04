@@ -109,7 +109,7 @@ class RemoteTlsTest {
                     assertTrue(Files.readString(hostFile).contains("ui.gridOpacity = 0.6"));
                 }
             } finally {
-                dmmt.service.Tuning.reset();
+                dmmt.model.Tuning.reset();
                 dmmt.render.OverlayTextures.applySettings(key -> null);
             }
         }

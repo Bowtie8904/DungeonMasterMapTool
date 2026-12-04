@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.log.Log;
 import dmmt.audio.AudioCategory;
 import dmmt.audio.AudioClipCutter;
@@ -11,7 +12,7 @@ import dmmt.audio.AudioTrack;
 import dmmt.audio.JavaFxAudioOutput;
 import dmmt.audio.LoopCrossfade;
 import dmmt.audio.WaveformPeaks;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import javafx.animation.AnimationTimer;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;

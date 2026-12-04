@@ -1,7 +1,7 @@
 package dmmt.render;
 
 import dmmt.log.Log;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import lombok.Getter;
 
 /**

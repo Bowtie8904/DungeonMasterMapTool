@@ -2,7 +2,7 @@ package dmmt.render;
 
 import dmmt.log.Log;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import dmmt.service.WorkScheduler;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.GraphicsContext;

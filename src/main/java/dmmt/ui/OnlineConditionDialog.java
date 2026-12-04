@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.model.TokenConditionIcons;
 import dmmt.online.OnlineTokenConditions;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
@@ -42,7 +43,7 @@ public final class OnlineConditionDialog {
         TilePane choices = new TilePane(6, 6);
         choices.setPrefColumns(7);
         choices.setPadding(new Insets(2));
-        for (String iconId : OnlineTokenConditions.customIconIds()) {
+        for (String iconId : TokenConditionIcons.customIconIds()) {
             ToggleButton choice = new ToggleButton();
             choice.getStyleClass().add("condition-icon-choice");
             Image image = new Image(OnlineConditionDialog.class
@@ -55,7 +56,7 @@ public final class OnlineConditionDialog {
             choice.setAccessibleText(iconId);
             choice.setToggleGroup(icons);
             choice.setPrefSize(36, 36);
-            if (OnlineTokenConditions.DEFAULT_CUSTOM_ICON_ID.equals(iconId)) {
+            if (TokenConditionIcons.DEFAULT_CUSTOM_ICON_ID.equals(iconId)) {
                 choice.setSelected(true);
             }
             choices.getChildren().add(choice);
@@ -79,7 +80,7 @@ public final class OnlineConditionDialog {
         dialog.setResultConverter(buttonType -> {
             if (buttonType != add) return null;
             String selectedIconId = icons.getSelectedToggle() instanceof ToggleButton selected
-                    ? (String) selected.getAccessibleText() : OnlineTokenConditions.DEFAULT_CUSTOM_ICON_ID;
+                    ? (String) selected.getAccessibleText() : TokenConditionIcons.DEFAULT_CUSTOM_ICON_ID;
             return new Selection(name.getText().trim(), selectedIconId);
         });
         Platform.runLater(name::requestFocus);

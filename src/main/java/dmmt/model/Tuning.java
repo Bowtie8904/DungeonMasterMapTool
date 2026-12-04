@@ -1,4 +1,4 @@
-package dmmt.service;
+package dmmt.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /**
  * Behaviour and look values that a DM may want to change (zoom limits, pick tolerances, fog fade times, light
  * presets, cache sizes, ...). Each value is defined exactly once here with its settings-file key, built-in default,
- * allowed range and a short comment; {@link AppSettings} writes them to the settings file and loads them back through
+ * allowed range and a short comment; {@code AppSettings} writes them to the settings file and loads them back through
  * {@link #apply(Function)}. Code reads the current value with {@code Tuning.NAME.get()}.
  * <p>
  * Numbers outside their range are clamped; values that cannot be parsed fall back to the default.
@@ -22,27 +22,27 @@ public final class Tuning {
     private Tuning() {
     }
 
-    // Section titles; titles that match an existing AppSettings section are merged into it.
-    static final String WINDOW = "Window and panels";
-    static final String PLAYER = "Player screen";
-    static final String DM_VIEW = "DM view navigation";
-    static final String INPUT = "Mouse and selection";
-    static final String PING = "Ping and laser pointer";
-    static final String EDITING = "Editing, brush and effects";
-    static final String TEXT = "Text defaults";
-    static final String FOG = "Fog and lighting";
-    static final String LIGHTS = "Lights";
-    static final String TIME_OF_DAY = "Time of day";
-    static final String WEATHER = "Weather";
-    static final String AUDIO = "Audio";
-    static final String FRAME_RATES = "Frame rates";
-    static final String PERFORMANCE_MODE = "Performance mode";
-    static final String AUTOSAVE = "Auto-save";
-    static final String IMPORT = "Import";
-    static final String STORAGE = "Storage and caches";
-    static final String UI = "User interface";
-    static final String LOCAL_API = "Local control API";
-    static final String ONLINE = "Online play";
+    // Section titles of the settings file; titles that match an existing AppSettings section are merged into it.
+    public static final String WINDOW = "Window and panels";
+    public static final String PLAYER = "Player screen";
+    public static final String DM_VIEW = "DM view navigation";
+    public static final String INPUT = "Mouse and selection";
+    public static final String PING = "Ping and laser pointer";
+    public static final String EDITING = "Editing, brush and effects";
+    public static final String TEXT = "Text defaults";
+    public static final String FOG = "Fog and lighting";
+    public static final String LIGHTS = "Lights";
+    public static final String TIME_OF_DAY = "Time of day";
+    public static final String WEATHER = "Weather";
+    public static final String AUDIO = "Audio";
+    public static final String FRAME_RATES = "Frame rates";
+    public static final String PERFORMANCE_MODE = "Performance mode";
+    public static final String AUTOSAVE = "Auto-save";
+    public static final String IMPORT = "Import";
+    public static final String STORAGE = "Storage and caches";
+    public static final String UI = "User interface";
+    public static final String LOCAL_API = "Local control API";
+    public static final String ONLINE = "Online play";
 
     private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?");
     private static final List<Setting<?>> ALL = new ArrayList<>();
@@ -712,7 +712,7 @@ public final class Tuning {
             false, "Comma-separated automatic tags applied when their full name occurs in an imported filename, "
             + "in addition to existing library tags. Case-insensitive; leave empty to use only library tags. "
             + "Changes affect future imports only.",
-            text -> List.copyOf(MapTagService.normalize(List.of(text.split(",")))))
+            text -> List.copyOf(MapTags.normalize(List.of(text.split(",")))))
             .meta(Kind.LIST, Double.NaN, Double.NaN).allowEmpty();
     public static final Setting<Boolean> IMPORT_AUTO_LABEL_ROOMS = bool(IMPORT, "import.autoLabelRooms", true, false,
             "Create numbered DM-only labels for enclosed rooms when importing dd2vtt/uvtt maps.");
@@ -836,7 +836,6 @@ public final class Tuning {
         for (Setting<?> setting : ALL) {
             setting.load(lookup.apply(setting.key()));
         }
-        WorkScheduler.refreshSharedPolicy();
     }
 
     /** Restores every built-in default. */

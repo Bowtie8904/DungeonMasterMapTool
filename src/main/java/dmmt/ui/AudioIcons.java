@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import javafx.scene.Node;
 import javafx.scene.paint.Color;
 import org.kordamp.ikonli.Ikon;

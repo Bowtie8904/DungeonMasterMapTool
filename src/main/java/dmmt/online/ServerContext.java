@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
+
 import java.util.List;
 
 /**

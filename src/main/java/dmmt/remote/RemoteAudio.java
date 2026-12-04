@@ -1,6 +1,7 @@
 package dmmt.remote;
 
 import dmmt.log.Log;
+import dmmt.model.Tuning;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,8 +12,6 @@ import dmmt.audio.*;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
 import dmmt.service.JsonMappers;
-import dmmt.service.Tuning;
-import dmmt.ui.AudioControls;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -104,7 +103,16 @@ public final class RemoteAudio implements RemoteOperations.Endpoint, AutoCloseab
         JobState snapshot() { return new JobState(id, action, state, progress, error, result); }
     }
 
-    public RemoteAudio(Supplier<AudioControls> controls, RemoteAssetStore assets, Path cache,
+    /** The host's audio controls: their library and engine, and the refresh of their library choices. */
+    public interface Controls {
+        AudioLibraryService library();
+
+        AudioEngine engine();
+
+        void refreshLibraryChoices();
+    }
+
+    public RemoteAudio(Supplier<? extends Controls> controls, RemoteAssetStore assets, Path cache,
                        Executor worker, Executor owner, Consumer<String> status) {
         this(() -> controls.get() == null ? null : controls.get().library(),
                 () -> controls.get() == null ? null : controls.get().engine(), assets, cache, worker, owner, status);

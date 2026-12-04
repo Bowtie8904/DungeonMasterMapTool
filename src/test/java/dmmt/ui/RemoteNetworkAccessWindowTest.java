@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.testkit.Fx;
 import dmmt.remote.*;
 import javafx.application.Platform;

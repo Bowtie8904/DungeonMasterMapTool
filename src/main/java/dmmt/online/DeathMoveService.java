@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 

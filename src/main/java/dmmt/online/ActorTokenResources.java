@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.render.TokenResources;
 import dmmt.service.JsonMappers;
 
 import java.io.IOException;
@@ -10,7 +11,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /** DM-only values from saved player and testing character sheets; never part of a map snapshot. */
-public record ActorTokenResources(int hp, int maxHp, int stress, int maxStress, Integer armor, Integer hope) {
+public record ActorTokenResources(int hp, int maxHp, int stress, int maxStress, Integer armor, Integer hope)
+        implements TokenResources {
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     public static Map<String, ActorTokenResources> load(Campaign campaign, CampaignStore store) throws IOException {

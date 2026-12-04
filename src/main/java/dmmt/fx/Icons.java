@@ -1,7 +1,6 @@
-package dmmt.ui;
+package dmmt.fx;
 
-import dmmt.api.ControlTooltips;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -217,7 +216,7 @@ public final class Icons {
     }
 
     /** Readies a tooltip to be a source preview popup: placed by {@link #showSourcePreview}, never moved by JavaFX. */
-    static void prepareSourcePreview(Tooltip tooltip) {
+    public static void prepareSourcePreview(Tooltip tooltip) {
         tooltip.setAutoFix(false);
         tooltip.setAnchorLocation(javafx.stage.PopupWindow.AnchorLocation.WINDOW_TOP_LEFT);
         tooltip.setMinHeight(Region.USE_PREF_SIZE);
@@ -229,7 +228,7 @@ public final class Icons {
      * there is room, else to its left, else above or below ({@link #sourcePreviewArea}); scrolls when taller than the screen.
      * Also used by the DM chat WebView ({@code DmChatView}), whose rows are reported by the page.
      */
-    static void showSourcePreview(Node owner, Bounds bounds, Region preview, Tooltip tooltip) {
+    public static void showSourcePreview(Node owner, Bounds bounds, Region preview, Tooltip tooltip) {
         Rectangle2D area = sourcePreviewArea(bounds);
         // Reserve room for both the tooltip padding and its window's drop shadow.
         double width = area.getWidth() - 48;

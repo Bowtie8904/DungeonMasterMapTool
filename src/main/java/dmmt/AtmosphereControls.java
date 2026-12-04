@@ -3,12 +3,12 @@ package dmmt;
 import dmmt.app.AppPreferences;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.WeatherEffects;
 import dmmt.render.WeatherType;
 import dmmt.service.FogService;
-import dmmt.service.Tuning;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
@@ -163,7 +163,7 @@ final class AtmosphereControls {
      * Updates live while dragging; the change is recorded as one undo step on release.
      */
     HBox ambientBrightnessSlider() {
-        Slider slider = new Slider(TimeOfDayPreset.MIN_BRIGHTNESS, TimeOfDayPreset.MAX_BRIGHTNESS, 0);
+        Slider slider = new Slider(DmProject.LightingState.MIN_BRIGHTNESS, DmProject.LightingState.MAX_BRIGHTNESS, 0);
         slider.setMajorTickUnit(0.05);
         slider.setMinorTickCount(0);
         slider.setSnapToTicks(true);

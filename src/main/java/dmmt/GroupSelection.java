@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorState;
@@ -7,7 +8,6 @@ import dmmt.app.editor.EditorMath;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.render.HistoryFeedback;
-import dmmt.service.Tuning;
 import javafx.scene.Scene;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.KeyCode;
