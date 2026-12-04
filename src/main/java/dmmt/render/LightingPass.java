@@ -8,13 +8,9 @@ import dmmt.lighting.VisibilityService;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.effect.BlendMode;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.RadialGradient;
-import javafx.scene.paint.Stop;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,7 +24,8 @@ import static dmmt.render.CanvasMapRenderer.*;
 
 /**
  * The light map of a view: rasterises the lights and light-emitting shapes once per changed input into a shared
- * buffer, and draws from it the light glow, the ambient darkness and tint layer and the bright-core layer.
+ * buffer, and draws from it the light glow and the ambient darkness and tint layer. The bright-core layer is drawn by
+ * {@link BrightCorePass}.
  */
 final class LightingPass {
     private final CanvasMapRenderer renderer;
@@ -62,8 +59,6 @@ final class LightingPass {
 
     final LightBuffer dmLightBuffer = new LightBuffer();
     final LightBuffer playerLightBuffer = new LightBuffer();
-    final LayerCache dmBrightCoreCache = new LayerCache();
-    final LayerCache playerBrightCoreCache = new LayerCache();
     final LayerCache dmAmbientCache = new LayerCache();
     final LayerCache playerAmbientCache = new LayerCache();
 
@@ -179,6 +174,52 @@ final class LightingPass {
         double zoom = camera.getZoom();
         double[] flickers = new double[lights.size()];
         // Rasterising the light map is the expensive part, so it is redone only when one of its inputs changed.
+        long key = settingsKey(pixelsPerCell, darkness, indoors, indoorDarkness, nightDarkness, preset, lightTint,
+                ambientBrightness, width, height, camera, zoom);
+        boolean indoorStorm = WeatherType.THUNDERSTORM.indoors();
+        int lightningRgb = parseRgb(Tuning.WEATHER_FLASH_COLOR.get());
+        LightViewKey viewKey = new LightViewKey(width, height, camera.getX(), camera.getY(), zoom, lightMapScale());
+        if (!viewKey.equals(buffer.viewKey)) {
+            buffer.viewKey = viewKey;
+            buffer.polygons.clear();
+        }
+        EnvironmentKey environmentKey = new EnvironmentKey(viewKey, indoors, indoors.version(),
+                PerformanceMode.daylightThroughOpenings(), indoorStorm);
+        refreshLightEnvironment(buffer, environmentKey, camera, bw, bh, lightningRgb);
+        key = 31 * key + Boolean.hashCode(indoorStorm);
+        key = 31 * key + lightningRgb;
+        key = keyLights(key, buffer, lights, flickers, preset, indoors, now, width, height, camera);
+        List<DmProject.OverlayShape> emitters = new ArrayList<>();
+        List<Double> emitterFlickers = new ArrayList<>();
+        key = keyEmitters(key, project, playerMode, now, emitters, emitterFlickers);
+        if (buffer.valid && buffer.key == key) {
+            return new LightComposite(buffer, bw, bh, key);
+        }
+        buffer.key = key;
+        buffer.valid = true;
+        Arrays.fill(buffer.lit, 0f);
+        Arrays.fill(buffer.litR, 0f);
+        Arrays.fill(buffer.litG, 0f);
+        Arrays.fill(buffer.litB, 0f);
+
+        List<LightRaster> rasters = lightRasters(buffer, lights, flickers, preset, indoors, zoom, bw, bh, width, height, camera);
+        boolean parallel = renderer.parallelLighting(bw * bh);
+        rasterizeLights(buffer, rasters, bw, bh, parallel);
+
+        for (int ei = 0; ei < emitters.size(); ei++) {
+            DmProject.OverlayShape shape = emitters.get(ei);
+            int rgb = parseRgb(shape.getColor());
+            emitShapeLight(buffer, shape, rgb, pixelsPerCell, emitterFlickers.get(ei), bw, bh, width, height, camera);
+        }
+
+        composeLightImages(buffer, preset, darkness, nightDarkness, indoorDarkness, lightTint, bw, bh, parallel);
+        return new LightComposite(buffer, bw, bh, key);
+    }
+
+    /** The part of the light map key that does not depend on the individual lights and emitters. */
+    private long settingsKey(double pixelsPerCell, double darkness, IndoorLighting indoors, boolean indoorDarkness,
+                             double nightDarkness, TimeOfDayPreset preset, double lightTint, double ambientBrightness,
+                             double width, double height, DmProject.CameraState camera, double zoom) {
         long key = 1125899906842597L;
         key = 31 * key + Double.hashCode(pixelsPerCell);
         key = 31 * key + Double.hashCode(darkness);
@@ -201,18 +242,16 @@ final class LightingPass {
         key = 31 * key + Double.hashCode(camera.getX());
         key = 31 * key + Double.hashCode(camera.getY());
         key = 31 * key + Double.hashCode(zoom);
-        boolean indoorStorm = WeatherType.THUNDERSTORM.indoors();
-        int lightningRgb = parseRgb(Tuning.WEATHER_FLASH_COLOR.get());
-        LightViewKey viewKey = new LightViewKey(width, height, camera.getX(), camera.getY(), zoom, lightMapScale());
-        if (!viewKey.equals(buffer.viewKey)) {
-            buffer.viewKey = viewKey;
-            buffer.polygons.clear();
-        }
-        EnvironmentKey environmentKey = new EnvironmentKey(viewKey, indoors, indoors.version(),
-                PerformanceMode.daylightThroughOpenings(), indoorStorm);
-        refreshLightEnvironment(buffer, environmentKey, camera, bw, bh, lightningRgb);
-        key = 31 * key + Boolean.hashCode(indoorStorm);
-        key = 31 * key + lightningRgb;
+        return key;
+    }
+
+    /**
+     * Adds the relevant lights to the light map key, samples their flicker into {@code flickers} and drops cached
+     * screen polygons of lights that are no longer relevant.
+     */
+    private long keyLights(long key, LightBuffer buffer, List<DmProject.LightSource> lights, double[] flickers,
+                           TimeOfDayPreset preset, IndoorLighting indoors, long now, double width, double height,
+                           DmProject.CameraState camera) {
         Map<VisibilityService.Polygon, Boolean> usedPolygons = new IdentityHashMap<>();
         for (int li = 0; li < lights.size(); li++) {
             DmProject.LightSource light = lights.get(li);
@@ -234,8 +273,12 @@ final class LightingPass {
             key = 31 * key + Double.hashCode(light.getY());
         }
         buffer.polygons.keySet().retainAll(usedPolygons.keySet());
-        List<DmProject.OverlayShape> emitters = new ArrayList<>();
-        List<Double> emitterFlickers = new ArrayList<>();
+        return key;
+    }
+
+    /** Collects the light-emitting shapes of the view with their flicker and adds them to the light map key. */
+    private long keyEmitters(long key, DmProject project, boolean playerMode, long now,
+                             List<DmProject.OverlayShape> emitters, List<Double> emitterFlickers) {
         for (DmProject.OverlayShape shape : project.getOverlays()) {
             if (emitsLight(shape) && (!playerMode || shape.isPlayerVisible())) {
                 String texture = OverlayTextures.normalize(shape.getTexture());
@@ -249,16 +292,13 @@ final class LightingPass {
                 key = 31 * key + Double.hashCode(flicker);
             }
         }
-        if (buffer.valid && buffer.key == key) {
-            return new LightComposite(buffer, bw, bh, key);
-        }
-        buffer.key = key;
-        buffer.valid = true;
-        Arrays.fill(buffer.lit, 0f);
-        Arrays.fill(buffer.litR, 0f);
-        Arrays.fill(buffer.litG, 0f);
-        Arrays.fill(buffer.litB, 0f);
+        return key;
+    }
 
+    /** The light-map rasters of the relevant lights, with their screen polygons cached per view. */
+    private List<LightRaster> lightRasters(LightBuffer buffer, List<DmProject.LightSource> lights, double[] flickers,
+                                           TimeOfDayPreset preset, IndoorLighting indoors, double zoom, int bw, int bh,
+                                           double width, double height, DmProject.CameraState camera) {
         List<LightRaster> rasters = new ArrayList<>();
         for (int li = 0; li < lights.size(); li++) {
             DmProject.LightSource light = lights.get(li);
@@ -298,15 +338,15 @@ final class LightingPass {
             rasters.add(new LightRaster(screen.xs(), screen.ys(), lx, ly, radius, brightness, screen.minY(), screen.maxY(),
                     (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
         }
-        boolean parallel = renderer.parallelLighting(bw * bh);
-        rasterizeLights(buffer, rasters, bw, bh, parallel);
+        return rasters;
+    }
 
-        for (int ei = 0; ei < emitters.size(); ei++) {
-            DmProject.OverlayShape shape = emitters.get(ei);
-            int rgb = parseRgb(shape.getColor());
-            emitShapeLight(buffer, shape, rgb, pixelsPerCell, emitterFlickers.get(ei), bw, bh, width, height, camera);
-        }
-
+    /**
+     * Turns the rasterised light map into the light-glow image and the ambient darkness/tint image, and records
+     * whether either has visible content.
+     */
+    private void composeLightImages(LightBuffer buffer, TimeOfDayPreset preset, double darkness, double nightDarkness,
+                                    boolean indoorDarkness, double lightTint, int bw, int bh, boolean parallel) {
         double ambRNorm = preset.red();
         double ambGNorm = preset.green();
         double ambBNorm = preset.blue();
@@ -367,7 +407,6 @@ final class LightingPass {
             buffer.hasAmbient |= ambientArgb[i] != 0xFFFFFFFF;
             buffer.hasGlow |= (argb[i] >>> 24) != 0;
         }
-        return new LightComposite(buffer, bw, bh, key);
     }
 
     void refreshLightEnvironment(LightBuffer buffer, EnvironmentKey key, DmProject.CameraState camera,
@@ -409,127 +448,6 @@ final class LightingPass {
 
     static int clampByte(double value) {
         return Math.max(0, Math.min(255, (int) Math.round(value)));
-    }
-
-    /**
-     * Draws each enabled light's bright-core highlight: a small additive radial glow at the light's own
-     * position that brightens the map art underneath instead of covering it, matching the look of baked-in
-     * bright highlights some map art already has at lamp/torch positions. The caller must draw this on a
-     * canvas layer whose (node-level) blend mode is {@code ADD}, stacked directly above the base map canvas
-     * and below the walls/overlays/tokens/fog layer, so only the base map is brightened. A no-op (and free)
-     * when the bright core slider is at 0%. Outside Night, only lights in darkened indoor rooms get bright cores.
-     */
-    void renderBrightCore(GraphicsContext gc, DmProject project, double width, double height, DmProject.CameraState camera, boolean playerMode) {
-        LayerCache cache = playerMode ? playerBrightCoreCache : dmBrightCoreCache;
-        cache.bind(gc.getCanvas());
-        if (project == null) {
-            gc.getCanvas().setVisible(false);
-            if (!cache.matches(null, false)) {
-                gc.clearRect(0, 0, width, height);
-                cache.update(null, false);
-            }
-            return;
-        }
-        double brightCore = clampBrightCore(project.getLighting().getBrightCore());
-        if (brightCore <= 0) {
-            gc.getCanvas().setVisible(false);
-            if (!cache.matches(null, false)) {
-                gc.clearRect(0, 0, width, height);
-                cache.update(null, false);
-            }
-            return;
-        }
-        TimeOfDayPreset preset = TimeOfDayPreset.from(project.getLighting().getTimeOfDayPreset());
-        double ambientBrightness = project.getLighting().ambientBrightnessFor(preset.name());
-        double darkness = preset.darkness(ambientBrightness) * (playerMode ? 1.0 : Tuning.DM_DARKNESS_FACTOR.get());
-        if (darkness < 0.01 && !renderer.lightingEngine.getIndoorLighting().hasIndoorDarkness(preset)) {
-            gc.getCanvas().setVisible(false);
-            if (!cache.matches(null, false)) {
-                gc.clearRect(0, 0, width, height);
-                cache.update(null, false);
-            }
-            return;
-        }
-        double radiusFraction = Tuning.BRIGHT_CORE_RADIUS.get();
-        int fps = renderer.settings.animationFps();
-        boolean flicker = renderer.settings.flickerOn();
-        long now = flicker
-                ? (long) (Math.floor(System.currentTimeMillis() * fps / 1000.0) * 1000.0 / fps)
-                : 0;
-        double zoom = camera.getZoom();
-        List<BrightCoreLight> lightKeys = new ArrayList<>();
-        for (DmProject.LightSource light : project.effectiveLights()) {
-            boolean active = light.isEnabled()
-                    && renderer.lightingEngine.getIndoorLighting().lightActive(preset, light.getX(), light.getY())
-                    && lightRangeTouchesScreen(light, width, height, camera);
-            double amount = active && flicker ? LightFlicker.amount(light, now) : 0;
-            lightKeys.add(new BrightCoreLight(light.isEnabled(), active, light.getX(), light.getY(),
-                    light.getRange(), light.getIntensity(), parseRgb(light.getColor()), amount));
-        }
-        BrightCoreKey key = new BrightCoreKey(Double.doubleToLongBits(width), Double.doubleToLongBits(height),
-                Double.doubleToLongBits(camera.getX()), Double.doubleToLongBits(camera.getY()),
-                Double.doubleToLongBits(zoom), Double.doubleToLongBits(brightCore),
-                Double.doubleToLongBits(radiusFraction), Double.doubleToLongBits(ambientBrightness),
-                Double.doubleToLongBits(darkness),
-                renderer.lightingEngine.getIndoorLighting().version(), playerMode, preset, List.copyOf(lightKeys));
-        if (cache.matches(key, true)) {
-            gc.getCanvas().setVisible(cache.hasContent);
-            return;
-        }
-        // JavaFX's node-level ADD only adds exactly for opaque pixels; translucent pixels are composited
-        // (0.8 + 15% white gives 0.83 instead of the browser's 0.95). So the layer is opaque black (adds nothing)
-        // and each core adds its premultiplied RGB, matching the browser's 'lighter' compositing.
-        gc.clearRect(0, 0, width, height);
-        gc.setFill(Color.BLACK);
-        gc.fillRect(0, 0, width, height);
-        gc.setGlobalBlendMode(BlendMode.ADD);
-        boolean drawn = false;
-        for (DmProject.LightSource light : project.effectiveLights()) {
-            if (!light.isEnabled() || !renderer.lightingEngine.getIndoorLighting().lightActive(preset, light.getX(), light.getY())
-                    || !lightRangeTouchesScreen(light, width, height, camera)) {
-                continue;
-            }
-            double amount = flicker ? LightFlicker.amount(light, now) : 0;
-            double brightness = (0.35 + 0.65 * Math.min(1.0, Math.max(0, light.getIntensity()))) * (1.0 - 0.6 * amount);
-            double peak = Math.min(1.0, brightCore * brightness);
-            if (peak <= 0.002) {
-                continue;
-            }
-            double radius = light.getRange() * zoom * radiusFraction * (1.0 - 0.25 * amount);
-            if (radius < 0.5) {
-                continue;
-            }
-            double cx = renderer.worldToScreenX(light.getX(), width, camera);
-            double cy = renderer.worldToScreenY(light.getY(), height, camera);
-            if (cx + radius < 0 || cy + radius < 0 || cx - radius > width || cy - radius > height) {
-                continue;
-            }
-            int rgb = parseRgb(light.getColor());
-            RadialGradient gradient = new RadialGradient(0, 0, cx, cy, radius, false, CycleMethod.NO_CYCLE,
-                    new Stop(0, Color.color(((rgb >> 16) & 0xFF) / 255.0 * peak, ((rgb >> 8) & 0xFF) / 255.0 * peak,
-                            (rgb & 0xFF) / 255.0 * peak)),
-                    new Stop(1, Color.BLACK));
-            gc.setFill(gradient);
-            gc.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
-            drawn = true;
-        }
-        gc.setGlobalBlendMode(BlendMode.SRC_OVER);
-        if (!drawn) {
-            gc.clearRect(0, 0, width, height);
-        }
-        gc.getCanvas().setVisible(drawn);
-        cache.hasContent = drawn;
-        cache.update(key, true);
-    }
-
-    record BrightCoreLight(boolean enabled, boolean active, double x, double y, double range,
-                           double intensity, int color, double flicker) {
-    }
-
-    record BrightCoreKey(long width, long height, long cameraX, long cameraY, long zoom,
-                         long brightCore, long radiusFraction, long ambientBrightness,
-                         long darkness, long indoorVersion, boolean playerMode,
-                         TimeOfDayPreset preset, List<BrightCoreLight> lights) {
     }
 
     record LightRaster(double[] xs, double[] ys, double lx, double ly, double radius,
@@ -622,6 +540,23 @@ final class LightingPass {
         if (strength <= 0) {
             return;
         }
+        ShapeExtent extent = shapeExtent(shape, scale, width, height, camera);
+        if (extent == null) {
+            return;
+        }
+        fillShapeLight(buffer, extent, glow, strength, rgb, bw, bh);
+    }
+
+    /**
+     * Footprint of an emitting shape in light-map pixels: its bounds, the centre of a circle or the sampled points of a
+     * brush stroke ({@code null} for a rectangle) and the radius light keeps full strength around those points.
+     */
+    record ShapeExtent(double[] px, double[] py, double x0, double y0, double x1, double y1, double inner) {
+    }
+
+    /** The footprint of a circle, rectangle or brush stroke; {@code null} for other shapes and empty strokes. */
+    private ShapeExtent shapeExtent(DmProject.OverlayShape shape, double scale, double width, double height,
+                                    DmProject.CameraState camera) {
         String type = shape.getType() == null ? "" : shape.getType();
         double[] px = null;
         double[] py = null;
@@ -653,7 +588,7 @@ final class LightingPass {
                 List<Double> points = shape.getPoints();
                 int n = points.size() / 2;
                 if (n == 0) {
-                    return;
+                    return null;
                 }
                 int step = Math.max(1, (int) Math.ceil((n - 1) / 32.0));
                 int count = (int) Math.ceil((n - 1) / (double) step) + 1;
@@ -677,9 +612,22 @@ final class LightingPass {
                 }
             }
             default -> {
-                return;
+                return null;
             }
         }
+        return new ShapeExtent(px, py, x0, y0, x1, y1, inner);
+    }
+
+    /** Adds the shape's glow: full strength inside the footprint, a smooth fade to zero over {@code glow} beyond it. */
+    private static void fillShapeLight(LightBuffer buffer, ShapeExtent extent, double glow, double strength, int rgb,
+                                       int bw, int bh) {
+        double[] px = extent.px();
+        double[] py = extent.py();
+        double inner = extent.inner();
+        double x0 = extent.x0();
+        double y0 = extent.y0();
+        double x1 = extent.x1();
+        double y1 = extent.y1();
         int colStart = Math.max(0, (int) Math.floor(x0 - glow));
         int colEnd = Math.min(bw - 1, (int) Math.ceil(x1 + glow));
         int rowStart = Math.max(0, (int) Math.floor(y0 - glow));

@@ -1,10 +1,8 @@
 package dmmt.ui;
 
-import dmmt.model.DmProject;
 import dmmt.online.ActorTokenResources;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
-import dmmt.render.TokenArt;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -15,7 +13,6 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -23,7 +20,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.DataFormat;
@@ -33,7 +29,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.stage.Window;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -56,7 +51,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Supplier;
 
 /**
@@ -78,10 +72,6 @@ public final class PartyDock extends StackPane {
     static final double STRIP_AVATAR = 36;
     static final double STRIP_RING = 46;
     private static final double PANEL_WIDTH = 318;
-    private static final double PILL_WIDTH = 58;
-    private static final Color RING = Color.web("#e8a33d");
-    private static final Color RING_IDLE = Color.web("#5b6270");
-    private static final Color SURFACE = Color.web("#1d2025");
 
     /** A node of the actor tree: a folder ({@code actor == null}) or an actor. */
     record ActorItem(String folder, Campaign.Actor actor) {
@@ -114,14 +104,13 @@ public final class PartyDock extends StackPane {
 
     // open: the panel
     final VBox panel = new VBox(6);
-    private final Button closeButton;
-    private final ToggleButton pinToggle;
-    private final Button addActor;
-    private final ToggleButton searchToggle;
-    private final ToggleButton disabledToggle;
+    private ToggleButton pinToggle;
+    private Button addActor;
+    private ToggleButton searchToggle;
+    private ToggleButton disabledToggle;
     private final FontIcon disabledIcon = Icons.icon(MaterialDesignE.EYE_OFF_OUTLINE);
     private final Label hiddenCount = new Label();
-    final Button more;
+    Button more;
     private final ToggleGroup tabs = new ToggleGroup();
     private final Label partyTabCount = new Label();
     private final Label mapTabCount = new Label();
@@ -131,10 +120,7 @@ public final class PartyDock extends StackPane {
     final TreeView<ActorItem> tree = new TreeView<>();
     private final StackPane treeStack = new StackPane();
     private final VBox partyPage = new VBox(4);
-    private final VBox mapAdversaryRows = new VBox(2);
-    private final ScrollPane mapAdversaryScroll = new ScrollPane(mapAdversaryRows);
-    private final Label mapAdversaryEmpty = new Label("No adversaries on this map.");
-    private final VBox mapPage = new VBox(4);
+    private final MapAdversaryPage adversaryPage;
     private final Label emptyText = new Label();
     private final Hyperlink emptyAction = new Hyperlink();
     final VBox empty = new VBox(2, emptyText, emptyAction);
@@ -159,13 +145,43 @@ public final class PartyDock extends StackPane {
         this.actions = actions;
         this.campaigns = campaigns;
         this.changed = changed;
+        this.adversaryPage = new MapAdversaryPage(actions);
         getStyleClass().add("party-dock");
         setId("party-dock");
         setAlignment(Pos.TOP_LEFT);
         setPickOnBounds(false);
         setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 
-        // ---- strip
+        adversaryButton = Icons.button(MaterialDesignS.SWORD_CROSS, "Adversaries on this map", () -> openOn(mapTab));
+        buildStrip();
+        HBox header = buildHeader();
+        HBox tabBar = buildTabBar();
+        buildPartyPage();
+
+        VBox mapPage = adversaryPage.page;
+        mapPage.visibleProperty().bind(mapTab.selectedProperty());
+        bindManaged(mapPage);
+        VBox.setVgrow(mapPage, Priority.ALWAYS);
+        buildPanel(header, tabBar, mapPage);
+
+        getChildren().addAll(strip, panel);
+
+        open.addListener((obs, was, now) -> {
+            if (now) {
+                if (campaigns.get() == null && !mapAdversaries.isEmpty()) mapTab.setSelected(true);
+            } else {
+                searchToggle.setSelected(false);
+            }
+        });
+
+        mapPoll = new Timeline(new KeyFrame(Duration.seconds(1), e -> pollMap()));
+        mapPoll.setCycleCount(Timeline.INDEFINITE);
+        sceneProperty().addListener((obs, was, now) -> updatePolling());
+        refresh();
+    }
+
+    /** The closed state: the party button, the portraits and the map adversary button. */
+    private void buildStrip() {
         openToggle.getStyleClass().addAll("rail-toggle", "party-open-toggle");
         openToggle.setFocusTraversable(false);
         stripCount.getStyleClass().add("party-strip-badge");
@@ -194,7 +210,6 @@ public final class PartyDock extends StackPane {
         adversaryBadge.getStyleClass().add("party-strip-badge");
         adversaryBadge.setMouseTransparent(true);
         StackPane.setAlignment(adversaryBadge, Pos.TOP_RIGHT);
-        adversaryButton = Icons.button(MaterialDesignS.SWORD_CROSS, "Adversaries on this map", () -> openOn(mapTab));
         StackPane adversaryGraphic = new StackPane(Icons.icon(MaterialDesignS.SWORD_CROSS), adversaryBadge);
         adversaryGraphic.setMinSize(30, 30);
         adversaryButton.setGraphic(adversaryGraphic);
@@ -210,9 +225,10 @@ public final class PartyDock extends StackPane {
         strip.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         strip.visibleProperty().bind(open.not());
         bindManaged(strip);
+    }
 
-        // ---- panel header
-        closeButton = Icons.button(MaterialDesignA.ACCOUNT_GROUP, "Close the party list (G)", () -> open.set(false));
+    private HBox buildHeader() {
+        Button closeButton = Icons.button(MaterialDesignA.ACCOUNT_GROUP, "Close the party list (G)", () -> open.set(false));
         closeButton.getStyleClass().addAll("rail-toggle", "party-close");
         Label title = new Label("PARTY");
         title.getStyleClass().add("party-title");
@@ -249,8 +265,10 @@ public final class PartyDock extends StackPane {
         HBox header = new HBox(2, closeButton, title, spacer, addActor, searchToggle, disabledToggle, pinToggle, more);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("party-header");
+        return header;
+    }
 
-        // ---- tabs
+    private HBox buildTabBar() {
         partyTab.setToggleGroup(tabs);
         mapTab.setToggleGroup(tabs);
         partyTab.setSelected(true);
@@ -259,8 +277,11 @@ public final class PartyDock extends StackPane {
         });
         HBox tabBar = new HBox(2, partyTab, mapTab);
         tabBar.getStyleClass().add("party-tabs");
+        return tabBar;
+    }
 
-        // ---- party page
+    /** The party tab: search field, actor tree with its empty hint, and the warning about foreign actor tokens. */
+    private void buildPartyPage() {
         search.setPromptText("Search actors or owners");
         search.getStyleClass().add("online-search");
         search.managedProperty().bind(search.visibleProperty());
@@ -275,29 +296,7 @@ public final class PartyDock extends StackPane {
             }
         });
 
-        tree.setShowRoot(false);
-        tree.getStyleClass().add("party-tree");
-        tree.setMinHeight(0);
-        tree.setCellFactory(t -> new ActorCell(this));
-        tree.setContextMenu(ActorTreeMenu.menu(
-                OnlinePlayPanel.item("New actor…", MaterialDesignP.PLUS, () -> treeMenu.addActor("")),
-                OnlinePlayPanel.item("New testing character…", MaterialDesignP.PLUS, () -> treeMenu.addActor("", true)),
-                OnlinePlayPanel.item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> treeMenu.addFolder(""))));
-        tree.setOnKeyPressed(e -> {
-            TreeItem<ActorItem> selected = tree.getSelectionModel().getSelectedItem();
-            if (selected == null || selected.getValue() == null) return;
-            ActorItem item = selected.getValue();
-            if (e.getCode() == KeyCode.F2) {
-                if (item.actor() != null) treeMenu.renameActor(item.actor());
-                else treeMenu.renameFolder(item.folder());
-            } else if (e.getCode() == KeyCode.DELETE) {
-                if (item.actor() != null) treeMenu.removeActor(item.actor());
-                else treeMenu.deleteFolder(item.folder());
-            } else {
-                return;
-            }
-            e.consume();
-        });
+        configureTree();
 
         empty.getStyleClass().add("party-empty");
         emptyText.getStyleClass().add("online-hint");
@@ -332,23 +331,36 @@ public final class PartyDock extends StackPane {
         partyPage.visibleProperty().bind(partyTab.selectedProperty());
         bindManaged(partyPage);
         VBox.setVgrow(partyPage, Priority.ALWAYS);
+    }
 
-        // ---- adversary page
-        mapAdversaryScroll.setFitToWidth(true);
-        mapAdversaryScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        mapAdversaryScroll.setMinHeight(0);
-        mapAdversaryScroll.prefViewportHeightProperty().bind(mapAdversaryRows.heightProperty());
-        mapAdversaryScroll.getStyleClass().add("party-map-adversary-scroll");
-        mapAdversaryRows.getStyleClass().add("party-map-adversaries");
-        VBox.setVgrow(mapAdversaryScroll, Priority.ALWAYS);
-        mapAdversaryEmpty.getStyleClass().addAll("online-hint", "party-empty");
-        bindManaged(mapAdversaryEmpty);
-        mapPage.getChildren().addAll(mapAdversaryEmpty, mapAdversaryScroll);
-        mapPage.setMinHeight(0);
-        mapPage.visibleProperty().bind(mapTab.selectedProperty());
-        bindManaged(mapPage);
-        VBox.setVgrow(mapPage, Priority.ALWAYS);
+    /** The actor tree: its rows, the menu for empty space, and F2 to rename and Delete to remove the selected row. */
+    private void configureTree() {
+        tree.setShowRoot(false);
+        tree.getStyleClass().add("party-tree");
+        tree.setMinHeight(0);
+        tree.setCellFactory(t -> new ActorCell(this));
+        tree.setContextMenu(ActorTreeMenu.menu(
+                OnlinePlayPanel.item("New actor…", MaterialDesignP.PLUS, () -> treeMenu.addActor("")),
+                OnlinePlayPanel.item("New testing character…", MaterialDesignP.PLUS, () -> treeMenu.addActor("", true)),
+                OnlinePlayPanel.item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> treeMenu.addFolder(""))));
+        tree.setOnKeyPressed(e -> {
+            TreeItem<ActorItem> selected = tree.getSelectionModel().getSelectedItem();
+            if (selected == null || selected.getValue() == null) return;
+            ActorItem item = selected.getValue();
+            if (e.getCode() == KeyCode.F2) {
+                if (item.actor() != null) treeMenu.renameActor(item.actor());
+                else treeMenu.renameFolder(item.folder());
+            } else if (e.getCode() == KeyCode.DELETE) {
+                if (item.actor() != null) treeMenu.removeActor(item.actor());
+                else treeMenu.deleteFolder(item.folder());
+            } else {
+                return;
+            }
+            e.consume();
+        });
+    }
 
+    private void buildPanel(HBox header, HBox tabBar, VBox mapPage) {
         Label hint = new Label("1–9 locate · G toggle · Esc close · drag onto the map to place");
         hint.getStyleClass().add("party-hint");
         hint.setWrapText(true);
@@ -363,21 +375,6 @@ public final class PartyDock extends StackPane {
         bindManaged(panel);
         // Clicks inside the panel must not reach the map below it.
         panel.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_PRESSED, javafx.scene.input.MouseEvent::consume);
-
-        getChildren().addAll(strip, panel);
-
-        open.addListener((obs, was, now) -> {
-            if (now) {
-                if (campaigns.get() == null && !mapAdversaries.isEmpty()) mapTab.setSelected(true);
-            } else {
-                searchToggle.setSelected(false);
-            }
-        });
-
-        mapPoll = new Timeline(new KeyFrame(Duration.seconds(1), e -> pollMap()));
-        mapPoll.setCycleCount(Timeline.INDEFINITE);
-        sceneProperty().addListener((obs, was, now) -> updatePolling());
-        refresh();
     }
 
     private static ToggleButton tab(String text, Label count) {
@@ -460,7 +457,7 @@ public final class PartyDock extends StackPane {
     }
 
     Button mapAdversaryButton(int index) {
-        return (Button) mapAdversaryRows.getChildren().get(index);
+        return adversaryPage.button(index);
     }
 
     int portraitCount() {
@@ -572,13 +569,13 @@ public final class PartyDock extends StackPane {
     /** Names of the listed actors in display order; for tests. */
     List<String> listedActorNames() {
         List<String> names = new ArrayList<>();
-        collectNames(tree.getRoot(), names);
+        ActorTreeModel.collectNames(tree.getRoot(), names);
         return names;
     }
 
     List<String> listedFolderPaths() {
         List<String> folders = new ArrayList<>();
-        collectFolders(tree.getRoot(), folders);
+        ActorTreeModel.collectFolders(tree.getRoot(), folders);
         return folders;
     }
 
@@ -592,24 +589,6 @@ public final class PartyDock extends StackPane {
 
     String emptyMessage() {
         return empty.isVisible() ? emptyText.getText() : "";
-    }
-
-    private static void collectNames(TreeItem<ActorItem> parent, List<String> names) {
-        if (parent == null) return;
-        for (TreeItem<ActorItem> child : parent.getChildren()) {
-            if (child.getValue().actor() != null) names.add(child.getValue().actor().getName());
-            collectNames(child, names);
-        }
-    }
-
-    private static void collectFolders(TreeItem<ActorItem> parent, List<String> folders) {
-        if (parent == null) return;
-        for (TreeItem<ActorItem> child : parent.getChildren()) {
-            if (child.getValue().actor() == null && !child.getValue().folder().isEmpty()) {
-                folders.add(child.getValue().folder());
-            }
-            collectFolders(child, folders);
-        }
     }
 
     private void updatePolling() {
@@ -647,32 +626,10 @@ public final class PartyDock extends StackPane {
         mapTabCount.setText(Integer.toString(mapAdversaries.size()));
         adversaryBadge.setText(Long.toString(standing));
         adversaryBadge.setVisible(standing > 0);
-        mapAdversaryRows.getChildren().clear();
-        for (OnlinePlayPanel.MapAdversary adversary : mapAdversaries) {
-            Label name = new Label(Objects.requireNonNullElse(adversary.name(), "Adversary"));
-            name.getStyleClass().add("party-map-adversary-name");
-            name.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(name, Priority.ALWAYS);
-            Label hp = new Label(adversary.dead() ? "DEFEATED"
-                    : adversary.markedHp() + "/" + adversary.maxHp() + " HP");
-            hp.getStyleClass().add("party-map-adversary-hp");
-            if (adversary.dead()) hp.getStyleClass().add("defeated");
-            HBox row = new HBox(6, name, hp);
-            row.setAlignment(Pos.CENTER_LEFT);
-            Button locate = new Button();
-            locate.setGraphic(row);
-            locate.setMaxWidth(Double.MAX_VALUE);
-            locate.getStyleClass().add("party-map-adversary-row");
-            locate.setAccessibleText("Locate " + name.getText());
-            locate.setTooltip(new Tooltip("Select and center " + name.getText() + " on the map"));
-            locate.setOnAction(e -> actions.locateToken(adversary.tokenId()));
-            mapAdversaryRows.getChildren().add(locate);
-        }
+        adversaryPage.setAdversaries(mapAdversaries);
         boolean any = !mapAdversaries.isEmpty();
         adversaryButton.setVisible(any);
-        mapAdversaryEmpty.setVisible(!any);
-        mapAdversaryScroll.setVisible(any);
-        mapAdversaryScroll.setManaged(any);
+        adversaryPage.showRows(any);
     }
 
     // ---------------------------------------------------------------- tree
@@ -680,7 +637,7 @@ public final class PartyDock extends StackPane {
     private void rebuild() {
         Campaign campaign = campaigns.get();
         String selectedKey = Optional.ofNullable(tree.getSelectionModel().getSelectedItem())
-                .map(TreeItem::getValue).map(PartyDock::key).orElse(null);
+                .map(TreeItem::getValue).map(ActorTreeModel::key).orElse(null);
         TreeItem<ActorItem> root = new TreeItem<>(new ActorItem("", null));
         root.setExpanded(true);
         tree.setRoot(root);
@@ -695,30 +652,24 @@ public final class PartyDock extends StackPane {
         partyTabCount.setText(listedCount.isEmpty() ? "0" : listedCount);
         hiddenCount.setText(!show && disabled > 0 ? String.valueOf(disabled) : "");
         String query = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
-        shortcutActors = listed.stream().filter(actor -> query.isEmpty() || matches(campaign, actor, query)).toList();
+        shortcutActors = listed.stream().filter(actor -> query.isEmpty() || ActorTreeModel.matches(campaign, actor, query)).toList();
 
-        TreeSet<String> folders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        TreeSet<String> foldersWithActors = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        TreeSet<String> foldersWithListed = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        if (campaign != null) {
-            for (String f : campaign.getActorFolders()) addWithParents(folders, OnlinePlayPanel.normalize(f));
-            for (Campaign.Actor a : all) {
-                addWithParents(folders, OnlinePlayPanel.normalize(a.getFolder()));
-                addWithParents(foldersWithActors, OnlinePlayPanel.normalize(a.getFolder()));
-            }
-            for (Campaign.Actor a : listed) addWithParents(foldersWithListed, OnlinePlayPanel.normalize(a.getFolder()));
-        }
-        folders.remove("");
-        // A folder that only holds hidden disabled actors would look empty, so it is hidden with them.
-        Set<String> hiddenFolders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (String folder : folders) {
-            if (foldersWithActors.contains(folder) && !foldersWithListed.contains(folder)) hiddenFolders.add(folder);
-        }
+        addTreeItems(root, campaign, all, listed, query);
+        if (!query.isEmpty()) ActorTreeModel.prune(root);
+        updateEmptyState(campaign, all, listed, query, root);
+        if (selectedKey != null) select(root, selectedKey);
+        portraitStrip.rebuildStrip();
+        updateHeight();
+    }
 
+    /** Adds the visible folders and the listed actors matching {@code query} below {@code root}. */
+    private void addTreeItems(TreeItem<ActorItem> root, Campaign campaign, List<Campaign.Actor> all,
+                              List<Campaign.Actor> listed, String query) {
+        ActorTreeModel.Folders folders = ActorTreeModel.folders(campaign, all, listed);
         Map<String, TreeItem<ActorItem>> folderItems = new HashMap<>();
         folderItems.put("", root);
-        for (String folder : folders) {
-            if (hidden(folder, hiddenFolders)) continue;
+        for (String folder : folders.all()) {
+            if (ActorTreeModel.hidden(folder, folders.hidden())) continue;
             TreeItem<ActorItem> item = new TreeItem<>(new ActorItem(folder, null));
             item.setExpanded(!query.isEmpty() || !collapsedFolders.contains(folder));
             item.expandedProperty().addListener((obs, was, now) -> {
@@ -729,17 +680,20 @@ public final class PartyDock extends StackPane {
             });
             folderItems.put(folder, item);
         }
-        for (String folder : folders) {
+        for (String folder : folders.all()) {
             TreeItem<ActorItem> item = folderItems.get(folder);
             if (item != null) folderItems.get(OnlinePlayPanel.parentOf(folder)).getChildren().add(item);
         }
         for (Campaign.Actor actor : listed) {
-            if (!query.isEmpty() && !matches(campaign, actor, query)) continue;
+            if (!query.isEmpty() && !ActorTreeModel.matches(campaign, actor, query)) continue;
             String folder = OnlinePlayPanel.normalize(actor.getFolder());
             folderItems.getOrDefault(folder, root).getChildren().add(new TreeItem<>(new ActorItem(folder, actor)));
         }
-        if (!query.isEmpty()) prune(root);
+    }
 
+    /** Explains an empty list: no campaign, no actors, only disabled actors or no search match. */
+    private void updateEmptyState(Campaign campaign, List<Campaign.Actor> all, List<Campaign.Actor> listed, String query,
+                                  TreeItem<ActorItem> root) {
         boolean nothingAtAll = all.isEmpty() && (campaign == null || campaign.getActorFolders().isEmpty());
         if (campaign == null) {
             showEmpty("No campaign selected.", null, null);
@@ -753,9 +707,6 @@ public final class PartyDock extends StackPane {
         } else {
             empty.setVisible(false);
         }
-        if (selectedKey != null) select(root, selectedKey);
-        portraitStrip.rebuildStrip();
-        updateHeight();
     }
 
     private void showEmpty(String text, String action, Runnable handler) {
@@ -767,47 +718,18 @@ public final class PartyDock extends StackPane {
         empty.setVisible(true);
     }
 
-    static boolean hidden(String folder, Set<String> hiddenFolders) {
-        for (String f = folder; !f.isEmpty(); f = OnlinePlayPanel.parentOf(f)) {
-            if (hiddenFolders.contains(f)) return true;
-        }
-        return false;
-    }
-
     /** Fits the list to its rows; the panel's maximum height (set by the application) makes it scroll beyond that. */
     private void updateHeight() {
         boolean none = shortcutActors.isEmpty();
-        double rows = tree.getRoot() == null ? 0 : rowsHeight(tree.getRoot());
+        double rows = tree.getRoot() == null ? 0 : ActorTreeModel.rowsHeight(tree.getRoot());
         tree.setVisible(!none);
         tree.setManaged(!none);
         tree.setPrefHeight(none ? 0 : rows + 8);
     }
 
-    // ---------------------------------------------------------------- strip
-
-    private static double rowsHeight(TreeItem<ActorItem> parent) {
-        double height = 0;
-        for (TreeItem<ActorItem> child : parent.getChildren()) {
-            height += child.getValue().actor() != null ? ACTOR_ROW : FOLDER_ROW;
-            if (child.isExpanded()) height += rowsHeight(child);
-        }
-        return height;
-    }
-
-    private static boolean matches(Campaign campaign, Campaign.Actor actor, String query) {
-        if (actor.getName() != null && actor.getName().toLowerCase(Locale.ROOT).contains(query)) return true;
-        Campaign.Player owner = campaign.player(actor.getOwnerId());
-        return owner != null && owner.getName().toLowerCase(Locale.ROOT).contains(query);
-    }
-
-    private static boolean prune(TreeItem<ActorItem> item) {
-        item.getChildren().removeIf(child -> child.getValue().actor() == null && !prune(child));
-        return !item.getChildren().isEmpty();
-    }
-
     Optional<TreeItem<ActorItem>> select(TreeItem<ActorItem> item, String key) {
         for (TreeItem<ActorItem> child : item.getChildren()) {
-            if (key.equals(key(child.getValue()))) {
+            if (key.equals(ActorTreeModel.key(child.getValue()))) {
                 tree.getSelectionModel().select(child);
                 return Optional.of(child);
             }
@@ -817,62 +739,14 @@ public final class PartyDock extends StackPane {
         return Optional.empty();
     }
 
-    static String key(ActorItem item) {
-        return item.actor() != null ? "a:" + item.actor().getId() : "f:" + item.folder();
-    }
-
-    private static void addWithParents(Set<String> folders, String folder) {
-        while (!folder.isEmpty()) {
-            folders.add(folder);
-            folder = OnlinePlayPanel.parentOf(folder);
-        }
-    }
-
     // ---------------------------------------------------------------- menus and actions
 
-    static Color ownerColor(Campaign.Player owner) {
-        if (owner != null && owner.getColor() != null) {
-            try {
-                return Color.web(owner.getColor());
-            } catch (IllegalArgumentException ignored) {
-                // Keep a neutral owner indicator for malformed colours.
-            }
-        }
-        return Color.web("#6b7280");
-    }
-
+    /** Draws an actor's portrait with its artwork from the campaign store (see {@link ActorAvatar#draw}). */
     void drawAvatar(Canvas canvas, Campaign.Actor actor, boolean placed) {
         Campaign current = campaigns.get();
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        double size = canvas.getWidth();
-        gc.clearRect(0, 0, size, size);
-        DmProject.TokenDefinition definition = DmProject.TokenDefinition.builder()
-                .id("actor:" + actor.getId()).name(actor.getName()).build();
-        if (actor.getArtwork() != null && current != null) {
-            definition.setImage(controller.store().artworkPath(current.getId(), actor.getArtwork()).toUri().toString());
-        }
-        if (actor.getTokenArtwork() != null) {
-            definition.setBorder(false);
-            definition.setColor(actor.getTokenArtwork().getColor());
-        }
-        try {
-            TokenArt.draw(gc, definition, size / 2, size / 2, size - 8);
-        } catch (RuntimeException ex) {
-            definition.setImage(null);
-            TokenArt.draw(gc, definition, size / 2, size / 2, size - 8);
-        }
-        gc.setLineWidth(2);
-        gc.setStroke(placed ? RING : RING_IDLE);
-        gc.setLineDashes(placed ? new double[0] : new double[]{3.5, 2.5});
-        gc.strokeOval(2, 2, size - 4, size - 4);
-        gc.setLineDashes(new double[0]);
-        if (placed) {
-            gc.setFill(RING);
-            gc.fillOval(size - 12, size - 12, 10, 10);
-            gc.setStroke(SURFACE);
-            gc.setLineWidth(1.5);
-            gc.strokeOval(size - 12, size - 12, 10, 10);
-        }
+        String artwork = actor.getArtwork() != null && current != null
+                ? controller.store().artworkPath(current.getId(), actor.getArtwork()).toUri().toString() : null;
+        ActorAvatar.draw(canvas, actor, placed, artwork);
     }
 
     void persist() {
@@ -899,60 +773,4 @@ public final class PartyDock extends StackPane {
         button.getStyleClass().add("party-header-button");
         return button;
     }
-
-    // ---------------------------------------------------------------- row widgets
-
-    /** Value bar with a centred {@code value/max} label, drawn like the HP and Stress bars on map tokens. */
-    static final class StatPill extends StackPane {
-        final Region fill = new Region();
-        final Label text = new Label();
-        final Tooltip tooltip = Icons.tooltip("");
-        final String name;
-
-        StatPill(String colorClass, String name) {
-            this.name = name;
-            getStyleClass().addAll("party-pill", colorClass);
-            fill.getStyleClass().add("party-pill-fill");
-            text.getStyleClass().add("party-pill-text");
-            setMinSize(PILL_WIDTH, 14);
-            setPrefSize(PILL_WIDTH, 14);
-            setMaxSize(PILL_WIDTH, 14);
-            StackPane.setAlignment(fill, Pos.CENTER_LEFT);
-            getChildren().addAll(fill, text);
-            Tooltip.install(this, tooltip);
-        }
-
-        void set(int value, int max) {
-            double width = max <= 0 ? 0 : PILL_WIDTH * Math.min(1, Math.max(0, (double) value / max));
-            fill.setMinWidth(width);
-            fill.setPrefWidth(width);
-            fill.setMaxWidth(width);
-            text.setText(value + "/" + max);
-            tooltip.setText(name + ": " + value + " of " + max);
-        }
-    }
-
-    /** Small icon with a number, used for armor and hope. */
-    static final class Counter extends HBox {
-        final Label value = new Label();
-        final Tooltip tooltip = Icons.tooltip("");
-        final String name;
-
-        Counter(org.kordamp.ikonli.Ikon ikon, String name, String styleClass) {
-            super(2);
-            this.name = name;
-            getStyleClass().addAll("party-counter", styleClass);
-            setAlignment(Pos.CENTER_LEFT);
-            getChildren().addAll(Icons.icon(ikon, 12, "party-counter-icon"), value);
-            Tooltip.install(this, tooltip);
-        }
-
-        void set(int number) {
-            value.setText(String.valueOf(number));
-            tooltip.setText(name + ": " + number);
-        }
-    }
-
-    // ---------------------------------------------------------------- actor tree cell
-
 }

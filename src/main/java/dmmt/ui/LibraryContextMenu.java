@@ -27,18 +27,11 @@ final class LibraryContextMenu {
 
     ContextMenu buildMenu(Entry entry)
     {
-        ContextMenu menu = new ContextMenu();
         if (browser.remote.remoteCatalog != null && browser.remote.remoteConnection == null)
         {
-            menu.getItems().add(item("Refresh host library", MaterialDesignR.REFRESH, browser::refresh));
-            if (entry != null && entry.isMap())
-            {
-                var pending = new MenuItem("Host map actions are not integrated yet");
-                pending.setDisable(true);
-                menu.getItems().add(pending);
-            }
-            return menu;
+            return readOnlyHostMenu(entry);
         }
+        ContextMenu menu = new ContextMenu();
         if (entry == null)
         {
             entry = browser.tree.getRoot().getValue();
@@ -49,16 +42,77 @@ final class LibraryContextMenu {
         {
             maps = java.util.List.of(entry);
         }
-        java.util.List<Entry> selected = maps;
-        MenuItem duplicate = item("Duplicate", MaterialDesignC.CONTENT_COPY, () -> browser.copyMaps(selected));
+        SelectionItems items = selectionItems(target, maps);
+        if (entry.isMultiLevel())
+        {
+            addMultiLevelItems(menu, target, items);
+        }
+        else if (entry.isMap())
+        {
+            menu.getItems().addAll(
+                    item("Open", MaterialDesignM.MAP_OUTLINE, () -> browser.commands.openMap(target.mapFile())),
+                    items.tags(),
+                    new SeparatorMenuItem(),
+                    item("Rename…", MaterialDesignR.RENAME_BOX, () -> browser.commands.rename(target)),
+                    items.duplicate(),
+                    items.merge(),
+                    items.export(),
+                    new SeparatorMenuItem(),
+                    items.delete());
+        }
+        else
+        {
+            addFolderItems(menu, target, items.delete());
+        }
+        if (browser.remote.remoteCatalog == null && entry.isMap() && browser.apiUrlProvider != null && browser.apiUrlOptionsVisible)
+        {
+            menu.getItems().add(item("Copy API URL", MaterialDesignC.CONTENT_COPY,
+                                     () -> browser.copyApiUrl(target.mapFile())));
+        }
+        if (browser.tree.getSelectionModel().getSelectedItems().size() > 1)
+        {
+            for (MenuItem action : menu.getItems())
+            {
+                if (action != items.duplicate() && action != items.merge() && action != items.tags() && action != items.export()
+                        && !(action == items.delete() && target.isMap()))
+                {
+                    action.setDisable(true);
+                }
+            }
+        }
+        return menu;
+    }
+
+    /** The host library shown without an editor connection only offers a refresh. */
+    private ContextMenu readOnlyHostMenu(Entry entry)
+    {
+        ContextMenu menu = new ContextMenu();
+        menu.getItems().add(item("Refresh host library", MaterialDesignR.REFRESH, browser::refresh));
+        if (entry != null && entry.isMap())
+        {
+            var pending = new MenuItem("Host map actions are not integrated yet");
+            pending.setDisable(true);
+            menu.getItems().add(pending);
+        }
+        return menu;
+    }
+
+    /** The menu items that act on the selected maps; they stay enabled when several rows are selected. */
+    private record SelectionItems(MenuItem duplicate, MenuItem delete, MenuItem merge, MenuItem tags, MenuItem export)
+    {
+    }
+
+    private SelectionItems selectionItems(Entry target, java.util.List<Entry> selected)
+    {
+        MenuItem duplicate = item("Duplicate", MaterialDesignC.CONTENT_COPY, () -> browser.commands.copyMaps(selected));
         MenuItem delete = danger(item("Delete…", MaterialDesignD.DELETE_OUTLINE, () -> {
             if (target.isMap())
             {
-                browser.deleteMaps(selected);
+                browser.commands.deleteMaps(selected);
             }
             else
             {
-                browser.delete(target);
+                browser.commands.delete(target);
             }
         }));
         duplicate.setDisable(selected.isEmpty());
@@ -78,77 +132,50 @@ final class LibraryContextMenu {
                 });
         tags.setDisable(selected.isEmpty());
         MenuItem export = item(selected.size() > 1 ? "Export " + selected.size() + " maps…" : "Export…",
-                               MaterialDesignF.FILE_EXPORT_OUTLINE, () -> browser.exportAction(selected));
+                               MaterialDesignF.FILE_EXPORT_OUTLINE, () -> browser.commands.exportAction(selected));
         export.setDisable(selected.isEmpty());
-        if (entry.isMultiLevel())
+        return new SelectionItems(duplicate, delete, merge, tags, export);
+    }
+
+    private void addMultiLevelItems(ContextMenu menu, Entry target, SelectionItems items)
+    {
+        menu.getItems().addAll(
+                item("Open", MaterialDesignM.MAP_OUTLINE, () -> browser.commands.openMap(target.mapFile())),
+                items.tags(),
+                item("Manage levels…", MaterialDesignL.LAYERS_TRIPLE_OUTLINE, () -> browser.commands.manageLevelsAction(target)),
+                item("Dissolve into separate maps…", MaterialDesignL.LAYERS_OFF_OUTLINE,
+                     () -> {
+                         if (!browser.remote.dispatchRemote("dissolve", java.util.List.of(target), null))
+                             browser.host.dissolveMultiLevel(target.mapFile());
+                     }),
+                new SeparatorMenuItem(),
+                item("Rename…", MaterialDesignR.RENAME_BOX, () -> browser.commands.rename(target)),
+                items.duplicate(),
+                items.export(),
+                new SeparatorMenuItem(),
+                items.delete());
+    }
+
+    private void addFolderItems(ContextMenu menu, Entry target, MenuItem delete)
+    {
+        menu.getItems().addAll(
+                item("New map here…", MaterialDesignM.MAP_PLUS, () -> {
+                    if (!browser.remote.dispatchRemote("new", java.util.List.of(), target.path()))
+                        browser.host.newMapIn(target.path());
+                }),
+                item("Import maps here…", MaterialDesignF.FILE_IMPORT_OUTLINE, () -> browser.commands.importAction("import", target.path())),
+                item("Import folder here…", MaterialDesignF.FOLDER_DOWNLOAD_OUTLINE,
+                     () -> browser.commands.importAction("importFolder", target.path())),
+                item("Import multilevel map here…", MaterialDesignL.LAYERS_PLUS,
+                     () -> browser.commands.importAction("importMultiLevel", target.path())),
+                item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> browser.commands.createFolder(target.path())));
+        if (!browser.isRoot(target))
         {
             menu.getItems().addAll(
-                    item("Open", MaterialDesignM.MAP_OUTLINE, () -> browser.openMap(target.mapFile())),
-                    tags,
-                    item("Manage levels…", MaterialDesignL.LAYERS_TRIPLE_OUTLINE, () -> browser.manageLevelsAction(target)),
-                    item("Dissolve into separate maps…", MaterialDesignL.LAYERS_OFF_OUTLINE,
-                         () -> {
-                             if (!browser.remote.dispatchRemote("dissolve", java.util.List.of(target), null))
-                                 browser.host.dissolveMultiLevel(target.mapFile());
-                         }),
                     new SeparatorMenuItem(),
-                    item("Rename…", MaterialDesignR.RENAME_BOX, () -> browser.rename(target)),
-                    duplicate,
-                    export,
-                    new SeparatorMenuItem(),
+                    item("Rename…", MaterialDesignR.RENAME_BOX, () -> browser.commands.rename(target)),
                     delete);
         }
-        else if (entry.isMap())
-        {
-            menu.getItems().addAll(
-                    item("Open", MaterialDesignM.MAP_OUTLINE, () -> browser.openMap(target.mapFile())),
-                    tags,
-                    new SeparatorMenuItem(),
-                    item("Rename…", MaterialDesignR.RENAME_BOX, () -> browser.rename(target)),
-                    duplicate,
-                    merge,
-                    export,
-                    new SeparatorMenuItem(),
-                    delete);
-        }
-        else
-        {
-            menu.getItems().addAll(
-                    item("New map here…", MaterialDesignM.MAP_PLUS, () -> {
-                        if (!browser.remote.dispatchRemote("new", java.util.List.of(), target.path()))
-                            browser.host.newMapIn(target.path());
-                    }),
-                    item("Import maps here…", MaterialDesignF.FILE_IMPORT_OUTLINE, () -> browser.importAction("import", target.path())),
-                    item("Import folder here…", MaterialDesignF.FOLDER_DOWNLOAD_OUTLINE,
-                         () -> browser.importAction("importFolder", target.path())),
-                    item("Import multilevel map here…", MaterialDesignL.LAYERS_PLUS,
-                         () -> browser.importAction("importMultiLevel", target.path())),
-                    item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> browser.createFolder(target.path())));
-            if (!browser.isRoot(entry))
-            {
-                menu.getItems().addAll(
-                        new SeparatorMenuItem(),
-                        item("Rename…", MaterialDesignR.RENAME_BOX, () -> browser.rename(target)),
-                        delete);
-            }
-        }
-        if (browser.remote.remoteCatalog == null && entry.isMap() && browser.apiUrlProvider != null && browser.apiUrlOptionsVisible)
-        {
-            menu.getItems().add(item("Copy API URL", MaterialDesignC.CONTENT_COPY,
-                                     () -> browser.copyApiUrl(target.mapFile())));
-        }
-        if (browser.tree.getSelectionModel().getSelectedItems().size() > 1)
-        {
-            for (MenuItem action : menu.getItems())
-            {
-                if (action != duplicate && action != merge && action != tags && action != export
-                        && !(action == delete && target.isMap()))
-                {
-                    action.setDisable(true);
-                }
-            }
-        }
-        return menu;
     }
 
     static MenuItem item(String text, Ikon ikon, Runnable action)

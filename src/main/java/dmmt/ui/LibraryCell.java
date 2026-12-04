@@ -11,6 +11,8 @@ import javafx.application.Platform;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -46,6 +48,30 @@ final class LibraryCell extends TreeCell<Entry>
     LibraryCell(MapBrowser browser)
     {
         this.browser = browser;
+        configureThumbnail();
+        addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            if (event.getButton() == MouseButton.SECONDARY && getTreeItem() != null
+                    && browser.tree.getSelectionModel().getSelectedItems().contains(getTreeItem()))
+            {
+                browser.tree.requestFocus();
+                event.consume();
+            }
+        });
+        setOnMouseClicked(event -> {
+            Entry entry = getItem();
+            if (entry != null && entry.isMap() && event.getButton() == MouseButton.PRIMARY
+                    && event.getClickCount() == 2)
+            {
+                browser.commands.openMap(entry.mapFile());
+                event.consume();
+            }
+        });
+        setOnContextMenuRequested(this::showContextMenu);
+        installDragHandlers();
+    }
+
+    private void configureThumbnail()
+    {
         thumbnailBox.getStyleClass().add("thumbnail-box");
         thumbnailBox.setMinSize(THUMB_WIDTH, THUMB_HEIGHT);
         thumbnailBox.setPrefSize(THUMB_WIDTH, THUMB_HEIGHT);
@@ -60,70 +86,32 @@ final class LibraryCell extends TreeCell<Entry>
         thumbnailView.setFitHeight(THUMB_HEIGHT);
         thumbnailView.setPreserveRatio(true);
         thumbnailView.setSmooth(true);
-        addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
-            if (event.getButton() == MouseButton.SECONDARY && getTreeItem() != null
-                    && browser.tree.getSelectionModel().getSelectedItems().contains(getTreeItem()))
-            {
-                browser.tree.requestFocus();
-                event.consume();
-            }
-        });
-        setOnMouseClicked(event -> {
-            Entry entry = getItem();
-            if (entry != null && entry.isMap() && event.getButton() == MouseButton.PRIMARY
-                    && event.getClickCount() == 2)
-            {
-                browser.openMap(entry.mapFile());
-                event.consume();
-            }
-        });
-        setOnContextMenuRequested(event -> {
-            if (browser.openMenu != null)
-            {
-                browser.openMenu.hide();
-            }
-            if (getTreeItem() != null && !browser.tree.getSelectionModel().getSelectedItems().contains(getTreeItem()))
-            {
-                browser.tree.getSelectionModel().clearSelection();
-                browser.tree.getSelectionModel().select(getTreeItem());
-            }
-            else if (isEmpty())
-            {
-                browser.tree.getSelectionModel().clearSelection();
-            }
-            browser.openMenu = browser.contextMenu.buildMenu(isEmpty() ? null : getItem());
-            browser.openMenu.show(this, event.getScreenX(), event.getScreenY());
-            event.consume();
-        });
+    }
 
-        setOnDragDetected(event -> {
-            Entry entry = getItem();
-            if (!browser.dragDrop.canStartLibraryDrag(entry, event.getButton()))
-            {
-                return;
-            }
-            browser.dragDrop.draggedEntries = browser.dragDrop.draggedSelection(getTreeItem());
-            if (browser.dragDrop.draggedEntries.isEmpty())
-            {
-                return;
-            }
-            Dragboard dragboard = startDragAndDrop(TransferMode.MOVE);
-            ClipboardContent content = new ClipboardContent();
-            content.putString(entry.path().toString());
-            dragboard.setContent(content);
-            if (browser.dragDrop.draggedEntries.size() > 1)
-            {
-                Label count = new Label(browser.dragDrop.draggedEntries.size() + " items");
-                count.setStyle("-fx-background-color: #3d3424; -fx-text-fill: white; -fx-padding: 4 10;"
-                                       + " -fx-background-radius: 10;");
-                dragboard.setDragView(count.snapshot(null, null));
-            }
-            else
-            {
-                dragboard.setDragView(snapshot(null, null));
-            }
-            event.consume();
-        });
+    /** Selects the row unless it is part of the selection, then opens the library menu for the selection. */
+    private void showContextMenu(ContextMenuEvent event)
+    {
+        if (browser.openMenu != null)
+        {
+            browser.openMenu.hide();
+        }
+        if (getTreeItem() != null && !browser.tree.getSelectionModel().getSelectedItems().contains(getTreeItem()))
+        {
+            browser.tree.getSelectionModel().clearSelection();
+            browser.tree.getSelectionModel().select(getTreeItem());
+        }
+        else if (isEmpty())
+        {
+            browser.tree.getSelectionModel().clearSelection();
+        }
+        browser.openMenu = browser.contextMenu.buildMenu(isEmpty() ? null : getItem());
+        browser.openMenu.show(this, event.getScreenX(), event.getScreenY());
+        event.consume();
+    }
+
+    private void installDragHandlers()
+    {
+        setOnDragDetected(this::startDrag);
         setOnDragOver(event -> {
             if (browser.dragDrop.draggedEntries != null && browser.dragDrop.dropAction(browser.dragDrop.draggedEntries, isEmpty() ? null : getItem()) != null)
             {
@@ -131,60 +119,99 @@ final class LibraryCell extends TreeCell<Entry>
             }
             event.consume();
         });
-        setOnDragEntered(event -> {
-            LibraryDragDrop.DropAction action = browser.dragDrop.draggedEntries == null ? null : browser.dragDrop.dropAction(browser.dragDrop.draggedEntries, isEmpty() ? null : getItem());
-            if (action == LibraryDragDrop.DropAction.MOVE)
-            {
-                pseudoClassStateChanged(DROP_TARGET, true);
-                TreeItem<Entry> item = getTreeItem();
-                if (item != null && item.getValue() != null && item.getValue().isFolder() && !item.isExpanded())
-                {
-                    autoExpand.setOnFinished(finished -> item.setExpanded(true));
-                    autoExpand.playFromStart();
-                }
-            }
-            else if (action != null)
-            {
-                pseudoClassStateChanged(MERGE_TARGET, true);
-                dropBadge.setIconCode(action == LibraryDragDrop.DropAction.MERGE_MULTILEVEL ? MaterialDesignC.CALL_MERGE
-                                                                            : MaterialDesignL.LAYERS_PLUS);
-                dropBadge.setVisible(true);
-                setText(getItem().name() + "  —  " + LibraryDragDrop.dropHint(action, browser.dragDrop.draggedEntries, getItem()));
-            }
-        });
+        setOnDragEntered(event -> markDropTarget());
         setOnDragExited(event -> {
             pseudoClassStateChanged(DROP_TARGET, false);
             clearMergeMark();
             autoExpand.stop();
         });
-        setOnDragDropped(event -> {
-            boolean success = false;
-            if (browser.dragDrop.draggedEntries != null)
-            {
-                java.util.List<Entry> dragged = browser.dragDrop.draggedEntries;
-                Entry targetEntry = isEmpty() ? null : getItem();
-                LibraryDragDrop.DropAction action = browser.dragDrop.dropAction(dragged, targetEntry);
-                if (action == LibraryDragDrop.DropAction.MOVE)
-                {
-                    browser.dragDrop.moveAll(dragged, browser.dragDrop.dropFolder(targetEntry));
-                    success = true;
-                }
-                else if (action != null)
-                {
-                    clearMergeMark();
-                    java.util.List<Entry> others = LibraryDragDrop.othersThan(dragged, targetEntry);
-                    // After the drag gesture has finished: the host opens a modal dialog.
-                    Platform.runLater(() -> {
-                        if (!browser.remote.dispatchRemote("drop", others, targetEntry.path()))
-                            browser.host.dropMapOnMap(others, targetEntry);
-                    });
-                    success = true;
-                }
-            }
-            event.setDropCompleted(success);
-            event.consume();
-        });
+        setOnDragDropped(this::drop);
         setOnDragDone(event -> browser.dragDrop.draggedEntries = null);
+    }
+
+    /** Starts dragging the selection this row belongs to; several entries are shown as a count. */
+    private void startDrag(MouseEvent event)
+    {
+        Entry entry = getItem();
+        if (!browser.dragDrop.canStartLibraryDrag(entry, event.getButton()))
+        {
+            return;
+        }
+        browser.dragDrop.draggedEntries = browser.dragDrop.draggedSelection(getTreeItem());
+        if (browser.dragDrop.draggedEntries.isEmpty())
+        {
+            return;
+        }
+        Dragboard dragboard = startDragAndDrop(TransferMode.MOVE);
+        ClipboardContent content = new ClipboardContent();
+        content.putString(entry.path().toString());
+        dragboard.setContent(content);
+        if (browser.dragDrop.draggedEntries.size() > 1)
+        {
+            Label count = new Label(browser.dragDrop.draggedEntries.size() + " items");
+            count.setStyle("-fx-background-color: #3d3424; -fx-text-fill: white; -fx-padding: 4 10;"
+                                   + " -fx-background-radius: 10;");
+            dragboard.setDragView(count.snapshot(null, null));
+        }
+        else
+        {
+            dragboard.setDragView(snapshot(null, null));
+        }
+        event.consume();
+    }
+
+    /** Marks the row as a move target (expanding a collapsed folder after a pause) or as a merge target. */
+    private void markDropTarget()
+    {
+        LibraryDragDrop.DropAction action = browser.dragDrop.draggedEntries == null ? null : browser.dragDrop.dropAction(browser.dragDrop.draggedEntries, isEmpty() ? null : getItem());
+        if (action == LibraryDragDrop.DropAction.MOVE)
+        {
+            pseudoClassStateChanged(DROP_TARGET, true);
+            TreeItem<Entry> item = getTreeItem();
+            if (item != null && item.getValue() != null && item.getValue().isFolder() && !item.isExpanded())
+            {
+                autoExpand.setOnFinished(finished -> item.setExpanded(true));
+                autoExpand.playFromStart();
+            }
+        }
+        else if (action != null)
+        {
+            pseudoClassStateChanged(MERGE_TARGET, true);
+            dropBadge.setIconCode(action == LibraryDragDrop.DropAction.MERGE_MULTILEVEL ? MaterialDesignC.CALL_MERGE
+                                                                        : MaterialDesignL.LAYERS_PLUS);
+            dropBadge.setVisible(true);
+            setText(getItem().name() + "  —  " + LibraryDragDrop.dropHint(action, browser.dragDrop.draggedEntries, getItem()));
+        }
+    }
+
+    /** Moves the dragged entries into this row's folder, or drops the dragged maps onto this map. */
+    private void drop(DragEvent event)
+    {
+        boolean success = false;
+        if (browser.dragDrop.draggedEntries != null)
+        {
+            java.util.List<Entry> dragged = browser.dragDrop.draggedEntries;
+            Entry targetEntry = isEmpty() ? null : getItem();
+            LibraryDragDrop.DropAction action = browser.dragDrop.dropAction(dragged, targetEntry);
+            if (action == LibraryDragDrop.DropAction.MOVE)
+            {
+                browser.dragDrop.moveAll(dragged, browser.dragDrop.dropFolder(targetEntry));
+                success = true;
+            }
+            else if (action != null)
+            {
+                clearMergeMark();
+                java.util.List<Entry> others = LibraryDragDrop.othersThan(dragged, targetEntry);
+                // After the drag gesture has finished: the host opens a modal dialog.
+                Platform.runLater(() -> {
+                    if (!browser.remote.dispatchRemote("drop", others, targetEntry.path()))
+                        browser.host.dropMapOnMap(others, targetEntry);
+                });
+                success = true;
+            }
+        }
+        event.setDropCompleted(success);
+        event.consume();
     }
 
     private void clearMergeMark()
@@ -236,7 +263,7 @@ final class LibraryCell extends TreeCell<Entry>
         else
         {
             pseudoClassStateChanged(OPEN_MAP, browser.isOpenMap(entry));
-            Image image = browser.thumbnailFor(entry.mapFile());
+            Image image = browser.thumbnails.thumbnailFor(entry.mapFile());
             thumbnailView.setImage(image);
             placeholder.setVisible(image == null);
             boolean multiLevel = entry.isMultiLevel();
@@ -244,7 +271,7 @@ final class LibraryCell extends TreeCell<Entry>
             String kind = "";
             if (multiLevel)
             {
-                int levels = browser.levelCount(entry.mapFile());
+                int levels = browser.thumbnails.levelCount(entry.mapFile());
                 kind = "\nMultilevel map" + (levels > 0 ? " · " + levels + (levels == 1 ? " level" : " levels") : "");
             }
             setTooltip(previewTooltip(entry.name() + (browser.isOpenMap(entry) ? " (open)" : "") + kind

@@ -4,15 +4,11 @@ import dmmt.log.Log;
 import dmmt.service.MapLibraryService;
 import dmmt.service.MapLibraryService.Entry;
 import dmmt.service.MapTreeFilter;
-import dmmt.service.MultiLevelService;
 import dmmt.service.RecentMaps;
-import dmmt.service.ThumbnailService;
 import javafx.css.PseudoClass;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TextField;
@@ -25,7 +21,7 @@ import javafx.scene.control.TreeView;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -38,17 +34,10 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -63,6 +52,7 @@ public class MapBrowser extends VBox
     final LibraryContextMenu contextMenu = new LibraryContextMenu(this);
     final LocalLibrarySource local = new LocalLibrarySource(this);
     final RemoteLibrarySource remote = new RemoteLibrarySource(this);
+    final LibraryCommands commands = new LibraryCommands(this);
     static final Log LOG = Log.of(MapBrowser.class);
 
     final Label catalogStatus = new Label();
@@ -186,7 +176,7 @@ public class MapBrowser extends VBox
         return remote.remoteCatalog == null ? library.getRoot() : remote.remoteRoot == null ? null : remote.remoteRoot.path();
     }
 
-    private Path currentMapFile()
+    Path currentMapFile()
     {
         return remote.remoteCatalog == null ? host.currentMapFile() : remote.remoteCurrent;
     }
@@ -233,85 +223,11 @@ public class MapBrowser extends VBox
     }
 
     /**
-     * Callbacks into the application.
+     * Callbacks into the application. The callbacks are declared in {@link MapBrowserHost}; the application implements
+     * this type.
      */
-    public interface Host
+    public interface Host extends MapBrowserHost
     {
-        void newMap();
-
-        void newMapIn(Path folder);
-
-        void importMap(Path suggestedFolder);
-
-        void importMapFolder(Path suggestedFolder);
-
-        void saveMap();
-
-        void rotateMap(boolean clockwise);
-
-        void openMap(Path mapFile);
-
-        /**
-         * The open map: the {@code .dmmap} file, or the {@code .dmlevels} manifest of an open multilevel map.
-         */
-        Path currentMapFile();
-
-        /**
-         * Name of the open level of a multilevel map, {@code null} for ordinary maps.
-         */
-        default String currentLevelName()
-        {
-            return null;
-        }
-
-        /**
-         * Where online players currently are; several entries when the DM split them across maps or levels.
-         */
-        default java.util.List<PlayerLocation> playerLocations() { return java.util.List.of(); }
-
-        /**
-         * Imports several dd2vtt files as the levels of one multilevel map.
-         */
-        void importMultiLevelMap(Path suggestedFolder);
-
-        /**
-         * Merges library maps into a new multilevel map (the maps are moved into it).
-         */
-        void mergeIntoMultiLevelMap(java.util.List<Entry> maps);
-
-        /**
-         * Opens the level dialog of a multilevel map.
-         */
-        void manageLevels(Path manifestFile);
-
-        /**
-         * Exports the maps into one {@code .dmmpack} archive chosen by the user.
-         */
-        void exportMaps(java.util.List<Entry> maps);
-
-        /**
-         * Edits one map's tags, or adds tags to every selected map.
-         */
-        void manageTags(java.util.List<Entry> maps);
-
-        /**
-         * Maps were dropped onto another map ({@code dragged} never contains {@code target}): ordinary maps only
-         * create a multilevel map; otherwise everything is added to / merged into the target if it is a multilevel
-         * map, else into the first dragged multilevel map. The host shows the level dialog first.
-         */
-        void dropMapOnMap(java.util.List<Entry> dragged, Entry target);
-
-        /**
-         * Splits a multilevel map into separate maps (after a confirmation).
-         */
-        void dissolveMultiLevel(Path manifestFile);
-
-        /**
-         * Runs a library operation in the background. The host saves the open map first if it lives under
-         * {@code affectedPath} and fixes up its own references afterwards. {@code onDone} runs on the FX thread.
-         */
-        void runLibraryOperation(String busyMessage, Path affectedPath, LibraryOperation operation,
-                                 Consumer<MapLibraryService.Result> onDone);
     }
 
     @FunctionalInterface
@@ -320,17 +236,8 @@ public class MapBrowser extends VBox
         MapLibraryService.Result run() throws IOException;
     }
 
-    /**
-     * A loaded thumbnail (or {@code null} image if the map has none), the file stamp it was loaded for and, for multilevel maps, the number of levels.
-     */
-    record Thumbnail(Image image, long stamp, int levels)
-    {
-    }
-
     static final double THUMB_WIDTH = 48;
     static final double THUMB_HEIGHT = 32;
-    private static final double RECENT_CELL_HEIGHT = 26;
-    private static final int RECENT_VISIBLE_ROWS = 5;
     static final PseudoClass OPEN_MAP = PseudoClass.getPseudoClass("open-map");
     static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
     static final PseudoClass MERGE_TARGET = PseudoClass.getPseudoClass("merge-target");
@@ -375,19 +282,10 @@ public class MapBrowser extends VBox
     private final Label currentMapName = new Label();
     final TextField searchField = new TextField();
     final Label noResults = new Label("No maps or folders found");
-    final Map<Path, Thumbnail> thumbnails = new HashMap<>();
-    final Set<Path> loadingThumbnails = new HashSet<>();
-    final ExecutorService thumbnailLoader = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "map-thumbnails");
-        thread.setDaemon(true);
-        return thread;
-    });
+    final LibraryThumbnails thumbnails = new LibraryThumbnails(this);
     HBox actions;
-    private final RecentMaps recentMaps;
+    final RecentMapsList recent;
     boolean resetTreeViewport;
-    final ListView<Path> recentList = new ListView<>();
-    final Button previousMapButton;
-    Path previousMap;
     Entry scannedRoot;
     ContextMenu openMenu;
 
@@ -395,94 +293,15 @@ public class MapBrowser extends VBox
     {
         this.library = library;
         this.host = host;
-        this.recentMaps = recentMaps;
-        previousMapButton = Icons.button(MaterialDesignA.ARROW_LEFT, "Previous map",
-                                         () -> openMap(previousMap));
-        previousMapButton.setId("previous-map");
-        previousMapButton.setDisable(true);
+        this.recent = new RecentMapsList(this, recentMaps);
         getStyleClass().add("sidebar");
         setPrefWidth(270);
         setMinWidth(200);
 
-        Label title = new Label("Maps");
-        title.getStyleClass().add("sidebar-title");
-        Region titleSpacer = new Region();
-        HBox.setHgrow(titleSpacer, Priority.ALWAYS);
-        HBox titleRow = new HBox(4, title, titleSpacer,
-                                 Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE, "New folder in the selected folder",
-                                              () -> createFolder(selectedFolder())),
-                                 Icons.button(MaterialDesignR.REFRESH, "Reload the library from disk", this::refresh));
-        titleRow.getStyleClass().add("toolbar-row");
-
-        HBox actions = new HBox(
-                Icons.button(MaterialDesignM.MAP_PLUS, "New empty map (drop images onto it to build a custom map)",
-                             () -> {
-                                 if (!remote.dispatchRemote("new", java.util.List.of(), selectedFolder()))
-                                     localLibraryAction(host::newMap);
-                             }),
-                Icons.button(MaterialDesignF.FILE_IMPORT_OUTLINE,
-                             "Import one or more .dd2vtt or .uvtt maps",
-                             () -> importAction("import", selectedFolder())),
-                Icons.button(MaterialDesignF.FOLDER_DOWNLOAD_OUTLINE, "Import all maps from a folder",
-                             () -> importAction("importFolder", selectedFolder())),
-                Icons.button(MaterialDesignL.LAYERS_PLUS,
-                             "Import a multilevel map: several .dd2vtt or .uvtt levels (e.g. building floors) as one map",
-                             () -> importAction("importMultiLevel", selectedFolder())),
-                Icons.button(MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save the open map (Ctrl+S)", host::saveMap));
-        actions.getStyleClass().add("toolbar-row");
-        this.actions = actions;
-
-        Label caption = new Label("OPEN MAP");
-        caption.getStyleClass().add("caption");
-        currentMapName.getStyleClass().add("current-map-name");
-        currentMapName.setMaxWidth(Double.MAX_VALUE);
-        VBox nameBox = new VBox(1, caption, currentMapName);
-        HBox.setHgrow(nameBox, Priority.ALWAYS);
-        nameBox.setMinWidth(0);
-        HBox currentCard = new HBox(4, nameBox,
-                                    Icons.button(MaterialDesignR.ROTATE_LEFT, "Rotate the map 90° counter-clockwise",
-                                                 () -> host.rotateMap(false)),
-                                    Icons.button(MaterialDesignR.ROTATE_RIGHT, "Rotate the map 90° clockwise",
-                                                 () -> host.rotateMap(true)));
-        currentCard.getStyleClass().add("current-map-card");
-        currentCard.setStyle("-fx-alignment: center-left;");
-
-        tree.setShowRoot(true);
-        tree.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        tree.setCellFactory(view -> new LibraryCell(this));
-        VBox.setVgrow(tree, Priority.ALWAYS);
-        tree.setOnKeyPressed(event -> {
-            TreeItem<Entry> item = tree.getSelectionModel().getSelectedItem();
-            Entry entry = item == null ? null : item.getValue();
-            if (entry == null)
-            {
-                return;
-            }
-            boolean single = tree.getSelectionModel().getSelectedItems().size() == 1;
-            if (event.getCode() == KeyCode.ENTER && single && entry.isMap())
-            {
-                openMap(entry.mapFile());
-                event.consume();
-            }
-            else if (event.getCode() == KeyCode.F2 && single && !isRoot(entry))
-            {
-                rename(entry);
-                event.consume();
-            }
-            else if (event.getCode() == KeyCode.DELETE && !isRoot(entry))
-            {
-                java.util.List<Entry> maps = selectedMaps();
-                if (!maps.isEmpty())
-                {
-                    deleteMaps(maps);
-                }
-                else if (single)
-                {
-                    delete(entry);
-                }
-                event.consume();
-            }
-        });
+        HBox titleRow = buildTitleRow();
+        actions = buildActionRow();
+        HBox currentCard = buildCurrentCard();
+        configureTree();
 
         Label hint = new Label("Double-click to open · drag to move · Ctrl+click to select several · right-click for more");
         hint.getStyleClass().add("muted");
@@ -497,66 +316,116 @@ public class MapBrowser extends VBox
         catalogStatus.setId("map-catalog-status");
         catalogStatus.setVisible(false);
         catalogStatus.setManaged(false);
-        getChildren().addAll(titleRow, actions, currentCard, searchBox, catalogStatus, noResults, tree, hint, buildRecentBox());
+        getChildren().addAll(titleRow, actions, currentCard, searchBox, catalogStatus, noResults, tree, hint, recent.build());
         refresh();
     }
 
-    private VBox buildRecentBox()
+    private HBox buildTitleRow()
     {
-        Label caption = new Label("RECENT MAPS");
+        Label title = new Label("Maps");
+        title.getStyleClass().add("sidebar-title");
+        Region titleSpacer = new Region();
+        HBox.setHgrow(titleSpacer, Priority.ALWAYS);
+        HBox titleRow = new HBox(4, title, titleSpacer,
+                                 Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE, "New folder in the selected folder",
+                                              () -> commands.createFolder(selectedFolder())),
+                                 Icons.button(MaterialDesignR.REFRESH, "Reload the library from disk", this::refresh));
+        titleRow.getStyleClass().add("toolbar-row");
+        return titleRow;
+    }
+
+    private HBox buildActionRow()
+    {
+        HBox actions = new HBox(
+                Icons.button(MaterialDesignM.MAP_PLUS, "New empty map (drop images onto it to build a custom map)",
+                             () -> {
+                                 if (!remote.dispatchRemote("new", java.util.List.of(), selectedFolder()))
+                                     localLibraryAction(host::newMap);
+                             }),
+                Icons.button(MaterialDesignF.FILE_IMPORT_OUTLINE,
+                             "Import one or more .dd2vtt or .uvtt maps",
+                             () -> commands.importAction("import", selectedFolder())),
+                Icons.button(MaterialDesignF.FOLDER_DOWNLOAD_OUTLINE, "Import all maps from a folder",
+                             () -> commands.importAction("importFolder", selectedFolder())),
+                Icons.button(MaterialDesignL.LAYERS_PLUS,
+                             "Import a multilevel map: several .dd2vtt or .uvtt levels (e.g. building floors) as one map",
+                             () -> commands.importAction("importMultiLevel", selectedFolder())),
+                Icons.button(MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save the open map (Ctrl+S)", host::saveMap));
+        actions.getStyleClass().add("toolbar-row");
+        return actions;
+    }
+
+    private HBox buildCurrentCard()
+    {
+        Label caption = new Label("OPEN MAP");
         caption.getStyleClass().add("caption");
-        recentList.getStyleClass().add("recent-maps");
-        recentList.setFixedCellSize(RECENT_CELL_HEIGHT);
-        recentList.setPlaceholder(new Label("No maps opened yet"));
-        recentList.setCellFactory(view -> new RecentCell());
-        recentList.setOnKeyPressed(event -> {
-            Path selected = recentList.getSelectionModel().getSelectedItem();
-            if (event.getCode() == KeyCode.ENTER && selected != null)
+        currentMapName.getStyleClass().add("current-map-name");
+        currentMapName.setMaxWidth(Double.MAX_VALUE);
+        VBox nameBox = new VBox(1, caption, currentMapName);
+        HBox.setHgrow(nameBox, Priority.ALWAYS);
+        nameBox.setMinWidth(0);
+        HBox currentCard = new HBox(4, nameBox,
+                                    Icons.button(MaterialDesignR.ROTATE_LEFT, "Rotate the map 90° counter-clockwise",
+                                                 () -> host.rotateMap(false)),
+                                    Icons.button(MaterialDesignR.ROTATE_RIGHT, "Rotate the map 90° clockwise",
+                                                 () -> host.rotateMap(true)));
+        currentCard.getStyleClass().add("current-map-card");
+        currentCard.setStyle("-fx-alignment: center-left;");
+        return currentCard;
+    }
+
+    private void configureTree()
+    {
+        tree.setShowRoot(true);
+        tree.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        tree.setCellFactory(view -> new LibraryCell(this));
+        VBox.setVgrow(tree, Priority.ALWAYS);
+        tree.setOnKeyPressed(this::onTreeKey);
+    }
+
+    /** Enter opens the selected map, F2 renames, Delete deletes the selected maps or the selected folder. */
+    private void onTreeKey(KeyEvent event)
+    {
+        TreeItem<Entry> item = tree.getSelectionModel().getSelectedItem();
+        Entry entry = item == null ? null : item.getValue();
+        if (entry == null)
+        {
+            return;
+        }
+        boolean single = tree.getSelectionModel().getSelectedItems().size() == 1;
+        if (event.getCode() == KeyCode.ENTER && single && entry.isMap())
+        {
+            commands.openMap(entry.mapFile());
+            event.consume();
+        }
+        else if (event.getCode() == KeyCode.F2 && single && !isRoot(entry))
+        {
+            commands.rename(entry);
+            event.consume();
+        }
+        else if (event.getCode() == KeyCode.DELETE && !isRoot(entry))
+        {
+            java.util.List<Entry> maps = selectedMaps();
+            if (!maps.isEmpty())
             {
-                openMap(selected);
-                event.consume();
+                commands.deleteMaps(maps);
             }
-        });
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox heading = new HBox(4, caption, spacer, previousMapButton);
-        heading.getStyleClass().add("toolbar-row");
-        heading.setStyle("-fx-alignment: center-left;");
-        VBox box = new VBox(4, heading, recentList);
-        box.getStyleClass().add("recent-maps-box");
-        return box;
+            else if (single)
+            {
+                commands.delete(entry);
+            }
+            event.consume();
+        }
     }
 
     void updateRecentList()
     {
-        if (remote.remoteCatalog != null)
-        {
-            recentList.getItems().setAll(remote.remoteRecents);
-            recentList.setPlaceholder(new Label("No host maps opened yet"));
-            recentList.refresh();
-            previousMap = remote.remoteRecents.stream().filter(p -> !p.equals(remote.remoteCurrent)).findFirst().orElse(null);
-            previousMapButton.setDisable(previousMap == null);
-            double height = Math.max(1, Math.min(remote.remoteRecents.size(), RECENT_VISIBLE_ROWS)) * RECENT_CELL_HEIGHT + 2;
-            recentList.setPrefHeight(height);
-            recentList.setMinHeight(height);
-            recentList.setMaxHeight(height);
-            return;
-        }
-        recentList.setPlaceholder(new Label("No maps opened yet"));
-        recentList.getItems().setAll(recentMaps.existing());
-        recentList.refresh();
-        int rows = Math.max(1, Math.min(recentList.getItems().size(), RECENT_VISIBLE_ROWS));
-        double height = rows * RECENT_CELL_HEIGHT + 2;
-        recentList.setPrefHeight(height);
-        recentList.setMinHeight(height);
-        recentList.setMaxHeight(height);
-        previousMap = recentMaps.previous(host.currentMapFile()).orElse(null);
-        previousMapButton.setDisable(previousMap == null);
+        recent.update();
     }
 
     public Button previousMapButton()
     {
-        return previousMapButton;
+        return recent.previousButton;
     }
 
     /**
@@ -671,10 +540,7 @@ public class MapBrowser extends VBox
      */
     public void invalidateThumbnails()
     {
-        if (remote.remoteCatalog != null)
-            return;
-        thumbnails.entrySet().removeIf(entry -> stamp(entry.getKey()) != entry.getValue().stamp());
-        tree.refresh();
+        thumbnails.invalidate();
     }
 
     /**
@@ -726,7 +592,7 @@ public class MapBrowser extends VBox
         {
             String level = host.currentLevelName();
             currentMapName.setText(displayName(current) + (level == null ? "" : " · " + level));
-            recentMaps.record(current);
+            recent.record(current);
         }
         updateRecentList();
         tree.refresh();
@@ -789,104 +655,6 @@ public class MapBrowser extends VBox
         return item;
     }
 
-    // ---- Thumbnails ----
-
-    /**
-     * Modification stamp of what the thumbnail is derived from (thumbnail file if present, else the map file).
-     */
-    static long stamp(Path mapFile)
-    {
-        try
-        {
-            Path file = ThumbnailService.thumbnailFile(mapFile);
-            if (MultiLevelService.isMultiLevelFile(mapFile))
-            {
-                // Level names/order live in the manifest, the picture in the thumbnail: either may change.
-                long manifest = Files.getLastModifiedTime(mapFile).toMillis();
-                return Files.isRegularFile(file) ? Math.max(manifest, Files.getLastModifiedTime(file).toMillis()) : manifest;
-            }
-            if (ThumbnailService.isPackage(mapFile) && Files.isRegularFile(file))
-            {
-                return Files.getLastModifiedTime(file).toMillis();
-            }
-            return Files.getLastModifiedTime(mapFile).toMillis();
-        }
-        catch (IOException exception)
-        {
-            return -1;
-        }
-    }
-
-    /**
-     * Number of levels of a multilevel map (once its thumbnail was loaded), else 0.
-     */
-    int levelCount(Path mapFile)
-    {
-        Thumbnail cached = thumbnails.get(mapFile.toAbsolutePath().normalize());
-        return cached == null ? 0 : cached.levels();
-    }
-
-    /**
-     * The cached thumbnail, or {@code null} while it is loading (a background load is started) or missing.
-     */
-    Image thumbnailFor(Path mapFile)
-    {
-        if (remote.remoteConnection != null)
-            return remote.remoteThumbnail(mapFile);
-        if (remote.remoteCatalog != null)
-            return null;
-        Path key = mapFile.toAbsolutePath().normalize();
-        Thumbnail cached = thumbnails.get(key);
-        if (cached != null)
-        {
-            return cached.image();
-        }
-        if (loadingThumbnails.add(key))
-        {
-            long generation = remote.catalogGeneration;
-            thumbnailLoader.execute(() -> {
-                if (generation != remote.catalogGeneration)
-                    return;
-                Image image = null;
-                int levels = 0;
-                try
-                {
-                    byte[] png = library.loadOrCreateThumbnail(key);
-                    if (png != null)
-                    {
-                        image = new Image(new ByteArrayInputStream(png));
-                    }
-                }
-                catch (IOException | RuntimeException ignored)
-                {
-                    // No thumbnail: the placeholder stays.
-                }
-                if (MultiLevelService.isMultiLevelFile(key))
-                {
-                    try
-                    {
-                        levels = library.multiLevels().loadManifest(key).getLevels().size();
-                    }
-                    catch (IOException | RuntimeException ignored)
-                    {
-                        // the tooltip just has no level count
-                    }
-                }
-                Image loaded = image;
-                int levelCount = levels;
-                long stamp = stamp(key);
-                Platform.runLater(() -> {
-                    if (generation != remote.catalogGeneration)
-                        return;
-                    loadingThumbnails.remove(key);
-                    thumbnails.put(key, new Thumbnail(loaded, stamp, levelCount));
-                    tree.refresh();
-                    recentList.refresh();
-                });
-            });
-        }
-        return null;
-    }
 
     /**
      * Tooltip with the map name and a larger preview of its thumbnail (when loaded).
@@ -967,72 +735,6 @@ public class MapBrowser extends VBox
         return getScene() == null ? null : getScene().getWindow();
     }
 
-    // ---- Actions ----
-
-    /** The library the actions go to: the host's while a remote editor connection is open, else the one on this PC. */
-    private LibrarySource source()
-    {
-        return remote.remoteConnection != null ? remote : local;
-    }
-
-    void createFolder(Path parent)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        Optional<String> name = Dialogs.askText(window(), "New folder",
-                                                "Create a folder in \"" + folderLabel(parent) + "\"", MaterialDesignF.FOLDER_PLUS_OUTLINE, "Create", "",
-                                                MapLocationDialog::nameProblem);
-        if (name.isEmpty())
-        {
-            return;
-        }
-        source().createFolder(parent, name.get(), snapshot);
-    }
-
-    void rename(Entry entry)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        String kind = entry.isFolder() ? "folder" : "map";
-        Optional<String> name = Dialogs.askText(window(), "Rename " + kind, "Rename \"" + entry.name() + "\"",
-                                                MaterialDesignR.RENAME_BOX, "Rename", entry.name(), MapLocationDialog::nameProblem);
-        if (name.isEmpty() || name.get().equals(entry.name()))
-        {
-            return;
-        }
-        source().rename(entry, name.get(), snapshot);
-    }
-
-    void copyMaps(java.util.List<Entry> maps)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().copy(maps);
-    }
-
-    void deleteMaps(java.util.List<Entry> maps)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        if (maps.size() == 1)
-        {
-            delete(maps.get(0));
-            return;
-        }
-        String names = String.join("\n", maps.stream().map(Entry::name).toList());
-        boolean confirmed = Dialogs.confirmDanger(window(), "Delete maps", "Delete " + maps.size() + " maps?",
-                                                  "These maps and all of their images and saved state will be permanently deleted from disk:\n\n"
-                                                          + names + "\n\nThis cannot be undone.", "Delete");
-        if (!confirmed)
-        {
-            return;
-        }
-        source().deleteMaps(maps, snapshot);
-    }
-
     Path affectedOpenMap(java.util.List<Entry> maps)
     {
         return maps.stream().filter(this::isOpenMap).map(Entry::path).findFirst().orElse(null);
@@ -1047,64 +749,6 @@ public class MapBrowser extends VBox
         }
     }
 
-    void delete(Entry entry)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        String message;
-        if (entry.isMap())
-        {
-            message = "The map \"" + entry.name() + "\" and all of its images and saved state will be permanently "
-                    + "deleted from disk.";
-        }
-        else
-        {
-            int maps = MapLibraryService.countMaps(entry);
-            message = "The folder \"" + entry.name() + "\" " + (maps == 0 ? "(empty) "
-                                                                          : "and the " + maps + (maps == 1 ? " map" : " maps") + " inside it ")
-                    + "will be permanently deleted from disk.";
-        }
-        boolean confirmed = Dialogs.confirmDanger(window(), "Delete " + (entry.isMap() ? "map" : "folder"),
-                                                  "Delete \"" + entry.name() + "\"?", message + "\n\nThis cannot be undone.", "Delete");
-        if (!confirmed)
-        {
-            return;
-        }
-        source().delete(entry, snapshot);
-    }
-
-    void move(Entry entry, Path targetFolder)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().move(entry, targetFolder);
-    }
-
-    void openMap(Path path)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().open(path);
-    }
-
-    void importAction(String action, Path destination)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().importMaps(action, destination);
-    }
-
-    void exportAction(java.util.List<Entry> maps)
-    {
-        source().export(maps);
-    }
-
-    void manageLevelsAction(Entry entry)
-    {
-        source().manageLevels(entry);
-    }
-
     void remapExpanded(Path oldFolder, Path newFolder)
     {
         Path oldNormalized = oldFolder.toAbsolutePath().normalize();
@@ -1117,49 +761,4 @@ public class MapBrowser extends VBox
         expandedFolders.clear();
         expandedFolders.addAll(updated);
     }
-
-    String folderLabel(Path folder)
-    {
-        return source().folderLabel(folder);
-    }
-
-    // ---- Drag & drop ----
-
-    private final class RecentCell extends ListCell<Path>
-    {
-        RecentCell()
-        {
-            setOnMouseClicked(event -> {
-                if (getItem() != null && event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2)
-                {
-                    openMap(getItem());
-                    event.consume();
-                }
-            });
-        }
-
-        @Override
-        protected void updateItem(Path path, boolean empty)
-        {
-            super.updateItem(path, empty);
-            setGraphic(null);
-            if (empty || path == null)
-            {
-                setText(null);
-                setTooltip(null);
-                pseudoClassStateChanged(OPEN_MAP, false);
-                return;
-            }
-            String name = remote.remoteEntries.containsKey(path) ? remote.remoteEntries.get(path).name() : displayName(path);
-            setText(name);
-            setGraphic(playerMapBadge(path));
-            setContentDisplay(ContentDisplay.RIGHT);
-            Path current = currentMapFile();
-            boolean open = current != null && current.toAbsolutePath().normalize().equals(path);
-            setTooltip(previewTooltip(name + (open ? " (open)" : "") + "\nDouble-click to open",
-                                      thumbnailFor(path)));
-            pseudoClassStateChanged(OPEN_MAP, open);
-        }
-    }
-
 }

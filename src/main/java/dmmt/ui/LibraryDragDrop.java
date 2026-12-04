@@ -156,7 +156,7 @@ final class LibraryDragDrop {
         java.util.List<Entry> movable = entries.stream().filter(entry -> canDrop(entry, targetFolder)).toList();
         if (movable.size() == 1 && entries.size() == 1)
         {
-            browser.move(movable.get(0), targetFolder);
+            browser.commands.move(movable.get(0), targetFolder);
             return;
         }
         java.util.List<String> skipped = new java.util.ArrayList<>();

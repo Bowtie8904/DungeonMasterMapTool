@@ -74,7 +74,7 @@ final class PortraitStrip {
 
         Campaign.Player owner = campaign.player(actor.getOwnerId());
         Circle ownerDot = new Circle(4);
-        Color ownerColor = ownerColor(owner);
+        Color ownerColor = ActorAvatar.ownerColor(owner);
         boolean online = owner != null && dock.hosting && dock.onlinePlayers.contains(owner.getId());
         ownerDot.setFill(online ? ownerColor : Color.TRANSPARENT);
         ownerDot.setStroke(ownerColor);
@@ -145,19 +145,19 @@ final class PortraitStrip {
         title.setAlignment(Pos.BASELINE_LEFT);
         VBox card = new VBox(5, title);
         if (values != null) {
-            StatPill hp = new StatPill("party-pill-hp", "HP marked");
+            PartyStatPill hp = new PartyStatPill("party-pill-hp", "HP marked");
             hp.set(values.hp(), values.maxHp());
-            StatPill stress = new StatPill("party-pill-stress", "Stress marked");
+            PartyStatPill stress = new PartyStatPill("party-pill-stress", "Stress marked");
             stress.set(values.stress(), values.maxStress());
             HBox stats = new HBox(5, hp, stress);
             stats.setAlignment(Pos.CENTER_LEFT);
             if (values.armor() != null) {
-                Counter armor = new Counter(MaterialDesignS.SHIELD_OUTLINE, "Armor slots left", "party-armor");
+                PartyCounter armor = new PartyCounter(MaterialDesignS.SHIELD_OUTLINE, "Armor slots left", "party-armor");
                 armor.set(values.armor());
                 stats.getChildren().add(armor);
             }
             if (values.hope() != null) {
-                Counter hope = new Counter(MaterialDesignD.DIAMOND_OUTLINE, "Hope", "party-hope");
+                PartyCounter hope = new PartyCounter(MaterialDesignD.DIAMOND_OUTLINE, "Hope", "party-hope");
                 hope.set(values.hope());
                 stats.getChildren().add(hope);
             }
