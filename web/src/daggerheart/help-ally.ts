@@ -67,20 +67,20 @@ export function addHelperDice(c: CharacterSheet, request: RollRequest, dice: rea
 export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () => Actor[],
   send: (targetActorId: string, help: HelpAllyRequest, choice?: HelpAllyChoice) => Promise<void>,
   initial?: HelpAllyChoice | Pick<V2HelpChoice, 'source' | 'rule'>, v2?: V2Help): void {
-  const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: 'Help an Ally' });
+  const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: sharedText('help.dialog.title') });
   const choices: V2HelpChoice[] = [...v2?.choices ?? []];
   // Task TX2c: the dialog's game texts are shared texts (help.*).
   const optionText = (choice: V2HelpChoice) => choice.cost ? sharedText('help.choice', { name: choice.name, label: choice.label, cost: choice.cost })
     : sharedText('help.choiceFree', { name: choice.name, label: choice.label });
-  const mode = el('select', { class: 'dh-help-feature', ariaLabel: 'Help feature' }, el('option', { value: '' }, sharedText('help.standardOption')),
+  const mode = el('select', { class: 'dh-help-feature', ariaLabel: sharedText('help.dialog.featureAria') }, el('option', { value: '' }, sharedText('help.standardOption')),
     ...choices.map((choice, i) => el('option', { value: String(i) }, optionText(choice))));
   if (initial && 'rule' in initial) mode.value = String(choices.findIndex(choice => choice.source === initial.source && choice.rule === initial.rule));
-  const target = el('select', { ariaLabel: 'Ally to help', required: true }, el('option', { value: '' }, 'Choose an ally'),
+  const target = el('select', { ariaLabel: sharedText('help.dialog.allyAria'), required: true }, el('option', { value: '' }, sharedText('help.dialog.chooseAlly')),
     ...actors().map(actor => el('option', { value: actor.id }, actor.name)));
   const guidance = el('p', { class: 'muted' });
   const error = el('div', { class: 'error', role: 'alert' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary' }, 'Help ally');
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const go = el('button', { type: 'button', class: 'primary' }, sharedText('help.dialog.go'));
   let pending = false;
   const selected = () => mode.value === '' ? undefined : choices[Number(mode.value)];
   const refresh = () => {
@@ -110,7 +110,8 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
     } catch (e) { error.textContent = (e as Error).message; }
     finally { pending = false; go.disabled = cancel.disabled = mode.disabled = target.disabled = false; }
   });
-  dialog.append(el('h4', {}, 'Help an Ally'), el('label', {}, 'Ally', target), el('label', { class: 'dh-help-feature-field' }, 'Feature', mode),
+  dialog.append(el('h4', {}, sharedText('help.dialog.title')), el('label', {}, sharedText('help.dialog.allyLabel'), target),
+    el('label', { class: 'dh-help-feature-field' }, sharedText('help.dialog.featureLabel'), mode),
     guidance, error, el('div', { class: 'acts' }, cancel, go));
   host.ownerDocument.body.append(dialog);
   dialog.showModal();

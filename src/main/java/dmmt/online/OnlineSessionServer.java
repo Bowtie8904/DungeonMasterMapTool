@@ -3891,7 +3891,7 @@ public final class OnlineSessionServer {
     private JsonNode foragedItem(String id) throws IOException {
         if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageItem"));
         JsonNode consumables = host.compendiumDirectory() == null ? null : catalogs().document("consumables");
-        if (consumables == null) throw new IllegalArgumentException("The consumable compendium is unavailable.");
+        if (consumables == null) throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.compendiumUnavailable"));
         for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageMissing"));
@@ -3946,7 +3946,7 @@ public final class OnlineSessionServer {
         JsonNode consumables = catalogs().document("consumables");
         if (consumables != null) for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
-        throw new IllegalArgumentException("The crafted consumable is missing from the compendium.");
+        throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.craftedMissing"));
     }
 
     private void addCatalogConsumable(ObjectNode sheet, JsonNode entry, boolean foraged, List<String> report) {
@@ -6865,7 +6865,7 @@ public final class OnlineSessionServer {
                         expression.append(expression.isEmpty() ? "" : "+").append(run).append("d").append(sides);
                     }
                     List<Integer> faces = extraDice.stream().map(die -> die[1]).toList();
-                    breakdown.add(new DiceRoller.Detail(label + ": extra dice", expression.toString(), faces, extra,
+                    breakdown.add(new DiceRoller.Detail(TextCatalog.sharedText("roll.breakdown.extraDice", Map.of("label", label)), expression.toString(), faces, extra,
                             explodeRule.hasNonNull("rollSource") ? rollSource(explodeRule) : breakdown.getFirst().rollSource()));
                     while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
                     breakdownNotes.get(breakdown.size() - 1).addObject().put("label", label)
@@ -6878,13 +6878,13 @@ public final class OnlineSessionServer {
             if (onesBonusDice > 0) {
                 int sides = onesBonusRule.path("onesBonus").asInt();
                 if (result.rolls().size() + onesBonusDice > config.maxDice())
-                    throw new IllegalArgumentException("Extra damage dice exceed the host's dice limit.");
+                    throw new IllegalArgumentException(TextCatalog.sharedText("damage.error.extraDiceLimit"));
                 List<Integer> faces = new ArrayList<>();
                 for (int i = 0; i < onesBonusDice; i++) faces.add(diceRandom.nextInt(sides) + 1);
                 int extra = faces.stream().mapToInt(Integer::intValue).sum();
                 String label = onesBonusRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : onesBonusRule.path("label").asText();
                 if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                breakdown.add(new DiceRoller.Detail(label + ": extra dice", onesBonusDice + "d" + sides, faces, extra,
+                breakdown.add(new DiceRoller.Detail(TextCatalog.sharedText("roll.breakdown.extraDice", Map.of("label", label)), onesBonusDice + "d" + sides, faces, extra,
                         onesBonusRule.hasNonNull("rollSource") ? rollSource(onesBonusRule) : breakdown.getFirst().rollSource()));
                 while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
                 breakdownNotes.get(breakdown.size() - 1).addObject().put("label", label)

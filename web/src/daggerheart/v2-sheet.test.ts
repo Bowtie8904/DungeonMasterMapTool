@@ -11,7 +11,7 @@ import { sheetSources } from '../automation-v2/dispatch';
 import type { Rule, Step } from '../automation-v2/schema';
 import { FOLDED_OPERATIONS, type V2CommitRequest } from '../automation-v2/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
-import { RESOURCE_READ_ONLY } from '../automation-v2/widgets';
+import { resourceReadOnly } from '../automation-v2/widgets';
 import type { RollMessage, RollSource } from '../protocol';
 import { renderLogEntry } from '../chat';
 import { withTexts } from '../automation-v2/test-texts';
@@ -105,7 +105,7 @@ describe('configured v2 feature on the live sheet', () => {
     expect(row.buttons().map(button => button.text())).toEqual(['Mend (1 Hope)', 'Release resolve (1 Resolve)']);
     expect(row.all().find(node => node.ariaLabel === 'Resolve limited actions')!.text()).toBe('Release resolve (1 Resolve)1/1 per rest');
     const input = row.querySelector('input')!;
-    expect([input.value, input.readOnly, input.title]).toEqual(['3', true, RESOURCE_READ_ONLY]);
+    expect([input.value, input.readOnly, input.title]).toEqual(['3', true, resourceReadOnly()]);
   });
 
   it('uses Release with the v1 report, roll source, cost and limit once the injected commit applies it', async () => {

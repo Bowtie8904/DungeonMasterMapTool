@@ -296,7 +296,7 @@ function value(v: ModValue | undefined, c: CharacterSheet, hp = 0): number {
 
 /** Conditions that do not depend on the damage being calculated. */
 export function mitigationBlocker(c: CharacterSheet, m: AvailableMitigation, type: DamageType, damage = 0, scope?: V2Scope): string | null {
-  if (!m.v2) return 'This option is not automated';
+  if (!m.v2) return sharedText('damage.blocked.notAutomated');
   return v2Blocker(scope ?? v2Scope(c), m.v2, staticDamage(type, Math.max(0, Math.floor(damage || 0))), m.item);
 }
 
@@ -336,7 +336,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   const event = (markedHp = 0) => ({ ...staticDamage(input.type, entered), markedHp });
   let active = options.filter((m) => m.option.passive || input.selected.has(m.id));
   active = active.filter((m) => {
-    const why = mitigationBlocker(c, m, input.type, entered, m.v2 ? v2() : undefined) ?? (qty(m) <= 0 ? 'Choose a quantity' : null);
+    const why = mitigationBlocker(c, m, input.type, entered, m.v2 ? v2() : undefined) ?? (qty(m) <= 0 ? sharedText('damage.blocked.chooseQuantity') : null);
     if (why) inactive[m.id] = why;
     return !why;
   });
@@ -400,20 +400,20 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   });
   const negated = incoming > 0 && active.some((m) => m.option.negate);
   drop(m => m.option.preserveOnDamage && (incoming === 0 || negated)
-    ? 'No damage is being taken; the effect is already maintained' : null);
+    ? sharedText('damage.blocked.noDamageMaintained') : null);
 
   // 3. Armor Slots.
   const blockers = active.filter((m) => m.option.armorBlocked);
   const armorBlocked = blockers.length ? `${blockers[0].source}: ${blockers[0].option.label}` : null;
   const free = Math.max(0, c.armorTrack.slots - c.armorTrack.on);
   const base = input.armor && !armorBlocked && !negated && incoming > 0;
-  drop(m => m.option.insteadOfArmor && input.armor ? 'Choose Focus or an Armor Slot, not both' : null);
-  drop((m) => m.option.when?.armor && !base ? 'Requires marking an Armor Slot' : null);
+  drop(m => m.option.insteadOfArmor && input.armor ? sharedText('damage.blocked.insteadOfArmor') : null);
+  drop((m) => m.option.when?.armor && !base ? sharedText('damage.blocked.requiresArmor') : null);
   const anyArmor = active.some((m) => m.option.armorSlots === 'any');
   const extra = active.reduce((n, m) => n + (typeof m.option.armorSlots === 'number' ? m.option.armorSlots : 0), 0);
   const armorAllowed = armorBlocked ? 0 : anyArmor ? Math.max(1, free) : 1 + extra;
   const armorUsed = !base ? 0 : anyArmor ? Math.max(1, Math.min(armorAllowed, Math.floor(input.armorCount ?? 1))) : 1 + extra;
-  drop((m) => m.option.when?.lastArmor && !(armorUsed > 0 && c.armorTrack.on + armorUsed >= c.armorTrack.slots) ? 'Only when marking your last Armor Slot' : null);
+  drop((m) => m.option.when?.lastArmor && !(armorUsed > 0 && c.armorTrack.on + armorUsed >= c.armorTrack.slots) ? sharedText('damage.blocked.lastArmor') : null);
   const perSlot = 1 + active.reduce((n, m) => n + (m.option.armorSeverity ?? 0), 0);
   const saved = Math.min(armorUsed, active.reduce((n, m) => n + (m.option.saveArmor ?? 0) * effectScale(m), 0));
   const armorMarked = armorUsed - saved;
@@ -429,20 +429,20 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
     hp = Math.max(0, hp + active.filter((m) => !m.option.when?.lastHp && !m.option.markedHpOnly).reduce((n, m) => n + (m.option.hp ?? 0) * effectScale(m, before), 0));
   }
   const remaining = Math.max(0, c.hp.slots - c.hp.on);
-  drop((m) => m.option.when?.lastHp && !(hp > 0 && hp >= remaining) ? 'Only when you would mark your last HP' : null);
+  drop((m) => m.option.when?.lastHp && !(hp > 0 && hp >= remaining) ? sharedText('damage.blocked.lastHp') : null);
   const hpBeforeReplace = Math.min(hp, remaining);
   drop(m => m.option.when?.minMarkedHp && hpBeforeReplace < m.option.when.minMarkedHp
-    ? `Requires marking at least ${m.option.when.minMarkedHp} HP` : null);
+    ? sharedText('damage.blocked.minMarkedHp', { amount: m.option.when.minMarkedHp }) : null);
   hp = Math.max(0, hpBeforeReplace + active.filter(m => m.option.markedHpOnly)
     .reduce((n, m) => n + (m.option.hp ?? 0) * effectScale(m, hpBeforeReplace), 0));
   if (active.some((m) => m.option.replaceHp)) hp = 0;
   hp = Math.min(hp, remaining);
-  drop((m) => m.option.when?.markingHp && hpBeforeReplace <= 0 ? 'Requires marking at least one HP' : null);
-  drop(m => m.option.marksHp && hp <= 0 ? 'Requires marking at least one HP' : null);
-  drop(m => m.option.preserveOnHp && hp <= 0 ? 'No HP will be marked; the effect is already maintained' : null);
-  drop(m => m.option.finalSevere && (negated || final < 3) ? 'Only when taking Severe damage' : null);
+  drop((m) => m.option.when?.markingHp && hpBeforeReplace <= 0 ? sharedText('damage.blocked.markingHp') : null);
+  drop(m => m.option.marksHp && hp <= 0 ? sharedText('damage.blocked.markingHp') : null);
+  drop(m => m.option.preserveOnHp && hp <= 0 ? sharedText('damage.blocked.noHpMaintained') : null);
+  drop(m => m.option.finalSevere && (negated || final < 3) ? sharedText('damage.blocked.finalSevere') : null);
   drop(m => m.option.when?.avoidsAll && !(armorUsed > 0 && !negated && hpBeforeReplace === 0 && hp === 0)
-    ? 'Only when Armor Slots avoid all damage' : null);
+    ? sharedText('damage.blocked.armorAvoidsAll') : null);
 
   // 5. Costs.
   const costs: Record<string, number> = {};

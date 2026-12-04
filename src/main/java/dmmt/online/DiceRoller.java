@@ -144,7 +144,7 @@ public final class DiceRoller {
         int rolled = result.rolls().size();
         while (!pending.isEmpty()) {
             int sides = pending.removeFirst();
-            if (++rolled > maxDice) throw new IllegalArgumentException("Extra damage dice exceed the host's dice limit.");
+            if (++rolled > maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("damage.error.extraDiceLimit"));
             int face = random.nextInt(sides) + 1;
             extra.add(new int[]{sides, face});
             if (repeat && face == sides) pending.add(sides);
@@ -182,7 +182,7 @@ public final class DiceRoller {
         for (int i = 0; i < rolls.size(); i++) {
             int sides = parsed.dice().get(i);
             if (sides > 0 && rolls.get(i) < threshold) {
-                if (++rolled > maxDice) throw new IllegalArgumentException("Rerolls exceed the host's dice limit.");
+                if (++rolled > maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("roll.error.rerollLimit"));
                 rolls.set(i, random.nextInt(sides) + 1);
             }
         }

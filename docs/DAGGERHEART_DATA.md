@@ -320,7 +320,7 @@ category name, and `texts.json` is never read as a catalog.
 }
 ```
 
-(The keys above illustrate the format; the shipped file holds exactly the keys the code reads. Task TX2c moved the shared phrasing there: track nouns, costs and joins, blocked reasons, option notes, counter texts, the generated report lines, damage report lines, rest, death, help, roll edit and chat card texts, read by the browser and the host from the same keys.)
+(The keys above illustrate the format; the shipped file holds exactly the keys the code reads. Task TX2c moved the shared phrasing there: track nouns, costs and joins, blocked reasons, option notes, counter texts, the generated report lines, damage report lines, rest, death, help, roll edit and chat card texts, read by the browser and the host from the same keys. Task TX4 moved the character sheet's dialog and page texts there too: the damage, rest, roll, death, scars, Help an Ally, Beastform, Hope-distribution and Demiplane import dialogs, the companion and effects pages, the automation widgets, the roll card chrome in chat, the v2 sheet's failure notices and a few host errors, under `dialog.*`, `damageDialog.*`, `restDialog.*`, `rollDialog.*`, `companion.page.*`, `effects.*`, `widgets.*`, `v2sheet.*`, `chat.roll.*` and similar keys.)
 
 - **Keys** are flat dotted names (`report.spent`), not nested objects.
 - A **template** key holds one text with `{placeholder}`s, filled like entry texts: `{{` and `}}` are literal braces, and each key

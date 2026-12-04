@@ -1,4 +1,5 @@
 import { el } from '../login';
+import { sharedText } from './text-catalog';
 import type { CharacterSheet } from './data';
 import type { DiceRoll, RestKind } from './engine';
 import type { FeatureRequest } from '../api';
@@ -32,8 +33,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   const body = el('div', { class: 'dh-rest-body dh-roll-options' });
   const error = el('div', { class: 'error', role: 'alert' });
-  const go = el('button', { class: 'primary', type: 'button' }, kind === 'long' ? 'Take long rest' : 'Take short rest');
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const go = el('button', { class: 'primary', type: 'button' }, sharedText(kind === 'long' ? 'restDialog.go.long' : 'restDialog.go.short'));
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape') && !pending) close(); };
 
@@ -82,11 +83,11 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       if (pick.move && !slot.moves.some((m) => m.id === pick.move)) pick.move = '';
       const options = slot.moves.map((m) => {
         const why = moveBlocker(kind, picks, i, m.id);
-        const opt = el('option', { value: m.id }, why ? `${m.label} (${why})` : m.label);
+        const opt = el('option', { value: m.id }, why ? sharedText('restDialog.blockedMove', { move: m.label, reason: why }) : m.label);
         opt.disabled = !!why && m.id !== pick.move;
         return opt;
       });
-      const select = el('select', {}, el('option', { value: '' }, 'None'), ...options);
+      const select = el('select', {}, el('option', { value: '' }, sharedText('restDialog.none')), ...options);
       select.value = pick.move;
       select.addEventListener('change', () => {
         pick.move = select.value; pick.ally = false; delete pick.choices;
@@ -109,20 +110,22 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         const answer = pick.choices?.[question.as] ?? [];
         const set = (ids: string[]) => { (pick.choices ??= {})[question.as] = ids; draw(); };
         if (question.min === 1 && question.max === 1) {
-          const menu = el('select', { ariaLabel: question.prompt }, el('option', { value: '' }, 'Choose...'),
+          const menu = el('select', { ariaLabel: question.prompt }, el('option', { value: '' }, sharedText('restDialog.choose')),
             ...question.options.map(option => el('option', { value: option.id }, option.label)));
           menu.value = answer[0] ?? '';
           menu.addEventListener('change', () => set(menu.value ? [menu.value] : []));
           mutagens.push(el('label', {}, question.prompt, menu));
         } else {
-          mutagens.push(el('div', { class: 'muted' }, `${question.prompt} (${question.min === question.max ? question.min : `${question.min}-${question.max}`})`));
+          mutagens.push(el('div', { class: 'muted' }, sharedText('restDialog.question', { prompt: question.prompt,
+            count: question.min === question.max ? question.min : sharedText('restDialog.range', { min: question.min, max: question.max }) })));
           for (const option of question.options)
             mutagens.push(check(option.label, () => answer.includes(option.id), selected => set(selected ? [...answer, option.id] : answer.filter(id => id !== option.id)),
               !answer.includes(option.id) && answer.length >= question.max));
         }
       }
       const ally = move?.ally ? (() => {
-        const t = el('select', {}, el('option', { value: 'self' }, 'Self'), el('option', { value: 'ally' }, 'An ally (chat only)'));
+        const t = el('select', {}, el('option', { value: 'self' }, sharedText('restDialog.target.self')),
+          el('option', { value: 'ally' }, sharedText('restDialog.target.ally')));
         t.value = pick.ally ? 'ally' : 'self';
         t.addEventListener('change', () => { pick.ally = t.value === 'ally'; draw(); });
         return t;
@@ -141,10 +144,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         return !!question && (count < question.min || count > question.max);
       });
     body.replaceChildren(
-      el('div', { class: 'muted' }, kind === 'long'
-        ? 'Each character gets 2 downtime moves; the same move cannot be chosen twice. Long rest: all rest abilities refresh.'
-        : 'Each character gets 2 downtime moves; the same move cannot be chosen twice. Short rest: short-rest abilities refresh.'),
-      ...(longInShort ? [el('div', { class: 'muted' }, 'You may choose one long-rest move during this short rest.')] : []),
+      el('div', { class: 'muted' }, sharedText(kind === 'long' ? 'restDialog.intro.long' : 'restDialog.intro.short')),
+      ...(longInShort ? [el('div', { class: 'muted' }, sharedText('restDialog.longInShort'))] : []),
       ...(blocker ? [el('div', { class: 'error' }, blocker)] : []),
       ...rows,
       ...(passives.length ? [el('div', { class: 'dh-rest-passives' }, ...passives.map((p) => {
@@ -183,10 +184,10 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       for (const choice of v2RestChoices(c, kind)) {
         const id = v2RestId(choice);
         if (!choice.config.cast || !passiveOn(c, kind, o, id)) continue;
-        if (!v2?.cast) throw new Error('Update the host to cast this spell during downtime.');
+        if (!v2?.cast) throw new Error(sharedText('restDialog.error.hostCast'));
         await v2.cast(choice.source.key, choice.config.cast);
         if (v2RestChoices(c, kind).some(item => item.source.key === choice.source.key && item.rule.id === choice.rule.id))
-          throw new Error(`${choice.source.name} was not granted. Reopen downtime after the sheet refreshes.`);
+          throw new Error(sharedText('restDialog.error.notGranted', { source: choice.source.name }));
         delete o.passives?.[id];
       }
       const chosen = picks.map((p) => ({ ...p }));
@@ -199,12 +200,12 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         let rollIndex = 0;
         const replayRoll: DiceRoll = expression => {
           const die = recordedRolls[rollIndex++];
-          if (!die || die.expression !== expression) throw new Error('The character changed during downtime. Reopen the rest to roll again.');
+          if (!die || die.expression !== expression) throw new Error(sharedText('restDialog.error.changed'));
           return die.value;
         };
         const result = resolveRest(next, kind, committedPicks, committedOptions, rollsRecorded ? replayRoll : undefined, { actors: others() });
         if (rollsRecorded && rollIndex !== recordedRolls.length)
-          throw new Error('The character changed during downtime. Reopen the rest to roll again.');
+          throw new Error(sharedText('restDialog.error.changed'));
         if (!rollsRecorded) {
           recordedRolls = (result.dice ?? []).map(({ expression, value }) => ({ expression, value }));
           rollsRecorded = true;
@@ -226,12 +227,12 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       // Task I6: a changed ancestry is committed through the host's rest request, which refuses it visibly here.
       if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, sheet => buildRest(sheet).request);
       else if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);
-      else if (!commit && hostRest) throw new Error('Update the host to resolve this rest benefit.');
+      else if (!commit && hostRest) throw new Error(sharedText('restDialog.error.hostRest'));
       else Object.assign(c, rest.sheet);
       close();
       if (!commit || !hostRest && !restChangesAncestry(c, rest.sheet)) onDone(summary, result);
     } catch (e) {
-      error.textContent = e instanceof Error ? e.message : 'Resting failed.';
+      error.textContent = e instanceof Error ? e.message : sharedText('restDialog.error.failed');
     } finally {
       pending = false;
       go.disabled = cancel.disabled = false;
@@ -239,7 +240,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   });
   cancel.addEventListener('click', () => { if (!pending) close(); });
   backdrop.addEventListener('click', (ev) => { if (!pending && ev.target === backdrop) close(); });
-  backdrop.append(el('div', { class: 'dh-rolldlg dh-restdlg dh-option-rolldlg' }, el('h4', {}, kind === 'long' ? 'Long rest - downtime moves' : 'Short rest - downtime moves'), body, error, el('div', { class: 'acts' }, cancel, go)));
+  backdrop.append(el('div', { class: 'dh-rolldlg dh-restdlg dh-option-rolldlg' }, el('h4', {}, sharedText(kind === 'long' ? 'restDialog.title.long' : 'restDialog.title.short')), body, error, el('div', { class: 'acts' }, cancel, go)));
   document.addEventListener('keydown', onKey);
   host.ownerDocument.body.append(backdrop);
   draw();

@@ -38,7 +38,7 @@ import { openDamageDialog } from './damage-view';
 import { canMakeDeathMove, hpHealingFloor, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import { openDeathDialog, openScarsDialog } from './death-view';
 import { countText, damageRollLabel } from './texts';
-import { sharedText } from './text-catalog';
+import { sharedJoin, sharedText } from './text-catalog';
 import { formatActionReport } from './action-summary';
 import { iconButton } from '../icons';
 import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../shared-cards';
@@ -960,7 +960,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const equipped = companion?.name === name ? companion : activeWeapons(c).find((x) => x.name === name);
     const profiled = equipped && attack?.profile ? weaponWithProfile(equipped, attack.profile) : equipped;
     const w = profiled && attack?.damageDie ? { ...profiled, damage: profiled.damage.replace(/(\d*)d\d+/i, `$1d${attack.damageDie}`), dieOverride: attack.damageDie } : profiled;
-    if (w?.generated === 'companion' && !companionAvailable(c)) { opts.onLog?.('Your companion is unavailable.'); return false; }
+    if (w?.generated === 'companion' && !companionAvailable(c)) { opts.onLog?.(sharedText('companion.unavailable')); return false; }
     if (w) openWeaponDamage(w, critical, ['damage'], undefined, undefined, attackFear, proficiencyBonus, linkedBonus, action, outcome, linkedSource);
     else {
       if (action) return false;
@@ -1580,7 +1580,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   function companionPage(): HTMLElement {
     const pet = c.companion;
     if (!pet) {
-      const create = el('button', { type: 'button', class: 'primary' }, 'Create companion');
+      const create = el('button', { type: 'button', class: 'primary' },sharedText('companion.page.create'));
       create.addEventListener('click', () => { void openCompanionMancer(root, c, render); });
       return el('div', { class: 'dh-start' }, create);
     }
@@ -1589,55 +1589,57 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const edit = (label: string, value: string, set: (value: string) => void) => {
       const input = el('input', { value, ariaLabel: label, required: true });
       input.addEventListener('change', () => {
-        if (!input.value.trim()) { input.value = value; opts.onLog?.(`${label} cannot be empty.`); return; }
+        if (!input.value.trim()) { input.value = value; opts.onLog?.(sharedText('companion.page.emptyField', { label })); return; }
         set(input.value.trim()); render();
       });
       return el('label', { class: 'field' }, label, input);
     };
-    const command = el('button', { type: 'button', class: 'small primary', disabled: !available }, 'Command');
-    command.addEventListener('click', () => rollDuality(`Command - ${pet.name}`, w.trait, ['companion', 'spellcast', `trait:${w.trait}`]));
-    const takeDamage = el('button', { type: 'button', class: 'small', disabled: !available }, 'Take damage');
+    const command = el('button', { type: 'button', class: 'small primary', disabled: !available }, sharedText('companion.page.command'));
+    command.addEventListener('click', () => rollDuality(sharedText('companion.page.commandRoll', { companion: pet.name }), w.trait, ['companion', 'spellcast', `trait:${w.trait}`]));
+    const takeDamage = el('button', { type: 'button', class: 'small', disabled: !available }, sharedText('companion.page.takeDamage'));
     takeDamage.addEventListener('click', () => openCompanionDamage());
-    const stress = pips(pet.stress, 'companion Stress', 'var(--stress)', false, render);
+    const stress = pips(pet.stress, sharedText('companion.page.stressPips'), 'var(--stress)', false, render);
     if (!available) stress.querySelectorAll<HTMLButtonElement>('button').forEach(b => { b.disabled = true; });
     const learned = companionFeatures(c).map(f => {
       const feature = featureCard(f);
       const count = pet.training.filter(t => companionRules(c)!.options.find(o => o.id === t.id)?.name === f.name).length;
-      if (count > 1) feature.querySelector('.ft')?.append(tag(`x${count}`));
+      if (count > 1) feature.querySelector('.ft')?.append(tag(sharedText('companion.page.trainingCount', { count })));
       const actions = actionRow(`feat:${f.name}`, f.automation, f.name);
       if (actions) feature.append(actions);
       return feature;
     });
     return el('div', { class: 'cols companion-page' },
       el('div', {},
-        card('Companion', null, el('div', { class: 'fields' },
-          edit('Name', pet.name, value => { pet.name = value; }),
-          edit('Animal', pet.animal, value => { pet.animal = value; })),
-          el('div', { class: 'row' }, vital('Evasion', el('div', { class: 'big' }, String(pet.evasion))), vital('Stress', stress)),
-          el('p', { class: available ? 'muted' : 'error' }, available ? 'Available' : 'Unavailable until the start of your next long rest.'),
+        card(sharedText('companion.page.card.companion'), null, el('div', { class: 'fields' },
+          edit(sharedText('companion.page.field.name'), pet.name, value => { pet.name = value; }),
+          edit(sharedText('companion.page.field.animal'), pet.animal, value => { pet.animal = value; })),
+          el('div', { class: 'row' }, vital(sharedText('companion.page.field.evasion'), el('div', { class: 'big' }, String(pet.evasion))),
+            vital(sharedText('companion.page.field.stress'), stress)),
+          el('p', { class: available ? 'muted' : 'error' }, sharedText(available ? 'companion.page.available' : 'companion.page.unavailable')),
           el('div', { class: 'actions' }, command, takeDamage)),
-        card('Active attack', null, weaponSlot(w),
-          edit('Standard attack', pet.attack, value => { pet.attack = value; })),
-        card('Companion Experiences', null, ...pet.experienceStats.map((experience, i) =>
-          el('div', { class: 'row exp' }, edit(`Experience ${i + 1}`, experience.name, value => { experience.name = value; }),
+        card(sharedText('companion.page.card.attack'), null, weaponSlot(w),
+          edit(sharedText('companion.page.field.attack'), pet.attack, value => { pet.attack = value; })),
+        card(sharedText('companion.page.card.experiences'), null, ...pet.experienceStats.map((experience, i) =>
+          el('div', { class: 'row exp' }, edit(sharedText('companion.page.field.experience', { number: i + 1 }), experience.name, value => { experience.name = value; }),
             el('span', { class: 'mod' }, signed(experience.mod)))))),
-      el('div', {}, card('Training', null, ...(learned.length ? learned : [el('p', { class: 'muted' }, 'Companion training is chosen during your level-ups.')])),
-        card('Working together', null, rich('Any positive damage marks one companion Stress. Marking the last slot makes your companion unavailable until the next long rest, when they return with one Stress cleared. Downtime moves that clear your Stress also clear an equal amount for your available companion.'))));
+      el('div', {}, card(sharedText('companion.page.card.training'), null, ...(learned.length ? learned : [el('p', { class: 'muted' }, sharedText('companion.page.noTraining'))])),
+        card(sharedText('companion.page.card.together'), null, rich(sharedText('companion.page.together')))));
   }
 
   function openCompanionDamage(): void {
-    const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: 'Companion damage' });
-    const amount = el('input', { type: 'number', min: '1', step: '1', value: '1', ariaLabel: 'Damage taken' });
-    const type = el('select', { ariaLabel: 'Damage type' }, el('option', { value: 'physical' }, 'Physical'), el('option', { value: 'magic' }, 'Magic'));
+    const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: sharedText('companion.damageDialog.ariaLabel') });
+    const amount = el('input', { type: 'number', min: '1', step: '1', value: '1', ariaLabel: sharedText('damageDialog.amountLabel') });
+    const type = el('select', { ariaLabel: sharedText('companion.damageDialog.typeLabel') },
+      el('option', { value: 'physical' }, sharedText('damageDialog.type.physical')), el('option', { value: 'magic' }, sharedText('damageDialog.type.magic')));
     const armoredName = armoredTraining(c);
     const armored = el('input', { type: 'checkbox', disabled: !armoredName || c.armorTrack.on >= c.armorTrack.slots });
     const error = el('div', { class: 'error', role: 'alert' });
-    const apply = el('button', { type: 'button', class: 'primary' }, 'Apply');
-    const cancel = el('button', { type: 'button' }, 'Cancel');
+    const apply = el('button', { type: 'button', class: 'primary' }, sharedText('dialog.apply'));
+    const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
     cancel.addEventListener('click', () => dialog.close());
     apply.addEventListener('click', () => {
-      if (!Number.isInteger(amount.valueAsNumber) || amount.valueAsNumber < 1) { error.textContent = 'Enter positive whole-number damage.'; return; }
-      if (!companionAvailable(c)) { error.textContent = 'Your companion is unavailable.'; return; }
+      if (!Number.isInteger(amount.valueAsNumber) || amount.valueAsNumber < 1) { error.textContent = sharedText('companion.damageDialog.invalidAmount'); return; }
+      if (!companionAvailable(c)) { error.textContent = sharedText('companion.unavailable'); return; }
       try {
         const summary = markCompanionDamage(c, armored.checked);
         opts.onLog?.(summary);
@@ -1646,35 +1648,35 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       catch (e) { error.textContent = (e as Error).message; }
     });
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(el('h4', {}, 'Companion takes damage'),
-      el('label', {}, 'Damage taken', amount), type,
+    dialog.append(el('h4', {}, sharedText('companion.damageDialog.title')),
+      el('label', {}, sharedText('damageDialog.amountLabel'), amount), type,
       // Task TX3c: named by the companion declaration's armored option (trained or not), not by code.
-      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, `${armoredOptionName(c)}: mark one owner Armor Slot instead of Stress`)),
+      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, sharedText('companion.damageDialog.armored', { option: armoredOptionName(c) }))),
       error, el('div', { class: 'acts' }, cancel, apply));
     document.body.append(dialog);
     dialog.showModal();
   }
 
   function effectsPage(): HTMLElement {
-    const untilText = (e: ActiveEffect) => isVitalityEffect(e) ? 'Permanent (edit mode removal)'
-      : e.dmManaged && (!e.until || e.until === 'manual') ? 'Until removed by the DM'
-        : ({ manual: 'Until dismissed', rest: 'Until your next rest', shortRest: 'Until a short rest', longRest: 'Until a long rest', scene: 'Until the end of the scene', session: 'Until the end of the session', permanent: 'Permanent (edit mode removal)' })[e.until ?? 'manual'];
+    const effectKindText = (e: ActiveEffect) => sharedText(e.kind === 'buff' ? 'effects.kind.buff' : 'effects.kind.debuff');
+    const untilText = (e: ActiveEffect) => sharedText(isVitalityEffect(e) ? 'effects.until.permanent'
+      : e.dmManaged && (!e.until || e.until === 'manual') ? 'effects.until.dm' : `effects.until.${e.until ?? 'manual'}`);
     const poolKeys = dicePoolEffectKeys(c);
     const rows = c.effects.filter(e => !isPoolDie(e, poolKeys)).map((e) => {
-      const dismiss = el('button', { class: 'small', type: 'button' }, 'Remove');
+      const dismiss = el('button', { class: 'small', type: 'button' }, sharedText('effects.remove'));
       const manual = isManualOverride(e);
       // A v1 Vitality effect and (task I5) any v2 permanent effect are removed only in edit mode, which reverses their grants.
       const vitality = isVitalityEffect(e) || isPermanentEffect(e);
       const weaponBuff = e.id === GENERATED_WEAPON_EFFECT;
       const partyGrant = !!e.partyGrantFrom || !!e.earthAuraGrant;
       dismiss.disabled = !!e.dmManaged || !!e.lockedHp || partyGrant || weaponBuff || (manual || vitality) && !canEdit();
-      if (e.dmManaged) dismiss.title = 'Only the DM can remove this effect.';
-      if (weaponBuff) dismiss.title = `Ends when ${e.source ?? 'the generated weapon'} is no longer your only active weapon.`;
-      if (manual && !canEdit()) dismiss.title = 'Enable edit mode to remove the manual adjustments.';
-      if (vitality && !canEdit()) dismiss.title = `Enable edit mode to remove ${e.name} and reverse its benefits.`;
+      if (e.dmManaged) dismiss.title = sharedText('effects.dismiss.dm');
+      if (weaponBuff) dismiss.title = sharedText('effects.dismiss.weaponBuff', { weapon: e.source ?? sharedText('effects.dismiss.generatedWeapon') });
+      if (manual && !canEdit()) dismiss.title = sharedText('effects.dismiss.manual');
+      if (vitality && !canEdit()) dismiss.title = sharedText('effects.dismiss.vitality', { effect: e.name });
       // Task TX3c: a party grant's copy says why by its grant's `dismiss` text.
       if (e.partyGrantDismiss) dismiss.title = e.partyGrantDismiss;
-      if (e.lockedHp) dismiss.title = 'This HP lock ends only when you rest.';
+      if (e.lockedHp) dismiss.title = sharedText('effects.dismiss.lockedHp');
       dismiss.addEventListener('click', () => {
         if (e.dmManaged || weaponBuff || (manual || vitality) && !canEdit()) return;
         if (isPermanentEffect(e)) removePermanentEffect(c, e, canEdit());
@@ -1687,11 +1689,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const dmUses = dmEffectUses(c, e);
       return el(
         'div', { class: `feat${e.kind === 'buff' ? ' hope' : ''}`, style: e.kind === 'debuff' ? 'border-left:3px solid var(--hp, #c55)' : '' },
-        el('div', { class: 'src' }, `${e.kind === 'buff' ? 'Buff' : 'Debuff'} - ${untilText(e)}${e.source ? ` - from ${manual ? 'sheet edit mode' : e.source}` : ''}`),
+        el('div', { class: 'src' }, e.source
+          ? sharedText('effects.lineFrom', { kind: effectKindText(e), until: untilText(e), source: manual ? sharedText('effects.fromEditMode') : e.source })
+          : sharedText('effects.line', { kind: effectKindText(e), until: untilText(e) })),
         el('div', { class: 'ft' }, e.name, el('span', { style: 'float:right' }, dismiss)),
         rich(e.text),
         ...(dmUses
-          ? [el('div', { class: 'badges' }, tag(`${dmUses.remaining} / ${dmUses.max} uses remaining`),
+          ? [el('div', { class: 'badges' }, tag(sharedText('effects.dmUses', { remaining: dmUses.remaining, max: dmUses.max })),
             ...(dmUses.expires ? [tag(dmUses.expires)] : []))] : []),
         ...(mods.length ? [el('div', { class: 'badges' }, ...mods.map((m) => tag(m)))] : []),
         ...(isTransformationEffect(e) || !actorAutomationAvailable(e.sourceActorId) ? [] : effectFeatures(e)).map(f => {
@@ -1707,10 +1711,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         ...(storedV1EffectAutomation(e) ? [el('div', { class: 'error' }, `${e.name}: ${UNCONVERTED_AUTOMATION}`)] : []),
       );
     });
-    const name = el('input', { placeholder: 'Condition or effect name' });
-    const kind = el('select', {}, el('option', { value: 'debuff' }, 'Debuff'), el('option', { value: 'buff' }, 'Buff'));
-    const text = el('input', { placeholder: 'What it does (optional)' });
-    const add = el('button', { class: 'small', type: 'button' }, 'Add effect');
+    const name = el('input', { placeholder: sharedText('effects.add.namePlaceholder') });
+    const kind = el('select', {}, el('option', { value: 'debuff' }, sharedText('effects.kind.debuff')), el('option', { value: 'buff' }, sharedText('effects.kind.buff')));
+    const text = el('input', { placeholder: sharedText('effects.add.textPlaceholder') });
+    const add = el('button', { class: 'small', type: 'button' }, sharedText('effects.add.button'));
     add.addEventListener('click', () => {
       if (!name.value.trim()) return;
       // A plain v2 effect instance (task M2): no automation, kept until it is dismissed.
@@ -1722,8 +1726,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     });
     return el(
       'div', {},
-      card('Active effects', el('span', { class: 'muted' }, 'Buffs and debuffs from potions, features and conditions'), ...(rows.length ? rows : [el('span', { class: 'muted' }, 'No active effects. Drinking a potion or using a feature with a lasting effect adds it here.')])),
-      card('Add a manual effect', null, el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, name, kind, text, add)),
+      card(sharedText('effects.title'), el('span', { class: 'muted' }, sharedText('effects.subtitle')), ...(rows.length ? rows : [el('span', { class: 'muted' }, sharedText('effects.empty'))])),
+      card(sharedText('effects.add.title'), null, el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, name, kind, text, add)),
     );
   }
 
@@ -2516,17 +2520,17 @@ export function openHopeDistribution(host: HTMLElement, title: string, total: nu
   const dialog = el('dialog', { class: 'dh dh-rolldlg dh-summon', ariaLabel: title });
   const error = el('div', { class: 'error', role: 'alert' });
   const status = el('p', { class: 'muted', role: 'status' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary' }, 'Give Hope');
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const go = el('button', { type: 'button', class: 'primary' }, sharedText('hopeDialog.give'));
   const rows = actors.map(actor => {
-    const input = el('input', { type: 'number', min: '0', max: String(total), step: '1', value: '0', ariaLabel: `Hope for ${actor.name}` }) as HTMLInputElement;
+    const input = el('input', { type: 'number', min: '0', max: String(total), step: '1', value: '0', ariaLabel: sharedText('hopeDialog.inputAria', { actor: actor.name }) }) as HTMLInputElement;
     return { actor, input, node: el('label', { class: 'dh-summon-row' }, el('span', {}, actor.name), input) };
   });
   const values = () => rows.map(row => ({ actorId: row.actor.id, amount: row.input.valueAsNumber || 0 }));
   const sum = () => values().reduce((n, v) => n + v.amount, 0);
   const valid = () => values().every(v => Number.isInteger(v.amount) && v.amount >= 0) && sum() >= 1 && sum() <= total;
   const refresh = () => {
-    status.textContent = `Distributing ${sum()} of up to ${total} Hope among PCs within Far range.`;
+    status.textContent = sharedText('hopeDialog.status', { sum: sum(), total });
     go.disabled = !valid();
   };
   for (const row of rows) row.input.addEventListener('input', refresh);
@@ -2540,11 +2544,23 @@ export function openHopeDistribution(host: HTMLElement, title: string, total: nu
     catch (e) { error.textContent = (e as Error).message; refresh(); }
   });
   dialog.append(el('h4', {}, title), status, ...rows.map(row => row.node),
-    ...(rows.length ? [] : [el('p', { class: 'muted' }, 'No other connected characters are available.')]),
+    ...(rows.length ? [] : [el('p', { class: 'muted' }, sharedText('hopeDialog.nobody'))]),
     error, el('div', { class: 'acts' }, cancel, go));
   host.ownerDocument.body.append(dialog);
   dialog.showModal();
   refresh();
+}
+
+/** Task TX4: the roll dialog's preview of a duality roll's modifier and extra dice. */
+function previewModifier(modifier: string, dice: string[]): string {
+  return dice.length ? sharedText('rollDialog.preview.extraDice', { modifier, dice: dice.join(sharedJoin('rollDialog.preview.diceJoin')) })
+    : sharedText('rollDialog.preview.modifier', { modifier });
+}
+
+/** Task TX4: the breakdown label of a spent Experience (a companion's, doubled by Adept). */
+function experienceLabelText(name: string, companion: boolean, adept: boolean): string {
+  const label = sharedText(companion ? 'roll.breakdown.companionExperience' : 'roll.breakdown.experience', { name });
+  return adept ? sharedText('roll.breakdown.adeptDoubled', { label }) : label;
 }
 
 /** Small modal: advantage and Experience spend; posts the duality roll to the chat. */
@@ -2555,18 +2571,20 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const canChooseReaction = !lockRequestedReaction && !weapon && !targets.includes('attack') && targets.some((target) => target.startsWith('trait:'));
   const currentTargets = () => weapon ? targets : rollTargets(targets, reaction);
   let advantage = '0';
-  const advButtons = [['1', 'Advantage (+d6)', 'adv'], ['0', 'Normal', 'norm'], ['-1', 'Disadvantage (-d6)', 'dis']].map(([v, t, cls]) => {
+  const advButtons = [['1', sharedText('rollDialog.advantage', { die: 6 }), 'adv'], ['0', sharedText('rollDialog.normal'), 'norm'],
+    ['-1', sharedText('rollDialog.disadvantage', { die: 6 }), 'dis']].map(([v, t, cls]) => {
     const b = el('button', { type: 'button', class: `dh-adv-btn ${cls}` }, t);
     b.addEventListener('click', () => { advantage = v; advButtons.forEach((x) => x.classList.toggle('on', x === b)); update(); });
     b.classList.toggle('on', v === advantage);
     return b;
   });
-  const adv = el('div', { class: 'dh-adv', role: 'group', ariaLabel: 'Roll with' }, ...advButtons);
-  const ownAdvantage = el('input', { type: 'checkbox', ariaLabel: 'Also roll your own advantage die' });
+  const adv = el('div', { class: 'dh-adv', role: 'group', ariaLabel: sharedText('rollDialog.rollWith') }, ...advButtons);
+  const ownAdvantage = el('input', { type: 'checkbox', ariaLabel: sharedText('rollDialog.ownAdvantageAria') });
   ownAdvantage.addEventListener('change', () => { suggest(true); update(); });
-  const ownAdvantageRow = el('label', { class: 'dh-roll-option' }, ownAdvantage, 'Also roll your own advantage die (another source of advantage)');
+  const ownAdvantageRow = el('label', { class: 'dh-roll-option' }, ownAdvantage, sharedText('rollDialog.ownAdvantage'));
   const experiences = targets.includes('companion') ? c.companion?.experienceStats ?? [] : c.experiences;
-  const exp = el('select', {}, el('option', { value: '' }, 'None'), ...experiences.map((x, i) => el('option', { value: String(i) }, `${x.name} (${signed(x.mod)})`)));
+  const exp = el('select', {}, el('option', { value: '' }, sharedText('rollDialog.noExperience')),
+    ...experiences.map((x, i) => el('option', { value: String(i) }, sharedText('rollDialog.experienceOption', { name: x.name, modifier: signed(x.mod) }))));
   const experienceLabel = el('span');
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   let sending = false;
@@ -2585,8 +2603,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const combos = () => v2Outgoing().filter(s => s.combo).length;
   const close = () => { if (!sending) { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); } };
   const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
-  const go = el('button', { class: 'primary', type: 'button' }, 'Roll to chat');
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const go = el('button', { class: 'primary', type: 'button' }, sharedText('rollDialog.go'));
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const error = el('div', { class: 'error', role: 'alert' });
   /** The trait that replaces the roll's own: the first selected v2 option's `rollTrait`. */
   const chosenRollTrait = (): TraitName | undefined => v2Panel?.rollTrait()?.trait as TraitName | undefined;
@@ -2640,20 +2658,20 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     // Task H1: a half-Proficiency roll (Glancing Blow) cannot start a multi-target run: v1's host refused its Deathrun option there,
     // and the run's tag and unfloored Proficiency do not survive the half-Proficiency damage path.
     const halfRun = halfProficiency ? v2Outgoing().find(s => s.minimumProficiency === 0 || s.tag) : undefined;
-    if (halfRun) return `${halfRun.label} cannot be used on a half-Proficiency damage roll.`;
+    if (halfRun) return sharedText('rollDialog.blocked.halfProficiency', { label: halfRun.label });
     const v2Blocker = v2Panel?.blocker([]);
     if (v2Blocker) return v2Blocker;
-    if (weapon && damagePool(weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
-    if (v2Outgoing().some(s => s.rerollBelow) && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
+    if (weapon && damagePool(weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return sharedText('rollDialog.blocked.hostKeptDice');
+    if (v2Outgoing().some(s => s.rerollBelow) && !supportsDruidAutomation?.()) return sharedText('rollDialog.blocked.hostRerollBelow');
     if (v2Outgoing().some(s => s.matchingDice) && !supportsSeraphAutomation?.()) return sharedText('rollDialog.blocked.hostMatchingDice');
     if (weapon && (damagePool(weapon, v2Pools())?.maximumOnes || combos() > 0) && !supportsBrawlerRolls?.()) return sharedText('rollDialog.blocked.hostBrawlerRolls');
-    if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
-    if (v2Outgoing().some(s => s.multiplier) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
+    if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return sharedText('rollDialog.blocked.hostWeaponRules', { label: weaponDamageRules(c, weapon, v2Pools())!.label });
+    if (v2Outgoing().some(s => s.multiplier) && !supportsRollMultipliers?.()) return sharedText('rollDialog.blocked.hostMultipliers');
     if (weapon && maximizing() && !maximizableDamageDice(damageText(combined()).text).length)
-      return 'No available damage dice can be maximized.';
+      return sharedText('rollDialog.blocked.noMaximizable');
     if (weapon && maximizing()
         && /kh0\b/i.test(maximizeDamageDie(damageText(combined()).text, maximizedDie()))
-        && !supportsZeroKeptDice?.()) return 'Update the host to maximize a die in this damage pool.';
+        && !supportsZeroKeptDice?.()) return sharedText('rollDialog.blocked.hostZeroKept');
     if (v2Pending) {
       const changed = v2Pending.blocker();
       if (changed) return changed;
@@ -2679,12 +2697,12 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     // Task H1: an option with `minimumProficiency: 0` scales by the unfloored Proficiency (Deathrun's floor of 0).
     + (v2Outgoing().some(s => s.minimumProficiency === 0) ? unflooredProficiency(c) - derivedStats(c).proficiency : 0);
   const magicDamage = () => v2Outgoing().some(s => s.magic);
-  const damageType = el('select', { ariaLabel: 'Otherworldly damage type' },
-    el('option', { value: 'physical' }, 'Physical damage'), el('option', { value: 'magic' }, 'Magic damage'));
+  const damageType = el('select', { ariaLabel: sharedText('rollDialog.damageTypeAria') },
+    el('option', { value: 'physical' }, sharedText('rollDialog.damageType.physical')), el('option', { value: 'magic' }, sharedText('rollDialog.damageType.magic')));
   damageType.value = weapon?.damageType === 'magic' ? 'magic' : 'physical';
   // The physical/magic choice of an active passive v2 `damageRules typeChoice` (task F2; the v1 stance and weapon flags retired in M2).
   const otherworldly = () => !!weapon && !!v2Panel?.damageTypeChoice();
-  const damageTypeField = el('label', { class: 'dh-roll-field' }, 'Otherworldly: damage type', damageType);
+  const damageTypeField = el('label', { class: 'dh-roll-field' }, sharedText('rollDialog.damageTypeLabel'), damageType);
   damageTypeField.hidden = !otherworldly();
   const damageText = (b: RollBonus) => {
     const base = damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools())
@@ -2694,7 +2712,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     return { base, extra, text: extra ? `${base}+${extra}` : base };
   };
   const damageParts = (b: RollBonus) => {
-    const contributions: RollContribution[] = [...damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools()), ...(damageText(b).extra ? [{ label: 'Critical hit (maximum dice)', expression: String(damageText(b).extra) }] : [])];
+    const contributions: RollContribution[] = [...damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools()), ...(damageText(b).extra ? [{ label: sharedText('roll.breakdown.criticalHit'), expression: String(damageText(b).extra) }] : [])];
     // Task H1: a v2 Proficiency option whose source reads its tag tags the weapon dice it scales (the first contribution), so the
     // source's after-roll rules can tell those dice apart (`event.roll.dice[].option`).
     const scaling = v2Outgoing().find(s => s.tag && s.proficiency);
@@ -2741,13 +2759,14 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   };
   const update = () => {
     refreshPending();
-    experienceLabel.textContent = `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} (${v2Panel?.offersExperience() ? '1 Hope, or 1 Stress with Adept' : 'spend 1 Hope'})`;
+    experienceLabel.textContent = sharedText(targets.includes('companion') ? 'rollDialog.companionExperience' : 'rollDialog.experience',
+      { cost: sharedText(v2Panel?.offersExperience() ? 'rollDialog.experienceCostAdept' : 'rollDialog.experienceCost') });
     const hasHelp = (v2Panel?.votes().helpers ?? 0) > 0;
     ownAdvantageRow.hidden = !hasHelp;
     const advantageDie = v2Panel?.votes().advantageDie ?? 6;
-    advButtons[0].textContent = hasHelp ? ownAdvantage.checked ? `Advantage (help + d${advantageDie})` : 'Advantage (help)'
-      : `Advantage (+d${advantageDie})`;
-    advButtons[2].textContent = `Disadvantage (-d${v2Panel?.votes().disadvantageDie ?? 6})`;
+    advButtons[0].textContent = hasHelp ? ownAdvantage.checked ? sharedText('rollDialog.advantageHelpOwn', { die: advantageDie }) : sharedText('rollDialog.advantageHelp')
+      : sharedText('rollDialog.advantage', { die: advantageDie });
+    advButtons[2].textContent = sharedText('rollDialog.disadvantage', { die: v2Panel?.votes().disadvantageDie ?? 6 });
     if (weapon) v2Panel?.refreshMaximizable(maximizableDamageDice(damageText(combined()).text));
     const invalid = blocker();
     error.textContent = invalid ?? '';
@@ -2758,7 +2777,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     const previewBonus = orderedBonus({ ...b, value: b.value + (v2Bonus?.value ?? 0) }, v2Bonus?.records);
     preview.textContent = weapon
       ? damageParts(previewBonus).expression
-      : `Modifier ${signed(currentMod() + previewBonus.value + experienceModifier(exp.value === '' ? 0 : experiences[Number(exp.value)]?.mod ?? 0, v2Panel?.experiences()))}${previewBonus.dice.length ? `; extra dice ${previewBonus.dice.join(', ')}` : ''}`;
+      : previewModifier(signed(currentMod() + previewBonus.value + experienceModifier(exp.value === '' ? 0 : experiences[Number(exp.value)]?.mod ?? 0, v2Panel?.experiences())),
+        previewBonus.dice);
     error.textContent = blocker() ?? '';
     go.disabled = sending || !!error.textContent;
   };
@@ -2866,11 +2886,11 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
           { label: sharedText('roll.breakdown.fearDie'), expression: `1d${fearDie}` },
           ...(rolledAdvantage === 0 ? [] : [{ label: sharedText(rolledAdvantage === 1 ? 'roll.breakdown.advantage' : 'roll.breakdown.disadvantage'),
             expression: rolledAdvantage === 1 ? `1d${advantageDie}` : `-1d${disadvantageDie}` }]),
-          ...(requestedAdvantage !== actualAdvantage ? [{ label: 'Disadvantage ignored', expression: '0',
-            notes: ignored.map(name => ({ label: name, impact: 'Disadvantage die not rolled' })) }] : []),
+          ...(requestedAdvantage !== actualAdvantage ? [{ label: sharedText('roll.breakdown.disadvantageIgnored'), expression: '0',
+            notes: ignored.map(name => ({ label: name, impact: sharedText('roll.breakdown.disadvantageNotRolled') })) }] : []),
           ...currentTrait(),
           ...b.contributions,
-          ...(e ? [{ label: `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} - ${e.name}${replacement.length ? ' (Adept: doubled)' : ''}`.slice(0, 120), expression: String(expMod) }] : []),
+          ...(e ? [{ label: experienceLabelText(e.name, targets.includes('companion'), replacement.length > 0).slice(0, 120), expression: String(expMod) }] : []),
           ...(refund ? [refund.contribution] : []),
         ],
       };
@@ -2889,12 +2909,12 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
           try {
             if (panel && staged) {
               const problem = await panel.commit(staged);
-              if (problem) await noticeDialog(`The roll was sent, but its automation costs could not be applied: ${problem}`, label);
+              if (problem) await noticeDialog(sharedText('rollDialog.costsNotApplied', { problem }), label);
               // Table options run (and commit) only after a successful send.
               if (problem === null) await panel.afterSend(staged);
             }
           } catch (error) {
-            await noticeDialog(`The roll was sent, but its automation costs could not be applied: ${(error as Error).message}`, label);
+            await noticeDialog(sharedText('rollDialog.costsNotApplied', { problem: (error as Error).message }), label);
           } finally {
             // The v2 action goes on with the roll in chat whatever its options did, and commits in the background.
             v2Pending?.sent?.();
@@ -2911,13 +2931,13 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         onSent();
       }
       else {
-        error.textContent = 'Not connected. The roll was not sent and no costs were paid.';
+        error.textContent = sharedText('rollDialog.notConnected');
         closeOnFailure = lockRequestedReaction;
       }
     } catch (e) { error.textContent = (e as Error).message; }
     finally { settleV2?.(); setSending(false); if (closeOnFailure) close(); }
   });
-  const optionFieldset = el('fieldset', {}, el('legend', {}, 'Optional bonuses (select all that apply)'));
+  const optionFieldset = el('fieldset', {}, el('legend', {}, sharedText('rollDialog.optionsLegend')));
   optionFieldset.hidden = true;
   const optionContainer = el('div', { class: 'dh-roll-options' }, optionFieldset);
   optionContainer.hidden = optionFieldset.hidden;
@@ -2939,17 +2959,18 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     });
   };
   mountV2();
-  const applied = el('div', { class: 'muted' }, `Applied: ${bonus.names.join(', ')}.`);
+  const appliedText = () => sharedText('rollDialog.applied', { names: bonus.names.join(sharedJoin('rollDialog.appliedJoin')) });
+  const applied = el('div', { class: 'muted' }, appliedText());
   applied.hidden = bonus.names.length === 0;
   const bonusProblems = el('div', { class: 'dh-roll-problems' });
   const showBonusProblems = () => {
     bonusProblems.replaceChildren(...(bonus.problems ?? []).map(item =>
-      el('div', { class: 'problem' }, `${item.label}: ${item.problem} Its roll modifiers are not applied.`)));
+      el('div', { class: 'problem' }, sharedText('rollDialog.bonusProblem', { label: item.label, problem: item.problem }))));
     bonusProblems.hidden = !bonus.problems?.length;
   };
   showBonusProblems();
-  const heading = el('h4', {}, `${label} (${signed(mod + bonus.value)})`);
-  const modeButtons = [[false, 'Normal roll'], [true, 'Reaction roll']].map(([value, text]) => {
+  const heading = el('h4', {}, sharedText('rollDialog.heading', { label, modifier: signed(mod + bonus.value) }));
+  const modeButtons = [[false, sharedText('rollDialog.mode.normal')], [true, sharedText('rollDialog.mode.reaction')]].map(([value, text]) => {
     const isReaction = value === true;
     const button = el('button', { type: 'button', class: 'dh-adv-btn norm', ariaPressed: String(reaction === isReaction) }, String(text));
     button.classList.toggle('on', reaction === isReaction);
@@ -2961,15 +2982,15 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         b.setAttribute('aria-pressed', String(i === (reaction ? 1 : 0)));
       });
       bonus = rollBonus(c, currentTargets(), actionWeapon, false, v2?.rollInput?.(currentTargets()));
-      optionFieldset.replaceChildren(el('legend', {}, 'Optional bonuses (select all that apply)'));
+      optionFieldset.replaceChildren(el('legend', {}, sharedText('rollDialog.optionsLegend')));
       optionFieldset.hidden = true;
       optionContainer.hidden = optionFieldset.hidden;
       optionContainer.scrollTop = 0;
       mountV2();
-      applied.textContent = `Applied: ${bonus.names.join(', ')}.`;
+      applied.textContent = appliedText();
       applied.hidden = bonus.names.length === 0;
       showBonusProblems();
-      heading.textContent = `${label} (${signed(mod + bonus.value)})`;
+      heading.textContent = sharedText('rollDialog.heading', { label, modifier: signed(mod + bonus.value) });
       suggest();
       update();
     });
@@ -2982,12 +3003,12 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       heading,
       applied,
       bonusProblems,
-      ...(weapon ? [el('label', { class: 'dh-roll-option' }, crit, el('span', {}, 'Critical damage (adds the maximum of the damage dice)'))] : [
-        el('div', { class: 'muted' }, 'Duality roll: Hope d12 + Fear d12 + modifier'),
+      ...(weapon ? [el('label', { class: 'dh-roll-option' }, crit, el('span', {}, sharedText('rollDialog.critical')))] : [
+        el('div', { class: 'muted' }, sharedText('rollDialog.dualityHint')),
         ownAdvantageRow,
-        el('div', { class: 'dh-adv-row' }, el('span', {}, 'Roll with'), adv),
-        ...(canChooseReaction ? [el('div', { class: 'dh-adv-row' }, el('span', {}, 'Roll type'),
-          el('div', { class: 'dh-adv dh-roll-type', role: 'group', ariaLabel: 'Roll type' }, ...modeButtons))] : []),
+        el('div', { class: 'dh-adv-row' }, el('span', {}, sharedText('rollDialog.rollWith')), adv),
+        ...(canChooseReaction ? [el('div', { class: 'dh-adv-row' }, el('span', {}, sharedText('rollDialog.rollType')),
+          el('div', { class: 'dh-adv dh-roll-type', role: 'group', ariaLabel: sharedText('rollDialog.rollType') }, ...modeButtons))] : []),
         el('label', { class: 'dh-roll-field' }, experienceLabel, exp),
       ]),
       ...(weapon ? [damageTypeField] : []),
