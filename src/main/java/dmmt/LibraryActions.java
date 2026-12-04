@@ -18,6 +18,7 @@ import dmmt.ui.Dialogs;
 import dmmt.ui.DuplicateMapsDialog;
 import dmmt.ui.Icons;
 import dmmt.ui.MapBrowser;
+import dmmt.ui.MapBrowserHost;
 import dmmt.ui.MapLocationDialog;
 import dmmt.ui.MapTagsDialog;
 import javafx.application.Platform;
@@ -185,8 +186,8 @@ final class LibraryActions {
         app.controls.placePartyDock(partyDock);
     }
 
-    MapBrowser.Host createBrowserHost() {
-        return new MapBrowser.Host() {
+    MapBrowserHost createBrowserHost() {
+        return new MapBrowserHost() {
             @Override
             public void newMap() {
                 app.mapSession.handleNewMap();

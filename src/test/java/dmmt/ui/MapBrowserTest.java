@@ -1067,7 +1067,7 @@ class MapBrowserTest {
             Object libraryActions = libraryActions(app);
             Method createHost = libraryActions.getClass().getDeclaredMethod("createBrowserHost");
             createHost.setAccessible(true);
-            MapBrowser browser = new MapBrowser(library, (MapBrowser.Host) createHost.invoke(libraryActions),
+            MapBrowser browser = new MapBrowser(library, (MapBrowserHost) createHost.invoke(libraryActions),
                     new RecentMaps(new AppSettings(dir.resolve("app-tags.ini"))));
             field(app, "mapBrowser", browser);
             entry = library.scan().children().getFirst();
@@ -1288,7 +1288,7 @@ class MapBrowserTest {
         }
     }
 
-    private static final class RecordingHost implements MapBrowser.Host {
+    private static final class RecordingHost implements MapBrowserHost {
         Path current;
         Path player;
         String playerLevel;
