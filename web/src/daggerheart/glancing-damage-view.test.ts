@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { emptyCharacter, type Weapon } from './data';
 import { rollBonus } from './engine';
 import { openRollDialog, type RollRequest } from './view';
+import { sharedText } from './text-catalog';
 
 class Element {
   className = '';
@@ -44,7 +45,7 @@ function setup(submit: (request: RollRequest) => Promise<boolean>) {
   const sent = vi.fn();
   openRollDialog({ host, character: c, label: 'Blade damage', trait: [], bonus: rollBonus(c, ['damage'], weapon, false), onRoll: submit,
     onSent: sent, targets: ['damage'], weapon, halfProficiency: true });
-  return { c, body, sent, go: body.all(e => e.tag === 'button' && e.text === 'Roll to chat')[0] };
+  return { c, body, sent, go: body.all(e => e.tag === 'button' && e.text === sharedText('rollDialog.go'))[0] };
 }
 
 it('rolls the weapon damage at half live proficiency rounded up', async () => {

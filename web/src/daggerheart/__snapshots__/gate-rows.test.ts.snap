@@ -6,7 +6,7 @@ exports[`gate order against uses and costs > options: the Hope gate outranks a u
     "checked": false,
     "disabled": true,
     "message": "Not enough Hope",
-    "text": "Ward - Boost (+1)(0/1 left)Not enough Hope",
+    "text": "Ward - Boost (+1)option.usesLeft 0 1Not enough Hope",
   },
 ]
 `;
@@ -16,8 +16,8 @@ exports[`gate order against uses and costs > options: the Hope gate outranks a u
   {
     "checked": false,
     "disabled": true,
-    "message": "No uses left until a long rest",
-    "text": "Ward - Boost (+1)(0/1 left)No uses left until a long rest",
+    "message": "blocked.noUses.longRest",
+    "text": "Ward - Boost (+1)option.usesLeft 0 1blocked.noUses.longRest",
   },
 ]
 `;
@@ -28,7 +28,7 @@ exports[`gate order against uses and costs > options: the Hope gate outranks an 
     "checked": false,
     "disabled": true,
     "message": "Requires zero Hope",
-    "text": "Ward - Boost (+1) (9 Stress)Requires zero Hope",
+    "text": "Ward - Boost (+1) (cost.part 9 track.stress.many)Requires zero Hope",
   },
 ]
 `;
@@ -38,8 +38,8 @@ exports[`gate order against uses and costs > options: the Hope gate outranks an 
   {
     "checked": false,
     "disabled": true,
-    "message": "Not enough free Stress",
-    "text": "Ward - Boost (+1) (9 Stress)Not enough free Stress",
+    "message": "blocked.notEnoughFree track.stress.many",
+    "text": "Ward - Boost (+1) (cost.part 9 track.stress.many)blocked.notEnoughFree track.stress.many",
   },
 ]
 `;
@@ -185,7 +185,7 @@ exports[`gates on roll options > shows a Hope-blocked option behind a unpayable 
     "checked": false,
     "disabled": true,
     "message": "Not enough Hope",
-    "text": "Ward - Boost (+1) (9 Stress)Not enough Hope",
+    "text": "Ward - Boost (+1) (cost.part 9 track.stress.many)Not enough Hope",
   },
 ]
 `;
@@ -241,7 +241,7 @@ exports[`gates on sheet actions: disabled with the same message > keeps v1 order
 exports[`gates on sheet actions: disabled with the same message > keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes 2`] = `
 {
   "disabled": true,
-  "title": "Not enough free Stress",
+  "title": "blocked.notEnoughFree track.stress.many",
 }
 `;
 

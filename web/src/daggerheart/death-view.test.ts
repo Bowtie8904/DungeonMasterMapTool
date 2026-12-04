@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from './data';
 import { openDeathDialog, openDeathRecovery, openScarsDialog } from './death-view';
 import type { RollMessage } from '../protocol';
+import { sharedText } from './text-catalog';
 
 class Element {
   className = '';
@@ -46,9 +47,9 @@ describe('death-move dialogs', () => {
     const select = box.all('select')[0];
     select.value = 'risk';
     select.fire('change');
-    expect(box.text).toContain('Apply recovery manually on older hosts');
+    expect(box.text).toContain(sharedText('death.text.risk'));
     expect(take).not.toHaveBeenCalled();
-    const confirm = box.all('button').find(b => b.text === 'Confirm death move')!;
+    const confirm = box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!;
     const pending = confirm.fire('click');
     expect(confirm.disabled).toBe(true);
     await pending;
@@ -67,10 +68,10 @@ describe('death-move dialogs', () => {
     openDeathDialog(r, c, take);
     const box = r as unknown as Element;
     c.hp.on--;
-    await box.all('button').find(b => b.text === 'Confirm death move')!.fire('click');
+    await box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!.fire('click');
     expect(take).not.toHaveBeenCalled();
-    expect(box.text).toContain('requires all HP');
-    box.all('button').find(b => b.text === 'Cancel')!.fire('click');
+    expect(box.text).toContain(sharedText('death.dialog.notAllowed'));
+    box.all('button').find(b => b.text === sharedText('dialog.cancel'))!.fire('click');
     expect(box.all('div')[0].removed).toBe(true);
   });
 
@@ -82,8 +83,8 @@ describe('death-move dialogs', () => {
     openScarsDialog(r, c, changed);
     const box = r as unknown as Element;
     const amount = box.all('input')[0];
-    const apply = box.all('button').find(b => b.text === 'Apply GM-approved change')!;
-    expect(box.text).toContain('Heal one only at the GM');
+    const apply = box.all('button').find(b => b.text === sharedText('scarsDialog.save'))!;
+    expect(box.text).toContain(sharedText('scarsDialog.heal'));
     for (const value of ['', '-1', '1.5', '7']) {
       amount.value = value;
       apply.fire('click');
@@ -112,7 +113,7 @@ describe('death-move dialogs', () => {
     });
     openDeathDialog(r, c, take, load);
     const box = r as unknown as Element;
-    const confirm = box.all('button').find(b => b.text === 'Confirm death move')!;
+    const confirm = box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!;
     expect(confirm.disabled).toBe(true);
     await Promise.resolve();
     const [spend, mask, wearing] = box.all('input');
@@ -137,11 +138,11 @@ describe('death-move dialogs', () => {
     await Promise.resolve();
     const box = r as unknown as Element;
     expect(box.text).toContain('Already used for this trigger');
-    await box.all('button').find(b => b.text === 'Confirm death move')!.fire('click');
+    await box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!.fire('click');
     expect(take).not.toHaveBeenCalled();
     const old = root();
     openDeathDialog(old, c, take, undefined, 'egg');
-    expect((old as unknown as Element).text).toContain('only the basic death moves are available');
+    expect((old as unknown as Element).text).toContain(sharedText('death.dialog.hostNoSupport'));
   });
 
   it('bounds recovery by budget and nonpermanent marks and sends critical amounts', async () => {
@@ -156,7 +157,7 @@ describe('death-move dialogs', () => {
     const box = r as unknown as Element;
     const [hp, , stress] = box.all('input');
     hp.value = '5'; stress.value = '1';
-    const apply = box.all('button').find(b => b.text === 'Apply recovery')!;
+    const apply = box.all('button').find(b => b.text === sharedText('death.recoveryDialog.apply'))!;
     await apply.fire('click');
     expect(submit).not.toHaveBeenCalled();
     hp.value = '3'; stress.value = '3';
@@ -168,7 +169,7 @@ describe('death-move dialogs', () => {
     const critical = root();
     roll.deathResult!.outcome = 'crit';
     openDeathRecovery(critical, c, roll, submit);
-    await (critical as unknown as Element).all('button').find(b => b.text === 'Clear all HP and Stress')!.fire('click');
+    await (critical as unknown as Element).all('button').find(b => b.text === sharedText('death.recoveryDialog.clearAll'))!.fire('click');
     expect(submit).toHaveBeenLastCalledWith({ hp: 4, stress: 3 });
   });
 

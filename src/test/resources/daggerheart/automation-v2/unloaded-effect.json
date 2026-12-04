@@ -79,8 +79,8 @@
       {
         "title": "Blunderbuss: Unloaded - Reload",
         "lines": [
-          "spent 1 Stress",
-          "ended Blunderbuss: Unloaded"
+          "report.spent cost.part 1 track.stress.one",
+          "report.effect.ended Blunderbuss: Unloaded"
         ],
         "rollSource": {
           "name": "Blunderbuss: Unloaded",
