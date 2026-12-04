@@ -8,8 +8,8 @@ import java.util.List;
  * services; a service only keeps the context during construction and reaches the other services through it afterwards.
  *
  * <p><b>Locking.</b> {@link #lock} is the server instance itself. Every service guards its mutable state with it, so an
- * operation that was atomic while all of this lived in one class still runs under the one monitor, and code that
- * synchronizes on the server ({@link OnlineSessionController}) excludes the services as before. Each service's javadoc names
+ * operation that spans several services runs under the one monitor, and code that
+ * synchronizes on the server ({@link OnlineSessionController}) excludes the services. Each service's javadoc names
  * the state it guards with this lock and any state that is thread-safe on its own.
  */
 final class ServerContext {

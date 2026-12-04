@@ -250,8 +250,8 @@ final class LinkedGrants {
     /**
      * Writes every party sheet's mirrors of other characters' pools: for each v2 effect instance whose automation binds
      * its applier's pool ({@code bindPool {actor: "source"}}), the applier's pool (its declared initial value when nothing is
-     * stored) while the applier still holds the source that applied the effect, vaulted or not (v1's linked pools ignored a vaulted
-     * card), else 0; mirrors no effect binds any more are removed. A mirror of a character outside the party (disabled) is
+     * stored) while the applier still holds the source that applied the effect, vaulted or not (a vaulted card still counts),
+     * else 0; mirrors no effect binds any more are removed. A mirror of a character outside the party (disabled) is
      * kept as it is.
      */
     static void mirrorSourcePools(Map<String, ObjectNode> party, SourcePools pools) {
@@ -343,7 +343,7 @@ final class LinkedGrants {
     /**
      * A claim batch's effects that require an effect of the inviting character are tied to the instance the invitation
      * recorded ({@code sourceEffectId}); a claim whose recorded instance the inviting character ({@code inviter}, its live sheet) no
-     * longer holds is refused with v1's message. Only the effects the claim added ({@code before} is the claimant's sheet before the
+     * longer holds is refused (the circle has ended). Only the effects the claim added ({@code before} is the claimant's sheet before the
      * batch) are stamped.
      */
     static void claimSourceEffects(ObjectNode claimant, JsonNode before, JsonNode claims, JsonNode inviter) {

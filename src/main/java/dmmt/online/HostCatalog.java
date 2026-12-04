@@ -32,8 +32,8 @@ import java.util.logging.Logger;
 /**
  * Content-revision cache of the catalog folder (one folder per category, one file per entry, {@link CatalogFolders}).
  * Each category is read once and kept in memory; a snapshot lists each category folder (names, sizes and modification times,
- * no file contents) and re-reads only the files whose size or time changed, so direct edits are picked up on the next request
- * as before. A file modified within {@value #RACY_MILLIS} ms of the scan that read it is "racy" (a later edit could keep its
+ * no file contents) and re-reads only the files whose size or time changed, so direct edits are picked up on the next
+ * request. A file modified within {@value #RACY_MILLIS} ms of the scan that read it is "racy" (a later edit could keep its
  * size and time on a coarse file system) and is re-read and compared byte for byte until it settles. A category is
  * reassembled, revalidated and reindexed only when a file's bytes changed. The host's own writes {@link #invalidate} it.
  * An old single {@code <category>.json} is converted to its folder on first read; one that cannot be converted keeps being

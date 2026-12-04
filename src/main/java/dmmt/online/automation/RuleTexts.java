@@ -45,7 +45,7 @@ public final class RuleTexts {
         return source == null || Js.trim(source).isEmpty() ? "{source}" : literal(source);
     }
 
-    /** The pre-TX2b default of a rule's required {@code field} for a source named {@code source} (no origin). */
+    /** The default of a rule's required {@code field} for a source named {@code source} (no origin). */
     static String defaultText(JsonNode rule, String field, String source) {
         if ("label".equals(field)) return source;
         String label = rule.path("label").isTextual() ? rule.path("label").asText() : source;

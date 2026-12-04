@@ -290,8 +290,8 @@ final class CatalogFiles {
      * The {@value #EDITOR_ORIGINAL} snapshot an overwrite of {@code previous} (the entry as its file holds it) with {@code saved}
      * keeps, or null for none. The file's snapshot is always kept as it is (the one in the request is ignored: it is hidden,
      * and the editor only carries it along), so a save never loses relink data and a save without edits writes the file's very
-     * bytes. A save that renames an entry without a snapshot records the entry as it was before the save, as the old editor
-     * did, so sheets still carrying the old name follow the rename. Other edits need none: linked rows keep their own baseline
+     * bytes. A save that renames an entry without a snapshot records the entry as it was before the save,
+     * so sheets still carrying the old name follow the rename. Other edits need none: linked rows keep their own baseline
      * ({@code catalog.values}) and follow by id.
      */
     static JsonNode editorOriginal(JsonNode previous, ObjectNode saved) {
