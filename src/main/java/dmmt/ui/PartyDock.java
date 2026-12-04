@@ -51,7 +51,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Supplier;
 
 /**
@@ -551,13 +550,13 @@ public final class PartyDock extends StackPane {
     /** Names of the listed actors in display order; for tests. */
     List<String> listedActorNames() {
         List<String> names = new ArrayList<>();
-        collectNames(tree.getRoot(), names);
+        ActorTreeModel.collectNames(tree.getRoot(), names);
         return names;
     }
 
     List<String> listedFolderPaths() {
         List<String> folders = new ArrayList<>();
-        collectFolders(tree.getRoot(), folders);
+        ActorTreeModel.collectFolders(tree.getRoot(), folders);
         return folders;
     }
 
@@ -571,24 +570,6 @@ public final class PartyDock extends StackPane {
 
     String emptyMessage() {
         return empty.isVisible() ? emptyText.getText() : "";
-    }
-
-    private static void collectNames(TreeItem<ActorItem> parent, List<String> names) {
-        if (parent == null) return;
-        for (TreeItem<ActorItem> child : parent.getChildren()) {
-            if (child.getValue().actor() != null) names.add(child.getValue().actor().getName());
-            collectNames(child, names);
-        }
-    }
-
-    private static void collectFolders(TreeItem<ActorItem> parent, List<String> folders) {
-        if (parent == null) return;
-        for (TreeItem<ActorItem> child : parent.getChildren()) {
-            if (child.getValue().actor() == null && !child.getValue().folder().isEmpty()) {
-                folders.add(child.getValue().folder());
-            }
-            collectFolders(child, folders);
-        }
     }
 
     private void updatePolling() {
@@ -637,7 +618,7 @@ public final class PartyDock extends StackPane {
     private void rebuild() {
         Campaign campaign = campaigns.get();
         String selectedKey = Optional.ofNullable(tree.getSelectionModel().getSelectedItem())
-                .map(TreeItem::getValue).map(PartyDock::key).orElse(null);
+                .map(TreeItem::getValue).map(ActorTreeModel::key).orElse(null);
         TreeItem<ActorItem> root = new TreeItem<>(new ActorItem("", null));
         root.setExpanded(true);
         tree.setRoot(root);
@@ -652,30 +633,24 @@ public final class PartyDock extends StackPane {
         partyTabCount.setText(listedCount.isEmpty() ? "0" : listedCount);
         hiddenCount.setText(!show && disabled > 0 ? String.valueOf(disabled) : "");
         String query = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
-        shortcutActors = listed.stream().filter(actor -> query.isEmpty() || matches(campaign, actor, query)).toList();
+        shortcutActors = listed.stream().filter(actor -> query.isEmpty() || ActorTreeModel.matches(campaign, actor, query)).toList();
 
-        TreeSet<String> folders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        TreeSet<String> foldersWithActors = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        TreeSet<String> foldersWithListed = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        if (campaign != null) {
-            for (String f : campaign.getActorFolders()) addWithParents(folders, OnlinePlayPanel.normalize(f));
-            for (Campaign.Actor a : all) {
-                addWithParents(folders, OnlinePlayPanel.normalize(a.getFolder()));
-                addWithParents(foldersWithActors, OnlinePlayPanel.normalize(a.getFolder()));
-            }
-            for (Campaign.Actor a : listed) addWithParents(foldersWithListed, OnlinePlayPanel.normalize(a.getFolder()));
-        }
-        folders.remove("");
-        // A folder that only holds hidden disabled actors would look empty, so it is hidden with them.
-        Set<String> hiddenFolders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (String folder : folders) {
-            if (foldersWithActors.contains(folder) && !foldersWithListed.contains(folder)) hiddenFolders.add(folder);
-        }
+        addTreeItems(root, campaign, all, listed, query);
+        if (!query.isEmpty()) ActorTreeModel.prune(root);
+        updateEmptyState(campaign, all, listed, query, root);
+        if (selectedKey != null) select(root, selectedKey);
+        portraitStrip.rebuildStrip();
+        updateHeight();
+    }
 
+    /** Adds the visible folders and the listed actors matching {@code query} below {@code root}. */
+    private void addTreeItems(TreeItem<ActorItem> root, Campaign campaign, List<Campaign.Actor> all,
+                              List<Campaign.Actor> listed, String query) {
+        ActorTreeModel.Folders folders = ActorTreeModel.folders(campaign, all, listed);
         Map<String, TreeItem<ActorItem>> folderItems = new HashMap<>();
         folderItems.put("", root);
-        for (String folder : folders) {
-            if (hidden(folder, hiddenFolders)) continue;
+        for (String folder : folders.all()) {
+            if (ActorTreeModel.hidden(folder, folders.hidden())) continue;
             TreeItem<ActorItem> item = new TreeItem<>(new ActorItem(folder, null));
             item.setExpanded(!query.isEmpty() || !collapsedFolders.contains(folder));
             item.expandedProperty().addListener((obs, was, now) -> {
@@ -686,17 +661,20 @@ public final class PartyDock extends StackPane {
             });
             folderItems.put(folder, item);
         }
-        for (String folder : folders) {
+        for (String folder : folders.all()) {
             TreeItem<ActorItem> item = folderItems.get(folder);
             if (item != null) folderItems.get(OnlinePlayPanel.parentOf(folder)).getChildren().add(item);
         }
         for (Campaign.Actor actor : listed) {
-            if (!query.isEmpty() && !matches(campaign, actor, query)) continue;
+            if (!query.isEmpty() && !ActorTreeModel.matches(campaign, actor, query)) continue;
             String folder = OnlinePlayPanel.normalize(actor.getFolder());
             folderItems.getOrDefault(folder, root).getChildren().add(new TreeItem<>(new ActorItem(folder, actor)));
         }
-        if (!query.isEmpty()) prune(root);
+    }
 
+    /** Explains an empty list: no campaign, no actors, only disabled actors or no search match. */
+    private void updateEmptyState(Campaign campaign, List<Campaign.Actor> all, List<Campaign.Actor> listed, String query,
+                                  TreeItem<ActorItem> root) {
         boolean nothingAtAll = all.isEmpty() && (campaign == null || campaign.getActorFolders().isEmpty());
         if (campaign == null) {
             showEmpty("No campaign selected.", null, null);
@@ -710,9 +688,6 @@ public final class PartyDock extends StackPane {
         } else {
             empty.setVisible(false);
         }
-        if (selectedKey != null) select(root, selectedKey);
-        portraitStrip.rebuildStrip();
-        updateHeight();
     }
 
     private void showEmpty(String text, String action, Runnable handler) {
@@ -724,47 +699,18 @@ public final class PartyDock extends StackPane {
         empty.setVisible(true);
     }
 
-    static boolean hidden(String folder, Set<String> hiddenFolders) {
-        for (String f = folder; !f.isEmpty(); f = OnlinePlayPanel.parentOf(f)) {
-            if (hiddenFolders.contains(f)) return true;
-        }
-        return false;
-    }
-
     /** Fits the list to its rows; the panel's maximum height (set by the application) makes it scroll beyond that. */
     private void updateHeight() {
         boolean none = shortcutActors.isEmpty();
-        double rows = tree.getRoot() == null ? 0 : rowsHeight(tree.getRoot());
+        double rows = tree.getRoot() == null ? 0 : ActorTreeModel.rowsHeight(tree.getRoot());
         tree.setVisible(!none);
         tree.setManaged(!none);
         tree.setPrefHeight(none ? 0 : rows + 8);
     }
 
-    // ---------------------------------------------------------------- strip
-
-    private static double rowsHeight(TreeItem<ActorItem> parent) {
-        double height = 0;
-        for (TreeItem<ActorItem> child : parent.getChildren()) {
-            height += child.getValue().actor() != null ? ACTOR_ROW : FOLDER_ROW;
-            if (child.isExpanded()) height += rowsHeight(child);
-        }
-        return height;
-    }
-
-    private static boolean matches(Campaign campaign, Campaign.Actor actor, String query) {
-        if (actor.getName() != null && actor.getName().toLowerCase(Locale.ROOT).contains(query)) return true;
-        Campaign.Player owner = campaign.player(actor.getOwnerId());
-        return owner != null && owner.getName().toLowerCase(Locale.ROOT).contains(query);
-    }
-
-    private static boolean prune(TreeItem<ActorItem> item) {
-        item.getChildren().removeIf(child -> child.getValue().actor() == null && !prune(child));
-        return !item.getChildren().isEmpty();
-    }
-
     Optional<TreeItem<ActorItem>> select(TreeItem<ActorItem> item, String key) {
         for (TreeItem<ActorItem> child : item.getChildren()) {
-            if (key.equals(key(child.getValue()))) {
+            if (key.equals(ActorTreeModel.key(child.getValue()))) {
                 tree.getSelectionModel().select(child);
                 return Optional.of(child);
             }
@@ -772,17 +718,6 @@ public final class PartyDock extends StackPane {
             if (found.isPresent()) return found;
         }
         return Optional.empty();
-    }
-
-    static String key(ActorItem item) {
-        return item.actor() != null ? "a:" + item.actor().getId() : "f:" + item.folder();
-    }
-
-    private static void addWithParents(Set<String> folders, String folder) {
-        while (!folder.isEmpty()) {
-            folders.add(folder);
-            folder = OnlinePlayPanel.parentOf(folder);
-        }
     }
 
     // ---------------------------------------------------------------- menus and actions
