@@ -235,7 +235,9 @@ final class CatalogFiles {
                     + "reload the entry and make your changes again.";
             if (revision == null || !CampaignStore.sha256(old).equals(revision)) throw new Rejected(409, conflict);
             ObjectNode saved = entry.deepCopy();
-            saved.remove("_editorOriginal");
+            saved.remove(EDITOR_ORIGINAL);
+            JsonNode snapshot = editorOriginal(before.file().path("entries").get(before.stems().indexOf(stem)), saved);
+            if (snapshot != null) saved.set(EDITOR_ORIGINAL, snapshot);
             ObjectNode file = before.file().deepCopy();
             file.withArray("entries").set(before.stems().indexOf(stem), saved);
             validate(file, category);
@@ -260,6 +262,29 @@ final class CatalogFiles {
             LOG.info("Saved catalog entry " + relative + "; its previous text is kept as " + kept + ".");
             return new Saved(id, relative, CampaignStore.sha256(bytes), kept, read(directory, category));
         }
+    }
+
+    /**
+     * The hidden snapshot of an entry's earlier version, written by the removed in-app editor. {@link CatalogSheets} uses it to
+     * relink what an id link cannot reach: sheet rows and selections (class, subclass, ancestry, community, weapon and armor
+     * names) still named after the entry's pre-rename name, and legacy unlinked rows still holding the earlier values.
+     */
+    static final String EDITOR_ORIGINAL = "_editorOriginal";
+
+    /**
+     * The {@value #EDITOR_ORIGINAL} snapshot an overwrite of {@code previous} (the entry as its file holds it) with {@code saved}
+     * keeps, or null for none. The file's snapshot is always kept as it is (the one in the request is ignored: it is hidden,
+     * and the editor only carries it along), so a save never loses relink data and a save without edits writes the file's very
+     * bytes. A save that renames an entry without a snapshot records the entry as it was before the save, as the old editor
+     * did, so sheets still carrying the old name follow the rename. Other edits need none: linked rows keep their own baseline
+     * ({@code catalog.values}) and follow by id.
+     */
+    static JsonNode editorOriginal(JsonNode previous, ObjectNode saved) {
+        if (previous.has(EDITOR_ORIGINAL)) return previous.get(EDITOR_ORIGINAL).deepCopy();
+        if (previous.path("name").equals(saved.path("name"))) return null;
+        ObjectNode snapshot = previous.deepCopy();
+        snapshot.remove(EDITOR_ORIGINAL);
+        return snapshot;
     }
 
     /** The time of the newest backup in {@code backups} (by its name), or null. */

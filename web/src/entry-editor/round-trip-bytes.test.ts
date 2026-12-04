@@ -13,13 +13,10 @@ import { entryText, entryTextWith } from './test-host-format';
 
 const folderOf = (category: string) => `${CATALOG_ROOT}${category}/`;
 
-const WITH_SNAPSHOT = ['armor/harrowbone-armor', 'weapons/advanced-longsword', 'weapons/advanced-quarterstaff', 'weapons/cane-sword',
-  'weapons/improved-longsword', 'weapons/improved-quarterstaff', 'weapons/legendary-longsword', 'weapons/legendary-quarterstaff',
-  'weapons/longsword', 'weapons/quarterstaff'];
-
 describe('entry file round trip', () => {
   it('writes every maintained entry back as the very bytes of its file', async () => {
     const differing: string[] = [];
+    const withSnapshot: string[] = [];
     for (const file of catalogFiles()) {
       const bytes = readFileSync(`${folderOf(file.category)}${file.stem}.json`, 'utf8');
       // What the host sends: the parsed file. What Save sends: the model's working entry, as the request's JSON.
@@ -33,17 +30,28 @@ describe('entry file round trip', () => {
       const request = sent as { revision: string; entry: Record<string, unknown> };
       expect(request.revision).toBe('revision');
       expect(JSON.stringify(request.entry)).toBe(JSON.stringify(file.entry));
-      const written = entryText(bytes, request.entry);
-      if (written === bytes) continue;
-      differing.push(`${file.category}/${file.stem}`);
-      // Nothing but the dropped snapshot: the content and its key order are the file's.
-      const { _editorOriginal: _snapshot, ...kept } = file.entry;
-      expect(JSON.stringify(JSON.parse(written)), `${file.category}/${file.stem}`).toBe(JSON.stringify(kept));
+      if (entryText(bytes, request.entry) !== bytes) differing.push(`${file.category}/${file.stem}`);
+      if ('_editorOriginal' in file.entry) {
+        withSnapshot.push(`${file.category}/${file.stem}`);
+        // The hidden snapshot is the file's even when a request leaves it out.
+        const { _editorOriginal: _snapshot, ...withoutSnapshot } = request.entry;
+        expect(entryText(bytes, withoutSnapshot), `${file.category}/${file.stem}`).toBe(bytes);
+      }
     }
-    // Every file is in the host's write format (shipped-catalogs.test.ts). The entries that still carry the legacy
-    // `_editorOriginal` snapshot lose that key when the host saves them (CatalogFiles).
-    expect([...differing].sort()).toEqual([...WITH_SNAPSHOT].sort());
+    // Every file is in the host's write format (shipped-catalogs.test.ts), and the host keeps the legacy `_editorOriginal`
+    // snapshots (CatalogFiles.editorOriginal), so every entry, those with a snapshot included, is written back byte for byte.
+    expect(differing).toEqual([]);
+    expect(withSnapshot.length, 'entries carrying the old editor snapshot').toBe(10);
   }, 300_000);
+
+  it('keeps or records the rename snapshot as the host does', () => {
+    const old = entryTextWith({ id: 'blade', name: 'Blade', tier: 1 }, '\r\n');
+    expect(entryText(old, { id: 'blade', name: 'Blade', tier: 2 })).toBe(entryTextWith({ id: 'blade', name: 'Blade', tier: 2 }, '\r\n'));
+    const renamed = entryText(old, { id: 'blade', name: 'Sword', tier: 2 });
+    expect(JSON.parse(renamed)).toEqual({ id: 'blade', name: 'Sword', tier: 2, _editorOriginal: { id: 'blade', name: 'Blade', tier: 1 } });
+    expect(entryText(renamed, { id: 'blade', name: 'Long Sword', tier: 3, _editorOriginal: { name: 'Stale' } }))
+      .toBe(entryTextWith({ id: 'blade', name: 'Long Sword', tier: 3, _editorOriginal: { id: 'blade', name: 'Blade', tier: 1 } }, '\r\n'));
+  });
 
   it('writes every _category.json as the host does when it adds an entry', () => {
     for (const category of CATEGORIES) {
