@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.app.editor.EditorTool;
@@ -83,28 +84,12 @@ final class ControlsPanel {
     Slider gridOpacitySlider;
     Spinner<Double> screenInchesSpinner;
     Spinner<Double> tileInchesSpinner;
-    ComboBox<String> overlayTextureBox;
-    ToggleButton overlayBorderToggle;
-    ToggleButton overlayAboveToggle;
-    ToggleButton overlayLightToggle;
     ToggleGroup measureGroup;
     ColorPicker measureColorPicker;
-    ColorPicker overlayColorPicker;
-    Slider overlayAlphaSlider;
-    ToggleButton overlayPlayerToggle;
-    Spinner<Integer> textSizeSpinner;
-    ColorPicker textColorPicker;
-    ColorPicker textBackgroundPicker;
-    ColorPicker textBorderPicker;
-    ToggleButton textLayerToggle;
     ToggleButton effectAnimationsToggle;
     ToggleButton lightFlickerToggle;
-    ToggleButton textPlayerToggle;
-    ToggleButton textAutoSizeToggle;
     Button removeLightButton;
     final List<Button> lightRevealButtons = new ArrayList<>();
-    Button deleteTextButton;
-    Button deleteEffectButton;
     ToggleButton fogToggleButton;
     Slider playerZoomSlider;
     Label playerZoomValue;
@@ -114,11 +99,16 @@ final class ControlsPanel {
     ToggleButton compendiumButton;
     ToggleButton customEffectsButton;
     ControlSection filesSection;
-    boolean syncingControls;
     Label onlinePausedHint;
+    final OverlayControls overlayControls;
+    final TextControls textControls;
+    final ControlsSync controlsSync;
 
     ControlsPanel(DungeonMasterMapToolApplication app) {
         this.app = app;
+        this.overlayControls = app.overlayControls;
+        this.textControls = app.textControls;
+        this.controlsSync = app.controlsSync;
     }
 
     Region createControlsPanel(Stage stage) {
@@ -373,16 +363,16 @@ final class ControlsPanel {
     }
 
     VBox frameRateGrid() {
-        HBox targetRow = calibrationRow("Target FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_TARGET, app.frameLoop.targetFps, Math.min(10, Tuning.MAX_FPS.get()), Tuning.MAX_FPS.get(),
+        HBox targetRow = calibrationRow("Target FPS", fpsSpinner(AppPreferences.TARGET_FPS, app.frameLoop.targetFps, Math.min(10, Tuning.MAX_FPS.get()), Tuning.MAX_FPS.get(),
                 "Frame rate while you interact with the map (mouse, keyboard, laser). Applies to DM and player view.",
                 value -> app.frameLoop.targetFps = value));
-        HBox animationRow = calibrationRow("Animation FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_ANIMATION, app.frameLoop.animationFps, 1, Tuning.MAX_FPS.get(),
+        HBox animationRow = calibrationRow("Animation FPS", fpsSpinner(AppPreferences.ANIMATION_FPS, app.frameLoop.animationFps, 1, Tuning.MAX_FPS.get(),
                 "Frame rate of effect textures and light flicker. Flicker never updates faster than this, even while you interact (never above the target FPS).",
                 value -> {
                     app.frameLoop.animationFps = value;
                     CanvasMapRenderer.setAnimationFps(value);
                 }));
-        HBox idleRow = calibrationRow("Idle FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_IDLE, app.frameLoop.idleFps, 1, Math.min(60, Tuning.MAX_FPS.get()),
+        HBox idleRow = calibrationRow("Idle FPS", fpsSpinner(AppPreferences.IDLE_FPS, app.frameLoop.idleFps, 1, Math.min(60, Tuning.MAX_FPS.get()),
                 "Frame rate when nothing moves and there was no input for a moment. Lower saves CPU.",
                 value -> app.frameLoop.idleFps = value));
         VBox grid = new VBox(4, targetRow, animationRow, idleRow);
@@ -393,7 +383,7 @@ final class ControlsPanel {
         return grid;
     }
 
-    Spinner<Integer> fpsSpinner(String key, int initial, int min, int max, String tooltip,
+    Spinner<Integer> fpsSpinner(AppPreferences.Pref<Integer> pref, int initial, int min, int max, String tooltip,
                                         IntConsumer apply) {
         Spinner<Integer> spinner = new Spinner<>();
         spinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(min, max,
@@ -414,7 +404,7 @@ final class ControlsPanel {
         spinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (newValue != null) {
                 apply.accept(newValue);
-                app.preferences.putInt(key, newValue);
+                app.prefs.set(pref, newValue);
             }
         });
         return spinner;
@@ -550,7 +540,7 @@ final class ControlsPanel {
     }
 
     void syncControlsFromProject() {
-        syncingControls = true;
+        controlsSync.active = true;
         try {
             if (fogToggleButton != null) {
                 fogToggleButton.setSelected(app.state.getProject().getFog().isEnabled());
@@ -598,39 +588,39 @@ final class ControlsPanel {
                 app.atmosphere.brightCoreSlider.setValue(core);
                 app.atmosphere.brightCoreValue.setText(Math.round(core * 100) + "%");
             }
-            if (textLayerToggle != null) {
-                textLayerToggle.setSelected(app.state.getProject().isTextLayerVisible());
+            if (textControls.layerToggle != null) {
+                textControls.layerToggle.setSelected(app.state.getProject().isTextLayerVisible());
             }
         } finally {
-            syncingControls = false;
+            controlsSync.active = false;
         }
     }
 
     /** The texture, border and light controls do not apply to pen lines; light also needs a light-emitting texture. */
     /** Enables buttons that act on a selection only while such an element is selected. */
     void updateSelectionControls() {
-        if (removeLightButton == null || textPlayerToggle == null) {
+        if (removeLightButton == null || textControls.playerToggle == null) {
             return;
         }
         boolean lightsSelected = !app.lightEditing.selectedLightIds().isEmpty();
         removeLightButton.setDisable(!lightsSelected);
         lightRevealButtons.forEach(button -> button.setDisable(!lightsSelected));
-        deleteEffectButton.setDisable(app.overlayEditing.findOverlay(app.state.getSelectedOverlayId()) == null);
+        overlayControls.deleteButton.setDisable(app.overlayEditing.findOverlay(app.state.getSelectedOverlayId()) == null);
         DmProject.TextBox text = app.textEditing.findTextBox(app.state.getSelectedTextId());
-        deleteTextButton.setDisable(text == null);
-        textAutoSizeToggle.setDisable(text == null);
+        textControls.deleteButton.setDisable(text == null);
+        textControls.autoSizeToggle.setDisable(text == null);
         boolean roomLabel = text != null && text.isRoomLabel();
-        textPlayerToggle.setDisable(text == null || roomLabel);
+        textControls.playerToggle.setDisable(text == null || roomLabel);
         boolean showPlayerControl = !roomLabel && !app.preferences.hiddenControls().contains("text.players");
-        textPlayerToggle.setVisible(showPlayerControl);
-        textPlayerToggle.setManaged(showPlayerControl);
-        if (text == null && (textPlayerToggle.isSelected() || textAutoSizeToggle.isSelected())) {
-            syncingControls = true;
+        textControls.playerToggle.setVisible(showPlayerControl);
+        textControls.playerToggle.setManaged(showPlayerControl);
+        if (text == null && (textControls.playerToggle.isSelected() || textControls.autoSizeToggle.isSelected())) {
+            controlsSync.active = true;
             try {
-                textPlayerToggle.setSelected(false);
-                textAutoSizeToggle.setSelected(false);
+                textControls.playerToggle.setSelected(false);
+                textControls.autoSizeToggle.setSelected(false);
             } finally {
-                syncingControls = false;
+                controlsSync.active = false;
             }
         }
     }

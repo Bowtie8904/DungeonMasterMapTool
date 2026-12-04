@@ -136,10 +136,10 @@ final class RemoteMapOperations {
                                 sendRemoteMapOperation(operation, payload);
                             }
                             case SAVE -> {
-                                if (app.remoteSaveLink == null) {
+                                if (app.remoteSave.link == null) {
                                     finishRemoteMapOperation(operation, null, new IOException("Host saving is unavailable."));
                                 } else {
-                                    app.remoteSaveLink.saveAsync(accepted, app.mapSession::chooseRemoteSaveDestination)
+                                    app.remoteSave.link.saveAsync(accepted, app.remoteSave::chooseDestination)
                                             .whenComplete((saved, saveFailure) -> {
                                                 if (queuedMapOperation != operation) return;
                                                 if (saveFailure != null) finishRemoteMapOperation(operation, null, saveFailure);

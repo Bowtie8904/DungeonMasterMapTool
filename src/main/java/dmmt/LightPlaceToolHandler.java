@@ -15,11 +15,9 @@ final class LightPlaceToolHandler extends EditorToolHandler {
 
     @Override
     public void onPress(MouseEvent event, CanvasMapRenderer.WorldPoint world, DmProject.CameraState camera) {
+        String name = tool == EditorTool.LIGHT_ADD ? "torch" : tool.label().toLowerCase(Locale.ROOT);
         app.lightEditing.addLightAt(world.x(), world.y(), LightEditing.LightPreset.forTool(tool));
         app.canvas.setActiveTool(EditorTool.SELECT);
-        // The name is read after switching to Select, so it names the active tool rather than the placed light.
-        EditorTool active = app.state.getActiveTool();
-        String name = active == EditorTool.LIGHT_ADD ? "torch" : active.label().toLowerCase(Locale.ROOT);
         app.status("Added " + name + ". Drag it to move; right-click for range, flicker, color and fog reveal.");
     }
 }

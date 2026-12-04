@@ -19,8 +19,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.net.ServerSocket;
 import java.nio.file.Path;
 import java.util.Map;
@@ -169,24 +167,6 @@ class DmChatWiringTest {
         @Override public dmmt.audio.AudioEngine audioEngine() { return null; }
         @Override public dmmt.audio.AudioLibraryService audioLibrary() { return null; }
         @Override public void changed() { }
-    }
-
-    private static void call(Object app, String name) throws Exception {
-        Method method = DungeonMasterMapToolApplication.class.getDeclaredMethod(name);
-        method.setAccessible(true);
-        method.invoke(app);
-    }
-
-    private static Object get(Object app, String name) throws Exception {
-        Field field = DungeonMasterMapToolApplication.class.getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(app);
-    }
-
-    private static void set(Object app, String name, Object value) throws Exception {
-        Field field = DungeonMasterMapToolApplication.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(app, value);
     }
 
     private static <T> T onFx(Callable<T> action) throws Exception {

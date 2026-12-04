@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorTool;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
@@ -63,7 +64,7 @@ final class MapToolSections {
         panel.fogToggleButton = Icons.toggle(MaterialDesignW.WEATHER_FOG,
                 "Fog of war on / off — revealed areas are remembered while fog is off");
         panel.fogToggleButton.setOnAction(e -> {
-            if (panel.syncingControls) {
+            if (panel.controlsSync.active) {
                 return;
             }
             boolean enabled = panel.fogToggleButton.isSelected();
@@ -102,12 +103,12 @@ final class MapToolSections {
         panel.lightFlickerToggle = Icons.toggle(MaterialDesignP.PLAY_CIRCLE_OUTLINE,
                 "Light flicker for all maps. Off = no light flickers; on = every light flickers according to its own flicker setting. "
                         + "Independent of the effect animations toggle; always off in performance mode");
-        panel.lightFlickerToggle.setSelected(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_LIGHT_FLICKER, true));
+        panel.lightFlickerToggle.setSelected(app.prefs.get(AppPreferences.LIGHT_FLICKER));
         CanvasMapRenderer.setLightFlickerEnabled(panel.lightFlickerToggle.isSelected());
         panel.lightFlickerToggle.setOnAction(e -> {
             boolean on = panel.lightFlickerToggle.isSelected();
             CanvasMapRenderer.setLightFlickerEnabled(on);
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_LIGHT_FLICKER, on);
+            app.prefs.set(AppPreferences.LIGHT_FLICKER, on);
             app.status(on ? "Light flicker on." : "Light flicker off.");
             app.renderDm();
             app.playerWindow.renderPlayer();
@@ -163,7 +164,7 @@ final class MapToolSections {
             ToggleButton button = Icons.toggle(AtmosphereControls.timeOfDayIcon(preset), "Time of day: " + preset.label());
             button.setToggleGroup(timeGroup);
             button.setOnAction(e -> {
-                if (panel.syncingControls) {
+                if (panel.controlsSync.active) {
                     return;
                 }
                 if (!button.isSelected()) {
@@ -190,7 +191,7 @@ final class MapToolSections {
                 "Lock / unlock the image layer — while locked, map images can't be selected, moved, resized or deleted "
                         + "(lights, doors and all other tools still work)");
         panel.imageLockToggle.setOnAction(e -> {
-            if (!panel.syncingControls) {
+            if (!panel.controlsSync.active) {
                 app.imageLayers.setImageLayerLocked(panel.imageLockToggle.isSelected());
             }
         });

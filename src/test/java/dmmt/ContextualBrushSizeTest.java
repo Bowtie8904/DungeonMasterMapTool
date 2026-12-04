@@ -34,8 +34,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -481,9 +479,9 @@ class ContextualBrushSizeTest {
                                 .x1(edge[0]).y1(edge[1]).x2(edge[2]).y2(edge[3]).build());
                     }
                 }
-                f.app.canvas.hoverInsideCanvas = true;
-                f.app.canvas.hoverWorldX = 0.0;
-                f.app.canvas.hoverWorldY = 0.0;
+                f.app.pointer.hoverInsideCanvas = true;
+                f.app.pointer.hoverWorldX = 0.0;
+                f.app.pointer.hoverWorldY = 0.0;
                 FogMask.Snapshot before = mask.snapshot();
                 Color revealColor = Color.web(enclosed ? "#7CFFB2" : "#FFB020");
                 assertRoomPreviewColor(f, revealColor);
@@ -523,7 +521,7 @@ class ContextualBrushSizeTest {
     }
 
     private static void assertRoomPreviewColor(Fixture f, Color expected) throws Exception {
-        Canvas canvas = (Canvas) f.app.dmFogCanvas;
+        Canvas canvas = (Canvas) f.app.mapView.dmFogCanvas;
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
         f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         SnapshotParameters parameters = new SnapshotParameters();
@@ -1083,28 +1081,6 @@ class ContextualBrushSizeTest {
 
     private static DmProject.CameraState copy(DmProject.CameraState camera) {
         return DmProject.CameraState.builder().x(camera.getX()).y(camera.getY()).zoom(camera.getZoom()).build();
-    }
-
-    private static Object get(Object object, String name) throws Exception {
-        Field field = object.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(object);
-    }
-
-    private static void set(Object object, String name, Object value) throws Exception {
-        Field field = object.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(object, value);
-    }
-
-    private static Object invoke(Object object, String name) throws Exception {
-        return invoke(object, name, new Class<?>[0]);
-    }
-
-    private static Object invoke(Object object, String name, Class<?>[] types, Object... args) throws Exception {
-        Method method = object.getClass().getDeclaredMethod(name, types);
-        method.setAccessible(true);
-        return method.invoke(object, args);
     }
 
     @FunctionalInterface

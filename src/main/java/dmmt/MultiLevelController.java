@@ -1,9 +1,13 @@
 package dmmt;
 
+import dmmt.app.BackgroundRunner;
+import dmmt.app.editor.EditorHistory;
+import dmmt.app.editor.EditorState;
 import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
 import dmmt.service.MapLibraryService;
 import dmmt.service.MultiLevelService;
+import dmmt.service.ProjectService;
 import dmmt.ui.Dialogs;
 import dmmt.ui.Icons;
 import dmmt.ui.LevelListDialog;
@@ -12,6 +16,7 @@ import dmmt.ui.MapBrowser;
 import dmmt.ui.MapLocationDialog;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Tooltip;
@@ -32,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import javafx.scene.control.ListCell;
@@ -44,7 +50,19 @@ import javafx.util.StringConverter;
  * <p>Runs on the JavaFX application thread; level changes run in the background through {@code runLevelChange}.
  */
 final class MultiLevelController {
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final EditorHistory history;
+    private final BackgroundRunner background;
+    private final ProjectService projectService;
+    private final StatusReporter reporter;
+    private final SessionContext.Workspace workspace;
+    private final MapSessionController mapSession;
+    private final PlayerWindowController playerWindow;
+    private final TextEditing textEditing;
+    private final DmMapView mapView;
+    /** The local API's extra controls; the level switcher registers its buttons here. */
+    private final Map<String, Node> extraApiControls;
+    private final Host host;
     HBox levelSwitcher;
     ComboBox<MultiLevelManifest.Level> levelSelector;
     Button levelDownButton;
@@ -53,9 +71,35 @@ final class MultiLevelController {
     boolean syncingLevelSelector;
     final LevelPreviewCache levelPreviews;
 
-    MultiLevelController(DungeonMasterMapToolApplication app) {
-        this.app = app;
-        this.levelPreviews = new LevelPreviewCache(app.projectService);
+    /** What multilevel maps need from the map library. */
+    interface Host {
+        /** Starts a file chooser in the folder of the last import. */
+        void applyInitialImportDirectory(FileChooser chooser);
+
+        void rememberImportDirectory(Path directory);
+
+        /** The files that are not already in the library, after asking the DM about duplicates; null to cancel. */
+        List<Path> filterOutDuplicates(Window owner, List<Path> sources);
+
+        /** Tells DM Link clients that the map catalog changed. */
+        void invalidateRemoteMaps();
+    }
+
+    MultiLevelController(SessionContext context, MapSessionController mapSession, PlayerWindowController playerWindow,
+                         TextEditing textEditing, DmMapView mapView, Map<String, Node> extraApiControls, Host host) {
+        this.state = context.state();
+        this.history = context.history();
+        this.background = context.background();
+        this.projectService = context.projectService();
+        this.reporter = context.reporter();
+        this.workspace = context.workspace();
+        this.mapSession = mapSession;
+        this.playerWindow = playerWindow;
+        this.textEditing = textEditing;
+        this.mapView = mapView;
+        this.extraApiControls = extraApiControls;
+        this.host = host;
+        this.levelPreviews = new LevelPreviewCache(projectService);
     }
 
     HBox createLevelSwitcher() {
@@ -85,17 +129,17 @@ final class MultiLevelController {
             protected void updateItem(MultiLevelManifest.Level item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty || item == null ? null : item.getName());
-                if (empty || item == null || app.state.getMultiLevelFile() == null) {
+                if (empty || item == null || state.getMultiLevelFile() == null) {
                     setTooltip(null);
                     return;
                 }
-                Image preview = levelPreviews.get(MultiLevelService.levelFile(app.state.getMultiLevelFile(), item), () -> {
+                Image preview = levelPreviews.get(MultiLevelService.levelFile(state.getMultiLevelFile(), item), () -> {
                     if (getItem() == item) {
                         updateItem(item, false);
                     }
                 });
                 Tooltip tooltip = MapBrowser.previewTooltip(item.getName()
-                        + (item.getId().equals(app.state.getCurrentLevelId()) ? " (open)" : ""), preview);
+                        + (item.getId().equals(state.getCurrentLevelId()) ? " (open)" : ""), preview);
                 tooltip.setShowDelay(Duration.millis(250));
                 setTooltip(tooltip);
             }
@@ -109,7 +153,7 @@ final class MultiLevelController {
         });
         levelSelector.setOnAction(event -> {
             MultiLevelManifest.Level level = levelSelector.getValue();
-            if (!syncingLevelSelector && level != null && !level.getId().equals(app.state.getCurrentLevelId())) {
+            if (!syncingLevelSelector && level != null && !level.getId().equals(state.getCurrentLevelId())) {
                 switchLevel(level.getId());
             }
         });
@@ -117,18 +161,18 @@ final class MultiLevelController {
         levelPositionLabel.getStyleClass().add("level-position");
         Button manage = Icons.button(MaterialDesignP.PENCIL_OUTLINE, "Manage levels: add, remove, rename, reorder",
                 () -> {
-                    if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-                        app.mapBrowser.remoteManageCurrentLevels();
+                    if (workspace.remoteReplica()) {
+                        workspace.mapBrowser().remoteManageCurrentLevels();
                         return;
                     }
-                    if (app.state.getMultiLevelFile() != null) {
-                        handleManageLevels(app.state.getMultiLevelFile());
+                    if (state.getMultiLevelFile() != null) {
+                        handleManageLevels(state.getMultiLevelFile());
                     }
                 });
-        app.extraApiControls.put("levels.down", levelDownButton);
-        app.extraApiControls.put("levels.up", levelUpButton);
-        app.extraApiControls.put("levels.manage", manage);
-        app.extraApiControls.put("levels.select", levelSelector);
+        extraApiControls.put("levels.down", levelDownButton);
+        extraApiControls.put("levels.up", levelUpButton);
+        extraApiControls.put("levels.manage", manage);
+        extraApiControls.put("levels.select", levelSelector);
         HBox box = new HBox(6, icon, levelSelector, levelDownButton, levelUpButton, levelPositionLabel, manage);
         box.setAlignment(Pos.CENTER_LEFT);
         box.getStyleClass().add("level-switcher");
@@ -142,11 +186,11 @@ final class MultiLevelController {
         if (levelSwitcher == null) {
             return;
         }
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null && app.mapBrowser != null) {
-            var levels = app.mapBrowser.remoteLevels();
+        if (workspace.remoteReplica() && workspace.mapBrowser() != null) {
+            var levels = workspace.mapBrowser().remoteLevels();
             int index = -1;
             for (int i = 0; i < levels.size(); i++) {
-                if (levels.get(i).id().equals(app.mapBrowser.remoteCurrentLevelId())) index = i;
+                if (levels.get(i).id().equals(workspace.mapBrowser().remoteCurrentLevelId())) index = i;
             }
             syncingLevelSelector = true;
             try {
@@ -162,9 +206,9 @@ final class MultiLevelController {
             levelPositionLabel.setText(index < 0 ? "" : (index + 1) + " / " + levels.size());
             return;
         }
-        List<MultiLevelManifest.Level> levels = app.state.getMultiLevelManifest() == null ? List.of() : app.state.getMultiLevelManifest().getLevels();
-        levelSwitcher.setVisible(app.state.getMultiLevelFile() != null && levels.size() >= 2);
-        int index = app.state.getMultiLevelManifest() == null ? -1 : app.state.getMultiLevelManifest().indexOf(app.state.getCurrentLevelId());
+        List<MultiLevelManifest.Level> levels = state.getMultiLevelManifest() == null ? List.of() : state.getMultiLevelManifest().getLevels();
+        levelSwitcher.setVisible(state.getMultiLevelFile() != null && levels.size() >= 2);
+        int index = state.getMultiLevelManifest() == null ? -1 : state.getMultiLevelManifest().indexOf(state.getCurrentLevelId());
         syncingLevelSelector = true;
         try {
             levelSelector.getItems().setAll(levels);
@@ -179,62 +223,62 @@ final class MultiLevelController {
 
     /** {@code +1} goes one level up, {@code -1} one level down. */
     void stepLevel(int delta) {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null && app.mapBrowser != null) {
-            var levels = app.mapBrowser.remoteLevels();
+        if (workspace.remoteReplica() && workspace.mapBrowser() != null) {
+            var levels = workspace.mapBrowser().remoteLevels();
             for (int i = 0; i < levels.size(); i++) {
-                if (levels.get(i).id().equals(app.mapBrowser.remoteCurrentLevelId())) {
+                if (levels.get(i).id().equals(workspace.mapBrowser().remoteCurrentLevelId())) {
                     int next = i + delta;
                     if (next >= 0 && next < levels.size()) switchLevel(levels.get(next).id());
-                    else app.status(delta > 0 ? "This is the highest level." : "This is the lowest level.");
+                    else reporter.status(delta > 0 ? "This is the highest level." : "This is the lowest level.");
                     return;
                 }
             }
             return;
         }
-        if (app.state.getMultiLevelManifest() == null) {
+        if (state.getMultiLevelManifest() == null) {
             return;
         }
-        List<MultiLevelManifest.Level> levels = app.state.getMultiLevelManifest().getLevels();
-        int index = app.state.getMultiLevelManifest().indexOf(app.state.getCurrentLevelId()) + delta;
+        List<MultiLevelManifest.Level> levels = state.getMultiLevelManifest().getLevels();
+        int index = state.getMultiLevelManifest().indexOf(state.getCurrentLevelId()) + delta;
         if (index < 0 || index >= levels.size()) {
-            app.status(delta > 0 ? "This is the highest level." : "This is the lowest level.");
+            reporter.status(delta > 0 ? "This is the highest level." : "This is the lowest level.");
             return;
         }
         switchLevel(levels.get(index).getId());
     }
 
     void switchLevel(String levelId) {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            app.mapBrowser.remoteOpenLevel(levelId);
+        if (workspace.remoteReplica()) {
+            workspace.mapBrowser().remoteOpenLevel(levelId);
             return;
         }
-        if (app.state.getMultiLevelFile() == null) {
+        if (state.getMultiLevelFile() == null) {
             return;
         }
-        app.textEditing.commitTextEdit();
-        app.mapSession.switchToMap(app.state.getMultiLevelFile(), levelId);
+        textEditing.commitTextEdit();
+        mapSession.switchToMap(state.getMultiLevelFile(), levelId);
     }
 
     List<Path> pickDd2vttFiles(Window owner) {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Select the levels (DD2VTT)");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Universal VTT", "*.dd2vtt", "*.uvtt"));
-        app.library.applyInitialImportDirectory(chooser);
+        host.applyInitialImportDirectory(chooser);
         List<File> selected = chooser.showOpenMultipleDialog(owner);
         if (selected == null || selected.isEmpty()) {
             return List.of();
         }
-        app.library.rememberImportDirectory(selected.get(0).toPath().getParent());
-        List<Path> filtered = app.library.filterOutDuplicates(owner, selected.stream().map(File::toPath).toList());
+        host.rememberImportDirectory(selected.get(0).toPath().getParent());
+        List<Path> filtered = host.filterOutDuplicates(owner, selected.stream().map(File::toPath).toList());
         return filtered == null ? List.of() : filtered;
     }
 
     void handleImportMultiLevel(Path suggestedFolder) {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            app.mapBrowser.remoteImportMultiLevelMap();
+        if (workspace.remoteReplica()) {
+            workspace.mapBrowser().remoteImportMultiLevelMap();
             return;
         }
-        List<Path> files = new ArrayList<>(pickDd2vttFiles(app.primaryStage));
+        List<Path> files = new ArrayList<>(pickDd2vttFiles(workspace.stage()));
         if (files.isEmpty()) {
             return;
         }
@@ -246,14 +290,14 @@ final class MultiLevelController {
             rows.add(new LevelListDialog.Row(new MultiLevelService.Dd2vtt(files.get(i)), names.get(i),
                     "Import " + files.get(i).getFileName()));
         }
-        Optional<LevelListDialog.Result> plan = LevelListDialog.show(app.primaryStage, app.mapLibrary,
+        Optional<LevelListDialog.Result> plan = LevelListDialog.show(workspace.stage(), workspace.mapLibrary(),
                 "Import multilevel map", "Order the levels — the lowest level is at the top",
                 MaterialDesignL.LAYERS_PLUS, "Next", rows, false, this::pickDd2vttFiles);
         if (plan.isEmpty() || plan.get().plan().isEmpty()) {
             return;
         }
-        Path folder = suggestedFolder != null ? suggestedFolder : app.mapLibrary.getRoot();
-        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(app.primaryStage, app.mapLibrary,
+        Path folder = suggestedFolder != null ? suggestedFolder : workspace.mapLibrary().getRoot();
+        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(workspace.stage(), workspace.mapLibrary(),
                 "Import multilevel map", MaterialDesignL.LAYERS_PLUS, "Import",
                 unusedMapName(folder, MultiLevelService.commonName(stems)), suggestedFolder);
         if (selection.isEmpty()) {
@@ -261,7 +305,7 @@ final class MultiLevelController {
         }
         MapLocationDialog.Selection target = selection.get();
         List<MultiLevelService.PlanItem> items = plan.get().plan();
-        app.mapSession.leaveCurrentMap(() -> runLevelChange("Creating multilevel map...", "Could not create the multilevel map", true,
+        mapSession.leaveCurrentMap(() -> runLevelChange("Creating multilevel map...", "Could not create the multilevel map", true,
                 (levels, progress) -> levels.create(target.folder(), target.name(), items, progress),
                 result -> "Created the multilevel map " + MapBrowser.displayName(result.manifestFile()) + " with "
                         + items.size() + " levels."));
@@ -287,9 +331,9 @@ final class MultiLevelController {
         List<String> names = MultiLevelService.defaultLevelNames(mapNames);
         List<LevelListDialog.Row> rows = new ArrayList<>();
         for (int i = 0; i < sorted.size(); i++) {
-            rows.add(LevelListDialog.libraryRow(app.mapLibrary, sorted.get(i), names.get(i)));
+            rows.add(LevelListDialog.libraryRow(workspace.mapLibrary(), sorted.get(i), names.get(i)));
         }
-        Optional<LevelListDialog.Result> plan = LevelListDialog.show(app.primaryStage, app.mapLibrary,
+        Optional<LevelListDialog.Result> plan = LevelListDialog.show(workspace.stage(), workspace.mapLibrary(),
                 "Create multilevel map", "Order the levels — the lowest level is at the top.\n"
                         + "The maps are moved into the new multilevel map.",
                 MaterialDesignL.LAYERS_PLUS, "Next", rows, false, this::pickDd2vttFiles);
@@ -297,7 +341,7 @@ final class MultiLevelController {
             return;
         }
         Path targetFolder = folder != null ? folder : sorted.get(0).containingFolder();
-        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(app.primaryStage, app.mapLibrary,
+        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(workspace.stage(), workspace.mapLibrary(),
                 "Create multilevel map", MaterialDesignL.LAYERS_PLUS, "Create",
                 unusedMapName(targetFolder, MultiLevelService.commonName(mapNames)), targetFolder);
         if (selection.isEmpty()) {
@@ -344,14 +388,14 @@ final class MultiLevelController {
         List<String> removedMaps = new ArrayList<>();
         for (MapLibraryService.Entry other : others) {
             if (!other.isMultiLevel()) {
-                rows.add(LevelListDialog.libraryRow(app.mapLibrary, other, other.name()));
+                rows.add(LevelListDialog.libraryRow(workspace.mapLibrary(), other, other.name()));
                 continue;
             }
             MultiLevelManifest manifest;
             try {
-                manifest = app.mapLibrary.multiLevels().loadManifest(other.mapFile());
+                manifest = workspace.mapLibrary().multiLevels().loadManifest(other.mapFile());
             } catch (IOException | RuntimeException ex) {
-                Dialogs.error(app.primaryStage, "Could not read the multilevel map " + other.name(), ex.getMessage());
+                Dialogs.error(workspace.stage(), "Could not read the multilevel map " + other.name(), ex.getMessage());
                 return;
             }
             for (MultiLevelManifest.Level level : manifest.getLevels()) {
@@ -376,21 +420,21 @@ final class MultiLevelController {
                                  String actionLabel) {
         MultiLevelManifest manifest;
         try {
-            manifest = app.mapLibrary.multiLevels().loadManifest(manifestFile);
+            manifest = workspace.mapLibrary().multiLevels().loadManifest(manifestFile);
         } catch (IOException | RuntimeException ex) {
-            Dialogs.error(app.primaryStage, "Could not read the multilevel map", ex.getMessage());
+            Dialogs.error(workspace.stage(), "Could not read the multilevel map", ex.getMessage());
             return;
         }
-        boolean open = app.state.getMultiLevelFile() != null
-                && app.state.getMultiLevelFile().toAbsolutePath().normalize().equals(manifestFile.toAbsolutePath().normalize());
+        boolean open = state.getMultiLevelFile() != null
+                && state.getMultiLevelFile().toAbsolutePath().normalize().equals(manifestFile.toAbsolutePath().normalize());
         List<LevelListDialog.Row> rows = new ArrayList<>();
         for (MultiLevelManifest.Level level : manifest.getLevels()) {
-            String detail = open && level.getId().equals(app.state.getCurrentLevelId()) ? "Open level" : null;
+            String detail = open && level.getId().equals(state.getCurrentLevelId()) ? "Open level" : null;
             rows.add(new LevelListDialog.Row(new MultiLevelService.Existing(level.getId()), level.getName(), detail,
                     MultiLevelService.suggestedMapName(manifestFile, level)));
         }
         rows.addAll(extraRows);
-        Optional<LevelListDialog.Result> edited = LevelListDialog.show(app.primaryStage, app.mapLibrary, title, header,
+        Optional<LevelListDialog.Result> edited = LevelListDialog.show(workspace.stage(), workspace.mapLibrary(), title, header,
                 MaterialDesignL.LAYERS_TRIPLE_OUTLINE, actionLabel, rows, true, this::pickDd2vttFiles);
         if (edited.isEmpty()) {
             return;
@@ -405,15 +449,15 @@ final class MultiLevelController {
     void handleDissolveMultiLevel(Path manifestFile) {
         MultiLevelManifest manifest;
         try {
-            manifest = app.mapLibrary.multiLevels().loadManifest(manifestFile);
+            manifest = workspace.mapLibrary().multiLevels().loadManifest(manifestFile);
         } catch (IOException | RuntimeException ex) {
-            Dialogs.error(app.primaryStage, "Could not read the multilevel map", ex.getMessage());
+            Dialogs.error(workspace.stage(), "Could not read the multilevel map", ex.getMessage());
             return;
         }
         String name = MapBrowser.displayName(manifestFile);
         List<String> mapNames = manifest.getLevels().stream()
                 .map(level -> MultiLevelService.suggestedMapName(manifestFile, level)).toList();
-        if (!Dialogs.confirm(app.primaryStage, "Dissolve multilevel map", "Split " + name + " into separate maps?",
+        if (!Dialogs.confirm(workspace.stage(), "Dissolve multilevel map", "Split " + name + " into separate maps?",
                 MaterialDesignL.LAYERS_OFF_OUTLINE, "Every level becomes a separate map next to it:\n\n• "
                         + String.join("\n• ", mapNames) + "\n\nThe multilevel map itself is removed. Nothing is deleted.",
                 "Dissolve")) {
@@ -445,7 +489,7 @@ final class MultiLevelController {
         }
         for (String candidate : candidates) {
             try {
-                app.mapLibrary.newMapFile(folder, candidate);
+                workspace.mapLibrary().newMapFile(folder, candidate);
                 return candidate;
             } catch (IOException ex) {
                 // taken or invalid: try the next one
@@ -474,47 +518,47 @@ final class MultiLevelController {
      */
     void runLevelChange(String busy, String failureTitle, boolean openResult, LevelWork work,
                                 Function<MultiLevelService.ApplyResult, String> doneMessage) {
-        if (!openResult && app.onlineController != null && app.onlineController.running()) {
-            app.status("Stop Online Play before changing multilevel maps.");
+        if (!openResult && workspace.onlineRunning()) {
+            reporter.status("Stop Online Play before changing multilevel maps.");
             return;
         }
-        if (app.state.isIoBusy()) {
-            app.status("Still working on the previous file operation.");
+        if (state.isIoBusy()) {
+            reporter.status("Still working on the previous file operation.");
             return;
         }
-        Path openFile = app.state.getProjectFile() == null ? null : app.state.getProjectFile().toAbsolutePath().normalize();
-        Path openManifest = app.state.getMultiLevelFile() == null ? null : app.state.getMultiLevelFile().toAbsolutePath().normalize();
-        MapSessionController.SaveTarget saveTarget = app.mapSession.currentSaveTarget();
-        DmProject savedProject = app.state.getProject();
-        long version = app.editorHistory.version();
+        Path openFile = state.getProjectFile() == null ? null : state.getProjectFile().toAbsolutePath().normalize();
+        Path openManifest = state.getMultiLevelFile() == null ? null : state.getMultiLevelFile().toAbsolutePath().normalize();
+        MapSessionController.SaveTarget saveTarget = mapSession.currentSaveTarget();
+        DmProject savedProject = state.getProject();
+        long version = history.version();
         DmProject snapshot = null;
         if (saveTarget != null && !openResult) {
             try {
-                snapshot = app.projectService.copy(app.state.getProject());
+                snapshot = projectService.copy(state.getProject());
             } catch (IOException ex) {
-                app.statusFailure("Could not save the open map: " + ex.getMessage(), ex);
+                reporter.statusFailure("Could not save the open map: " + ex.getMessage(), ex);
                 return;
             }
         }
         DmProject toSave = snapshot;
         // The open map may be moved or replaced, so it must not be edited while the change runs.
-        ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.dmBaseCanvas);
-        ImagePyramidStore.Viewport player = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
-        app.mapSession.prefetchGeneration++;
-        if (app.mapSession.adjacentPrefetch != null) {
-            app.mapSession.adjacentPrefetch.clear();
+        ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(mapView.dmBaseCanvas);
+        ImagePyramidStore.Viewport player = MapSessionController.imageViewport(playerWindow.playerBaseCanvas);
+        mapSession.prefetchGeneration++;
+        if (mapSession.adjacentPrefetch != null) {
+            mapSession.adjacentPrefetch.clear();
         }
         levelPreviews.clear();
-        app.mapSession.setMapLoading(true, busy);
-        app.background.run(busy, failureTitle + ": ", () -> {
+        mapSession.setMapLoading(true, busy);
+        background.run(busy, failureTitle + ": ", () -> {
             if (toSave != null) {
-                app.mapSession.saveTo(saveTarget, toSave);
+                mapSession.saveTo(saveTarget, toSave);
             }
             return planLevelChange(busy, openResult, work, openFile, openManifest, dm, player);
         }, outcome -> showLevelChange(outcome, toSave, savedProject, version, doneMessage), ex -> {
-            app.mapSession.setMapLoading(false, null);
-            Dialogs.error(app.primaryStage, failureTitle, ex.getMessage());
-            app.mapBrowser.refresh();
+            mapSession.setMapLoading(false, null);
+            Dialogs.error(workspace.stage(), failureTitle, ex.getMessage());
+            workspace.mapBrowser().refresh();
         });
     }
 
@@ -524,15 +568,15 @@ final class MultiLevelController {
      */
     private LevelPlanOutcome planLevelChange(String busy, boolean openResult, LevelWork work, Path openFile, Path openManifest,
                                              ImagePyramidStore.Viewport dm, ImagePyramidStore.Viewport player) throws IOException {
-        MultiLevelService levels = app.mapLibrary.multiLevels();
+        MultiLevelService levels = workspace.mapLibrary().multiLevels();
         MultiLevelService.Progress progress = (index, total, levelName) -> Platform.runLater(
-                () -> app.status(busy.replace("...", "") + " " + index + "/" + total + ": " + levelName + "..."));
+                () -> reporter.status(busy.replace("...", "") + " " + index + "/" + total + ": " + levelName + "..."));
         MultiLevelService.ApplyResult result = work.run(levels, progress);
         Path movedTo = openFile == null ? null
                 : MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null), openFile);
         if (openResult && result.manifestFile() != null) {
             MultiLevelService.LoadedLevel loaded = levels.loadLevelForPreparation(result.manifestFile(), null);
-            MapSessionController.LoadedProject ready = app.mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
+            MapSessionController.LoadedProject ready = mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
                     MapSessionController.LevelContext.of(result.manifestFile(), loaded), dm, player);
             levels.activateLevel(result.manifestFile(), loaded);
             return new LevelPlanOutcome(result, ready, false, null);
@@ -562,41 +606,41 @@ final class MultiLevelController {
                                  Function<MultiLevelService.ApplyResult, String> doneMessage) {
         try {
             MultiLevelService.ApplyResult result = outcome.result();
-            if (toSave != null && app.state.getProject() == savedProject) {
-                app.mapSession.markSaved(toSave, version);
+            if (toSave != null && state.getProject() == savedProject) {
+                mapSession.markSaved(toSave, version);
             }
             if (outcome.loaded() != null) {
                 ImagePyramidStore.shared().adopt(outcome.loaded().images());
-                app.switchProject(outcome.loaded().project(), outcome.loaded().file(), outcome.loaded().level());
+                workspace.switchProject(outcome.loaded().project(), outcome.loaded().file(), outcome.loaded().level());
             } else if (outcome.fresh()) {
-                app.switchProject(app.mapSession.freshProject(), null);
-            } else if (outcome.manifest() != null && app.state.getProject() == savedProject) {
-                app.state.setMultiLevelManifest(outcome.manifest());
+                workspace.switchProject(mapSession.freshProject(), null);
+            } else if (outcome.manifest() != null && state.getProject() == savedProject) {
+                state.setMultiLevelManifest(outcome.manifest());
                 updateLevelSwitcher();
-                app.mapSession.updateWindowTitle();
-                app.mapBrowser.updateCurrentMap();
-                app.mapSession.scheduleAdjacentPrefetch();
+                mapSession.updateWindowTitle();
+                workspace.mapBrowser().updateCurrentMap();
+                mapSession.scheduleAdjacentPrefetch();
             }
-            if (app.playerWindow.frozenPlayerProjectFile != null) {
+            if (playerWindow.frozenPlayerProjectFile != null) {
                 Path frozenMoved = MapSessionController.movedLocation(new MapLibraryService.Result(result.movedMaps(), null),
-                        app.playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
+                        playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
                 if (frozenMoved != null) {
-                    app.playerWindow.frozenPlayerProjectFile = frozenMoved;
+                    playerWindow.frozenPlayerProjectFile = frozenMoved;
                 }
             }
-            app.mapBrowser.refresh();
-            app.mapBrowser.invalidateThumbnails();
+            workspace.mapBrowser().refresh();
+            workspace.mapBrowser().invalidateThumbnails();
             Path select = result.manifestFile() != null ? result.manifestFile() : result.collapsedMap();
             if (select == null && !result.movedMaps().isEmpty()) {
                 select = result.movedMaps().values().iterator().next();
             }
             if (select != null) {
-                app.mapBrowser.select(select);
+                workspace.mapBrowser().select(select);
             }
-            app.status(doneMessage.apply(result));
-            if (app.remoteMapsHost != null) app.remoteMapsHost.invalidate();
+            reporter.status(doneMessage.apply(result));
+            host.invalidateRemoteMaps();
         } finally {
-            app.mapSession.setMapLoading(false, null);
+            mapSession.setMapLoading(false, null);
         }
     }
 
@@ -608,13 +652,13 @@ final class MultiLevelController {
         if (!MultiLevelService.isMultiLevelFile(file)) {
             MultiLevelService.LevelRef ref = levels.locateLevel(file);
             if (ref == null) {
-                return app.mapSession.prepareLoadedProject(app.projectService.load(file), file, null, dm, player);
+                return mapSession.prepareLoadedProject(projectService.load(file), file, null, dm, player);
             }
             manifestFile = ref.manifestFile();
             id = ref.levelId();
         }
         MultiLevelService.LoadedLevel loaded = levels.loadLevelForPreparation(manifestFile, id);
-        MapSessionController.LoadedProject ready = app.mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
+        MapSessionController.LoadedProject ready = mapSession.prepareLoadedProject(loaded.project(), loaded.levelFile(),
                 MapSessionController.LevelContext.of(manifestFile, loaded), dm, player);
         levels.activateLevel(manifestFile, loaded);
         return ready;

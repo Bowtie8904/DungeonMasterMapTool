@@ -240,7 +240,7 @@ class TokenSupportTest
         onFx(() -> {
             Fixture f = fixture();
             f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
-            Canvas overlay = (Canvas)f.app.dmFogCanvas;
+            Canvas overlay = (Canvas)f.app.mapView.dmFogCanvas;
             f.app.mapView.renderPointerOverlay();
             assertEquals(0, pixel(overlay, 150, 100).getOpacity());
             f.canvas.getOnMousePressed().handle(mouse(f.canvas, MouseEvent.MOUSE_PRESSED, 200, 150, false, false));
@@ -255,7 +255,7 @@ class TokenSupportTest
                 Canvas actual = new Canvas(400, 300), expected = new Canvas(400, 300);
                 f.app.canvas.drawToolPreview(actual.getGraphicsContext2D());
                 String text = size == 1 ? "1 tiles" : size + " tiles";
-                f.app.indicators.drawSizeLabel(expected.getGraphicsContext2D(), text, 150.0, 100.0);
+                MapToolIndicators.drawSizeLabel(expected.getGraphicsContext2D(), text, 150.0, 100.0);
                 int[] actualPixels = new int[400 * 300], expectedPixels = new int[400 * 300];
                 actual.snapshot(transparent(), null).getPixelReader().getPixels(0, 0, 400, 300,
                         javafx.scene.image.PixelFormat.getIntArgbInstance(), actualPixels, 0, 400);

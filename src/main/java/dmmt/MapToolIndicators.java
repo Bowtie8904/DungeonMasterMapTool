@@ -92,7 +92,7 @@ final class MapToolIndicators {
                 EditorMath.clamp(brushLabelCursorY + 20, 0, host.mapCanvas().getHeight() - height));
     }
 
-    void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
+    static void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
         Text measure = new Text(text);
         measure.setFont(Font.font("System", FontWeight.BOLD, 16));
         double tw = measure.getLayoutBounds().getWidth();

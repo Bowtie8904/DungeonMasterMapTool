@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.online.Campaign;
 import dmmt.remote.RemoteActorLights;
@@ -60,7 +61,7 @@ final class RemoteHostServices {
                             if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
                         }
                         case SCREEN -> {
-                            app.preferences.putInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, request.screenIndex());
+                            app.prefs.set(AppPreferences.PLAYER_SCREEN_INDEX, request.screenIndex());
                             app.playerWindow.refreshPlayerScreenSelector();
                         }
                     }
@@ -114,7 +115,7 @@ final class RemoteHostServices {
                     if (token == null || !expected.equals(Campaign.ActorLightSettings.from(token.getEquipmentLight(),
                             app.state.getProject().getMap().getGrid().getPixelsPerCell())))
                         throw new IOException("The character light changed; reopen the token menu.");
-                    app.lightEditing.setCharacterLight(lightId, settings, "Change character light");
+                    app.characterLights.setCharacterLight(lightId, settings, "Change character light");
                 }));
         saveHost.operations().register("workspace", new RemoteOperations.Endpoint() {
             @Override public CompletableFuture<JsonNode> query(

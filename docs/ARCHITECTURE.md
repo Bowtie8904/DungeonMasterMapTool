@@ -18,31 +18,71 @@ collaborator per area of the editor in fields declared at the end of the class.
 
 - `dmmt.app.editor`: `EditorState` (the open map, its files, the active tool, the selection and `ioBusy`),
   `EditorHistory` (undo and redo with fog snapshots), the `EditorTool` enum and `EditorMath`.
-- `dmmt.app`: `LocalApiRoutes` (the local API route table) and `BackgroundRunner` (background file work that sets and
-  clears `ioBusy`). Both talk to the editor only through a small `Host` interface.
+- `dmmt.app`: `LocalApiRoutes` (the local API route table), `BackgroundRunner` (background file work that sets and
+  clears `ioBusy`) and `AppPreferences` (the values remembered between runs, see below). The first two talk to the
+  editor only through a small `Host` interface.
 - Root package `dmmt`, one package-private class per area:
-  - map view and input: `DmMapView` (render layers and the retained pointer overlay), `FrameLoop`,
+  - map view and input: `DmMapView` (render layers, the shared canvases and the retained pointer overlay),
+    `MapPointer` (pointer position and gestures), `MapContextMenu` (the one context menu on the map), `FrameLoop`,
     `RenderDiagnostics`, `DmCanvasController` (shared mouse and wheel gestures), `DmSceneInput` (keyboard shortcuts),
     `MapDropTarget`, `MapToolIndicators`, `OnlineMeasuring`, `PlayerViewportDragging`;
   - editor tools: `ToolHandler` with one handler per `EditorTool` (`SelectToolHandler`, `FogPaintToolHandler`,
     `EffectDrawToolHandler`, `TextToolHandler`, `LightPlaceToolHandler`, `RoomToolHandlers`, `WallToolHandlers`);
   - editing: `ImageLayerEditing`, `ImageLayerImport`, `WallPortalEditing`, `OverlayEditing`, `TextEditing`,
-    `TokenEditing`, `LightEditing`, `FogEditing`, `GroupSelection`, `SelectionClipboard`;
+    `TokenEditing`, `LightEditing`, `CharacterLights`, `FogEditing`, `GroupSelection`, `SelectionClipboard`;
   - map session: `MapSessionController` (new, open, save, switch), `MapActivation` (making a map the open one),
-    `AutoSave`, `MultiLevelController`, `LibraryActions`;
+    `MapLoadingOverlay`, `AutoSave`, `MultiLevelController`, `LibraryActions`;
   - controls: `ControlsPanel` with the section builders `MapToolSections`, `EffectTextSections` and
-    `PlayerViewSections`, `AtmosphereControls`, `ApplicationStatusBar`;
+    `PlayerViewSections`, the section view objects `OverlayControls` and `TextControls`, `ControlsSync`,
+    `AtmosphereControls`, `ApplicationStatusBar`;
   - player output: `PlayerWindowController`;
   - local API: `LocalApiHosting` (the server and the routes' host);
   - DM Link: `RemoteSessionCoordinator`, `RemoteWorkspaceCoordinator`, `RemoteHostServices`,
-    `RemoteProtectedTargets`, `RemoteMapOperations`, `RemoteMapRequest`;
+    `RemoteProtectedTargets`, `RemoteMapOperations`, `RemoteMapRequest`, `RemoteHostSaving` (a client saving the
+    host's map);
   - Online Play: `OnlinePlayController`, `OnlineMapCoordinator`.
 
 The collaborators live in the root package because `ArchitectureTest` allows only `dmmt` and `dmmt.ui..` to depend on
-`dmmt.ui`, and every one of them builds or drives JavaFX views from `dmmt.ui`. Most reach shared state through the
-application's package-private fields; classes that need only a little take a `Host` interface instead (`EditorHistory`,
-`LocalApiRoutes`, `BackgroundRunner`, `MapToolIndicators`). Tests in the root package use these package-private members
-directly.
+`dmmt.ui`, and every one of them builds or drives JavaFX views from `dmmt.ui`. Tests in the root package use their
+package-private members directly, without reflection.
+
+### Dependencies of the collaborators
+
+A collaborator states what it depends on in its constructor; it does not hold the application. The constructor takes:
+
+- a context object for the objects a whole group of classes shares:
+  - `EditingContext` for the editing classes: `EditorState`, `EditorHistory`, the renderer (screen and map
+    coordinates), `DmMapView` (the canvases), `MapPointer`, `MapContextMenu` and a `StatusReporter`;
+  - `SessionContext` for the map session classes: `EditorState`, `EditorHistory`, `BackgroundRunner`,
+    `ProjectService`, the `StatusReporter` and a `Workspace` for the parts that exist only once the window is built
+    (the window, the map library and its browser) or change with DM Link and Online Play;
+- the peers it calls, when they are created before it (for example `GroupSelection` gets the token, light, text,
+  effect and image layer editing classes);
+- the few shared objects outside its group that it needs (`brushSize`, `AppPreferences`, `OverlayControls`,
+  `TextControls`, `ControlsSync`, `LightingEngine`);
+- a nested `Host` interface for everything else: callbacks into the application, collaborators created later, and
+  parts that exist only after `start` or only during a DM Link or Online Play session. Each `Host` method says what it
+  provides rather than which class provides it (`dragInProgress()`, `remoteReplica()`).
+
+`EditingHosts` and `ControllerHosts` hold the application's side of these interfaces. Their adapters look the
+collaborator up when called, so the order in which the application creates its collaborators is constrained only by
+constructor parameters, which the compiler checks. The application declares its collaborators in that order at the
+end of the class.
+
+Narrowed so far: the editing classes, `CharacterLights`, `MapSessionController`, `MultiLevelController`,
+`OnlineMapCoordinator` and `RemoteHostSaving`. The other collaborators (among them `PlayerWindowController`,
+`RemoteWorkspaceCoordinator`, `DmCanvasController`, `ControlsPanel` and its section builders, `LibraryActions` and
+`OnlinePlayController`) still reach the application's package-private fields; new code should follow the constructor
+style above.
+
+### Remembered values
+
+`AppPreferences` defines every value the application remembers between runs (player screen and calibration, frame
+rates, fog look, panels and last choices, auto-save, text defaults) as a typed `Pref` with its settings-file key and
+the value used while the file has none. Code reads and writes them with `prefs.get(AppPreferences.X)` and
+`prefs.set(...)`. `AppSettings` stores them under the same keys and sections as before; users keep their
+`dmmt-settings.ini`, so the keys must not change (`AppPreferencesTest` lists them). Configurable behaviour with a range
+and a description belongs in `Tuning` instead.
 
 Everything in the editor runs on the JavaFX application thread. Background work goes through `BackgroundRunner`, which
 sets `EditorState#isIoBusy()` while it runs; edits and local API actions wait while it is set. Ending gestures before

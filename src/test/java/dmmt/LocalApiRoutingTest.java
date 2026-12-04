@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -423,17 +422,5 @@ class LocalApiRoutingTest {
             app.controlApi = api;
             return null;
         });
-    }
-
-    private static Object get(Object instance, String name) throws Exception {
-        Field field = instance.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(instance);
-    }
-
-    private static void set(Object instance, String name, Object value) throws Exception {
-        Field field = instance.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(instance, value);
     }
 }

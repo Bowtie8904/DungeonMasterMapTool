@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.render.PerformanceMode;
 import dmmt.ui.Icons;
 import javafx.scene.control.Button;
@@ -20,8 +21,6 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
  * activity text and the player output state. Runs on the JavaFX application thread.
  */
 final class ApplicationStatusBar {
-    private static final String PREF_SIDEBAR_VISIBLE = "ui.sidebarVisible";
-    private static final String PREF_PERFORMANCE_MODE = "ui.performanceMode";
     private final DungeonMasterMapToolApplication app;
     /** Shows the current activity; package-private for tests. */
     Label statusLabel;
@@ -44,10 +43,10 @@ final class ApplicationStatusBar {
         statusTooltip = Icons.tooltip("Current application activity");
         statusLabel.setTooltip(statusTooltip);
         app.sidebarToggle = Icons.toggle(MaterialDesignD.DOCK_LEFT, "Show / hide the map and token libraries");
-        app.sidebarToggle.setSelected(app.preferences.getBoolean(PREF_SIDEBAR_VISIBLE, true));
+        app.sidebarToggle.setSelected(app.prefs.get(AppPreferences.SIDEBAR_VISIBLE));
         app.sidebarToggle.selectedProperty().addListener((obs, was, visible) -> {
             root.setLeft(visible ? app.leftColumn : null);
-            app.preferences.putBoolean(PREF_SIDEBAR_VISIBLE, visible);
+            app.prefs.set(AppPreferences.SIDEBAR_VISIBLE, visible);
         });
         if (!app.sidebarToggle.isSelected()) {
             root.setLeft(null);
@@ -75,11 +74,11 @@ final class ApplicationStatusBar {
         ToggleButton performanceToggle = Icons.toggle(MaterialDesignS.SPEEDOMETER,
                 "Performance mode — temporarily lowers shadow quality, map image detail and soft edges, freezes animations and flicker, "
                         + "and limits FPS. Your settings and maps are not changed.");
-        performanceToggle.setSelected(app.preferences.getBoolean(PREF_PERFORMANCE_MODE, false));
+        performanceToggle.setSelected(app.prefs.get(AppPreferences.PERFORMANCE_MODE));
         PerformanceMode.setEnabled(performanceToggle.isSelected());
         performanceToggle.selectedProperty().addListener((obs, was, on) -> {
             PerformanceMode.setEnabled(on);
-            app.preferences.putBoolean(PREF_PERFORMANCE_MODE, on);
+            app.prefs.set(AppPreferences.PERFORMANCE_MODE, on);
             app.status(on ? "Performance mode on." : "Performance mode off.");
         });
         return performanceToggle;

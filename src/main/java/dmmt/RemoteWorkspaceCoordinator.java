@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.lighting.LightingEngine;
@@ -167,7 +168,7 @@ final class RemoteWorkspaceCoordinator {
                 app.state.getCurrentLevelId(), app.editorHistory.undoEntries(), app.editorHistory.redoEntries(), app.editorHistory.version(), app.mapSession.savedFingerprint,
                 app.state.getActiveTool(), app.state.getSelectedTokenId(), app.state.getSelectedLayer(), app.state.getSelectedLight(), app.state.getSelectedOverlayId(), app.state.getSelectedTextId(),
                 Set.copyOf(app.state.getGroupKeys()), app.playerWindow.frozenPlayerProject, app.playerWindow.frozenPlayerProjectFile, app.playerWindow.frozenPlayerCamera,
-                app.showScaleTestSquare, app.canvas.laserToolActive, app.canvas.pingArmed);
+                app.showScaleTestSquare, app.pointer.laserToolActive, app.pointer.pingArmed);
         app.playerWindow.closePlayerWindow();
         if (app.handoutWindow != null) {
             app.handoutWindow.close();
@@ -217,7 +218,7 @@ final class RemoteWorkspaceCoordinator {
         var player = connection.player();
         var saves = connection.saves();
         if (saves != null) {
-            app.remoteSaveLink = new RemoteSaveLink(saves, Platform::runLater, app::status);
+            app.remoteSave.link = new RemoteSaveLink(saves, Platform::runLater, app::status);
         }
         if (player != null) {
             app.remotePlayerLink = new RemotePlayerLink(player, app.playerWindow::displayRemotePlayer,
@@ -252,12 +253,7 @@ final class RemoteWorkspaceCoordinator {
             app.remoteOperationLink.close();
             app.remoteOperationLink = null;
         }
-        app.remoteSaveQueued = false;
-        app.remoteSaveContext = null;
-        if (app.remoteSaveLink != null) {
-            app.remoteSaveLink.close();
-            app.remoteSaveLink = null;
-        }
+        app.remoteSave.close();
         if (app.remoteHandoutLink != null) {
             app.remoteHandoutLink.close();
             app.remoteHandoutLink = null;
@@ -311,10 +307,10 @@ final class RemoteWorkspaceCoordinator {
         app.editorHistory.restore(local.undo(), local.redo(), local.historyVersion());
         app.mapSession.savedFingerprint = local.savedFingerprint();
         app.state.setActiveTool(local.tool());
-        app.canvas.laserToolActive = local.laserTool();
-        app.canvas.pingArmed = local.pingTool();
-        if (app.controls.laserToggle != null) app.controls.laserToggle.setSelected(app.canvas.laserToolActive);
-        if (app.controls.pingToggle != null) app.controls.pingToggle.setSelected(app.canvas.pingArmed);
+        app.pointer.laserToolActive = local.laserTool();
+        app.pointer.pingArmed = local.pingTool();
+        if (app.controls.laserToggle != null) app.controls.laserToggle.setSelected(app.pointer.laserToolActive);
+        if (app.controls.pingToggle != null) app.controls.pingToggle.setSelected(app.pointer.pingArmed);
         app.indicators.updateToolChip();
         app.canvas.updateCanvasCursor();
         app.state.setSelectedTokenId(local.tokenId());
@@ -360,14 +356,14 @@ final class RemoteWorkspaceCoordinator {
         app.atmosphere.syncWeatherIndoorsToggle();
         app.controls.applyApiUrlOptionVisibility();
         app.playerWindow.refreshPlayerScreenSelector();
-        boolean wasSyncing = app.controls.syncingControls;
-        app.controls.syncingControls = true;
+        boolean wasSyncing = app.controlsSync.active;
+        app.controlsSync.active = true;
         try {
             if (app.controls.screenInchesSpinner != null) app.controls.screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
             if (app.controls.tileInchesSpinner != null) app.controls.tileInchesSpinner.getValueFactory().setValue(
-                    app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, 1.0));
+                    app.prefs.get(AppPreferences.TILE_INCHES));
         } finally {
-            app.controls.syncingControls = wasSyncing;
+            app.controlsSync.active = wasSyncing;
         }
         app.synchronizeAudioControls();
     }
@@ -429,8 +425,8 @@ final class RemoteWorkspaceCoordinator {
         app.tokenEditing.draggingToken = app.tokenEditing.resizingToken = app.tokenEditing.rotatingToken = false;
         app.imageLayers.draggingLayer = app.imageLayers.resizingLayer = app.lightEditing.draggingLight = false;
         app.overlayEditing.draggingOverlay = app.overlayEditing.resizingOverlay = app.textEditing.draggingText = false;
-        app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.canvas.panningDmCamera = app.fogEditing.fogDragging = false;
-        app.canvas.canvasMouseDown = false;
+        app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.pointer.panningDmCamera = app.fogEditing.fogDragging = false;
+        app.pointer.canvasMouseDown = false;
         app.textEditing.resizingTextHandle = -1;
         app.wallEditing.draftWall = null;
         app.overlayEditing.draftOverlay = null;
@@ -575,9 +571,9 @@ final class RemoteWorkspaceCoordinator {
         if (app.remotePlayerLink != null) app.remotePlayerLink.tick(remoteDisplayedContext,
                 remoteEditsReady() ? app.playerWindow.localLaserPoint() : null);
         if (app.remoteHandoutLink != null) app.remoteHandoutLink.tick();
-        if (app.remoteSaveLink != null) {
-            app.remoteSaveLink.tick();
-            app.mapSession.flushRemoteSave();
+        if (app.remoteSave.link != null) {
+            app.remoteSave.link.tick();
+            app.remoteSave.flush();
         }
         var accepted = remoteWorkspaceReplica.accepted();
         if (app.controls.undoButton != null && accepted != null) {
@@ -710,7 +706,7 @@ final class RemoteWorkspaceCoordinator {
         return app.canvas.interactionInProgress() || app.groupSelection.draggingGroup || app.groupSelection.nudgeStartPositions != null || app.textEditing.editingTextId != null
                 || app.overlayEditing.overlayStyleBefore != null
                 || Stream.of(app.atmosphere.ambientBrightnessSlider, app.atmosphere.lightTintSlider, app.atmosphere.brightCoreSlider,
-                        app.atmosphere.weatherIntensitySlider, app.atmosphere.lightningIntervalSlider, app.controls.playerZoomSlider, app.controls.overlayAlphaSlider)
+                        app.atmosphere.weatherIntensitySlider, app.atmosphere.lightningIntervalSlider, app.controls.playerZoomSlider, app.overlayControls.alphaSlider)
                 .anyMatch(slider -> slider != null && slider.isValueChanging());
     }
 

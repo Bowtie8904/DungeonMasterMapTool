@@ -116,7 +116,7 @@ class RemoteEditorIntegrationTest {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
                 return java.nio.file.Files.isRegularFile(file) && !(boolean) f.host.app.state.isIoBusy()
-                        && !((dmmt.remote.RemoteSaveLink) f.client.remoteSaveLink).busy();
+                        && !((dmmt.remote.RemoteSaveLink) f.client.remoteSave.link).busy();
             });
             onFx(() -> {
                 assertEquals(file, fixture.get().host.app.state.getProjectFile());
@@ -154,8 +154,8 @@ class RemoteEditorIntegrationTest {
             awaitFx(() -> {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-                var link = (dmmt.remote.RemoteSaveLink) f.client.remoteSaveLink;
-                return !(boolean) f.client.remoteSaveQueued && !link.busy()
+                var link = (dmmt.remote.RemoteSaveLink) f.client.remoteSave.link;
+                return !(boolean) f.client.remoteSave.queued && !link.busy()
                         && !(boolean) f.host.app.state.isIoBusy() && java.nio.file.Files.isRegularFile(file);
             });
             assertEquals(55, new dmmt.service.ProjectService().load(file).getTokens().getFirst().getX());
@@ -511,11 +511,11 @@ class RemoteEditorIntegrationTest {
             assertEquals(2, (f.client.state.getProject()).getActivePings().size());
             assertEquals(history, f.host.app.editorHistory.undoEntries().size());
 
-            f.client.canvas.hoverInsideCanvas = true;
-            f.client.canvas.laserToolActive = true;
+            f.client.pointer.hoverInsideCanvas = true;
+            f.client.pointer.laserToolActive = true;
             f.client.playerWindow.addLaserPoint(40.0, 50.0);
-            f.host.app.canvas.hoverInsideCanvas = true;
-            f.host.app.canvas.laserToolActive = true;
+            f.host.app.pointer.hoverInsideCanvas = true;
+            f.host.app.pointer.laserToolActive = true;
             f.host.app.playerWindow.addLaserPoint(80.0, 90.0);
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
             var receivedHost = (java.util.List<?>) f.host.app.playerWindow.remoteLaserTrail;

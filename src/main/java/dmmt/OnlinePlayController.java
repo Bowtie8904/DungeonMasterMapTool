@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import dmmt.ui.Icons;
@@ -164,15 +165,15 @@ final class OnlinePlayController {
             app.statusFailure("Could not refresh character lights: " + ex.getMessage(), ex);
         }
         app.onlinePanel = new OnlinePlayPanel(app.onlineController, new PanelActions());
-        if (app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true)) {
-            app.onlinePanel.restoreCampaign(app.preferences.get(DungeonMasterMapToolApplication.PREF_ONLINE_LAST_CAMPAIGN, ""));
+        if (app.prefs.get(AppPreferences.ONLINE_RESTORE_LAST_CAMPAIGN)) {
+            app.onlinePanel.restoreCampaign(app.prefs.get(AppPreferences.ONLINE_LAST_CAMPAIGN));
         }
         app.onlinePanel.setCampaignMemory(id -> {
-            app.preferences.put(DungeonMasterMapToolApplication.PREF_ONLINE_LAST_CAMPAIGN, id);
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true);
+            app.prefs.set(AppPreferences.ONLINE_LAST_CAMPAIGN, id);
+            app.prefs.set(AppPreferences.ONLINE_RESTORE_LAST_CAMPAIGN, true);
         });
         app.onlinePanel.setCampaignCloseHandler(() ->
-                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_ONLINE_RESTORE_LAST_CAMPAIGN, false));
+                app.prefs.set(AppPreferences.ONLINE_RESTORE_LAST_CAMPAIGN, false));
         app.onlineScroll = app.onlinePanel;
         // The chat page gets messages and card stock over its own socket (docs/dm-chat/protocol.md).
     }
@@ -381,10 +382,10 @@ final class OnlinePlayController {
             app.onlineMaps.clearOnlinePlayerMaps();
         }
         @Override public void measurementsChanged() {
-            if (app.dmBaseCanvas != null) app.renderDm();
+            if (app.mapView.dmBaseCanvas != null) app.renderDm();
         }
         @Override public void status(String text) { app.status(text); }
-        @Override public void actorResourcesChanged() { app.tokenEditing.refreshActorTokenResources(); }
+        @Override public void actorResourcesChanged() { refreshActorTokenResources(); }
         @Override public AudioEngine audioEngine() {
             return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.engine();
         }
@@ -480,19 +481,43 @@ final class OnlinePlayController {
             app.tokenEditing.removeForeignActorTokensOf(campaign);
         }
         @Override public void campaignSelected(Campaign campaign) {
-            app.tokenEditing.refreshActorTokenResources(campaign);
+            refreshActorTokenResources(campaign);
             app.controls.updateOnlineSidebarVisibility();
             String id = campaign == null ? null : campaign.getId();
             if (Objects.equals(colorCampaignId, id)) return;
             colorCampaignId = id;
             app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
-            if (app.controls.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
-                app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
+            if (app.overlayControls.colorPicker != null && app.state.getSelectedOverlayId() == null) {
+                app.overlayControls.colorPicker.setValue(Color.web(app.overlayEditing.overlayColor));
             }
             if (app.controls.measureColorPicker != null) {
                 app.controls.measureColorPicker.setValue(Color.web(campaign == null
                         ? Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
             }
+        }
+    }
+
+    /** Reloads the HP and Stress shown on actor tokens from the selected campaign and tells the online panel. */
+    void refreshActorTokenResources() {
+        refreshActorTokenResources(app.onlinePanel == null ? null : app.onlinePanel.selectedCampaign());
+        if (app.onlinePanel != null) app.onlinePanel.actorResourcesChanged();
+    }
+
+    /** Reloads the HP and Stress shown on actor tokens of {@code campaign} and redraws the token foreground. */
+    void refreshActorTokenResources(Campaign campaign) {
+        try {
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = actorResourceReader.load(campaign, app.onlineController.store());
+            app.renderer.setActorResources(actorResourceCampaignId, actorResourceCache);
+        } catch (IOException ex) {
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = Map.of();
+            app.renderer.setActorResources(null, Map.of());
+            app.status("Could not load actor token HP and Stress: " + ex.getMessage());
+        }
+        if (app.state.getProject() != null && app.mapView.dmForegroundCanvas != null) {
+            app.renderer.renderForegroundLayer(app.mapView.dmForegroundCanvas.getGraphicsContext2D(), app.state.getProject(),
+                    app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera(), false);
         }
     }
 }

@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import dmmt.ui.Icons;
@@ -33,18 +34,18 @@ final class AutoSave {
     }
 
     boolean autoSaveEnabled() {
-        return app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_AUTOSAVE_ENABLED, true);
+        return app.prefs.get(AppPreferences.AUTOSAVE_ENABLED);
     }
 
     int autoSaveMinutes() {
-        return app.preferences.getInt(DungeonMasterMapToolApplication.PREF_AUTOSAVE_MINUTES, 2);
+        return app.prefs.get(AppPreferences.AUTOSAVE_MINUTES);
     }
 
     HBox createAutoSaveMenu() {
         CheckMenuItem enabled = new CheckMenuItem("Auto-save");
         enabled.setSelected(autoSaveEnabled());
         enabled.selectedProperty().addListener((obs, was, on) -> {
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_AUTOSAVE_ENABLED, on);
+            app.prefs.set(AppPreferences.AUTOSAVE_ENABLED, on);
             lastAutoSaveNanos = System.nanoTime();
         });
         MenuButton button = new MenuButton();
@@ -60,7 +61,7 @@ final class AutoSave {
             item.setToggleGroup(group);
             item.setSelected(minutes == autoSaveMinutes());
             item.setOnAction(e -> {
-                app.preferences.putInt(DungeonMasterMapToolApplication.PREF_AUTOSAVE_MINUTES, minutes);
+                app.prefs.set(AppPreferences.AUTOSAVE_MINUTES, minutes);
                 lastAutoSaveNanos = System.nanoTime();
             });
             button.getItems().add(item);

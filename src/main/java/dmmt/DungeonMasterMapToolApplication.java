@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.api.DmControlApi;
 import dmmt.app.BackgroundRunner;
 import dmmt.app.editor.EditorHistory;
@@ -12,7 +13,6 @@ import dmmt.remote.RemotePlayerSession;
 import dmmt.remote.RemotePlayerLink;
 import dmmt.remote.RemoteHandoutSession;
 import dmmt.remote.RemoteHandoutLink;
-import dmmt.remote.RemoteSaveLink;
 import dmmt.remote.RemoteHandouts;
 import dmmt.ui.RemoteSessionPanel;
 import dmmt.render.CanvasMapRenderer;
@@ -62,7 +62,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import dmmt.log.Log;
 import dmmt.service.AppSettings;
 import dmmt.online.OnlineSessionController;
@@ -93,38 +92,28 @@ import javafx.scene.input.InputEvent;
  * <p>The open map, its files, the active tool and the selection live in {@link EditorState}; undo and redo in
  * {@link EditorHistory}. Each area of the editor is a collaborator declared at the end of this class (player window,
  * map session, editing of walls, overlays, text, tokens and lights, group selection, canvas input, controls, library,
- * remote workspace and online play). Collaborators reach shared parts through this class's package-private members.
+ * remote workspace and online play). The editing and map session classes get their dependencies through their
+ * constructors ({@link EditingContext}, {@link SessionContext}, peers and a {@code Host} from {@link EditingHosts} or
+ * {@link ControllerHosts}); the others still reach shared parts through this class's package-private members.
  * Everything here runs on the JavaFX application thread unless a method says otherwise.
  */
-public class DungeonMasterMapToolApplication extends Application {
+public class DungeonMasterMapToolApplication extends Application implements StatusReporter {
     static final Log LOG = Log.of(DungeonMasterMapToolApplication.class);
-    static final String PREF_PLAYER_SCREEN_INDEX = "player.screenIndex";
-    static final String PREF_SCREEN_DIAGONAL_PREFIX = "player.screenDiagonalInches.";
-    static final String PREF_TILE_INCHES = "player.tileInches";
-    static final String PREF_PLAYER_SHOW_GRID = "player.showGrid";
-    static final String PREF_FPS_TARGET = "render.targetFps";
-    static final String PREF_FPS_ANIMATION = "render.animationFps";
-    static final String PREF_FPS_IDLE = "render.idleFps";
-    static final String PREF_PARTY_PINNED = "ui.party.pinned";
-    static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
-    static final String PREF_LIBRARY_LAST_TAB = "ui.library.lastTab";
-    static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
-    static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
-    static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
-    static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
-    static final String PREF_FOG_CELLS_PER_GRID = "fog.cellsPerGrid";
-    static final String PREF_FOG_SOFTNESS = "fog.softness";
-    static final String PREF_FOG_FADE = "fog.fadeAnimation";
-    static final String PREF_AUTOSAVE_ENABLED = "autosave.enabled";
-    static final String PREF_AUTOSAVE_MINUTES = "autosave.minutes";
     private static final String APP_ICON_RESOURCE = "/dmmt/icon.png";
     static List<Image> appIcons;
 
     /** Loaded first: it applies the tuning values that the field initializers below already read. */
     final AppSettings preferences = AppSettings.load();
+    /** The values remembered between runs, stored in {@link #preferences}. */
+    final AppPreferences prefs = new AppPreferences(preferences);
     final ProjectService projectService = new ProjectService();
     /** The open map, its files, the active tool and the selection; package-private for tests. */
     final EditorState state = new EditorState();
+    /** Pointer position and gestures on the DM map, written by {@link DmCanvasController}. */
+    final MapPointer pointer = new MapPointer();
+    final OverlayControls overlayControls = new OverlayControls();
+    final TextControls textControls = new TextControls();
+    final ControlsSync controlsSync = new ControlsSync();
     DmControlApi controlApi;
     RemoteOperationLink remoteOperationLink;
     RemoteMaps remoteMapsHost;
@@ -152,10 +141,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     boolean stopping;
 
-    Canvas dmBaseCanvas;
-    Canvas dmCanvas;
-    Canvas dmForegroundCanvas;
-    Canvas dmFogCanvas;
     Label playerOutputLabel;
     ComboBox<String> playerScreenSelector;
     Stage primaryStage;
@@ -177,21 +162,17 @@ public class DungeonMasterMapToolApplication extends Application {
     final CompendiumWindow compendiumWindow = new CompendiumWindow();
 
     final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
-    boolean showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
+    boolean showPlayerGrid = prefs.get(AppPreferences.PLAYER_SHOW_GRID);
     boolean showScaleTestSquare;
     HandoutWindow handoutWindow;
     HandoutWindow retainedLocalHandoutWindow;
     RemoteHandoutSession remoteHandoutHost;
     RemoteHandoutLink remoteHandoutLink;
-    RemoteSaveLink remoteSaveLink;
-    boolean remoteSaveQueued;
-    UUID remoteSaveContext;
     RemoteHandoutLibrary remoteHandoutLibrary;
     StackPane mapCenter;
     Region dmControls;
     AudioControls audioControls;
     final ControlVisibility dmControlVisibility = new ControlVisibility();
-    StackPane loadingOverlay;
     long lastInputNanos = System.nanoTime();
     boolean dmHoverPending;
 
@@ -279,10 +260,10 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Fog resolution, softness and fade, the player text rotation and the frame rates from the settings. */
     private void applyRenderPreferences() {
-        FogService.setCellsPerGrid(preferences.getInt(PREF_FOG_CELLS_PER_GRID, FogService.DEFAULT_CELLS_PER_GRID));
-        CanvasMapRenderer.setFogSoftness(preferences.getDouble(PREF_FOG_SOFTNESS, CanvasMapRenderer.DEFAULT_FOG_SOFTNESS));
-        CanvasMapRenderer.setFogFadeEnabled(preferences.getBoolean(PREF_FOG_FADE, true));
-        CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(preferences.getInt(TextEditing.PREF_TEXT_ROTATION, 0), 90));
+        FogService.setCellsPerGrid(prefs.get(AppPreferences.FOG_CELLS_PER_GRID));
+        CanvasMapRenderer.setFogSoftness(prefs.get(AppPreferences.FOG_SOFTNESS));
+        CanvasMapRenderer.setFogFadeEnabled(prefs.get(AppPreferences.FOG_FADE));
+        CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(prefs.get(AppPreferences.TEXT_ROTATION), 90));
         frameLoop.loadFrameRates();
     }
 
@@ -474,11 +455,8 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteSession.remoteSessionWorker != null) {
             remoteSession.remoteSessionWorker.shutdown();
         }
-        mapSession.prefetchGeneration++;
         imageImport.cancelImageAdds();
-        if (mapSession.adjacentPrefetch != null) {
-            mapSession.adjacentPrefetch.close();
-        }
+        mapSession.stopPrefetch();
         multiLevel.levelPreviews.close();
         localApi.close();
         WorkScheduler.shutdownShared();
@@ -538,12 +516,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 "dmmap-projects");
     }
 
-    void status(String text) {
+    @Override
+    public void status(String text) {
         LOG.info("{}", text);
         showStatus(text);
     }
 
-    void statusFailure(String text, Throwable failure) {
+    @Override
+    public void statusFailure(String text, Throwable failure) {
         LOG.warn("{}", text, failure);
         showStatus(text);
     }
@@ -610,46 +590,62 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
+    final DmMapView mapView = new DmMapView(this);
+    final EditingContext editing = new EditingContext(state, editorHistory, renderer, mapView, pointer,
+            new MapContextMenu(mapView), this);
+    final SessionContext session = new SessionContext(state, editorHistory, background, projectService, this,
+            ControllerHosts.workspace(this));
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
-    final MapSessionController mapSession = new MapSessionController(this);
-    final AutoSave autoSave = new AutoSave(this, mapSession);
     final ImageLayerImport imageImport = new ImageLayerImport(this);
-    final MultiLevelController multiLevel = new MultiLevelController(this);
-    final WallPortalEditing wallEditing = new WallPortalEditing(this);
-    final OverlayEditing overlayEditing = new OverlayEditing(this);
-    final TextEditing textEditing = new TextEditing(this);
-    final TokenEditing tokenEditing = new TokenEditing(this);
-    final LightEditing lightEditing = new LightEditing(this);
-    final GroupSelection groupSelection = new GroupSelection(this);
-    final SelectionClipboard clipboard = new SelectionClipboard(this);
+    final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
+    final WallPortalEditing wallEditing = new WallPortalEditing(editing, EditingHosts.walls(this));
+    final OverlayEditing overlayEditing = new OverlayEditing(editing, brushSize, overlayControls, controlsSync);
+    final TextEditing textEditing = new TextEditing(editing, prefs, textControls, controlsSync,
+            EditingHosts.text(this));
+    final LightEditing lightEditing = new LightEditing(editing, lightingEngine, EditingHosts.lights(this));
+    final CharacterLights characterLights = new CharacterLights(editing, lightEditing,
+            EditingHosts.characterLights(this));
+    final TokenEditing tokenEditing = new TokenEditing(editing, lightEditing, textEditing,
+            EditingHosts.tokens(this));
+    final GroupSelection groupSelection = new GroupSelection(editing, tokenEditing, lightEditing, textEditing,
+            overlayEditing, imageLayers, EditingHosts.groupSelection(this));
+    final SelectionClipboard clipboard = new SelectionClipboard(editing, groupSelection, tokenEditing, lightEditing,
+            textEditing, overlayEditing);
+    final RemoteHostSaving remoteSave = new RemoteHostSaving(this, ControllerHosts.remoteSave(this));
+    final MapSessionController mapSession = new MapSessionController(session, remoteSave, playerWindow, mapView,
+            textEditing, groupSelection, imageLayers, new MapLoadingOverlay(() -> mapCenter),
+            ControllerHosts.mapSession(this));
+    final AutoSave autoSave = new AutoSave(this, mapSession);
+    final MultiLevelController multiLevel = new MultiLevelController(session, mapSession, playerWindow, textEditing,
+            mapView, extraApiControls, ControllerHosts.multiLevel(this));
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
     final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
-    final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(this);
+    final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(state, this, projectService, mapSession,
+            dmControlVisibility, ControllerHosts.onlineMaps(this));
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);
     final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
-    final FogEditing fogEditing = new FogEditing(this);
+    final FogEditing fogEditing = new FogEditing(editing, brushSize, textEditing, () -> this.controls.syncControlsFromProject());
     final DmCanvasController canvas = new DmCanvasController(this);
     final AtmosphereControls atmosphere = new AtmosphereControls(this);
     final ControlsPanel controls = new ControlsPanel(this);
     final LibraryActions library = new LibraryActions(this);
-    final ImageLayerEditing imageLayers = new ImageLayerEditing(this);
     final OnlineMeasuring measuring = new OnlineMeasuring(this);
     final MapDropTarget mapDrops = new MapDropTarget(this);
     final MapToolIndicators indicators = new MapToolIndicators(state, new MapToolIndicators.Host() {
         @Override
         public Canvas mapCanvas() {
-            return dmCanvas;
+            return mapView.dmCanvas;
         }
 
         @Override
         public boolean laserPointerActive() {
-            return canvas.laserToolActive;
+            return pointer.laserToolActive;
         }
 
         @Override
         public boolean pingArmed() {
-            return canvas.pingArmed;
+            return pointer.pingArmed;
         }
 
         @Override
@@ -657,7 +653,6 @@ public class DungeonMasterMapToolApplication extends Application {
             return measuring.measureMode != null;
         }
     });
-    final DmMapView mapView = new DmMapView(this);
     final RenderDiagnostics diagnostics = new RenderDiagnostics();
     final FrameLoop frameLoop = new FrameLoop(this);
     final DmSceneInput sceneInput = new DmSceneInput(this);

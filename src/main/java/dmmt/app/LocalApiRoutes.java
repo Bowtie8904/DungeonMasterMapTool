@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -161,13 +162,21 @@ public final class LocalApiRoutes {
             ensureCanAct(false);
             host.finishNudge();
             host.markInput();
-            actionRunning = true;
-            try {
-                return host.controlApi().execute(id, query);
-            } finally {
-                actionRunning = false;
-            }
+            return runAction(() -> host.controlApi().execute(id, query));
         });
+    }
+
+    /**
+     * Runs {@code action} as a control action: while it runs, {@link #isActionRunning()} tells other code that the
+     * change came from the API. Runs on the JavaFX application thread.
+     */
+    public <T> T runAction(Supplier<T> action) {
+        actionRunning = true;
+        try {
+            return action.get();
+        } finally {
+            actionRunning = false;
+        }
     }
 
     private Object characterLights() {

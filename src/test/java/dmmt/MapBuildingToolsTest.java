@@ -45,6 +45,25 @@ class MapBuildingToolsTest {
     }
 
     @Test
+    void placingALightNamesThePlacedLightAndReturnsToSelect() throws Exception {
+        onFx(() -> {
+            Fixture f = fixture();
+            f.app.statusBarView.statusLabel = new javafx.scene.control.Label();
+            f.app.canvas.setActiveTool(dmmt.app.editor.EditorTool.LIGHT_CANDLE);
+            f.click(200, 150, MouseButton.PRIMARY, false);
+            assertEquals(dmmt.app.editor.EditorTool.SELECT, f.app.state.getActiveTool());
+            assertEquals(1, f.project.getLighting().getLights().size());
+            assertTrue(f.app.statusBarView.statusLabel.getText().startsWith("Added candle."),
+                    f.app.statusBarView.statusLabel.getText());
+
+            f.app.canvas.setActiveTool(dmmt.app.editor.EditorTool.LIGHT_ADD);
+            f.click(100, 100, MouseButton.PRIMARY, false);
+            assertTrue(f.app.statusBarView.statusLabel.getText().startsWith("Added torch."),
+                    f.app.statusBarView.statusLabel.getText());
+        });
+    }
+
+    @Test
     void characterLightsShareTokenMenusAndPersistThroughHistoryAndHiddenMenuApiEdits() throws Exception {
         onFx(() -> {
             Fixture f = fixture();
@@ -247,7 +266,7 @@ class MapBuildingToolsTest {
             f.move(20, 20);
             f.app.mapView.renderPointerOverlay();
             long count = (long) f.app.mapView.overlayRedraws;
-            Canvas canvas = (Canvas) f.app.dmFogCanvas;
+            Canvas canvas = (Canvas) f.app.mapView.dmFogCanvas;
             javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
             parameters.setFill(javafx.scene.paint.Color.TRANSPARENT);
             int normal = canvas.snapshot(parameters, null).getPixelReader().getArgb(100, 85);
@@ -339,7 +358,7 @@ class MapBuildingToolsTest {
             f.app.mapView.renderPointerOverlay();
             assertEquals(count, f.app.mapView.overlayRedraws, "Expired trails clear once, then retain the overlay");
             Canvas replacement = new Canvas(400, 300);
-            f.app.dmFogCanvas = replacement;
+            f.app.mapView.dmFogCanvas = replacement;
             f.app.mapView.renderPointerOverlay();
             assertEquals(++count, f.app.mapView.overlayRedraws);
             replacement.setWidth(420);
@@ -421,7 +440,7 @@ class MapBuildingToolsTest {
             assertSame(f.project, f.app.state.getProject());
             assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertTrue(f.app.statusBarView.statusLabel.getText().contains("Could not switch map"));
-            assertFalse(((javafx.scene.layout.StackPane) f.app.loadingOverlay).isVisible());
+            assertFalse(f.app.mapSession.loadingOverlay.overlay.isVisible());
         });
     }
 
@@ -738,7 +757,7 @@ class MapBuildingToolsTest {
             stage.show();
             try {
                 f.press(100, 70, MouseButton.SECONDARY, false);
-                ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
+                ContextMenu menu = (ContextMenu) f.app.editing.contextMenu().active;
                 assertNotNull(menu);
                 assertEquals(java.util.List.of("Locked", "Door", "Window", "Delete"),
                         menu.getItems().stream().filter(item -> !(item instanceof javafx.scene.control.SeparatorMenuItem))
@@ -749,10 +768,10 @@ class MapBuildingToolsTest {
                 f.api.execute("tools.undo", Map.of());
                 assertEquals("window", portal.getType());
                 menu.hide();
-                f.app.lightEditing.activeLightMenu = null;
+                f.app.editing.contextMenu().active = null;
                 f.api.execute("building.wallLayer", Map.of());
                 f.press(100, 70, MouseButton.SECONDARY, false);
-                assertNull(f.app.lightEditing.activeLightMenu);
+                assertNull(f.app.editing.contextMenu().active);
             } finally {
                 stage.close();
             }
@@ -777,7 +796,7 @@ class MapBuildingToolsTest {
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
             assertFalse(f.project.getFog().isEnabled());
             assertTrue(f.app.editorHistory.undoEntries().isEmpty(), "text creation commits when editing finishes");
-            ToggleButton visibility = (ToggleButton) f.app.controls.textPlayerToggle;
+            ToggleButton visibility = (ToggleButton) f.app.textControls.playerToggle;
             assertFalse(visibility.isVisible());
             assertFalse(visibility.isManaged());
             assertTrue(visibility.isDisabled());
@@ -1187,7 +1206,7 @@ class MapBuildingToolsTest {
                 stage.show();
                 try {
                     f.press(30, 100, MouseButton.SECONDARY, false);
-                    ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
+                    ContextMenu menu = (ContextMenu) f.app.editing.contextMenu().active;
                     menu.getItems().stream().filter(item -> "Delete".equals(item.getText())).findFirst().orElseThrow().fire();
                     assertEquals(java.util.List.of(before, after), f.project.getInteractables());
                     DmProject.WallSegment replacement = f.project.getWalls().getLast();
@@ -1287,7 +1306,7 @@ class MapBuildingToolsTest {
                 stage.show();
                 try {
                     f.press(100, 100, MouseButton.SECONDARY, false);
-                    ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
+                    ContextMenu menu = (ContextMenu) f.app.editing.contextMenu().active;
                     var locked = (javafx.scene.control.CheckMenuItem) menu.getItems().stream()
                             .filter(item -> "Locked".equals(item.getText())).findFirst().orElseThrow();
                     assertFalse(locked.isSelected());
@@ -1371,7 +1390,7 @@ class MapBuildingToolsTest {
             assertCentered(label, cx, cy);
             f.app.textEditing.commitTextEdit();
             f.api.execute("text.add", Map.of());
-            assertEquals(72, ((javafx.scene.control.Spinner<?>) f.app.controls.textSizeSpinner).getValue());
+            assertEquals(72, ((javafx.scene.control.Spinner<?>) f.app.textControls.sizeSpinner).getValue());
             assertEquals(ordinary, f.project.getLastTextSettings());
         });
     }
@@ -1588,7 +1607,7 @@ class MapBuildingToolsTest {
     }
 
     private static javafx.scene.paint.Color previewPixel(Fixture f, int x, int y) throws Exception {
-        Canvas canvas = (Canvas) f.app.dmFogCanvas;
+        Canvas canvas = (Canvas) f.app.mapView.dmFogCanvas;
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
         f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         javafx.scene.SnapshotParameters transparent = new javafx.scene.SnapshotParameters();
