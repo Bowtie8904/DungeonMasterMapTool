@@ -451,6 +451,12 @@ final class FeatureSteps extends SessionService {
         return message;
     }
 
+    /**
+     * The roll message of a special card's feature roll, built as a tree rather than from {@link
+     * dmmt.online.protocol.ServerMessage.Roll}: its fields come in another order ({@code expression}, {@code total},
+     * {@code label}, {@code kind} and {@code actorId} come before {@code fromArtwork} and {@code rolls}), and the chat
+     * history and the golden transcripts keep that order, so building it from the record would change the message.
+     */
     ObjectNode featureRollMessage(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result) {
         String sourceName = source.path("name").asText();
         ObjectNode out = MAPPER.createObjectNode().put("id", chat().nextChatId()).put("type", "roll")
