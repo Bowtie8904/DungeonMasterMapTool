@@ -16,7 +16,6 @@ import dmmt.ui.Dialogs;
 import dmmt.ui.MapBrowser;
 import dmmt.ui.MapLocationDialog;
 import javafx.application.Platform;
-import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -24,7 +23,6 @@ import javafx.scene.control.TextField;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import dmmt.render.ImagePyramidStore;
 import dmmt.service.AdjacentLevelPrefetch;
@@ -42,7 +40,6 @@ import java.util.concurrent.CompletableFuture;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
-import javafx.scene.control.ProgressIndicator;
 
 /**
  * The open map's session: new, open, save (local and remote), autosave, unsaved-change tracking, switching maps
@@ -64,8 +61,8 @@ final class MapSessionController {
     private final GroupSelection groupSelection;
     private final ImageLayerEditing imageLayers;
     private final Host host;
-    /** Covers the map while a map loads; created on first use. */
-    StackPane loadingOverlay;
+    /** Covers the map while a map loads. */
+    final MapLoadingOverlay loadingOverlay;
     AdjacentLevelPrefetch<ImagePyramidStore.PreparedImages> adjacentPrefetch;
     long prefetchGeneration;
     String savedFingerprint;
@@ -102,14 +99,11 @@ final class MapSessionController {
 
         /** See {@link OnlineMapCoordinator#reportOnlineMapFailure}. */
         void reportOnlineMapFailure(String header, Throwable failure);
-
-        /** The map area, which holds the loading overlay. */
-        StackPane mapCenter();
     }
 
     MapSessionController(SessionContext context, RemoteHostSaving remoteSave, PlayerWindowController playerWindow,
                          DmMapView mapView, TextEditing textEditing, GroupSelection groupSelection,
-                         ImageLayerEditing imageLayers, Host host) {
+                         ImageLayerEditing imageLayers, MapLoadingOverlay loadingOverlay, Host host) {
         this.state = context.state();
         this.history = context.history();
         this.background = context.background();
@@ -122,6 +116,7 @@ final class MapSessionController {
         this.textEditing = textEditing;
         this.groupSelection = groupSelection;
         this.imageLayers = imageLayers;
+        this.loadingOverlay = loadingOverlay;
         this.host = host;
     }
 
@@ -738,6 +733,14 @@ final class MapSessionController {
         return new ImagePyramidStore.Viewport(canvas.getWidth(), canvas.getHeight(), Math.max(1, scale));
     }
 
+    /** Stops preparing adjacent levels; a load already running ends at its next cancellation check. */
+    void stopPrefetch() {
+        prefetchGeneration++;
+        if (adjacentPrefetch != null) {
+            adjacentPrefetch.close();
+        }
+    }
+
     void scheduleAdjacentPrefetch() {
         long generation = ++prefetchGeneration;
         if (adjacentPrefetch != null) {
@@ -781,23 +784,6 @@ final class MapSessionController {
 
     /** Shows or hides a spinner over the DM canvas while a map is being switched. */
     void setMapLoading(boolean loading, String message) {
-        if (loadingOverlay == null) {
-            ProgressIndicator spinner = new ProgressIndicator();
-            spinner.setPrefSize(56, 56);
-            Label label = new Label();
-            label.setStyle("-fx-text-fill: white; -fx-font-size: 14px;");
-            VBox box = new VBox(12, spinner, label);
-            box.setAlignment(Pos.CENTER);
-            loadingOverlay = new StackPane(box);
-            loadingOverlay.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55);");
-            loadingOverlay.setVisible(false);
-            loadingOverlay.setUserData(label);
-            host.mapCenter().getChildren().add(loadingOverlay);
-        }
-        if (loading) {
-            ((Label) loadingOverlay.getUserData()).setText(message);
-        }
-        loadingOverlay.setVisible(loading);
-        loadingOverlay.toFront();
+        loadingOverlay.show(loading, message);
     }
 }

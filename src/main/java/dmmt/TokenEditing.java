@@ -100,7 +100,6 @@ final class TokenEditing {
         /** Clears the single selected token, light, effect, text box and image layer. */
         void clearSingleSelection();
 
-        void clearGroup();
 
         /** Keeps the copied items in line with an edited token definition. */
         void clipboardDefinitionChanged(DmProject.TokenDefinition definition);
@@ -611,76 +610,6 @@ final class TokenEditing {
         gc.setTextBaseline(VPos.CENTER);
         gc.fillText("\u21bb", 0, -r - 24);
         gc.restore();
-    }
-
-    void pasteAdversary(String json) {
-        final DaggerheartAdversaryClipboard.Import imported;
-        try {
-            imported = new DaggerheartAdversaryClipboard().parse(json);
-        } catch (IllegalArgumentException exception) {
-            reporter.status("Could not paste adversary: " + exception.getMessage());
-            return;
-        }
-        textEditing.commitTextEdit();
-        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-        double x = snapToken(pointer.hoverInsideCanvas ? pointer.hoverWorldX : camera.getX(), false);
-        double y = snapToken(pointer.hoverInsideCanvas ? pointer.hoverWorldY : camera.getY(), false);
-        String definitionId = "adversary:" + UUID.randomUUID();
-        DmProject.TokenDefinition definition = imported.tokenDefinition();
-        definition.setId(definitionId);
-        DmProject.TokenInstance token = DmProject.TokenInstance.builder()
-                .id(UUID.randomUUID().toString())
-                .definitionId(definitionId)
-                .x(x)
-                .y(y)
-                .sizeTiles(1)
-                .playerVisible(false)
-                .adversaryState(new DaggerheartAdversary.CombatState(0, 0, 0, false))
-                .conditions(new ArrayList<>())
-                .build();
-        history.execute("Paste adversary", () -> {
-            state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(definition));
-            applyTokenState(token.getId(), token);
-        }, () -> {
-            applyTokenState(token.getId(), null);
-            state.getProject().getTokenDefinitions().remove(definitionId);
-            parkedAdversaryDefinitions.remove(definitionId);
-        });
-        state.setSelectedTokenId(token.getId());
-        host.clearGroup();
-        reporter.status("Pasted " + imported.adversary().getName() + ".");
-        if (imported.imageUrl() != null && !imported.imageUrl().isBlank()) {
-            Thread.startVirtualThread(() -> {
-                final String image;
-                try {
-                    image = DaggerheartAdversaryClipboard.downloadLocalImage(imported.imageUrl());
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    LOG.warn("Adversary artwork import was interrupted", exception);
-                    return;
-                } catch (IOException | IllegalArgumentException exception) {
-                    LOG.warn("Could not import adversary token artwork", exception);
-                    Platform.runLater(() -> {
-                        if (findToken(token.getId()) != null) reporter.status("Could not load adversary artwork; see the application log.");
-                    });
-                    return;
-                }
-                Platform.runLater(() -> {
-                    DmProject.TokenInstance current = findToken(token.getId());
-                    DmProject.TokenDefinition currentDefinition = current == null ? null
-                            : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
-                    if (currentDefinition == null || !definitionId.equals(currentDefinition.getId())) return;
-                    try {
-                        TokenArt.applySource(currentDefinition, TokenArt.decode(image), image);
-                    } catch (IOException | IllegalArgumentException exception) {
-                        LOG.warn("Could not prepare adversary token artwork", exception);
-                        reporter.status("Could not load adversary artwork; see the application log.");
-                        return;
-                    }
-                    tokenDefinitionChanged(currentDefinition);
-                });
-            });
-        }
     }
 
     static boolean isForeignActorToken(DmProject.TokenInstance token, Campaign campaign) {

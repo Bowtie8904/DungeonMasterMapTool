@@ -453,11 +453,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         if (remoteSession.remoteSessionWorker != null) {
             remoteSession.remoteSessionWorker.shutdown();
         }
-        mapSession.prefetchGeneration++;
         imageImport.cancelImageAdds();
-        if (mapSession.adjacentPrefetch != null) {
-            mapSession.adjacentPrefetch.close();
-        }
+        mapSession.stopPrefetch();
         multiLevel.levelPreviews.close();
         localApi.close();
         WorkScheduler.shutdownShared();
@@ -614,7 +611,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             textEditing, overlayEditing);
     final RemoteHostSaving remoteSave = new RemoteHostSaving(this, ControllerHosts.remoteSave(this));
     final MapSessionController mapSession = new MapSessionController(session, remoteSave, playerWindow, mapView,
-            textEditing, groupSelection, imageLayers, ControllerHosts.mapSession(this));
+            textEditing, groupSelection, imageLayers, new MapLoadingOverlay(() -> mapCenter),
+            ControllerHosts.mapSession(this));
     final AutoSave autoSave = new AutoSave(this, mapSession);
     final MultiLevelController multiLevel = new MultiLevelController(session, mapSession, playerWindow, textEditing,
             mapView, extraApiControls, ControllerHosts.multiLevel(this));

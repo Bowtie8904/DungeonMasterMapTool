@@ -9,7 +9,6 @@ import dmmt.remote.RemoteWorkspaceAuthority;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
-import javafx.scene.layout.StackPane;
 import java.util.List;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -115,11 +114,6 @@ final class ControllerHosts {
             @Override
             public void reportOnlineMapFailure(String header, Throwable failure) {
                 app.onlineMaps.reportOnlineMapFailure(header, failure);
-            }
-
-            @Override
-            public StackPane mapCenter() {
-                return app.mapCenter;
             }
         };
     }

@@ -1,5 +1,9 @@
 package dmmt;
 
+import javafx.application.Platform;
+import java.io.IOException;
+import dmmt.render.TokenArt;
+import dmmt.log.Log;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorState;
 import dmmt.model.DmProject;
@@ -19,6 +23,7 @@ import javafx.scene.input.Clipboard;
  * <p>Runs on the JavaFX application thread.
  */
 final class SelectionClipboard {
+    private static final Log LOG = Log.of(SelectionClipboard.class);
     private final EditorState state;
     private final EditorHistory history;
     private final MapPointer pointer;
@@ -141,7 +146,7 @@ final class SelectionClipboard {
     boolean pasteSelection() {
         String systemText = Clipboard.getSystemClipboard().getString();
         if (systemText != null && systemText.contains(DaggerheartAdversaryClipboard.FORMAT)) {
-            tokenEditing.pasteAdversary(systemText);
+            pasteAdversary(systemText);
             return true;
         }
         CopiedItems content = copiedItems;
@@ -274,5 +279,76 @@ final class SelectionClipboard {
             state.getGroupKeys().addAll(pasted);
         }
         return pasted.size();
+    }
+
+    /** Pastes an adversary exported by the browser as a hidden token at the cursor, as one undo step. */
+    private void pasteAdversary(String json) {
+        final DaggerheartAdversaryClipboard.Import imported;
+        try {
+            imported = new DaggerheartAdversaryClipboard().parse(json);
+        } catch (IllegalArgumentException exception) {
+            reporter.status("Could not paste adversary: " + exception.getMessage());
+            return;
+        }
+        textEditing.commitTextEdit();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
+        double x = tokenEditing.snapToken(pointer.hoverInsideCanvas ? pointer.hoverWorldX : camera.getX(), false);
+        double y = tokenEditing.snapToken(pointer.hoverInsideCanvas ? pointer.hoverWorldY : camera.getY(), false);
+        String definitionId = "adversary:" + UUID.randomUUID();
+        DmProject.TokenDefinition definition = imported.tokenDefinition();
+        definition.setId(definitionId);
+        DmProject.TokenInstance token = DmProject.TokenInstance.builder()
+                .id(UUID.randomUUID().toString())
+                .definitionId(definitionId)
+                .x(x)
+                .y(y)
+                .sizeTiles(1)
+                .playerVisible(false)
+                .adversaryState(new DaggerheartAdversary.CombatState(0, 0, 0, false))
+                .conditions(new ArrayList<>())
+                .build();
+        history.execute("Paste adversary", () -> {
+            state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(definition));
+            tokenEditing.applyTokenState(token.getId(), token);
+        }, () -> {
+            tokenEditing.applyTokenState(token.getId(), null);
+            state.getProject().getTokenDefinitions().remove(definitionId);
+            tokenEditing.parkedAdversaryDefinitions.remove(definitionId);
+        });
+        state.setSelectedTokenId(token.getId());
+        groupSelection.clearGroup();
+        reporter.status("Pasted " + imported.adversary().getName() + ".");
+        if (imported.imageUrl() != null && !imported.imageUrl().isBlank()) {
+            Thread.startVirtualThread(() -> {
+                final String image;
+                try {
+                    image = DaggerheartAdversaryClipboard.downloadLocalImage(imported.imageUrl());
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    LOG.warn("Adversary artwork import was interrupted", exception);
+                    return;
+                } catch (IOException | IllegalArgumentException exception) {
+                    LOG.warn("Could not import adversary token artwork", exception);
+                    Platform.runLater(() -> {
+                        if (tokenEditing.findToken(token.getId()) != null) reporter.status("Could not load adversary artwork; see the application log.");
+                    });
+                    return;
+                }
+                Platform.runLater(() -> {
+                    DmProject.TokenInstance current = tokenEditing.findToken(token.getId());
+                    DmProject.TokenDefinition currentDefinition = current == null ? null
+                            : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
+                    if (currentDefinition == null || !definitionId.equals(currentDefinition.getId())) return;
+                    try {
+                        TokenArt.applySource(currentDefinition, TokenArt.decode(image), image);
+                    } catch (IOException | IllegalArgumentException exception) {
+                        LOG.warn("Could not prepare adversary token artwork", exception);
+                        reporter.status("Could not load adversary artwork; see the application log.");
+                        return;
+                    }
+                    tokenEditing.tokenDefinitionChanged(currentDefinition);
+                });
+            });
+        }
     }
 }

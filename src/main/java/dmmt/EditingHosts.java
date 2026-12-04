@@ -182,11 +182,6 @@ final class EditingHosts {
             }
 
             @Override
-            public void clearGroup() {
-                app.groupSelection.clearGroup();
-            }
-
-            @Override
             public void clipboardDefinitionChanged(DmProject.TokenDefinition definition) {
                 app.clipboard.definitionChanged(definition);
             }
