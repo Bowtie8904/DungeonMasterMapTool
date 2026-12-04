@@ -216,7 +216,7 @@ final class ChatService extends SessionService {
             }
             ObjectNode out = chatMessage(client.playerId, client.playerName, to, text);
             if (emote) out.put("emote", true);
-            ObjectNode rollSource = server().rollSource(msg);
+            ObjectNode rollSource = dice().rollSource(msg);
             if (rollSource != null) out.set("rollSource", rollSource);
             if (msg.path("incomingDamage").asBoolean()) {
                 Campaign.Actor actor = server().ownedActor(client.playerId, msg.path("actorId").asText());
@@ -251,7 +251,7 @@ final class ChatService extends SessionService {
                     }
                 }
                 out.put("actorId", actor.getId());
-                server().sessionRolls.add(OnlineSessionServer.rollKey(out.path("id").asLong(), out.path("ts").asLong()));
+                dice().sessionRolls.add(DiceService.rollKey(out.path("id").asLong(), out.path("ts").asLong()));
             }
             deliver(out, to);
         } catch (IllegalArgumentException e) {
@@ -431,7 +431,7 @@ final class ChatService extends SessionService {
                 String expression = dmChatText(msg, "expression").strip();
                 if (expression.isEmpty()) yield "Enter dice such as 2d6+3 first.";
                 if (msg.has("secret") && !msg.get("secret").isBoolean()) yield "Invalid secret roll flag.";
-                yield server().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
+                yield dice().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
             }
             case "dmReaction" -> {
                 String trait = dmChatText(msg, "trait").strip();

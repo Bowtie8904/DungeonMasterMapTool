@@ -794,8 +794,8 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
 
     @Test
     void maskExpressionKeepsOnlyDiceTerms() {
-        assertEquals("2d6+1d8kh1", OnlineSessionServer.maskExpression("2d6+4+1d8kh1"));
-        assertEquals("?", OnlineSessionServer.maskExpression("5"));
+        assertEquals("2d6+1d8kh1", DiceService.maskExpression("2d6+4+1d8kh1"));
+        assertEquals("?", DiceService.maskExpression("5"));
     }
 
     @Test

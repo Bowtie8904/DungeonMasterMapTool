@@ -718,10 +718,8 @@ abstract class OnlineServerTestBase {
         return seed;
     }
 
-    void diceSeed(long seed) throws Exception {
-        var field = OnlineSessionServer.class.getDeclaredField("diceRandom");
-        field.setAccessible(true);
-        ((java.util.Random) field.get(server)).setSeed(seed);
+    void diceSeed(long seed) {
+        server.session().dice.diceRandom.setSeed(seed);
     }
 
     ObjectNode transformationSheet(String name) throws Exception {

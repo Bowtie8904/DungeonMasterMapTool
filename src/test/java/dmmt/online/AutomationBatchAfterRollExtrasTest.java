@@ -214,7 +214,7 @@ class AutomationBatchAfterRollExtrasTest {
         JsonNode fixture = MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/expend-parity.json"));
         String label = fixture.path("label").asText();
         for (JsonNode item : fixture.path("cases"))
-            assertEquals(item.path("expends").asBoolean(), OnlineSessionServer.optionDieShows(expendRoll(item, label), label,
+            assertEquals(item.path("expends").asBoolean(), DiceService.optionDieShows(expendRoll(item, label), label,
                     fixture.path("face").asInt()), item.path("name").asText());
     }
 
@@ -226,7 +226,7 @@ class AutomationBatchAfterRollExtrasTest {
                 Map.of("label", "Superior Alconite Crystal", "expression", "1d4", "option", "option:item:Superior Alconite Crystal:crystal"),
                 Map.of("label", "Superior Alconite Crystal", "expression", "1", "option", "not a tag"),
                 Map.of("label", "Other", "expression", "1d6", "option", "option:item:Other:x")));
-        OnlineSessionServer.tagOptionDetails(details, contributions);
+        DiceService.tagOptionDetails(details, contributions);
         assertEquals("option:item:Superior Alconite Crystal:crystal", details.get(1).path("option").asText());
         assertEquals(false, details.get(0).has("option"));
         assertEquals(false, details.get(2).has("option"));

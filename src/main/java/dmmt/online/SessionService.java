@@ -66,6 +66,10 @@ abstract class SessionService {
         return session.chat;
     }
 
+    final DiceService dice() {
+        return session.dice;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }
