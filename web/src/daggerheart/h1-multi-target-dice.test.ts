@@ -10,7 +10,7 @@ import { CatalogValidationError } from '../automation/diagnostics';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { runRule, type RuntimeContext, type RuntimeSource } from '../automation/runtime';
 import type { Automation as V2Automation, Effect, Rule, Step } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
@@ -168,9 +168,9 @@ describe('the first roll of a run on the sheet', () => {
     const { body } = installFakeDom();
     const c = runner(base, modifier);
     const rolls: RollRequest[] = [];
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const commit = vi.fn(async (_request: CommitRequest) => true);
     const bus = new SheetBus();
-    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: commit }) as unknown as FakeElement;
+    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: commit }) as unknown as FakeElement;
     await settle();
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
@@ -202,7 +202,7 @@ describe('the first roll of a run on the sheet', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const rolls: RollRequest[] = [];
     const bus = new SheetBus();
-    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: async () => true });
+    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: async () => true });
     await settle();
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
@@ -225,7 +225,7 @@ describe('the first roll of a run on the sheet', () => {
     const { body } = installFakeDom();
     const c = runner(2);
     const bus = new SheetBus();
-    renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: async () => true });
+    renderSheetView({ character: c, bus, onRoll: () => true, onCommit: async () => true });
     await settle();
     expect(bus.damage?.('Sword', false, undefined, 0, 0, { submit: async () => true })).toBe(true);
     await settle();
@@ -243,7 +243,7 @@ describe('the first roll of a run on the sheet', () => {
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: { ...c.automationState?.sources,
       'effect:run': { source: { kind: 'effect', name: 'Deathrun' }, state: { counter: 1 } } } };
     const bus = new SheetBus();
-    renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: async () => true });
+    renderSheetView({ character: c, bus, onRoll: () => true, onCommit: async () => true });
     await settle();
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();

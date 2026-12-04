@@ -9,7 +9,7 @@ import { COMMIT_UNAVAILABLE } from './automation/interactions';
 import { hostCommit, type AutomationBatch } from './automation/batch';
 import { sheetSources } from './automation/dispatch';
 import type { Rule, Step } from '../automation/schema';
-import { FOLDED_OPERATIONS, type V2CommitRequest } from './automation/surfaces';
+import { FOLDED_OPERATIONS, type CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { resourceReadOnly } from './automation/widgets';
 import type { RollMessage, RollSource } from '../protocol';
@@ -57,7 +57,7 @@ function shape(node: FakeElement | string): unknown {
 
 /** Commit stub that applies staged source state, like a host commit would. */
 function applyingCommit(c: CharacterSheet) {
-  return vi.fn(async (request: V2CommitRequest) => {
+  return vi.fn(async (request: CommitRequest) => {
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: structuredClone(request.runs.at(-1)!.result.state.sources) };
     // Shared pools live in the sheet's resources map, as the host batch writes them.
     Object.assign(c.resources ??= {}, request.runs.at(-1)!.result.state.pools);
@@ -112,7 +112,7 @@ describe('configured v2 feature on the live sheet', () => {
     installFakeDom();
     const c = sheet();
     const commit = applyingCommit(c);
-    const v2 = render(c, { onV2Commit: commit });
+    const v2 = render(c, { onCommit: commit });
     await settle();
     await resolveRow(v2.root).buttons('Release resolve (1 Resolve)')[0].click();
     await settle();
@@ -152,7 +152,7 @@ describe('configured v2 feature on the live sheet', () => {
     installFakeDom();
     const c = sheet();
     const commit = vi.fn(async () => true);
-    const { root } = render(c, { readOnly: () => true, onV2Commit: commit });
+    const { root } = render(c, { readOnly: () => true, onCommit: commit });
     await settle();
     const row = resolveRow(root);
     const controls = row.querySelectorAll('button, input');
@@ -179,7 +179,7 @@ describe('configured v2 roll option in the roll dialog', () => {
     const { body } = installFakeDom();
     const c = sheet();
     const commit = applyingCommit(c);
-    const v2 = render(c, { onV2Commit: commit });
+    const v2 = render(c, { onCommit: commit });
     const { dialog, row } = await openAgility(v2.root, body);
     // The option row, asserted as a literal.
     expect(shape(row)).toEqual({ tag: 'div', class: 'dh-roll-option-row', children: [{ tag: 'label', class: 'dh-roll-option', children: [
@@ -238,7 +238,7 @@ describe('configured v2 roll option in the roll dialog', () => {
   it('sends rolls without selected v2 options unchanged', async () => {
     const { body } = installFakeDom();
     const commit = vi.fn(async () => true);
-    const v2 = render(sheet(), { onV2Commit: commit });
+    const v2 = render(sheet(), { onCommit: commit });
     const { dialog } = await openAgility(v2.root, body);
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
@@ -281,7 +281,7 @@ describe('v2 roll options: staging, folding and committing', () => {
         trigger: { type: 'roll', phase: 'before', on: 'action', activation: 'required' }, presentation: { hidden: true } },
     ]);
     const commit = applyingCommit(c);
-    const v2 = render(c, { onV2Commit: commit });
+    const v2 = render(c, { onCommit: commit });
     const { dialog, row, roll } = await openAgility(v2.root, body);
     expect([!!row('First'), !!row('Second'), !!row('Auto')]).toEqual([true, true, false]);
     await row('First')!.querySelector('input')!.toggle(true);
@@ -319,7 +319,7 @@ describe('v2 roll options: staging, folding and committing', () => {
       { type: 'dualityDice', operation: 'replaceDie', die: 'hope', size: 20 },
       { type: 'dualityDice', operation: 'replaceDie', die: 'fear', size: 20 }])]);
     const commit = vi.fn(async () => true);
-    const v2 = render(c, { onV2Commit: commit });
+    const v2 = render(c, { onCommit: commit });
     const { dialog, row, roll } = await openAgility(v2.root, body);
     await dialog.buttons().find(button => button.text().startsWith('Disadvantage'))!.click();
     await row('Steady')!.querySelector('input')!.toggle(true);
@@ -342,7 +342,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const { body } = installFakeDom();
     const c = customSheet([beforeAction('rally', 'Rally', [{ type: 'dualityDice', operation: 'advantage' },
       { type: 'dualityDice', operation: 'advantageDie', size: 8 }])]);
-    const v2 = render(c, { onV2Commit: vi.fn(async () => true) });
+    const v2 = render(c, { onCommit: vi.fn(async () => true) });
     const { dialog, row, roll } = await openAgility(v2.root, body);
     const advantage = () => dialog.buttons().find(button => button.text().startsWith('Advantage'))!;
     expect(advantage().classList.contains('on')).toBe(false);
@@ -366,7 +366,7 @@ describe('v2 roll options: staging, folding and committing', () => {
         { type: 'dualityDice', operation: vote }, { type: 'dualityDice', operation, size },
       ])]);
       const commit = vi.fn(async () => true);
-      const v2 = render(c, { onV2Commit: commit });
+      const v2 = render(c, { onCommit: commit });
       const { dialog, row, roll } = await openAgility(v2.root, body);
       const button = () => dialog.buttons().find(button => button.text().startsWith(`${label} (`))!;
       expect(button().text()).toBe(`${label} (${sign}d6)`);
@@ -391,7 +391,7 @@ describe('v2 roll options: staging, folding and committing', () => {
       if (status === 'failed') throw new Error('Commit failed.');
       return false;
     });
-    const { root } = render(c, { onV2Commit: commit, onRoll: roll => rolls.push(roll) > 0 });
+    const { root } = render(c, { onCommit: commit, onRoll: roll => rolls.push(roll) > 0 });
     const { dialog, row, roll } = await openAgility(root, body);
     const before = structuredClone(c.automationState);
     await row('Guide Die')!.querySelector('input')!.toggle(true);
@@ -414,7 +414,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const commit = applyingCommit(c);
     const rolls: RollRequest[] = [];
     let attempts = 0;
-    const { root } = render(c, { onV2Commit: commit, onRoll: roll => {
+    const { root } = render(c, { onCommit: commit, onRoll: roll => {
       if (++attempts > 1) return rolls.push(roll) > 0;
       if (status === 'rejected') return Promise.reject(new Error('Send failed.'));
       return false;
@@ -440,7 +440,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const c = customSheet([chargePool, beforeAction('steady', 'Steady', [spendCharge, { type: 'rollModifier', value: 2 }])]);
     const commit = vi.fn(() => new Promise<boolean>(() => undefined));
     const send = vi.fn<(request: RollRequest) => boolean | Promise<boolean>>(() => true);
-    const { root } = render(c, { onV2Commit: commit, onRoll: send });
+    const { root } = render(c, { onCommit: commit, onRoll: send });
     const { dialog, row, roll } = await openAgility(root, body);
     await row('Steady')!.querySelector('input')!.toggle(true);
     void roll();
@@ -463,7 +463,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     let finishSend!: (sent: boolean) => void;
     const sent = new Promise<boolean>(resolve => { finishSend = resolve; });
     const send = vi.fn<(request: RollRequest) => boolean | Promise<boolean>>().mockReturnValueOnce(sent).mockReturnValueOnce(true);
-    const { root } = render(c, { onV2Commit: commit, onRoll: send });
+    const { root } = render(c, { onCommit: commit, onRoll: send });
     const { dialog, row, roll } = await openAgility(root, body);
     const input = row('Steady')!.querySelector('input')!;
     const normal = dialog.buttons('Normal roll')[0];
@@ -512,7 +512,7 @@ describe('v2 roll options: staging, folding and committing', () => {
       trigger: { type: 'roll', phase: 'before', on: 'action', activation: 'automatic' }, presentation: { hidden: true },
     })]);
     const commit = applyingCommit(c);
-    const { root, rolls } = render(c, { onV2Commit: commit });
+    const { root, rolls } = render(c, { onCommit: commit });
     const opened = root.querySelector('div.trait')!.click();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     await dialog.buttons('Roll to chat')[0].click();
@@ -529,7 +529,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const cost: Step = { ...spendCharge, amount: 2 };
     const c = customSheet([chargePool, beforeAction('first', 'First', [cost]), beforeAction('second', 'Second', [cost])]);
     const commit = applyingCommit(c);
-    const { root, rolls } = render(c, { onV2Commit: commit });
+    const { root, rolls } = render(c, { onCommit: commit });
     const { dialog, row, roll } = await openAgility(root, body);
     const before = structuredClone(c);
     await row('First')!.querySelector('input')!.toggle(true);
@@ -548,7 +548,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const c = customSheet([chargePool, beforeAction('first', 'First', [{ ...spendCharge, amount: 2 }])],
       sheet => { sheet.resources = { charge: 3 }; });
     const commit = applyingCommit(c);
-    const { root, rolls } = render(c, { onV2Commit: commit });
+    const { root, rolls } = render(c, { onCommit: commit });
     const { dialog, row, roll } = await openAgility(root, body);
     await row('First')!.querySelector('input')!.toggle(true);
     expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
@@ -565,7 +565,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const c = customSheet([{ id: 'brutal', trigger: { type: 'passive' }, steps: [{ type: 'damageRules', extraDice: 1, onesAs: 2, label: 'Brutal' }] }],
       sheet => { sheet.activeWeapons = [{ name: 'Sword', slot: 'Primary', trait: 'Agility', range: 'Melee', damage: 'd8', damageType: 'phys', hands: 1, tier: 1 }]; });
     const commit = vi.fn(async () => true);
-    const v2 = render(c, { onV2Commit: commit });
+    const v2 = render(c, { onCommit: commit });
     await v2.root.buttons('Equipment')[0].click();
     await v2.root.buttons('Damage')[0].click();
     await settle();
@@ -602,7 +602,7 @@ describe('v2 requested rolls', () => {
     const c = customSheet([chargePool, ...extra, rule]);
     const commit = applyingCommit(c);
     const bus = new SheetBus();
-    const sheet = render(c, { bus, onV2Commit: commit, ...options });
+    const sheet = render(c, { bus, onCommit: commit, ...options });
     await settle();
     void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
     await settle();
@@ -805,7 +805,7 @@ describe('v2 requested rolls', () => {
       const transport = vi.fn(async (_url: string, _init?: RequestInit) => replies.shift()!());
       const notify = vi.fn();
       const commit = hostCommit({ actors: () => ({ self: 'hero' }), notify, transport, ...confirm && { confirm } });
-      const started = await start(scout, [], { onV2Commit: commit, v2CommitReports: true });
+      const started = await start(scout, [], { onCommit: commit, commitPostsReports: true });
       const batches = () => transport.mock.calls.map(call => JSON.parse(String(call[1]!.body)) as AutomationBatch);
       return { ...started, transport, notify, batches };
     }
@@ -859,13 +859,13 @@ describe('v2 after-roll triggers on chat cards', () => {
     ({ id, label, trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional', ...trigger }, steps, ...extra } as Rule);
   const report = (text: string): Step => ({ type: 'report', text });
 
-  async function setup(rules: Rule[], override?: (request: V2CommitRequest) => Promise<boolean>,
+  async function setup(rules: Rule[], override?: (request: CommitRequest) => Promise<boolean>,
     prepare: (c: CharacterSheet) => void = () => undefined) {
     const env = installFakeDom();
     const c = customSheet([chargePool, ...rules], prepare);
     const commit = vi.fn(override ?? applyingCommit(c));
     const bus = new SheetBus();
-    const sheet = render(c, { bus, onV2Commit: commit });
+    const sheet = render(c, { bus, onCommit: commit });
     await settle();
     return { ...sheet, ...env, c, bus, commit };
   }
@@ -878,10 +878,10 @@ describe('v2 after-roll triggers on chat cards', () => {
       after('anyone', 'Anyone', [report('Anyone.')], { audience: 'any' }),
       after('auto', 'Auto', [report('Auto.')], { activation: 'automatic' }),
     ]);
-    const actions = await bus.v2RollActions!(postedMessage());
+    const actions = await bus.rollActions!(postedMessage());
     expect(actions.map(action => [action.section, (action.element as unknown as FakeElement).buttons()[0].text()]))
       .toEqual([['result', 'Spark it (1 Charge)'], ['other', 'Push'], [expect.any(String), 'Anyone']]);
-    expect(await bus.v2RollActions!(postedMessage({ deathMove: 'avoid' }))).toEqual([]);
+    expect(await bus.rollActions!(postedMessage({ deathMove: 'avoid' }))).toEqual([]);
   });
 
   it('reconstructs the roller identity from saved request details and falls back to the chat message', () => {
@@ -919,8 +919,8 @@ describe('v2 after-roll triggers on chat cards', () => {
 
   it('keeps malformed chat rolls trigger-free', async () => {
     const { bus } = await setup([after('safe', 'Safe trigger', [report('Triggered.')])]);
-    expect(await bus.v2RollActions!(postedMessage({ rolls: [8] }))).toEqual([]);
-    expect(await bus.v2RollActions!(postedMessage({ total: Number.NaN }))).toEqual([]);
+    expect(await bus.rollActions!(postedMessage({ rolls: [8] }))).toEqual([]);
+    expect(await bus.rollActions!(postedMessage({ total: Number.NaN }))).toEqual([]);
   });
 
   it('reuses an in-progress action element across repaint and leaves its failed status visible', async () => {
@@ -929,12 +929,12 @@ describe('v2 after-roll triggers on chat cards', () => {
     const commit = vi.fn(() => pending);
     const { bus } = await setup([after('slow', 'Slow action', [spendCharge])], commit);
     const message = postedMessage();
-    const [first] = await bus.v2RollActions!(message);
+    const [first] = await bus.rollActions!(message);
     const wrapper = first.element as unknown as FakeElement;
     const claim = wrapper.buttons()[0];
     void claim.click();
     await settle();
-    const [repainted] = await bus.v2RollActions!(message);
+    const [repainted] = await bus.rollActions!(message);
     expect(repainted.element).toBe(first.element);
     await claim.click();
     finish(false);
@@ -947,7 +947,7 @@ describe('v2 after-roll triggers on chat cards', () => {
   it('applies a trigger through the commit once, then claims it for that roll', async () => {
     const { bus, commit, logs } = await setup([after('spark', 'Spark', [spendCharge, report('Sparked.')])]);
     const message = postedMessage();
-    const [action] = await bus.v2RollActions!(message);
+    const [action] = await bus.rollActions!(message);
     const wrapper = action.element as unknown as FakeElement;
     const holder = new FakeElement('div');
     holder.append(wrapper);
@@ -958,14 +958,14 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect([run.rule, run.phase, run.event?.roll && (run.event.roll as { total: number }).total]).toEqual(['spark', 'after', 14]);
     expect(holder.children).toEqual([]);
     expect(logs.at(-1)![0]).toContain('Sparked.');
-    expect(await bus.v2RollActions!(message)).toEqual([]);
-    expect(await bus.v2RollActions!(postedMessage())).toHaveLength(1);
+    expect(await bus.rollActions!(message)).toEqual([]);
+    expect(await bus.rollActions!(postedMessage())).toHaveLength(1);
   });
 
   it('hands a change of the posted roll to the commit with the roll it changes, for the host to apply', async () => {
     const { bus, commit } = await setup([after('boost', 'Boost', [spendCharge, { type: 'rollModifier', value: 2 }])]);
     const message = postedMessage();
-    const [action] = await bus.v2RollActions!(message);
+    const [action] = await bus.rollActions!(message);
     await (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
     expect(commit).toHaveBeenCalledOnce();
@@ -979,7 +979,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     const { bus, commit, rolls } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])]);
     const apply = commit.getMockImplementation()!;
     commit.mockImplementation(async request => { expect([rolls.length, request.rollSent]).toEqual([1, true]); return apply(request); });
-    const [action] = await bus.v2RollActions!(postedMessage());
+    const [action] = await bus.rollActions!(postedMessage());
     await (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
     expect(commit).toHaveBeenCalledOnce();
@@ -992,7 +992,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     const { bus, commit, rolls } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])],
       () => new Promise<boolean>(() => undefined));
     const message = postedMessage();
-    const [action] = await bus.v2RollActions!(message);
+    const [action] = await bus.rollActions!(message);
     const button = (action.element as unknown as FakeElement).buttons()[0];
     void button.click();
     await settle();
@@ -1003,7 +1003,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();
     // A repaint keeps the same in-flight control, which still posts nothing.
-    const [repainted] = await bus.v2RollActions!(message);
+    const [repainted] = await bus.rollActions!(message);
     expect(repainted.element).toBe(action.element);
     void (repainted.element as unknown as FakeElement).buttons()[0].click();
     await settle();
@@ -1018,7 +1018,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     const { bus, rolls, c } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])], host);
     const before = structuredClone(c.automationState);
     const message = postedMessage();
-    const [action] = await bus.v2RollActions!(message);
+    const [action] = await bus.rollActions!(message);
     await (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
@@ -1027,7 +1027,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(notify.mock.calls[0][0]).toBe('The roll was sent, but its automation costs could not be applied: This feature was already used on this roll.');
     expect(c.automationState).toEqual(before);
     // The repeat is in chat, so the trigger stays taken.
-    expect((await bus.v2RollActions!(message)).length).toBe(0);
+    expect((await bus.rollActions!(message)).length).toBe(0);
   });
 
   it('commits nothing and releases the trigger when the repeat could not be sent', async () => {
@@ -1036,10 +1036,10 @@ describe('v2 after-roll triggers on chat cards', () => {
     const commit = applyingCommit(c);
     const bus = new SheetBus();
     let online = false;
-    render(c, { bus, onV2Commit: commit, onRoll: () => online });
+    render(c, { bus, onCommit: commit, onRoll: () => online });
     await settle();
     const message = postedMessage();
-    const [action] = await bus.v2RollActions!(message);
+    const [action] = await bus.rollActions!(message);
     void (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
     expect(commit).not.toHaveBeenCalled();
@@ -1057,7 +1057,7 @@ describe('v2 after-roll triggers on chat cards', () => {
       after('auto', 'Auto', [spendCharge, report('Auto spent.')], { activation: 'automatic' }),
       after('autoBoost', 'Auto boost', [{ type: 'rollModifier', value: 1 }], { activation: 'automatic' }),
     ]);
-    expect((await bus.v2RollActions!(postedMessage())).length).toBe(0);
+    expect((await bus.rollActions!(postedMessage())).length).toBe(0);
     bus.deliverRoll(postedMessage({ ref: 'not-from-this-sheet' }));
     await settle();
     expect(commit).not.toHaveBeenCalled();
@@ -1082,7 +1082,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     const hiddenAuto = { ...after('hiddenAuto', 'Hidden auto', [spendCharge], { activation: 'automatic' }),
       presentation: { hidden: true } };
     const { bus, root, body, rolls, commit } = await setup([hiddenAuto]);
-    expect(await bus.v2RollActions!(postedMessage())).toEqual([]);
+    expect(await bus.rollActions!(postedMessage())).toEqual([]);
     await root.querySelector('div.trait')!.click();
     await settle();
     await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
@@ -1136,7 +1136,7 @@ describe('the sheet commit path', () => {
       beforeAction('second', 'Second', [{ type: 'rollModifier', value: 2 }, spendCharge])]);
     const before = structuredClone(c.automationState);
     const { transport, notify, commit, batches } = host([stale, ok]);
-    const v2 = render(c, { onV2Commit: commit, v2CommitReports: true });
+    const v2 = render(c, { onCommit: commit, commitPostsReports: true });
     await settle();
     await v2.root.querySelector('div.trait')!.click();
     await settle();
@@ -1164,7 +1164,7 @@ describe('the sheet commit path', () => {
       installFakeDom();
       const c = customSheet([chargePool, mend]);
       const commit = applyingCommit(c);
-      const v2 = render(c, { onV2Commit: commit, v2CommitReports: posts });
+      const v2 = render(c, { onCommit: commit, commitPostsReports: posts });
       await settle();
       await v2.root.buttons().find(button => button.text().startsWith('Mend'))!.click();
       await settle();
@@ -1181,7 +1181,7 @@ describe('the sheet commit path', () => {
       { type: 'resource', id: 'second', label: 'Second', initial: 1, max: 3, group: 'Charges' }] };
     const c = customSheet([pools]);
     const commit = applyingCommit(c);
-    const v2 = render(c, { onV2Commit: commit });
+    const v2 = render(c, { onCommit: commit });
     await settle();
     const input = v2.root.querySelector('.v2-header-resources')!.querySelectorAll('input')[0];
     expect(input.readOnly).toBe(false);
@@ -1210,7 +1210,7 @@ describe('the sheet commit path', () => {
         steps: [{ type: 'resource', id: 'third', label: 'Third', initial: 2, group: 'Charges' }] }] } as unknown as Automation }];
     });
     const sharedCommit = applyingCommit(shared);
-    const other = render(shared, { onV2Commit: sharedCommit });
+    const other = render(shared, { onCommit: sharedCommit });
     await settle();
     const firstShared = other.root.querySelector('.v2-header-resources')!.querySelectorAll('input')[0];
     expect(firstShared.max).toBe('3');
@@ -1219,7 +1219,7 @@ describe('the sheet commit path', () => {
     await settle();
     expect(sharedCommit.mock.calls[0][0].runs[0].result.operations).toEqual([expect.objectContaining({ operation: 'set', before: 2, after: 3 })]);
 
-    const readOnly = render(customSheet([pools]), { onV2Commit: commit, readOnly: () => true });
+    const readOnly = render(customSheet([pools]), { onCommit: commit, readOnly: () => true });
     await settle();
     expect(readOnly.root.querySelector('.v2-header-resources')!.querySelectorAll('input').map(item => item.readOnly)).toEqual([true, true]);
   });
@@ -1235,8 +1235,8 @@ describe('the sheet commit path', () => {
     const c = customSheet([strike, boost], sheet => { sheet.hope.on = 4; });
     const order: string[] = [];
     const rolls: RollRequest[] = [];
-    const commit = vi.fn(async (request: V2CommitRequest) => { order.push(`commit after ${rolls.length} roll(s)`); return applyingCommit(c)(request); });
-    const root = renderSheetView({ character: c, bus: new SheetBus(), onV2Commit: commit,
+    const commit = vi.fn(async (request: CommitRequest) => { order.push(`commit after ${rolls.length} roll(s)`); return applyingCommit(c)(request); });
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onCommit: commit,
       onRoll: request => { order.push('roll'); rolls.push(request); return true; } }) as unknown as FakeElement;
     await settle();
     void root.buttons().find(button => button.text().startsWith('Strike'))!.click();
@@ -1265,8 +1265,8 @@ describe('the sheet commit path', () => {
     const c = customSheet([strike, omen], sheet => { sheet.hope.on = 4; sheet.stress.on = 2; });
     const order: string[] = [];
     const rolls: RollRequest[] = [];
-    const commit = vi.fn(async (request: V2CommitRequest) => { order.push(`${request.runs[0].rule} after ${rolls.length} roll(s)`); return true; });
-    const root = renderSheetView({ character: c, bus: new SheetBus(), onV2Commit: commit,
+    const commit = vi.fn(async (request: CommitRequest) => { order.push(`${request.runs[0].rule} after ${rolls.length} roll(s)`); return true; });
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onCommit: commit,
       onRoll: request => { order.push('roll'); rolls.push(request); return true; } }) as unknown as FakeElement;
     await settle();
     void root.buttons().find(button => button.text().startsWith('Strike'))!.click();
@@ -1291,7 +1291,7 @@ describe('send-first edges', () => {
     ({ id, label, trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps } as Rule);
   const echo: Step = { type: 'requestChatRoll', label: 'Echo', count: 1, sides: 6 } as Step;
 
-  async function requested(rules: Rule[], commit: (c: CharacterSheet) => (request: V2CommitRequest) => Promise<boolean>,
+  async function requested(rules: Rule[], commit: (c: CharacterSheet) => (request: CommitRequest) => Promise<boolean>,
     onRoll?: (roll: RollRequest) => boolean) {
     const { body } = installFakeDom();
     const c = customSheet([chargePool, ...rules]);
@@ -1299,7 +1299,7 @@ describe('send-first edges', () => {
     const bus = new SheetBus();
     const rolls: RollRequest[] = [];
     const logs: string[] = [];
-    const root = renderSheetView({ character: c, bus, onV2Commit: stub, onLog: text => logs.push(text),
+    const root = renderSheetView({ character: c, bus, onCommit: stub, onLog: text => logs.push(text),
       onRoll: roll => { const sent = onRoll?.(roll) ?? true; if (sent) rolls.push(roll); return sent; } }) as unknown as FakeElement;
     await settle();
     void root.buttons().find(button => button.text().startsWith('Scout'))!.click();
@@ -1315,10 +1315,10 @@ describe('send-first edges', () => {
       options: [{ id: 'a', label: 'A' }], min: 1, max: 1, as: 'x' } as Step, spendCharge])]);
     const commit = applyingCommit(c);
     const bus = new SheetBus();
-    render(c, { bus, onV2Commit: commit });
+    render(c, { bus, onCommit: commit });
     await settle();
     const message = postedMessage();
-    const [action] = await bus.v2RollActions!(message);
+    const [action] = await bus.rollActions!(message);
     const wrapper = action.element as unknown as FakeElement;
     body.append(wrapper);
     const button = wrapper.buttons()[0];
@@ -1333,7 +1333,7 @@ describe('send-first edges', () => {
     await settle();
     expect(wrapper.parentElement).toBe(body);
     expect(commit).not.toHaveBeenCalled();
-    const [again] = await bus.v2RollActions!(message);
+    const [again] = await bus.rollActions!(message);
     expect(again?.element).toBe(action.element);
   });
 
@@ -1367,7 +1367,7 @@ describe('send-first edges', () => {
     const message = postedMessage({ ref: rolls[0].ref });
     bus.deliverRoll(message);
     await settle();
-    const [action] = await bus.v2RollActions!(message);
+    const [action] = await bus.rollActions!(message);
     const button = (action.element as unknown as FakeElement).buttons()[0];
     void button.click();
     await settle();
@@ -1411,7 +1411,7 @@ describe('gated requested rolls, trigger order and group room', () => {
     const c = customSheet([chargePool, scout, auto]);
     const commit = applyingCommit(c);
     const bus = new SheetBus();
-    const sheet = render(c, { bus, onV2Commit: commit });
+    const sheet = render(c, { bus, onCommit: commit });
     await settle();
     void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
     await settle();
@@ -1420,7 +1420,7 @@ describe('gated requested rolls, trigger order and group room', () => {
     const message = postedMessage({ ref: sheet.rolls[0].ref });
     // The host delivers the roll to the bus's watchers and to the posted-roll hook at the same time.
     bus.deliverRoll(message);
-    bus.v2RollPosted?.(message);
+    bus.rollPosted?.(message);
     await settle();
     const spends = commit.mock.calls.map(call => [call[0].runs[0].rule, ...call[0].runs[0].result.operations
       .filter(op => op.type === 'spend').map(op => `${op.before}->${op.after}`)]);
@@ -1438,9 +1438,9 @@ describe('gated requested rolls, trigger order and group room', () => {
     const apply = applyingCommit(c);
     const gates: Array<() => void> = [];
     // Every commit waits until the test releases it, like a slow host.
-    const commit = vi.fn((request: V2CommitRequest) => new Promise<boolean>(resolve => { gates.push(() => { void apply(request).then(resolve); }); }));
+    const commit = vi.fn((request: CommitRequest) => new Promise<boolean>(resolve => { gates.push(() => { void apply(request).then(resolve); }); }));
     const bus = new SheetBus();
-    const sheet = render(c, { bus, onV2Commit: commit });
+    const sheet = render(c, { bus, onCommit: commit });
     await settle();
     void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
     await settle();
@@ -1450,7 +1450,7 @@ describe('gated requested rolls, trigger order and group room', () => {
     expect(commit).toHaveBeenCalledOnce();
     const message = postedMessage({ ref: sheet.rolls[0].ref });
     bus.deliverRoll(message);
-    bus.v2RollPosted?.(message);
+    bus.rollPosted?.(message);
     await settle();
     // The prefix is still in flight: neither the rest nor the automatic trigger has committed.
     expect(commit.mock.calls.map(call => call[0].runs[0].rule)).toEqual(['scout']);
@@ -1475,7 +1475,7 @@ describe('gated requested rolls, trigger order and group room', () => {
       sheet.heritage = [{ source: 'Ancestry', name: 'Kin', text: '', automation: { rules: [{ id: 'kin', trigger: { type: 'passive' }, steps: [
         { type: 'resource', id: 'second', label: 'Second', initial: 1, group: 'Charges', pool: 'second' }] }] } as unknown as Automation }];
     });
-    const v2 = render(c, { onV2Commit: applyingCommit(c) });
+    const v2 = render(c, { onCommit: applyingCommit(c) });
     await settle();
     const header = v2.root.querySelector('.v2-header-resources')!;
     // 5 - Second (1, shared by two sources but one value).
@@ -1502,10 +1502,10 @@ describe('posted-roll changes and shared pools through the host batch', () => {
       const c = customSheet([chargePool, afterRule('boost', 'Boost', [spendCharge, { type: 'rollModifier', value: 2 }])]);
       const host = hosted([reply]);
       const bus = new SheetBus();
-      const sheet = render(c, { bus, onV2Commit: host.commit, v2CommitReports: true });
+      const sheet = render(c, { bus, onCommit: host.commit, commitPostsReports: true });
       await settle();
       const message = postedMessage();
-      const [action] = await bus.v2RollActions!(message);
+      const [action] = await bus.rollActions!(message);
       await (action.element as unknown as FakeElement).buttons()[0].click();
       await settle();
       const [batch] = host.batches();
@@ -1527,7 +1527,7 @@ describe('posted-roll changes and shared pools through the host batch', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const host = hosted([ok]);
     const bus = new SheetBus();
-    const sheet = render(c, { bus, onV2Commit: host.commit, v2CommitReports: true });
+    const sheet = render(c, { bus, onCommit: host.commit, commitPostsReports: true });
     await settle();
     await sheet.root.querySelector('div.trait')!.click();
     await settle();
@@ -1555,7 +1555,7 @@ describe('posted-roll changes and shared pools through the host batch', () => {
     const c = customSheet([pool, scout]);
     const host = hosted([ok, ok]);
     const bus = new SheetBus();
-    const sheet = render(c, { bus, onV2Commit: host.commit, v2CommitReports: true });
+    const sheet = render(c, { bus, onCommit: host.commit, commitPostsReports: true });
     await settle();
     void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
     await settle();
@@ -1576,7 +1576,7 @@ describe('posted-roll changes and shared pools through the host batch', () => {
       steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, max: 5, pool: 'favor' } as Step] };
     const c = customSheet([pool]);
     const host = hosted([ok]);
-    const sheet = render(c, { onV2Commit: host.commit, v2CommitReports: true });
+    const sheet = render(c, { onCommit: host.commit, commitPostsReports: true });
     await settle();
     const input = sheet.root.querySelector('.v2-header-resources')!.querySelectorAll('input').find(item => item.ariaLabel === 'Favor')!;
     input.value = '5';
@@ -1597,9 +1597,9 @@ describe('v2 chat action buttons show their source on hover', () => {
     const c = customSheet([afterAction]);
     c.features[0].text = 'Drills text: catch your breath.';
     const bus = new SheetBus();
-    renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: applyingCommit(c) });
+    renderSheetView({ character: c, bus, onRoll: () => true, onCommit: applyingCommit(c) });
     await settle();
-    const actions = await bus.v2RollActions!(postedMessage({ source: 'trait:Agility,action,feat:Drills' }));
+    const actions = await bus.rollActions!(postedMessage({ source: 'trait:Agility,action,feat:Drills' }));
     expect(actions).toHaveLength(1);
     const element = actions[0].element as unknown as FakeElement;
     const anchor = element.querySelectorAll('div').find(node => node.className.includes('action-source-anchor'))!;
@@ -1619,7 +1619,7 @@ describe('v2 posted action reports carry their source for the chat hover', () =>
     c.features[0].text = 'Once per rest, catch your breath.';
     expect(syncAutomationState(c)).toBeUndefined();
     const commit = applyingCommit(c);
-    const { root } = render(c, { onV2Commit: commit });
+    const { root } = render(c, { onCommit: commit });
     await settle();
     await root.querySelectorAll('button').find(button => button.text().includes('Second Wind'))!.click();
     await settle();

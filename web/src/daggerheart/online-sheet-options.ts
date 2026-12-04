@@ -27,27 +27,27 @@ export function applyLinkedActors(linked: LinkedActors, message: LinkedActorsMes
  * are saved before a batch, and the committed sheet is shown after it or after a conflict). The party is every other active
  * player character; `connected` tells whether its player is online.
  */
-export function v2HostSheetOptions(actorId: string, save: () => SheetSave | undefined, actors: () => readonly Actor[],
-  connected: (playerId: string) => boolean, linked?: LinkedActors): Pick<SheetViewOptions, 'onV2Commit' | 'v2CommitReports' | 'v2Party' | 'v2WatchSaves' | 'v2Actors' | 'v2SelfUses'> {
+export function hostSheetOptions(actorId: string, save: () => SheetSave | undefined, actors: () => readonly Actor[],
+  connected: (playerId: string) => boolean, linked?: LinkedActors): Pick<SheetViewOptions, 'onCommit' | 'commitPostsReports' | 'partyMembers' | 'watchSaves' | 'partyActors' | 'selfSpentUses'> {
   const party = (): PartyMember[] => actors().filter(actor => !actor.disabled && actor.id !== actorId && !!actor.ownerId)
     .map(actor => ({ id: actor.id, name: actor.name, connected: connected(actor.ownerId) }));
   // Every other active actor, NPC tokens included; those without a host-linked copy are known by identity only
   // (`sheetless`, offered by `selectTargets from: "anyActor"` alone).
   const others = () => actors().filter(actor => !actor.disabled && actor.id !== actorId);
   return {
-    v2Party: party,
+    partyMembers: party,
     // The party members a workflow can act on, staged from their host-linked copies.
-    ...linked && { v2Actors: () => ({ ...Object.fromEntries(others().map(actor => [actor.id, sheetlessActor(actor.id, actor.name)])),
+    ...linked && { partyActors: () => ({ ...Object.fromEntries(others().map(actor => [actor.id, sheetlessActor(actor.id, actor.name)])),
       ...Object.fromEntries(party().flatMap(member => {
         const copy = linked.get(member.id);
         return copy ? [[member.id, { ...linkedActorSnapshot(copy), name: member.name, connected: member.connected }]] : [];
       })) }) },
     // The character's own spent limited uses, as the host lists them in its copy.
-    ...linked && { v2SelfUses: () => linked.get(actorId)?.spentUses ?? [] },
-    v2CommitReports: true,
+    ...linked && { selfSpentUses: () => linked.get(actorId)?.spentUses ?? [] },
+    commitPostsReports: true,
     // The sheet's browser-run watch rules run after each saved local change (the host runs its own, `isHostWatch`).
-    v2WatchSaves: listener => save()?.onSaved?.(listener),
-    onV2Commit: hostCommit({
+    watchSaves: listener => save()?.onSaved?.(listener),
+    onCommit: hostCommit({
       actors: () => ({ self: actorId, ...Object.fromEntries(others().map(actor => [actor.id, actor.id])) }),
       prepare: async () => { await save()?.flush(); },
       refresh: async state => {

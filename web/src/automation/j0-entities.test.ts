@@ -13,7 +13,7 @@ import { buildRequestBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { CANCELLED, runRule, summonPools, summonProblem, type RuntimeSource, type SummonRequest } from './runtime';
 import type { Automation, Rule } from './schema';
-import { actionReport, commitRuns, ruleBlocker, sourceView, type V2CommitRequest } from '../daggerheart/automation/surfaces';
+import { actionReport, commitRuns, ruleBlocker, sourceView, type CommitRequest } from '../daggerheart/automation/surfaces';
 import { validateCatalog } from './validate';
 import { withTexts } from '../test-support/automation-texts';
 import { entityField, sourceRow, summonDialog } from '../daggerheart/automation/widgets';
@@ -143,7 +143,7 @@ describe('summons', () => {
     expect(runs[0].report.lines).toEqual(['spent 1 Stress', 'summoned 1 Fate Spirit (First Circle)', 'summoned 1 Divine Manifestation (Fourth Circle)',
       'gained 3 Extra Hope dice']);
     expect(runs.slice(1).map(item => item.report.lines)).toEqual([[], []]);
-    const request: V2CommitRequest = { actor: 'self', sources: run.sources, label: 'Summon Entities', runs };
+    const request: CommitRequest = { actor: 'self', sources: run.sources, label: 'Summon Entities', runs };
     const batch = buildRequestBatch(request, { self: 'pc-1' });
     expect(batch.runs!.map(item => [item.operations, item.rule])).toEqual([[1, 'action-summon'], [1, 'action-summon'], [2, 'action-summon']]);
     expect(batch.operations.map(op => op.type)).toEqual(['spend', 'change', 'change', 'change']);

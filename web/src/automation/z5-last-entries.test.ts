@@ -10,7 +10,7 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage } from '../daggerheart/damage';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncEffectDependencies } from '../daggerheart/engine';
-import { rollContext, V2_PLAIN_ROLL_TAG } from '../daggerheart/rollbuttons';
+import { rollContext, PLAIN_ROLL_TAG } from '../daggerheart/rollbuttons';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { linkedActorSnapshot, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
@@ -241,7 +241,7 @@ describe('Invigoration', () => {
     const roll = (source: string) => ({ id: 1, ts: 1, from: 'P', fromId: 'p', actorId: 'pc-1', expression: '0+2d6', rolls: [6, 2], total: 8,
       kind: 'dice', source }) as never;
     expect(rollContext(roll('featureAction:card:Invigoration:restore'))).toMatchObject({ kind: 'damage', dice: [6, 2] });
-    expect(rollContext(roll(`featureAction:card:Invigoration:restore,${V2_PLAIN_ROLL_TAG}`))).toBeNull();
+    expect(rollContext(roll(`featureAction:card:Invigoration:restore,${PLAIN_ROLL_TAG}`))).toBeNull();
   });
 
   it('fails with its message when no character has a spent use', async () => {

@@ -6,9 +6,9 @@ import type { HelpAllyRequest } from '../help-ally';
 import type { DeathMove, DeathMoveExtras, DeathOptions } from '../death';
 import type { SharedEntry } from '../../shared-cards';
 import type { CardPreferences } from '../card-preferences';
-import type { V2Commit } from '../automation/surfaces';
+import type { SheetCommit } from '../automation/surfaces';
 import type { PartyMember } from '../../automation/runtime';
-import type { V2SheetOptions } from './automation-context';
+import type { AutomationSheetOptions } from './automation-context';
 import type { RollRequest, SheetBus } from './sheet-bus';
 
 export interface SheetViewOptions {
@@ -49,20 +49,20 @@ export interface SheetViewOptions {
    * Applies staged automation v2 results (Online Play: `hostCommit`, one atomic host batch per request). Without it the
    * sheet shows an in-app notice instead and applies nothing.
    */
-  onV2Commit?: V2Commit;
-  /** `onV2Commit` posts each request's chat reports itself, with the commit; the sheet then does not log them. */
-  v2CommitReports?: boolean;
+  onCommit?: SheetCommit;
+  /** `onCommit` posts each request's chat reports itself, with the commit; the sheet then does not log them. */
+  commitPostsReports?: boolean;
   /** The party v2 `selectTargets` steps offer beside this character. */
-  v2Party?: () => readonly PartyMember[];
+  partyMembers?: () => readonly PartyMember[];
   /** Snapshots of the party members a v2 workflow can act on (their host-linked copies), by actor ID. */
-  v2Actors?: () => Record<string, import('../../automation/evaluate').ActorSnapshot>;
+  partyActors?: () => Record<string, import('../../automation/evaluate').ActorSnapshot>;
   /** This character's spent limited uses as its host-linked copy lists them (a v2 `restoreUse` offers them). */
-  v2SelfUses?: () => readonly import('../../automation/schema').SpentUse[];
+  selfSpentUses?: () => readonly import('../../automation/schema').SpentUse[];
   /**
    * Registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
-   * (the sheet runs its browser-run watch rules from it, `v2WatchRules`). Without it no browser watch rule runs.
+   * (the sheet runs its browser-run watch rules from it, `runWatchRules`). Without it no browser watch rule runs.
    */
-  v2WatchSaves?: (listener: (previous: CharacterSheet) => void) => void;
+  watchSaves?: (listener: (previous: CharacterSheet) => void) => void;
 }
 
 /** What the roll and dialog helpers of a rendered sheet work with. */
@@ -73,7 +73,7 @@ export interface SheetCore {
   /** The sheet's root element, which dialogs opened from the sheet attach to. */
   readonly root: HTMLElement;
   /** The automation v2 options of this sheet (commit path, roll performers, read-only state). */
-  readonly v2: V2SheetOptions;
+  readonly v2: AutomationSheetOptions;
   /** Rebuilds the sheet; `save` (default true) also reports a change to the host. */
   render(save?: boolean): void;
 }

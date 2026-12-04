@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { assignInstanceIds, hasUnassignedV2Row, readAutomationState } from './automation-state';
+import { assignInstanceIds, hasUnassignedSourceRow, readAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
 import { subclassesOf, type RulesData } from './rules';
@@ -18,15 +18,15 @@ describe('a Copycat card borrowing a v2 card', () => {
     const surge = entry(liveFiles, 'domain-cards', 'full-surge');
     c.loadout = [{ name: 'Copycat', domain: 'Midnight', type: 'Ability', level: 1, recall: 0, text: '',
       borrowedCard: { card: cardFrom(surge, c) } } as never];
-    expect(hasUnassignedV2Row(c)).toBe(true);
+    expect(hasUnassignedSourceRow(c)).toBe(true);
     assignInstanceIds(c);
-    expect(hasUnassignedV2Row(c)).toBe(false);
+    expect(hasUnassignedSourceRow(c)).toBe(false);
     // A borrowed card without v2 automation is no such row.
     const plain = entry(liveFiles, 'domain-cards', 'full-surge');
     delete plain.automation;
     c.loadout[0].borrowedCard!.card = cardFrom(plain, c);
     delete c.loadout[0].instanceId;
-    expect(hasUnassignedV2Row(c)).toBe(false);
+    expect(hasUnassignedSourceRow(c)).toBe(false);
   });
 });
 

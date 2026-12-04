@@ -9,7 +9,7 @@ import { validateCatalog } from '../automation/validate';
 import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from '../test-support/transfer-claims';
-import { v2Claim } from './sheet/sheet-actions';
+import { claimButton } from './sheet/sheet-actions';
 
 interface Fixture { description: string; converted: { id: string; automation: V2Automation }; cases: (TransferCase & { batch: Record<string, unknown> })[] }
 
@@ -105,7 +105,7 @@ describe('Share the Burden on the claimant\'s sheet', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const asked: { min: number; max: number }[] = [];
     // The caster has 2 free Stress slots and the claimant 3 marked: up to 2.
-    const claim = (await v2Claim(c, { interactions: () => ({ requestAmount: async request => { asked.push({ min: request.min, max: request.max }); return undefined as never; } }) },
+    const claim = (await claimButton(c, { interactions: () => ({ requestAmount: async request => { asked.push({ min: request.min, max: request.max }); return undefined as never; } }) },
       { id: 41, ts: 410, claims: message.actionBenefits! }, 'action-use-claim-transfer'))!;
     expect(claim.blocker).toBeUndefined();
     await claim.run();
@@ -119,7 +119,7 @@ describe('Share the Burden on the claimant\'s sheet', () => {
       const item: TransferCase = { ...CASES[0], caster: { ...CASES[0].caster, stress: caster } };
       const c = claimant(2, mine);
       expect(syncAutomationState(c)).toBeUndefined();
-      const claim = (await v2Claim(c, {}, { id: 41, ts: 410, claims: report('claim:caster:burden-v2', item, name, automation).actionBenefits! },
+      const claim = (await claimButton(c, {}, { id: 41, ts: 410, claims: report('claim:caster:burden-v2', item, name, automation).actionBenefits! },
         'action-use-claim-transfer'))!;
       expect(claim.blocker).toBe('There is no Stress to transfer.');
     }

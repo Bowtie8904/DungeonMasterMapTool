@@ -25,12 +25,12 @@ export interface DamageEvent { amount: number; severity: number; markedHp: numbe
   markedHpWithout: number }
 
 /** A v2 mitigation option: the source and its `damage.before` rule, or why the source's rules cannot be read. */
-export interface V2Mitigation { source?: RuntimeSource; rule?: Rule; problem?: string }
+export interface SourceMitigation { source?: RuntimeSource; rule?: Rule; problem?: string }
 
 /** The v2 sources of one sheet and a runtime context over them, built once per damage computation. */
-export interface V2Scope { ctx: RuntimeContext; sources: RuntimeSource[]; byAutomation: Map<unknown, RuntimeSource> }
+export interface MitigationScope { ctx: RuntimeContext; sources: RuntimeSource[]; byAutomation: Map<unknown, RuntimeSource> }
 
-export function v2Scope(c: CharacterSheet): V2Scope {
+export function mitigationScope(c: CharacterSheet): MitigationScope {
   const { sources } = sheetSources(c);
   return { ctx: sheetContext(c, { sources }), sources, byAutomation: new Map(sources.map(source => [source.automation, source])) };
 }
@@ -46,7 +46,7 @@ const STATIC = (type: DamageEvent['type'] = 'physical', amount = 0): DamageEvent
  * opens, before the damage is known). A source the sheet cannot run, or a condition that cannot be evaluated, still lists one
  * option that carries the problem as its blocker, so the dialog shows it instead of silently dropping the mitigation.
  */
-export function v2SourceMitigations(scope: V2Scope, automation: Automation, name: string): V2Mitigation[] {
+export function sourceMitigations(scope: MitigationScope, automation: Automation, name: string): SourceMitigation[] {
   const rules = Array.isArray(automation.rules) ? automation.rules.filter(rule => rule && typeof rule === 'object' && damageBefore(rule)) : [];
   if (!rules.length) return [];
   const source = scope.byAutomation.get(automation);
@@ -60,24 +60,24 @@ export function v2SourceMitigations(scope: V2Scope, automation: Automation, name
 
 type Results = Readonly<Record<string, RuntimeValue>>;
 
-function number(scope: V2Scope, v2: V2Mitigation, value: NumberValue, index: number, field: string, damage: DamageEvent, results?: Results): number {
+function number(scope: MitigationScope, v2: SourceMitigation, value: NumberValue, index: number, field: string, damage: DamageEvent, results?: Results): number {
   return numberAt(scope, v2, value, `${pointer(v2)}/steps/${index}/${field}`, damage, results);
 }
 
-function numberAt(scope: V2Scope, v2: V2Mitigation, value: NumberValue, path: string, damage: object, results?: Results): number {
+function numberAt(scope: MitigationScope, v2: SourceMitigation, value: NumberValue, path: string, damage: object, results?: Results): number {
   if (typeof value === 'number') return value;
   const result = ruleValue(scope.ctx, v2.source!, v2.rule!, value, path, 'number', eventData(damage), results);
   if (!result.ok) throw new Error(result.diagnostic.message);
   return result.value as number;
 }
 
-function pointer(v2: V2Mitigation): string {
+function pointer(v2: SourceMitigation): string {
   const index = v2.source!.automation.rules.indexOf(v2.rule!);
   return index < 0 ? '' : `/rules/${index}`;
 }
 
 /** The character-pool ID a resource reference of the rule's source names (a declared shared pool or a binding). */
-function resourceKey(scope: V2Scope, source: RuntimeSource, ref: ResourceRef): string {
+function resourceKey(scope: MitigationScope, source: RuntimeSource, ref: ResourceRef): string {
   if ('track' in ref) return ref.track;
   if ('resource' in ref) {
     const pools = poolDeclarations(source.automation);
@@ -92,12 +92,12 @@ type Adjust = Extract<Step, { type: 'adjustDamage' }>;
 
 /**
  * The option in v1's shape for the code-owned arithmetic of `computeDamage`: the stage gates (`damageGate`) and the
- * adjustments (`adjustDamage`) evaluated against `damage`. Costs are left out (see `v2Costs`). The dialog controls
+ * adjustments (`adjustDamage`) evaluated against `damage`. Costs are left out (see `mitigationCosts`). The dialog controls
  * (`requestAmount` is v1's `quantity`, `choose` its `recoveryChoice`), the dice flags (`hidden`, `post`), the Fear the host grants
  * (`changeFear`) and the item to consume are read here too; `quantity` is the amount the player chose for a rule that asks for one.
  * Throws an `Error` naming the problem when a value cannot be evaluated or the rule declares an adjustment twice.
  */
-export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, quantity = 1): ListedOption {
+export function mitigationOption(scope: MitigationScope, v2: SourceMitigation, damage: DamageEvent, quantity = 1): ListedOption {
   const rule = v2.rule!;
   const trigger = rule.trigger.type === 'event' ? rule.trigger : undefined;
   const option: ListedOption = { id: rule.id, label: ruleText(rule, 'label'),
@@ -265,7 +265,7 @@ function consequenceProblem(step: Step): string | undefined {
 }
 
 /** The steps the damage resolution applies after the damage (see `consequenceProblem`). */
-export function hasV2Consequences(v2: V2Mitigation): boolean {
+export function hasMitigationConsequences(v2: SourceMitigation): boolean {
   return !!v2.rule?.steps.some(step => !DECLARATIONS.has(step.type));
 }
 
@@ -273,7 +273,7 @@ export function hasV2Consequences(v2: V2Mitigation): boolean {
  * Whether the option changes something the host settles from the option's fields when it resolves the damage (v1
  * `clearStress`: the host recomputes Stress and Hope), so the dialog commits through the host (see `MitigationRules.legacyOption`).
  */
-export function v2ClearsStress(v2: V2Mitigation): boolean {
+export function mitigationClearsStress(v2: SourceMitigation): boolean {
   return !!v2.rule?.steps.some(step => step.type === 'change' && 'track' in step.resource && step.resource.track === 'stress');
 }
 
@@ -301,17 +301,17 @@ export interface AppliedDamage { amount: number; severity: number; markedHp: num
  * dialog's quantity and selection. Throws an `Error` naming the problem when a value cannot be evaluated; `damage.ts` checks that on
  * a copy of the sheet before it applies anything.
  */
-export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage: AppliedDamage, roll: DiceRoll): string[] {
+export function applyMitigationConsequences(c: CharacterSheet, v2: SourceMitigation, damage: AppliedDamage, roll: DiceRoll): string[] {
   const rule = v2.rule!;
   const label = ruleText(rule, 'label');
   const lines: string[] = [];
   const results: Record<string, RuntimeValue> = {};
-  let scope: V2Scope | undefined;
+  let scope: MitigationScope | undefined;
   let source = v2.source!;
   // Each step reads the sheet as the earlier steps left it (a report of a pool after the pool was gained).
   const current = () => {
     if (!scope) {
-      scope = v2Scope(c);
+      scope = mitigationScope(c);
       source = scope.sources.find(item => item.key === v2.source!.key) ?? v2.source!;
     }
     return scope;
@@ -485,16 +485,16 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
  * Applies the `damage.after` rules of a v2 loadout card after the damage (v1 `conditionalDamageRewards`, applied by
  * `applyDamage` in card order after the costs): each automatic rule whose condition holds against the resolved damage
  * (`event.damage {amount, severity, markedHp, type, armorMarked}`, as the effect lifecycle's damage.after) applies its steps as
- * mitigation consequences do (`applyV2Consequences`). A rule that cannot be applied (a value or condition that cannot be evaluated,
+ * mitigation consequences do (`applyMitigationConsequences`). A rule that cannot be applied (a value or condition that cannot be evaluated,
  * a step the resolution cannot apply) changes nothing and adds a line naming the problem, so it is never dropped silently.
  */
-export function applyV2DamageRules(c: CharacterSheet, automation: Automation, name: string,
+export function applyDamageRules(c: CharacterSheet, automation: Automation, name: string,
   damage: { amount: number; severity: number; markedHp: number; type: DamageEvent['type']; armorMarked: number }, roll: DiceRoll): string[] {
   const rules = automation.rules.filter(rule => rule.trigger.type === 'event' && rule.trigger.event === 'damage.after');
   if (!rules.length) return [];
   const lines: string[] = [];
   for (const rule of rules) {
-    const scope = v2Scope(c);
+    const scope = mitigationScope(c);
     const source = scope.byAutomation.get(automation);
     if (!source) {
       lines.push(`${name}: this automation v2 source cannot run, so its damage rules were not applied.`);
@@ -512,12 +512,12 @@ export function applyV2DamageRules(c: CharacterSheet, automation: Automation, na
     const applied: AppliedDamage = { ...damage };
     try {
       // Applied to a copy first, so a step that fails changes nothing.
-      applyV2Consequences(structuredClone(c), { source, rule }, applied, () => 1);
+      applyMitigationConsequences(structuredClone(c), { source, rule }, applied, () => 1);
     } catch (error) {
       lines.push(`${name}: ${ruleText(rule, 'label')} was not applied (${(error as Error).message}).`);
       continue;
     }
-    lines.push(...applyV2Consequences(c, { source, rule }, applied, roll));
+    lines.push(...applyMitigationConsequences(c, { source, rule }, applied, roll));
   }
   return lines;
 }
@@ -535,7 +535,7 @@ const isProtected = (effect: CharacterSheet['effects'][number]) => !!effect.dmMa
  * its `spend` steps, `armorCost` (per Armor Slot the damage marks) from its `adjustDamage armorCost` steps, keyed like v1 (a core
  * track or a character pool ID), in step order.
  */
-export function v2Costs(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent): { cost: Record<string, number>; armorCost: Record<string, number> } {
+export function mitigationCosts(scope: MitigationScope, v2: SourceMitigation, damage: DamageEvent): { cost: Record<string, number>; armorCost: Record<string, number> } {
   const cost: Record<string, number> = {};
   const armorCost: Record<string, number> = {};
   v2.rule!.steps.forEach((step, index) => {
@@ -551,7 +551,7 @@ export function v2Costs(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent): 
 }
 
 /** The `use` steps of the option: each counter of its source and its reset period. */
-export function v2Uses(scope: V2Scope, v2: V2Mitigation): { key: string; counter: string; max: number; used: number; per: string }[] {
+export function mitigationUses(scope: MitigationScope, v2: SourceMitigation): { key: string; counter: string; max: number; used: number; per: string }[] {
   return v2.rule!.steps.flatMap(step => {
     if (step.type !== 'use') return [];
     const uses = counterUses(scope.ctx, v2.source!, step.counter);
@@ -565,7 +565,7 @@ export function v2Uses(scope: V2Scope, v2: V2Mitigation): { key: string; counter
  * exhausted `use`, a false `require` (its `unavailable` message) and a `spend` of a pool no active source defines. Its
  * `require` steps see the damage type and amount entered, with `severity` and `markedHp` 0.
  */
-export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, item?: Pick<InventoryItem, 'qty'>): string | null {
+export function mitigationRuleBlocker(scope: MitigationScope, v2: SourceMitigation, damage: DamageEvent, item?: Pick<InventoryItem, 'qty'>): string | null {
   if (v2.problem) return v2.problem;
   try {
     for (const [index, step] of v2.rule!.steps.entries()) {
@@ -594,7 +594,7 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent,
 }
 
 /** The label of a character pool an active v2 source shares (`resource {pool}`), for cost lines and blockers. */
-export function v2PoolLabel(scope: V2Scope, pool: string): string | undefined {
+export function mitigationPoolLabel(scope: MitigationScope, pool: string): string | undefined {
   // The holder's mirror of the applying character's pool is named by its binding.
   if (isSourcePoolKey(pool)) return sourcePoolLabel(scope.sources.filter(source => !source.inactive), pool);
   for (const source of scope.sources) {
@@ -607,7 +607,7 @@ export function v2PoolLabel(scope: V2Scope, pool: string): string | undefined {
 }
 
 /** Spends one use of each counter, writing the source's saved v2 state as the runtime's `use` step does. */
-export function spendV2Use(c: CharacterSheet, source: RuntimeSource, counter: string, used: number, per: string): void {
+export function spendMitigationUse(c: CharacterSheet, source: RuntimeSource, counter: string, used: number, per: string): void {
   const state = c.automationState ??= { version: 1, sources: {} };
   const record = state.sources[source.key] ??= { source: { kind: source.kind, name: source.name.slice(0, 1024) } };
   (record.counters ??= {})[counter] = { used: used + 1, per: per as never };

@@ -328,7 +328,7 @@ export const ADJUST_RULE = 'manual-resource-adjust';
  * equals the current one, and an error message when the run fails.
  */
 export async function resourceAdjustment(ctx: RuntimeContext, source: RuntimeSource, id: string, value: number,
-  labels: SurfaceLabels): Promise<V2CommitRun | string | undefined> {
+  labels: SurfaceLabels): Promise<CommitRun | string | undefined> {
   const step = declarations(source.automation).resources.find(item => item.id === id);
   if (!step) return `${source.name} has no resource "${id}".`;
   if (!Number.isFinite(value)) return `${step.label}: enter a whole number.`;
@@ -1027,7 +1027,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
 }
 
 /** One staged run of a commit request. */
-export interface V2CommitRun {
+export interface CommitRun {
   source: RuntimeSource;
   /** Rule ID that produced the result. */
   rule: string;
@@ -1074,19 +1074,19 @@ export function isPostedRollChange(op: Operation): boolean {
  * Staged, completed runs handed to the owner for committing together. Each run starts from the previous run's
  * staged state. The callback decides how to apply them and applies all or nothing.
  */
-export interface V2CommitRequest {
+export interface CommitRequest {
   /** Workflow actor ID of the acting character. */
   actor: string;
   sources: readonly RuntimeSource[];
   /** What is being applied, for messages. */
   label: string;
-  runs: V2CommitRun[];
+  runs: CommitRun[];
   /**
    * The chat reports that record this request, in order (the sheet's "ACTION USED" cards). An adapter that records its
    * commit in the chat (the host batch) posts exactly these, atomically with the commit; an empty list posts nothing.
    * Undefined leaves the record to the adapter's default.
    */
-  reports?: V2Report[];
+  reports?: ActionReport[];
   /**
    * What an earlier commit of the same interaction already applied (a requested roll's paid prefix and posted roll), so a
    * failure of this one reports that rather than "Nothing was applied".
@@ -1105,7 +1105,7 @@ export interface V2CommitRequest {
 }
 
 /** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */
-export interface V2Report { title: string; lines: string[]; rollSource?: RollSource;
+export interface ActionReport { title: string; lines: string[]; rollSource?: RollSource;
   /**
    * The rule's chat follow-up (`Rule.followUp`) and the source instance of the run that produced this report, which the
    * host resolves against that run and attaches to the posted report as `actionFollowUp`.
@@ -1119,11 +1119,11 @@ export interface V2Report { title: string; lines: string[]; rollSource?: RollSou
   invite?: { rule: string; source: string; maxClaims?: number } }
 
 /** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
-export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;
+export type SheetCommit = (request: CommitRequest) => Promise<boolean>;
 
 /** A commit run of a completed result: folded operations move from the result to `folded`. */
 export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed, labels: SurfaceLabels,
-  options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): V2CommitRun {
+  options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): CommitRun {
   // After a roll, changes of the posted roll are state changes the host applies; everything else of the pipeline is folded.
   const folded = (op: Operation) => FOLDED_OPERATIONS.has(op.type) && !(options.phase === 'after' && isPostedRollChange(op));
   return {
@@ -1144,10 +1144,10 @@ export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
  * and state writes as its own source's; the first run carries the whole run's report and the others none.
  */
 export function commitRuns(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule, result: Completed,
-  labels: SurfaceLabels, options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): V2CommitRun[] {
+  labels: SurfaceLabels, options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): CommitRun[] {
   const whole = commitRun(ctx, source, rule, result, labels, options);
   if (!result.segments) return [whole];
-  const runs: V2CommitRun[] = [];
+  const runs: CommitRun[] = [];
   let before = ctx.state;
   let start = 0;
   for (const segment of result.segments) {
@@ -1164,8 +1164,8 @@ export function commitRuns(ctx: RuntimeContext, sources: readonly RuntimeSource[
 }
 
 export type RunOutcome =
-  | { status: 'applied'; request: V2CommitRequest }
-  | { status: 'notApplied'; request: V2CommitRequest }
+  | { status: 'applied'; request: CommitRequest }
+  | { status: 'notApplied'; request: CommitRequest }
   | { status: 'cancelled' }
   | { status: 'skipped'; message: string }
   | { status: 'failed'; message: string }
@@ -1179,10 +1179,10 @@ export type RunOutcome =
  * roll operations, or nothing at all) is applied without calling `commit`.
  */
 export async function runAndCommit(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule,
-  labels: SurfaceLabels, commit: V2Commit, options: { event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef;
+  labels: SurfaceLabels, commit: SheetCommit, options: { event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef;
     confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined;
-    /** The request's chat reports (`V2CommitRequest.reports`), derived from its run. */
-    reports?: (run: V2CommitRun) => V2Report[] } = {}): Promise<RunOutcome> {
+    /** The request's chat reports (`CommitRequest.reports`), derived from its run. */
+    reports?: (run: CommitRun) => ActionReport[] } = {}): Promise<RunOutcome> {
   const label = ruleText(rule, 'label');
   const blockerBefore = await ruleBlocker(ctx, source, rule, options.event);
   if (blockerBefore) return { status: 'blocked', message: blockerBefore };
@@ -1206,7 +1206,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   const blocker = options.check?.(result);
   if (blocker) return { status: 'blocked', message: blocker };
   const runs = commitRuns(ctx, sources, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll });
-  const request: V2CommitRequest = { actor: ctx.actor, sources, label, runs,
+  const request: CommitRequest = { actor: ctx.actor, sources, label, runs,
     ...options.reports && { reports: options.reports(runs[0]) } };
   if (!needsCommit(request)) return { status: 'applied', request };
   return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
@@ -1216,7 +1216,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
  * True when a request has state changes to apply, or an after-roll run whose per-roll claim the host must record; before-roll
  * runs that only fold into a roll need no commit.
  */
-export function needsCommit(request: V2CommitRequest): boolean {
+export function needsCommit(request: CommitRequest): boolean {
   // A claim is recorded by the host, and an invitation attached by it, even when the run changed nothing.
   return request.runs.some(run => run.result.operations.length > 0 || run.roll !== undefined) || request.claim !== undefined
     || !!request.reports?.some(report => report.invite !== undefined);
@@ -1304,7 +1304,7 @@ export interface OutgoingDamageSetting {
   matchingDice?: boolean;
   /** `proficiency` applies only while the damage roll is a critical hit ; the roll owner filters it. */
   critical?: boolean;
-  /** The option rerolls damage dice below a value its staged run evaluates (`V2RollStage.rerollBelow`). */
+  /** The option rerolls damage dice below a value its staged run evaluates (`RollStage.rerollBelow`). */
   rerollBelow?: boolean;
   /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
   maximize?: number;
@@ -1382,7 +1382,7 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
       case 'rollDifficulty': if (duality && typeof op.value === 'number') fold.difficulty = op.value; break;
       case 'rollTrait': if (typeof op.trait === 'string') fold.trait ??= op.trait; break;
       case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
-      // The roll owner reads these from the selected rows (`V2RollPanel.outgoing`); the staged run only has to accept them.
+      // The roll owner reads these from the selected rows (`RollPanel.outgoing`); the staged run only has to accept them.
       case 'outgoingDamage': break;
       case 'adjustDamage': case 'damageGate': problem = adjustDamageBlocker(label); break;
       case 'rollOutcome': problem = cannotApply(label, 'outcome before the roll'); break;

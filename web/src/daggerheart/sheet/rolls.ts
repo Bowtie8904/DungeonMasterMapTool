@@ -16,14 +16,14 @@ import { companionAvailable, companionWeapon } from '../companion';
 import { countText, damageRollLabel } from '../texts';
 import { sharedText } from '../text-catalog';
 import { pickCopycatCard } from '../copycat-view';
-import { rerollRequestFor, V2_PLAIN_ROLL_TAG, v2WeaponEffectTag, v2WeaponTag } from '../rollbuttons';
+import { rerollRequestFor, PLAIN_ROLL_TAG, weaponEffectTag, weaponRuleTag } from '../rollbuttons';
 import { postedRoll } from './posted-roll';
 import { requestedRollTags, requestedRollTrait } from './automation-context';
-import { v2AutomaticRollTriggers, v2RollRewardBonus, v2RollTriggers } from './roll-triggers';
-import { v2DamageRule, v2RunAction } from './sheet-actions';
-import { v2RollPanel, type V2RollPanel } from './roll-panel';
+import { automaticRollTriggers, sourceRollRewardBonus, rollTriggerActions } from './roll-triggers';
+import { weaponDamageRule, runSourceAction } from './sheet-actions';
+import { buildRollPanel, type RollPanel } from './roll-panel';
 import type { SheetRollInput } from '../sheet-roll-event';
-import { openRollDialog, type DamageDialogHooks, type V2RollSetup } from './roll-dialog';
+import { openRollDialog, type DamageDialogHooks, type RollPanelSetup } from './roll-dialog';
 import type { RollRequest, SheetBus, WeaponDamageAction } from './sheet-bus';
 import type { SheetCore } from './options';
 
@@ -63,7 +63,7 @@ export class SheetRolls {
       const full: RollRequest = { ...r, ref, source: r.source ?? source, ...(rollSource ? { rollSource } : {}), ...(weapon ? { weapon } : {}), ...(opts.actorId ? { actorId: opts.actorId } : {}) };
       onRef?.(ref);
       // Recorded before the send: a transactional roll (host-owned options) is broadcast by the host before it answers, and
-      // the roll's automatic v2 triggers (bus.v2RollPosted) only run for a roll this sheet has recorded. An unsent roll is forgotten.
+      // the roll's automatic v2 triggers (bus.rollPosted) only run for a roll this sheet has recorded. An unsent roll is forgotten.
       if (opts.bus) {
         const input = details ? { ...details, tags: full.source?.split(',').filter(Boolean) ?? details.tags }
           : { tags: full.source?.split(',').filter(Boolean) ?? [], ...(full.rollSource && { rollSource: full.rollSource }) };
@@ -79,9 +79,9 @@ export class SheetRolls {
   }
 
   /** v2 roll options for a roll dialog; `tags` are the dialog's current roll tags. */
-  v2Roll(input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, nested?: NestedRuns): V2RollSetup {
+  v2Roll(input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, nested?: NestedRuns): RollPanelSetup {
     const { c, v2 } = this.sheet;
-    return Object.assign((tags: string[]): V2RollPanel | undefined => v2RollPanel(c, v2, { ...input, tags: extraTags(tags) }, nested),
+    return Object.assign((tags: string[]): RollPanel | undefined => buildRollPanel(c, v2, { ...input, tags: extraTags(tags) }, nested),
       { rollInput: (tags: string[]) => ({ tags: extraTags(tags), ...input.rollSource && { rollSource: input.rollSource } }) });
   }
 
@@ -175,8 +175,8 @@ export class SheetRolls {
     if (request.weapon !== undefined && !weapon) return Promise.reject(new Error(sharedText('sheet.requestedRoll.damageGone')));
     // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule; a rule of an
     // effect the action applies is named with the effect's key, and the button runs it on the applied effect.
-    if (weapon && request.origin && request.weapon !== undefined) targets.push(v2WeaponTag(request.origin.source, request.weapon),
-      ...request.weaponEffect !== undefined ? [v2WeaponEffectTag(request.weaponEffect)] : []);
+    if (weapon && request.origin && request.weapon !== undefined) targets.push(weaponRuleTag(request.origin.source, request.weapon),
+      ...request.weaponEffect !== undefined ? [weaponEffectTag(request.weaponEffect)] : []);
     const v2 = this.v2Roll({ ...(weapon && { weapon }), ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, nested);
     const bonus = rollBonus(c, targets, weapon, false, v2.rollInput(targets));
     return new Promise(resolve => {
@@ -280,7 +280,7 @@ export class SheetRolls {
     const base = request.base?.value ?? 0;
     // A roll tagged for a feature action is marked as a v2 plain roll, which the card-named roll contexts
     // (rollbuttons.ts rollContext) leave alone.
-    const plainTags = actionTag.length ? [...actionTag, V2_PLAIN_ROLL_TAG] : actionTag;
+    const plainTags = actionTag.length ? [...actionTag, PLAIN_ROLL_TAG] : actionTag;
     const post = () => this.send(plainTags.join(','), undefined, rollSource, undefined, { tags: plainTags, ...(rollSource && { rollSource }) })({
       label: request.label.slice(0, 80), expression: `${base}+${dice}`, ...consequence,
       contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
@@ -367,13 +367,13 @@ export class SheetRolls {
       return true;
     };
     v2.performRoll = (request, title, requestedBy, nested) => this.performRoll(bus, request, title, requestedBy, nested);
-    bus.v2RollActions = (m, viewerPlayer) => {
+    bus.rollActions = (m, viewerPlayer) => {
       const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId, viewerPlayer);
-      return posted ? v2RollTriggers(c, v2, posted) : Promise.resolve([]);
+      return posted ? rollTriggerActions(c, v2, posted) : Promise.resolve([]);
     };
-    bus.v2RollReward = m => {
+    bus.chatRollReward = m => {
       const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId);
-      return posted ? v2RollRewardBonus(c, v2, posted) : { hope: 0, stress: 0, rules: [] };
+      return posted ? sourceRollRewardBonus(c, v2, posted) : { hope: 0, stress: 0, rules: [] };
     };
     /** The chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` before its run commits. */
     v2.repeatRoll = async (m, repeat) => {
@@ -388,7 +388,7 @@ export class SheetRolls {
       }
       return sent;
     };
-    bus.v2RollPosted = m => {
+    bus.rollPosted = m => {
       if (!m.ref || !bus.sent.has(m.ref)) return;
       // The commits of what was sent with this roll (its options, the v2 action that asked for it) settle first, then the
       // roll's automatic triggers run on the committed sheet, so neither batch stales the other.
@@ -396,7 +396,7 @@ export class SheetRolls {
       const ref = m.ref;
       void hold.then(async () => {
         const posted = postedRoll(c, m, bus.sent.get(ref));
-        if (posted) await v2AutomaticRollTriggers(c, v2, posted, next => postedRoll(c, next, bus.sent.get(ref)));
+        if (posted) await automaticRollTriggers(c, v2, posted, next => postedRoll(c, next, bus.sent.get(ref)));
       });
     };
     // The next host update of a roll in chat: automatic rules that do not change the roll wait for the ones that do.
@@ -434,12 +434,12 @@ export class SheetRolls {
       // button runs that rule as the attack's damage, with its critical and Fear die. The roll names the rule by source key; a roll
       // without that tag is resolved by the weapon's name.
       const runV2 = (found: { sourceKey: string; ruleId: string }) => {
-        void v2RunAction(c, v2, { ...found, changed: name, rowLabel: name,
+        void runSourceAction(c, v2, { ...found, changed: name, rowLabel: name,
           damage: { critical: critical === true, ...attackFear !== undefined && { attackFear } } })
           .then(message => { if (message) void noticeDialog(message, name); }, (error: Error) => { void noticeDialog(error.message, name); });
         return true;
       };
-      const found = v2DamageRule(c, name, attack?.v2Weapon);
+      const found = weaponDamageRule(c, name, attack?.weaponRule);
       return found ? runV2(found) : false;
     }
     return true;

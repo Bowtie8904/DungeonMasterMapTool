@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { runRule, type Operation } from '../automation/runtime';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { ruleBlocker } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
@@ -17,11 +17,11 @@ import { applyDamage, availableMitigations, computeDamage, type DamageInput } fr
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
 import { dicePoolEffectKeys, dicePoolViews, isPoolDie } from './dice-pool-views';
 import { evalValue } from './engine';
-import { v2RollTriggers } from './sheet/roll-triggers';
+import { rollTriggerActions } from './sheet/roll-triggers';
 import { renderSheetView, SheetBus } from './view';
 
 import type { Automation } from '../automation/schema';
-import { v2RunAction } from './sheet/sheet-actions';
+import { runSourceAction } from './sheet/sheet-actions';
 import { postedRoll } from './sheet/posted-roll';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -152,10 +152,10 @@ describe('Prayer Dice: spending a die on a roll', () => {
     const c = seraph(LIVE, 3, false);
     await rollV2(c, [3, 3, 1]);
     const expected = expectedRoll(c, [3, 3, 1]);
-    const commit = vi.fn(async (request: V2CommitRequest) => { applyOperations(c, request.runs.flatMap(run => run.result.operations)); return true; });
+    const commit = vi.fn(async (request: CommitRequest) => { applyOperations(c, request.runs.flatMap(run => run.result.operations)); return true; });
     const opts = { commit, actorId: 'seraph' };
     const posted = postedRoll(c, allyRoll(11), undefined, 'seraph', 'player')!;
-    const actions = await v2RollTriggers(c, opts, posted);
+    const actions = await rollTriggerActions(c, opts, posted);
     // Each die offers its own trigger (audience any) with the label of its face.
     const labels = expected.effects.flatMap(effect => effect.rollTriggers.map(trigger => [trigger.label, trigger.audience, trigger.on]));
     expect(labels).toEqual([['Prayer die: +3', 'any', 'any'], ['Prayer die: +3', 'any', 'any'], ['Prayer die: +1', 'any', 'any']]);
@@ -184,8 +184,8 @@ describe('Prayer Dice: the pool display', () => {
       const c = seraph(LIVE, 2, false);
       await rollV2(c, [4, 2]);
       c.hope.on = hope;
-      const commit = vi.fn(async (request: V2CommitRequest) => { applyOperations(c, request.runs.flatMap(run => run.result.operations)); return true; });
-      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onV2Commit: commit, v2CommitReports: true }) as unknown as FakeElement;
+      const commit = vi.fn(async (request: CommitRequest) => { applyOperations(c, request.runs.flatMap(run => run.result.operations)); return true; });
+      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onCommit: commit, commitPostsReports: true }) as unknown as FakeElement;
       body.append(root);
       await settle();
       const box = root.querySelector('.dh-dice-pool')!;
@@ -214,12 +214,12 @@ describe('Prayer Dice: the pool display', () => {
     const c = seraph(LIVE, 1, false);
     expect((await dicePoolViews(c, c.features.find(feature => feature.name === PRAYER)!.automation))[0]).toEqual({ label: PRAYER, dice: [] });
     await rollV2(c, [3]);
-    const commit = vi.fn(async (request: V2CommitRequest) => { applyOperations(c, request.runs.flatMap(run => run.result.operations)); return true; });
+    const commit = vi.fn(async (request: CommitRequest) => { applyOperations(c, request.runs.flatMap(run => run.result.operations)); return true; });
     const key = `effect:${c.effects[0].id}`;
-    expect(await v2RunAction(c, { commit, commitReports: true }, { sourceKey: key, ruleId: 'action-remove', changed: 'Remove', rowLabel: PRAYER })).toBe('');
+    expect(await runSourceAction(c, { commit, commitReports: true }, { sourceKey: key, ruleId: 'action-remove', changed: 'Remove', rowLabel: PRAYER })).toBe('');
     expect(c.effects).toEqual([]);
     expect(commit.mock.calls[0][0].reports ?? []).toEqual([]);
-    const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onV2Commit: commit }) as unknown as FakeElement;
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onCommit: commit }) as unknown as FakeElement;
     await settle();
     expect(root.querySelector('.dh-dice-pool')!.text()).toBe('No dice rolled');
   });

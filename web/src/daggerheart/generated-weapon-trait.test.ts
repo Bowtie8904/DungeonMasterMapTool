@@ -2,7 +2,7 @@
 // and committed as the granting source's declared v2 state.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { AUTOMATION_STATE_VERSION } from './automation-state';
 import type { CompendiumFile } from './compendium';
@@ -25,9 +25,9 @@ function brawler(): CharacterSheet {
   return c;
 }
 
-function render(c: CharacterSheet, options: { readOnly?: boolean; commit?: (request: V2CommitRequest) => Promise<boolean> } = {}) {
-  const commit = vi.fn(options.commit ?? (async (_request: V2CommitRequest) => true));
-  const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onLog: () => {}, onV2Commit: commit,
+function render(c: CharacterSheet, options: { readOnly?: boolean; commit?: (request: CommitRequest) => Promise<boolean> } = {}) {
+  const commit = vi.fn(options.commit ?? (async (_request: CommitRequest) => true));
+  const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onLog: () => {}, onCommit: commit,
     ...options.readOnly && { readOnly: () => true } }) as unknown as FakeElement;
   return { root, commit };
 }

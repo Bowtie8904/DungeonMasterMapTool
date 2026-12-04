@@ -353,7 +353,7 @@ it('offers the live Hideous Retribution reaction on an ally\'s damage and rolls 
     const bus = new SheetBus();
     const roll = vi.fn((_request: RollRequest) => true);
     renderSheetView({ character: c, bus, onRoll: roll });
-    const [reaction, ...others] = await bus.v2AllyDamageReactions!();
+    const [reaction, ...others] = await bus.allyDamageReactions!();
     expect(others).toEqual([]);
     // The button is titled like the trigger ("Hideous Retribution reaction") and disabled without a Spellcast trait.
     expect(reaction.text).toBe('Hideous Retribution reaction');

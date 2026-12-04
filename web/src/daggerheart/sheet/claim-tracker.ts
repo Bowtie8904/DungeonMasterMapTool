@@ -3,7 +3,7 @@
 import { currentSession, type RollClaims } from '../../core/session';
 import type { RollRuleView } from '../automation/surfaces';
 import type { PostedRoll } from './posted-roll';
-import type { V2ChatAction } from './sheet-bus';
+import type { ChatRollAction } from './sheet-bus';
 
 /** How many claims, runs and chat controls a connection remembers per kind; the oldest are forgotten first. */
 const REMEMBERED = 500;
@@ -80,11 +80,11 @@ export class ClaimTracker {
   }
 
   /** The chat control of an optional trigger this connection already built, so a redrawn chat card keeps its state. */
-  manualAction(key: string): V2ChatAction | undefined {
+  manualAction(key: string): ChatRollAction | undefined {
     return this.claims().manualActions.get(key);
   }
 
-  rememberManualAction(key: string, action: V2ChatAction): void {
+  rememberManualAction(key: string, action: ChatRollAction): void {
     const { manualActions } = this.claims();
     manualActions.set(key, action);
     if (manualActions.size > REMEMBERED) manualActions.delete(manualActions.keys().next().value!);

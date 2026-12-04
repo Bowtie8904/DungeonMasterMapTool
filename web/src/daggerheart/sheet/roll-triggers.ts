@@ -7,7 +7,7 @@ import type { RollMessage } from '../../protocol';
 import { sheetSources } from '../automation/dispatch';
 import { unavailableCommit, type DamagePending } from '../automation/interactions';
 import { CANCELLED, runRule, type ChatRollRequest, type Interactions, type Operation, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
-import { commitRun, isPostedRollChange, needsCommit, postedRollChange, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, rollRewardBonus, type RollRewardBonus, type RollRuleView, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation/surfaces';
+import { commitRun, isPostedRollChange, needsCommit, postedRollChange, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, rollRewardBonus, type RollRewardBonus, type RollRuleView, type SurfaceLabels, type SheetCommit, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { type Rule, type Step } from '../../automation/schema';
 import { isInsteadRewardRule } from '../../automation/validate';
 import { inlineMessage, rollTriggerButton } from '../automation/widgets';
@@ -16,8 +16,8 @@ import { sharedJoin, sharedText } from '../text-catalog';
 import { sourceInstances } from '../automation-state';
 import type { CharacterSheet } from '../data';
 import type { RerollSpec } from '../rollbuttons';
-import type { V2ChatAction } from './sheet-bus';
-import { chatReport, interactionsFor, logReport, runtimeContext, sourceLabels, v2RollSource, type V2SheetOptions } from './automation-context';
+import type { ChatRollAction } from './sheet-bus';
+import { chatReport, interactionsFor, logReport, runtimeContext, sourceLabels, automationRollSource, type AutomationSheetOptions } from './automation-context';
 import { postedRoll, type PostedRoll } from './posted-roll';
 import { claimKey, claimTracker } from './claim-tracker';
 
@@ -27,7 +27,7 @@ const isRepeat = (op: Operation) => op.type === 'dualityDice' && op.operation ==
  * A rule that repeats the roll needs the sheet's roll owner to post the new roll. A repeat with advantage or
  * disadvantage of another character's roll needs that character's sheet; this sheet only knows its own.
  */
-function repeatBlocker(opts: V2SheetOptions, operations: readonly Operation[], label: string, posted?: PostedRoll): string | undefined {
+function repeatBlocker(opts: AutomationSheetOptions, operations: readonly Operation[], label: string, posted?: PostedRoll): string | undefined {
   if (!opts.repeatRoll && operations.some(isRepeat))
     return `${label} posts this roll again, which needs the character's open sheet. Nothing was applied.`;
   return posted && posted.meta.actor !== 'self' && operations.some(op => isRepeat(op) && (op.withAdvantage === true || op.withDisadvantage === true))
@@ -71,8 +71,8 @@ interface RepeatPosts { posted: boolean; unsent?: string }
 const repeatTitle = (source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string =>
   ruleRollTitle(source, rule, labels) ?? ruleText(rule, 'roll');
 
-function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, title: (run: V2CommitRun) => string,
-  posts: RepeatPosts): V2Commit {
+function commitAfterRepeats(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll, title: (run: CommitRun) => string,
+  posts: RepeatPosts): SheetCommit {
   const commit = opts.commit ?? unavailableCommit;
   return async request => {
     const repeats = request.runs.flatMap(run => run.folded.filter(isRepeat).map(op => ({ run, op })));
@@ -100,10 +100,10 @@ function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
  * so a run cancelled or failing before then posts none. Either is the first thing of the run in chat, so nothing host-bound comes
  * before it; `posts.posted` records that a roll is in chat, and the commit is then marked `rollSent`.
  */
-function afterRollRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, source: RuntimeSource, rule: Rule, text: string,
-  posts: RepeatPosts): { interactions: Interactions; commit: (inner: V2Commit) => V2Commit; done(): void } {
+function afterRollRolls(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll, source: RuntimeSource, rule: Rule, text: string,
+  posts: RepeatPosts): { interactions: Interactions; commit: (inner: SheetCommit) => SheetCommit; done(): void } {
   const label = ruleText(rule, 'label');
-  const rollSource = v2RollSource(c, source);
+  const rollSource = automationRollSource(c, source);
   const event = { roll: posted.roll };
   const amounts = new Map<string, number>();
   const pending: DamagePending = { check: async () => {
@@ -150,7 +150,7 @@ function afterRollRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedR
     Promise.resolve(provided.requestDamage!({ ...request, ...recipient }, nested)).then(answer => { if (!sent) resolve(answer); },
       error => { if (!sent) reject(error); });
   }) } };
-  const commit = (inner: V2Commit): V2Commit => async request => {
+  const commit = (inner: SheetCommit): SheetCommit => async request => {
     for (const roll of chatRolls.splice(0)) {
       hold();
       // The roller reports an unsent roll itself; nothing of the run is committed then.
@@ -169,7 +169,7 @@ function afterRollRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedR
  * Unclaimed after-roll rules of this sheet that react to the roll: `self` rules on the sheet's own roll, `ally` rules on another
  * character's roll and `any` rules on both (`rollMatches` compares the roller with this sheet's actor).
  */
-async function triggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<RollRuleView[]> {
+async function triggerViews(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll): Promise<RollRuleView[]> {
   const sources = sheetSources(c).sources;
   if (!sources.length || opts.readOnly?.()) return [];
   const views = await rollTriggerViews(runtimeContext(c, opts, sources), sources, posted.roll, posted.meta, source => sourceLabels(c, source));
@@ -182,7 +182,7 @@ async function triggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
  * The v2 roll reward bonuses of this sheet that apply to its own posted roll (`rollRewardBonus`). The roll reward claim
  * adds their amounts and names their rules, so the roll keeps one claim.
  */
-export function v2RollRewardBonus(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): RollRewardBonus {
+export function sourceRollRewardBonus(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll): RollRewardBonus {
   const sources = sheetSources(c).sources;
   if (!sources.length) return { hope: 0, stress: 0, rules: [] };
   return rollRewardBonus(runtimeContext(c, opts, sources), sources, posted.roll, posted.meta);
@@ -195,7 +195,7 @@ export function v2RollRewardBonus(c: CharacterSheet, opts: V2SheetOptions, poste
  * rule's claims on that roll on this sheet at once (released when nothing was posted or applied) and is removed once used, unless
  * its trigger is repeatable; a claim the host recorded (also before a reconnect) hides the button.
  */
-export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<V2ChatAction[]> {
+export async function rollTriggerActions(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll): Promise<ChatRollAction[]> {
   // An alternative roll reward (`rollReward {instead}`) is offered while the roll's one reward claim is open: a Hope (or
   // non-critical) result of a duality roll that is not a reaction, whose reward nobody claimed yet. A critical is excluded because
   // the host's `claimInstead` refuses it.
@@ -241,11 +241,11 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
-            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source), { source, rule, maxClaims: run.result.inviteMaxClaims })] });
+            reports: run => silent ? [] : [chatReport(c, run.report, automationRollSource(c, source), { source, rule, maxClaims: run.result.inviteMaxClaims })] });
         applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
           if (tracker.ruleClaims(view).length) wrapper.remove();
-          if (!silent) logReport(c, opts, outcome.request.runs[0].report, v2RollSource(c, source), outcome.request);
+          if (!silent) logReport(c, opts, outcome.request.runs[0].report, automationRollSource(c, source), outcome.request);
         } else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
         else if (outcome.status === 'notApplied' && posts.unsent) await noticeDialog(posts.unsent, view.text);
         // A repeat in chat whose commit the host rejected was explained by the commit callback ("The roll was sent, ...").
@@ -263,7 +263,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
       }
     });
     // The source hover of every chat action button (the rule's source card or feature).
-    wrapper.append(actionPreview(button, v2RollSource(c, view.source)), message);
+    wrapper.append(actionPreview(button, automationRollSource(c, view.source)), message);
     const action = { section: view.section, element: wrapper };
     tracker.rememberManualAction(key, action);
     return action;
@@ -275,7 +275,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
  * state, and commits their state changes in one request. Runs that would change the posted roll, or fail, are
  * left out and reported in one notice.
  */
-export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll,
+export async function automaticRollTriggers(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll,
   /** Rebuilds the posted roll from its updated message (with the sheet's saved request), for the rules that run after a change. */
   rebuild?: (m: RollMessage) => PostedRoll | undefined): Promise<void> {
   if (!claimTracker(opts).startAutomatic(posted)) return;
@@ -307,7 +307,7 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
  * every rule not run yet (`done`). Rules run in sheet order on chained state. `updated` resolves with the roll's message after the
  * host's next update of it (armed before the commit), when the sheet can observe it.
  */
-async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, problems: string[], done: Set<string>,
+async function automaticPass(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll, problems: string[], done: Set<string>,
   taken: Set<string>, mode: 'changes' | 'all'): Promise<{ ran: boolean; committed: boolean; updated?: Promise<RollMessage | undefined> }> {
   {
     const views = (await triggerViews(c, opts, posted)).filter(view => view.activation === 'automatic' && !done.has(claimKey(posted, view)));
@@ -315,7 +315,7 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
     const tracker = claimTracker(opts);
     const sources = sheetSources(c).sources;
     const event = { roll: posted.roll };
-    const runs: V2CommitRun[] = [];
+    const runs: CommitRun[] = [];
     const ran: RollRuleView[] = [];
     let state: WorkflowState | undefined;
     for (const view of views) {
@@ -325,7 +325,7 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
       const claims = tracker.ruleClaims(view);
       if (!source || !rule || view.blocker || tracker.isClaimed(posted, view) || claims.some(claim => taken.has(claim))) continue;
       const labels = sourceLabels(c, source);
-      const ctx = runtimeContext(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
+      const ctx = runtimeContext(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), automationRollSource(c, source)));
       if (state) ctx.state = state;
       const result = await runRule(ctx, source, rule.id, event);
       // The first pass keeps only runs that change the posted roll; every other rule waits for the changed roll.
@@ -356,15 +356,15 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
     if (!runs.length) return { ran: false, committed: false };
     // A rule without a report (presentation.noReport) posts none.
     const reported = runs.filter(run => !run.source.automation.rules.find(item => item.id === run.rule)?.presentation?.noReport);
-    const request: V2CommitRequest = { actor: runtimeContext(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
-      reports: reported.map(run => chatReport(c, run.report, v2RollSource(c, run.source),
+    const request: CommitRequest = { actor: runtimeContext(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
+      reports: reported.map(run => chatReport(c, run.report, automationRollSource(c, run.source),
         { source: run.source, rule: run.source.automation.rules.find(item => item.id === run.rule), maxClaims: run.result.inviteMaxClaims })) };
     // Armed before the commit: the host broadcasts the changed roll before it answers the commit.
     const updated = mode === 'changes' ? opts.rollUpdated?.(posted.message) : undefined;
     // Taken on this sheet before the repeats are posted; released when nothing was posted or applied.
     for (const view of ran) tracker.take(posted, view);
     const posts: RepeatPosts = { posted: false };
-    const title = (run: V2CommitRun) => {
+    const title = (run: CommitRun) => {
       const rule = run.source.automation.rules.find(item => item.id === run.rule);
       return rule ? repeatTitle(run.source, rule, sourceLabels(c, run.source)) : run.label;
     };
@@ -379,7 +379,7 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
       if (posts.unsent) problems.push(posts.unsent);
       return { ran: true, committed: false };
     }
-    for (const run of reported) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
+    for (const run of reported) logReport(c, opts, run.report, automationRollSource(c, run.source), request);
     return { ran: true, committed: true, ...updated && { updated } };
   }
 }

@@ -666,7 +666,7 @@ export function passiveRollModifierValues(c: CharacterSheet, automations: readon
 export interface SheetAction { source: RuntimeSource; rule: Rule }
 
 /** The sheet's runnable automation actions; condition failures are returned as diagnostics. */
-export function v2Actions(c: CharacterSheet, options: DispatchOptions = {}):
+export function sheetActions(c: CharacterSheet, options: DispatchOptions = {}):
   { actions: SheetAction[]; problems: SourceProblem[]; diagnostics: RuntimeDiagnostic[] } {
   const { sources, problems } = sheetSources(c, options);
   const ctx = sheetContext(c, { ...options, sources });

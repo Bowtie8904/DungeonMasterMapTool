@@ -11,7 +11,7 @@ import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { activeWeapons, damageContributions, highestTrait, rollBonus, traitContributions } from '../daggerheart/engine';
 import { formatActionReport } from '../daggerheart/action-summary';
 import { TRAIT_ORDER, type CharacterSheet, type TraitName, type Weapon } from '../daggerheart/data';
-import { chatReport, requestedRollTrait, silentRun, sourceLabels, v2RollSource } from '../daggerheart/sheet/automation-context';
+import { chatReport, requestedRollTrait, silentRun, sourceLabels, automationRollSource } from '../daggerheart/sheet/automation-context';
 import { deathMoveStep, helpStep } from '../daggerheart/sheet/sheet-actions';
 import { postedRoll, type PostedRoll } from '../daggerheart/sheet/posted-roll';
 import type { RollContextData } from '../automation/evaluate';
@@ -221,7 +221,7 @@ function difficultyOf(settings: TestSettings): number | undefined {
 function reportEntry(box: Sandbox, own: OwnSource, rule: Rule, result: Completed, runs: ReturnType<typeof commitRuns>): LogEntry | undefined {
   const report = runs[0]?.report;
   if (!report || silentRun(rule, report)) return undefined;
-  const rollSource = v2RollSource(box.character, own.source);
+  const rollSource = automationRollSource(box.character, own.source);
   const posted = chatReport(box.character, report, rollSource, { source: own.source, rule, maxClaims: result.inviteMaxClaims });
   const rolls = result.operations.filter(op => ['roll', 'chatRoll', 'damageRoll', 'table', 'editDice', 'requestRoll'].includes(op.type)
     && op.roll !== undefined) as unknown as Array<Record<string, unknown>>;
@@ -261,7 +261,7 @@ export async function runAction(box: Sandbox, own: OwnSource, rule: Rule): Promi
   const label = ruleText(rule, 'label');
   const labels = sourceLabels(box.character, own.source);
   env.rollTitle = ruleRollTitle(own.source, rule, labels);
-  env.rollSource = v2RollSource(box.character, own.source);
+  env.rollSource = automationRollSource(box.character, own.source);
   env.trace.push({ text: words(TEST_WORDS.pressed, { label }), tone: 'info' });
   if (helpStep(rule)) { env.trace.push({ text: TEST_WORDS.helpAllyHost, tone: 'stop' }); return { status: 'blocked', trace: env.trace, chat: [] }; }
   if (deathMoveStep(rule)) { env.trace.push({ text: TEST_WORDS.deathMoveHost, tone: 'stop' }); return { status: 'blocked', trace: env.trace, chat: [] }; }
@@ -347,7 +347,7 @@ export async function rollSituation(box: Sandbox, situation: SituationId): Promi
     : [situation === 'reaction' ? 'reaction' : 'action', `trait:${trait}`, ...situation === 'attack' ? ['attack'] : [],
       ...situation === 'spellcast' ? ['spellcast', ...card] : []];
   const rollSource = box.category === 'domain-cards' && (situation === 'spellcast' || situation === 'spellDamage') && box.own[0]
-    ? v2RollSource(c, box.own[0].source) : undefined;
+    ? automationRollSource(c, box.own[0].source) : undefined;
   const { roll, meta } = sheetRollEventFor(c, tags, weapon, rollSource, situation === 'weaponDamage' ? 'hope' : undefined);
   const ctx = sandboxContext(box);
   const views = await rollOptionViews(ctx, box.own.map(item => item.source), roll, meta, labelsOf(box));
@@ -436,7 +436,7 @@ export async function makeRoll(box: Sandbox, situation: RollSituation, picks: re
       env.trace.push({ text: words(TEST_WORDS.blocked, { reason: problem }), tone: 'stop' });
       return { status: 'blocked', trace: env.trace, chat: env.chat };
     }
-    const rollSource = v2RollSource(c, own.source);
+    const rollSource = automationRollSource(c, own.source);
     parts.push(...rollModifierParts(view, result.operations, labels).map(part => ({ ...part, ...rollSource && { rollSource } })));
     staged = result.state;
   }
@@ -522,7 +522,7 @@ export async function runAfterRoll(box: Sandbox, posted: PostedRoll, view: RollR
   const own = box.own.find(item => item.source.key === view.source.key);
   if (!own) return { status: 'failed', trace: [{ text: TEST_WORDS.changed, tone: 'stop' }], chat: [] };
   env.rollTitle = ruleRollTitle(own.source, view.rule, sourceLabels(box.character, own.source));
-  env.rollSource = v2RollSource(box.character, own.source);
+  env.rollSource = automationRollSource(box.character, own.source);
   env.trace.push({ text: words(TEST_WORDS.pressed, { label: view.name }), tone: 'info' });
   const ctx = sandboxContext(box, sandboxInteractions(env, view.name), env.dice);
   return finishRun(env, ctx, own, view.rule, { roll: posted.roll }, posted);

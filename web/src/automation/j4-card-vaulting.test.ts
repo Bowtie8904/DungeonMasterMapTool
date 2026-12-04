@@ -16,7 +16,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { CANCELLED, runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { withTexts } from '../test-support/automation-texts';
-import { commitRuns, type V2CommitRequest } from '../daggerheart/automation/surfaces';
+import { commitRuns, type CommitRequest } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/j4-card-vaulting.json';
 
 /** The cards' automation, named as their rows show them. */
@@ -228,7 +228,7 @@ describe('batches for the host', () => {
     const scenarios = [];
     const batchOf = (outcome: Awaited<ReturnType<typeof run>>, name: string, label: string) => {
       const runs = commitRuns(outcome.ctx, outcome.sources, outcome.source, outcome.rule, completed(outcome), { actor: name });
-      const request: V2CommitRequest = { actor: 'self', sources: outcome.sources, label, runs };
+      const request: CommitRequest = { actor: 'self', sources: outcome.sources, label, runs };
       const batch = buildRequestBatch(request, { self: 'ACTOR' });
       delete batch.requestId;
       return batch;

@@ -16,12 +16,12 @@ import { openScarsDialog } from '../death-view';
 import { sheetContext, sheetSources } from '../automation/dispatch';
 import { effectCounterViews, headerResources, resourceViews } from '../automation/surfaces';
 import { inlineMessage, resourceField, resourceGroupField } from '../automation/widgets';
-import { v2AdjustResource, v2RunAction } from './sheet-actions';
+import { adjustSourceResource, runSourceAction } from './sheet-actions';
 import { isAnyKey } from '../../keys';
 import { displayedPronouns, pronounsText, type SheetCtx } from './context';
 import { card, levelBox, tag, vital } from './widgets';
 import { textEdit } from './edit-controls';
-import { v2DicePoolBoxes } from './dice-pools';
+import { dicePoolBoxes } from './dice-pools';
 import { hopePips, proficiencyPips, vitals } from './vitals';
 
 export function ancestryBanner(ctx: SheetCtx): HTMLElement {
@@ -83,7 +83,7 @@ export function header(ctx: SheetCtx): HTMLElement {
       vital(sharedText('sheet.header.proficiency'), proficiencyPips(ctx)),
       v2HeaderResources(ctx),
       // A v2 source's dice pools (presentation.dicePools), in the same vital box.
-      ...activeFeatures(c).flatMap(f => v2DicePoolBoxes(ctx, f.automation).map(pool => vital(pool.label, pool.box))),
+      ...activeFeatures(c).flatMap(f => dicePoolBoxes(ctx, f.automation).map(pool => vital(pool.label, pool.box))),
     ),
   );
 }
@@ -169,11 +169,11 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
         b.addEventListener('click', () => openRestDialog(ctx.root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? reportedRestDice(result) : undefined); opts.onChange?.(); ctx.render(); },
           opts.onRest, {
             // The other characters' host-linked copies, and the action a rest choice casts before the rest (restConfig cast).
-            ...opts.v2Actors && { actors: opts.v2Actors },
-            ...opts.onV2Commit && { cast: async (sourceKey: string, ruleId: string) => {
+            ...opts.partyActors && { actors: opts.partyActors },
+            ...opts.onCommit && { cast: async (sourceKey: string, ruleId: string) => {
               const source = sheetSources(c).sources.find(item => item.key === sourceKey);
               const name = source?.name ?? sharedText('sheet.header.castFallback');
-              const message = await v2RunAction(c, ctx.v2, { sourceKey, ruleId, changed: name, rowLabel: name });
+              const message = await runSourceAction(c, ctx.v2, { sourceKey, ruleId, changed: name, rowLabel: name });
               if (message) throw new Error(message);
             } },
           }));
@@ -212,8 +212,8 @@ function v2HeaderResources(ctx: SheetCtx): HTMLElement {
     }
     const grouped = new Set([...groups.values()].flat());
     // Set by hand, committed through the v2 commit path; read-only without one.
-    const adjust = (sourceKey: string) => opts.onV2Commit && !opts.readOnly?.() ? async (resource: { id: string }, value: number) => {
-      await v2AdjustResource(c, ctx.v2, sourceKey, resource.id, value);
+    const adjust = (sourceKey: string) => opts.onCommit && !opts.readOnly?.() ? async (resource: { id: string }, value: number) => {
+      await adjustSourceResource(c, ctx.v2, sourceKey, resource.id, value);
       ctx.render(false);
     } : undefined;
     host.replaceChildren(

@@ -195,7 +195,7 @@ function stateInstanceIds(value: unknown): string[] {
  * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid `instanceId` yet: the
  * v2 dispatch skips such a source until `assignInstanceIds` runs.
  */
-export function hasUnassignedV2Row(c: CharacterSheet): boolean {
+export function hasUnassignedSourceRow(c: CharacterSheet): boolean {
   const sheet = c as unknown as Record<RowField, unknown>;
   const holdsV2 = (card: unknown): boolean => isObject(card)
     && (isAutomation(card.automation) || list(card.spells).some(spell => isObject(spell) && isAutomation(spell.automation)));

@@ -18,7 +18,7 @@ import { cardFrom, type CompendiumEntry } from './compendium';
 import { mockCharacter, type CharacterSheet } from './data';
 import { syncDeathState } from './death';
 import FIXTURES from '../test-support/fixtures/daggerheart/rd4-death.json';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './online-sheet-options';
+import { applyLinkedActors, hostSheetOptions, type LinkedActors } from './online-sheet-options';
 import { deathMoveStep } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus } from './view';
 import type { LinkedActor } from '../protocol';
@@ -95,7 +95,7 @@ describe('RD4 death-move actions (v1 routeDeathAction)', () => {
 
   async function press(c: CharacterSheet, text: string) {
     const { body } = installFakeDom();
-    const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onV2Commit: async () => true,
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onCommit: async () => true,
       onDeathMove: async () => undefined, onDeathOptions: async () => ({ undying: false, bonuses: [], options: ['blaze', 'avoid', 'risk',
         'spectral', 'egg', 'battleHardened', 'unbreakable'].map(move => ({ move, label: move })) }) }) as unknown as FakeElement;
     await settle();
@@ -238,9 +238,9 @@ async function castWard(c: CharacterSheet, others: Record<string, Other>, target
     actors: Object.entries(others).flatMap(([id, other]) => other.sheet ? [linked(other.sheet, id)] : []) });
   const actors = Object.entries(others).map(([id, other]) => ({ id, name: other.name, ownerId: other.owner ?? '' }));
   const online = new Set(Object.values(others).filter(other => other.connected).map(other => other.owner));
-  const options = v2HostSheetOptions('self', () => undefined, () => actors as never, player => online.has(player), copies);
+  const options = hostSheetOptions('self', () => undefined, () => actors as never, player => online.has(player), copies);
   const sources = sheetSources(c).sources;
-  const ctx = { ...sheetContext(c, { sources, actors: options.v2Actors!(), party: options.v2Party!() }), createId: () => 'ward-1',
+  const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }), createId: () => 'ward-1',
     interactions: { selectTargets: (request: { candidates: { id: string }[] }) => {
       offered.push(request.candidates.map(item => item.id));
       return request.candidates.some(item => item.id === target) ? [target] : [];

@@ -6,7 +6,7 @@ import { emptyCharacter, normalizeSheet, TRAIT_ORDER, type CharacterSheet } from
 import { derivedStats, syncDerived, traitTotal, type RestKind } from './engine';
 import { hpHealingFloor, recoverableHp } from './death';
 import { resolveRest, restSlots, type RestPick } from './rest';
-import { v2RestQuestions, v2RestRule } from './rest-rules';
+import { restQuestions, findRestRule } from './rest-rules';
 import { syncAutomationState } from './automation-state';
 import { updateCharacterAutomation } from './persist';
 import { sheetSources } from './automation/dispatch';
@@ -159,7 +159,7 @@ describe('the Mutagens entry', () => {
   it('asks the questions: benefits by feature, the maximum and the trait bonus', () => {
     const base = hunter(liveCatalog, ['foundation']);
     const full = hunter(liveCatalog);
-    const questions = (c: CharacterSheet) => v2RestQuestions(c, v2RestRule(c, 'feat:Mutagens|action-use')!);
+    const questions = (c: CharacterSheet) => restQuestions(c, findRestRule(c, 'feat:Mutagens|action-use')!);
     // The benefits of the foundation, then of every stage, at most 1 and 2 of them, a +2/-2 trait swap.
     for (const [c, choices] of [[base, EXPECTED_CHOICES.foundation], [full, EXPECTED_CHOICES.full]] as const) {
       const [increase, decrease, benefits] = questions(c);

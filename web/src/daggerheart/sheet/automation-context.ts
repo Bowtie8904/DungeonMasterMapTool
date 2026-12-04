@@ -7,7 +7,7 @@ import { sheetContext } from '../automation/dispatch';
 import type { ActorSnapshot, RollData } from '../../automation/evaluate';
 import { dialogInteractions, type DamagePending, type RollGate } from '../automation/interactions';
 import { type ChatRollRequest, type DamageRequest, type Interactions, type BorrowChoice, type BorrowRequest, type PartyMember, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource } from '../../automation/runtime';
-import { needsCommit, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2Report } from '../automation/surfaces';
+import { needsCommit, type SurfaceLabels, type SheetCommit, type CommitRequest, type ActionReport } from '../automation/surfaces';
 import { type Automation, type Rule, type SpentUse } from '../../automation/schema';
 import { formatActionReport, parseActionReport } from '../action-summary';
 import { sharedText } from '../text-catalog';
@@ -21,13 +21,13 @@ import { activeWeapons, featureRollOrigin, traitTotal } from '../engine';
 import { rollSourceFor } from '../roll-source';
 import type { RerollSpec } from '../rollbuttons';
 
-export interface V2SheetOptions {
+export interface AutomationSheetOptions {
   /** Posts an action report to the shared chat. */
   onLog?: (text: string, rollSource?: RollSource) => void;
   /** Current GM Fear, read by `gm.fear`. */
   gmFear?: () => number;
   /** Applies staged results. Defaults to an in-app notice that applying is not available yet. */
-  commit?: V2Commit;
+  commit?: SheetCommit;
   /**
    * The commit callback posts each request's `reports` itself, atomically with the commit (the host batch does). The sheet then
    * logs a report only for a run it applied without calling the callback.
@@ -116,7 +116,7 @@ function readsOptionTag(automation: Automation, optionId: string): boolean {
  * Options of cards, items and effects are tagged; an option of another source (a feature) only when a rule of the source
  * reads its tag, so no other roll carries extra tags.
  */
-export function v2OptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key' | 'automation'>, optionId: string): string | undefined {
+export function rollOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key' | 'automation'>, optionId: string): string | undefined {
   const key = sourceInstances(c).find(instance => instance.key === source.key)?.legacyKey;
   const rule = source.automation.rules.find(item => item.trigger.type === 'roll' && item.trigger.phase === 'before'
     && item.presentation?.optionId === optionId);
@@ -126,10 +126,10 @@ export function v2OptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key'
 
 /** The option tag a v2 option's roll contribution carries: only an option whose tag a rule of its source reads. */
 export function contributionOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key' | 'automation'>, optionId: string | undefined): string | undefined {
-  return optionId && readsOptionTag(source.automation, optionId) ? v2OptionTag(c, source, optionId) : undefined;
+  return optionId && readsOptionTag(source.automation, optionId) ? rollOptionTag(c, source, optionId) : undefined;
 }
 
-export function runtimeContext(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions,
+export function runtimeContext(c: CharacterSheet, opts: AutomationSheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions,
   actors?: Record<string, ActorSnapshot>): RuntimeContext {
   // The linked party members, beside any actor the caller stages (a claim's inviting character, as its report posted it).
   const linked = opts.actors?.();
@@ -140,7 +140,7 @@ export function runtimeContext(c: CharacterSheet, opts: V2SheetOptions, sources:
     ...selfUses?.length && { selfUses },
     ...ancestries && { ancestries } }),
     ...opts.actorId && { ownActor: opts.actorId },
-    optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
+    optionTag: (source, optionId) => rollOptionTag(c, source, optionId),
     // An item's fixed form reads the served class catalog.
     catalogForms: async group => catalogFormSteps(await fetchCompendiumCategory('classes'), group),
     rollAvailability: request => {
@@ -154,7 +154,7 @@ export function runtimeContext(c: CharacterSheet, opts: V2SheetOptions, sources:
     deathMoveAvailability: () => deathActionBlocker(c) };
 }
 
-export const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string, pending?: DamagePending) =>
+export const interactionsFor = (opts: AutomationSheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string, pending?: DamagePending) =>
   opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, sourceLabel, pending,
     performRoll: opts.performRoll, performChatRoll: opts.performChatRoll, performDamage: opts.performDamage, performBorrow: opts.performBorrow });
 
@@ -200,7 +200,7 @@ export function sourceLabels(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 }
 
 /** The chat roll source of a source: its card, feature or effect as the sheet's roll sources describe it. */
-export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key'>): RollSource | undefined {
+export function automationRollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key'>): RollSource | undefined {
   const instance = sourceInstances(c).find(item => item.key === source.key);
   const resolved = instance ? rollSourceFor(c, instance.legacyKey) : undefined;
   // A nested source (an effect's feature, a trained option) that the sheet's key lookup cannot reach describes itself.
@@ -209,7 +209,7 @@ export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 
 /** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
 export function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource,
-  run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp' | 'invite' | 'id' | 'label'>; maxClaims?: number }): V2Report {
+  run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp' | 'invite' | 'id' | 'label'>; maxClaims?: number }): ActionReport {
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
   const lines = parsed?.lines ?? report.lines;
   // An action that offers benefits without other lines is reported as "Used <label>.".
@@ -232,8 +232,8 @@ export function silentRun(rule: Rule, report: { lines: string[] }): boolean {
   return rule.presentation?.noReport === true || rule.presentation?.explicitReport === true && report.lines.length === 0;
 }
 
-export function logReport(c: CharacterSheet, opts: V2SheetOptions, report: { title: string; lines: string[] }, rollSource: RollSource | undefined,
-  request: V2CommitRequest): void {
+export function logReport(c: CharacterSheet, opts: AutomationSheetOptions, report: { title: string; lines: string[] }, rollSource: RollSource | undefined,
+  request: CommitRequest): void {
   if (opts.commitReports && needsCommit(request)) return;
   opts.onLog?.(formatActionReport({ ...report, character: c.name }), rollSource);
 }

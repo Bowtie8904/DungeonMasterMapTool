@@ -40,7 +40,7 @@ describe('companion critical Melee reward (Pummeljoy)', () => {
     installFakeDom();
     const bus = new SheetBus();
     renderSheetView({ character: sheet(companion), bus, onRoll: () => true, onLog: () => {} });
-    const bonus = bus.v2RollReward!(bite(7000 + hope, 7, 7));
+    const bonus = bus.chatRollReward!(bite(7000 + hope, 7, 7));
     expect({ hope: bonus.hope, stress: bonus.stress }).toEqual({ hope, stress: hope });
   });
 });

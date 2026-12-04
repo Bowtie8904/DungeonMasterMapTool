@@ -7,17 +7,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildRequestBatch, commitBatch } from './automation/batch';
 import { sheetSources } from './automation/dispatch';
 import type { Automation as V2Automation, Category, Rule } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { actionButtonText } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
-import type { V2Claim } from './sheet/sheet-bus';
+import type { ClaimButton } from './sheet/sheet-bus';
 import { SheetBus } from './view';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import { v2Claim, v2RunAction } from './sheet/sheet-actions';
+import { claimButton, runSourceAction } from './sheet/sheet-actions';
 
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as
   { converted: { file: string; category: Category; id: string; feature?: string; automation: V2Automation }[]; authored: Record<string, V2Automation>;
@@ -88,8 +88,8 @@ describe('invitations and claims on the sheet', () => {
     c.loadout = [{ name: 'Battle Cry', domain: 'Valor', level: 1, type: 'Ability', recall: 0, text: '', automation: card.automation } as unknown as CharacterSheet['loadout'][number]];
     expect(syncAutomationState(c)).toBeUndefined();
     const key = sheetSources(c).sources[0].key;
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    expect(await v2RunAction(c, { commit, commitReports: true }, { sourceKey: key, ruleId: 'action-use', changed: 'Battle Cry', rowLabel: 'Battle Cry' })).toBe('');
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    expect(await runSourceAction(c, { commit, commitReports: true }, { sourceKey: key, ruleId: 'action-use', changed: 'Battle Cry', rowLabel: 'Battle Cry' })).toBe('');
     const request = commit.mock.calls[0][0];
     // An action that offers benefits without other lines reports "Used <label>.".
     expect(request.reports).toEqual([expect.objectContaining({ lines: ['Used Battle Cry.'], invite: { rule: 'action-use', source: key } })]);
@@ -102,8 +102,8 @@ describe('invitations and claims on the sheet', () => {
     const message = hostReport('cry-v2', 'Battle Cry', 'card', 'domain-cards', card.automation, ['action-use-claim-battle-cry']);
     const c = sheet(2, 3);
     expect(syncAutomationState(c)).toBeUndefined();
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    const claim = (await v2Claim(c, { commit, commitReports: true }, { id: message.id, ts: message.ts, claims: message.actionBenefits! },
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const claim = (await claimButton(c, { commit, commitReports: true }, { id: message.id, ts: message.ts, claims: message.actionBenefits! },
       'action-use-claim-battle-cry'))!;
     expect(claim.blocker).toBeUndefined();
     expect(await claim.run()).toEqual({ claimed: true });
@@ -137,7 +137,7 @@ describe('invitations and claims on the sheet', () => {
     for (const [stress, blocked] of [[6, true], [2, false]] as const) {
       const c = sheet(2, stress);
       expect(syncAutomationState(c)).toBeUndefined();
-      const claim = (await v2Claim(c, {}, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'action-use-claim-pay'))!;
+      const claim = (await claimButton(c, {}, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'action-use-claim-pay'))!;
       expect(!!claim.blocker, String(stress)).toBe(blocked);
     }
   });
@@ -148,8 +148,8 @@ describe('invitations and claims on the sheet', () => {
     const message = hostReport('staff-1', 'Staff of Augma', 'weapon', 'weapons', staff.automation as unknown as V2Automation, ['trigger-catalytic-claim-catalytic']);
     const c = sheet(2, 3);
     expect(syncAutomationState(c)).toBeUndefined();
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    const claim = (await v2Claim(c, { commit }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'trigger-catalytic-claim-catalytic'))!;
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const claim = (await claimButton(c, { commit }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'trigger-catalytic-claim-catalytic'))!;
     expect(await claim.run()).toEqual({ claimed: true });
     expect(commit.mock.calls[0][0].runs[0].result.operations).toEqual([expect.objectContaining({ type: 'applyEffect', holder: 'self', source: 'staff-1',
       effect: expect.objectContaining({ key: 'Catalytic', stacking: 'replaceSource' }) })]);
@@ -157,9 +157,9 @@ describe('invitations and claims on the sheet', () => {
 });
 
 describe('claim chat buttons', () => {
-  function host(claim: V2Claim): { host: RollButtonHost; bus: SheetBus } {
+  function host(claim: ClaimButton): { host: RollButtonHost; bus: SheetBus } {
     const bus = new SheetBus();
-    bus.v2Claim = vi.fn(async () => claim);
+    bus.chatClaim = vi.fn(async () => claim);
     return { bus, host: { actorIds: () => ['ally'], sheet: async () => ({ character: sheet(2, 3), bus,
       save: Object.assign(() => undefined, { flush: async () => undefined }) }), send: () => true, log: () => undefined, toast: vi.fn(),
     playerId: 'ally-player', sessionId: () => 'session' } };
@@ -179,7 +179,7 @@ describe('claim chat buttons', () => {
     // The button reads the benefit's chat text (its label, filled as texts.chatButton).
     expect(box.buttons().map(button => button.text())).toEqual([actionButtonText(option.texts!.chatButton!, { source: 'Hero', label: option.label, actor: 'Hero' }, '')]);
     await box.buttons()[0].click();
-    expect(bus.v2Claim).toHaveBeenCalledWith({ id: 41, ts: 410, claims: message.actionBenefits }, 'action-use-claim-battle-cry');
+    expect(bus.chatClaim).toHaveBeenCalledWith({ id: 41, ts: 410, claims: message.actionBenefits }, 'action-use-claim-battle-cry');
     expect(run).toHaveBeenCalledOnce();
     expect(fetch).not.toHaveBeenCalled();
     expect(message.actionBenefits!.claimedBy).toEqual(['ally-player']);
@@ -207,9 +207,9 @@ describe('claim chat buttons', () => {
     const message = hostReport('cry-report', 'Battle Cry', 'card', 'domain-cards', card.automation, ['action-use-claim-battle-cry']);
     const c = sheet(2, 3);
     expect(syncAutomationState(c)).toBeUndefined();
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const commit = vi.fn(async (_request: CommitRequest) => true);
     const rollSource = { name: 'Battle Cry', text: 'Rally your allies.', source: 'Valor - Level 1 Ability' };
-    const claim = (await v2Claim(c, { commit, commitReports: true }, { id: message.id, ts: message.ts, claims: message.actionBenefits!, rollSource },
+    const claim = (await claimButton(c, { commit, commitReports: true }, { id: message.id, ts: message.ts, claims: message.actionBenefits!, rollSource },
       'action-use-claim-battle-cry'))!;
     await claim.run();
     expect(commit.mock.calls[0][0].reports![0].rollSource).toMatchObject({ text: 'Rally your allies.', source: 'Valor - Level 1 Ability' });
@@ -234,7 +234,7 @@ describe('claim chat buttons', () => {
   });
 });
 
-/** The claim batch the claimant's sheet sends for a fixture case, through v2Claim and the host batch builder. */
+/** The claim batch the claimant's sheet sends for a fixture case, through claimButton and the host batch builder. */
 async function claimBatch(item: ClaimCase): Promise<Record<string, unknown>> {
   installFakeDom();
   let name: string;
@@ -263,8 +263,8 @@ async function claimBatch(item: ClaimCase): Promise<Record<string, unknown>> {
   // Effect and request IDs are fixed, so the host test can refer to them.
   const uuid = vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(() => `claim-${item.name}-${ids++}` as `${string}-${string}-${string}-${string}-${string}`);
   try {
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    const claim = (await v2Claim(c, { commit, commitReports: true }, { id: 41, ts: 410, claims: message.actionBenefits! }, item.option))!;
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const claim = (await claimButton(c, { commit, commitReports: true }, { id: 41, ts: 410, claims: message.actionBenefits! }, item.option))!;
     expect(await claim.run(), item.name).toEqual({ claimed: true });
     return JSON.parse(JSON.stringify(buildRequestBatch(commit.mock.calls[0][0], { self: 'ally' }))) as Record<string, unknown>;
   } finally {

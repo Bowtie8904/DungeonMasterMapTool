@@ -7,16 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from './automation/dispatch';
-import { emptyBeforeRollFold, foldBeforeRoll, rollVotes, type V2CommitRequest } from './automation/surfaces';
+import { emptyBeforeRollFold, foldBeforeRoll, rollVotes, type CommitRequest } from './automation/surfaces';
 import type { Automation } from '../automation/schema';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { rollBonus, type ActiveEffect } from './engine';
 import { addHelperDice, helpAllyDie } from './help-ally';
-import { v2RollPanel } from './sheet/roll-panel';
+import { buildRollPanel } from './sheet/roll-panel';
 import { openRollDialog, type RollRequest } from './view';
-import { v2HelpAlly, v2HelpChoices, v2HelpDie } from './sheet/sheet-actions';
+import { runHelpAlly, helpChoices, largestHelpDie } from './sheet/sheet-actions';
 
 
 type Source = { id: string; name: string; text?: string; domain?: string; level?: number; recall?: number; automation?: Automation;
@@ -59,8 +59,8 @@ function spendSourceUse(c: CharacterSheet, legacyKey: string, per: string): void
 
 /** What the Help an Ally dialog offers: each help's text, die, Spellcast restriction and blocker, and the standard help's die. */
 async function offered(c: CharacterSheet) {
-  const die = await v2HelpDie(c, {});
-  return { standard: helpAllyDie(c, undefined, die), choices: (await v2HelpChoices(c, {})).map(choice => ({
+  const die = await largestHelpDie(c, {});
+  return { standard: helpAllyDie(c, undefined, die), choices: (await helpChoices(c, {})).map(choice => ({
     text: `${choice.name}: ${choice.label} (${choice.cost || 'no Hope cost'})`, die: helpAllyDie(c, choice, die),
     spellcastOnly: choice.spellcastOnly, blocker: choice.blocker })) };
 }
@@ -80,7 +80,7 @@ describe('the help effect (shared with HelpAllyRules)', () => {
     c.hope.on = 2;
     c.effects.push(helpEffect('Tactician help') as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();
-    const panel = v2RollPanel(c, {}, { tags: ['action', 'trait:Agility'] })!;
+    const panel = buildRollPanel(c, {}, { tags: ['action', 'trait:Agility'] })!;
     await panel.ready;
     expect(panel.votes()).toEqual({ balance: 1, helpers: 1 });
     const stage = await panel.stage();
@@ -89,16 +89,16 @@ describe('the help effect (shared with HelpAllyRules)', () => {
     expect(stage.request.runs[0].folded.map(op => op.type)).toEqual(['dualityDice']);
     expect(stage.request.runs[0].result.operations.map(op => op.type)).toEqual(['spend', 'removeEffect']);
     // The roll's own options never see the help on a reaction.
-    const reaction = v2RollPanel(c, {}, { tags: ['reaction', 'trait:Agility'] })!;
+    const reaction = buildRollPanel(c, {}, { tags: ['reaction', 'trait:Agility'] })!;
     await reaction.ready;
     expect(reaction.votes()).toEqual({ balance: 0 });
     const spellcast = emptyCharacter('Ally');
     spellcast.effects.push(helpEffect('Enchanted Aid') as unknown as ActiveEffect);
     syncAutomationState(spellcast);
-    const plain = v2RollPanel(spellcast, {}, { tags: ['action', 'trait:Agility'] })!;
+    const plain = buildRollPanel(spellcast, {}, { tags: ['action', 'trait:Agility'] })!;
     await plain.ready;
     expect(plain.votes()).toEqual({ balance: 0 });
-    const spell = v2RollPanel(spellcast, {}, { tags: ['action', 'trait:Agility', 'spellcast'] })!;
+    const spell = buildRollPanel(spellcast, {}, { tags: ['action', 'trait:Agility', 'spellcast'] })!;
     await spell.ready;
     expect(spell.votes()).toEqual({ balance: 1, helpers: 1 });
   });
@@ -157,8 +157,8 @@ describe('the roll dialog with a help effect (sent first)', () => {
     c.effects.push(helpEffect('standard help') as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();
     const rolls: RollRequest[] = [];
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    const v2 = Object.assign((tags: string[]) => v2RollPanel(c, { commit }, { tags }), { rollInput: (tags: string[]) => ({ tags }) });
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const v2 = Object.assign((tags: string[]) => buildRollPanel(c, { commit }, { tags }), { rollInput: (tags: string[]) => ({ tags }) });
     openRollDialog({ host: body as unknown as HTMLElement, character: c, label: 'Agility', trait: [{ label: 'Agility', expression: '3' }],
       bonus: rollBonus(c, ['action', 'trait:Agility']), onRoll: request => { rolls.push(request); return true; }, onSent: () => {},
       targets: ['action', 'trait:Agility'], v2 });
@@ -222,9 +222,9 @@ describe('the Help an Ally dialog of the live sources', () => {
       [{ features: ['bard-wordsmith-specialization'] }, ['use', 'helpAlly']],
     ] as const) {
       const c = helper(setup);
-      const commit = vi.fn(async (_request: V2CommitRequest) => true);
-      const [choice] = await v2HelpChoices(c, { commit });
-      expect(await v2HelpAlly(c, { commit }, choice, 'ally-1')).toBeUndefined();
+      const commit = vi.fn(async (_request: CommitRequest) => true);
+      const [choice] = await helpChoices(c, { commit });
+      expect(await runHelpAlly(c, { commit }, choice, 'ally-1')).toBeUndefined();
       const request = commit.mock.calls[0][0];
       expect(request.reports).toEqual([]);
       const ops = request.runs.flatMap(run => run.result.operations);

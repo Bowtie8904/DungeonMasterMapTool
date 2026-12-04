@@ -130,8 +130,8 @@ describe('automation v2 chat-card triggers', () => {
     const c = character('Bob', undefined);
     const bus = new SheetBus();
     const control = new FakeElement('span');
-    const v2RollActions = vi.fn(async () => [{ section: 'feature' as const, element: control as unknown as HTMLElement }]);
-    bus.v2RollActions = v2RollActions;
+    const rollActions = vi.fn(async () => [{ section: 'feature' as const, element: control as unknown as HTMLElement }]);
+    bus.rollActions = rollActions;
     const { host } = hostFor({ 'actor-b': c });
     host.sheet = async (id: string) => id === 'actor-b'
       ? { character: c, bus, save: Object.assign(() => undefined, { flush: async () => undefined }) } : undefined;
@@ -139,24 +139,24 @@ describe('automation v2 chat-card triggers', () => {
     const own = rollButtons(original, { ...host, playerId: 'player-b' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     // Task K8: the viewing player decides the otherPlayer audience.
-    expect(v2RollActions).toHaveBeenCalledWith(original, 'player-b');
+    expect(rollActions).toHaveBeenCalledWith(original, 'player-b');
     const group = own.queryAll('div').find(node => node.className === 'roll-action-group feature')!;
     expect(group.children).toContain(control);
     expect(own.hidden).toBe(false);
 
     // Another player's client asks its own sheets too: their ally and any rules react to this roll (G2b); the sheet selects
     // its rules by audience, so a sheet without such rules returns none.
-    v2RollActions.mockClear();
-    v2RollActions.mockResolvedValueOnce([]);
+    rollActions.mockClear();
+    rollActions.mockResolvedValueOnce([]);
     const other = rollButtons(original, { ...host, playerId: 'player-a' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(v2RollActions).toHaveBeenCalledWith(original, 'player-a');
+    expect(rollActions).toHaveBeenCalledWith(original, 'player-a');
     expect(other.queryAll('span')).not.toContain(control);
     // A client without sheets asks nothing.
-    v2RollActions.mockClear();
+    rollActions.mockClear();
     rollButtons(original, { ...host, playerId: 'player-c', actorIds: () => [], sheet: async () => undefined });
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(v2RollActions).not.toHaveBeenCalled();
+    expect(rollActions).not.toHaveBeenCalled();
   });
 });
 
@@ -169,7 +169,7 @@ describe('cross-player roll buttons', () => {
       { key: 'card-2/action-react', text: 'Other reaction', blocker: 'No Spellcast trait is available', run }]);
     const { host } = hostFor({});
     const supported = { ...host, actorIds: () => ['caster'], sheet: async () => ({
-      character: c, bus: { v2AllyDamageReactions: reactions } as unknown as SheetBus, save: () => {},
+      character: c, bus: { allyDamageReactions: reactions } as unknown as SheetBus, save: () => {},
     }) };
     const message: ChatMessage = { id: 1, ts: 1, fromId: 'ally-player', from: 'Ally', actorId: 'ally', text: 'Damage taken.', incomingDamage: true };
     const ally = rollButtons(message, supported) as unknown as FakeElement;
@@ -246,7 +246,7 @@ describe('cross-player roll buttons', () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const bus = new SheetBus();
-    bus.v2RollReward = () => ({ hope: 0, stress: 0, rules: [], problems: [{ source: 'feat-f4', message: 'Crushing Joy: broken' }] });
+    bus.chatRollReward = () => ({ hope: 0, stress: 0, rules: [], problems: [{ source: 'feat-f4', message: 'Crushing Joy: broken' }] });
     const { host } = hostFor({ 'actor-b': c });
     const toast = vi.fn();
     const supported: RollButtonHost = { ...host, playerId: 'player-b', toast,

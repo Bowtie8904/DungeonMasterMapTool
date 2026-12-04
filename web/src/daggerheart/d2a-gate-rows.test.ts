@@ -3,7 +3,7 @@
 // in test-support/fixtures/daggerheart/d2a-gate-rows.json: `<kind> <gate>` for the gate table, a descriptive key for the other cases.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import { rollTriggerViews, type V2CommitRequest } from './automation/surfaces';
+import { rollTriggerViews, type CommitRequest } from './automation/surfaces';
 import { rollTriggerButton } from './automation/widgets';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { Automation } from '../automation/schema';
@@ -72,9 +72,9 @@ function sheet(automation: Automation, _version: 1 | 2, apply: Apply): Sheet {
 
 function render(c: Sheet) {
   const rolls: RollRequest[] = [];
-  const commit = vi.fn(async (_request: V2CommitRequest) => true);
+  const commit = vi.fn(async (_request: CommitRequest) => true);
   const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
-    onV2Commit: commit }) as unknown as FakeElement;
+    onCommit: commit }) as unknown as FakeElement;
   return { root, rolls, commit };
 }
 
@@ -219,9 +219,9 @@ async function renderedTrigger(auto: Automation, apply: Apply) {
   const c = sheet(auto, 2, apply);
   installFakeDom();
   const bus = new SheetBus();
-  renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: async () => true });
+  renderSheetView({ character: c, bus, onRoll: () => true, onCommit: async () => true });
   await settle();
-  const [action] = await bus.v2RollActions!(message);
+  const [action] = await bus.rollActions!(message);
   const button = action && (action.element as unknown as FakeElement).querySelectorAll('button')[0];
   return button && { disabled: button.disabled, detail: button.title };
 }

@@ -3,7 +3,7 @@
 // stays as it was. The automation of each scenario is frozen in test-support/fixtures/daggerheart/d2a-disabled-rows.json, keyed by its name.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import { rollTriggerViews, type V2CommitRequest } from './automation/surfaces';
+import { rollTriggerViews, type CommitRequest } from './automation/surfaces';
 import { rollTriggerButton } from './automation/widgets';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { Automation, Rule } from '../automation/schema';
@@ -25,9 +25,9 @@ function fixture(name: string): Automation {
 
 function render(c: Sheet) {
   const rolls: RollRequest[] = [];
-  const commit = vi.fn(async (_request: V2CommitRequest) => true);
+  const commit = vi.fn(async (_request: CommitRequest) => true);
   const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
-    onV2Commit: commit }) as unknown as FakeElement;
+    onCommit: commit }) as unknown as FakeElement;
   return { root, rolls, commit };
 }
 

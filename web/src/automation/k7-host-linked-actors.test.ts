@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
+import { applyLinkedActors, hostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
 import type { LinkedActor } from '../protocol';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { linkedActorSnapshot, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
@@ -95,12 +95,12 @@ async function run(c: CharacterSheet, allies: Record<string, CharacterSheet>, ru
   const linkedCopies: LinkedActors = new Map();
   applyLinkedActors(linkedCopies, { type: 'linkedActors', full: true, removed: [],
     actors: Object.entries(allies).map(([id, ally]) => linked(ally, id)) });
-  // The party and its snapshots as the Online Play sheet builds them (v2HostSheetOptions).
-  const options = v2HostSheetOptions('self', () => undefined, () => Object.entries(allies).map(([id, ally]) => ({ id, name: ally.name, ownerId: `${id}-player` }) as never),
+  // The party and its snapshots as the Online Play sheet builds them (hostSheetOptions).
+  const options = hostSheetOptions('self', () => undefined, () => Object.entries(allies).map(([id, ally]) => ({ id, name: ally.name, ownerId: `${id}-player` }) as never),
     () => true, linkedCopies);
   const sources = sheetSources(c).sources;
   let ids = 0;
-  const ctx = { ...sheetContext(c, { sources, actors: options.v2Actors!(), party: options.v2Party!() }), rollDie: () => faces.shift() ?? 1,
+  const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }), rollDie: () => faces.shift() ?? 1,
     createId: () => `k7-effect-${ids++}`,
     interactions: {
       selectTargets: (request: { candidates: { id: string }[] }) => (answers.targets ?? []).filter(id => request.candidates.some(item => item.id === id)),
@@ -141,14 +141,14 @@ describe('Host-linked actor snapshots', () => {
     const snapshot = linkedActorSnapshot(copies.get('ally')!);
     expect(snapshot).toMatchObject({ id: 'ally', name: 'Ally', level: 3, tier: 2, lockedHp: 1,
       tracks: { hp: { marked: 3, max: 6 }, permanentHp: { marked: 1, max: 6 }, hope: { current: 4, max: 6 } }, effects: [{ id: 'e1', key: 'Shield' }] });
-    const options = v2HostSheetOptions('self', () => undefined,
+    const options = hostSheetOptions('self', () => undefined,
       () => [{ id: 'ally', name: 'Ally', ownerId: 'p' }, { id: 'npc', name: 'Npc' }, { id: 'off', name: 'Off', ownerId: 'q', disabled: true }] as never,
       player => player === 'p', copies);
     // An active actor without a copy (an NPC token) is known by identity only, for selectTargets from anyActor.
-    expect(Object.keys(options.v2Actors!()).sort()).toEqual(['ally', 'npc']);
-    expect(options.v2Actors!().npc).toMatchObject({ id: 'npc', name: 'Npc', sheetless: true });
-    expect(options.v2Actors!().ally.sheetless).toBeUndefined();
-    expect(options.v2Actors!().ally).toMatchObject({ connected: true });
+    expect(Object.keys(options.partyActors!()).sort()).toEqual(['ally', 'npc']);
+    expect(options.partyActors!().npc).toMatchObject({ id: 'npc', name: 'Npc', sheetless: true });
+    expect(options.partyActors!().ally.sheetless).toBeUndefined();
+    expect(options.partyActors!().ally).toMatchObject({ connected: true });
   });
 });
 
@@ -197,9 +197,9 @@ describe('Target actions change the target\'s track', () => {
     const offered: string[][] = [];
     const sources = sheetSources(c).sources;
     const copies: LinkedActors = new Map([['ally', linked(ally, 'ally')], ['away', linked(bare('Away'), 'away')]]);
-    const options = v2HostSheetOptions('self', () => undefined,
+    const options = hostSheetOptions('self', () => undefined,
       () => [{ id: 'ally', name: 'Ally', ownerId: 'p' }, { id: 'away', name: 'Away', ownerId: 'q' }] as never, player => player === 'p', copies);
-    const ctx = { ...sheetContext(c, { sources, actors: options.v2Actors!(), party: options.v2Party!() }),
+    const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }),
       interactions: { selectTargets: (request: { candidates: { id: string }[] }) => { offered.push(request.candidates.map(item => item.id)); return ['ally']; } } };
     const src = SOURCE(c);
     const result = await runRule(ctx, src, 'trigger-use', { roll: posted(['damage'], 7, 0, 0, 'damage') });
@@ -217,8 +217,8 @@ describe('Target actions change the target\'s track', () => {
     let bounds: { min: number; max: number } | undefined;
     const sources = sheetSources(c).sources;
     const copies: LinkedActors = new Map([['ally', linked(ally, 'ally')]]);
-    const options = v2HostSheetOptions('self', () => undefined, () => [{ id: 'ally', name: 'Ally', ownerId: 'p' }] as never, () => true, copies);
-    const ctx = { ...sheetContext(c, { sources, actors: options.v2Actors!(), party: options.v2Party!() }),
+    const options = hostSheetOptions('self', () => undefined, () => [{ id: 'ally', name: 'Ally', ownerId: 'p' }] as never, () => true, copies);
+    const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }),
       interactions: { selectTargets: () => ['ally'], requestAmount: (request: { min: number; max: number }) => { bounds = request; return 2; } } };
     const result = await runRule(ctx, SOURCE(c), 'action-use');
     // No more than the ally's Hope room (6 - 3); the caster pays the Hope.

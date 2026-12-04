@@ -47,7 +47,7 @@ function hero(): CharacterSheet {
 async function rendered(c: CharacterSheet) {
   expect(syncAutomationState(c)).toBeUndefined();
   let quick: FakeElement | null = null;
-  const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onV2Commit: async () => true,
+  const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onCommit: async () => true,
     quickAccessVisible: () => true, onQuickAccess: node => { quick = node as unknown as FakeElement | null; } }) as unknown as FakeElement;
   await settle();
   const header = () => root.querySelectorAll('div.ident-right div.vital div.lbl').filter(node => !node.closest('div.v2-header-resources')?.hidden)

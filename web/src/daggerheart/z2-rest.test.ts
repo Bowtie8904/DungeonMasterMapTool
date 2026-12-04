@@ -3,12 +3,12 @@
 // (refreshUses) and Duneborne's Oasis (a rest report reroll). Contract: "Cross-actor rest operations, casts and rerolls (Z2)" in
 // docs/AUTOMATION_V2_SCHEMA.md.
 import { describe, expect, it, vi } from 'vitest';
-import { v2RestRerolls } from './sheet/sheet-actions';
-import type { V2CommitRequest } from './automation/surfaces';
+import { restRerollButtons } from './sheet/sheet-actions';
+import type { CommitRequest } from './automation/surfaces';
 import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/z2-rest.json';
 import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots } from './rest';
-import { v2RestChoices, v2RestId, v2RestRule, v2RestTargetQuestion } from './rest-rules';
+import { restChoices, restRuleId, findRestRule, restTargetQuestion } from './rest-rules';
 import { syncAutomationState } from './automation-state';
 import { dice, liveFiles, lookup, optionsFor, picksFor, sheet, state, uses } from '../test-support/rest';
 import { linkedActorSnapshot, sheetContext, sheetSources } from './automation/dispatch';
@@ -90,8 +90,8 @@ describe('Recovery: an ally\'s long-rest move, chosen in the dialog', () => {
     expect(restPassives(v2, 'short').map(item => [item.label, item.defaultOn])).toEqual([[SWITCH, false]]);
     expect(restPassives(v2, 'long')).toEqual([]);
     expect(canTakeLongMovesInShortRest(v2)).toBe(true);
-    const choice = v2RestChoices(v2, 'short')[0];
-    expect(v2RestTargetQuestion(v2, choice, party(...allies))).toEqual({ prompt: 'Choose an ally',
+    const choice = restChoices(v2, 'short')[0];
+    expect(restTargetQuestion(v2, choice, party(...allies))).toEqual({ prompt: 'Choose an ally',
       candidates: [{ id: 'bo', name: 'Bo' }, { id: 'cy', name: 'Cy' }], min: 1, max: 1 });
   });
 
@@ -148,7 +148,7 @@ describe('Safe Haven: the spell cast before the rest and its extra move', () => 
     const o2 = optionsFor(v2, 'long', { [SWITCH]: true });
     expect(restSlots(v2, 'long', o2).map(slot => slot.label)).toEqual(['Move 1', 'Move 2', 'Extra move (Safe Haven)']);
     expect(() => resolveRest(v2, 'long', [], o2, dice(2))).toThrow('Cast the selected Safe Haven before resolving downtime.');
-    expect(v2RestChoices(v2, 'long')[0].config.cast).toBe('action-use');
+    expect(restChoices(v2, 'long')[0].config.cast).toBe('action-use');
     // Without 2 Hope the switch is not offered (its cost blocks it).
     const poor = sheet([SAFE_HAVEN], c => { c.hope.on = 1; });
     expect(restPassives(poor, 'long')).toEqual([]);
@@ -157,7 +157,7 @@ describe('Safe Haven: the spell cast before the rest and its extra move', () => 
   it('casts the action the choice names: 2 Hope and the effect whose extra move the rest then reads, hiding the switch', async () => {
     const v2 = sheet([SAFE_HAVEN], c => { c.hope.on = 3; });
     // The v2 cast: the action rule the choice names, run as the sheet runs it.
-    const choice = v2RestChoices(v2, 'long')[0];
+    const choice = restChoices(v2, 'long')[0];
     const sources = sheetSources(v2).sources;
     const source = sources.find(item => item.key === choice.source.key)!;
     const result = await runRule({ ...sheetContext(v2, { sources }), createId: () => 'haven' }, source, choice.config.cast!);
@@ -169,7 +169,7 @@ describe('Safe Haven: the spell cast before the rest and its extra move', () => 
     v2.hope.on -= 2;
     v2.effects.push({ ...definition, id: 'haven', until: duration, source: 'Safe Haven', sourceKey: source.key, params: {} } as never);
     syncAutomationState(v2);
-    expect(v2RestChoices(v2, 'long')).toEqual([]);
+    expect(restChoices(v2, 'long')).toEqual([]);
     expect(restPassives(v2, 'long')).toEqual([]);
     expect(restSlots(v2, 'long').map(slot => slot.label)).toEqual(['Move 1', 'Move 2', 'Extra move (Safe Haven)']);
     const r2 = resolveRest(v2, 'long', picksFor(v2, 'long', ['', '', TEND_ALL], {}), {}, dice(2));
@@ -265,23 +265,23 @@ describe('Duneborne\'s Oasis: a rest report reroll', () => {
 
   it('offers the reroll on a rest report die and commits it with the report it names', async () => {
     const c = sheet([OASIS]);
-    const requests: V2CommitRequest[] = [];
-    const commit = vi.fn(async (request: V2CommitRequest) => { requests.push(request); return true; });
+    const requests: CommitRequest[] = [];
+    const commit = vi.fn(async (request: CommitRequest) => { requests.push(request); return true; });
     const logs: string[] = [];
     const die = { index: 1, expression: '1d4+2', value: 4 };
-    const offers = await v2RestRerolls(c, { commit, onLog: text => { logs.push(text); } }, { id: 'report-1', ts: 7 }, die);
+    const offers = await restRerollButtons(c, { commit, onLog: text => { logs.push(text); } }, { id: 'report-1', ts: 7 }, die);
     expect(offers.map(offer => [offer.name, offer.rule, offer.blocker])).toEqual([['Oasis', 'rest-reroll', undefined]]);
     expect(await offers[0].run()).toBe('');
     expect(commit).toHaveBeenCalledTimes(1);
     const operations = requests[0].runs[0].result.operations as Array<Record<string, unknown>>;
     expect(operations.find(op => op.type === 'rerollRestDie')).toMatchObject({ die: 1, previous: 4, message: { id: 'report-1', ts: 7 } });
-    expect(await v2RestRerolls(c, { commit, readOnly: () => true }, { id: 'report-1', ts: 7 }, die))
+    expect(await restRerollButtons(c, { commit, readOnly: () => true }, { id: 'report-1', ts: 7 }, die))
       .toEqual([expect.objectContaining({ blocker: expect.any(String) })]);
   });
 
   it('is the live entry, v2', () => {
     expect(Object.hasOwn(lookup(liveFiles, OASIS).automation as object, 'rules')).toBe(true);
-    expect(v2RestRule).toBeTypeOf('function');
-    expect(v2RestId).toBeTypeOf('function');
+    expect(findRestRule).toBeTypeOf('function');
+    expect(restRuleId).toBeTypeOf('function');
   });
 });

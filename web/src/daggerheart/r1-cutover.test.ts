@@ -3,7 +3,7 @@ import { liveCatalogText } from '../test-support/catalog-fixtures';
 import V1_ERA from '../../../src/test/resources/daggerheart/automation-v2/v1-era-entries.json';
 import { hostCommit, type AutomationBatch } from './automation/batch';
 import { UNSUPPORTED_SOURCE, unsupportedAutomation } from '../automation/catalog';
-import { sheetSources, v2Actions } from './automation/dispatch';
+import { sheetSources, sheetActions } from './automation/dispatch';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { TRAITS, type Automation } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
@@ -230,7 +230,7 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
       .toEqual([['Loud Ward', 'v1-source', UNSUPPORTED_SOURCE]]);
     expect(sheetSources(c).sources.map(source => source.name)).toEqual(['Quiet Ward']);
     expect(unsupportedAutomation(c.loadout.find(card => card.name === 'Loud Ward')!.automation)).toBe(true);
-    expect(v2Actions(c).actions.map(action => action.rule.label)).toEqual(['Mend']);
+    expect(sheetActions(c).actions.map(action => action.rule.label)).toEqual(['Mend']);
     expect(derivedStats(c).evasion).toBe(c.evasion + 1);
   });
 
@@ -242,8 +242,8 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
       batches.push(JSON.parse(String(init!.body)) as AutomationBatch);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     });
-    const root = renderSheetView({ character: c, actorId: 'hero', onRoll: () => true, v2CommitReports: true,
-      onV2Commit: hostCommit({ actors: () => ({ self: 'hero' }), notify: message => { throw new Error(message); }, transport }) }) as unknown as FakeElement;
+    const root = renderSheetView({ character: c, actorId: 'hero', onRoll: () => true, commitPostsReports: true,
+      onCommit: hostCommit({ actors: () => ({ self: 'hero' }), notify: message => { throw new Error(message); }, transport }) }) as unknown as FakeElement;
     await settle();
     await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')?.click();
     await settle();

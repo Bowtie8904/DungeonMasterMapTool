@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { Automation } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
@@ -42,9 +42,9 @@ interface Play { choices: Record<string, string>; experience?: boolean; advantag
 async function play(c: Sheet, how: Play) {
   const { body } = installFakeDom();
   const rolls: RollRequest[] = [];
-  const commit = vi.fn(async (_request: V2CommitRequest) => true);
+  const commit = vi.fn(async (_request: CommitRequest) => true);
   const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
-    onV2Commit: commit }) as unknown as FakeElement;
+    onCommit: commit }) as unknown as FakeElement;
   await settle();
   await root.buttons('Equipment')[0].click();
   await settle();

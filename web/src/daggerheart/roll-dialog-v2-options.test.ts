@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { withTexts } from '../test-support/automation-texts';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
@@ -27,10 +27,10 @@ function hero(setup: (c: CharacterSheet) => void): CharacterSheet {
   return c;
 }
 
-function render(c: CharacterSheet, commit = vi.fn(async (_request: V2CommitRequest) => true)) {
+function render(c: CharacterSheet, commit = vi.fn(async (_request: CommitRequest) => true)) {
   const rolls: RollRequest[] = [];
   const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
-    onLog: () => {}, onV2Commit: commit }) as unknown as FakeElement;
+    onLog: () => {}, onCommit: commit }) as unknown as FakeElement;
   return { root, rolls, commit };
 }
 

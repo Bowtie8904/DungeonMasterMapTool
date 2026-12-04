@@ -1,7 +1,7 @@
 // Sheet actions of automation v2: the automation rows of the sheet's sources, running an action rule (with its requested
 // rolls and damage) and committing it, resource and state edits, watch rules, chat follow-ups, claims of chat benefits,
 // Help an Ally and rest-report rerolls. Staged results go to the sheet's commit callback; without one, nothing is applied.
-import type { V2HelpChoice } from '../help-ally';
+import type { HelpChoice } from '../help-ally';
 import { walkSteps } from '../../automation/step-tree';
 import { loadAncestryCatalog, readsAncestryCatalog } from '../ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../../dialogs';
@@ -13,7 +13,7 @@ import type { ActorSnapshot } from '../../automation/evaluate';
 import { unavailableCommit, type DamagePending, type RollGate } from '../automation/interactions';
 import { watchRuns } from '../automation/lifecycle';
 import { CANCELLED, collectPassive, type ChatRollRequest, type Interactions, type NestedRuns, type RuntimeSource } from '../../automation/runtime';
-import { costText, FOLDED_OPERATIONS, needsCommit, resourceAdjustment, ruleChatButtonText, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation/surfaces';
+import { costText, FOLDED_OPERATIONS, needsCommit, resourceAdjustment, ruleChatButtonText, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView, type SheetCommit, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { CATEGORIES, type Automation, type Category, type Rule, type Step } from '../../automation/schema';
 import { validateCatalog } from '../../automation/validate';
 import { inlineMessage, sourceRow } from '../automation/widgets';
@@ -22,14 +22,14 @@ import { fillRuleTexts, ruleText } from '../../automation/required-texts';
 import { sharedText } from '../text-catalog';
 import { sourceInstances } from '../automation-state';
 import type { CharacterSheet } from '../data';
-import type { V2Claim, V2ClaimMessage, V2FollowUp, V2RestDie, V2RestReroll } from './sheet-bus';
-import { chatReport, interactionsFor, logReport, PREFIX_PAID, PREFIX_PAID_PARTIAL, runtimeContext, silentRun, sourceLabels, v2RollSource, type V2SheetOptions } from './automation-context';
+import type { ClaimButton, ClaimMessage, FollowUpButton, RestReportDie, RestReroll } from './sheet-bus';
+import { chatReport, interactionsFor, logReport, PREFIX_PAID, PREFIX_PAID_PARTIAL, runtimeContext, silentRun, sourceLabels, automationRollSource, type AutomationSheetOptions } from './automation-context';
 
 /**
  * Sets a resource of a source by hand: one commit of the clamped value, with no chat
  * report. Resolves true once applied; explains any other outcome to the player.
  */
-export async function v2AdjustResource(c: CharacterSheet, opts: V2SheetOptions, sourceKey: string, id: string, value: number): Promise<boolean> {
+export async function adjustSourceResource(c: CharacterSheet, opts: AutomationSheetOptions, sourceKey: string, id: string, value: number): Promise<boolean> {
   if (opts.readOnly?.()) return false;
   const sources = sheetSources(c).sources;
   const source = sources.find(item => item.key === sourceKey);
@@ -37,7 +37,7 @@ export async function v2AdjustResource(c: CharacterSheet, opts: V2SheetOptions, 
   const run = await resourceAdjustment(runtimeContext(c, opts, sources), source, id, value, sourceLabels(c, source));
   if (run === undefined) return true;
   if (typeof run === 'string') { await noticeDialog(run, source.name); return false; }
-  const request: V2CommitRequest = { actor: runtimeContext(c, opts, sources).actor, sources, label: run.label, runs: [run], reports: [] };
+  const request: CommitRequest = { actor: runtimeContext(c, opts, sources).actor, sources, label: run.label, runs: [run], reports: [] };
   return !needsCommit(request) || await (opts.commit ?? unavailableCommit)(request);
 }
 
@@ -46,7 +46,7 @@ export async function v2AdjustResource(c: CharacterSheet, opts: V2SheetOptions, 
  * source-granted weapon): one silent `setState` run through the commit path, as a state field edit commits. Resolves undefined once
  * applied, else the message to show.
  */
-export async function v2SetState(c: CharacterSheet, opts: V2SheetOptions, automation: object, state: string, value: string): Promise<string | undefined> {
+export async function setSourceState(c: CharacterSheet, opts: AutomationSheetOptions, automation: object, state: string, value: string): Promise<string | undefined> {
   if (opts.readOnly?.()) return undefined;
   const all = sheetSources(c).sources;
   const current = all.find(item => item.automation === automation);
@@ -68,7 +68,7 @@ export async function v2SetState(c: CharacterSheet, opts: V2SheetOptions, automa
  * batch (`opts.commit`) as its own request with its report. A read-only sheet or one without a commit path runs nothing. Problems
  * and runs that fail are logged to the console, as the lifecycle's settling reports its problems.
  */
-export async function v2WatchRules(c: CharacterSheet, opts: V2SheetOptions, before: CharacterSheet): Promise<void> {
+export async function runWatchRules(c: CharacterSheet, opts: AutomationSheetOptions, before: CharacterSheet): Promise<void> {
   if (opts.readOnly?.() || !opts.commit) return;
   const { runs, problems } = watchRuns(before, c);
   for (const problem of problems) console.warn(`${problem.name}: ${problem.message}`);
@@ -78,12 +78,12 @@ export async function v2WatchRules(c: CharacterSheet, opts: V2SheetOptions, befo
     const all = sources.some(item => item.key === current.key) ? sources : [...sources, current];
     const labels = sourceLabels(c, current);
     const outcome = await runAndCommit(runtimeContext(c, opts, all, {}), all, current, rule, labels, opts.commit,
-      { reports: run => [chatReport(c, run.report, v2RollSource(c, current), { source: current, rule, maxClaims: run.result.inviteMaxClaims })] });
+      { reports: run => [chatReport(c, run.report, automationRollSource(c, current), { source: current, rule, maxClaims: run.result.inviteMaxClaims })] });
     if (outcome.status === 'failed' || outcome.status === 'blocked') console.warn(`${current.name}: ${outcome.message}`);
   }
 }
 
-export interface V2Row {
+export interface SourceRowView {
   element: HTMLElement;
   /** Settles once the row reflects the current sheet. */
   ready: Promise<void>;
@@ -93,12 +93,12 @@ export interface V2Row {
  * The sheet row of an automation source. The row fills asynchronously and stays hidden when
  * there is nothing to show. Invalid sources show their problem instead of disappearing.
  */
-export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { automation: unknown; label: string;
+export function automationSourceRow(c: CharacterSheet, opts: AutomationSheetOptions, input: { automation: unknown; label: string;
   rollSource?: RollSource; register?: (refresh: () => void) => void;
   /** `resources` shows only the resources; `actions` leaves them out of a `resourceLayout: 'card'` source. Default: everything. */
   part?: 'resources' | 'actions';
   /** Called after a resource was set by hand, so the rest of the sheet shows the new value. */
-  onAdjusted?: () => void }): V2Row | null {
+  onAdjusted?: () => void }): SourceRowView | null {
   const { sources, problems } = sheetSources(c);
   const initial = sources.find(source => source.automation === input.automation);
   if (!initial) {
@@ -125,7 +125,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     if (mine !== generation) return;
     const filled = sourceRow(view, input.label, action => run(action.rule), row,
       input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'), editState, opts.commit && (async (resource, value) => {
-        if (await v2AdjustResource(c, opts, source.key, resource.id, value)) input.onAdjusted?.();
+        if (await adjustSourceResource(c, opts, source.key, resource.id, value)) input.onAdjusted?.();
         await refresh();
       }));
     if (!filled) row.replaceChildren();
@@ -145,7 +145,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     // A state-field edit is silent (presentation.noReport): the host batch posts no "Workflow completed" message.
     const outcome = await runAndCommit(runtimeContext(c, opts, sources), sources, edit.source, edit.rule, sourceLabels(c, current),
       opts.commit ?? unavailableCommit, { reports: run => edit.rule.presentation?.noReport ? []
-        : [chatReport(c, run.report, v2RollSource(c, current))] });
+        : [chatReport(c, run.report, automationRollSource(c, current))] });
     await refresh();
     return outcome.status === 'failed' || outcome.status === 'blocked' ? outcome.message : undefined;
   };
@@ -165,7 +165,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
       else show(sharedText('v2sheet.deathMovesNotHere'));
       return;
     }
-    const message = await v2RunAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: ruleText(rule, 'label'),
+    const message = await runSourceAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: ruleText(rule, 'label'),
       rowLabel: input.label, ...input.rollSource && { rollSource: input.rollSource } });
     if (message) show(message);
     await refresh();
@@ -179,7 +179,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
  * `v2weapon:` tag) it is exactly that source instance's rule, if it still has it; without (a roll made before the tag existed) it
  * is the first v2 source named like the weapon whose requested roll names a damage rule.
  */
-export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source: string; rule: string; effect?: string }): { sourceKey: string; ruleId: string } | undefined {
+export function weaponDamageRule(c: CharacterSheet, name: string, weapon?: { source: string; rule: string; effect?: string }): { sourceKey: string; ruleId: string } | undefined {
   const sources = sheetSources(c).sources;
   const names = (rule: Rule) => rule.steps.some(step => step.type === 'requestRoll' && step.weapon !== undefined);
   if (weapon?.effect !== undefined) {
@@ -213,16 +213,16 @@ export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source:
  * The chat follow-up `ruleId` of the source with instance key `sourceKey`: a chat
  * action rule, offered with its blocker (actionBlocker). Undefined when the source or rule is gone.
  */
-export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, sourceKey: string, ruleId: string): Promise<V2FollowUp | undefined> {
+export async function followUpButton(c: CharacterSheet, opts: AutomationSheetOptions, sourceKey: string, ruleId: string): Promise<FollowUpButton | undefined> {
   const sources = sheetSources(c).sources;
   const source = sources.find(item => item.key === sourceKey);
   const rule = source?.automation.rules.find(item => item.id === ruleId);
   if (!source || !rule || rule.trigger.type !== 'action' || (rule.trigger.visibility ?? 'sheet') === 'sheet') return undefined;
   const labels = sourceLabels(c, source);
   const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(runtimeContext(c, opts, sources), source, rule);
-  const rollSource = v2RollSource(c, source);
+  const rollSource = automationRollSource(c, source);
   return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
-    run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: ruleText(rule, 'label'), rowLabel: source.name }) };
+    run: () => runSourceAction(c, opts, { sourceKey, ruleId, changed: ruleText(rule, 'label'), rowLabel: source.name }) };
 }
 
 /**
@@ -230,18 +230,18 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
  * `offer: "allyDamage"`), each titled by its chat button text, disabled by its blocker, and
  * run as from its row.
  */
-export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOptions): Promise<Array<V2FollowUp & { key: string }>> {
+export async function allyDamageReactionButtons(c: CharacterSheet, opts: AutomationSheetOptions): Promise<Array<FollowUpButton & { key: string }>> {
   const sources = sheetSources(c).sources;
-  const out: Array<V2FollowUp & { key: string }> = [];
+  const out: Array<FollowUpButton & { key: string }> = [];
   for (const source of sources) {
     if (source.inactive) continue;
     for (const rule of source.automation.rules) {
       if (rule.trigger.type !== 'action' || rule.trigger.offer !== 'allyDamage') continue;
       const labels = sourceLabels(c, source);
       const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(runtimeContext(c, opts, sources), source, rule);
-      const rollSource = v2RollSource(c, source);
+      const rollSource = automationRollSource(c, source);
       out.push({ key: `${source.key}/${rule.id}`, text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
-        run: () => v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name }) });
+        run: () => runSourceAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name }) });
     }
   }
   return out;
@@ -265,12 +265,12 @@ function claimSourceSnapshot(source: ActionBenefitSourceActor): ActorSnapshot {
  * feature `opens.feature` as a nested source; its action rule runs as if its row's button was pressed. A sheet that does not hold
  * it yet (the host's answer is still on its way) is told to open the effect.
  */
-async function openClaimed(c: CharacterSheet, opts: V2SheetOptions, opens: { effect: string; feature: number; rule: string }): Promise<string> {
+async function openClaimed(c: CharacterSheet, opts: AutomationSheetOptions, opens: { effect: string; feature: number; rule: string }): Promise<string> {
   const instance = sourceInstances(c).filter(item => item.kind === 'effect' && (item.effect as { key?: unknown } | undefined)?.key === opens.effect).pop();
   const source = instance && sheetSources(c).sources.find(item => item.key === `${instance.key}/feature:${opens.feature}`);
   const rule = source?.automation.rules.find(item => item.id === opens.rule);
   if (!source || !rule) return `${opens.effect} is ready. Open its effect on your sheet to use its action.`;
-  return await v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name });
+  return await runSourceAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name });
 }
 
 /**
@@ -279,7 +279,7 @@ async function openClaimed(c: CharacterSheet, opts: V2SheetOptions, opens: { eff
  * it; the commit carries the claim, which the host checks (eligibility, one claim per player, exclusive and `maxClaims`) and records
  * in the same transaction. Undefined when the option is not a v2 claim the report can run.
  */
-export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: V2ClaimMessage, optionId: string): Promise<V2Claim | undefined> {
+export async function claimButton(c: CharacterSheet, opts: AutomationSheetOptions, message: ClaimMessage, optionId: string): Promise<ClaimButton | undefined> {
   const option = message.claims.options.find(item => item.id === optionId);
   const meta = option?.source !== undefined ? message.claims.sources?.[option.source] : undefined;
   if (!option?.source || !option.rule || !meta) return undefined;
@@ -340,10 +340,10 @@ export function helpStep(rule: Rule): Extract<Step, { type: 'helpAlly' }> | unde
  * The help rules of the sheet's active v2 sources (action rules with a `helpAlly` step), in sheet order, with their cost and
  * why they cannot run now, for the core Help an Ally dialog.
  */
-export async function v2HelpChoices(c: CharacterSheet, opts: V2SheetOptions): Promise<V2HelpChoice[]> {
+export async function helpChoices(c: CharacterSheet, opts: AutomationSheetOptions): Promise<HelpChoice[]> {
   const all = sheetSources(c).sources;
   const ctx = runtimeContext(c, opts, all);
-  const out: V2HelpChoice[] = [];
+  const out: HelpChoice[] = [];
   for (const source of all) {
     if (source.inactive) continue;
     for (const rule of source.automation.rules) {
@@ -361,7 +361,7 @@ export async function v2HelpChoices(c: CharacterSheet, opts: V2SheetOptions): Pr
  * The largest helper die the sheet's active v2 sources declare (`helpDie` of a passive rule whose condition holds), or 0. The
  * host reads the same declarations when it gives the help.
  */
-export async function v2HelpDie(c: CharacterSheet, opts: V2SheetOptions): Promise<number> {
+export async function largestHelpDie(c: CharacterSheet, opts: AutomationSheetOptions): Promise<number> {
   const all = sheetSources(c).sources;
   const sources = all.filter(source => !source.inactive && source.automation.rules.some(rule => rule.trigger.type === 'passive'
     && [...walkSteps(rule.steps)].some(step => step.type === 'helpDie')));
@@ -375,7 +375,7 @@ export async function v2HelpDie(c: CharacterSheet, opts: V2SheetOptions): Promis
  * it with the ally named on its `helpAlly` operation. The host gives the ally the help effect and posts the Help an Ally announcement,
  * so the commit carries no report of its own. Resolves undefined once applied, else the message to show.
  */
-export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input: { source: string; rule: string }, ally: string): Promise<string | undefined> {
+export async function runHelpAlly(c: CharacterSheet, opts: AutomationSheetOptions, input: { source: string; rule: string }, ally: string): Promise<string | undefined> {
   if (opts.readOnly?.()) return sharedText('blocked.readOnly');
   const all = sheetSources(c).sources;
   const source = all.find(item => item.key === input.source);
@@ -400,11 +400,11 @@ export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input:
  * through the batch, its `rerollRestDie` operation naming the report; the host applies the kept value to the report and to the
  * resting character's track (see "Cross-actor rest operations" in docs/AUTOMATION_V2_SCHEMA.md).
  */
-export async function v2RestRerolls(c: CharacterSheet, opts: V2SheetOptions, message: { id: string | number; ts: number },
-  die: V2RestDie): Promise<V2RestReroll[]> {
+export async function restRerollButtons(c: CharacterSheet, opts: AutomationSheetOptions, message: { id: string | number; ts: number },
+  die: RestReportDie): Promise<RestReroll[]> {
   const all = sheetSources(c).sources.filter(source => !source.inactive);
   const event = { rest: { kind: 'short', die: { index: die.index, expression: die.expression, value: die.value } } };
-  const out: V2RestReroll[] = [];
+  const out: RestReroll[] = [];
   for (const source of all) for (const rule of source.automation.rules) {
     if (rule.trigger.type !== 'event' || rule.trigger.event !== 'rest.reported') continue;
     const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(runtimeContext(c, opts, all), source, rule, event);
@@ -415,7 +415,7 @@ export async function v2RestRerolls(c: CharacterSheet, opts: V2SheetOptions, mes
       const latest = now?.automation.rules.find(item => item.id === rule.id);
       if (!now || !latest) return `${source.name} changed. Try again.`;
       const label = ruleText(latest, 'label');
-      const rollSource = v2RollSource(c, now);
+      const rollSource = automationRollSource(c, now);
       const commit = opts.commit ?? unavailableCommit;
       const outcome = await runAndCommit({ ...runtimeContext(c, opts, sources), interactions: interactionsFor(opts, label) }, sources, now, latest,
         sourceLabels(c, now), request => commit({ ...request, runs: request.runs.map(run => ({ ...run, result: { ...run.result,
@@ -433,8 +433,8 @@ export async function v2RestRerolls(c: CharacterSheet, opts: V2SheetOptions, mes
   return out;
 }
 
-/** A sheet action of a v2 source to run (`v2RunAction`). */
-export interface V2ActionRun {
+/** A sheet action of a v2 source to run (`runSourceAction`). */
+export interface ActionRunInput {
   sourceKey: string;
   ruleId: string;
   /** The rule's name in the "changed" message when the source or rule is gone. */
@@ -454,13 +454,13 @@ export interface V2ActionRun {
  * Runs a v2 sheet action and commits it (from its source row, or from a chat card's Damage button). Resolves the message to show
  * beside the action, or "" when there is none; failures after a roll was posted are told in a notice instead.
  */
-export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input: V2ActionRun): Promise<string> {
+export async function runSourceAction(c: CharacterSheet, opts: AutomationSheetOptions, input: ActionRunInput): Promise<string> {
   {
     const all = sheetSources(c).sources;
     const source = all.find(item => item.key === input.sourceKey);
     const latest = source?.automation.rules.find(item => item.id === input.ruleId);
     if (!source || !latest) return `${input.changed} changed. Try again.`;
-    // A help rule needs the ally the Help an Ally dialog picks (`v2HelpAlly`).
+    // A help rule needs the ally the Help an Ally dialog picks (`runHelpAlly`).
     if (helpStep(latest)) return sharedText('v2sheet.useHelpDialog');
     // A death-move action is resolved by the core death-move dialog.
     if (deathMoveStep(latest)) return sharedText('v2sheet.useDeathDialog');
@@ -482,7 +482,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
       return { cost: await ruleCost(ctx, now, rule, undefined, lets), blocker: await ruleBlocker(ctx, now, rule) };
     } };
     const amounts = new Map<string, number>();
-    const rollSource = v2RollSource(c, source);
+    const rollSource = automationRollSource(c, source);
     const provided = interactionsFor(opts, label, ruleRollTitle(source, latest, labels), rollSource, input.rowLabel, pending);
     // Rolls the run asks for are sent first, and nothing host-bound comes before them: the run's costs commit
     // after the send, in the background. A commit the host rejects leaves the roll in chat, unpaid, with a notice.
@@ -514,7 +514,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
         if (!paid) return false;
         const fresh = operations.slice(prefix.count);
         if (fresh.length) {
-          const run: V2CommitRun = { source, rule: latest.id, label, before: prefix.state, folded: [], report: { title: label, lines: [] },
+          const run: CommitRun = { source, rule: latest.id, label, before: prefix.state, folded: [], report: { title: label, lines: [] },
             result: { status: 'completed', state, operations: fresh, reports: [], results: {} } };
           try {
             if (!await commit({ actor: ctx.actor, sources: all, label, runs: [run], reports: [], rollSent: true })) return false;
@@ -547,14 +547,14 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
       return true;
     };
     /** Commits what the run did after its last committed prefix, with the run's report, once its rolls were sent. */
-    const commitRest: V2Commit = async request => {
+    const commitRest: SheetCommit = async request => {
       // A prefix the host did not apply was reported with the roll already in chat; the rest is not applied (or posted) on its own.
       if (!await postChatRolls()) return false;
       if (!prefix.count) return commit(rollPosted ? { ...request, rollSent: true } : request);
       const [whole] = request.runs;
-      const rest: V2CommitRun = { ...whole, before: prefix.state,
+      const rest: CommitRun = { ...whole, before: prefix.state,
         result: { ...whole.result, operations: whole.result.operations.slice(prefix.count) } };
-      const remainder: V2CommitRequest = { ...request, runs: [rest], partial: PREFIX_PAID_PARTIAL(), rollSent: true };
+      const remainder: CommitRequest = { ...request, runs: [rest], partial: PREFIX_PAID_PARTIAL(), rollSent: true };
       if (needsCommit(remainder)) return commit(remainder);
       // Nothing is left to commit, so no batch carries the report: log it here, as the sheet does for runs without changes.
       if (opts.commitReports) for (const report of request.reports ?? [])

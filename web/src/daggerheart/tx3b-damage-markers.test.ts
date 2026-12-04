@@ -25,7 +25,7 @@ async function damageRequest(automation: Automation): Promise<RollRequest> {
   expect(syncAutomationState(c)).toBeUndefined();
   const rolls: RollRequest[] = [];
   const bus = new SheetBus();
-  renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: vi.fn(async () => true) }) as unknown as FakeElement;
+  renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: vi.fn(async () => true) }) as unknown as FakeElement;
   await settle();
   expect(bus.damage?.('Sword', false)).toBe(true);
   await settle();

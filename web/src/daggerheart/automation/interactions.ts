@@ -4,7 +4,7 @@
 import { noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
 import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from '../../automation/runtime';
-import type { CostPart, V2Commit } from './surfaces';
+import type { CostPart, SheetCommit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
 import { formDialog } from '../druid-view';
 import { composeForm } from '../../automation/transform';
@@ -129,7 +129,7 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
  * Default commit callback until host commits are connected: shows what would have been applied and applies nothing.
  * Resolves false so callers never treat the result as applied.
  */
-export const unavailableCommit: V2Commit = async request => {
+export const unavailableCommit: SheetCommit = async request => {
   await noticeDialog(el('div', {}, el('p', {}, COMMIT_UNAVAILABLE), ...request.runs.map(run => reportView(run.report))), request.label);
   return false;
 };

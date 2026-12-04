@@ -52,7 +52,7 @@ export function activeCardSources(c: CharacterSheet): Array<{ key: string; name:
 export const borrowedGroup = (prefix: string, group: string): string => `${prefix}_${group}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128);
 
 /** Whether `key` is the v2 source key of the Copycat row `copycat`'s borrowed card or of one of its spells. */
-export const borrowedV2Key = (copycat: DomainCard, key: string): boolean =>
+export const isBorrowedCardKey = (copycat: DomainCard, key: string): boolean =>
   !!copycat.instanceId && (key === `${copycat.instanceId}/borrowed` || key.startsWith(`${copycat.instanceId}/borrowed/`));
 
 /**
@@ -114,11 +114,11 @@ export function clearBorrowedCard(c: CharacterSheet, card: DomainCard): void {
   const prefix = `Copycat/${borrowed.card.name}`;
   const key = `card:${prefix}`;
   c.effects = c.effects.filter(effect => !effect.name.startsWith(`${prefix}: `)
-    && !effect.source?.startsWith(prefix) && !effect.sourceKey?.startsWith(key) && !(effect.sourceKey && borrowedV2Key(card, effect.sourceKey)));
+    && !effect.source?.startsWith(prefix) && !effect.sourceKey?.startsWith(key) && !(effect.sourceKey && isBorrowedCardKey(card, effect.sourceKey)));
   for (const resource of Object.keys(c.resources ?? {})) if (resource.startsWith(`${prefix}/`)) delete c.resources![resource];
   for (const usage of Object.keys(c.usage)) if (usage === key || usage.startsWith(`${key}/`) || usage.startsWith(`${key}:`)) delete c.usage[usage];
   // A borrowed card's saved state (counters, state, entities) goes with it, so the next card starts fresh.
-  if (c.automationState) for (const sourceKey of Object.keys(c.automationState.sources)) if (borrowedV2Key(card, sourceKey)) delete c.automationState.sources[sourceKey];
+  if (c.automationState) for (const sourceKey of Object.keys(c.automationState.sources)) if (isBorrowedCardKey(card, sourceKey)) delete c.automationState.sources[sourceKey];
   delete card.borrowedCard;
 }
 

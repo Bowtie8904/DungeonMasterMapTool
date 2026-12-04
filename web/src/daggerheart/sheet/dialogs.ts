@@ -2,10 +2,10 @@
 // incoming damage.
 import { openDeathDialog } from '../death-view';
 import { sharedText } from '../text-catalog';
-import { openHelpAlly, type V2HelpChoice } from '../help-ally';
+import { openHelpAlly, type HelpChoice } from '../help-ally';
 import { openDamageDialog } from '../damage-view';
 import { sheetSources } from '../automation/dispatch';
-import { v2HelpAlly, v2HelpChoices, v2HelpDie } from './sheet-actions';
+import { runHelpAlly, helpChoices, largestHelpDie } from './sheet-actions';
 import type { SheetCore } from './options';
 
 export class SheetDialogs {
@@ -24,19 +24,19 @@ export class SheetDialogs {
    * The core Help an Ally dialog. It also lists the sheet's v2 help rules and reads its v2 helper dice, loaded before it opens
    * (the sheet's own state, no host request); a v2 help commits through the v2 commit path with the chosen ally.
    */
-  help(choice?: Pick<V2HelpChoice, 'source' | 'rule'>): Promise<void> {
+  help(choice?: Pick<HelpChoice, 'source' | 'rule'>): Promise<void> {
     const { c, opts, root, v2 } = this.sheet;
-    const open = (choices: V2HelpChoice[], die: number) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help) => {
+    const open = (choices: HelpChoice[], die: number) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help) => {
       if (!opts.onHelpAlly) throw new Error(sharedText('sheet.notConnected.helpAlly'));
       await opts.onHelpAlly(target, help);
     }, choice, { choices, die, send: async (target, selected) => {
-      const message = await v2HelpAlly(c, v2, selected, target);
+      const message = await runHelpAlly(c, v2, selected, target);
       if (message) throw new Error(message);
       this.sheet.render();
     } });
     // A sheet without v2 sources opens the dialog at once.
     if (!sheetSources(c).sources.length) { open([], 0); return Promise.resolve(); }
-    return Promise.all([v2HelpChoices(c, v2), v2HelpDie(c, v2)]).then(([choices, die]) => open(choices, die));
+    return Promise.all([helpChoices(c, v2), largestHelpDie(c, v2)]).then(([choices, die]) => open(choices, die));
   }
 
   /** The incoming-damage dialog, attached to `host` (the sheet, or the page body for a minimised sheet). */

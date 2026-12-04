@@ -3,7 +3,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived, type RestKind } from './engine';
 import { resolveRest, restPassives, restSlots } from './rest';
 import { syncAutomationState } from './automation-state';
-import { dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheet, state, type Pick } from '../test-support/rest';
+import { dice, hasRules, liveFiles, lookup, optionsFor, picksFor, sheet, state, type Pick } from '../test-support/rest';
 import type { Automation, Rule } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/rd2-rest.json';
 
@@ -15,7 +15,7 @@ import FIXTURES from '../test-support/fixtures/daggerheart/rd2-rest.json';
 function compare(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
   allies?: boolean[]; setup?: (c: CharacterSheet) => void } = {}) {
   const v2 = sheet(picks, options.setup);
-  for (const pick of picks) expect(isV2(lookup(liveFiles, pick).automation), pick.id).toBe(true);
+  for (const pick of picks) expect(hasRules(lookup(liveFiles, pick).automation), pick.id).toBe(true);
   const view = { slots: restSlots(v2, kind).map(slot => `${slot.label}: ${slot.moves.map(move => move.label).join(' | ')}`),
     passives: restPassives(v2, kind).map(item => [item.label, item.defaultOn]) };
   const o = optionsFor(v2, kind, options.switches ?? {});
@@ -251,6 +251,6 @@ describe('rest move modifiers (RD2) convert to automatic rest.move rules', () =>
 describe('the rest-coupled class and domain entries', () => {
   it('releases the Safe Haven, Recovery and Armorer entries as v2', () => {
     for (const id of ['safe-haven', 'recovery', 'armorer'])
-      expect(isV2(lookup(liveFiles, { slot: 'card', category: 'domain-cards', id } as Pick).automation), id).toBe(true);
+      expect(hasRules(lookup(liveFiles, { slot: 'card', category: 'domain-cards', id } as Pick).automation), id).toBe(true);
   });
 });

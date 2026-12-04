@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { DM_USES_STATE } from './dm-effects';
 import { emptyCharacter, type Weapon } from './data';
@@ -29,9 +29,9 @@ function character(...effects: Record<string, unknown>[]) {
 function render(c: ReturnType<typeof emptyCharacter>, onRoll: (request: RollRequest, bus: SheetBus) => boolean | Promise<boolean> = () => true) {
   const bus = new SheetBus();
   const rolls: RollRequest[] = [];
-  const commit = vi.fn(async (_request: V2CommitRequest) => true);
+  const commit = vi.fn(async (_request: CommitRequest) => true);
   const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return onRoll(request, bus); },
-    onV2Commit: commit }) as unknown as FakeElement;
+    onCommit: commit }) as unknown as FakeElement;
   return { root, rolls, commit, bus };
 }
 

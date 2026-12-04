@@ -16,8 +16,8 @@ import { rollSourceFor } from '../roll-source';
 import { sourceInstances } from '../automation-state';
 import { addHelperDice } from '../help-ally';
 import { sharedJoin, sharedText } from '../text-catalog';
-import { addRollParts, type V2ModifierPart, type V2RollPanel, type V2RollStage } from './roll-panel';
-import { v2OptionTag } from './automation-context';
+import { addRollParts, type ModifierPart, type RollPanel, type RollStage } from './roll-panel';
+import { rollOptionTag } from './automation-context';
 import type { SheetRollInput } from '../sheet-roll-event';
 import type { RollRequest } from './sheet-bus';
 
@@ -25,20 +25,20 @@ import type { RollRequest } from './sheet-bus';
  * A roll dialog's v2 panel factory. `rollInput` describes the roll (tags and roll source) so the dialog recomputes
  * its roll bonus, including passive v2 roll modifiers, for the same roll the panel evaluates.
  */
-export type V2RollPanelFactory = ((tags: string[]) => V2RollPanel | undefined) & { rollInput?: (tags: string[]) => Pick<SheetRollInput, 'tags' | 'rollSource'> };
-export type V2RollSetup = V2RollPanelFactory & { rollInput: (tags: string[]) => Pick<SheetRollInput, 'tags' | 'rollSource'> };
+export type RollPanelFactory = ((tags: string[]) => RollPanel | undefined) & { rollInput?: (tags: string[]) => Pick<SheetRollInput, 'tags' | 'rollSource'> };
+export type RollPanelSetup = RollPanelFactory & { rollInput: (tags: string[]) => Pick<SheetRollInput, 'tags' | 'rollSource'> };
 
 /**
  * What a v2 action needs from the damage dialog it opens: to hear when the dialog closes, to have the action's cost and blocker
  * enforced in it, and to have the dialog's v2 options join the action (`nested`) so they commit with it as one batch.
  */
-export interface DamageDialogHooks { onClose?: () => void; pending?: V2Pending; nested?: NestedRuns }
+export interface DamageDialogHooks { onClose?: () => void; pending?: PendingAction; nested?: NestedRuns }
 
 /**
  * A v2 action a damage dialog pays for once its roll is sent: the action's cost beside the selected options', and why the action can
  * no longer run. `recheck` re-reads the sheet (the dialog stays open while it changes) and refreshes `cost` and `blocker`.
  */
-export interface V2Pending { cost(): Record<string, number>; blocker(): string | undefined; recheck(): Promise<string | undefined>;
+export interface PendingAction { cost(): Record<string, number>; blocker(): string | undefined; recheck(): Promise<string | undefined>;
   /**
    * Called once the roll was sent and the dialog's options joined the action: the action goes on and commits its cost (with
    * the joined options) in the background. The dialog never waits for that commit and does not call this for an unsent roll.
@@ -74,10 +74,10 @@ export interface RollDialogOptions {
   critical?: boolean;
   proficiencyBonus?: number;
   halfProficiency?: boolean;
-  v2?: V2RollPanelFactory;
+  v2?: RollPanelFactory;
   onClose?: () => void;
   lockRequestedReaction?: boolean;
-  v2Pending?: V2Pending;
+  v2Pending?: PendingAction;
 }
 
 /** Small modal: advantage and Experience spend; posts the duality roll to the chat. */
@@ -107,7 +107,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   const experienceLabel = el('span');
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   let sending = false;
-  let v2Panel: V2RollPanel | undefined;
+  let v2Panel: RollPanel | undefined;
   const v2Pools = () => v2Panel?.damagePools() ?? [];
   const crit = el('input', { type: 'checkbox' });
   crit.checked = critical;
@@ -139,7 +139,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   const combined = () => chosenRollTrait()
     ? rollBonus(c, effectiveTargets(), actionWeapon, false, v2?.rollInput?.(effectiveTargets())) : bonus;
   /** The roll's bonus with the selected v2 options' parts after it, in sheet source order. */
-  const orderedBonus = (b: RollBonus, modern: readonly V2ModifierPart[] = []): RollBonus => {
+  const orderedBonus = (b: RollBonus, modern: readonly ModifierPart[] = []): RollBonus => {
     const instances = sourceInstances(c);
     const parts = [
       ...modern.map(part => ({
@@ -152,12 +152,12 @@ export function openRollDialog(options: RollDialogOptions): void {
     return { ...b, contributions: [...b.contributions, ...parts.map(part => part.contribution)],
       dice: [...b.dice, ...parts.flatMap(part => part.dice)] };
   };
-  const selectedOptionTags = (staged?: V2RollStage): string[] => {
+  const selectedOptionTags = (staged?: RollStage): string[] => {
     const instances = sourceInstances(c);
     const modern = (staged?.options ?? []).flatMap(option => {
       const key = instances.find(source => source.key === option.source.key)?.legacyKey;
       // Options of cards, items and effects; a feature's option too when a rule of it reads the tag.
-      const tag = key ? v2OptionTag(c, option.source, option.optionId) : undefined;
+      const tag = key ? rollOptionTag(c, option.source, option.optionId) : undefined;
       return key && tag ? [{ rank: rollOptionSourceIndex(c, currentTargets(), { key, automation: option.source.automation }), tag }] : [];
     });
     return modern.sort((a, b) => a.rank - b.rank).map(item => item.tag);
@@ -315,7 +315,7 @@ export function openRollDialog(options: RollDialogOptions): void {
         const changed = await v2Pending.recheck();
         if (changed) { error.textContent = changed; return; }
       }
-      let staged: V2RollStage | undefined;
+      let staged: RollStage | undefined;
       if (panel) {
         const result = await panel.stage();
         if (typeof result === 'string') { error.textContent = result; return; }

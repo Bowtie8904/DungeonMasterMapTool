@@ -1,11 +1,11 @@
 // follow-up: live-catalog counterparts of the DOM tests in domain-card-view, sorcerer-view and witch-view that read the
 // pre-R3 v1 catalogs (those keep testing the v1 engine). Here the same entries come from the maintained catalogs as served, where
 // R3 rewrote them as v2 `rules`, and the same user-visible behaviour is checked through the v2 sheet: v2 rows fill
-// asynchronously (`settle`), v2 uses and state live in `c.automationState`, and v2 costs reach the host through `onV2Commit`.
+// asynchronously (`settle`), v2 uses and state live in `c.automationState`, and v2 costs reach the host through `onCommit`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { Operation } from '../automation/runtime';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { sourceInstances, syncAutomationState } from './automation-state';
 import type { CardPreferences } from './card-preferences';
@@ -24,7 +24,7 @@ const entry = (file: string, id: string) => {
 };
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
-type Commit = ReturnType<typeof vi.fn<(request: V2CommitRequest) => Promise<boolean>>>;
+type Commit = ReturnType<typeof vi.fn<(request: CommitRequest) => Promise<boolean>>>;
 /** The operations of every committed request, one list per request. */
 const committed = (commit: Commit): Operation[][] => commit.mock.calls.map(([request]) => request.runs.flatMap(run => run.result.operations));
 const trackOf = (op: Operation) => (op.resource as { resource?: { track?: string } } | undefined)?.resource?.track;
@@ -34,7 +34,7 @@ const trackOf = (op: Operation) => (op.resource as { resource?: { track?: string
  * counter uses (into `c.automationState`, keyed by the source instance).
  */
 function hostCommit(c: CharacterSheet): Commit {
-  return vi.fn(async (request: V2CommitRequest) => {
+  return vi.fn(async (request: CommitRequest) => {
     for (const op of request.runs.flatMap(run => run.result.operations)) {
       if (op.type === 'spend' && trackOf(op) === 'hope' && typeof op.after === 'number') c.hope.on = op.after;
       if (op.type === 'spend' && trackOf(op) === 'stress' && typeof op.after === 'number') c.stress.on = op.after;
@@ -84,7 +84,7 @@ describe('Domain cards from the live catalog', () => {
     const commit = hostCommit(c);
     // The sheet bus (always present in live play) carries v2 requested rolls into the roll dialog.
     const root = renderSheetView({ character: c, cardPreferences, bus: new SheetBus(), onRoll: request => { requests.push(request); return true; },
-      onV2Commit: commit }) as unknown as FakeElement;
+      onCommit: commit }) as unknown as FakeElement;
     await openCards(root);
     const card = view === 'card' ? root.querySelector('div.dcard')! : root.querySelectorAll('details')[0];
     const sections = card.querySelectorAll('div.dspell');
@@ -119,7 +119,7 @@ describe('Domain cards from the live catalog', () => {
     c.loadout = [cardFrom(veil, c)];
     expect(syncAutomationState(c)).toBeUndefined();
     const bus = new SheetBus();
-    const root = renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: hostCommit(c) }) as unknown as FakeElement;
+    const root = renderSheetView({ character: c, bus, onRoll: () => true, onCommit: hostCommit(c) }) as unknown as FakeElement;
     await openCards(root);
     expect(root.text()).toContain('1/1 per rest');
     expect(root.buttons('Encase in shadow (1 Stress)')).toHaveLength(1);
@@ -148,7 +148,7 @@ describe('Domain cards from the live catalog', () => {
     const rolls: RollRequest[] = [];
     const bus = new SheetBus();
     const commit = hostCommit(c);
-    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: commit });
+    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: commit });
     await settle();
     // The v2 option rows live in the sheet's roll dialog (opened as the weapon's damage roll), not in `openRollDialog` alone.
     expect(bus.damage?.('Sword')).toBe(true);
@@ -183,7 +183,7 @@ describe('Domain cards from the live catalog', () => {
     let connected = false;
     const commit = hostCommit(c);
     const root = renderSheetView({ character: c, onRoll: request => { if (connected) requests.push(request); return connected; },
-      onV2Commit: commit }) as unknown as FakeElement;
+      onCommit: commit }) as unknown as FakeElement;
     await openCards(root);
     expect(root.buttons().map(button => button.text()).filter(text => /Arcane|Telepathy|Recall/.test(text))).toContain('Arcane Barrage');
     void root.buttons('Arcane Barrage')[0].click();
@@ -232,10 +232,10 @@ describe('Domain cards from the live catalog', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const requests: RollRequest[] = [];
     let connected = false;
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const commit = vi.fn(async (_request: CommitRequest) => true);
     // The sheet bus (always present in live play) carries v2 requested rolls into the roll dialog.
     const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { if (connected) requests.push(request); return connected; },
-      onV2Commit: commit }) as unknown as FakeElement;
+      onCommit: commit }) as unknown as FakeElement;
     await openCards(root);
     expect(root.buttons('Spellcast roll')).toHaveLength(0);
     const cast = root.buttons().filter(button => button.text().startsWith('Bloodbath ('));
@@ -272,7 +272,7 @@ describe('Domain cards from the live catalog', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const onRoll = vi.fn(() => true);
     const commit = hostCommit(c);
-    const root = renderSheetView({ character: c, onRoll, onV2Commit: commit }) as unknown as FakeElement;
+    const root = renderSheetView({ character: c, onRoll, onCommit: commit }) as unknown as FakeElement;
     await openCards(root);
     void root.buttons('Arcane Barrage')[0].click();
     await settle();
@@ -298,8 +298,8 @@ describe('Domain cards from the live catalog', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const key = sourceInstances(c).find(instance => instance.name === 'Banish')!.key;
     expect(c.automationState!.sources[key].state).toEqual({ banishDifficulty: 18 });
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    const root = renderSheetView({ character: c, onRoll: () => true, onV2Commit: commit }) as unknown as FakeElement;
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const root = renderSheetView({ character: c, onRoll: () => true, onCommit: commit }) as unknown as FakeElement;
     await openCards(root);
     const inputs = root.querySelectorAll('input').filter(element => element.ariaLabel === 'Banish difficulty');
     expect(inputs).toHaveLength(1);
@@ -337,9 +337,9 @@ describe('Automatic Duality dice from live consumable effects', () => {
     c.traits.find(trait => trait.name === 'Agility')!.mod = 3;
     expect(syncAutomationState(c)).toBeUndefined();
     const requests: RollRequest[] = [];
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const commit = vi.fn(async (_request: CommitRequest) => true);
     const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { requests.push(request); return true; },
-      onV2Commit: commit }) as unknown as FakeElement;
+      onCommit: commit }) as unknown as FakeElement;
     const roll = async () => {
       await settle();
       await root.querySelectorAll('div.trait').find(trait => trait.text().includes('Agility'))!.click();
@@ -418,7 +418,7 @@ describe('Witch controls from the live catalog', () => {
     const { c } = setup();
     c.effects.push({ id: 'held-talisman', name: 'Enchanted Talisman benefits', kind: 'buff' });
     expect(syncAutomationState(c)).toBeUndefined();
-    const root = renderSheetView({ character: c, onRoll: () => false, onV2Commit: hostCommit(c) }) as unknown as FakeElement;
+    const root = renderSheetView({ character: c, onRoll: () => false, onCommit: hostCommit(c) }) as unknown as FakeElement;
     await settle();
     // Circle of Power, Enchanted Talisman and Walk Between Worlds each show their Tokens on the card.
     expect(root.querySelectorAll('input').filter(i => i.ariaLabel === 'Tokens')).toHaveLength(3);
@@ -438,7 +438,7 @@ describe('Witch controls from the live catalog', () => {
     let connected = false;
     const commit = hostCommit(c);
     const root = renderSheetView({ character: c, actorId: 'witch', bus: new SheetBus(), onRoll: r => { requests.push(r); return connected; },
-      onLog: text => logs.push(text), onV2Commit: commit }) as unknown as FakeElement;
+      onLog: text => logs.push(text), onCommit: commit }) as unknown as FakeElement;
     await settle();
     void root.buttons('Commune')[0].click();
     await settle();

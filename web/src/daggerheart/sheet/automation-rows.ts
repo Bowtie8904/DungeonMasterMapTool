@@ -4,12 +4,12 @@ import { el } from '../../core/dom';
 import { isAutomation } from '../../automation/schema';
 import { UNSUPPORTED_AUTOMATION, unsupportedAutomation } from '../../automation/catalog';
 import { sheetSources } from '../automation/dispatch';
-import { v2SourceRow } from './sheet-actions';
+import { automationSourceRow } from './sheet-actions';
 import type { Automation } from '../../automation/schema';
 import type { SheetCtx } from './context';
 
 /** Whether the v2 source with this automation hides the prose controls of its card (`presentation.hideProseControls`). */
-export function v2HidesProse(ctx: SheetCtx, automation: unknown): boolean {
+export function hidesProseControls(ctx: SheetCtx, automation: unknown): boolean {
   return sheetSources(ctx.c).sources.some(source =>
     source.automation === automation && source.automation.presentation?.hideProseControls === true);
 }
@@ -33,6 +33,6 @@ export function refreshActions(ctx: SheetCtx): void {
 export function actionRow(ctx: SheetCtx, _key: string, a: Automation | undefined, label: string): HTMLElement | null {
   const { c } = ctx;
   if (isAutomation(a))
-    return v2SourceRow(c, ctx.v2, { automation: a, label, register: refresh => ctx.state.actionRefreshers.push(refresh), onAdjusted: () => ctx.render(false) })?.element ?? null;
+    return automationSourceRow(c, ctx.v2, { automation: a, label, register: refresh => ctx.state.actionRefreshers.push(refresh), onAdjusted: () => ctx.render(false) })?.element ?? null;
   return a !== undefined && unsupportedAutomation(a) ? el('div', { class: 'error' }, `${label}: ${UNSUPPORTED_AUTOMATION}`) : null;
 }

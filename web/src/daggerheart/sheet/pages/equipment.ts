@@ -14,7 +14,7 @@ import { companionAvailable } from '../../companion';
 import { inline, rich } from '../../rich';
 import { formatActionReport } from '../../action-summary';
 import { actorAutomationAvailable } from '../../copycat';
-import { v2SetState } from '../sheet-actions';
+import { setSourceState } from '../sheet-actions';
 import { generatedWeaponTraitChoice } from '../../generated-weapon';
 import type { Automation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
@@ -64,7 +64,7 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
     traitChoice.disabled = opts.readOnly?.() === true;
     traitChoice.addEventListener('change', () => {
       traitChoice.disabled = true;
-      void v2SetState(c, ctx.v2, choice.automation, choice.state, traitChoice.value).then(async message => {
+      void setSourceState(c, ctx.v2, choice.automation, choice.state, traitChoice.value).then(async message => {
         if (message) await noticeDialog(message, `${w.name} trait`);
         ctx.render();
       }, async (error: Error) => { await noticeDialog(error.message, `${w.name} trait`); ctx.render(); });

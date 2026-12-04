@@ -11,7 +11,7 @@ import { sheetSources } from '../daggerheart/automation/dispatch';
 
 export const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'weapons'];
 export const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);
-export const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+export const hasRules = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 export type Slot = 'heritage' | 'feature' | 'card' | 'armor' | 'weapon' | 'item' | 'consumable';
 export interface Pick { slot: Slot; category: string; id: string; feature?: string }

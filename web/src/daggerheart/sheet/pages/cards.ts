@@ -18,7 +18,7 @@ import { tag } from '../widgets';
 import { deleteCardButton, favoriteButton, share } from '../sharing';
 import { quickDescription, quickEntry } from '../quick-entry';
 import { applyReadOnlyControls } from '../edit-controls';
-import { actionRow, spellcastDifficulty, v2HidesProse } from '../automation-rows';
+import { actionRow, spellcastDifficulty, hidesProseControls } from '../automation-rows';
 import { textMatches } from '../search';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
@@ -27,7 +27,7 @@ const CARD_DRAG = 'application/x-dmmt-domain-card';
 export function spellBlock(ctx: SheetCtx, d: DomainCard, s: Spell, loadout: boolean, cardKey = `card:${d.name}`, quick = false, introduction = ''): HTMLElement {
   const { c } = ctx;
   const acts = el('div', { class: 'act' });
-  if (d.spellcast && !v2HidesProse(ctx, d.automation) && !v2HidesProse(ctx, s.automation)
+  if (d.spellcast && !hidesProseControls(ctx, d.automation) && !hidesProseControls(ctx, s.automation)
     && asksSpellcastRoll(`${introduction}\n\n${s.text}`)) {
     const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
     const spent = spellcastCounterBlocker(c, s.automation); // A v2 card's Spellcast counter
@@ -52,7 +52,7 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
   const paragraphs = spells ? d.text.split(/\n\s*\n/) : [];
   const firstSpell = paragraphs.findIndex(paragraph => spells?.some(spell => paragraph.includes(spell.name)));
   const introduction = spells ? (firstSpell < 0 ? d.text : paragraphs.slice(0, firstSpell).join('\n\n')).trim() : '';
-  if (!spells && d.spellcast && !v2HidesProse(ctx, d.automation)
+  if (!spells && d.spellcast && !hidesProseControls(ctx, d.automation)
     && asksSpellcastRoll(d.text)) {
     const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
     const spent = spellcastCounterBlocker(c, d.automation);

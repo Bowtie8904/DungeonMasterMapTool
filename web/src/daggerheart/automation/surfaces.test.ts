@@ -6,7 +6,7 @@ import type { Automation, Category, Rule, Step } from '../../automation/schema';
 import {
   actionReport, applyAfterRoll, commitRun, emptyBeforeRollFold, foldAfterRoll, foldBeforeRoll, FOLDED_OPERATIONS,
   isPostedRollChange, needsCommit, passiveDamagePools, postedRollChange, resourceViews, rollOptionViews, rollTriggerViews, rollVotes, ruleRollTitle,
-  probe, runAndCommit, type Completed, type V2CommitRequest,
+  probe, runAndCommit, type Completed, type CommitRequest,
 } from './surfaces';
 import { validateCatalog } from '../../automation/validate';
 import { withTexts } from '../../test-support/automation-texts';
@@ -86,7 +86,7 @@ describe('v2 surfaces: commit runs', () => {
     const event = { roll: actionRoll() };
     const free = commitRun(ctx, src, rule, await completed(ctx, src, 'boost', event), labels);
     const cost = commitRun(ctx, src, paid, await completed(ctx, src, 'paid', event), labels);
-    const request = (...runs: typeof free[]): V2CommitRequest => ({ actor: 'hero', sources: [src], label: 'x', runs });
+    const request = (...runs: typeof free[]): CommitRequest => ({ actor: 'hero', sources: [src], label: 'x', runs });
     expect(needsCommit(request())).toBe(false);
     expect(needsCommit(request(free))).toBe(false);
     expect(needsCommit(request(free, cost))).toBe(true);
@@ -121,7 +121,7 @@ describe('v2 surfaces: runAndCommit', () => {
 
   it('commits one run and reports a declined commit', async () => {
     const src = source({ rules });
-    const commit = vi.fn(async (_request: V2CommitRequest) => false);
+    const commit = vi.fn(async (_request: CommitRequest) => false);
     const outcome = await runAndCommit(context(), [src], src, rules[0], labels, commit);
     expect(outcome.status).toBe('notApplied');
     const request = commit.mock.calls[0][0];

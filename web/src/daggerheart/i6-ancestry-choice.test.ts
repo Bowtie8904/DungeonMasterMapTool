@@ -12,14 +12,14 @@ import { buildRequestBatch } from './automation/batch';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { CANCELLED, runRule, type ChoiceRequest } from '../automation/runtime';
 import type { Automation } from '../automation/schema';
-import { commitRuns, type V2CommitRequest } from './automation/surfaces';
+import { commitRuns, type CommitRequest } from './automation/surfaces';
 import { ancestryFeatureNames, readsAncestryCatalog } from './ancestry-catalog';
 import { syncAutomationState } from './automation-state';
 import type { CompendiumEntry, CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { derivedStats, syncResources } from './engine';
 import { availableMoves, resolveRest, restChangesAncestry } from './rest';
-import { v2RestQuestions, v2RestRule, type RestAnswers } from './rest-rules';
+import { restQuestions, findRestRule, type RestAnswers } from './rest-rules';
 import { creationGrant } from './creation-declarations';
 import { ancestryFeatureChoices, replaceAncestry, replacesAncestry, setTransformation, type RulesData } from './rules';
 import { withTexts } from '../test-support/automation-texts';
@@ -66,7 +66,7 @@ async function runSheet(c: CharacterSheet, feature: string, rule: string, answer
   const result = await runRule(ctx, source, rule);
   if (result.status !== 'completed') return { result, requests, lines: [] as string[], batch: undefined };
   const runs = commitRuns(ctx, sources, source, found, result, { actor: c.name });
-  const request: V2CommitRequest = { actor: 'self', sources, label: found.label ?? feature, runs };
+  const request: CommitRequest = { actor: 'self', sources, label: found.label ?? feature, runs };
   const batch = buildRequestBatch(request, { self: 'ACTOR' });
   delete batch.requestId;
   return { result, requests, lines: runs[0].report.lines, batch };
@@ -199,14 +199,14 @@ describe('the sheet actions', () => {
 
 describe('the rest moves', () => {
   /**
-   * The rest dialog's questions for a move (`v2RestQuestions`), answered one after the other from `picks`: each question is read
+   * The rest dialog's questions for a move (`restQuestions`), answered one after the other from `picks`: each question is read
    * with the answers before it, so the features asked follow the chosen ancestry.
    */
   function choices(c: CharacterSheet, id: string, picks: string[][]): RestAnswers {
-    const entry = v2RestRule(c, id.slice(4))!;
+    const entry = findRestRule(c, id.slice(4))!;
     const answers: RestAnswers = {};
-    for (const question of v2RestQuestions(c, entry, {}, live.ancestries)) {
-      const asked = v2RestQuestions(c, entry, answers, live.ancestries).find(item => item.as === question.as)!;
+    for (const question of restQuestions(c, entry, {}, live.ancestries)) {
+      const asked = restQuestions(c, entry, answers, live.ancestries).find(item => item.as === question.as)!;
       const answer = picks.shift()!;
       expect(answer.every(id => asked.options.some(option => option.id === id)), `${asked.prompt}: ${answer}`).toBe(true);
       answers[asked.as] = answer;
@@ -228,10 +228,10 @@ describe('the rest moves', () => {
     const first = choices(two, change.id, [['Giant'], ['Endurance']]);
     const after = structuredClone(two);
     replaceAncestry(live.ancestries, after, 'Giant', 'Endurance');
-    const entry = v2RestRule(after, skin.id.slice(4))!;
-    expect(v2RestQuestions(after, entry, {}, live.ancestries)[0].options.map(option => option.id)).toEqual(['Reach']);
+    const entry = findRestRule(after, skin.id.slice(4))!;
+    expect(restQuestions(after, entry, {}, live.ancestries)[0].options.map(option => option.id)).toEqual(['Reach']);
     // Change Shape asks the features of the ancestry its first answer chose.
-    const asked = v2RestQuestions(two, v2RestRule(two, change.id.slice(4))!, { ancestry: ['Galapa'] }, live.ancestries);
+    const asked = restQuestions(two, findRestRule(two, change.id.slice(4))!, { ancestry: ['Galapa'] }, live.ancestries);
     expect(asked.map(question => question.options.map(option => option.id))).toEqual([live.ancestries.map(entry => entry.name), ['Shell', 'Retract']]);
     const second = choices(after, skin.id, [['Reach']]);
     const v2Result = resolveRest(two, 'short', [{ move: change.id, choices: first }, { move: skin.id, choices: second }],

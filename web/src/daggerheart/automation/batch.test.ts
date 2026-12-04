@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SourceState } from '../../automation/state';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation/runtime';
 import { buildBatch, buildRequestBatch, commitBatch, hostCommit, type AutomationBatch } from './batch';
-import type { V2CommitRequest, V2CommitRun } from './surfaces';
+import type { CommitRequest, CommitRun } from './surfaces';
 
 const source: RuntimeSource = {
   key: 'feature-123', kind: 'feature', id: 'rally', name: 'Rally', category: 'classes',
@@ -97,7 +97,7 @@ describe('one atomic batch per commit request (F1)', () => {
     amount: from - to, before: from, after: to });
   const state = (hopeValue: number, sources: WorkflowState['sources'] = {}): WorkflowState => ({ ...structuredClone(before), sources,
     actors: { self: { tracks: { hope: { current: hopeValue, max: 6 } } } as never } });
-  const run = (src: RuntimeSource, rule: string, from: WorkflowState, to: WorkflowState, operations: Operation[]): V2CommitRun => ({
+  const run = (src: RuntimeSource, rule: string, from: WorkflowState, to: WorkflowState, operations: Operation[]): CommitRun => ({
     source: src, rule, label: src.name, before: from, folded: [], report: { title: src.name, lines: [] },
     result: { status: 'completed', state: to, operations, reports: [], results: {} },
   });
@@ -105,7 +105,7 @@ describe('one atomic batch per commit request (F1)', () => {
     const s0 = state(5);
     const s1 = state(4, { [source.key]: { source: { kind: 'feature', name: 'Rally' }, resources: { charge: 1 } } as SourceState });
     const s2 = { ...structuredClone(s1), actors: state(3).actors };
-    const request: V2CommitRequest = { actor: 'self', sources: [source, ward], label: 'Rally, Ward', runs: [
+    const request: CommitRequest = { actor: 'self', sources: [source, ward], label: 'Rally, Ward', runs: [
       run(source, 'option-rally', s0, s1, [hope(5, 4), { type: 'change', resource: { resource: { actor: 'self', source: source.key, resource: 'charge' } },
         operation: 'set', requested: 1, amount: 1, before: 0, after: 1 }]),
       run(ward, 'option-ward', s1, s2, [hope(4, 3), { type: 'applyEffect', holder: 'self', id: 'e-1', source: ward.key,

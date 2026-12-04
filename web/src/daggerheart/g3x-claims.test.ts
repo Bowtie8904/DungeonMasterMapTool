@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from './automation/dispatch';
 import type { Automation, Category, Effect, FormStep, Rule } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom } from '../test-support/fake-dom';
 import type { ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { v2Claim } from './sheet/sheet-actions';
+import { claimButton } from './sheet/sheet-actions';
 
 type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
 const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file.replace('.json', '')).entries.find(item => item.id === id)!;
@@ -66,7 +66,7 @@ describe('Cannonball (a claim that opens a feature action) and the Druid class',
     const c = sheet();
     expect(syncAutomationState(c)).toBeUndefined();
     // The host stores what the claim applied and answers with the sheet; the claimant's sheet then holds the effect.
-    const commit = vi.fn(async (request: V2CommitRequest) => {
+    const commit = vi.fn(async (request: CommitRequest) => {
       for (const op of request.runs[0].result.operations) {
         if (op.type !== 'applyEffect') continue;
         const { duration, ...definition } = structuredClone(op.effect) as unknown as Effect & Record<string, unknown>;
@@ -78,7 +78,7 @@ describe('Cannonball (a claim that opens a feature action) and the Druid class',
     });
     const rolls: { trait?: unknown; attack?: boolean; title: string }[] = [];
     const performRoll = vi.fn(async (request: { trait?: unknown; attack?: boolean }, title: string) => { rolls.push({ trait: request.trait, attack: request.attack, title }); return undefined; });
-    const claim = (await v2Claim(c, { commit, performRoll: performRoll as never }, { id: message.id, ts: message.ts, claims: message.actionBenefits! },
+    const claim = (await claimButton(c, { commit, performRoll: performRoll as never }, { id: message.id, ts: message.ts, claims: message.actionBenefits! },
       'action-launch-claim-strength'))!;
     expect(claim.blocker).toBeUndefined();
     const outcome = await claim.run();
@@ -96,7 +96,7 @@ describe('Cannonball (a claim that opens a feature action) and the Druid class',
     const message = report('claim:caster:feat-1', 'Cannonball', 'feature', 'classes', automation, ['action-launch-claim-agility']);
     const c = sheet();
     expect(syncAutomationState(c)).toBeUndefined();
-    const claim = (await v2Claim(c, { commit: async () => true }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'action-launch-claim-agility'))!;
+    const claim = (await claimButton(c, { commit: async () => true }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'action-launch-claim-agility'))!;
     const outcome = await claim.run();
     expect(await outcome.open!()).toContain('Cannonball Throw is ready');
   });
@@ -122,8 +122,8 @@ describe('effects both a claim and the source\'s own action apply', () => {
     c.effects = held.map((effect, i) => ({ id: `held-${i}`, name: effect.name, kind: 'buff', until: 'manual', modifiers: [], source: 'Card',
       ...effect.sourceKey !== undefined && { sourceKey: effect.sourceKey }, ...effect.sourceActorId !== undefined && { sourceActorId: effect.sourceActorId } })) as never;
     expect(syncAutomationState(c)).toBeUndefined();
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    const claim = (await v2Claim(c, { commit }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, option))!;
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const claim = (await claimButton(c, { commit }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, option))!;
     await claim.run();
     return commit.mock.calls[0][0].runs[0].result.operations.filter(op => op.type === 'removeEffect' || op.type === 'applyEffect')
       .map(op => [op.type, op.type === 'removeEffect' ? op.id : (op.effect as { key: string }).key]);

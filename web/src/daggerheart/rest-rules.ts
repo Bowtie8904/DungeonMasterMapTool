@@ -11,7 +11,7 @@ import { armorOverflowHope, syncEffectDependencies, type DiceRoll, type RestKind
 import { hpHealingFloor } from './death';
 import { applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText } from './texts';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
-import { hasUnassignedV2Row, syncAutomationState } from './automation-state';
+import { hasUnassignedSourceRow, syncAutomationState } from './automation-state';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { ruleText } from '../automation/required-texts';
 import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
@@ -29,7 +29,7 @@ export type RestEvent = (typeof REST_EVENTS)[number];
 export type RestConfig = Extract<Step, { type: 'restConfig' }>;
 
 /** A v2 rule the rest reads: its active source, the rule and its `restConfig` (the first top-level one). */
-export interface V2RestRule { source: RuntimeSource; rule: Rule; config: RestConfig; label: string }
+export interface RestRule { source: RuntimeSource; rule: Rule; config: RestConfig; label: string }
 
 export const restStart = (c: CharacterSheet): RestStart => ({ hp: c.hp.on, stress: c.stress.on, armor: c.armorTrack.on, hope: c.hope.on });
 
@@ -41,7 +41,7 @@ const configOf = (rule: Rule): RestConfig => (rule.steps.find(step => step?.type
 function activeSources(c: CharacterSheet): RuntimeSource[] {
   // A sheet not normalized yet (no instance IDs) is read through a synced copy: IDs are allocated from the sheet alone, so the rest's
   // own synced copy names the same sources.
-  if (hasUnassignedV2Row(c)) {
+  if (hasUnassignedSourceRow(c)) {
     const copy = structuredClone(c);
     syncAutomationState(copy);
     c = copy;
@@ -60,25 +60,25 @@ function label(source: RuntimeSource, rule: Rule): string {
 }
 
 /** Passive `restConfig` declarations of the active sources. */
-export function v2RestPassives(c: CharacterSheet): Array<{ source: RuntimeSource; config: RestConfig }> {
+export function passiveRestRules(c: CharacterSheet): Array<{ source: RuntimeSource; config: RestConfig }> {
   return activeSources(c).flatMap(source => source.automation.rules
     .filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
     .flatMap(rule => rule.steps.filter((step): step is RestConfig => step?.type === 'restConfig').map(config => ({ source, config }))));
 }
 
 /** The rest choices of the sheet: rules on a rest event of the active sources, offered in a rest of `kind`. */
-export function v2RestChoices(c: CharacterSheet, kind: RestKind, roll?: DiceRoll): V2RestRule[] {
+export function restChoices(c: CharacterSheet, kind: RestKind, roll?: DiceRoll): RestRule[] {
   const start = restStart(c);
   return activeSources(c).flatMap(source => source.automation.rules
     .filter(rule => rule.trigger.type === 'event' && (REST_EVENTS as readonly string[]).includes(rule.trigger.event))
     .map(rule => ({ source, rule, config: configOf(rule), label: label(source, rule) }))
     // v1 offers a benefit of the rest it names whose costs, uses and requirements are met (its condition is read as it applies).
     .filter(choice => (!choice.config.rest || choice.config.rest === kind)
-      && !v2RestBlocker(c, choice, { rest: { kind, start, ...choice.rule.trigger.type === 'event' && choice.rule.trigger.event === 'rest.move' && { move: '', ally: false } } }, roll)));
+      && !restRuleBlocker(c, choice, { rest: { kind, start, ...choice.rule.trigger.type === 'event' && choice.rule.trigger.event === 'rest.move' && { move: '', ally: false } } }, roll)));
 }
 
 /** The downtime actions of the sheet offered as moves of a rest of `kind`: `additional` ones get their own slot. */
-export function v2DowntimeActions(c: CharacterSheet, kind: RestKind, additional = false): V2RestRule[] {
+export function downtimeActionRules(c: CharacterSheet, kind: RestKind, additional = false): RestRule[] {
   const sources = activeSources(c);
   const ctx = sheetContext(c, { sources });
   return sources.flatMap(source => source.automation.rules
@@ -86,11 +86,11 @@ export function v2DowntimeActions(c: CharacterSheet, kind: RestKind, additional 
     .map(rule => ({ source, rule, config: configOf(rule), label: label(source, rule) }))
     .filter(move => !!move.config.additional === additional && (!move.config.rest || move.config.rest === kind)
       && ruleCondition(ctx, move.source, move.rule).ok && (ruleCondition(ctx, move.source, move.rule) as { value: boolean }).value
-      && !v2RestBlocker(c, move, undefined)));
+      && !restRuleBlocker(c, move, undefined)));
 }
 
 /** Finds the v2 rule a rest move or choice ID names (`<source key>|<rule ID>`), on the sheet as it is now. */
-export function v2RestRule(c: CharacterSheet, id: string): V2RestRule | undefined {
+export function findRestRule(c: CharacterSheet, id: string): RestRule | undefined {
   const bar = id.lastIndexOf('|');
   const key = id.slice(0, bar);
   const ruleId = id.slice(bar + 1);
@@ -103,7 +103,7 @@ export function v2RestRule(c: CharacterSheet, id: string): V2RestRule | undefine
 }
 
 /** The move or choice ID of a rest rule. */
-export const v2RestId = (entry: V2RestRule): string => `${restSourceKey(entry.source)}|${entry.rule.id}`;
+export const restRuleId = (entry: RestRule): string => `${restSourceKey(entry.source)}|${entry.rule.id}`;
 
 class Blocked extends Error {}
 /** Thrown by a listing check at the first `choose` step: what the player has not chosen yet cannot block the move. */
@@ -135,7 +135,7 @@ function restQuestion(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, st
  * The questions of a v2 downtime move for the rest dialog: its top-level `choose` steps in order, each read with the answers
  * to the ones before it. Nothing else of the rule runs. A question another step's answer made impossible is reported by the rest.
  */
-export function v2RestQuestions(c: CharacterSheet, entry: V2RestRule, answers: RestAnswers = {}, ancestries?: CompendiumEntry[]): RestQuestion[] {
+export function restQuestions(c: CharacterSheet, entry: RestRule, answers: RestAnswers = {}, ancestries?: CompendiumEntry[]): RestQuestion[] {
   if (!entry.rule.steps.some(step => step?.type === 'choose')) return [];
   const copy = structuredClone(c);
   syncAutomationState(copy);
@@ -155,7 +155,7 @@ export function v2RestQuestions(c: CharacterSheet, entry: V2RestRule, answers: R
 }
 
 /** Why the rule cannot be used now (a requirement, cost or use it cannot meet), read on a copy of the sheet; null when it can. */
-export function v2RestBlocker(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll = () => 1): string | null {
+export function restRuleBlocker(c: CharacterSheet, entry: RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll = () => 1): string | null {
   const copy = structuredClone(c);
   try {
     runSteps(copy, entry, event, roll, { skipCondition: true, listing: true });
@@ -167,7 +167,7 @@ export function v2RestBlocker(c: CharacterSheet, entry: V2RestRule, event: Recor
 }
 
 /** Whether a rest choice's condition holds now (a condition that cannot be evaluated fails visibly). */
-export function v2ConditionHolds(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown>): boolean {
+export function restConditionHolds(c: CharacterSheet, entry: RestRule, event: Record<string, unknown>): boolean {
   const { sources } = sheetSources(c);
   const source = sources.find(item => item.key === entry.source.key) ?? entry.source;
   const result = ruleCondition(sheetContext(c, { sources }), source, entry.rule, event);
@@ -183,7 +183,7 @@ export function v2ConditionHolds(c: CharacterSheet, entry: V2RestRule, event: Re
  */
 export interface RestAllyRun { source: string; kind: string; name: string; rule: string; label: string; operations: Operation[] }
 
-/** The other characters a rest rule may act on (host-linked copies, `V2SheetOptions.actors`) and its target answer. */
+/** The other characters a rest rule may act on (host-linked copies, `AutomationSheetOptions.actors`) and its target answer. */
 export interface RestTargets {
   /** The other characters' snapshots by actor ID (the resting character is not among them). */
   actors?: Readonly<Record<string, ActorSnapshot>>;
@@ -197,7 +197,7 @@ export interface RestTargets {
  * The prompted `selectTargets` step of a rest choice (a top-level step without `all`), which the rest dialog asks before the
  * rest (at most one per rule), with its candidates among the other characters and its bounds; undefined when it has none.
  */
-export function v2RestTargetQuestion(c: CharacterSheet, entry: V2RestRule, actors: Readonly<Record<string, ActorSnapshot>> = {}):
+export function restTargetQuestion(c: CharacterSheet, entry: RestRule, actors: Readonly<Record<string, ActorSnapshot>> = {}):
   { prompt: string; candidates: Array<{ id: string; name: string }>; min: number; max: number } | undefined {
   const step = entry.rule.steps.find((item): item is Extract<Step, { type: 'selectTargets' }> => item?.type === 'selectTargets' && !item.all);
   if (!step) return undefined;
@@ -225,7 +225,7 @@ function restCandidates(step: Extract<Step, { type: 'selectTargets' }>, actors: 
  * benefit or downtime action (`<source>: <label>: <what it did>`), or null when its condition (a rest choice's v1 `condition`) skips
  * it. Throws an Error naming the source when the rule is blocked or uses a step the rest cannot apply.
  */
-export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
+export function runRestRule(c: CharacterSheet, entry: RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
   options: { skipCondition: boolean; quiet?: boolean; answers?: RestAnswers; ancestries?: CompendiumEntry[] } & RestTargets = { skipCondition: false }): string | null {
   try {
     const log = runSteps(c, entry, event, roll, options);
@@ -254,7 +254,7 @@ function diceText(count: number, sides: number, bonus: number): string {
   return `${count}d${sides}${bonus ? `+${bonus}` : ''}`;
 }
 
-function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
+function runSteps(c: CharacterSheet, entry: RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
   options: { skipCondition: boolean; answers?: RestAnswers; listing?: boolean; ancestries?: CompendiumEntry[] } & RestTargets):
   { lines: string[]; leadingCost: boolean; operations: Operation[] } | null {
   syncAutomationState(c);
@@ -700,7 +700,7 @@ const isProtected = (effect: CharacterSheet['effects'][number]) => !!effect.dmMa
  * roll (when declared) gives the number of results, then each result rolls the table's dice and reads `outcomes[total - 1]` clamped
  * to the list. Each of v1's report lines is pushed as its roll is made (the rest records a die with the line it belongs to).
  */
-export function rollRestTable(c: CharacterSheet, entry: V2RestRule, dice: (expression: string) => { value: number; text: string },
+export function rollRestTable(c: CharacterSheet, entry: RestRule, dice: (expression: string) => { value: number; text: string },
   push: (line: string) => void): void {
   const table = entry.config.table!;
   const index = entry.source.automation.rules.indexOf(entry.rule);

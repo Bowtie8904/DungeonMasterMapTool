@@ -386,7 +386,7 @@ export interface WatchRun { source: RuntimeSource; rule: Rule }
  * their edge between the sheet as it was (`before`) and as it is (`after`), in sheet and rule order (sources of `after`, then
  * sources only `before` held), with the same edge rule as the host (`watchTransitions`; a source absent from a state reads its
  * condition as false there). Conditions that cannot be evaluated keep their rule from running and are reported. The caller runs
- * each rule on the current sheet and commits it through the G1 batch (`v2WatchRules` in v2-sheet.ts).
+ * each rule on the current sheet and commits it through the G1 batch (`runWatchRules` in sheet/sheet-actions.ts).
  */
 export function watchRuns(before: CharacterSheet, after: CharacterSheet): { runs: WatchRun[]; problems: SourceProblem[] } {
   if (!holdsBrowserWatch(before) && !holdsBrowserWatch(after)) return { runs: [], problems: [] };

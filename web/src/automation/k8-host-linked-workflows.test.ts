@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
+import { applyLinkedActors, hostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
 import { postedRoll } from '../daggerheart/sheet/posted-roll';
 import type { LinkedActor, RollMessage } from '../protocol';
 import { buildBatch } from '../daggerheart/automation/batch';
@@ -83,13 +83,13 @@ async function run(c: CharacterSheet, others: Record<string, Other>, rule: strin
   const copies: LinkedActors = new Map();
   applyLinkedActors(copies, { type: 'linkedActors', full: true, removed: [],
     actors: Object.entries(others).flatMap(([id, other]) => other.sheet ? [linked(other.sheet, id)] : []) });
-  // The campaign's actors and snapshots as the Online Play sheet builds them (v2HostSheetOptions).
+  // The campaign's actors and snapshots as the Online Play sheet builds them (hostSheetOptions).
   const actors = Object.entries(others).map(([id, other]) => ({ id, name: other.name, ownerId: other.owner ?? '' }));
   const online = new Set(Object.values(others).filter(other => other.connected).map(other => other.owner));
-  const options = v2HostSheetOptions('self', () => undefined, () => actors as never, player => online.has(player), copies);
+  const options = hostSheetOptions('self', () => undefined, () => actors as never, player => online.has(player), copies);
   const sources = sheetSources(c).sources;
   let ids = 0;
-  const ctx = { ...sheetContext(c, { sources, actors: options.v2Actors!(), party: options.v2Party!() }), rollDie: () => faces.shift() ?? 1,
+  const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }), rollDie: () => faces.shift() ?? 1,
     createId: () => `k8-effect-${ids++}`,
     interactions: {
       selectTargets: (request: { candidates: { id: string }[] }) => {
