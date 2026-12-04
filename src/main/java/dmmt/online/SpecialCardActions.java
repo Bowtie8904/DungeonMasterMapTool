@@ -97,19 +97,6 @@ final class SpecialCardActions {
         }
         if (previous.has("vitalityBenefits")) sheet.set("vitalityBenefits", previous.get("vitalityBenefits").deepCopy());
         else sheet.remove("vitalityBenefits");
-        if (!testing && previous.path("vitalityBenefits").size() > 0) {
-            var loadout = sheet.withArray("loadout");
-            for (int i = loadout.size() - 1; i >= 0; i--)
-                if ("Vitality".equals(loadout.get(i).path("name").asText())) {
-                    loadout.remove(i);
-                }
-            if (previous.path("vault").isArray()) {
-                var vault = sheet.withArray("vault");
-                for (int i = vault.size() - 1; i >= 0; i--)
-                    if ("Vitality".equals(vault.get(i).path("name").asText())) vault.remove(i);
-                for (JsonNode card : previous.path("vault")) if ("Vitality".equals(card.path("name").asText())) vault.add(card.deepCopy());
-            }
-        }
     }
 
     private SpecialCardActions() {}

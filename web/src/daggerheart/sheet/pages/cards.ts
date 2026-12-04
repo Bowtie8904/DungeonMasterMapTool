@@ -87,11 +87,11 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
   const move = () => {
     if (c.testingCharacter || d.permanentlyVaulted) return;
     if (loadout) { c.loadout.splice(c.loadout.indexOf(d), 1); c.vault.push(d); }
-    else if (!(d.name === 'Vitality' && c.vitalityBenefits?.length) && c.loadout.length < derivedStats(c).loadoutMax) { c.vault.splice(c.vault.indexOf(d), 1); c.loadout.push(d); }
+    else if (c.loadout.length < derivedStats(c).loadoutMax) { c.vault.splice(c.vault.indexOf(d), 1); c.loadout.push(d); }
     ctx.render();
   };
   let control: HTMLElement;
-  if (d.permanentlyVaulted || d.name === 'Vitality' && c.vitalityBenefits?.length) control = tag(sharedText(c.testingCharacter ? 'sheet.cards.permanentlyUsedTesting' : 'sheet.cards.permanentlyVaulted'));
+  if (d.permanentlyVaulted) control = tag(sharedText(c.testingCharacter ? 'sheet.cards.permanentlyUsedTesting' : 'sheet.cards.permanentlyVaulted'));
   else if (loadout) control = c.testingCharacter ? tag(sharedText('sheet.cards.alwaysActive')) : cardMenu(sharedText('sheet.cards.moveToVault'), move);
   else {
     control = el('button', { class: 'small', type: 'button' }, sharedText('sheet.cards.recall', { recall: d.recall }));
@@ -142,7 +142,7 @@ export function cardMenu(label: string, action: () => void): HTMLElement {
 /** Accepts dragged domain cards that currently live in the opposite zone and moves them into `toLoadout`. */
 export function cardDropTarget(ctx: SheetCtx, node: HTMLElement, toLoadout: boolean): HTMLElement {
   const { c } = ctx;
-  const accepts = () => !c.testingCharacter && !!ctx.state.draggedCard && !ctx.state.draggedCard.card.permanentlyVaulted && !(ctx.state.draggedCard.card.name === 'Vitality' && c.vitalityBenefits?.length)
+  const accepts = () => !c.testingCharacter && !!ctx.state.draggedCard && !ctx.state.draggedCard.card.permanentlyVaulted
     && ctx.state.draggedCard.fromLoadout !== toLoadout && (!toLoadout || c.loadout.length < derivedStats(c).loadoutMax);
   node.addEventListener('dragover', (e) => {
     if (!accepts()) return;
@@ -202,10 +202,10 @@ export function cardListRow(ctx: SheetCtx, d: DomainCard, loadout: boolean): HTM
   const move = () => {
     if (c.testingCharacter || d.permanentlyVaulted || opts.readOnly?.()) return;
     if (loadout) { c.loadout.splice(c.loadout.indexOf(d), 1); c.vault.push(d); }
-    else if (!(d.name === 'Vitality' && c.vitalityBenefits?.length) && c.loadout.length < derivedStats(c).loadoutMax) { c.vault.splice(c.vault.indexOf(d), 1); c.loadout.push(d); }
+    else if (c.loadout.length < derivedStats(c).loadoutMax) { c.vault.splice(c.vault.indexOf(d), 1); c.loadout.push(d); }
     ctx.render();
   };
-  const menu = d.permanentlyVaulted || d.name === 'Vitality' && c.vitalityBenefits?.length ? tag(sharedText(c.testingCharacter ? 'sheet.cards.permanentlyUsed' : 'sheet.cards.permanentlyVaulted'))
+  const menu = d.permanentlyVaulted ? tag(sharedText(c.testingCharacter ? 'sheet.cards.permanentlyUsed' : 'sheet.cards.permanentlyVaulted'))
     : c.testingCharacter ? el('span', { class: 'list-menu' }) : cardMenu(
     loadout ? sharedText('sheet.cards.moveToVault') : sharedText('sheet.cards.recall', { recall: d.recall }), move);
   const chat = el('span', { class: 'list-chat' }, favoriteButton(ctx, 'domain', d));
