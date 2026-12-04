@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.online.protocol.ServerMessage;
+
 import java.util.ArrayDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executor;
@@ -25,8 +27,8 @@ final class OnlineOutbox {
     private final long maxBytes;
     private final Supplier<String> resync;
     private static final long RESYNC_RETRY_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(10);
-    private static final String SLOW_CLIENT_NOTICE =
-            "{\"type\":\"kicked\",\"reason\":\"Your connection cannot keep up. Reconnect on a faster network.\"}";
+    private static final String SLOW_CLIENT_NOTICE = SessionService.messageJson(
+            new ServerMessage.Kicked("Your connection cannot keep up. Reconnect on a faster network."));
     private final ArrayDeque<QueuedMessage> queue = new ArrayDeque<>();
     private long queuedBytes;
     private boolean draining;

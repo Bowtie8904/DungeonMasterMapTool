@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.regex.Matcher;
@@ -71,8 +73,7 @@ final class HandoutAssetEndpoints extends SessionService {
             try {
                 CampaignHandouts.FileEntry entry = library.find(showId);
                 if (entry != null) {
-                    channels().broadcast(MAPPER.createObjectNode().put("type", "handoutShow").put("id", entry.id)
-                            .put("name", entry.name).toString());
+                    channels().broadcast(messageJson(new ServerMessage.HandoutShow(entry.id, entry.name)));
                 }
             } catch (IOException e) {
                 LOG.log(Level.WARNING, "Could not show handout " + showId, e);
@@ -89,14 +90,9 @@ final class HandoutAssetEndpoints extends SessionService {
     }
 
     static String handoutsJson(CampaignHandouts.Listing listing) {
-        ObjectNode message = MAPPER.createObjectNode().put("type", "handouts");
-        ArrayNode folders = message.putArray("folders");
-        listing.folders().forEach(folders::add);
-        ArrayNode files = message.putArray("files");
-        for (CampaignHandouts.FileEntry f : listing.files()) {
-            files.addObject().put("id", f.id).put("name", f.name).put("folder", f.folder).put("ext", f.ext).put("size", f.size);
-        }
-        return message.toString();
+        List<ServerMessage.Handouts.File> files = listing.files().stream()
+                .map(f -> new ServerMessage.Handouts.File(f.id, f.name, f.folder, f.ext, f.size)).toList();
+        return messageJson(new ServerMessage.Handouts(listing.folders(), files));
     }
 
     void handleHandoutList(Context ctx) {

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.protocol.ServerMessage;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -46,14 +47,14 @@ final class SheetCommits extends SessionService {
             Campaign.Actor actor = campaign().actor(actorId);
             if (actor == null) return;
             host.actorSheetChanged(actorId);
-            ObjectNode notification = MAPPER.createObjectNode().put("type", "sheetChanged").put("actorId", actorId);
+            String version = null;
             try {
-                notification.put("version", SheetService.sheetVersion(store.loadSheet(campaign().getId(), actorId), actor));
+                version = SheetService.sheetVersion(store.loadSheet(campaign().getId(), actorId), actor);
             } catch (IOException e) {
                 // A notification without a version still tells clients to reload the sheet.
                 LOG.log(Level.WARNING, "Could not read the sheet version of " + actorId, e);
             }
-            String message = notification.toString();
+            String message = messageJson(new ServerMessage.SheetChanged(actorId, version));
             for (OnlineClient client : channels().clients.values())
                 if (actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
                         && (client.dmActorId == null || client.dmActorId.equals(actorId)))
@@ -218,8 +219,8 @@ final class SheetCommits extends SessionService {
         ObjectNode previous = normalizationOriginal(originals, id);
         String name = campaign().actor(id).getName();
         boolean spectral = hasSpectral(previous);
-        int slots = sheet.path("hp").path("slots").asInt();
-        int on = sheet.path("hp").path("on").asInt();
+        int slots = SheetTrack.HP.slots(sheet);
+        int on = SheetTrack.HP.marked(sheet);
         if (spectral && slots > 0 && on >= slots) {
             sheet.put("spectralBlocked", true);
             if (sheet.path("effects") instanceof ArrayNode effects) {
@@ -419,7 +420,7 @@ final class SheetCommits extends SessionService {
 
     void stockChanged(String actorId) {
         sheetChanged(actorId);
-        String stock = MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString();
+        String stock = messageJson(new ServerMessage.CardStock(actorId));
         channels().broadcast(stock);
         channels().sendToDmChat(stock);
         host.cardStockChanged(actorId);

@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
 import io.javalin.http.staticfiles.Location;
 import jakarta.servlet.DispatcherType;
@@ -44,6 +45,7 @@ import java.util.logging.Logger;
  */
 public final class OnlineSessionServer {
     private static final Logger LOG = Logger.getLogger(OnlineSessionServer.class.getName());
+    private static final String SESSION_ENDED = SessionService.messageJson(new ServerMessage.Kicked("Session ended"));
     public record Config(int port, String sessionName, int maxPlayers, int maxMessageBytes, int changeLogSize,
                          int maxDice, int loginMaxFailures, int loginLockoutSeconds) {
     }
@@ -245,7 +247,7 @@ public final class OnlineSessionServer {
                 pings = pinger;
                 pinger = null;
                 if (pings != null) pings.shutdownNow();
-                session.channels.broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                session.channels.broadcast(SESSION_ENDED);
                 for (OnlineClient client : new ArrayList<>(session.channels.clients.values())) {
                     try {
                         session.channels.closeAfterFlush(client.ctx, 1001, "Session ended");
@@ -258,7 +260,7 @@ public final class OnlineSessionServer {
                 session.players.dmChatToken = null;
                 for (ClientChannels.DmChatClient chat : new ArrayList<>(session.channels.dmChatClients.values())) {
                     try {
-                        session.channels.sendTo(chat.ctx(), "{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                        session.channels.sendTo(chat.ctx(), SESSION_ENDED);
                         session.channels.closeAfterFlush(chat.ctx(), 1001, "Session ended");
                     } catch (RuntimeException e) {
                         // Already closed.

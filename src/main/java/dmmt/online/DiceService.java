@@ -7,8 +7,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.RuleTexts;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.protocol.ServerMessage;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,31 +70,18 @@ final class DiceService extends SessionService {
         if (to != null && channels().clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
             return "Whisper recipient is offline. Choose another recipient.";
         }
-        ObjectNode out = MAPPER.createObjectNode();
+        long id;
         synchronized (lock) {
-            out.put("id", ++chat().chatId);
+            id = ++chat().chatId;
         }
-        out.put("type", "roll").put("ts", System.currentTimeMillis());
-        out.put("fromId", "dm").put("from", "DM");
-        chat().putRecipient(out, to);
-        ArrayNode rolls = MAPPER.createArrayNode();
-        result.rolls().forEach(rolls::add);
-        if (secret) {
-            out.put("secret", true);
-            out.put("expression", maskExpression(result.expression()));
-            ArrayNode hidden = out.putArray("rolls");
-            result.rolls().forEach(v -> hidden.add(0));
-            out.put("total", 0);
-            ObjectNode real = out.putObject("secretReal");
-            real.put("expression", result.expression());
-            real.set("rolls", rolls);
-            real.put("total", result.total());
-        } else {
-            out.put("expression", result.expression());
-            out.set("rolls", rolls);
-            out.put("total", result.total());
-        }
-        chat().deliver(out, to);
+        long ts = System.currentTimeMillis();
+        ServerMessage.Roll roll = secret
+                ? new ServerMessage.Roll(id, ts, "dm", "DM", null, to, chat().recipientName(to), true,
+                        maskExpression(result.expression()), Collections.nCopies(result.rolls().size(), 0), 0,
+                        new ServerMessage.Roll.SecretReal(result.expression(), result.rolls(), result.total()))
+                : new ServerMessage.Roll(id, ts, "dm", "DM", null, to, chat().recipientName(to), null,
+                        result.expression(), result.rolls(), result.total(), null);
+        chat().deliver(messageTree(roll), to);
         return null;
     }
 
@@ -154,18 +143,10 @@ final class DiceService extends SessionService {
     }
 
     void broadcastRollUpdate(ObjectNode roll) {
-        ObjectNode update = MAPPER.createObjectNode().put("type", "rollUpdate").put("id", roll.path("id").asLong())
-                .put("ts", roll.path("ts").asLong());
-        if (roll.has("outcome")) update.set("outcome", roll.get("outcome"));
-        update.set("featureUses", roll.withArray("featureUses"));
-        if (roll.has("rewardClaimed")) update.set("rewardClaimed", roll.get("rewardClaimed"));
-        if (roll.has("deathResult")) update.set("deathResult", roll.get("deathResult"));
-        if (roll.has("deathMove") && roll.has("featureRoll")) update.set("featureRoll", roll.get("featureRoll"));
-        update.set("total", roll.path("total"));
-        update.set("expression", roll.path("expression"));
-        update.set("rolls", roll.path("rolls"));
-        if (roll.has("breakdown")) update.set("breakdown", roll.get("breakdown"));
-        if (roll.has("helpAlly")) update.set("helpAlly", roll.get("helpAlly"));
+        ObjectNode update = messageTree(new ServerMessage.RollUpdate(roll.path("id").asLong(), roll.path("ts").asLong(),
+                roll.get("outcome"), roll.withArray("featureUses"), roll.get("rewardClaimed"), roll.get("deathResult"),
+                roll.has("deathMove") ? roll.get("featureRoll") : null, roll.path("total"), roll.path("expression"),
+                roll.path("rolls"), roll.get("breakdown"), roll.get("helpAlly")));
         String toId = roll.path("toId").asText("");
         String fromId = roll.path("fromId").asText("");
         if (toId.isEmpty()) {
@@ -213,18 +194,14 @@ final class DiceService extends SessionService {
                 return;
             }
             DiceRoller.Result result = resolved.result();
-            ObjectNode out = MAPPER.createObjectNode();
+            long id;
             synchronized (lock) {
-                out.put("id", ++chat().chatId);
+                id = ++chat().chatId;
             }
-            out.put("type", "roll").put("ts", System.currentTimeMillis());
-            out.put("fromId", client.playerId).put("from", chat().chatName(client.playerId, client.playerName));
-            chat().putChatArtwork(out, client.playerId);
-            chat().putRecipient(out, to);
-            out.put("expression", result.expression());
-            ArrayNode rolls = out.putArray("rolls");
-            result.rolls().forEach(rolls::add);
-            out.put("total", result.total());
+            ObjectNode out = messageTree(new ServerMessage.Roll(id, System.currentTimeMillis(), client.playerId,
+                    chat().chatName(client.playerId, client.playerName), chat().chatArtwork(client.playerId),
+                    ChatService.recipientId(to), chat().recipientName(to), null, result.expression(), result.rolls(),
+                    result.total(), null));
             if (rollSource != null) out.set("rollSource", rollSource);
             if (resolved.breakdown() != null) putBreakdown(out, msg, resolved);
             if (helpPool != null) {
@@ -342,7 +319,7 @@ final class DiceService extends SessionService {
             }
         }
         try {
-            // The roller's sheet-derived roll identity, which other characters' after-roll triggers read (automation v2, G2b).
+            // The roller's sheet-derived roll identity, which other characters' after-roll triggers read (automation v2).
             Campaign.Actor roller = campaign() == null ? null : campaign().actor(out.path("actorId").asText(""));
             String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
                     : store.loadSheet(campaign().getId(), roller.getId());

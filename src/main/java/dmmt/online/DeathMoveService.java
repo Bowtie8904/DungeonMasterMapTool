@@ -38,14 +38,14 @@ final class DeathMoveService extends SessionService {
         int permanent = previous.path("permanentHp").asInt();
         if (saved.has("permanentHp") && (!saved.path("permanentHp").isInt() || saved.path("permanentHp").asInt() != permanent))
             throw new IllegalArgumentException(TextCatalog.sharedText("sheet.blocked.permanentHp"));
-        if (permanent > saved.path("hp").path("slots").asInt())
+        if (permanent > SheetTrack.HP.slots(saved))
             throw new IllegalArgumentException("The HP track cannot have fewer slots than permanently marked HP.");
         if (previous.has("permanentHp")) saved.set("permanentHp", previous.get("permanentHp"));
         if (previous.has("spectralBlocked")) saved.set("spectralBlocked", previous.get("spectralBlocked"));
         saved.remove("pendingDeathRoll");
         if (previous.path("pendingDeathRoll").isObject()
-                && saved.path("hp").path("on").asInt() >= previous.path("hp").path("on").asInt()
-                && saved.path("stress").path("on").asInt() >= previous.path("stress").path("on").asInt())
+                && SheetTrack.HP.marked(saved) >= SheetTrack.HP.marked(previous)
+                && SheetTrack.STRESS.marked(saved) >= SheetTrack.STRESS.marked(previous))
             saved.set("pendingDeathRoll", previous.get("pendingDeathRoll"));
         int rest = DeathMoves.integer(saved, "longRestRevision", previous.path("longRestRevision").asInt());
         int oldRest = previous.path("longRestRevision").asInt();
@@ -212,7 +212,7 @@ final class DeathMoveService extends SessionService {
                     commits().persistFeatureSheets(normalized, report, true);
                     for (var entry : normalized.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
                     chat().deliver(report, null, false);
-                    if (sheet.path("hp").path("on").asInt() < sheet.path("hp").path("slots").asInt()) {
+                    if (SheetTrack.HP.marked(sheet) < SheetTrack.HP.slots(sheet)) {
                         sheetApi().actionResponse(ctx, playerId, actor);
                         return;
                     }

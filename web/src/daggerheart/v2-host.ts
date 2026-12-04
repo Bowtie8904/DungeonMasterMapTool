@@ -1,5 +1,5 @@
-// Online Play wiring of the sheet's automation v2 commit path (backlog task F1): every commit request becomes one atomic host
-// batch (G1) that also posts the request's chat reports, and the party is offered to v2 target selection.
+// Online Play wiring of the sheet's automation v2 commit path: every commit request becomes one atomic host
+// batch that also posts the request's chat reports, and the party is offered to v2 target selection.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Host batch transactions (G1)" and "Sheet UI surfaces".
 
 import type { CommittedSheetState } from '../api';
@@ -10,9 +10,9 @@ import { linkedActorSnapshot } from '../automation-v2/dispatch';
 import { sheetlessActor } from '../automation-v2/evaluate';
 import type { Actor, LinkedActor, LinkedActorsMessage } from '../protocol';
 import type { SheetSave } from './persist';
-import type { SheetViewOptions } from './view';
+import type { SheetViewOptions } from './sheet/options';
 
-/** Task K7: this client's host-linked copies of the party members' sheets, by actor ID. */
+/** This client's host-linked copies of the party members' sheets, by actor ID. */
 export type LinkedActors = Map<string, LinkedActor>;
 
 /** Applies a `linkedActors` message to the client's copies. */
@@ -31,21 +31,21 @@ export function v2HostSheetOptions(actorId: string, save: () => SheetSave | unde
   connected: (playerId: string) => boolean, linked?: LinkedActors): Pick<SheetViewOptions, 'onV2Commit' | 'v2CommitReports' | 'v2Party' | 'v2WatchSaves' | 'v2Actors' | 'v2SelfUses'> {
   const party = (): PartyMember[] => actors().filter(actor => !actor.disabled && actor.id !== actorId && !!actor.ownerId)
     .map(actor => ({ id: actor.id, name: actor.name, connected: connected(actor.ownerId) }));
-  // Task K8: every other active actor, NPC tokens included; those without a host-linked copy are known by identity only
-  // (`sheetless`, offered by `selectTargets from: "anyActor"` alone, as v1's anyActor picker lists the campaign's actors).
+  // Every other active actor, NPC tokens included; those without a host-linked copy are known by identity only
+  // (`sheetless`, offered by `selectTargets from: "anyActor"` alone).
   const others = () => actors().filter(actor => !actor.disabled && actor.id !== actorId);
   return {
     v2Party: party,
-    // Task K7: the party members a workflow can act on, staged from their host-linked copies.
+    // The party members a workflow can act on, staged from their host-linked copies.
     ...linked && { v2Actors: () => ({ ...Object.fromEntries(others().map(actor => [actor.id, sheetlessActor(actor.id, actor.name)])),
       ...Object.fromEntries(party().flatMap(member => {
         const copy = linked.get(member.id);
         return copy ? [[member.id, { ...linkedActorSnapshot(copy), name: member.name, connected: member.connected }]] : [];
       })) }) },
-    // Task Z5: the character's own spent limited uses, as the host lists them in its copy.
+    // The character's own spent limited uses, as the host lists them in its copy.
     ...linked && { v2SelfUses: () => linked.get(actorId)?.spentUses ?? [] },
     v2CommitReports: true,
-    // Task G3h: the sheet's browser-run watch rules run after each saved local change (the host runs its own, `isHostWatch`).
+    // The sheet's browser-run watch rules run after each saved local change (the host runs its own, `isHostWatch`).
     v2WatchSaves: listener => save()?.onSaved?.(listener),
     onV2Commit: hostCommit({
       actors: () => ({ self: actorId, ...Object.fromEntries(others().map(actor => [actor.id, actor.id])) }),

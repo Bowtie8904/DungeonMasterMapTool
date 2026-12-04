@@ -1,4 +1,4 @@
-import type { SheetBus } from '../daggerheart/view';
+import type { SheetBus } from '../daggerheart/sheet/sheet-bus';
 import type { SheetWindow } from '../daggerheart/window';
 import { isKey, keyOf } from '../keys';
 import type { Actor } from '../protocol';
