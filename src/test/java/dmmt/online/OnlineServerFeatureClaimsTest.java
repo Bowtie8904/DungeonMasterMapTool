@@ -698,7 +698,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
 
     /**
      * The claim rule's own report line is restated from the report operation's template and values, so a reworded report
-     * step still shows the Hope the caster really gained (the host no longer looks for "gained N Hope" in the text), and a report
+     * step still shows the Hope the caster really gained (the host does not look for "gained N Hope" in the text), and a report
      * whose text does not fill from its template is refused.
      */
     @Test

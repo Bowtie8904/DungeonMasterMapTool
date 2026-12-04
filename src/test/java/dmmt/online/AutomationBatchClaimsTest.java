@@ -206,8 +206,8 @@ class AutomationBatchClaimsTest {
 
     /**
      * A v1 effect has no key; the runtime reads its name as the key (dispatch.ts), so a v2 removal or a `replaceKey` replacement
-     * of a same-named v1 effect (as v1's addEffect replaces it by name) names the effect by its name, and the host now applies it
-     * instead of rejecting it as changed. Intended: it is the v1 replace-by-name behaviour the converter keeps with replaceKey.
+     * of a same-named v1 effect (as v1's addEffect replaces it by name) names the effect by its name, and the host applies it
+     * rather than rejecting it as changed. Intended: it is the v1 replace-by-name behaviour the converter keeps with replaceKey.
      */
     @Test
     void removesAKeylessV1EffectByItsNameAsTheRuntimeKeysIt() {

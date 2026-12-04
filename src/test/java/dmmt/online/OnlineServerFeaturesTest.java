@@ -1282,7 +1282,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     /**
      * Released Superior Alconite Crystal as v2: its expendOn is an automatic after-roll rule of the item (option-crystal-expend)
      * that the roll owner runs on a roll carrying its option tag and commits as a batch naming the roll; v1's host expend on the posted roll
-     * no longer runs for the v2 source.
+     * does not run for the v2 source.
      */
     @Test
     void v2SuperiorAlconiteExpendsItsChargeThroughTheAfterRollBatch() throws Exception {
@@ -1309,7 +1309,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
             diceSeed(seedFor(random -> { random.nextInt(12); random.nextInt(12); return random.nextInt(4) == 3; }));
             ws.sendText(msg.toString(), true).join();
             JsonNode roll = inbox.next("roll");
-            // The host no longer expends a v2 source's charge on its own.
+            // The host does not expend a v2 source's charge on its own.
             assertFalse(roll.has("featureRoll"), roll.toString());
             assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "caster")).path("resources").path("superior_alconite").asInt());
             ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "caster")

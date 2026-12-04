@@ -282,7 +282,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
 
     @Test
     void boneValorRestPaysRecoveryOnceRepairsNamedAlliesAndRejectsDuplicateCommit() throws Exception {
-        // Recovery and Armorer are v2 now; their rest request carries the operations on the ally (the v1 form of this test,
+        // Recovery and Armorer are v2; their rest request carries the operations on the ally (the v1 form of this test,
         // whose host computed them from the v1 cards, is restated by the expectations: v1 left the same tracks and effect).
         campaign.getActors().add(Campaign.Actor.builder().id("resting").name("Resting").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("rest-ally").name("Repaired Ally").ownerId(playerId()).build());
@@ -380,7 +380,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
      */
     @Test
     void restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1() throws Exception {
-        // Only the live v2 armor (a v1 armor's overflowHope is no longer read).
+        // Only the live v2 armor (a v1 armor's overflowHope is not read).
         for (Path folder : List.of(LIVE)) {
             String actorId = "reservoir-rest-" + (folder == LIVE ? "v2" : "v1");
             campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Plated").ownerId(playerId()).build());

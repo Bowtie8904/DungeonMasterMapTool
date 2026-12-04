@@ -154,7 +154,7 @@ class ActorEquipmentLightsTest {
 
     @Test
     void convertedV2WeaponsGiveTheirLightAndV1WeaponsNone() throws Exception {
-        // The host no longer reads a v1 weapon's light keys; the converted v2 weapons still give their light.
+        // The host does not read a v1 weapon's light keys; the converted v2 weapons still give their light.
         for (var item : g3fFixture().path("lights")) {
             assertNull(light(item.path("v1")), item.path("name").asText());
             assertNotNull(light(item.path("v2")), item.path("name").asText());

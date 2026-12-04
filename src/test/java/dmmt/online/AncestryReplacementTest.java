@@ -154,7 +154,7 @@ class AncestryReplacementTest {
         assertEquals(1, AncestryReplacement.grant(v2, "hp"));
         assertEquals(2, AncestryReplacement.grant(v2, "evasion"));
         assertEquals(0, AncestryReplacement.grant(v2, "stress"));
-        // A v1 creation grant is no longer read.
+        // A v1 creation grant is not read.
         assertEquals(0, AncestryReplacement.grant(MAPPER.readTree("{\"creation\":{\"stress\":1}}"), "stress"));
         ArrayNode entries = MAPPER.createArrayNode();
         ObjectNode stone = entries.addObject().put("name", "Stonekin");

@@ -73,7 +73,7 @@ class HostWeaponRulesTest {
                 HostWeaponRules.v2DamagePools(v2.path("activeWeapons").get(0), fold(v2)));
         // Another weapon's damage rules are not part of this weapon's pool (passiveDamagePools filters weapon sources).
         assertEquals(List.of(), HostWeaponRules.v2DamagePools(obj("{\"name\":\"Other\",\"instanceId\":\"w2\"}"), fold(v2)));
-        // A v1 weapon's fields are no longer read; it fails visibly and adds no v2 pool.
+        // A v1 weapon's fields are not read; it fails visibly and adds no v2 pool.
         ObjectNode v1 = sheet(V1, true);
         JsonNode v1Weapon = v1.path("activeWeapons").get(0);
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,

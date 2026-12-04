@@ -315,7 +315,7 @@ abstract class OnlineServerTestBase {
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    /** A batch without its label (the browser always sends one) is labelled by its source, as the host used to. */
+    /** A batch without its label (the browser always sends one) is labelled by its source. */
     HttpResponse<String> automationBatchHttp(String cookie, ObjectNode body) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/automation/batch"))
                 .header("Cookie", cookie).header("Content-Type", "application/json")
@@ -478,7 +478,7 @@ abstract class OnlineServerTestBase {
                 """);
     }
 
-    // The v1 Witch host grants (witchGrant markers, endOnMarkedHp) were retired with WitchEffects; their v2 forms are
+    // The Witch party grants (linked grants, the end on marked HP) are host rules of their v2 sources; they are
     // checked by LinkedGrantsTest, WitchItemsAndLinkedPoolsTest and HostEffectLifecycleTest.
 
     ObjectNode warriorSheet(String subclass) throws Exception {
