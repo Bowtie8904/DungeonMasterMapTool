@@ -2,23 +2,23 @@
 // sheet live in ./sheet (see docs/ARCHITECTURE.md, "Browser client"); this module creates the sheet's SheetCtx, connects
 // it to the host's options and bus, and rebuilds the page on every render.
 import { el, openDialog } from '../core/dom';
-import { rollLocal, syncDerived, withDerivedValues, activeFeatures, isTransformationEffect, transformationLabel, StatSource, derivedStats, statBreakdown, traitTotal, setManualStat, effectFeatures, actionButtonText, ActiveEffect, isManualOverride, removeManualOverride } from './engine';
+import { rollLocal, syncDerived, withDerivedValues, activeFeatures, isTransformationEffect, transformationLabel, StatSource, derivedStats, statBreakdown, traitTotal, setManualStat, effectFeatures, ActiveEffect, isManualOverride, removeManualOverride } from './engine';
 import { syncPairedEquipment } from './compendium';
 import { assignInstanceIds, hasUnassignedV2Row } from './automation-state';
 import { resolveBonded, companionRules, companionHopeTraining, companionAvailable, companionFeatures, companionWeapon, armoredOptionName, armoredTraining, markCompanionDamage } from './companion';
 import { sharedText } from './text-catalog';
 import { formatActionReport } from './action-summary';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
-import { v2AllyDamageReactions, v2Claim, v2FollowUp, v2RestRerolls, v2WatchRules, type V2SheetOptions, v2AdjustResource, v2RunAction, v2SourceRow } from './v2-sheet';
+import { v2AllyDamageReactions, v2Claim, v2FollowUp, v2RestRerolls, v2WatchRules, type V2SheetOptions, v2AdjustResource, v2RunAction } from './v2-sheet';
 import { initialViewState, sheetReady, type SheetCtx, displayedPronouns, pronounsText, type Page } from './sheet/context';
 import { SheetLayout, sizeBackgroundArea } from './sheet/layout';
 import { SheetRolls } from './sheet/rolls';
 import { SheetDialogs } from './sheet/dialogs';
 import type { SheetCore, SheetViewOptions } from './sheet/options';
 import { applyReadOnlyControls, editSwitch, textEdit, numberEdit, slotEditor } from './sheet/edit-controls';
-import { updateCardPage, cardsPage, dcard, cardViewSwitch } from './sheet/pages/cards';
+import { updateCardPage, cardsPage, dcard } from './sheet/pages/cards';
 import { editTokenArtwork } from '../token-artwork';
-import { multiclassesOf, tierOf, TRAIT_ACTIONS, TRAIT_ORDER, Feature } from './data';
+import { multiclassesOf, tierOf, TRAIT_ACTIONS, TRAIT_ORDER } from './data';
 import { openDemiplaneImport } from './demiplane-view';
 import { openLevelUp, openMancer, openTransformation, openCompanionMancer } from './mancer';
 import { MAX_LEVEL, shortSubclass } from './rules';
@@ -31,21 +31,20 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { effectCounterViews, headerResources, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField, resourceGroupField } from '../automation-v2/widgets';
 import { isAnyKey } from '../keys';
-import { card, levelBox, tag, vital, pips, featureCard, hopeUseText, offersActions } from './sheet/widgets';
+import { card, levelBox, tag, vital, pips, featureCard } from './sheet/widgets';
 import { v2DicePoolBoxes } from './sheet/dice-pools';
 import { dicePoolEffectKeys, isPoolDie } from './dice-pool-v2';
 import { equipPage, weaponSlot } from './sheet/pages/equipment';
 import { lootPage, itemActions } from './sheet/pages/loot';
-import { quickAccessEntries, favoriteKey } from './quick-access';
+import { charPage, characterFeatureCard } from './sheet/pages/character';
+import { quickAccessEntries } from './quick-access';
 import { quickEntry } from './sheet/quick-entry';
 import { signed } from '../core/util/format';
 import { iconButton } from '../icons';
 import { refreshActions, actionRow } from './sheet/automation-rows';
 import { isAutomation, type Automation } from '../automation-v2/schema';
-import { share, favoriteButton } from './sheet/sharing';
-import { characterFeatureGroups } from './feature-groups';
+import { share } from './sheet/sharing';
 import { rich } from './rich';
-import { textMatches } from './sheet/search';
 import { randomId } from '../random-id';
 import { dmEffectModifierTags, dmEffectUses } from './dm-effects';
 import { isVitalityEffect, removeVitality } from './vitality';
@@ -720,103 +719,6 @@ export function beastformPage(ctx: SheetCtx): HTMLElement {
     return share(ctx, node, { category: 'feature', item: form.features![i] });
   });
   return card(form.name, drop, ...(form.weapon ? [weaponSlot(ctx, form.weapon)] : []), ...rows);
-}
-
-export function charPage(ctx: SheetCtx): HTMLElement {
-  ctx.state.featurePage = el('div', {}, featurePanel(ctx));
-  return ctx.state.featurePage;
-}
-
-export function characterFeatureCard(ctx: SheetCtx, f: Feature, children: Feature[] = [], quick = false): HTMLElement {
-  const { c } = ctx;
-  const use = f.hope && !offersActions(f.automation) ? () => {
-    if (c.hope.on < (f.cost ?? 0)) return;
-    c.hope.on -= f.cost ?? 0;
-    ctx.render();
-  } : undefined;
-  const useButton = quick && use ? el('button', { type: 'button', class: 'small', disabled: c.hope.on < (f.cost ?? 0) }, actionButtonText(hopeUseText(f), { actor: c.name, source: f.name }, `${f.cost ?? 0} Hope`)) : undefined;
-  if (useButton && use) useButton.addEventListener('click', use);
-  const node = quick ? quickEntry(ctx, 'feature', f, f.source, [rich(f.text)], useButton ? [useButton] : []) : featureCard(f, use);
-  const actions = actionRow(ctx, `feat:${f.name}`, f.automation, f.name);
-  if (actions) node.append(actions);
-  if (quick && isAutomation(f.automation) && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
-    const resources = v2SourceRow(c, ctx.v2, { automation: f.automation, label: f.name, part: 'resources', onAdjusted: () => ctx.render(false) });
-    if (resources) node.append(resources.element);
-  }
-  if (quick) node.append(...v2DicePoolBoxes(ctx, f.automation).map(pool => pool.box));
-  for (const child of children) {
-    if (quick) {
-      node.append(characterFeatureCard(ctx, child, [], true));
-      continue;
-    }
-    const section = el('div', { class: 'feature-section' },
-      el('div', { class: 'src' }, el('span', { class: 'feature-section-name' }, child.name)),
-      rich(child.text));
-    const childActions = actionRow(ctx, `feat:${child.name}`, child.automation, child.name);
-    if (childActions) section.append(childActions);
-    node.append(share(ctx, section, { category: 'feature', item: child }));
-  }
-  return quick ? node : share(ctx, node, { category: 'feature', item: f });
-}
-
-export function featurePanel(ctx: SheetCtx): HTMLElement {
-  const { c, opts } = ctx;
-  const tf = el('button', { class: 'small', type: 'button', title: 'A character can have one transformation; it counts as heritage' }, c.transformation ? `Transformation: ${c.transformation} (change)` : 'Add a transformation');
-  tf.addEventListener('click', () => {
-    if (!ctx.canEdit()) return;
-    if (c.testingCharacter) void openTestingEditor(ctx.root, c, () => ctx.render());
-    else void openTransformation(ctx.root, c, () => ctx.render());
-  });
-  const nodes = characterFeatureGroups(c.features, c.heritage).map(({ feature, children }) => {
-    const full = characterFeatureCard(ctx, feature, children);
-    if (ctx.state.featureView === 'card') return { feature, children, node: full };
-    const key = favoriteKey('feature', feature);
-    const details = el('details', { class: 'domain-list-row feature-list-row', open: ctx.state.expandedFeatures.has(key) });
-    const chat = el('span', { class: 'list-chat' }, favoriteButton(ctx, 'feature', feature));
-    if (opts.onShare) {
-      const button = iconButton('chat', `Post ${feature.name} to chat`, () => opts.onShare!({ category: 'feature', item: feature }));
-      button.classList.add('share-icon');
-      chat.append(button);
-    }
-    const summary = el('summary', { class: 'domain-list-summary feature-list-summary', title: `Expand or collapse ${feature.name}` },
-      el('span', { class: 'list-name' }, feature.name),
-      el('span', { class: 'list-domain' }, feature.source), chat);
-    summary.addEventListener('click', event => {
-      if ((event.target as Element).closest('button')) event.preventDefault();
-    });
-    details.addEventListener('toggle', () => {
-      if (details.open) ctx.state.expandedFeatures.add(key);
-      else ctx.state.expandedFeatures.delete(key);
-    });
-    details.append(summary, full);
-    return { feature, children, node: details };
-  });
-  const search = el('input', { class: 'feature-search', type: 'search', placeholder: 'Search name, source, text', value: ctx.state.featureQuery, ariaLabel: 'Search features' });
-  search.style.width = '190px';
-  const grid = el('div', { class: `cards feature-cards${ctx.state.featureView === 'list' ? ' cards-list' : ''}` }, ...nodes.map(n => n.node));
-  const none = el('p', { class: 'muted' }, 'No features match the search.');
-  const apply = () => {
-    ctx.state.featureQuery = search.value;
-    let shown = 0;
-    for (const { feature, children, node } of nodes) {
-      node.hidden = !textMatches([feature, ...children].map(f => `${f.name} ${f.source} ${f.text}`).join(' '), ctx.state.featureQuery);
-      if (!node.hidden) shown++;
-    }
-    none.hidden = shown > 0 || !ctx.state.featureQuery.trim();
-    ctx.layout.cards();
-  };
-  search.addEventListener('input', apply);
-  apply();
-  const viewSwitch = cardViewSwitch(ctx, ctx.state.featureView, false, 'Feature view', view => {
-    ctx.state.featureView = view;
-    ctx.layout.observer.disconnect();
-    ctx.state.featurePage?.replaceChildren(featurePanel(ctx));
-    if (opts.readOnly?.()) applyReadOnlyControls(ctx);
-    ctx.root.querySelectorAll<HTMLElement>('.cards, .cards > .feat').forEach(node => ctx.layout.observer.observe(node));
-    ctx.layout.cards();
-  });
-  return el('div', { class: 'card' },
-    el('h3', { class: 'card-zone-header' }, 'Features', el('span', { class: 'right' }, search, ...(ctx.canEdit() ? [tf] : []), viewSwitch)), grid, none);
 }
 
 export function companionPage(ctx: SheetCtx): HTMLElement {
