@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -17,7 +18,7 @@ import java.util.Set;
  * The caller supplies deep copies of the acting and target sheets; no host state is mutated here.
  */
 final class AutomationBatch {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     /** A shared pool key: a pool ID, optionally after a Copycat borrowed card's {@code Copycat/<card>/} prefix. */
     /** A pool ID, a Copycat borrowed card's prefixed pool ID, or a mirror {@code source:<actor>:<pool>} of another character's pool. */
     private static final java.util.regex.Pattern POOL_KEY = java.util.regex.Pattern.compile(

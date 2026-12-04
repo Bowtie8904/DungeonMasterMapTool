@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -20,7 +21,7 @@ import java.util.concurrent.CompletableFuture;
 
 /** Application-side owner of the optional Online Play session: starts the host and publishes the map state. */
 public final class OnlineSessionController implements OnlineSessionServer.Host {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     public record PlayerMap(DmProject project, Path projectFile, String mapId, String levelId,
                             String mapName, boolean showGrid) {
         public String key() {

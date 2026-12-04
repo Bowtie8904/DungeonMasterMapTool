@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -36,7 +37,7 @@ public final class CampaignHandouts {
     public static final int MAX_IMAGE_BYTES = 25 * 1024 * 1024;
     public static final int MAX_FOLDER_DEPTH = 12;
     public static final int MAX_FILES = 2000;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static final class FileEntry {

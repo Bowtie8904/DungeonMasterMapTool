@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -55,7 +56,7 @@ final class CatalogFolders {
     private static final Pattern UNSAFE = Pattern.compile("[^A-Za-z0-9_-]");
     private static final Pattern RESERVED = Pattern.compile("(?i)con|prn|aux|nul|com[0-9]|lpt[0-9]");
     private static final int MAX_STEM = 100;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final ObjectReader STRICT = MAPPER.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Logger LOG = Logger.getLogger(CatalogFolders.class.getName());
     private static final Map<String, String> LABELS = Map.of("ancestries", "Ancestries", "armor", "Armor", "classes", "Classes",

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -34,7 +35,7 @@ import java.util.logging.Logger;
  * Snapshots pin one operation's catalog data, never its mutable sheets.
  */
 final class HostCatalog {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Logger LOG = Logger.getLogger(HostCatalog.class.getName());
     static final long RACY_MILLIS = 3000;
     private final Map<Path, Cached> cached = new HashMap<>();

@@ -1,5 +1,6 @@
 package dmmt.online.automation;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.TextNode;
@@ -56,7 +57,7 @@ final class SchemaShape {
     private static SchemaShape load() {
         try (InputStream in = SchemaShape.class.getResourceAsStream(RESOURCE)) {
             if (in == null) throw new IllegalStateException("Missing classpath resource " + RESOURCE);
-            return new SchemaShape(new ObjectMapper().readTree(in));
+            return new SchemaShape(JsonMappers.MAPPER.readTree(in));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

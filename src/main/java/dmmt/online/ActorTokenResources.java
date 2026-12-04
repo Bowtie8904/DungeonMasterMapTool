@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -9,7 +10,7 @@ import java.util.Map;
 
 /** DM-only values from saved player and testing character sheets; never part of a map snapshot. */
 public record ActorTokenResources(int hp, int maxHp, int stress, int maxStress, Integer armor, Integer hope) {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     public static Map<String, ActorTokenResources> load(Campaign campaign, CampaignStore store) throws IOException {
         return new Reader().load(campaign, store);

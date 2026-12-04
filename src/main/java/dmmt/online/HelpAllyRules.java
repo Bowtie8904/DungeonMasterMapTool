@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -13,7 +14,7 @@ import java.util.Set;
 
 /** One-use assistance; helper dice share a highest-result pool with the acting character's advantage. */
 final class HelpAllyRules {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     static final Set<Integer> DICE = Set.of(4, 6, 8, 10, 12, 20, 100);
     /** Task K1: the ally's help option of a v2 help effect, and the source of every help effect (v1's names). */
     static final String HELP_OPTION = "help";

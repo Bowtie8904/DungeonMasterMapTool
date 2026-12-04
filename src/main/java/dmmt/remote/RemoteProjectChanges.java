@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.log.Log;
 import dmmt.model.DmProject;
@@ -15,7 +16,7 @@ import java.util.function.Function;
 /** Apply only accepted domain targets; preserve unrelated object identities and the local DM camera. */
 public final class RemoteProjectChanges {
     private static final Log LOG = Log.of(RemoteProjectChanges.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMappers.MAPPER;
 
     private RemoteProjectChanges() {
     }

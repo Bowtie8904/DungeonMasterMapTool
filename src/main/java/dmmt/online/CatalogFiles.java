@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.core.JsonParser;
@@ -42,7 +43,7 @@ final class CatalogFiles {
     /** Categories whose compendium rows offer "Customize copy". */
     static final List<String> COPY_CATEGORIES = List.of("armor", "weapons", "consumables", "items");
     static final int MAX_BYTES = 8 * 1024 * 1024;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Logger LOG = Logger.getLogger(CatalogFiles.class.getName());
     private static final Pattern ENTRY_PATH = Pattern.compile("^/entries/(\\d+)(?:/|$)");
     /** Field paths of explicit automation sources: entries and their nested features[]/spells[]. */

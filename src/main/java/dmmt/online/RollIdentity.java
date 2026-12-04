@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -17,7 +18,7 @@ import java.util.List;
  * never taken from a client.
  */
 final class RollIdentity {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final java.util.regex.Pattern CARD_TAG = java.util.regex.Pattern.compile("^(?:featureAction:)?card:(?:Copycat/)?([^/:]+)");
 
     private RollIdentity() { }

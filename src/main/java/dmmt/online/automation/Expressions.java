@@ -1,5 +1,6 @@
 package dmmt.online.automation;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -17,7 +18,7 @@ import static dmmt.online.automation.ValueType.*;
  * It parses data only and never evaluates it. Error texts and columns match the TypeScript implementation.
  */
 public final class Expressions {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Pattern STRING_TOKEN = Pattern.compile("\"(?:[^\"\\\\\\u0000-\\u001f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))*\"");
     private static final Pattern NUMBER_TOKEN = Pattern.compile("(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
     private static final Pattern NAME_TOKEN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");

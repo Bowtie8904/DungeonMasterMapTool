@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -41,7 +42,7 @@ public final class CampaignStore {
     private static final int MAX_HISTORY_INDEXES = 4;
     private static final int MAX_SHEET_READS = 128;
     private static final int MAX_CACHED_SHEET_CHARACTERS = 4 * 1024 * 1024;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     private final Path root;
     private final Map<String, HistoryIndex> historyIndexes = new LinkedHashMap<>(4, .75f, true);

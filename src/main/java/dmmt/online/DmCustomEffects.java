@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -13,7 +14,7 @@ import java.util.function.ToIntFunction;
 
 /** Builds the restricted effect definitions authored by the DM, never by a player. */
 public final class DmCustomEffects {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Set<String> STATS = Set.of("trait.Agility", "trait.Strength", "trait.Finesse",
             "trait.Instinct", "trait.Presence", "trait.Knowledge", "traits", "proficiency", "evasion",
             "armorScore", "majorThreshold", "severeThreshold", "thresholds", "hpSlots", "stressSlots");

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -52,7 +53,7 @@ public final class ShippedCatalogs {
     static final String MANIFEST = ".shipped-manifest";
     /** In the working folder: the files the last update kept because they differ from the shipped version. */
     static final String REPORT = ".shipped-update-report.txt";
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Logger LOG = Logger.getLogger(ShippedCatalogs.class.getName());
     private static final Set<Path> UPDATED = new HashSet<>();
 

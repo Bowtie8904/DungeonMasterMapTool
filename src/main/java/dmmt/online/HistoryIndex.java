@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -27,7 +28,7 @@ import java.util.Objects;
 
 /** Byte offsets retain legacy JSONL ordering without retaining every message's parsed tree. */
 final class HistoryIndex {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final int CACHED_MESSAGES = 128;
 
     record Stamp(long size, FileTime modified, FileTime created, Object key) {

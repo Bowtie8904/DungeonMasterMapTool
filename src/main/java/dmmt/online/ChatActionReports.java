@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -12,7 +13,7 @@ import java.util.Map;
 
 /** Ephemeral, untrusted presentation hints. Never used to authorize an action or persisted. */
 final class ChatActionReports {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     record Ref(long id, long ts) {}
     private record Viewer(String playerId, String name, LinkedHashMap<Ref, ArrayNode> reports) {}
     private final Map<String, Viewer> viewers = new LinkedHashMap<>();

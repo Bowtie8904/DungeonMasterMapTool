@@ -1,5 +1,6 @@
 package dmmt.online.automation;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -27,7 +28,7 @@ import static dmmt.online.automation.ValueType.*;
 final class AutomationValidator {
     static final int MAX_EXPANDED_STEPS = 10000;
     static final int MAX_WORKFLOW_DEPTH = 32;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final List<String> DECLARATIONS = List.of("resource", "bindPool", "counter", "state");
     /** Host-read marker steps (task G3f). */
     private static final List<String> HOST_MARKERS = List.of("tokenLight", "tokenMovement");
