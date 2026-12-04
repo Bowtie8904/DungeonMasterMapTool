@@ -122,7 +122,7 @@ class CopycatCardsTest {
 
     /** A v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */
     @Test
-    void aV2EffectGroupIsNamespacedAsAnId() throws Exception {
+    void anEffectGroupIsNamespacedAsAnId() throws Exception {
         ObjectNode v2 = (ObjectNode) JSON.readTree("""
                 {"name":"Stance Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
                  {"id":"use","label":"Use","trigger":{"type":"action"},"steps":[
@@ -145,7 +145,7 @@ class CopycatCardsTest {
      * borrowed source's own saved record, keep their names (no maintained card uses effect groups or modes; this card is synthetic).
      */
     @Test
-    void everyV2EffectGroupOfABorrowedCardIsNamespacedConsistentlyAndModeGroupsStay() throws Exception {
+    void everyEffectGroupOfABorrowedCardIsNamespacedConsistentlyAndModeGroupsStay() throws Exception {
         ObjectNode catalog = (ObjectNode) JSON.readTree("""
                 {"name":"Stances","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
                  {"id":"enter","label":"Enter","trigger":{"type":"action"},"steps":[
@@ -171,7 +171,7 @@ class CopycatCardsTest {
 
     /** Ending a borrowed v2 card also removes its saved state, effects and spells' state, and nothing of another row. */
     @Test
-    void clearingAV2BorrowedCardRemovesItsSavedStateAndEffects() throws Exception {
+    void clearingABorrowedCardRemovesItsSavedStateAndEffects() throws Exception {
         ObjectNode sheet = (ObjectNode) JSON.readTree("""
                 {"loadout":[{"name":"Copycat","instanceId":"c1","borrowedCard":{"sourceActorId":"s","card":{"name":"Flight","automation":{"rules":[]}}}}],
                  "effects":[{"id":"e1","name":"Copycat/Flight: Flying","sourceKey":"c1/borrowed"},{"id":"e2","name":"Other","sourceKey":"c1"},

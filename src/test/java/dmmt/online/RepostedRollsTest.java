@@ -93,7 +93,7 @@ class RepostedRollsTest {
      * {@code maximized}, addressed after the faces. v1's BoneValorRulesTest cases, with v1's results.
      */
     @Test
-    void removesAMaximizedDieAsV1Did() {
+    void removesAMaximizedDie() {
         ObjectNode mixed = obj("""
                 {"expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],
                  "breakdown":[{"label":"Weapon","expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],"option":"option:effect:r:damage","maximized":[6]}]}""");

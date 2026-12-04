@@ -55,7 +55,7 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void convertedV2WeaponsReadTheirRulesAndV1WeaponsFailVisibly() {
+    void weaponRulesAreReadAndLegacyWeaponsFailVisibly() {
         for (String automation : List.of(V2)) {
             ObjectNode sheet = sheet(automation, true);
             JsonNode weapon = sheet.path("activeWeapons").get(0);
@@ -84,7 +84,7 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void conditionsAndExpressionsOfV2WeaponStepsEvaluateOnTheHost() {
+    void conditionsAndExpressionsOfWeaponStepsEvaluateOnTheHost() {
         ObjectNode sheet = sheet("""
                 {"rules":[
                  {"id":"reloading","trigger":{"type":"passive"},"condition":{"expr":"gm.fear > 2"},
@@ -101,7 +101,7 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void aV2WeaponThatCannotRunContributesNothingAsInTheBrowser() {
+    void aWeaponRuleThatCannotRunContributesNothingAsInTheBrowser() {
         // No instance ID yet: no reload check and no profiles, so the attack proceeds (collectPassive drops the source).
         ObjectNode sheet = sheet(V2, false);
         JsonNode weapon = sheet.path("activeWeapons").get(0);

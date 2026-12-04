@@ -122,7 +122,7 @@ class HostEffectLifecycleTest {
      * when the applied option's tag is passed (the option was chosen) and ends it otherwise.
      */
     @Test
-    void liveV2NightsGlamourEndsOnMarkedHpLikeV1UnlessMaintained() throws Exception {
+    void nightsGlamourEndsOnMarkedHpUnlessMaintained() throws Exception {
         ObjectNode live = glamour(java.nio.file.Path.of("dmmap-daggerheart"), "g");
         assertEquals("maintain", live.path("ends").path(0).path("unlessOption").asText(), live.toString());
         for (boolean stressRose : new boolean[] { true, false }) {
@@ -152,7 +152,7 @@ class HostEffectLifecycleTest {
      * on the host's hp.marked, as it keeps the v1 one in WitchEffects.normalize; without the receipt both end.
      */
     @Test
-    void liveV2NightsGlamourKeptByItsMaintenanceReceiptWhenStressWasClearedToo() throws Exception {
+    void nightsGlamourKeptByItsMaintenanceReceiptWhenStressWasClearedToo() throws Exception {
         for (boolean receipt : new boolean[] { true, false }) {
             ObjectNode v2Previous = sheet();
             v2Previous.withArray("effects").add(glamour(java.nio.file.Path.of("dmmap-daggerheart"), "g"));

@@ -47,8 +47,8 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void liveV2VitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval() throws Exception {
-        // The live Vital Ward is v2 (the v1 test above is pinned to the v1 catalog): the same circle-bound claims.
+    void vitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval() throws Exception {
+        // The live Vital Ward's claims are bound to the circle of one cast.
         String ally = allyCookie("ward-player");
         campaign.getActors().add(Campaign.Actor.builder().id("ward").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ward-ally").name("Ally").ownerId("ward-player").build());
@@ -102,14 +102,14 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live Zone of Protection is v2 (the v1 test above is pinned to the v1 catalog). After its Spellcast success the cast's
-     * batch spends the long-rest use, sets the caster's six remaining steps and applies the marker of the cast; an ally (and the
-     * caster, as v1's allowSourceOwner) joins from the invitation, and the claimed zone binds the caster's steps through its mirror.
-     * Each damage the ally's dialog reduced with it (by 7 minus the steps, v1's shared value 1 to 6) saves one step fewer, which the
-     * host takes off the caster's pool; the sixth use ends the zone on every sheet and the caster's marker, as v1's did above 6.
+     * The live Zone of Protection. After its Spellcast success the cast's batch spends the long-rest use, sets the caster's six
+     * remaining steps and applies the marker of the cast; an ally (and the caster, allowSourceOwner) joins from the invitation, and the
+     * claimed zone binds the caster's steps through its mirror. Each damage the ally's dialog reduced with it (by 7 minus the steps,
+     * a shared value from 1 to 6) saves one step fewer, which the host takes off the caster's pool; the sixth use ends the zone on
+     * every sheet and the caster's marker.
      */
     @Test
-    void liveV2ZoneOfProtectionClaimsSpendTheCastersStepsAndEndAfterSixUses() throws Exception {
+    void zoneOfProtectionClaimsSpendTheCastersStepsAndEndAfterSixUses() throws Exception {
         String ally = allyCookie("zone-player");
         campaign.getActors().add(Campaign.Actor.builder().id("zoner").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("protected").name("Ally").ownerId("zone-player").build());
@@ -141,7 +141,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
             assertEquals("zone-marker", invitation.path("actionBenefits").path("sourceEffects").path("Zone of Protection source").asText());
             response = automationBatchHttp(ally, zoneClaim(card, invitation, "protected", "zone-1"));
             assertEquals(200, response.statusCode(), response.body());
-            // The caster joins its own zone too (v1 allowSourceOwner).
+            // The caster joins its own zone too (allowSourceOwner).
             response = automationBatchHttp(cookie, zoneClaim(card, invitation, "zoner", "zone-2"));
             assertEquals(200, response.statusCode(), response.body());
             String mirror = dmmt.online.automation.PassiveStatFold.sourcePoolKey("zoner", "protection");
@@ -159,7 +159,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
             }
             assertTrue(savedSheet("protected").path("effects").isEmpty());
             assertTrue(savedSheet("zoner").path("effects").isEmpty());
-            // The spent use refuses a second cast until the long rest (v1's one use per long rest).
+            // The spent use refuses a second cast until the long rest (one use per long rest).
             assertEquals(409, automationBatchHttp(cookie, cast).statusCode());
         } finally { ws.abort(); }
     }
@@ -205,8 +205,8 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void liveV2ConjuredSteedsLimitsClaimsAndEndsThemWithTheCast() throws Exception {
-        // The live Conjured Steeds is v2 (the v1 test above is pinned to the v1 catalog). As v1: 2 Hope conjure one steed for
+    void conjuredSteedsLimitsClaimsAndEndsThemWithTheCast() throws Exception {
+        // The live Conjured Steeds: 2 Hope conjure one steed for
         // an ally (the caster has its own), a second rider is refused, the caster cannot claim, and a claimed steed lasts with its cast.
         String first = allyCookie("first-rider"), second = allyCookie("second-rider");
         campaign.getActors().add(Campaign.Actor.builder().id("summoner").name("Caster").ownerId(playerId()).build());
@@ -229,7 +229,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         assertTrue(claims.path("excludeSourceActor").asBoolean());
         assertEquals("steed-1", claims.path("sourceEffects").path("Conjured Steed").asText());
         assertEquals(hope - 2, savedSheet("summoner").path("hope").path("on").asInt());
-        // The caster already has its steed (excludeSourceActor), as v1 refuses it.
+        // The caster already has its steed (excludeSourceActor): refused.
         assertEquals(409, automationBatchHttp(cookie, ride(card, invitation, "summoner", "own")).statusCode());
         var claimed = automationBatchHttp(first, ride(card, invitation, "rider-one", "ride-1"));
         assertEquals(200, claimed.statusCode(), claimed.body());
@@ -238,7 +238,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         assertEquals("longRest", steed.path("until").asText());
         assertEquals("steed-1", steed.path("sourceEffectId").asText());
         assertEquals("summoner", steed.path("sourceActorId").asText());
-        // One steed per Hope beyond the first: the second rider is refused, as v1's maxClaims.
+        // One steed per Hope beyond the first (maxClaims): the second rider is refused.
         var refused = automationBatchHttp(second, ride(card, invitation, "rider-two", "ride-2"));
         assertEquals(409, refused.statusCode(), refused.body());
         assertEquals(0, savedSheet("rider-two").path("effects").size());
@@ -253,11 +253,11 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The Juggernaut mastery is v2 in the live catalog. The host reads Pummeljoy's reward rule from it (the catalog row, not
-     * a stored copy) and gives the same single claim as the v1 /api/roll-reward test, the client naming the applicable rule.
+     * The live Juggernaut mastery. The host reads Pummeljoy's reward rule from it (the catalog row, not a stored copy) and gives
+     * the roll's single reward claim, the client naming the applicable rule.
      */
     @Test
-    void liveV2PummeljoyJoinsTheSingleClaimLikeV1() throws Exception {
+    void pummeljoyJoinsTheSingleClaim() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Brawler").ownerId(playerId()).build());
         rewardSheet(2, 3);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
@@ -332,11 +332,11 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The v2 Warlock class entry: its Favor reward is the alternative claim (rule hope-reward-favor), which gains
-     * Favor at full Hope and closes the roll's one claim in the same host transaction (v1's /api/roll-reward "favor" finds no v1 source).
+     * The Warlock class entry: its Favor reward is the alternative claim (rule hope-reward-favor), which gains Favor at full Hope
+     * and closes the roll's one claim in the same host transaction (the legacy /api/roll-reward "favor" request is refused).
      */
     @Test
-    void v2WarlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction() throws Exception {
+    void warlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Warlock").ownerId(playerId()).build());
         ObjectNode sheet = warlockSheet(3);
         for (JsonNode feature : sheet.path("features"))
@@ -352,12 +352,12 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         try {
             inbox.next("hello");
             JsonNode roll = presenceHopeRoll(ws, inbox, "reward-actor");
-            ObjectNode v1Request = MAPPER.createObjectNode().put("actorId", "reward-actor").put("reward", "favor");
-            v1Request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
-            var v1 = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/roll-reward"))
+            ObjectNode legacyRequest = MAPPER.createObjectNode().put("actorId", "reward-actor").put("reward", "favor");
+            legacyRequest.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            var legacy = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/roll-reward"))
                     .header("Cookie", cookie).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(v1Request.toString())).build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(400, v1.statusCode(), v1.body());
+                    .POST(HttpRequest.BodyPublishers.ofString(legacyRequest.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, legacy.statusCode(), legacy.body());
             var response = automationBatchHttp(cookie, favorBatch("reward-actor", roll, 12));
             assertEquals(200, response.statusCode(), response.body());
             JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
@@ -369,9 +369,9 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
             assertEquals(400, rewardHttp(cookie, "reward-actor", roll).statusCode());
             assertTrue(List.of(400, 409).contains(automationBatchHttp(cookie, favorBatch("reward-actor", roll, 13)).statusCode()));
             assertEquals(13, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("favor").asInt());
-            // The v1 test's other outcomes: the host refuses the alternative on a roll with Fear, a critical and a reaction (the claim's
-            // own checks). A missed difficulty is the rule's condition, which the roll card checks (the host does not re-check rule
-            // conditions): i8-parity.test.ts offers no Favor button there, as v1.
+            // The host refuses the alternative on a roll with Fear, a critical and a reaction (the claim's own checks). A missed
+            // difficulty is the rule's condition, which the roll card checks (the host does not re-check rule conditions):
+            // i8-parity.test.ts offers no Favor button there.
             for (int i = 0; i < 3; i++) {
                 ObjectNode other = rewardRoll(5601 + i, i == 0 ? 2 : 10, i == 1 ? 10 : 3);
                 other.put("source", i == 2 ? "reaction" : "action");
@@ -400,7 +400,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void v2EtherealVisageRemovesFearInsteadOfHopeInTheClaimTransactionAndCannotClaimBoth() throws Exception {
+    void etherealVisageRemovesFearInsteadOfHopeInTheClaimTransactionAndCannotClaimBoth() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Seraph").ownerId(playerId()).build());
         ObjectNode sheet = seraphSheet("Winged Sentinel");
         for (JsonNode feature : sheet.path("features"))
@@ -414,14 +414,14 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         WebSocket ws = connect(cookie, inbox);
         try {
             inbox.next("hello");
-            // The live entry is v2: the v1 reward request finds no v1 source to pay it.
+            // The legacy reward request finds no legacy source to pay it.
             JsonNode roll = presenceHopeRoll(ws, inbox, "reward-actor");
-            ObjectNode v1Request = MAPPER.createObjectNode().put("actorId", "reward-actor").put("reward", "removeFear");
-            v1Request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
-            var v1 = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/roll-reward"))
+            ObjectNode legacyRequest = MAPPER.createObjectNode().put("actorId", "reward-actor").put("reward", "removeFear");
+            legacyRequest.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            var legacy = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/roll-reward"))
                     .header("Cookie", cookie).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(v1Request.toString())).build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(400, v1.statusCode(), v1.body());
+                    .POST(HttpRequest.BodyPublishers.ofString(legacyRequest.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, legacy.statusCode(), legacy.body());
             assertEquals(3, campaign.getFear());
 
             // The alternative reward: Fear removed and the claim closed in one transaction, Hope untouched.
@@ -454,9 +454,9 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         } finally { ws.abort(); }
     }
 
-    // ---- The converted (v2) Troubadour songs over the real host path, against v1's song tests above ----
+    // ---- The Troubadour songs over the real host path ----
 
-    /** A v2 song claim batch the claimant's sheet sends for the claim rule {@code benefit} of the song source {@code key}. */
+    /** A song claim batch the claimant's sheet sends for the claim rule {@code benefit} of the song source {@code key}. */
     private ObjectNode songClaim(JsonNode message, String caster, String key, String song, String benefit, String label,
             String claimant, String track, String operation, int before, int after) {
         String source = "claim:" + caster + ":" + key;
@@ -499,7 +499,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void v2SongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerLikeV1() throws Exception {
+    void songsApplyOwnerBenefitsAndPersistOneClaimPerPlayer() throws Exception {
         String allyCookie = allyCookie("ally-player");
         campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
@@ -508,7 +508,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
         store.saveSheet(campaign.getId(), "second", communitySheet("Seaborne").toString());
         String cookie = cookie();
-        // Virtuoso (the v2 Troubadour specialization) allows a second use of each song, as the v1 song test does.
+        // Virtuoso (the Troubadour specialization) allows a second use of each song.
         for (int use = 0; use < 2; use++) {
             var invited = automationBatchHttp(cookie, songInvite("song-relaxing", "Relaxing Song", "hp", "clear", 4 - use, 3 - use, use + 1, 2));
             assertEquals(200, invited.statusCode(), invited.body());
@@ -545,7 +545,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void interruptedV2SongClaimRecoversTheSheetAndMarkerBeforeRetrying() throws Exception {
+    void interruptedSongClaimRecoversTheSheetAndMarkerBeforeRetrying() throws Exception {
         String allyCookie = allyCookie("ally-player");
         campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
@@ -600,20 +600,18 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         return dmMessages.stream().filter(m -> m.path("actionBenefits").isObject()).toList().getLast();
     }
 
-    // ---- Share the Burden. v1's claimActionBenefit moves the claimant's Stress to the caster and gains the caster's Hope; the
-    // v2 claim rule does the same through a claim batch that also changes the inviting character (g3c-transfer.json, produced and
-    // checked by web/src/daggerheart/g3c-transfer.test.ts).
+    // ---- Share the Burden. The claim rule moves the claimant's Stress to the caster and gains the caster's Hope through a claim
+    // batch that also changes the inviting character (g3c-transfer.json, produced and checked by web/src/daggerheart/g3c-transfer.test.ts).
 
     private JsonNode g3cFixture() throws Exception {
         return MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/g3c-transfer.json"));
     }
 
-    /** A caster sheet holding Share the Burden (v1's catalog card, or the converted v2 automation) with the case's tracks. */
-    private ObjectNode burdenCaster(JsonNode item, boolean v2) throws Exception {
+    /** A caster sheet holding Share the Burden (the fixture's automation) with the case's tracks. */
+    private ObjectNode burdenCaster(JsonNode item) throws Exception {
         ObjectNode caster = claimSheet(item.path("caster").path("hope").path("current").asInt(), item.path("caster").path("stress").path("marked").asInt(), 0);
-        if (v2) caster.withArray("loadout").addObject().put("instanceId", "burden-v2").put("name", "Share the Burden")
+        caster.withArray("loadout").addObject().put("instanceId", "burden-v2").put("name", "Share the Burden")
                 .set("automation", g3cFixture().path("converted").path("automation").deepCopy());
-        else caster.withArray("loadout").add(catalogEntry("domain-cards.json", "share-the-burden").deepCopy());
         return caster;
     }
 
@@ -636,20 +634,20 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void v2ShareTheBurdenAppliesToTheCastersLiveSheetAndRefusesWhatNoLongerFits() throws Exception {
+    void shareTheBurdenAppliesToTheCastersLiveSheetAndRefusesWhatNoLongerFits() throws Exception {
         String allyCookie = allyCookie("ally-player");
         String cookie = cookie();
         campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
         compendiumDir = null;
         JsonNode item = g3cFixture().path("cases").path(0);
-        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item).toString());
         store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
         assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
         JsonNode report = lastInvitation();
 
         // The caster marked more Stress since the report (4 -> 5 of 6): 2 no longer fit, so the claim is refused before it changes
-        // anything, as v1's host refuses an amount above the caster's free slots, and the claim stays open.
+        // anything (an amount above the caster's free slots), and the claim stays open.
         ObjectNode caster = (ObjectNode) savedSheet("caster");
         caster.withObject("/stress").put("on", 5);
         store.saveSheet(campaign.getId(), "caster", caster.toString());
@@ -672,7 +670,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void v2ShareTheBurdenReportsTheHopeTheCasterReallyGainedAndRefusesWhatV1Refuses() throws Exception {
+    void shareTheBurdenReportsTheHopeTheCasterReallyGained() throws Exception {
         String allyCookie = allyCookie("ally-player");
         String cookie = cookie();
         campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
@@ -680,7 +678,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         compendiumDir = null;
         // The report is posted at Hope 5/6 (the claim is staged to gain 1); the caster then spends it all, so 2 are gained.
         JsonNode item = g3cFixture().path("cases").path(1);
-        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item).toString());
         store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
         assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
         JsonNode report = lastInvitation();
@@ -702,14 +700,14 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
      * whose text does not fill from its template is refused.
      */
     @Test
-    void v2ShareTheBurdenRestatesARewordedClaimReportFromItsTemplate() throws Exception {
+    void shareTheBurdenRestatesARewordedClaimReportFromItsTemplate() throws Exception {
         String allyCookie = allyCookie("ally-player");
         String cookie = cookie();
         campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
         compendiumDir = null;
         JsonNode item = g3cFixture().path("cases").path(1);
-        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item).toString());
         store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
         assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
         JsonNode report = lastInvitation();
@@ -738,15 +736,15 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void v2ShareTheBurdenCannotBeClaimedByTheCasterItselfOrOfADisabledCaster() throws Exception {
+    void shareTheBurdenCannotBeClaimedByTheCasterItselfOrOfADisabledCaster() throws Exception {
         String allyCookie = allyCookie("ally-player");
         String cookie = cookie();
         campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
         compendiumDir = null;
         JsonNode item = g3cFixture().path("cases").path(0);
-        ObjectNode casterSheet = burdenCaster(item, true);
-        // The caster's own player may claim (allowSourceOwner), so v1's refusal of a transfer to oneself is what stops it.
+        ObjectNode casterSheet = burdenCaster(item);
+        // The caster's own player may claim (allowSourceOwner), so the refusal of a transfer to oneself is what stops it.
         ((ObjectNode) casterSheet.path("loadout").path(0).path("automation").path("rules").path(1).path("invite")).put("allowSourceOwner", true);
         casterSheet.withObject("/stress").put("on", 4);
         store.saveSheet(campaign.getId(), "caster", casterSheet.toString());
@@ -758,7 +756,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         assertTrue(self.body().contains("Choose another willing creature to transfer Stress."), self.body());
         assertEquals(4, savedSheet("caster").path("stress").path("on").asInt());
         assertEquals(1, savedSheet("caster").path("hope").path("on").asInt());
-        // A disabled caster is v1's "source actor is disabled" refusal, not a missing workflow target.
+        // A disabled caster is refused as disabled, not as a missing workflow target.
         campaign.actor("caster").setDisabled(true);
         var disabled = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
         assertEquals(409, disabled.statusCode(), disabled.body());
@@ -767,7 +765,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void v2ShareTheBurdenClaimsChangeOnlyTheClaimantAndTheCaster() throws Exception {
+    void shareTheBurdenClaimsChangeOnlyTheClaimantAndTheCaster() throws Exception {
         String allyCookie = allyCookie("ally-player");
         String cookie = cookie();
         campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
@@ -775,7 +773,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         campaign.getActors().add(Campaign.Actor.builder().id("third").name("Third").ownerId(playerId()).build());
         compendiumDir = null;
         JsonNode item = g3cFixture().path("cases").path(0);
-        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item).toString());
         store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
         store.saveSheet(campaign.getId(), "third", claimSheet(2, 3, 0).toString());
         assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
@@ -795,13 +793,12 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live Werewolf is v2, so Wolf Form's "mark Stress" roll trigger is its after-roll rule trigger-hope-stress, claimed
-     * through the v2 batch. The host pays the Stress once per roll and rejects a duplicate, as v1. Its condition (Wolf Form held, a
-     * Hope result or a critical) is checked by the browser that offers the chat button; by the user's decision the host does not
-     * re-check v2 after-roll conditions, so the v1 test above keeps pinning the v1 host path.
+     * The live Werewolf: Wolf Form's "mark Stress" roll trigger is its after-roll rule trigger-hope-stress, claimed through the
+     * batch. The host pays the Stress once per roll and rejects a duplicate. Its condition (Wolf Form held, a Hope result or a
+     * critical) is checked by the browser that offers the chat button; the host does not re-check after-roll conditions.
      */
     @Test
-    void liveV2WolfFormClaimsItsStressTriggerOncePerRoll() throws Exception {
+    void wolfFormClaimsItsStressTriggerOncePerRoll() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("wolf").name("Wolf").ownerId(playerId()).build());
         ObjectNode sheet = transformationSheet("Werewolf");
         ObjectNode form = null;
@@ -832,7 +829,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
             assertEquals(200, applied.statusCode(), applied.body());
             assertEquals(before + 1, MAPPER.readTree(store.loadSheet(campaign.getId(), "wolf")).path("stress").path("on").asInt());
             assertEquals("[\"wolf:v2:wolf-form:trigger-hope-stress\"]", savedRoll(roll).path("featureUses").toString());
-            // A second claim of the same roll (v1: "This feature was already used on that roll.") changes nothing.
+            // A second claim of the same roll changes nothing.
             ((ObjectNode) request.path("operations").path(0)).put("before", before + 1).put("after", before + 2);
             var duplicate = automationBatchHttp(cookie, request);
             assertEquals(409, duplicate.statusCode(), duplicate.body());
@@ -841,16 +838,16 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The converted Pummeljoy (a v2 roll reward bonus rule) gives the same single claim as the v1 test above. The client
-     * names the applicable rule; the host reads its amounts through the source accessor and rejects a name that is no reward rule.
+     * Pummeljoy (a roll reward bonus rule) gives the roll's single reward claim. The client names the applicable rule; the host
+     * reads its amounts through the source accessor and rejects a name that is no reward rule.
      */
     @Test
-    void convertedCriticalMeleeRewardJoinsTheSingleClaimLikeV1() throws Exception {
+    void criticalMeleeRewardJoinsTheSingleClaim() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Brawler").ownerId(playerId()).build());
         rewardSheet(2, 3);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         // The converter output of the real Pummeljoy (written by the browser into the shared fixture), under another name so the
-        // catalog's v1 copy is not read, plus an action rule that is no reward rule.
+        // catalog's copy is not read, plus an action rule that is no reward rule.
         ObjectNode feature = sheet.putArray("features").addObject().put("name", "Crushing Joy").put("instanceId", "feat-7");
         ObjectNode automation = GeneratedWeaponHostTest.fixture().get("pummeljoy").deepCopy();
         automation.withArray("rules").add(MAPPER.readTree("{\"id\":\"use\",\"label\":\"Use\",\"trigger\":{\"type\":\"action\"},\"steps\":[]}"));
@@ -869,7 +866,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         assertEquals(4, updated.path("hope").path("on").asInt());
         assertEquals(1, updated.path("stress").path("on").asInt());
         assertEquals(400, rewardHttp(cookie, "reward-actor", roll, "feat-7", "critical-melee-reward").statusCode());
-        // A ranged critical: the client names no bonus, so the claim is the standard one, as v1's.
+        // A ranged critical: the client names no bonus, so the claim is the standard one.
         ObjectNode ranged = rewardRoll(5511, 7, 7);
         ranged.put("source", "attack,action").put("weapon", "Bow");
         store.replaceHistoryEntry(campaign.getId(), 5511, 1234, ranged);
@@ -896,12 +893,12 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live Druid class entry is v2 (the v1 test below keeps pinning /api/feature). Cannonball's invitation and its
+     * The live Druid class entry. Cannonball's invitation and its
      * claim batches go through the real host: the first throw claim closes the report for every other claim (exclusive), and the
-     * claimant's effect carries the chosen trait's attack and the d12+2 damage with its end, as v1's claimed benefit does.
+     * claimant's effect carries the chosen trait's attack and the d12+2 damage with its end.
      */
     @Test
-    void liveV2CannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait() throws Exception {
+    void cannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait() throws Exception {
         JsonNode cannonball = namedFeature(liveDruidForm("Armored Sentry"), "Cannonball").path("automation");
         JsonNode claimRule = null;
         for (JsonNode rule : cannonball.path("rules")) if ("action-launch-claim-strength".equals(rule.path("id").asText())) claimRule = rule;
@@ -935,7 +932,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         assertEquals("druid", grant.path("sourceActorId").asText());
         JsonNode feature = grant.path("features").get(0);
         assertEquals("Strength", feature.path("automation").path("rules").path(0).path("steps").path(0).path("trait").asText());
-        // v1's claim closed the exclusive report for the other benefit and for a second claim of the same one.
+        // The claim closed the exclusive report for the other benefit and for a second claim of the same one.
         claim.put("requestId", "second-claim");
         assertEquals(409, automationBatchHttp(cookie, claim).statusCode());
         ObjectNode other = (ObjectNode) claim.deepCopy();
@@ -945,13 +942,13 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live Druid class entry is v2, so the Pack Predator form's Hobbling Strike is the after-roll rule trigger-hobble of
-     * the effect's nested feature source, claimed through the v2 batch for a roll made with the form weapon. The host pays the Stress
-     * once per roll; its attack-only condition is checked by the browser that offers the chat button (the host does not re-check
-     * v2 after-roll conditions), so the v1 test below keeps pinning the v1 host path.
+     * The live Druid class entry: the Pack Predator form's Hobbling Strike is the after-roll rule trigger-hobble of the effect's
+     * nested feature source, claimed through the batch for a roll made with the form weapon. The host pays the Stress once per
+     * roll; its attack-only condition is checked by the browser that offers the chat button (the host does not re-check after-roll
+     * conditions).
      */
     @Test
-    void liveV2BeastformMeleeTriggersUseTheFormWeaponAndClaimOncePerRoll() throws Exception {
+    void beastformMeleeTriggersUseTheFormWeaponAndClaimOncePerRoll() throws Exception {
         ObjectNode sheet = weaponSheet("scepter-of-elias");
         ObjectNode form = sheet.withArray("effects").addObject().put("id", "form").put("name", "Beastform: Pack Predator").put("kind", "buff")
                 .put("until", "manual").put("beastform", true);

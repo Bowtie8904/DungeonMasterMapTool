@@ -96,7 +96,7 @@ class LinkedGrantsTest {
     }
 
     @Test
-    void copiesEndWithTheirGrantAndANewActivationGrantsAgainAsV1() throws Exception {
+    void copiesEndWithTheirGrantAndANewActivationGrantsAgain() throws Exception {
         Map<String, ObjectNode> party = party(v2Holder("circle"));
         LinkedGrants.synchronize(party, copy(party));
         // The holder casts again: replaceKey stacking replaced the grant instance with a new one.

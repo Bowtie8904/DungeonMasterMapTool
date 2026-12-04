@@ -120,7 +120,7 @@ class EffectGroupParityTest {
     }
 
     @Test
-    void theWatchPathRemovesTheGroupLikeV1() throws Exception {
+    void theWatchPathRemovesTheGroup() throws Exception {
         JsonNode fixture = fixture();
         for (JsonNode testCase : fixture.path("cases")) {
             ObjectNode hero = sheet(fixture, testCase.path("effects"));

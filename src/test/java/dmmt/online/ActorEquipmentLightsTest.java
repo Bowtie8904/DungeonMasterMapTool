@@ -17,7 +17,7 @@ class ActorEquipmentLightsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
-    void theLiveV2TorchGrantsTheSameCatalogLight() throws Exception {
+    void theLiveTorchGrantsTheCatalogLight() throws Exception {
         // The maintained Torch weapon is a v2 tokenLight rule; a new torch row takes it and lights the token.
         var items = (ObjectNode) LiveCatalogs.read("items");
         var weapons = (ObjectNode) LiveCatalogs.read("weapons");
@@ -153,7 +153,7 @@ class ActorEquipmentLightsTest {
     }
 
     @Test
-    void convertedV2WeaponsGiveTheirLightAndV1WeaponsNone() throws Exception {
+    void weaponLightRulesGiveTheirLightAndLegacyWeaponsNone() throws Exception {
         // The host does not read a v1 weapon's light keys; the converted v2 weapons still give their light.
         for (var item : g3fFixture().path("lights")) {
             assertNull(light(item.path("v1")), item.path("name").asText());
@@ -191,7 +191,7 @@ class ActorEquipmentLightsTest {
     }
 
     @Test
-    void anInvalidV2WeaponNeverStopsPublishingAndGrantsNoLight() throws Exception {
+    void anInvalidWeaponRuleNeverStopsPublishingAndGrantsNoLight() throws Exception {
         var withLight = MAPPER.readTree("""
                 {"rules":[{"id":"light","trigger":{"type":"passive"},"steps":[{"type":"tokenLight","preset":"torch","rangeTiles":2000}]}]}
                 """);

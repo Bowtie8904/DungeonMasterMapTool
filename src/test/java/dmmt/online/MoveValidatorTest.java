@@ -87,7 +87,7 @@ class MoveValidatorTest {
     }
 
     @Test
-    void anInvalidOrUnmarkedV2EffectDoesNotBlock() throws Exception {
+    void anInvalidOrUnmarkedEffectDoesNotBlock() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         var unmarked = instance(mapper.readTree("""
                 {"key":"Glow","name":"Glow","kind":"buff","automation":{"rules":[{"id":"mod","trigger":{"type":"passive"},

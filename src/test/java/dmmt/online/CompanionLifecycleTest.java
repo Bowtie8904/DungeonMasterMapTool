@@ -67,7 +67,7 @@ class CompanionLifecycleTest {
     }
 
     @Test
-    void creatureComfortBatchesLeaveTheSheetAsV1sRunAction() throws Exception {
+    void creatureComfortBatchesLeaveTheSheetAsExpected() throws Exception {
         JsonNode scenarios = MAPPER.readTree(FIXTURE.toFile());
         assertEquals(3, scenarios.size());
         for (int i = 0; i < scenarios.size(); i++) {
@@ -96,7 +96,7 @@ class CompanionLifecycleTest {
     }
 
     @Test
-    void markingTheLastCompanionStressSlotLocksTheCompanionOutAsV1() throws Exception {
+    void markingTheLastCompanionStressSlotLocksTheCompanionOut() throws Exception {
         ObjectNode sheet = v2Sheet();
         AutomationBatch.apply(companionChange("mark", 1, 1, 2, 3), "pc-1", sheets(sheet), 0);
         assertEquals(3, sheet.path("companion").path("stress").path("on").asInt());

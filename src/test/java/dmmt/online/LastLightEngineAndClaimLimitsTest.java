@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.EffectLifecycle;
-import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
 import org.junit.jupiter.api.Test;
 
@@ -15,56 +14,30 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static dmmt.testkit.Json.obj;
 
 /**
  * Last Light Engine's host-applied watch rule ({@link EffectLifecycle#watch} with the trigger's {@code given}
- * and a literal track change) against v1's {@link ArmorFeatureRules#normalize}; the claim limit an inviting report carries
- * (expression-valued {@code invite.maxClaims}); and {@code requiresSourceEffect} ({@link LinkedGrants}) against v1's
- * {@code activationId} pass of {@code normalizeDeathChanges}.
+ * and a literal track change); the Lunar Phases effect state; the claim limit an inviting report carries
+ * (expression-valued {@code invite.maxClaims}); and {@code requiresSourceEffect} ({@link LinkedGrants}): a claimed effect
+ * lasts while the cast it was claimed from does.
  */
 class LastLightEngineAndClaimLimitsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Function<ObjectNode, PassiveStatFold> FOLDS = sheet -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of());
 
     // ---- Last Light Engine (zeroHopeClearArmor) ----
 
-    /** The converter's output for the catalog entry (k9-witch-linked.test.ts asserts the same rule). */
-    private static final String V2_ROBES = "{'rules':[{'id':'zero-hope-clear-armor','trigger':{'type':'watch','condition':{'expr':'actor.tracks.hope.current == 0'},"
+    /** Candescent Robes' watch rule (k9-witch-linked.test.ts asserts the same rule). */
+    private static final String ROBES = "{'rules':[{'id':'zero-hope-clear-armor','trigger':{'type':'watch','condition':{'expr':'actor.tracks.hope.current == 0'},"
             + "'edge':'enter','given':{'expr':'equipped(\\\"armor\\\", source.id)'}},'steps':[{'type':'change','resource':{'track':'armor'},'operation':'clear','amount':1}]}]}";
 
-    private enum Slot { WORN, CARRIED, OTHER, NONE }
-
-    private static ObjectNode robes(boolean v2) {
-        ObjectNode armor = obj("{'name':'Candescent Robes','instanceId':'armor-1','score':3,'major':6,'severe':16,'tier':2,"
-                + "'catalog':{'id':'candescent-robes','category':'armor'}}");
-        armor.set("automation", v2 ? obj(V2_ROBES) : obj("{'zeroHopeClearArmor':1}"));
-        return armor;
-    }
-
-    private static ObjectNode state(Slot slot, int hope, int armorOn, boolean v2) {
-        ObjectNode sheet = obj("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
-                + "'armorTrack':{'on':" + armorOn + ",'slots':3},'hope':{'on':" + hope + ",'slots':6},'features':[],'heritage':[],'loadout':[],'vault':[],"
-                + "'activeWeapons':[],'carriedWeapons':[],'carriedArmor':[],'inventory':[],'resources':{},'effects':[],"
-                + "'className':'Seraph','subclass':'','ancestry':'Human','community':'Loreborne'}");
-        switch (slot) {
-            case WORN -> sheet.set("activeArmor", robes(v2));
-            case CARRIED -> sheet.withArray("carriedArmor").add(robes(v2));
-            case OTHER -> sheet.set("activeArmor", obj("{'name':'Leather Armor','instanceId':'armor-2','score':3,'major':6,'severe':13,'tier':1,"
-                    + "'catalog':{'id':'leather-armor','category':'armor'}}"));
-            case NONE -> { }
-        }
-        return sheet;
-    }
-
     @Test
-    void theV2RuleIsHostAppliedAndValid() {
-        JsonNode rule = obj(V2_ROBES).path("rules").get(0);
+    void theWatchRuleIsHostAppliedAndValid() {
+        JsonNode rule = obj(ROBES).path("rules").get(0);
         assertTrue(SourceAutomation.isHostWatch(rule));
-        assertTrue(SourceAutomation.of(TestTexts.filled(obj(V2_ROBES), "Candescent Robes")).validate("armor", "Candescent Robes").valid());
+        assertTrue(SourceAutomation.of(TestTexts.filled(obj(ROBES), "Candescent Robes")).validate("armor", "Candescent Robes").valid());
         // A change with an expression amount, a target or a binding stays the browser's.
         ObjectNode browser = rule.deepCopy();
         ((ObjectNode) browser.path("steps").get(0)).putObject("amount").put("expr", "1");
@@ -80,7 +53,7 @@ class LastLightEngineAndClaimLimitsTest {
             if ("witch-moon-mastery".equals(entry.path("id").asText())) feature = entry.path("features").get(0);
         assertNotNull(feature);
         JsonNode automation = feature.path("automation");
-        assertTrue(automation.has("rules"), "the live Lunar Phases ships as v2");
+        assertTrue(automation.has("rules"), "the live Lunar Phases ships with rules");
         JsonNode phase = null;
         for (JsonNode rule : automation.path("rules"))
             if ("action-roll".equals(rule.path("id").asText()))
@@ -101,9 +74,9 @@ class LastLightEngineAndClaimLimitsTest {
         assertEquals("lunar-phases", stored.path("group").asText());
         assertEquals("session", stored.path("until").asText());
         assertEquals(4.0, dmmt.online.automation.SheetQueries.effectStateOf(sheet, "Lunar Phases", "counter"));
-        // v1's held phase (before the migration) reads its counter.
-        ObjectNode v1 = obj("{'effects':[{'id':'old','name':'Lunar Phases','group':'lunar-phases','counter':{'value':6,'max':6}}]}");
-        assertEquals(6.0, dmmt.online.automation.SheetQueries.effectStateOf(v1, "Lunar Phases", "counter"));
+        // A phase held from before the migration (a leftover version-1 effect with its own counter) reads its counter.
+        ObjectNode legacy = obj("{'effects':[{'id':'old','name':'Lunar Phases','group':'lunar-phases','counter':{'value':6,'max':6}}]}");
+        assertEquals(6.0, dmmt.online.automation.SheetQueries.effectStateOf(legacy, "Lunar Phases", "counter"));
     }
 
     // ---- invite.maxClaims from the run (benefitsPerAmount) ----
@@ -147,73 +120,51 @@ class LastLightEngineAndClaimLimitsTest {
         assertEquals(2, invite(invited("fixed", null)).messages().getFirst().invite().invite().path("maxClaims").asInt());
     }
 
-    // ---- requiresSourceEffect (v1 activationId) ----
+    // ---- requiresSourceEffect ----
 
-    /** v1's pass of normalizeDeathChanges over the party: removes effects whose caster no longer holds the stamped marker. */
-    private static void v1Pass(Map<String, ObjectNode> party, Set<String> disabled) {
-        for (ObjectNode sheet : party.values()) {
-            ArrayNode effects = (ArrayNode) sheet.path("effects");
-            for (int i = effects.size() - 1; i >= 0; i--) {
-                JsonNode effect = effects.get(i);
-                if (!effect.has("requiresSourceEffect")) continue;
-                if (disabled.contains(effect.path("sourceActorId").asText())) continue;
-                ObjectNode caster = party.get(effect.path("sourceActorId").asText());
-                boolean active = false;
-                if (caster != null) for (JsonNode marker : caster.path("effects"))
-                    if (effect.path("requiresSourceEffect").equals(marker.path("name")) && effect.path("activationId").equals(marker.path("id"))) active = true;
-                if (!active) effects.remove(i);
-            }
-        }
-    }
-
-    private static ObjectNode casterSheet(String markerId, boolean v2) {
+    private static ObjectNode casterSheet(String markerId) {
         ObjectNode sheet = MAPPER.createObjectNode();
         ArrayNode effects = sheet.putArray("effects");
-        if (markerId != null) {
-            ObjectNode marker = effects.addObject().put("id", markerId).put("name", "Vital Ward");
-            if (v2) marker.put("key", "Vital Ward");
-        }
+        if (markerId != null) effects.addObject().put("id", markerId).put("key", "Vital Ward").put("name", "Vital Ward");
         return sheet;
     }
 
-    private static ObjectNode allySheet(String stamp, boolean v2) {
+    private static ObjectNode allySheet(String stamp) {
         ObjectNode sheet = MAPPER.createObjectNode();
-        ObjectNode effect = sheet.putArray("effects").addObject().put("id", "benefit").put("name", "Vital Ward benefits")
-                .put("sourceActorId", "caster").put("requiresSourceEffect", "Vital Ward");
-        if (v2) effect.put("key", "Vital Ward benefits").put(LinkedGrants.SOURCE_EFFECT_ID, stamp);
-        else effect.put("activationId", stamp);
+        sheet.putArray("effects").addObject().put("id", "benefit").put("key", "Vital Ward benefits").put("name", "Vital Ward benefits")
+                .put("sourceActorId", "caster").put("requiresSourceEffect", "Vital Ward").put(LinkedGrants.SOURCE_EFFECT_ID, stamp);
         return sheet;
     }
 
+    /**
+     * The ally's claimed effect stays while the caster in the party still holds the marker of the cast it was claimed from
+     * (cast-1), or while the caster is disabled; a recast (cast-2), an ended cast or a caster outside the party ends it.
+     */
     @Test
-    void aClaimedEffectLastsWithTheCastItWasOfferedFromLikeV1() {
+    void aClaimedEffectLastsWithTheCastItWasOfferedFrom() {
         String[] markers = {"cast-1", "cast-2", null};
         for (String marker : markers)
             for (boolean disabled : new boolean[]{false, true})
                 for (boolean casterInParty : new boolean[]{true, false}) {
-                    Map<String, ObjectNode> v1 = new LinkedHashMap<>();
-                    Map<String, ObjectNode> v2 = new LinkedHashMap<>();
-                    if (casterInParty) { v1.put("caster", casterSheet(marker, false)); v2.put("caster", casterSheet(marker, true)); }
-                    v1.put("ally", allySheet("cast-1", false));
-                    v2.put("ally", allySheet("cast-1", true));
-                    Set<String> off = disabled ? Set.of("caster") : Set.of();
-                    v1Pass(v1, off);
-                    LinkedGrants.reconcileSourceEffects(v2, off);
-                    assertEquals(v1.get("ally").path("effects").size(), v2.get("ally").path("effects").size(),
-                            marker + " disabled " + disabled + " in party " + casterInParty);
+                    Map<String, ObjectNode> party = new LinkedHashMap<>();
+                    if (casterInParty) party.put("caster", casterSheet(marker));
+                    party.put("ally", allySheet("cast-1"));
+                    LinkedGrants.reconcileSourceEffects(party, disabled ? Set.of("caster") : Set.of());
+                    int kept = disabled || casterInParty && "cast-1".equals(marker) ? 1 : 0;
+                    assertEquals(kept, party.get("ally").path("effects").size(), marker + " disabled " + disabled + " in party " + casterInParty);
                 }
     }
 
     @Test
     void theInvitationRecordsTheCurrentCastAndAClaimIsTiedToIt() {
         ObjectNode claims = obj("{'sources':{'claim:caster:c1':{'automation':" + STEEDS.replace("Steed", "Vital Ward") + "}}}");
-        ObjectNode caster = casterSheet("cast-1", true);
+        ObjectNode caster = casterSheet("cast-1");
         caster.withArray("effects").addObject().put("id", "cast-2").put("key", "Vital Ward").put("name", "Vital Ward");
         LinkedGrants.recordSourceEffects(claims, caster);
-        // v1 attachActionBenefits keeps the last matching marker.
+        // The last matching marker is the current cast.
         assertEquals("cast-2", claims.path(LinkedGrants.SOURCE_EFFECTS).path("Vital Ward").asText());
         assertEquals("The source effect is no longer active.",
-                assertThrows(IllegalArgumentException.class, () -> LinkedGrants.recordSourceEffects(claims.deepCopy(), casterSheet(null, true))).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> LinkedGrants.recordSourceEffects(claims.deepCopy(), casterSheet(null))).getMessage());
 
         ObjectNode before = MAPPER.createObjectNode();
         before.putArray("effects");
@@ -221,8 +172,8 @@ class LastLightEngineAndClaimLimitsTest {
         claimant.putArray("effects").addObject().put("id", "new").put("key", "Vital Ward").put("requiresSourceEffect", "Vital Ward");
         LinkedGrants.claimSourceEffects(claimant, before, claims, caster);
         assertEquals("cast-2", claimant.path("effects").get(0).path(LinkedGrants.SOURCE_EFFECT_ID).asText());
-        // A recast since the invitation: the claim is refused with v1's message.
-        ObjectNode recast = casterSheet("cast-3", true);
+        // A recast since the invitation: the claim is refused.
+        ObjectNode recast = casterSheet("cast-3");
         ObjectNode again = MAPPER.createObjectNode();
         again.putArray("effects").addObject().put("id", "new").put("key", "Vital Ward").put("requiresSourceEffect", "Vital Ward");
         assertEquals("That circle has ended. Use the invitation from the current cast.",

@@ -21,13 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Rests, downtime moves (foraging, crafting) and the scene and session period resets. */
 class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     /**
-     * The live Unleash Chaos is v2 (castTokens records the spent tokens on the cast roll, `requestRoll.record`). Its
-     * session refill runs on the host as v1's did; the cast's token spend and the recorded roll commit through the batch
-     * (AutomationBatchArmorClearAndTokensTest, z4-batches.json), and the damage reads the cast's own record in the browser (z4-remaining.test.ts). The
-     * v1 host path above is pinned to the v1 catalog.
+     * The live Unleash Chaos (castTokens records the spent tokens on the cast roll, `requestRoll.record`). Its session refill runs
+     * on the host; the cast's token spend and the recorded roll commit through the batch (AutomationBatchArmorClearAndTokensTest,
+     * z4-batches.json), and the damage reads the cast's own record in the browser (z4-remaining.test.ts).
      */
     @Test
-    void liveV2UnleashChaosRefillsItsTokensOnANewSessionLikeV1() throws Exception {
+    void unleashChaosRefillsItsTokensOnANewSession() throws Exception {
         ObjectNode sheet = sageArcanaSheet("Unleash Chaos");
         JsonNode card = null;
         for (JsonNode row : sheet.path("loadout")) if ("Unleash Chaos".equals(row.path("name").asText())) card = row;
@@ -46,7 +45,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
                 dmMessages.toString() + MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources"));
         // The cast's spend is recorded on the roll the sheet posts (v2record:tokens:2) and kept by the host as it is; the damage
         // roll the sheet posts from that record (2d10) is accepted whatever the pool holds now (3): the host never evaluates
-        // rollRecord or reads the pool for it, as v1's damage read the cast's saved spend, not the current pool.
+        // rollRecord or reads the pool for it: the damage reads the cast's saved spend, not the current pool.
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
@@ -107,12 +106,11 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live v2 recipe (a downtime action rule whose restConfig names the crafted consumable) crafts through the same host
-     * rest as v1's downtime.craft (recipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap, pinned to v1 catalogs), keyed by
-     * the v2 move ID the rest dialog sends; a v1 move ID of the v2 source crafts nothing.
+     * The live recipe (a downtime action rule whose restConfig names the crafted consumable) crafts through the host rest,
+     * keyed by the move ID the rest dialog sends; a legacy move ID of the source crafts nothing.
      */
     @Test
-    void v2RecipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap() throws Exception {
+    void recipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("v2-brewer").name("Brewer").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet("Seaborne");
         ObjectNode recipe = (ObjectNode) deathEntry("items.json", "Minor Health Potion Recipe");
@@ -282,8 +280,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
 
     @Test
     void boneValorRestPaysRecoveryOnceRepairsNamedAlliesAndRejectsDuplicateCommit() throws Exception {
-        // Recovery and Armorer are v2; their rest request carries the operations on the ally (the v1 form of this test,
-        // whose host computed them from the v1 cards, is restated by the expectations: v1 left the same tracks and effect).
+        // The rest request of Recovery and Armorer carries the operations on the ally.
         campaign.getActors().add(Campaign.Actor.builder().id("resting").name("Resting").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("rest-ally").name("Repaired Ally").ownerId(playerId()).build());
         ObjectNode before = bloodSheet("recovery", "armorer");
@@ -375,14 +372,14 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
 
     /**
      * The resting character's own Repair move that asks for more Armor Slots than are marked gains Reservoir Plate's Hope once
-     * (the browser's rest applies the armor's rule, `armorOverflowHope`), and the host's rest check accepts that Hope from the live v2
-     * armor.cleared rule as it accepted it from v1's overflowHope; it adds nothing of its own.
+     * (the browser's rest applies the armor's rule, `armorOverflowHope`), and the host's rest check accepts that Hope from the live
+     * armor.cleared rule; it adds nothing of its own.
      */
     @Test
-    void restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1() throws Exception {
-        // Only the live v2 armor (a v1 armor's overflowHope is not read).
+    void restRepairGainsLiveReservoirPlateHopeOnce() throws Exception {
+        // Only the live armor (a legacy armor's overflowHope is not read).
         for (Path folder : List.of(LIVE)) {
-            String actorId = "reservoir-rest-" + (folder == LIVE ? "v2" : "v1");
+            String actorId = "reservoir-rest-v2";
             campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Plated").ownerId(playerId()).build());
             ObjectNode before = witchHostSheet();
             ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
@@ -411,7 +408,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
             assertEquals(3, saved.path("hope").path("on").asInt(), folder.toString());
             assertEquals(0, saved.path("armorTrack").path("on").asInt(), folder.toString());
         }
-        // A sheet without Overflowing keeps v1's Prepare bound.
+        // A sheet without Overflowing keeps Prepare's bound.
         campaign.getActors().add(Campaign.Actor.builder().id("plain-rest").name("Plain").ownerId(playerId()).build());
         ObjectNode plain = witchHostSheet();
         plain.withObject("/hope").put("on", 2).put("slots", 6);
@@ -441,12 +438,12 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live v2 Slayer foundation: the roll's reward is the alternative claim (rule hope-reward-pool) that adds a Slayer
+     * The live Slayer foundation: the roll's reward is the alternative claim (rule hope-reward-pool) that adds a Slayer
      * Die instead of Hope and closes the claim; unspent dice become Hope (capped) only at a new session, never at a scene end, and are
-     * cleared once (the v1 test slayerRewardIsExclusiveRejectsReactionsAndConvertsUnspentDiceOnNewSessionOnly pins v1's /api/roll-reward).
+     * cleared once.
      */
     @Test
-    void v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly() throws Exception {
+    void slayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Warrior").ownerId(playerId()).build());
         ObjectNode sheet = warriorSheet("Slayer");
         for (JsonNode feature : sheet.path("features"))
@@ -493,7 +490,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
 
     /** The live v2 Seaborne: Tide is gained on a Fear roll up to the level, and cleared at a new session only. */
     @Test
-    void v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly() throws Exception {
+    void tideIsGainedUpToTheLevelAndClearedAtANewSessionOnly() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Sailor").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet("Seaborne");
         assertTrue(sheet.path("heritage").get(0).path("automation").has("rules"), "the live Seaborne feature is v2");
@@ -527,12 +524,12 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live v2 Teleport, Pass Through (Book of Homet) and Runic Lock (Book of Vagras): the automatic rest-use rule's `use` of
+     * The live Teleport, Pass Through (Book of Homet) and Runic Lock (Book of Vagras): the automatic rest-use rule's `use` of
      * the source's counter commits with its roll, is stored with its period, and cannot be spent twice (a stale or exhausted use is
-     * refused). Which rolls spend it is the rule's condition, which the roll card checks (rd3-resets.test.ts against v1's host rule).
+     * refused). Which rolls spend it is the rule's condition, which the roll card checks (rd3-resets.test.ts).
      */
     @Test
-    void v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice() throws Exception {
+    void spellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Caster").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet("Seaborne");
         sheet.putArray("loadout");
@@ -607,12 +604,12 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     /**
-     * The effects of a v2 brew (the converted Mutagens, a downtime action of the rest dialog) hold the same lock: the instance
-     * the browser's rest stores carries {@code lockedHp} as v1's did, so healing and manual removal are refused and either rest
+     * The effects of a brew (Mutagens, a downtime action of the rest dialog) hold the same lock: the instance the browser's rest
+     * stores carries {@code lockedHp}, so healing and manual removal are refused and either rest
      * releases it, with the trait effect's saved params validated for the host's folds.
      */
     @Test
-    void aV2MutagensBrewKeepsItsLockedHpLikeV1UntilEitherRest() throws Exception {
+    void aMutagensBrewKeepsItsLockedHpUntilEitherRest() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("mutant").name("Mutant").ownerId(playerId()).build());
         String cookie = cookie();
         JsonNode brewed = MAPPER.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json").toFile()).path("v2");
@@ -654,12 +651,12 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     /**
-     * The v2 counterpart of the pinned v1 Safe Haven test: the live card's cast (the action its rest choice's restConfig cast
+     * Safe Haven: the live card's cast (the action its rest choice's restConfig cast
      * names, which the rest dialog runs before the rest) commits through the batch: 2 Hope and the Safe Haven effect, whose automation
      * declares the extra move, with the "Enter Safe Haven" invitation on the report; the rest then commits as any rest.
      */
     @Test
-    void liveV2SafeHavenCastCommitsThroughTheBatchAndItsEffectGivesTheRestAnExtraMove() throws Exception {
+    void safeHavenCastCommitsThroughTheBatchAndItsEffectGivesTheRestAnExtraMove() throws Exception {
         ObjectNode caster = communitySheet("Seaborne");
         JsonNode card = null;
         for (JsonNode entry : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
@@ -718,12 +715,12 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live Cockerel Claw Tea's refreshUses through the batch: the v1 usage entries and the saved counters (legacy mirrors
-     * included) of a short, any or long rest are cleared on every other source, other periods and the tea's own counters are kept, as
-     * v1's runAction refreshes them; a rule without the step, or that declares another period, is refused (403).
+     * The live Cockerel Claw Tea's refreshUses through the batch: the usage map's entries and the saved counters (legacy mirrors
+     * included) of a short, any or long rest are cleared on every other source, other periods and the tea's own counters are kept;
+     * a rule without the step, or that declares another period, is refused (403).
      */
     @Test
-    void liveV2CockerelClawTeaRefreshesTheOtherSourcesRestUsesThroughTheBatch() throws Exception {
+    void cockerelClawTeaRefreshesTheOtherSourcesRestUsesThroughTheBatch() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("tea-drinker").name("Drinker").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet("Seaborne");
         JsonNode tea = null;
@@ -737,7 +734,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         usage.putObject("feat:A").put("used", 1).put("per", "shortRest");
         usage.putObject("feat:B").put("used", 1).put("per", "longRest");
         usage.putObject("feat:C").put("used", 1).put("per", "session");
-        // The tea's own spent use (its legacy usage key) is not refreshed by its own action, as v1 skips the acting key.
+        // The tea's own spent use (its legacy usage key) is not refreshed by its own action: the acting key is skipped.
         usage.putObject("item:Cockerel Claw Tea").put("used", 1).put("per", "shortRest");
         ObjectNode sources = sheet.putObject("automationState").put("version", 1).putObject("sources");
         ObjectNode own = sources.putObject("tea");
@@ -787,13 +784,12 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     /**
-     * The v2 counterpart of the v1 Oasis test below (pinned to the v1 catalog, which drives v1's feature endpoint): the live
-     * Oasis's rest.reported rule rerolls a die of an ally's posted short-rest report through the batch. The sheet rolls the die; the
-     * host keeps the higher value on the stored report and clears the ally's track by the improvement within the die's recovery, as
-     * v1's host did, spends the use, and refuses a die already rerolled (409), a stale value (409) and a rule without the step (403).
+     * The live Oasis's rest.reported rule rerolls a die of an ally's posted short-rest report through the batch. The sheet rolls
+     * the die; the host keeps the higher value on the stored report and clears the ally's track by the improvement within the die's
+     * recovery, spends the use, and refuses a die already rerolled (409), a stale value (409) and a rule without the step (403).
      */
     @Test
-    void liveV2OasisRerollsAnAlliesRestDieThroughTheBatchAndRefusesARerolledOrStaleDie() throws Exception {
+    void oasisRerollsAnAlliesRestDieThroughTheBatchAndRefusesARerolledOrStaleDie() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("source").name("Dune").ownerId(playerId()).build());
         Campaign.Player bob = Campaign.Player.builder().name("Bob").passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
         campaign.getPlayers().add(bob);
@@ -831,7 +827,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
             var result = automationBatchHttp(cookie, oasisRerollBatch("source", report, null, 2, 4));
             assertEquals(200, result.statusCode(), result.body());
             JsonNode updated = sourceInbox.next("chatUpdate").path("message");
-            // v1's edit of the report line, the ally's HP and the action report lines.
+            // The edit of the report line, the ally's HP and the action report lines.
             assertTrue(updated.path("text").asText().contains("2/4, kept 4"), updated.path("text").asText());
             assertTrue(updated.path("text").asText().contains("clears 4 HP"));
             assertTrue(updated.path("restDice").get(0).path("used").asBoolean());
@@ -905,9 +901,9 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     @Test
-    void sceneEndAndNewSessionRefreshV2UseCountersByTheirRecordedPeriodLikeUsage() throws Exception {
+    void sceneEndAndNewSessionRefreshUseCountersByTheirRecordedPeriodLikeUsage() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Alice").ownerId(playerId()).build());
-        // A v2 source's counters of every period, beside the v1 usage of the same periods; v1 and v2 must refresh alike.
+        // A source's counters of every period, beside usage map entries of the same periods; both must refresh alike.
         store.saveSheet(campaign.getId(), "actor", """
                 {"featureRevision":0,"usage":{"feat:A":{"used":1,"per":"scene"},"feat:B":{"used":1,"per":"session"},
                 "feat:C":{"used":1,"per":"rest"}},
@@ -968,8 +964,8 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
                 JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor));
                 assertEquals(expected.path("usage"), saved.path("usage"), event + " usage of " + actor);
                 assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")), event + " " + actor);
-                // Session resources (v1 `session`, v2 `reset {per: "session"}`) are cleared at a new session, and the
-                // Slayer Dice first become Hope (v1 `sessionHope`, v2 a `session.started` rule).
+                // Session resources (`reset {per: "session"}`) are cleared at a new session, and the
+                // Slayer Dice first become Hope (a `session.started` rule).
                 expected.path("pools").fields().forEachRemaining(pool ->
                         assertEquals(pool.getValue().asInt(), saved.path("resources").path(pool.getKey()).asInt(), event + " pool " + pool.getKey() + " of " + actor));
                 assertEquals(expected.path("hope").asInt(), saved.path("hope").path("on").asInt(), event + " Hope of " + actor);

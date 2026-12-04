@@ -377,10 +377,10 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
     }
 
     /**
-     * Shapeshifter's Change Shape commits through the automation batch (the browser's v2 run, pinned in
-     * i6-ancestry-batches.json): the host replaces the ancestry from its served catalog as v1's replaceAncestry does, and the
-     * replaced ancestry survives a hydrate-then-save of the sheet. A plain save that changes the ancestry (v1's sheet path) is still
-     * refused for a character that is not a testing character, as before.
+     * Shapeshifter's Change Shape commits through the automation batch (the browser's run, pinned in
+     * i6-ancestry-batches.json): the host replaces the ancestry from its served catalog, and the replaced ancestry survives a
+     * hydrate-then-save of the sheet. A plain save that changes the ancestry is refused for a character that is not a testing
+     * character.
      */
     @Test
     void shapeshifterAncestryReplacementCommitsThroughTheBatchAndSurvivesHydrateThenSave() throws Exception {
@@ -398,9 +398,9 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
             assertEquals(expected.path(field), stored.path(field), field);
         List<String> rows = new ArrayList<>();
         for (JsonNode row : stored.path("heritage")) rows.add(row.path("source").asText() + ": " + row.path("name").asText());
-        List<String> v1Rows = new ArrayList<>();
-        for (JsonNode row : expected.path("heritage")) v1Rows.add(row.path("source").asText() + ": " + row.path("name").asText());
-        assertEquals(v1Rows, rows);
+        List<String> expectedRows = new ArrayList<>();
+        for (JsonNode row : expected.path("heritage")) expectedRows.add(row.path("source").asText() + ": " + row.path("name").asText());
+        assertEquals(expectedRows, rows);
         // A stale replay (the ancestry the run read is gone) changes nothing.
         var stale = automationBatchHttp(cookie, (ObjectNode) scenario.path("request").deepCopy());
         assertEquals(409, stale.statusCode(), stale.body());
@@ -419,9 +419,9 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
             assertEquals(expected.path(field), resaved.path(field), "after a hydrate-then-save: " + field);
         rows.clear();
         for (JsonNode row : resaved.path("heritage")) rows.add(row.path("source").asText() + ": " + row.path("name").asText());
-        assertEquals(v1Rows, rows);
+        assertEquals(expectedRows, rows);
 
-        // v1's sheet path changed the ancestry with a plain save, which the save check refuses for a character that is not a testing one.
+        // A plain save that changes the ancestry is refused for a character that is not a testing one.
         loaded = MAPPER.readTree(sheetRead(cookie, "shifter").body());
         ObjectNode changed = ((ObjectNode) loaded.path("sheet").deepCopy()).put("ancestry", "Human");
         var refused = http.send(HttpRequest.newBuilder(uri).header("Cookie", cookie).header("Content-Type", "application/json")

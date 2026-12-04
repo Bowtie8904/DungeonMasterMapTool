@@ -44,7 +44,7 @@ class GeneratedWeaponHostTest {
     }
 
     @Test
-    void criticalProficiencyReadsTheConvertedCriticalOnlyDamageProficiencyAndRefusesV1() throws IOException {
+    void criticalProficiencyReadsTheCriticalOnlyDamageProficiencyAndRefusesLegacyAutomation() throws IOException {
         JsonNode v1 = MAPPER.readTree("{\"criticalMelee\":{\"hope\":1,\"stress\":1,\"proficiency\":1}}");
         JsonNode v2 = fixture().get("pummeljoy");
         assertTrue(v2.has("rules"));

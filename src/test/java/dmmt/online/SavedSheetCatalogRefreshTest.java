@@ -51,7 +51,7 @@ class SavedSheetCatalogRefreshTest {
     }
 
     @Test
-    void aSheetSavedBeforeRowsHadInstanceIdsGetsTheBrowsersIdsSoV2HostReadsWork() throws Exception {
+    void aSheetSavedBeforeRowsHadInstanceIdsGetsTheBrowsersIdsSoHostReadsWork() throws Exception {
         JsonNode fixture = fixture();
         ObjectNode sheet = (ObjectNode) fixture.get("sheet").deepCopy();
         // The browser assigned these IDs to the rows of an ID-less sheet (automation-state.ts assignInstanceIds).
@@ -81,7 +81,7 @@ class SavedSheetCatalogRefreshTest {
     }
 
     @Test
-    void aCopycatCardBorrowingAV2CardGetsItsInstanceId() throws Exception {
+    void aCopycatCardBorrowingAnAutomatedCardGetsItsInstanceId() throws Exception {
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(Path.of("dmmap-daggerheart"));
         JsonNode fullSurge = snapshot.automation("card:Full Surge", "Full Surge", null);
         assertTrue(SourceAutomation.of(fullSurge).isV2());
