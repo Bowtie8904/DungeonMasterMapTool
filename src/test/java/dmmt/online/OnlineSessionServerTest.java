@@ -1551,15 +1551,23 @@ class OnlineSessionServerTest {
         assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(uri)).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
         assertEquals(404, http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/compendium/texts"))
                 .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode(), "texts.json is not a catalog");
-        // An invalid file is reported by the route, and hosting does not start without a valid one.
+        // Task TX2c: the session keeps the texts read when hosting started; an edit mid-session (here an invalid one) changes neither
+        // the route nor the host's phrases, and stops the next start.
         java.nio.file.Files.writeString(compendiumDir.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
-        var invalid = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(500, invalid.statusCode());
-        assertTrue(MAPPER.readTree(invalid.body()).path("error").asText().endsWith("is invalid: unknown text \"stray\""), invalid.body());
-        java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
+        var unchanged = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, unchanged.statusCode());
+        assertEquals(first.body(), unchanged.body());
+        assertEquals("Not enough Hope", TextTemplates.notEnoughTrack("hope"));
         server.stop();
-        TextCatalog.InvalidTexts missing = assertThrows(TextCatalog.InvalidTexts.class, server::start);
-        assertTrue(missing.getMessage().contains("is missing"), missing.getMessage());
+        TextCatalog.InvalidTexts stopped = assertThrows(TextCatalog.InvalidTexts.class, server::start);
+        assertTrue(stopped.getMessage().contains("is invalid"), stopped.getMessage());
+        // Task TX2c (user decision 2026-12-04): a folder without the file gets the shipped one and hosts.
+        java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
+        server.start();
+        assertEquals(new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                java.nio.file.Files.readString(compendiumDir.resolve(TextCatalog.FILE)));
+        var copied = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie()).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, copied.statusCode(), copied.body());
     }
 
     @Test

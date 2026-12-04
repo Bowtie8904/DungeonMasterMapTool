@@ -84,7 +84,7 @@ class TextCatalogTest {
         assertTrue(malformed.getMessage().contains("is not valid JSON"), malformed.getMessage());
         Files.writeString(folder.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
         TextCatalog.InvalidTexts unknown = assertThrows(TextCatalog.InvalidTexts.class, () -> TextCatalog.load(folder));
-        assertTrue(unknown.getMessage().endsWith("is invalid: unknown text \"stray\""), unknown.getMessage());
+        assertTrue(unknown.getMessage().contains("is invalid: unknown text \"stray\"; missing text"), unknown.getMessage());
     }
 
     @Test
@@ -92,8 +92,46 @@ class TextCatalogTest {
         Files.copy(Path.of("dmmap-daggerheart", TextCatalog.FILE), folder.resolve(TextCatalog.FILE));
         TextCatalog first = TextCatalog.load(folder);
         assertSame(first, TextCatalog.load(folder));
-        Files.writeString(folder.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{}}  ");
+        Files.writeString(folder.resolve(TextCatalog.FILE), Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)) + "  ");
         Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
         assertTrue(first != TextCatalog.load(folder));
+    }
+
+    /** Task TX2c: the classpath copy of the shipped file is the shipped file. */
+    @Test
+    void theShippedCopyInTheApplicationIsTheShippedFile() throws Exception {
+        assertEquals(Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)), new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("Not enough Hope", TextCatalog.shipped().text("blocked.notEnoughHope", Map.of()));
+    }
+
+    /**
+     * Task TX2c (user decision 2026-12-04): a catalog folder without texts.json gets the shipped one and the host's phrases come
+     * from a snapshot read when hosting starts: edits during the session change nothing until the next start, and an invalid file
+     * is kept and stops the next start with a clear error.
+     */
+    @Test
+    void aFolderWithoutTextsGetsTheShippedOneAndHostingUsesASnapshot(@TempDir Path folder) throws Exception {
+        assertTrue(TextCatalog.ensureFile(folder));
+        assertEquals(Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)), Files.readString(folder.resolve(TextCatalog.FILE)));
+        assertTrue(!TextCatalog.ensureFile(folder));
+        String edited = Files.readString(folder.resolve(TextCatalog.FILE)).replace("\"Not enough Hope\"", "\"Too little Hope\"");
+        Files.writeString(folder.resolve(TextCatalog.FILE), edited);
+        Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 10000));
+        TextCatalog snapshot = TextCatalog.forHosting(folder);
+        try {
+            TextCatalog.useHosting(snapshot);
+            assertEquals("Too little Hope", TextTemplates.notEnoughTrack("hope"));
+            // Edited mid-session (even invalid): the session keeps its snapshot.
+            Files.writeString(folder.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
+            Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 20000));
+            assertEquals("Too little Hope", TextTemplates.notEnoughTrack("hope"));
+            assertSame(snapshot, TextCatalog.current());
+            TextCatalog.InvalidTexts invalid = assertThrows(TextCatalog.InvalidTexts.class, () -> TextCatalog.forHosting(folder));
+            assertTrue(invalid.getMessage().contains("unknown text \"stray\""), invalid.getMessage());
+            assertTrue(!TextCatalog.ensureFile(folder), "an existing file is never replaced");
+        } finally {
+            TextCatalog.releaseHosting(snapshot);
+        }
+        assertEquals("Not enough Hope", TextTemplates.notEnoughTrack("hope"), "without hosting, the shipped texts");
     }
 }

@@ -16,6 +16,7 @@ import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
 import { countText, damageRollLabel, formatText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
 import type { ActionTexts, TextVars } from './texts';
+import { sharedJoin, sharedText } from './text-catalog';
 import type { ModValue, EffectDef, ActionDef, RollOption, Automation, WeaponProfile } from '../automation-v2/v1-types';
 
 /** `permanent` (task I5): a v2 effect only sheet edit mode removes, reversing its `permanentGrants` (permanent-effect.ts). */
@@ -621,12 +622,12 @@ export function optionRowParts(s: { source: string; origin?: string; option: { i
 /** Sheet/chat button text: the configured template followed by the automatic cost. */
 export function actionButtonText(template: string, vars: TextVars, cost: string): string {
   const text = formatText(template, vars);
-  return cost ? `${text} (${cost})` : text;
+  return cost ? sharedText('cost.withCost', { text, cost }) : text;
 }
 
 /** Disabled-button tooltip: the configured prefix followed by the specific blocker. */
 export function blockedTitle(action: ActionDef, blocker: string, vars: TextVars): string {
-  return action.texts?.blocked ? `${formatText(action.texts.blocked, vars)} ${blocker}`.trim() : blocker;
+  return action.texts?.blocked ? sharedText('blocked.withPrefix', { prefix: formatText(action.texts.blocked, vars), reason: blocker }).trim() : blocker;
 }
 
 /** Doubles the damage roll for the applied labels of the selected v2 doubling options (`outgoingDamage multiplier: 2`). */
@@ -703,7 +704,7 @@ export function rollCostBlocker(c: CharacterSheet, costs: Readonly<Record<string
   const total: Record<string, number> = { ...costs };
   if (experience) total[experienceResource(replacements)] = (total[experienceResource(replacements)] ?? 0) + 1;
   for (const [res, n] of Object.entries(total)) {
-    if (!Number.isFinite(n) || n < 0) return `Invalid ${res} cost`;
+    if (!Number.isFinite(n) || n < 0) return sharedText('blocked.invalidCost', { resource: res });
     const t = res === 'hp' ? c.hp : res === 'stress' ? c.stress : res === 'hope' ? c.hope : res === 'armor' ? c.armorTrack : undefined;
     if (!t) continue;
     if (res === 'hope' ? t.on < n : t.on + n > t.slots) return notEnoughTrackText(res);
@@ -813,9 +814,9 @@ export function costText(cost?: ActionDef['cost'], c?: CharacterSheet): string {
   for (const [res, value] of Object.entries(cost)) {
     if (value === undefined) continue;
     const n = c ? evalValue(value, c) : value;
-    if (n) parts.push(typeof n === 'number' ? trackCountText(res, n) : `${n} ${trackNoun(res, 2)}`);
+    if (n) parts.push(typeof n === 'number' ? trackCountText(res, n) : sharedText('cost.part', { amount: n, resource: trackNoun(res, 2) }));
   }
-  return parts.join(', ');
+  return parts.join(sharedJoin('cost.join'));
 }
 
 export type DiceRoll = (expression: string, clearingResource?: string) => number;

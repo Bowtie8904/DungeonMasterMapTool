@@ -3,6 +3,7 @@ import { el } from './login';
 import { openVariantDialog } from './variant-dialog';
 import type { CatalogObject } from './catalog-fields';
 import { convertCustomizedCopies } from './daggerheart/customized-copies';
+import { installHostTexts } from './daggerheart/text-catalog';
 
 /** Standalone content for the host's JavaFX WebView, not a player login or browser pop-out. */
 export function startDmCompendium(root: HTMLElement): void {
@@ -59,6 +60,8 @@ export function startDmCompendium(root: HTMLElement): void {
     if (refreshing) return;
     refreshing = true;
     try {
+      // Task TX2c: the shared texts (generated rule texts of converted copies, previews) are loaded once, before anything else.
+      await installHostTexts(path => request(path));
       const hadActors = actors.length > 0;
       actors = await (await request('/api/dm/compendium/actors')).json() as typeof actors;
       if (hadActors !== (actors.length > 0)) panel.refreshActors();

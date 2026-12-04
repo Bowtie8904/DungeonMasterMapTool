@@ -19,5 +19,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Task TX2c: the shared texts file (dmmap-daggerheart/texts.json) is the texts in use in every test.
+    setupFiles: ['src/test-setup.ts'],
   },
 });

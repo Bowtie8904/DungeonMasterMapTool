@@ -1543,14 +1543,14 @@ final class AutomationBatch {
                 } else if (op.has("values")) reject(400, "Only set takes die values.", actorId);
                 if (edit.equals("double") && dice.size() != 1) reject(400, "Double exactly one die of the roll in chat.", actorId);
                 int previous = roll.path("total").asInt();
-                int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, anyPool, "die", posted.maxDice(), posted.random(),
+                int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, anyPool, posted.maxDice(), posted.random(),
                         reports, detail -> anyPool || !detail.path("label").asText().startsWith("Combo Strike"));
                 // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it, as in v1.
                 delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
                 roll.put("total", Math.addExact(previous, delta));
                 // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped (as v1 does after an edit).
                 HelpAllyRules.refreshPool(roll);
-                reports.add("Roll total: " + previous + " -> " + roll.path("total").asInt() + ".");
+                reports.add(TextCatalog.sharedText("report.rollTotal", Map.of("before", previous, "after", roll.path("total").asInt())));
             }
             default -> throw new IllegalStateException(type);
         }
@@ -1899,7 +1899,7 @@ final class AutomationBatch {
     private static String summarizeRoll(JsonNode op) {
         JsonNode roll = op.path("roll").path("roll");
         String label = op.path("label").asText("");
-        return label.isBlank() ? "" : label + ": " + roll.path("total").asText();
+        return label.isBlank() ? "" : TextCatalog.sharedText("report.chatRoll", Map.of("label", label, "result", roll.path("total").asText()));
     }
 
     /** An effect's key, or the name of a v1 effect, which has none (as the browser runtime reads it). */
@@ -2430,8 +2430,10 @@ final class AutomationBatch {
         List<String> lines = new ArrayList<>();
         String label = ArmorFeatureRules.reportLabel(sheet);
         String name = sheet.path("name").asText("");
-        for (JsonNode step : steps)
-            lines.add((name.isBlank() ? "" : name + ": ") + ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label));
+        for (JsonNode step : steps) {
+            String line = ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label);
+            lines.add(name.isBlank() ? line : TextTemplates.otherActorLine(name, line));
+        }
         return lines;
     }
 

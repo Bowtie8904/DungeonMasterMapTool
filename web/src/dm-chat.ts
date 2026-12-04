@@ -2,7 +2,8 @@ import { el } from './login';
 import { renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';
-import { configureDmSheet } from './api';
+import { configureDmSheet, hostFetch } from './api';
+import { installHostTexts, retryTexts } from './daggerheart/text-catalog';
 import { backoffDelay } from './net';
 import { randomId } from './random-id';
 import type { ChatMessage, DmPlayerActions, RollMessage } from './protocol';
@@ -361,6 +362,9 @@ export function startDmChat(root: HTMLElement): DmChatPage {
   root.replaceChildren(page.element);
   (window as unknown as { dmChat: DmChatApi }).dmChat = page.api;
   window.addEventListener('pagehide', () => page.stop(), { once: true });
-  page.start();
+  // Task TX2c: the chat cards read the shared texts, loaded once before the chat connects.
+  // A failed load is retried with the connection's backoff; the chat connects once it succeeds.
+  void retryTexts(() => installHostTexts(path => hostFetch(path)), error => console.warn(`${error.message} Retrying...`), backoffDelay)
+    .then(() => page.start(), (error: Error) => { root.replaceChildren(el('p', { class: 'error', role: 'alert' }, error.message)); });
   return page;
 }

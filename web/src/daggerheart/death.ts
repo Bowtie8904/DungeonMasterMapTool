@@ -1,4 +1,5 @@
 import type { CharacterSheet } from './data';
+import { sharedText } from './text-catalog';
 
 export type DeathMove = 'blaze' | 'avoid' | 'risk' | 'spectral' | 'egg' | 'battleHardened' | 'unbreakable';
 
@@ -21,7 +22,7 @@ export function hpHealingFloor(c: CharacterSheet): number {
 }
 
 export function basicDeathOptions(): DeathOptions {
-  return { options: [{ move: 'blaze', label: 'Blaze of Glory' }, { move: 'avoid', label: 'Avoid Death' }, { move: 'risk', label: 'Risk It All' }], bonuses: [], undying: false };
+  return { options: (['blaze', 'avoid', 'risk'] as const).map(move => ({ move, label: sharedText(`death.title.${move}`) })), bonuses: [], undying: false };
 }
 
 export function canMakeDeathMove(c: CharacterSheet): boolean {
@@ -33,8 +34,8 @@ export function canMakeDeathMove(c: CharacterSheet): boolean {
  * a v2 `deathMove {move}` action).
  */
 export function deathActionBlocker(c: CharacterSheet): string | undefined {
-  if (c.hp.slots > 0 && (c.permanentHp ?? 0) >= c.hp.slots) return 'All Hit Points are permanently marked; this character has crossed the veil of death.';
-  if (c.hp.on < c.hp.slots || c.pendingDeathRoll) return 'Requires all HP marked and no pending death recovery';
+  if (c.hp.slots > 0 && (c.permanentHp ?? 0) >= c.hp.slots) return sharedText('death.blocked.crossed');
+  if (c.hp.on < c.hp.slots || c.pendingDeathRoll) return sharedText('death.blocked.pending');
   return undefined;
 }
 

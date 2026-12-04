@@ -8,7 +8,8 @@ import type { CharacterSheet } from './data';
 import { randomId } from '../random-id';
 import { armorOverflowHope, syncEffectDependencies, type DiceRoll, type RestKind } from './engine';
 import { hpHealingFloor } from './death';
-import { formatText, applyReportLines, countText, noUsesLeftText, notEnoughTrackText, trackCountText } from './texts';
+import { formatText, applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
+import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { ruleText } from '../automation-v2/required-texts';
@@ -235,9 +236,9 @@ export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Recor
     // Task RD2: v1 reports a move benefit only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
     if (options.quiet && !lines.length) return null;
     // v1 titles a rest move's line by its source and label (its switch or move shows the button text instead).
-    const title = `${entry.source.name}: ${ruleText(entry.rule, 'label')}`;
+    const title = sharedText('rest.ruleTitle', { source: entry.source.name, label: ruleText(entry.rule, 'label') });
     const reported = applyReportLines(entry.rule.texts, lines, { actor: c.name, source: title, label: ruleText(entry.rule, 'label') }, leadingCost);
-    return `${title}: ${reported.join(', ') || 'used'}`;
+    return sharedText('rest.ruleLine', { title, lines: reported.join(sharedJoin('rest.lineJoin')) || sharedText('report.used') });
   } catch (error) {
     if (error instanceof Blocked) throw new Error(`${entry.source.name}: ${error.message}`);
     throw error;
@@ -290,7 +291,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
   const flushCost = () => {
     if (!spent.length) return;
     if (!lines.length) leadingCost = true;
-    lines.push(`spent ${spent.join(', ')}`);
+    lines.push(sharedText('report.spent', { cost: spent.join(sharedJoin('cost.join')) }));
     spent.length = 0;
   };
   const rollDice = (dice: Dice, path: string): { total: number; text: string } => {
@@ -372,7 +373,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
               || chosen.length > Math.min(max, candidates.length))
             throw new Error(`${entry.source.name}: ${step.prompt}: choose available characters`);
         }
-        if (chosen.length < min) throw new Blocked(`${step.prompt}: choose ${min === 1 ? 'a character' : `${min} characters`}`);
+        if (chosen.length < min) throw new Blocked(sharedPlural('blocked.chooseTargets', min, { prompt: step.prompt, count: min }));
         selections.set(step.as, Object.freeze(chosen));
         results[step.as] = Object.freeze([...chosen]);
         return;
@@ -406,7 +407,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
       case 'require': {
         const ok = typeof step.when === 'boolean' ? step.when : ruleValue(current().ctx, source, rule, step.when, `${path}/when`, 'boolean', event, results);
         if (typeof ok !== 'boolean' && !ok.ok) fail(ok);
-        if (!(typeof ok === 'boolean' ? ok : (ok as { value: boolean }).value)) throw new Blocked(step.unavailable ?? 'Requirement not met');
+        if (!(typeof ok === 'boolean' ? ok : (ok as { value: boolean }).value)) throw new Blocked(step.unavailable ?? sharedText('blocked.requirementNotMet'));
         return;
       }
       case 'let': {
@@ -436,7 +437,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
       }
       case 'spend': {
         const amount = num(step.amount, `${path}/amount`);
-        if (!Number.isFinite(amount) || amount < 0) throw new Blocked(`Invalid ${'track' in step.resource ? step.resource.track : 'resource'} cost`);
+        if (!Number.isFinite(amount) || amount < 0) throw new Blocked(sharedText('blocked.invalidCost', { resource: 'track' in step.resource ? step.resource.track : 'resource' }));
         if ('track' in step.resource) {
           const name = step.resource.track;
           if (name === 'gold') {
@@ -453,9 +454,9 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         } else {
           const target = pool(step.resource, path);
           const before = read(target);
-          if (before < amount) throw new Blocked(`Not enough ${target.label}`);
+          if (before < amount) throw new Blocked(sharedText('blocked.notEnough', { resource: target.label }));
           write(target, before - amount);
-          if (amount) spent.push(`${amount} ${target.label}`);
+          if (amount) spent.push(sharedText('cost.part', { amount, resource: target.label }));
         }
         changed();
         return;
@@ -480,7 +481,8 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           const actual = Math.abs(next - current);
           operations.push({ type: 'change', resource: { resource: { actor: other.id, track: name } }, operation: step.operation,
             requested, amount: actual, before: current, after: next });
-          lines.push(`${other.name}: ${step.operation === 'clear' ? 'cleared' : step.operation === 'mark' ? 'marked' : 'gained'} ${trackCountText(name, actual)}`);
+          lines.push(sharedText('report.otherActor', { actor: other.name, line: sharedText(step.operation === 'clear' ? 'report.clear'
+            : step.operation === 'mark' ? 'report.mark' : 'report.gain', { amount: actual, resource: trackNoun(name, actual) }) }));
           if (step.as !== undefined) results[step.as] = actual;
           return;
         }
@@ -494,16 +496,16 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           if (step.operation === 'gain') {
             actual = Math.min(requested, Math.max(0, t.slots - t.on));
             t.on += actual;
-            lines.push(`gained ${actual} Hope`);
+            lines.push(sharedText('report.gain', { amount: actual, resource: trackNoun(name, actual) }));
           } else if (step.operation === 'mark') {
             actual = Math.min(requested, Math.max(0, t.slots - t.on));
             t.on += actual;
-            lines.push(`marked ${trackCountText(name, actual)}`);
+            lines.push(sharedText('report.mark', { amount: actual, resource: trackNoun(name, actual) }));
           } else {
             const floor = name === 'hp' ? hpHealingFloor(c) : 0;
             actual = Math.min(Math.max(0, t.on - floor), requested);
             t.on -= actual;
-            lines.push(`cleared ${trackCountText(name, actual)}`);
+            lines.push(sharedText('report.clear', { amount: actual, resource: trackNoun(name, actual) }));
             if (name === 'armor') {
               const overflow = armorOverflowHope(c, requested, actual);
               if (overflow) lines.push(overflow);
@@ -521,7 +523,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
             next = Math.min(capacity ?? Number.POSITIVE_INFINITY, before + requested);
           } else next = Math.max(0, before - requested);
           write(target, next);
-          lines.push(`${step.operation === 'gain' ? 'gained' : 'spent'} ${Math.abs(next - before)} ${target.label}`);
+          lines.push(sharedText(step.operation === 'gain' ? 'report.gain' : 'report.spend', { amount: Math.abs(next - before), resource: target.label }));
           if (step.as !== undefined) results[step.as] = Math.abs(next - before);
         }
         changed();
@@ -557,7 +559,8 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
             ...effect.group !== undefined && { group: effect.group } }];
           operations.push({ type: 'applyEffect', holder: other.id, id, source: source.key, effect: definition as unknown as JsonValue,
             params: params as Record<string, JsonValue> });
-          lines.push(`${other.name}: ${effect.kind === 'debuff' ? 'afflicted by' : 'gained'} ${effect.name}`);
+          lines.push(sharedText('report.otherActor', { actor: other.name,
+            line: sharedText(effect.kind === 'debuff' ? 'report.effect.afflicted' : 'report.effect.gained', { effect: effect.name }) }));
           return;
         }
         const { bindings, duration, ...definition } = structuredClone(step.effect);
@@ -586,7 +589,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         c.effects.push({ ...definition, id: randomId(), until: duration, source: source.name, sourceKey: source.key,
           params } as unknown as CharacterSheet['effects'][number]);
         syncEffectDependencies(c);
-        lines.push(`${step.effect.kind === 'debuff' ? 'afflicted by' : 'gained'} ${step.effect.name}`);
+        lines.push(sharedText(step.effect.kind === 'debuff' ? 'report.effect.afflicted' : 'report.effect.gained', { effect: step.effect.name }));
         changed();
         return;
       }
@@ -596,7 +599,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         c.effects = c.effects.filter(effect => isProtected(effect) || effectKey(effect) !== step.key
           || step.fromSource && (effect as { sourceKey?: string }).sourceKey !== source.key);
         syncEffectDependencies(c);
-        lines.push(`ended ${step.key}`);
+        lines.push(sharedText('report.effect.ended', { effect: step.key }));
         changed();
         return;
       case 'refreshUses': {
@@ -615,14 +618,14 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           }
           if (!Object.keys(saved.counters).length) delete saved.counters;
         }
-        lines.push(`refreshed ${refreshed} limited feature use${refreshed === 1 ? '' : 's'} as if after a ${step.through} rest`);
+        lines.push(sharedPlural('report.refreshUses', refreshed, { count: refreshed, through: step.through }));
         changed();
         return;
       }
       case 'consumeItem': {
         const amount = num(step.amount, `${path}/amount`);
         const row = source.inventory ? c.inventory.find(item => (item as { instanceId?: string }).instanceId === source.key) : undefined;
-        if (!row || row.qty < amount) throw new Blocked('None left');
+        if (!row || row.qty < amount) throw new Blocked(sharedText('blocked.noneLeft'));
         row.qty -= amount;
         changed();
         return;
@@ -639,7 +642,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         const feature = text(step.feature, `${path}/feature`);
         if (!options.ancestries) throw new Error(`${entry.source.name}: the ancestry catalog is not loaded; reopen the rest`);
         replaceAncestry(options.ancestries, c, ancestry, feature);
-        if (!rule.presentation?.explicitReport) lines.push(`changed ancestry to ${ancestry} - ${feature}`);
+        if (!rule.presentation?.explicitReport) lines.push(sharedText('report.ancestry', { ancestry, feature }));
         changed();
         return;
       }
@@ -668,7 +671,8 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
       case 'table': {
         const rolled = rollDice(step.dice, `${path}/dice`);
         const outcome = step.outcomes.find(item => rolled.total >= item.min && rolled.total <= (item.max ?? item.min));
-        lines.push(`rolled ${rolled.text} = ${rolled.total}${outcome ? `: ${outcome.text}` : ''}`);
+        lines.push(outcome ? sharedText('report.tableDice', { dice: rolled.text, result: rolled.total, text: outcome.text })
+          : sharedText('report.rolledDice', { dice: rolled.text, result: rolled.total }));
         if (step.as !== undefined) results[step.as] = rolled.total;
         if (outcome?.steps) run(outcome.steps, `${path}/outcomes/${step.outcomes.indexOf(outcome)}/steps`);
         return;
@@ -717,12 +721,12 @@ export function rollRestTable(c: CharacterSheet, entry: V2RestRule, dice: (expre
     const rolled = dice(expression);
     count = Math.max(0, Math.floor(rolled.value));
     if (count > 100) throw new Error('Downtime table exceeds 100 results');
-    push(`${source.name}: ${expression} = ${rolled.text}; ${countText(count, 'result', 'results')}`);
+    push(sharedPlural('rest.table.repeat', count, { source: source.name, dice: expression, result: rolled.text, count }));
   }
   const expression = text(table.dice, `${at}/dice`);
   for (let i = 0; i < count; i++) {
     const rolled = dice(expression);
     const outcome = table.outcomes[Math.max(0, Math.min(table.outcomes.length - 1, rolled.value - 1))];
-    push(`${source.name}: ${expression} = ${rolled.text}: ${outcome}`);
+    push(sharedText('rest.table.result', { source: source.name, dice: expression, result: rolled.text, text: outcome }));
   }
 }

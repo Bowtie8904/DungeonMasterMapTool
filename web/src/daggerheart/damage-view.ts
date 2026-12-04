@@ -5,7 +5,7 @@ import type { CharacterSheet } from './data';
 import type { FeatureRequest } from '../api';
 import { optionRowParts } from './engine';
 import {
-  AvailableMitigation, DamageInput, DamageType, SEVERITY_LABELS, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
+  AvailableMitigation, DamageInput, DamageType, severityText, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
 import { v2ClearsStress, v2Scope, v2Uses } from './mitigation-v2';
 
@@ -158,7 +158,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     }
 
     // Live preview.
-    const severity = r.negated ? 'Negated' : r.incoming === r.final ? SEVERITY_LABELS[r.incoming] : `${SEVERITY_LABELS[r.incoming]} \u2192 ${SEVERITY_LABELS[r.final]}`;
+    const severity = severityText(r);
     const extra: string[] = [];
     if (r.armorUsed) extra.push(`${r.armorMarked} Armor Slot${r.armorMarked === 1 ? '' : 's'} marked${r.armorMarked !== r.armorUsed ? ` (${r.armorUsed - r.armorMarked} saved)` : ''}`);
     const cost = mitigationCostText(r.costs, c);

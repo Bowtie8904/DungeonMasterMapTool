@@ -174,7 +174,7 @@ class AutomationBatchPostedRollTest {
         // A dropped die can be edited; it changes the total only if it becomes kept.
         String reroll = edit.replace("\"set\"", "\"reroll\"").replace(",\"value\":2", "");
         ObjectNode v1 = keepRoll();
-        int delta = PostedRollEdits.editDice(v1, List.of(1), "reroll", List.of(), "Trick", false, "die", MAX_DICE, new Random(11),
+        int delta = PostedRollEdits.editDice(v1, List.of(1), "reroll", List.of(), "Trick", false, MAX_DICE, new Random(11),
                 new ArrayList<>(), detail -> true);
         v1.put("total", 23 + delta);
         AutomationBatch.Result dropped = apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[1]}"),
@@ -268,7 +268,7 @@ class AutomationBatchPostedRollTest {
         String reroll = rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"reroll\",\"where\":true}]");
         for (long seed = 0; seed < 12; seed++) {
             ObjectNode v1 = helpAllyRoll();
-            int delta = PostedRollEdits.editDice(v1, List.of(3), "reroll", List.of(), "Trick", false, "die", MAX_DICE, new Random(seed),
+            int delta = PostedRollEdits.editDice(v1, List.of(3), "reroll", List.of(), "Trick", false, MAX_DICE, new Random(seed),
                     new ArrayList<>(), detail -> true);
             v1.put("total", 19 + delta);
             HelpAllyRules.refreshPool(v1);
@@ -392,7 +392,7 @@ class AutomationBatchPostedRollTest {
                  "source":"damage","breakdown":[{"label":"Weapon","expression":"2d6+3","rolls":[2,5],"total":10},
                  {"label":"Smite","expression":"10","rolls":[],"total":10}]}""");
         ObjectNode v1 = smite.deepCopy();
-        int delta = PostedRollEdits.editDice(v1, List.of(0), "set", List.of(6), "Trick", false, "die", MAX_DICE, new Random(1),
+        int delta = PostedRollEdits.editDice(v1, List.of(0), "set", List.of(6), "Trick", false, MAX_DICE, new Random(1),
                 new ArrayList<>(), detail -> true);
         v1.put("total", 20 + PostedRollEdits.doubleIntoDoublingEntry(v1, delta));
         String set = rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"damage\",\"activation\":\"optional\"}",

@@ -201,16 +201,23 @@ final class DeathMoves {
     }
 
     private static String title(String move) {
+        // Task TX2c: the core moves' titles are shared texts (death.title.*); the source moves' are entry names (task TX3b).
         return switch (move) {
-            case "blaze" -> "Blaze of Glory";
-            case "avoid" -> "Avoid Death";
-            case "risk" -> "Risk It All";
+            case "blaze", "avoid", "risk" -> text("death.title." + move);
             case "spectral" -> "Spectral Form";
             case "egg" -> "Break Cathartoid Egg";
             case "battleHardened" -> "Battle-Hardened";
             case "unbreakable" -> "Unbreakable";
-            default -> throw new IllegalArgumentException("Choose a death move.");
+            default -> throw new IllegalArgumentException(text("death.refuse.choose"));
         };
+    }
+
+    private static String text(String key) {
+        return TextCatalog.sharedText(key);
+    }
+
+    private static String text(String key, java.util.Map<String, ?> vars) {
+        return TextCatalog.sharedText(key, vars);
     }
 
     private static String blocker(ObjectNode sheet, Source source) {
@@ -227,7 +234,7 @@ final class DeathMoves {
         if ("spectral".equals(source.kind()) && sheet.path("spectralBlocked").asBoolean())
             return "Choose a different death move after Spectral Form ends at your last HP.";
         if (List.of("spectral", "battleHardened", "unbreakable").contains(source.kind()) && recoverableHp(sheet) == 0)
-            return "All Hit Points are permanently marked.";
+            return text("death.blocked.allPermanent");
         return null;
     }
 
@@ -247,32 +254,31 @@ final class DeathMoves {
     static Result take(ObjectNode sheet, JsonNode request, List<Source> sources, Random random) {
         String move = request.path("move").asText();
         if (!List.of("blaze", "avoid", "risk", "spectral", "egg", "battleHardened", "unbreakable").contains(move))
-            throw new IllegalArgumentException("Choose a death move.");
+            throw new IllegalArgumentException(text("death.refuse.choose"));
         int hp = sheet.path("hp").path("on").asInt();
         int slots = sheet.path("hp").path("slots").asInt();
         if (slots <= 0 || hp != slots)
-            throw new IllegalArgumentException("A death move requires all Hit Points to be marked.");
+            throw new IllegalArgumentException(text("death.refuse.allMarked"));
         if (sheet.path("permanentHp").asInt() >= slots)
-            throw new IllegalArgumentException("All Hit Points are permanently marked; this character has crossed the veil of death.");
+            throw new IllegalArgumentException(text("death.blocked.crossed"));
         if (sheet.path("pendingDeathRoll").isObject())
-            throw new IllegalArgumentException("Resolve the previous Risk It All roll in chat before making another death move.");
+            throw new IllegalArgumentException(text("death.refuse.pendingRisk"));
         for (JsonNode effect : sheet.path("effects"))
             if (effect.has("unconsciousHp"))
-                throw new IllegalArgumentException("This character has already avoided death and is unconscious.");
+                throw new IllegalArgumentException(text("death.refuse.unconscious"));
         int blessed = integer(request, "blessedHope", 0);
         boolean mask = request.path("mask").asBoolean();
         if (request.has("mask") && !request.path("mask").isBoolean())
             throw new IllegalArgumentException("Invalid Mask selection.");
         if ((blessed != 0 || mask) && !List.of("risk", "avoid").contains(move))
-            throw new IllegalArgumentException("Hope bonuses only apply to Risk It All or Avoid Death.");
+            throw new IllegalArgumentException(text("death.refuse.bonusMoves"));
         if (blessed > 0 && !"risk".equals(move))
             throw new IllegalArgumentException("Blessed only applies to Risk It All.");
         if ("blaze".equals(move))
-            return new Result("Blaze of Glory",
-                    "Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.", null);
+            return new Result(title("blaze"), text("death.text.blaze"), null);
         if (!List.of("risk", "avoid").contains(move)) {
             Source source = sources.stream().filter(s -> move.equals(s.kind())).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("This death move is not available on the character."));
+                    .orElseThrow(() -> new IllegalArgumentException(text("death.refuse.unavailable")));
             use(sheet, source);
             if ("spectral".equals(move)) {
                 clearHp(sheet, 1);
@@ -317,8 +323,8 @@ final class DeathMoves {
             throw new IllegalArgumentException("Unbreakable must be in the active loadout.");
         }
         List<DiceRoller.Contribution> contributions = new ArrayList<>();
-        contributions.add(new DiceRoller.Contribution("Hope die", "1d12"));
-        if ("risk".equals(move)) contributions.add(new DiceRoller.Contribution("Fear die", "1d12"));
+        contributions.add(new DiceRoller.Contribution(text("roll.breakdown.hopeDie"), "1d12"));
+        if ("risk".equals(move)) contributions.add(new DiceRoller.Contribution(text("roll.breakdown.fearDie"), "1d12"));
         int bonus = 0;
         java.util.Set<String> applied = new java.util.HashSet<>();
         for (Source source : sources) {
@@ -335,7 +341,7 @@ final class DeathMoves {
             use(sheet, source);
             ((ObjectNode) sheet.path("hope")).put("on", sheet.path("hope").path("on").asInt() - blessed);
             bonus += blessed;
-            contributions.add(new DiceRoller.Contribution(source.name() + " (Hope spent)", String.valueOf(blessed)));
+            contributions.add(new DiceRoller.Contribution(text("death.contribution.hopeSpent", java.util.Map.of("source", source.name())), String.valueOf(blessed)));
         }
         if (mask) {
             Source source = sources.stream().filter(s -> "mask".equals(s.kind()) && s.applies(move)).findFirst()
@@ -347,7 +353,7 @@ final class DeathMoves {
             resources.put("death-mask", resources.path("death-mask").asInt() - 1);
             int amount = source.automation().path("deathMove").path("bonus").asInt(1);
             bonus += amount;
-            contributions.add(new DiceRoller.Contribution(source.name() + " (1 token)", String.valueOf(amount)));
+            contributions.add(new DiceRoller.Contribution(text("death.contribution.token", java.util.Map.of("source", source.name())), String.valueOf(amount)));
         }
         DiceRoller.Result dice = DiceRoller.roll("avoid".equals(move) ? "1d12" : "2d12", 2, random);
         if (bonus != 0) dice = new DiceRoller.Result(dice.expression() + (bonus > 0 ? "+" : "") + bonus, dice.rolls(), dice.total() + bonus);
@@ -356,29 +362,25 @@ final class DeathMoves {
             int fear = dice.rolls().get(1);
             int adjusted = hope + bonus;
             String outcome = hope == fear ? "crit" : adjusted >= fear ? "hope" : "fear";
-            String result = hope == fear ? "Critical success: stay on your feet and clear all Hit Points and Stress."
-                    : adjusted >= fear ? "Adjusted Hope succeeds: stay on your feet and clear " + adjusted
-                    + " Hit Points and/or Stress, divided however you prefer."
-                    : "Fear is higher: cross through the veil of death.";
+            String result = hope == fear ? text("death.risk.crit")
+                    : adjusted >= fear ? text("death.risk.hope", java.util.Map.of("amount", adjusted))
+                    : text("death.risk.fear");
             ObjectNode recovery = MAPPER.createObjectNode().put("outcome", outcome).put("hope", hope).put("fear", fear)
                     .put("adjustedHope", adjusted).put("bonus", bonus).put("budget", adjusted).put("claimed", false)
                     .put("undying", "fear".equals(outcome) && sources.stream().anyMatch(s -> "undying".equals(s.kind())));
-            return new Result("Risk It All", result, dice, contributions, recovery);
+            return new Result(title("risk"), result, dice, contributions, recovery);
         }
         ObjectNode effect = sheet.withArray("effects").addObject();
-        effect.put("id", "death-unconscious").put("name", "Unconscious").put("kind", "debuff")
-                .put("source", "Avoid Death").put("until", "longRest").put("blocksMovement", true)
+        effect.put("id", "death-unconscious").put("name", text("death.unconscious.name")).put("kind", "debuff")
+                .put("source", title("avoid")).put("until", "longRest").put("blocksMovement", true)
                 .put("unconsciousHp", hp)
-                .put("text", "You cannot move or act and cannot be targeted by an attack. Work with the GM to describe how the situation worsens. "
-                        + "Wake when an ally clears at least 1 marked HP or the party finishes a long rest. Only movement is enforced by the tool.");
+                .put("text", text("death.unconscious.text"));
         effect.putArray("modifiers");
         boolean scar = dice.total() <= sheet.path("level").asInt(1);
         if (scar) sheet.put("scars", Math.min(hopeTotal(sheet), sheet.path("scars").asInt() + 1));
         sync(sheet);
-        return new Result("Avoid Death", "Fall unconscious; work with the GM to describe how the situation worsens. Adjusted Hope "
-                + dice.total() + (scar ? " is at or below your level: gain a permanent scar and cross out one Hope slot."
-                : " is above your level: no scar.")
-                + " Wake when an ally clears at least 1 marked HP or the party finishes a long rest.", dice, contributions, null);
+        return new Result(title("avoid"), text(scar ? "death.avoid.scar" : "death.avoid.noScar", java.util.Map.of("amount", dice.total())),
+                dice, contributions, null);
     }
 
     static int integer(JsonNode request, String field, int fallback) {
@@ -407,9 +409,9 @@ final class DeathMoves {
 
     static void recover(ObjectNode sheet, ObjectNode roll, JsonNode request, boolean undyingAvailable) {
         if (!"risk".equals(roll.path("deathMove").asText()) || !(roll.path("deathResult") instanceof ObjectNode result))
-            throw new IllegalArgumentException("This is not a supported Risk It All recovery.");
+            throw new IllegalArgumentException(text("death.refuse.notRisk"));
         if (result.path("claimed").asBoolean())
-            throw new IllegalArgumentException("This recovery has already been applied.");
+            throw new IllegalArgumentException(text("death.refuse.claimed"));
         if (request.path("undying").asBoolean()) {
             if (!"fear".equals(result.path("outcome").asText()) || result.path("converted").asBoolean()
                     || !result.path("undying").asBoolean() || !undyingAvailable)
@@ -433,23 +435,23 @@ final class DeathMoves {
             return;
         }
         if ("fear".equals(result.path("outcome").asText()))
-            throw new IllegalArgumentException("A failed Risk It All roll cannot recover HP or Stress.");
+            throw new IllegalArgumentException(text("death.refuse.failedRisk"));
         int hp = integer(request, "hp", 0);
         int stress = integer(request, "stress", 0);
         if ("crit".equals(result.path("outcome").asText())) {
             hp = recoverableHp(sheet);
             stress = sheet.path("stress").path("on").asInt();
         } else if ((long) hp + stress > result.path("budget").asInt()) {
-            throw new IllegalArgumentException("Recovery exceeds the Hope result.");
+            throw new IllegalArgumentException(text("death.refuse.overBudget"));
         }
         if (hp > recoverableHp(sheet) || stress > sheet.path("stress").path("on").asInt())
-            throw new IllegalArgumentException("Choose no more than the currently recoverable HP and Stress.");
+            throw new IllegalArgumentException(text("death.refuse.overRecoverable"));
         clearHp(sheet, hp);
         if (sheet.path("stress") instanceof ObjectNode track) track.put("on", track.path("on").asInt() - stress);
         result.put("claimed", true);
         sheet.remove("pendingDeathRoll");
         roll.withObject("/featureRoll").put("consequence", (result.path("converted").asBoolean() ? "Won't Stay Dead; " : "")
-                + "Applied recovery: cleared " + hp + " HP and " + stress + " Stress.");
+                + text("death.recovery.applied", java.util.Map.of("hp", hp, "stress", stress)));
         sync(sheet);
     }
 

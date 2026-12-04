@@ -8,6 +8,7 @@ import { requireEnvelope, validateCatalog } from './validate';
 import { catalogTextNames, fillAutomationTexts, fillEffectTexts, type TextNames } from './required-texts';
 import { fillBoundTexts } from './runtime';
 import { notEnoughTrackText, trackNoun, validateTexts } from '../daggerheart/texts';
+import { sharedText } from '../daggerheart/text-catalog';
 
 /**
  * Fields that cannot combine with a resource roll: v1 reads some of them before the roll's dialog (`selectAmount`, `confirm`, the `actionRoll` label and
@@ -6604,7 +6605,10 @@ export type HelpEffectInstance = Omit<Effect, 'duration'> & { id: string; until:
 
 /** The ally's help option of a help effect (task K1), whose `presentation.optionId` is v1's option ID. */
 export const HELP_OPTION = 'help';
-/** The source of a help effect, as v1's host names it. */
+/**
+ * The source of a v1 help effect, as v1's host stored it (v1 data, read by `convertV1HelpEffect`; task TX2c: the v2 effect's source is
+ * the shared help.source text).
+ */
 export const HELP_SOURCE = 'Help an Ally';
 
 const signedNumber = (value: number) => (value < 0 ? `${value}` : `+${value}`);
@@ -6621,11 +6625,14 @@ export function helpAllyEffect(grant: HelpAllyGrant): HelpEffectInstance {
   const target = grant.spellcastOnly ? 'spellcast' : 'action';
   const experiences = grant.experiences ?? [];
   const steps: Step[] = [];
+  // Task TX2c: the help effect's texts are shared texts (help.*), as HelpAllyRules.v2Effect writes them on the host. v1's own
+  // wording (`v1HelpEffect`, the shape `convertV1HelpEffect` reads) stays v1's stored data.
+  const prompt = sharedText('help.experience.prompt');
   if (experiences.length) {
-    steps.push({ type: 'choose', prompt: 'Helper Experience', min: 1, max: 1, as: 'experience',
-      options: [{ id: 'none', label: 'No Experience' }, ...experiences.map((experience, i) =>
-        ({ id: `experience-${i}`, label: `Tactician: ${experience.name} (${signedNumber(experience.mod)})` }))],
-      inline: { default: 'none', ariaLabel: 'Helper Experience' } });
+    steps.push({ type: 'choose', prompt, min: 1, max: 1, as: 'experience',
+      options: [{ id: 'none', label: sharedText('help.experience.none') }, ...experiences.map((experience, i) =>
+        ({ id: `experience-${i}`, label: sharedText('help.experience.option', { name: experience.name, amount: signedNumber(experience.mod) }) }))],
+      inline: { default: 'none', ariaLabel: prompt } });
   }
   steps.push({ type: 'dualityDice', operation: 'helperDie', size: grant.die });
   if (experiences.length) {
@@ -6634,19 +6641,21 @@ export function helpAllyEffect(grant: HelpAllyGrant): HelpEffectInstance {
       then: [{ type: 'rollModifier', value: experience.mod }] }));
   }
   steps.push({ type: 'removeEffect', key: grant.id });
+  const source = sharedText('help.source');
+  const name = sharedText('help.effect.name', { actor: grant.helper.name });
   return {
-    id: grant.id, key: grant.id, name: `Help from ${grant.helper.name}`, kind: 'buff', stacking: 'stack', until: 'manual',
-    source: HELP_SOURCE, sourceActorId: grant.helper.id, params: {},
+    id: grant.id, key: grant.id, name, kind: 'buff', stacking: 'stack', until: 'manual',
+    source, sourceActorId: grant.helper.id, params: {},
     // v1's wording, a Spellcast-only help included.
-    text: `d${grant.die} advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.`,
-    automation: { rules: [{ id: HELP_OPTION, label: HELP_SOURCE,
-      description: `Fixed d${grant.die} helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.`,
+    text: sharedText('help.effect.text', { die: grant.die }),
+    automation: { rules: [{ id: HELP_OPTION, label: source,
+      description: sharedText('help.effect.description', { die: grant.die }),
       trigger: { type: 'roll', phase: 'before', on: target, activation: 'optional', defaultOn: true },
       condition: formula('!contains(event.roll.tags, "reaction") && !contains(event.roll.tags, "damage")'),
       presentation: { mergeRollModifier: true, optionId: HELP_OPTION }, steps,
       // Task TX3a: the row shows the effect's name and "Help an Ally"; a chosen Experience's modifier is labelled by both.
-      texts: { name: literalText(`Help from ${grant.helper.name}`), option: HELP_SOURCE,
-        ...experiences.length && { applied: literalText(`Help from ${grant.helper.name} - ${HELP_SOURCE}`) } } }] },
+      texts: { name: literalText(name), option: literalText(source),
+        ...experiences.length && { applied: literalText(sharedText('help.appliedLabel', { name, source })) } } }] },
   };
 }
 

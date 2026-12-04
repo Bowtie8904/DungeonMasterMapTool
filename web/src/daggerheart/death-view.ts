@@ -2,18 +2,20 @@ import { el } from '../login';
 import type { CharacterSheet } from './data';
 import { basicDeathOptions, canMakeDeathMove, recoverableHp, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import type { RollMessage } from '../protocol';
+import { sharedText } from './text-catalog';
 
 export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (move: DeathMove, extras?: DeathMoveExtras) => Promise<void>, load?: () => Promise<DeathOptions>, initial?: string): void {
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   const error = el('p', { class: 'error', role: 'alert' });
   const select = el('select', { ariaLabel: 'Death move' },
-    el('option', { value: 'blaze' }, 'Blaze of Glory'),
-    el('option', { value: 'avoid' }, 'Avoid Death'),
-    el('option', { value: 'risk' }, 'Risk It All'));
+    el('option', { value: 'blaze' }, sharedText('death.title.blaze')),
+    el('option', { value: 'avoid' }, sharedText('death.title.avoid')),
+    el('option', { value: 'risk' }, sharedText('death.title.risk')));
+  // Task TX2c: the core moves' descriptions are shared texts; the source moves' belong to their entries (task TX3b).
   const descriptions: Record<DeathMove, string> = {
-    blaze: 'Take one final action at the GM\'s discretion. It critically succeeds, then you cross through the veil of death.',
-    avoid: 'Fall unconscious and work with the GM to worsen the situation. Wake when an ally clears at least 1 marked HP or the party finishes a long rest. Roll a Hope d12; at or below your level, gain a permanent scar that crosses out one Hope slot.',
-    risk: 'Roll Hope and Fear d12s. Adjusted Hope at least Fear: stay up and divide recovery between HP and Stress. Raw matching dice: clear all recoverable HP and Stress. Higher Fear: cross through the veil. Apply recovery manually on older hosts, or use the result in chat.',
+    blaze: sharedText('death.text.blaze'),
+    avoid: sharedText('death.text.avoid'),
+    risk: sharedText('death.text.risk'),
     spectral: 'Clear 1 HP and enter Spectral Form: physical resistance and movement through walls and closed doors. Clearing further HP ends the form. Reaching full HP ends it and prevents choosing it for that trigger. Repositioning inside solid objects is GM-controlled.',
     egg: 'Consume one Cathartoid Egg and record your narrative transformation. This does not heal HP or change your build. Agree the transformation with your GM.',
     battleHardened: 'Spend 1 Hope to prevent death and clear 1 HP. Requires the active card and an unused long-rest use.',
@@ -76,7 +78,7 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     }
   });
   backdrop.append(el('div', { class: 'dh-rolldlg dh-option-rolldlg', role: 'dialog', ariaLabel: 'Death move', ariaModal: 'true' },
-    el('h4', {}, `${c.name} - Death move`), select, description, fields, notes,
+    el('h4', {}, sharedText('death.dialogTitle', { actor: c.name })), select, description, fields, notes,
     el('p', { class: 'muted' }, 'The result is shared publicly in chat. Discuss the choice with your GM before confirming.'),
     error, el('div', { class: 'acts' }, cancel, confirm)));
   root.append(backdrop);

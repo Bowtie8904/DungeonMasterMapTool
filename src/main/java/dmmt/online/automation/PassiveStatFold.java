@@ -3,6 +3,7 @@ package dmmt.online.automation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.TextCatalog;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -681,14 +682,15 @@ public final class PassiveStatFold {
     private void hostEventStep(ObjectNode sheet, Source source, Exec exec, Frame frame, JsonNode step, String path, List<String> lines) {
         String type = step.path("type").asText();
         if ("report".equals(type)) {
-            String text = step.path("text").asText();
+            // Task TX2c: the step's values fill its text through the shared formatter (TextTemplates.format), not ad-hoc replaces.
             JsonNode values = step.get("values");
+            Map<String, Object> filled = new LinkedHashMap<>();
             if (values != null && values.isObject())
                 for (String key : Js.keys(values)) {
                     Object value = exec.value(frame, values.get(key), path + "/values/" + key);
-                    text = text.replace("{" + key + "}", value instanceof Double number ? HostValues.numberText(number) : String.valueOf(value));
+                    filled.put(key, value instanceof Double number ? HostValues.numberText(number) : String.valueOf(value));
                 }
-            lines.add(source.name() + ": " + text.replace("{{", "{").replace("}}", "}"));
+            lines.add(sourceLine(source, dmmt.online.TextTemplates.format(step.path("text").asText(), filled)));
             return;
         }
         if (!"change".equals(type)) throw new IllegalArgumentException(type + " cannot run when the host produces an event");
@@ -706,12 +708,15 @@ public final class PassiveStatFold {
             int next = "set".equals(operation) ? Math.max(0, Math.min(slots, amount)) : raise ? Math.min(slots, on + amount) : Math.max(0, on - amount);
             values.put("on", next);
             int delta = Math.abs(next - on);
-            // Task TX0: the track nouns of the browser's report lines ("1 Armor Slot", "2 Armor Slots").
+            // Task TX0: the track nouns of the browser's report lines ("1 Armor Slot", "2 Armor Slots"). Task TX2c: the browser's
+            // report line templates (texts.json report.*), prefixed with the source (report.sourceLine).
             String name = dmmt.online.TextTemplates.trackNoun(track, "set".equals(operation) ? 2 : delta);
-            if ("set".equals(operation)) lines.add(source.name() + ": set " + name + " to " + next);
-            else if (delta == 0) { /* nothing changed: no line */ }
-            else if ("hope".equals(track)) lines.add(source.name() + ": " + (raise ? "gained " : "spent ") + delta + " " + name);
-            else lines.add(source.name() + ": " + (raise ? "marked " : "cleared ") + delta + " " + name);
+            String line;
+            if ("set".equals(operation)) line = TextCatalog.sharedText("report.set", Map.of("resource", name, "amount", next));
+            else if (delta == 0) line = null; // nothing changed: no line
+            else line = TextCatalog.sharedText(raise ? "hope".equals(track) ? "report.gain" : "report.mark" : "report.clear",
+                    Map.of("amount", delta, "resource", name));
+            if (line != null) lines.add(sourceLine(source, line));
             return;
         }
         String id = resource.path("resource").asText(null);
@@ -728,7 +733,18 @@ public final class PassiveStatFold {
         if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) sheet.withObject("/resources").put(key, (int) next);
         else sheet.withObject("/resources").put(key, next);
         String label = declaration != null ? declaration.step().path("label").asText(id) : id;
-        lines.add(source.name() + ": " + label + " " + HostValues.numberText(write.current()) + " to " + HostValues.numberText(next));
+        // Task TX2c (browser wording, docs/explicit-texts/tx0-changes.md): the browser's report line of a pool change.
+        // A change that leaves the pool as it was keeps the host's old line ("Slayer Dice 3 to 3"), not "spent 0 ...".
+        String line = "set".equals(operation) ? TextCatalog.sharedText("report.set", Map.of("resource", label, "amount", HostValues.numberText(next)))
+                : next == write.current() ? TextCatalog.sharedText("report.poolUnchanged", Map.of("label", label, "amount", HostValues.numberText(next)))
+                : TextCatalog.sharedText("gain".equals(operation) ? "report.gain" : "report.spend",
+                        Map.of("amount", HostValues.numberText(Math.abs(next - write.current())), "resource", label));
+        lines.add(sourceLine(source, line));
+    }
+
+    /** Task TX2c: a host event line names its source (texts.json {@code report.sourceLine}). */
+    private static String sourceLine(Source source, String line) {
+        return TextCatalog.sharedText("report.sourceLine", Map.of("source", source.name(), "line", line));
     }
 
     /**

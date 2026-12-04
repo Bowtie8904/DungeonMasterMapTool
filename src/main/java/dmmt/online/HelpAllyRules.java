@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** One-use assistance; helper dice share a highest-result pool with the acting character's advantage. */
@@ -16,7 +17,7 @@ final class HelpAllyRules {
     static final Set<Integer> DICE = Set.of(4, 6, 8, 10, 12, 20, 100);
     /** Task K1: the ally's help option of a v2 help effect, and the source of every help effect (v1's names). */
     static final String HELP_OPTION = "help";
-    static final String HELP_SOURCE = "Help an Ally";
+    // Task TX2c: the help source's name is the shared help.source text.
 
     private HelpAllyRules() {
     }
@@ -32,29 +33,32 @@ final class HelpAllyRules {
      */
     static ObjectNode v2Effect(String id, String helperId, String helperName, int die, boolean spellcastOnly, List<Experience> experiences) {
         die(MAPPER.valueToTree(die));
-        ObjectNode effect = MAPPER.createObjectNode().put("id", id).put("key", id).put("name", "Help from " + helperName)
-                .put("kind", "buff").put("stacking", "stack").put("until", "manual").put("source", HELP_SOURCE)
+        // Task TX2c: the help effect's texts are shared texts (help.*), as helpAllyEffect in convert-v1.ts writes them.
+        String source = TextCatalog.sharedText("help.source");
+        ObjectNode effect = MAPPER.createObjectNode().put("id", id).put("key", id).put("name", TextCatalog.sharedText("help.effect.name", Map.of("actor", helperName)))
+                .put("kind", "buff").put("stacking", "stack").put("until", "manual").put("source", source)
                 .put("sourceActorId", helperId);
         effect.putObject("params");
-        effect.put("text", "d" + die + " advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.");
-        ObjectNode rule = effect.putObject("automation").putArray("rules").addObject().put("id", HELP_OPTION).put("label", HELP_SOURCE)
-                .put("description", "Fixed d" + die + " helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.");
+        effect.put("text", TextCatalog.sharedText("help.effect.text", Map.of("die", die)));
+        ObjectNode rule = effect.putObject("automation").putArray("rules").addObject().put("id", HELP_OPTION).put("label", source)
+                .put("description", TextCatalog.sharedText("help.effect.description", Map.of("die", die)));
         rule.putObject("trigger").put("type", "roll").put("phase", "before").put("on", spellcastOnly ? "spellcast" : "action")
                 .put("activation", "optional").put("defaultOn", true);
         rule.putObject("condition").put("expr", "!contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"damage\")");
         rule.putObject("presentation").put("mergeRollModifier", true).put("optionId", HELP_OPTION);
         ArrayNode steps = rule.putArray("steps");
         if (!experiences.isEmpty()) {
-            ObjectNode choose = steps.addObject().put("type", "choose").put("prompt", "Helper Experience").put("min", 1).put("max", 1)
+            String prompt = TextCatalog.sharedText("help.experience.prompt");
+            ObjectNode choose = steps.addObject().put("type", "choose").put("prompt", prompt).put("min", 1).put("max", 1)
                     .put("as", "experience");
             ArrayNode options = choose.putArray("options");
-            options.addObject().put("id", "none").put("label", "No Experience");
+            options.addObject().put("id", "none").put("label", TextCatalog.sharedText("help.experience.none"));
             for (int i = 0; i < experiences.size(); i++) {
                 Experience experience = experiences.get(i);
-                options.addObject().put("id", "experience-" + i).put("label", "Tactician: " + experience.name() + " ("
-                        + (experience.mod() < 0 ? String.valueOf(experience.mod()) : "+" + experience.mod()) + ")");
+                options.addObject().put("id", "experience-" + i).put("label", TextCatalog.sharedText("help.experience.option", Map.of("name", experience.name(),
+                        "amount", experience.mod() < 0 ? String.valueOf(experience.mod()) : "+" + experience.mod())));
             }
-            choose.putObject("inline").put("default", "none").put("ariaLabel", "Helper Experience");
+            choose.putObject("inline").put("default", "none").put("ariaLabel", prompt);
         }
         steps.addObject().put("type", "dualityDice").put("operation", "helperDie").put("size", die);
         if (!experiences.isEmpty()) {
@@ -128,7 +132,8 @@ final class HelpAllyRules {
     static void refreshPool(ObjectNode roll) {
         if (!roll.has("helpAlly")) return;
         Set<String> labels = new HashSet<>();
-        labels.add("Advantage");
+        // Task TX2c: the roll's own advantage die is labelled by the shared roll.breakdown.advantage text the browser writes.
+        labels.add(TextCatalog.sharedText("roll.breakdown.advantage"));
         for (JsonNode label : roll.path("helpAlly").path("labels")) labels.add(label.asText());
         List<ObjectNode> pool = new ArrayList<>();
         ObjectNode winner = null;

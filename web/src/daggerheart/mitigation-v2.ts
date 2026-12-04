@@ -5,6 +5,7 @@
 
 import { randomId } from '../random-id';
 import { formatText } from './texts';
+import { sharedText } from './text-catalog';
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
@@ -578,7 +579,7 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent,
         if (!result.value) return formatText(step.unavailable, { source: v2.source!.name });
       } else if (step.type === 'consumeItem') {
         // Task L2b: v1 blocks the option without an item with quantity ("None left").
-        if (!item || item.qty <= 0) return 'None left';
+        if (!item || item.qty <= 0) return sharedText('blocked.noneLeft');
       } else if (step.type === 'spend') {
         const key = resourceKey(scope, v2.source!, step.resource);
         // Task Z1: a mirror of the applying character's pool is the host's; it may hold nothing yet.

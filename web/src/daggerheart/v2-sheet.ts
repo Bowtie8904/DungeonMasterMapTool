@@ -27,6 +27,7 @@ import { isInsteadRewardRule, NESTED_OPTION_TABLE, validateCatalog } from '../au
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
 import { fillRuleTexts, ruleText } from '../automation-v2/required-texts';
+import { sharedText } from './text-catalog';
 import { sourceInstances } from './automation-state';
 import { companionAvailable, companionWeapon } from './companion';
 import { deathActionBlocker } from './death';
@@ -239,7 +240,7 @@ function chatReport(c: CharacterSheet, report: { title: string; lines: string[] 
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
   const lines = parsed?.lines ?? report.lines;
   // v1's host reports an action that offers benefits without other lines as "Used <label>." (task G3b2).
-  const used = run?.rule?.invite && !lines.length && run.rule.label ? [`Used ${run.rule.label}.`] : lines;
+  const used = run?.rule?.invite && !lines.length && run.rule.label ? [sharedText('report.usedLabel', { label: run.rule.label })] : lines;
   return { title: parsed?.title ?? report.title, lines: used, ...rollSource && { rollSource },
     // The rule's chat follow-up (task G2e), named with the run's source: the host resolves it against that run.
     ...run?.rule?.followUp && { followUp: { rule: run.rule.followUp, source: run.source.key } },
@@ -465,7 +466,7 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
   const rule = source?.automation.rules.find(item => item.id === ruleId);
   if (!source || !rule || rule.trigger.type !== 'action' || (rule.trigger.visibility ?? 'sheet') === 'sheet') return undefined;
   const labels = sourceLabels(c, source);
-  const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, sources), source, rule);
+  const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(context(c, opts, sources), source, rule);
   const rollSource = v2RollSource(c, source);
   return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
     run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: ruleText(rule, 'label'), rowLabel: source.name }) };
@@ -484,7 +485,7 @@ export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOpti
     for (const rule of source.automation.rules) {
       if (rule.trigger.type !== 'action' || rule.trigger.offer !== 'allyDamage') continue;
       const labels = sourceLabels(c, source);
-      const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, sources), source, rule);
+      const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(context(c, opts, sources), source, rule);
       const rollSource = v2RollSource(c, source);
       out.push({ key: `${source.key}/${rule.id}`, text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
         run: () => v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name }) });
@@ -561,9 +562,9 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
   const inviter = message.claims.sourceActor;
   const actors = inviter ? { [inviter.id]: claimSourceSnapshot(inviter) } : undefined;
   const event = inviter ? { source: inviter.id } : undefined;
-  const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, withSource(), undefined, actors), source, rule, event);
+  const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(context(c, opts, withSource(), undefined, actors), source, rule, event);
   return { ...blocker && { blocker }, run: async () => {
-    if (opts.readOnly?.()) return { claimed: false, message: 'This sheet is read-only.' };
+    if (opts.readOnly?.()) return { claimed: false, message: sharedText('blocked.readOnly') };
     const sources = withSource();
     const ctx = context(c, opts, sources, undefined, actors);
     const commit = opts.commit ?? unavailableCommit;
@@ -607,7 +608,7 @@ export async function v2HelpChoices(c: CharacterSheet, opts: V2SheetOptions): Pr
     for (const rule of source.automation.rules) {
       const step = helpStep(rule);
       if (!step) continue;
-      const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(ctx, source, rule);
+      const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(ctx, source, rule);
       out.push({ source: source.key, rule: rule.id, name: source.name, label: ruleText(rule, 'label'),
         cost: costText(await ruleCost(ctx, source, rule)), die: step.die, spellcastOnly: !!step.spellcastOnly, ...blocker && { blocker } });
     }
@@ -634,11 +635,11 @@ export async function v2HelpDie(c: CharacterSheet, opts: V2SheetOptions): Promis
  * so the commit carries no report of its own. Resolves undefined once applied, else the message to show.
  */
 export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input: { source: string; rule: string }, ally: string): Promise<string | undefined> {
-  if (opts.readOnly?.()) return 'This sheet is read-only.';
+  if (opts.readOnly?.()) return sharedText('blocked.readOnly');
   const all = sheetSources(c).sources;
   const source = all.find(item => item.key === input.source);
   const rule = source?.automation.rules.find(item => item.id === input.rule);
-  if (!source || !rule || !helpStep(rule)) return 'This Help feature is no longer available. Reopen Help an Ally.';
+  if (!source || !rule || !helpStep(rule)) return sharedText('help.blocked.gone');
   const label = ruleText(rule, 'label');
   const commit = opts.commit ?? unavailableCommit;
   const outcome = await runAndCommit({ ...context(c, opts, all), interactions: interactionsFor(opts, label) }, all, source, rule,
@@ -671,9 +672,9 @@ export async function v2RestRerolls(c: CharacterSheet, opts: V2SheetOptions, mes
   const out: V2RestReroll[] = [];
   for (const source of all) for (const rule of source.automation.rules) {
     if (rule.trigger.type !== 'event' || rule.trigger.event !== 'rest.reported') continue;
-    const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, all), source, rule, event);
+    const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(context(c, opts, all), source, rule, event);
     out.push({ source: source.key, rule: rule.id, name: source.name, ...blocker && { blocker }, run: async () => {
-      if (opts.readOnly?.()) return 'This sheet is read-only.';
+      if (opts.readOnly?.()) return sharedText('blocked.readOnly');
       const sources = sheetSources(c).sources;
       const now = sources.find(item => item.key === source.key);
       const latest = now?.automation.rules.find(item => item.id === rule.id);
@@ -1164,16 +1165,16 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     if (checking) return 'Checking automation options...';
     for (const { view, choices } of selected()) for (const choice of view.choices ?? []) {
       const current = choices?.get(choice.binding)?.value;
-      if (!current || !choice.options.some(option => option.id === current)) return `${choice.label}: choose a valid option`;
+      if (!current || !choice.options.some(option => option.id === current)) return sharedText('blocked.chooseOption', { label: choice.label });
     }
     for (const { view, amount } of selected()) {
       if (!view.amount || !amount) continue;
       const { min, max, label } = view.amount;
       if (!Number.isInteger(amount.valueAsNumber) || amount.valueAsNumber < min || amount.valueAsNumber > max)
-        return `${label}: choose a whole number from ${min} to ${max}`;
+        return sharedText('blocked.chooseAmount', { label, min, max });
     }
     const groups = [...otherGroups, ...selected().flatMap(row => row.view.rule.presentation?.selectionGroup ?? [])];
-    if (new Set(groups).size !== groups.length) return 'Choose only one cost or bonus from each exclusive group';
+    if (new Set(groups).size !== groups.length) return sharedText('blocked.exclusiveGroup');
     if (!committed) {
       const totals = new Map<string, { amount: number; label: string }>();
       const uses = new Map<string, { count: number; left: number; source: string }>();
@@ -1186,8 +1187,8 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       }
       for (const [key, total] of totals) {
         const available = resourceValues.get(key);
-        if (available === undefined) return `Resource unavailable: ${total.label}`;
-        if (total.amount > available) return `Not enough ${total.label}`;
+        if (available === undefined) return sharedText('blocked.resourceUnavailable', { resource: total.label });
+        if (total.amount > available) return sharedText('blocked.notEnough', { resource: total.label });
       }
       for (const { view } of selected()) if (view.counter) {
         const key = JSON.stringify([view.source.key, view.counter.id]);
@@ -1196,7 +1197,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         uses.set(key, total);
       }
       for (const total of uses.values())
-        if (total.count > total.left) return `${total.source}: not enough uses left`;
+        if (total.count > total.left) return sharedText('blocked.notEnoughUses', { source: total.source });
       for (const { view } of selected()) if (view.source.inventory) {
         const total = items.get(view.source.key) ?? { amount: 0, name: view.source.name };
         total.amount += view.rule.steps.reduce((sum, step) =>
@@ -1205,7 +1206,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       }
       for (const [key, total] of items) {
         const item = c.inventory.find(entry => entry.instanceId === key);
-        if (total.amount > (item?.qty ?? 0)) return `${total.name}: not enough inventory`;
+        if (total.amount > (item?.qty ?? 0)) return sharedText('blocked.notEnoughItems', { item: total.name });
       }
     }
     return undefined;

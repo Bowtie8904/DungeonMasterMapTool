@@ -1,6 +1,7 @@
 import { el } from './login';
 import type { ChatMessage, RollDetail, RollMessage, RollSource } from './protocol';
-import { OUTCOME_LABEL, dualityResult, dualitySucceeds, signed } from './daggerheart/data';
+import { dualityResult, dualitySucceeds, signed } from './daggerheart/data';
+import { sharedPlural, sharedText } from './daggerheart/text-catalog';
 import { renderSharedCard, type GrabQuantity, type SharedCard } from './shared-cards';
 import { parseRestReport } from './daggerheart/rest-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
@@ -164,19 +165,20 @@ export function rollDetails(m: RollMessage): RollDetail[] {
       const count = Number(match[2] || 1);
       const values = rolls.slice(index, index + count);
       if (m.kind === 'duality' && index === 0 && count === 2 && Number(match[3]) === 12) {
-        details.push({ label: 'Hope die', expression: '1d12', rolls: values.slice(0, 1), total: values[0] ?? 0 });
-        details.push({ label: 'Fear die', expression: '1d12', rolls: values.slice(1, 2), total: values[1] ?? 0 });
+        details.push({ label: sharedText('roll.breakdown.hopeDie'), expression: '1d12', rolls: values.slice(0, 1), total: values[0] ?? 0 });
+        details.push({ label: sharedText('roll.breakdown.fearDie'), expression: '1d12', rolls: values.slice(1, 2), total: values[1] ?? 0 });
       } else {
         const advantage = m.kind === 'duality' && index === 2 && count === 1 && Number(match[3]) === 6;
         details.push({
-          label: advantage ? (match[1] === '-' ? 'Disadvantage' : 'Advantage') : `${count}d${match[3]} ${count === 1 ? 'die' : 'dice'}`,
+          label: advantage ? sharedText(match[1] === '-' ? 'roll.breakdown.disadvantage' : 'roll.breakdown.advantage')
+            : sharedPlural('roll.breakdown.dice', count, { dice: `${count}d${match[3]}` }),
           expression, rolls: values,
           total: values.reduce((n, v, i) => n + (keptRolls(expression, values)[i] ? v : 0), 0),
         });
       }
       index += count;
     } else {
-      details.push({ label: 'Modifier', expression, rolls: [], total: Number(expression) });
+      details.push({ label: sharedText('roll.breakdown.modifier'), expression, rolls: [], total: Number(expression) });
     }
   }
   return doubled ? details.map((d) => ({ ...d, expression: `(${d.expression})*2`, total: d.total * 2 })) : details;
@@ -198,6 +200,12 @@ function isCriticalRoll(roll: RollMessage): boolean {
   return outcome === 'crit';
 }
 
+/** A roll card's title: the roll's label, else its kind (texts.json `roll.title.*`), marked as a reaction roll. */
+function rollTitle(m: RollMessage, secret: boolean, duality: boolean): string {
+  const title = m.label ?? sharedText(secret ? 'roll.title.secret' : duality ? 'roll.title.duality' : 'roll.title.dice');
+  return m.source?.split(',').includes('reaction') ? sharedText('roll.title.reaction', { title }) : title;
+}
+
 function rollContent(roll: RollMessage): HTMLElement {
   const revealed = revealedSecret(roll);
   const m = revealed ?? roll;
@@ -217,7 +225,7 @@ function rollContent(roll: RollMessage): HTMLElement {
     for (const [i, value] of detail.rolls.entries()) {
       const n = index++;
       if (duality && n > 1) continue;
-      const name = duality ? (n === 0 ? 'Hope' : 'Fear') : `d${sides[i] ?? '?'}`;
+      const name = duality ? sharedText(n === 0 ? 'roll.die.hope' : 'roll.die.fear') : `d${sides[i] ?? '?'}`;
       const discarded = kept[n] === false;
       const shown = secret ? '?' : String(value);
       const tile = el('span', { class: `roll-die${discarded ? ' discarded' : ''}${duality ? (n === 0 ? ' hope' : ' fear') : ''}${secret ? ' secret' : ''}`, title: secret ? `${name}: secret` : `${detail.label}: ${value}${discarded ? ' (discarded)' : ''}` },
@@ -234,16 +242,17 @@ function rollContent(roll: RollMessage): HTMLElement {
     el('span', { class: 'roll-equals' }, '='),
     el('div', { class: 'roll-total' }, el('span', {}, 'TOTAL'), el('strong', {}, secret ? '?' : String(m.total))));
   const body = el('div', { class: 'roll-body' },
-    sourcePreview(el('div', { class: 'roll-title' }, `${m.label ?? (secret || revealed ? 'Secret roll' : duality ? 'Duality roll' : 'Dice roll')}${m.source?.split(',').includes('reaction') ? ' - Reaction roll' : ''}`), m.rollSource), equation);
+    sourcePreview(el('div', { class: 'roll-title' }, rollTitle(m, secret || !!revealed, duality)), m.rollSource), equation);
   if (revealed) body.append(el('p', { class: 'roll-secret-note' }, 'Secret – players see ? instead of the numbers'));
   if (secret) return body;
   if (duality) {
     const r = dualityResult(values, m.total);
     const outcome = m.deathResult?.outcome ?? (r.outcome === 'crit' ? 'crit' : (m.outcome ?? r.outcome));
-    const badges = el('div', { class: 'roll-outcomes' }, el('span', { class: `roll-outcome ${outcome}` }, OUTCOME_LABEL[outcome]));
+    const badges = el('div', { class: 'roll-outcomes' }, el('span', { class: `roll-outcome ${outcome}` }, sharedText(`roll.outcome.${outcome}`)));
     if (typeof m.difficulty === 'number') {
       const success = dualitySucceeds(r, m.difficulty);
-      badges.append(el('span', { class: `roll-outcome ${success ? 'success' : 'failure'}` }, `${success ? 'Success' : 'Failure'} / Difficulty ${m.difficulty}`));
+      badges.append(el('span', { class: `roll-outcome ${success ? 'success' : 'failure'}` },
+        sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
     body.append(badges);
     if (m.deathResult) body.append(el('p', { class: 'muted' }, `Adjusted Hope ${m.deathResult.adjustedHope} (${signed(m.deathResult.bonus)} bonus) · Recovery ${m.deathResult.budget}${m.deathResult.converted ? " · Won't Stay Dead" : ''}${m.deathResult.claimed ? ' · Recovery resolved' : ''}`));
@@ -309,7 +318,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
                                rollActions?: (m: RollMessage | ChatMessage) => HTMLElement | null): HTMLElement {
   const m = e.m;
   const time = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const sender = m.fromId === 'dm' ? 'Gamemaster' : m.from;
+  const sender = m.fromId === 'dm' ? sharedText('chat.gmName') : m.from;
   const initial = sender.slice(0, 1).toUpperCase();
   const hasPortrait = m.fromId !== 'dm' && m.fromArtwork && /^\/a\/[a-zA-Z0-9_-]+\.img$/.test(m.fromArtwork);
   const avatar = el('span', { class: 'message-avatar' }, ...(hasPortrait ? [] : [initial]));
@@ -338,25 +347,25 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   }
   if (system && e.kind === 'chat') {
     const lines = e.m.text.split('\n');
-    card.append(el('div', { class: 'system-banner' }, el('strong', {}, system === 'newSession' ? 'New session' : 'Scene ended')),
+    card.append(el('div', { class: 'system-banner' }, el('strong', {}, sharedText(system === 'newSession' ? 'chat.banner.newSession' : 'chat.banner.sceneEnded'))),
       el('div', { class: 'rest-subtitle' }, lines[1] ?? ''),
       el('ul', { class: 'rest-moves' }, ...lines.slice(2).map((l: string) => el('li', {}, l.replace(/^• /, '')))));
     return card;
   }
   if (helpAlly) {
     card.append(
-      el('div', { class: 'help-ally-banner' }, el('strong', {}, 'Help an Ally'), el('span', {}, `d${helpAlly.die} advantage`)),
+      el('div', { class: 'help-ally-banner' }, el('strong', {}, sharedText('chat.banner.helpAlly')), el('span', {}, sharedText('help.card.die', { die: helpAlly.die }))),
       el('div', { class: 'help-ally-pair' }, el('strong', {}, helpAlly.helper), el('span', { class: 'help-ally-arrow', ariaHidden: 'true' }, '→'), el('strong', {}, helpAlly.ally)),
       el('div', { class: 'help-ally-details' },
-        el('span', {}, helpAlly.feature ?? 'Standard help'),
-        el('span', {}, helpAlly.hopeSpent ? `${helpAlly.hopeSpent} Hope spent` : 'No Hope spent'),
-        ...(helpAlly.spellcastOnly ? [el('span', {}, 'Spellcast only')] : [])),
-      ...(helpAlly.evasion ? [el('div', { class: 'help-ally-bonus' }, `Helper armor: +${helpAlly.evasion} Evasion to both characters`)] : []));
+        el('span', {}, helpAlly.feature ?? sharedText('help.card.standard')),
+        el('span', {}, helpAlly.hopeSpent ? sharedText('help.card.hopeSpent', { amount: helpAlly.hopeSpent }) : sharedText('help.card.noHope')),
+        ...(helpAlly.spellcastOnly ? [el('span', {}, sharedText('help.card.spellcastOnly'))] : [])),
+      ...(helpAlly.evasion ? [el('div', { class: 'help-ally-bonus' }, sharedText('help.helperArmor', { amount: helpAlly.evasion }))] : []));
     return card;
   }
   if (report) {
     card.append(el('div', { class: 'rest-banner' },
-      el('strong', {}, report.kind === 'long' ? 'Long rest' : 'Short rest')),
+      el('strong', {}, sharedText(report.kind === 'long' ? 'chat.banner.longRest' : 'chat.banner.shortRest'))),
     el('div', { class: 'rest-subtitle' }, report.subtitle),
     el('ul', { class: 'rest-moves' }, ...report.lines.map((l) => el('li', {}, l))));
     if (e.kind === 'chat' && rollActions && (e.m.restDice?.length || e.m.actionBenefits)) {
@@ -366,21 +375,22 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     return card;
   }
   if (damage) {
-    card.append(el('div', { class: 'damage-banner' }, el('strong', {}, 'Damage taken'), el('span', { class: `damage-tag ${damage.type}` }, damage.type)),
+    card.append(el('div', { class: 'damage-banner' }, el('strong', {}, sharedText('chat.banner.damageTaken')), el('span', { class: `damage-tag ${damage.type}` }, damage.type)),
     el('div', { class: 'damage-hero' },
       el('div', { class: `damage-hp${damage.hp ? '' : ' none'}` },
-        el('strong', {}, damage.hp ? `−${damage.hp}` : '0'), el('span', {}, 'HP marked')),
+        el('strong', {}, damage.hp ? `−${damage.hp}` : '0'), el('span', {}, sharedText('chat.damage.hpMarked'))),
       el('div', { class: 'damage-facts' },
         el('div', { class: 'damage-name' }, damage.name),
         el('div', { class: 'damage-amount' }, String(damage.input),
           ...(damage.damage !== damage.input ? [el('span', { class: 'damage-arrow' }, ' → '), el('strong', {}, String(damage.damage))] : []),
-          ' damage'),
-        el('span', { class: `damage-severity${damage.severity === 'Negated' ? ' negated' : ''}` }, damage.severity))));
+          ` ${sharedText('chat.damage.word')}`),
+        // Task TX2c: a negated hit is styled by the same damage.negated text its report shows.
+        el('span', { class: `damage-severity${damage.severity === sharedText('damage.negated') ? ' negated' : ''}` }, damage.severity))));
     if (damage.lines.length) card.append(el('ul', { class: 'damage-lines' }, ...damage.lines.map((l) => el('li', {}, l))));
     return card;
   }
   if (action) {
-    card.append(el('div', { class: 'action-banner' }, el('strong', {}, e.kind === 'chat' && isDeathMoveReport(e.m, action.title) ? 'Death move' : 'Action used')),
+    card.append(el('div', { class: 'action-banner' }, el('strong', {}, e.kind === 'chat' && isDeathMoveReport(e.m, action.title) ? sharedText('chat.banner.deathMove') : sharedText('chat.banner.actionUsed'))),
       sourcePreview(el('div', { class: 'action-title' }, action.title), m.rollSource),
       el('ul', { class: 'action-lines' }, ...action.lines.map((l) => el('li', {}, l))));
     const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls) : null;
@@ -392,7 +402,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     return card;
   }
   if (reaction && e.kind === 'chat') {
-    card.append(el('div', { class: 'reaction-banner' }, `${reaction.trait} Reaction Roll`));
+    card.append(el('div', { class: 'reaction-banner' }, sharedText('chat.reactionPrompt', { trait: reaction.trait })));
     if (rollActions) {
       const actions = rollActions(e.m);
       if (actions) card.append(actions);
