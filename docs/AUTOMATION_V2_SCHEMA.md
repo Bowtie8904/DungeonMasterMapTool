@@ -1345,14 +1345,19 @@ level); a card above `maxLevel`, an empty name or lender, or a missing picker fa
 `{name, level, from}` to `as` (type `{object: {name: string, level: number, from: string}}`) and emits `{type: "borrowCard", source,
 actor, card, level, maxLevel}`. The source's other steps pay for the card (the cost may read `results.<as>.level`) and report it. The
 sheet's picker is Copycat's dialog (`pickCopycatCard`: the host's `GET /api/copycat/<id>` list of the other active characters' catalog
-cards of level 1-8, searchable, with each card's Hope cost and the unaffordable ones disabled). That list is fetched when the player
+cards of level 1 to the step's `maxLevel`, searchable, with each card's Hope cost and the unaffordable ones disabled).
+
+**A card borrows because of this step, not its name.** A card whose automation has a `borrowCard` step is a *borrowing card*
+(`CopycatCards.borrows`, `borrowsCards` in copycat.ts): only such a row keeps a `borrowedCard` through a save, the candidate list
+requires one in the borrower's loadout, and a borrowing card is never offered or accepted as the card to borrow. Every row that
+holds a `borrowedCard` contributes the borrowed card's rules. The keys of a borrowed card keep the fixed `Copycat/<card>` namespace. That list is fetched when the player
 presses the button, not before a roll, so no round trip precedes a visible roll.
 
 **Host.** `AutomationBatch` checks the operation (closed shape; `level` 1 to `maxLevel`; the source is a card of the batch's
 snapshot; at most one per batch; never in a claim) and returns it in `Result.borrowings`. `OnlineSessionServer.applyBorrowing` then
 applies it to the acting sheet before the batch is saved, in its transaction: the source row must be the acting character's own
-Copycat card (by its instance ID); the lender must be another active character who still holds the card in the loadout, and the card
-must not be Copycat; the card's catalog level must be the operation's `level` (409 "That card's level changed" otherwise, so the
+borrowing card (by its instance ID); the lender must be another active character who still holds the card in the loadout, and the card
+must not be a borrowing card; the card's catalog level must be the operation's `level` (409 "That card's level changed" otherwise, so the
 browser's cost followed from the real level); `installBorrowedCard` (shared with v1's host action) ends the card borrowed before and
 stores the copy of the catalog card on the row as `borrowedCard` (`CopycatCards.prepare`) and raises `compendiumRevision`. The
 batch's own operations paid the Hope and spent the use. As everywhere (user decision: no anti-cheat), the host trusts the batch's `maxLevel`, Hope spend and use like any other v2 batch: it does not

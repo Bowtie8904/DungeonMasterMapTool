@@ -59,15 +59,18 @@ final class AutomationBatchEndpoint extends SessionService {
                 Campaign.Actor borrower = sheets().ownedActor(playerId, ctx.pathParam("id"));
                 if (borrower.isDisabled()) throw new IllegalArgumentException("This actor is disabled.");
                 ObjectNode own = sheets().storedSheet(borrower.getId());
-                if (CopycatCards.activeCard(own, "Copycat") == null)
+                JsonNode copycat = CopycatCards.activeBorrower(own);
+                if (copycat == null)
                     throw new IllegalArgumentException("Copycat must be in your active loadout.");
+                int maxLevel = CopycatCards.borrowStep(copycat).path("maxLevel").asInt();
                 Map<String, ObjectNode> unique = new TreeMap<>();
                 for (Campaign.Actor actor : campaign().getActors()) {
                     if (actor.isDisabled() || actor.getId().equals(borrower.getId())) continue;
                     for (JsonNode loaded : sheets().storedSheet(actor.getId()).path("loadout")) {
                         String name = loaded.path("name").asText();
                         JsonNode catalog = sheets().catalogDomainCard(name);
-                        if (catalog == null || "Copycat".equals(name) || catalog.path("level").asInt() < 1 || catalog.path("level").asInt() > 8) continue;
+                        if (catalog == null || CopycatCards.borrows(catalog) || catalog.path("level").asInt() < 1
+                                || catalog.path("level").asInt() > maxLevel) continue;
                         ObjectNode candidate = MAPPER.createObjectNode().put("actorId", actor.getId()).put("actorName", actor.getName());
                         ObjectNode card = CopycatCards.prepare(catalog, own);
                         // Candidates display ordinary rules; the embedded rules are namespaced only on activation.
@@ -118,15 +121,15 @@ final class AutomationBatchEndpoint extends SessionService {
         String actorId = borrower.getId();
         ObjectNode copycat = null;
         for (JsonNode node : sheet.path("loadout"))
-            if (node instanceof ObjectNode card && "Copycat".equals(card.path("name").asText())
+            if (node instanceof ObjectNode card && CopycatCards.borrows(card)
                     && borrowing.source().equals(card.path("instanceId").asText())) copycat = card;
         if (copycat == null) throw new AutomationBatch.Rejection(400, "Copycat must be in your active loadout.", actorId);
         Campaign.Actor source = campaign().actor(borrowing.actor());
-        if (source == null || source.isDisabled() || source.getId().equals(actorId) || "Copycat".equals(borrowing.card()))
+        JsonNode catalog = sheets().catalogDomainCard(borrowing.card());
+        if (source == null || source.isDisabled() || source.getId().equals(actorId) || catalog != null && CopycatCards.borrows(catalog))
             throw new AutomationBatch.Rejection(400, "Choose a domain card from another actor's active loadout.", actorId);
         if (CopycatCards.activeCard(sheets().storedSheet(source.getId()), borrowing.card()) == null)
             throw new AutomationBatch.Rejection(409, "The source has vaulted or removed that card. Choose again.", actorId);
-        JsonNode catalog = sheets().catalogDomainCard(borrowing.card());
         if (catalog == null) throw new AutomationBatch.Rejection(400, "The copied card is no longer in the domain catalog.", actorId);
         int level = catalog.path("level").asInt();
         if (level < 1 || level > borrowing.maxLevel() || level != borrowing.level())

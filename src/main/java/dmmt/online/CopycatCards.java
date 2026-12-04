@@ -11,13 +11,43 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Copycat's embedded card is host-owned and its automation is always rebuilt from the catalog. */
+/**
+ * Card borrowing (Copycat). A card borrows other cards when its automation has a {@code borrowCard} step, and only such a row
+ * keeps a {@code borrowedCard}. The embedded card is host-owned and its automation is always rebuilt from the catalog. Its keys
+ * use the fixed {@code Copycat/<card>} namespace.
+ */
 final class CopycatCards {
     private CopycatCards() {}
 
     static JsonNode activeCard(JsonNode sheet, String name) {
         for (JsonNode card : sheet.path("loadout"))
             if (name.equals(card.path("name").asText())) return card;
+        return null;
+    }
+
+    /** The card's {@code borrowCard} step (the validator allows it only directly in an action rule), or null. */
+    static JsonNode borrowStep(JsonNode card) {
+        for (JsonNode rule : card.path("automation").path("rules")) {
+            if (!"action".equals(rule.path("trigger").path("type").asText())) continue;
+            for (JsonNode step : rule.path("steps")) if ("borrowCard".equals(step.path("type").asText())) return step;
+        }
+        return null;
+    }
+
+    /** Whether the card borrows other cards: its automation has a {@code borrowCard} step. */
+    static boolean borrows(JsonNode card) {
+        return borrowStep(card) != null;
+    }
+
+    /** The first loadout card that borrows other cards, or null. */
+    static JsonNode activeBorrower(JsonNode sheet) {
+        for (JsonNode card : sheet.path("loadout")) if (borrows(card)) return card;
+        return null;
+    }
+
+    /** The first loadout card that holds a borrowed card, or null. */
+    static JsonNode activeBorrowing(JsonNode sheet) {
+        for (JsonNode card : sheet.path("loadout")) if (card.path("borrowedCard").isObject()) return card;
         return null;
     }
 
@@ -146,11 +176,12 @@ final class CopycatCards {
             for (JsonNode entry : saved.path(location)) {
                 if (!(entry instanceof ObjectNode card)) continue;
                 card.remove("borrowedCard");
-                if (!"Copycat".equals(card.path("name").asText())) continue;
+                if (!borrows(card)) continue;
+                String name = card.path("name").asText();
                 JsonNode original = null;
                 for (String priorLocation : List.of("loadout", "vault"))
                     for (JsonNode prior : previous.path(priorLocation))
-                        if ("Copycat".equals(prior.path("name").asText())) original = prior;
+                        if (name.equals(prior.path("name").asText())) original = prior;
                 if (original != null && original.path("borrowedCard").isObject()) {
                     card.set("borrowedCard", original.path("borrowedCard").deepCopy());
                     // Task N2: a v2 copied card keeps its Banish difficulty in its saved automation state (state.banishDifficulty),
@@ -165,7 +196,7 @@ final class CopycatCards {
             ObjectNode sheet = entry.getValue();
             for (String location : List.of("loadout", "vault"))
                 for (JsonNode node : sheet.path(location)) {
-                    if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText()) || !card.path("borrowedCard").isObject()) continue;
+                    if (!(node instanceof ObjectNode card) || !card.path("borrowedCard").isObject()) continue;
                     JsonNode source = party.get(card.path("borrowedCard").path("sourceActorId").asText());
                     if (rested(sheet, previousParty.getOrDefault(entry.getKey(), sheet))
                             || source == null || activeCard(source, card.path("borrowedCard").path("card").path("name").asText()) == null)
@@ -179,8 +210,8 @@ final class CopycatCards {
                 String key = effect.path("sourceKey").asText();
                 if (!key.startsWith("card:Copycat/")) continue;
                 JsonNode caster = party.get(effect.path("sourceActorId").asText());
-                JsonNode copycat = caster == null ? null : activeCard(caster, "Copycat");
-                String activeKey = copycat == null || !copycat.path("borrowedCard").isObject() ? ""
+                JsonNode copycat = caster == null ? null : activeBorrowing(caster);
+                String activeKey = copycat == null ? ""
                         : "card:Copycat/" + copycat.path("borrowedCard").path("card").path("name").asText();
                 if (activeKey.isEmpty() || !(key.equals(activeKey) || key.startsWith(activeKey + "/"))) effects.remove(i);
             }
@@ -189,8 +220,8 @@ final class CopycatCards {
 
     static List<JsonNode> borrowedAutomation(JsonNode sheet) {
         List<JsonNode> out = new ArrayList<>();
-        JsonNode copycat = activeCard(sheet, "Copycat");
-        if (copycat != null && copycat.path("borrowedCard").isObject())
+        JsonNode copycat = activeBorrowing(sheet);
+        if (copycat != null)
             out.add(copycat.path("borrowedCard").path("card").path("automation"));
         return out;
     }

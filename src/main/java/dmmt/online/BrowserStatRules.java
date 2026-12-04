@@ -105,13 +105,13 @@ final class BrowserStatRules {
         return Js.truthy(armor) ? armor : null;
     }
 
-    /** {@code activeCards}: the loadout, with Copycat's borrowed card after it while its source actor is enabled. */
+    /** {@code activeCards}: the loadout, each borrowed card after the card that holds it while its source actor is enabled. */
     private List<JsonNode> activeCards() {
         List<JsonNode> out = new ArrayList<>();
         for (JsonNode card : sheet.path("loadout")) {
             out.add(card);
             JsonNode borrowed = card.get("borrowedCard");
-            if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed)
+            if (Js.truthy(borrowed)
                     && !disabledActors.contains(borrowed.path("sourceActorId").asText("")))
                 out.add(borrowed.path("card"));
         }

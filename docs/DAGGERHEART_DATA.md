@@ -633,6 +633,15 @@ Class, subclass, domain, ancestry, weapon, armor and item mechanics are all expr
 described above. The behavior of each area (resources and pools, stances, companions, summons, forms, mitigation,
 posted-roll changes, host-linked workflows and so on) is documented in the [schema reference](AUTOMATION_V2_SCHEMA.md). The maintained catalogs remain the source of truth for individual entries.
 
+### Rules that come from data, not names
+
+The host and the browser never recognise an entry by its name. A special behaviour follows from the entry's data, so a renamed or
+new entry with the same data behaves the same:
+
+- **Card borrowing.** A domain card whose automation has a `borrowCard` step (an action rule's step) is a borrowing card, as
+  Copycat is. Only such a card keeps a borrowed card, and it is never offered as a card to borrow. The step's `maxLevel` caps the
+  cards offered.
+
 ## Saved automation state
 
 Saved sheets carry an opaque per-sheet `instanceId` on top-level feature, heritage, card, weapon, armor and

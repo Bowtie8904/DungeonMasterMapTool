@@ -45,8 +45,9 @@ describe('Copycat', () => {
     const choices = uniqueCopycatCandidates([
       candidate('other', 'Eight', 8), candidate('self', 'Mine', 1), candidate('other', 'Five', 5),
       candidate('third', 'Five', 5), candidate('other', 'One', 1), candidate('other', 'Nine', 9),
-      candidate('other', 'Copycat', 8),
-    ], 'self');
+      { actorId: 'other', actorName: 'other', card: { ...card('Copycat', 8), automation: { rules: [{ id: 'use', trigger: { type: 'action' },
+        steps: [{ type: 'borrowCard', prompt: 'Choose', maxLevel: 8, as: 'copied' }] }] } } },
+    ], 'self', 8);
     expect(choices.map(choice => choice.card.name)).toEqual(['One', 'Five', 'Eight']);
     expect(choices[1].actorId).toBe('other');
   });

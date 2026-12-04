@@ -27,7 +27,7 @@ final class InvisibilityEffects {
     private static boolean activeSource(JsonNode sheet, String key) {
         if (sheet == null) return false;
         if (COPIED_SOURCE_KEY.equals(key)) {
-            JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
+            JsonNode copycat = CopycatCards.activeBorrowing(sheet);
             return copycat != null && "Invisibility".equals(copycat.path("borrowedCard").path("card").path("name").asText());
         }
         if (!SOURCE_KEY.equals(key)) return false;

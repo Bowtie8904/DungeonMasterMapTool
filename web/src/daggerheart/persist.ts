@@ -41,7 +41,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   restMetadata('consumables', c.inventory.filter((i) => !i.custom && i.type === 'consumable'));
   equipment('domain-cards', [...c.loadout, ...c.vault]);
   for (const card of [...c.loadout, ...c.vault]) {
-    if (card.name !== 'Copycat' || !card.borrowedCard) continue;
+    if (!card.borrowedCard) continue;
     const entry = entries('domain-cards').find(entry => entry.name === card.borrowedCard!.card.name);
     if (entry) card.borrowedCard.card = prepareBorrowedCard({ ...card.borrowedCard.card, automation: entry.automation, spells: entry.spells });
   }

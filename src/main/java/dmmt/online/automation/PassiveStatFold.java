@@ -822,7 +822,7 @@ public final class PassiveStatFold {
         for (JsonNode card : sheet.path("loadout")) {
             add(out, legacyOut, name(card), card.get("automation"));
             JsonNode borrowed = card.get("borrowedCard");
-            if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
+            if (Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
                 JsonNode copied = borrowed.get("card");
                 if (copied != null && copied.isObject()) add(out, legacyOut, name(copied), copied.get("automation"));
             }
@@ -1022,7 +1022,7 @@ public final class PassiveStatFold {
         for (JsonNode card : sheet.path("loadout")) {
             ordered.add(card.get("automation"));
             JsonNode borrowed = card.get("borrowedCard");
-            if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
+            if (Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
                 JsonNode card2 = borrowed.get("card");
                 if (card2 != null && card2.isObject()) {
                     ordered.add(card2.get("automation"));
