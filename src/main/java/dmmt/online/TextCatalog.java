@@ -569,7 +569,6 @@ public final class TextCatalog {
             Map.entry("period.shortRest", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("period.subtitle.scene", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("period.subtitle.session", new Spec(Kind.TEMPLATE, List.of())),
-            Map.entry("period.tokensCleared", new Spec(Kind.TEMPLATE, List.of("effects"))),
             Map.entry("period.usesRefreshed", new Spec(Kind.PLURAL, List.of("count"))),
             Map.entry("report.ancestry", new Spec(Kind.TEMPLATE, List.of("ancestry", "feature"))),
             Map.entry("report.card.swap", new Spec(Kind.TEMPLATE, List.of("card", "take"))),
