@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { App } from './app';
+import { ToolsPanel } from './tools-panel';
 
 function fixture() {
   const context = {
     accountColorKey: '', drawingColor: '#55aa33', colorSelection: null as string | null,
     colorInput: { value: '#55aa33' }, measureColorInput: { value: '#80d8ff' },
-    view: { measurementColor: '#80d8ff', invalidate: vi.fn() }, readStyle: vi.fn(),
+    host: { view: { measurementColor: '#80d8ff', invalidate: vi.fn() } }, readStyle: vi.fn(),
   };
   const apply = (campaign: string, player: string, color?: string) =>
-    Reflect.get(App.prototype, 'setAccountColor').call(context, campaign, player, color);
+    Reflect.get(ToolsPanel.prototype, 'setAccountColor').call(context, campaign, player, color);
   return { context, apply };
 }
 
@@ -19,14 +19,14 @@ describe('account color defaults', () => {
     expect(context.colorInput.value).toBe('#2979ff');
     expect(context.drawingColor).toBe('#2979ff');
     expect(context.measureColorInput.value).toBe('#2979ff');
-    expect(context.view.measurementColor).toBe('#2979ff');
+    expect(context.host.view.measurementColor).toBe('#2979ff');
     context.colorInput.value = '#ff9100';
     context.measureColorInput.value = '#ffd600';
-    context.view.measurementColor = '#ffd600';
+    context.host.view.measurementColor = '#ffd600';
     apply('campaign', 'player', '#2979ff');
     expect(context.colorInput.value).toBe('#ff9100');
     expect(context.measureColorInput.value).toBe('#ffd600');
-    expect(context.view.measurementColor).toBe('#ffd600');
+    expect(context.host.view.measurementColor).toBe('#ffd600');
     expect(context.readStyle).toHaveBeenCalledTimes(1);
   });
 
@@ -38,7 +38,7 @@ describe('account color defaults', () => {
     apply('another-campaign', 'player', '#00c853');
     expect(context.colorInput.value).toBe('#123456');
     expect(context.drawingColor).toBe('#00c853');
-    expect(context.view.measurementColor).toBe('#00c853');
+    expect(context.host.view.measurementColor).toBe('#00c853');
     context.colorSelection = null;
     apply('another-campaign', 'another-player', '#ffd600');
     expect(context.colorInput.value).toBe('#ffd600');

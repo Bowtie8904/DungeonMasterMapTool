@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from './app';
-import type { Actor } from './protocol';
+import { PlayerShortcuts } from './player-shortcuts';
+import { ToolsPanel } from './tools-panel';
+import type { Actor } from '../protocol';
 
 class Target {
   isContentEditable = false;
@@ -30,21 +31,29 @@ function fixture() {
   const view = { tool: 'draw', measureMode: 'radius', paused: false, focusActor: vi.fn(() => true) };
   const measure = { disabled: false, click: vi.fn(() => { view.tool = 'measure'; toolsHidden = false; }) };
   const distance = { click: vi.fn(() => { view.tool = 'measure'; view.measureMode = 'distance'; }) };
+  const toolButtons = new Map([['measure', measure]]);
+  const closeTools = vi.fn();
+  const tools = Object.create(ToolsPanel.prototype) as ToolsPanel;
+  Object.assign(tools, { host: { view }, toolButtons, distanceRulerButton: distance,
+    flyout: { classList: { contains: () => toolsHidden } }, closeTools });
   const context = {
     myActors: [{ ...actor, id: 'disabled', disabled: true }, actor],
-    ensureSheet: vi.fn().mockResolvedValue(handle),
-    sheetWindows: new Map<string, typeof win | typeof other>([[actor.id, win], ['other', other]]),
-    quickAccessButton: new Target(), toast: vi.fn(),
-    view, toolButtons: new Map([['measure', measure]]), distanceRulerButton: distance,
-    flyout: { classList: { contains: () => toolsHidden } }, closeTools: vi.fn(),
+    sheets: {
+      ensureSheet: vi.fn().mockResolvedValue(handle),
+      windows: new Map<string, typeof win | typeof other>([[actor.id, win], ['other', other]]),
+      quickAccessButton: new Target(),
+    },
+    view, tools, toast: vi.fn(), undoDrawing: vi.fn(),
+    activeActor: () => context.myActors.find(a => !a.disabled),
   };
+  const shortcuts = new PlayerShortcuts(context as never);
   const press = (key: string, overrides: Partial<KeyboardEvent> = {}) => {
     const event = { key, target: new Target(), preventDefault: vi.fn(), ...overrides };
-    const handled = Reflect.get(App.prototype, 'playerShortcut').call(context, event);
+    const handled = shortcuts.characterShortcut(event as never);
     return { handled, event };
   };
   const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
-  return { actor, context, win, other, handle, measure, distance, press, settle, modal: (open: boolean) => { modal = open; } };
+  return { actor, context, toolButtons, closeTools, win, other, handle, measure, distance, press, settle, modal: (open: boolean) => { modal = open; } };
 }
 
 describe('player character shortcuts', () => {
@@ -58,7 +67,7 @@ describe('player character shortcuts', () => {
       expect(f.win.isOpen).toBe(true);
       expect(f.win.isMinimised).toBe(condensed);
     }
-    expect(f.context.ensureSheet).toHaveBeenCalledWith(f.actor);
+    expect(f.context.sheets.ensureSheet).toHaveBeenCalledWith(f.actor);
     expect(f.win.setOpen).toHaveBeenCalledTimes(1);
     expect(f.win.toggleMinimised).toHaveBeenCalledTimes(2);
   });
@@ -66,10 +75,10 @@ describe('player character shortcuts', () => {
   it('uses the condensed-sheet tray only while that active sheet is open and condensed', async () => {
     const f = fixture();
     for (const [open, condensed, expected] of [
-      [false, false, f.context.quickAccessButton],
-      [true, false, f.context.quickAccessButton],
+      [false, false, f.context.sheets.quickAccessButton],
+      [true, false, f.context.sheets.quickAccessButton],
       [true, true, undefined],
-      [false, true, f.context.quickAccessButton],
+      [false, true, f.context.sheets.quickAccessButton],
     ] as const) {
       f.win.isOpen = open;
       f.win.minimised = condensed;
@@ -103,7 +112,7 @@ describe('player character shortcuts', () => {
     }
     f.modal(true);
     expect(f.press(key).handled).toBe(false);
-    expect(f.context.ensureSheet).not.toHaveBeenCalled();
+    expect(f.context.sheets.ensureSheet).not.toHaveBeenCalled();
     expect(f.measure.click).not.toHaveBeenCalled();
     expect(f.distance.click).not.toHaveBeenCalled();
     expect(f.context.view.focusActor).not.toHaveBeenCalled();
@@ -114,7 +123,7 @@ describe('player character shortcuts', () => {
     expect(f.press('p').handled).toBe(false);
     f.context.myActors = [{ ...f.actor, disabled: true }];
     for (const key of ['c', 'f', 'd', ' ']) expect(f.press(key).handled).toBe(false);
-    expect(f.context.ensureSheet).not.toHaveBeenCalled();
+    expect(f.context.sheets.ensureSheet).not.toHaveBeenCalled();
   });
 
   it('activates Distance ruler without a character, and never closes already-open measure options', () => {
@@ -131,7 +140,7 @@ describe('player character shortcuts', () => {
     }
     expect(f.measure.click).toHaveBeenCalledOnce();
     expect(f.distance.click).toHaveBeenCalledTimes(4);
-    expect(f.context.ensureSheet).not.toHaveBeenCalled();
+    expect(f.context.sheets.ensureSheet).not.toHaveBeenCalled();
   });
 
   it('does not activate the ruler when paused or measurements are unavailable', () => {
@@ -141,7 +150,7 @@ describe('player character shortcuts', () => {
     f.context.view.paused = false;
     f.measure.disabled = true;
     expect(f.press('r').handled).toBe(false);
-    f.context.toolButtons.clear();
+    f.toolButtons.clear();
     expect(f.press('r').handled).toBe(false);
     expect(f.measure.click).not.toHaveBeenCalled();
     expect(f.distance.click).not.toHaveBeenCalled();
@@ -153,18 +162,18 @@ describe('player character shortcuts', () => {
     expect(handled).toBe(true);
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(f.context.view.focusActor).toHaveBeenCalledWith(f.actor.id);
-    expect(f.context.closeTools).toHaveBeenCalledOnce();
+    expect(f.closeTools).toHaveBeenCalledOnce();
     f.context.view.paused = true;
     f.press(' ');
     expect(f.context.view.focusActor).toHaveBeenCalledTimes(2);
-    expect(f.context.ensureSheet).not.toHaveBeenCalled();
+    expect(f.context.sheets.ensureSheet).not.toHaveBeenCalled();
   });
 
   it('leaves tools unchanged with no token and preserves Space activation on interactive controls', () => {
     const f = fixture();
     f.context.view.focusActor.mockReturnValue(false);
     f.press(' ');
-    expect(f.context.closeTools).not.toHaveBeenCalled();
+    expect(f.closeTools).not.toHaveBeenCalled();
     const { handled, event } = f.press(' ', { target: new Target(false, true) as unknown as EventTarget });
     expect(handled).toBe(false);
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -186,7 +195,7 @@ describe('player character shortcuts', () => {
 
   it('reports load failures and unavailable damage actions', async () => {
     const f = fixture();
-    f.context.ensureSheet.mockRejectedValueOnce(new Error('Not connected'));
+    f.context.sheets.ensureSheet.mockRejectedValueOnce(new Error('Not connected'));
     f.press('c');
     await f.settle();
     expect(f.context.toast).toHaveBeenCalledWith('Cannot load the character sheet: Not connected');

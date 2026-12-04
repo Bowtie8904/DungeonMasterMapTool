@@ -2,7 +2,8 @@ import { el } from './core/dom';
 import { renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';
-import { configureDmSheet, hostFetch } from './api';
+import { hostFetch } from './api';
+import { startSession } from './core/session';
 import { installHostTexts, retryTexts } from './daggerheart/text-catalog';
 import { backoffDelay } from './net';
 import { randomId } from './random-id';
@@ -355,7 +356,7 @@ export function startDmChat(root: HTMLElement): DmChatPage {
   const token = location.hash.slice(1);
   history.replaceState(null, '', location.pathname + location.search);
   // Shared-card stock (`GET /api/chat-cards/{id}`) goes through hostFetch with the same bearer and no cookies.
-  if (token) configureDmSheet(token);
+  startSession({ dmSheetToken: token });
   document.title = 'Chat';
   const page = new DmChatPage(token, url => new WebSocket(url) as unknown as SocketLike,
     () => (window as unknown as { dmChatHost?: DmChatHostBridge }).dmChatHost);

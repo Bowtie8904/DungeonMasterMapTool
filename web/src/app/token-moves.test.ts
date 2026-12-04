@@ -1,37 +1,40 @@
 import { describe, expect, it, vi } from 'vitest';
-import { App } from './app';
-import { Store } from './store';
-import type { MoveCommit } from './render';
-import type { ServerMessage, Token } from './protocol';
-import { normalizeState } from './protocol';
+import { mapHandlers } from './handlers/map';
+import { routeMessage, type MessageHandlers } from './message-router';
+import { Store } from '../store';
+import { DrawingHistory } from './drawing-history';
+import { TokenMoves } from './token-moves';
+import type { ServerMessage, Token } from '../protocol';
+import { normalizeState } from '../protocol';
 
 function fixture() {
   const store = new Store();
   const token: Token = { id: 'token', x: 0, y: 0, sizeTiles: 1, controlledBy: ['player'] };
   store.applySnapshot(1, { mapId: 'map', levelId: 'level', tokens: [token] });
-  const context = {
-    store, playerId: 'player', cmdCounter: 0, pendingMoves: new Map<string, MoveCommit>(),
-    pendingDrawings: new Map(), drawingHistory: [], conn: { send: vi.fn((_message: { cmdId: string }) => true) },
+  let commands = 0;
+  const host = {
+    store, playerId: 'player', conn: { send: vi.fn((_message: { cmdId: string }) => true) },
     view: { setMovesInFlight: vi.fn(), setState: vi.fn(), invalidateVision: vi.fn(),
-      corrected: vi.fn(), tokenMoved: vi.fn() },
-    toast: vi.fn(), afterState: vi.fn(),
-    syncInFlight() { Reflect.get(App.prototype, 'syncInFlight').call(context); },
-    restore(id: string, x: number, y: number) { Reflect.get(App.prototype, 'restore').call(context, id, x, y); },
-    onReject(message: ServerMessage) { Reflect.get(App.prototype, 'onReject').call(context, message); },
+      corrected: vi.fn(), tokenMoved: vi.fn(), paused: false },
+    toast: vi.fn(), afterState: vi.fn(), collectBatchedChanges: vi.fn(),
+    nextCommandNumber: () => ++commands,
   };
-  const handle = (message: ServerMessage) => Reflect.get(App.prototype, 'handle').call(context, message);
+  const moves = new TokenMoves(host);
+  const context = { ...host, moves, drawings: new DrawingHistory(host), chat: { replace: vi.fn() }, setPaused: vi.fn() };
+  const handlers = mapHandlers(context as never) as MessageHandlers;
+  const handle = (message: ServerMessage) => routeMessage(handlers, message);
   const move = (x: number) => {
     const current = store.state!.tokens[0];
-    Reflect.get(App.prototype, 'commitMove').call(context,
-      { tokenId: token.id, x, y: 0, prevX: current.x, prevY: current.y });
-    return context.conn.send.mock.lastCall![0];
+    moves.commit({ tokenId: token.id, x, y: 0, prevX: current.x, prevY: current.y });
+    return host.conn.send.mock.lastCall![0];
   };
+  const pendingMoves = () => (Reflect.get(moves, 'pending') as Map<string, unknown>).size;
   const delta = (seq: number, x: number, extra: Partial<Token> = {}) => handle({
     type: 'delta', seq, ops: [{ op: 'tokens', upsert: [{ ...token, x, ...extra }] }],
   });
   const ack = (cmdId: string, seq: number) => handle({ type: 'ack', cmdId, seq });
   const x = () => store.state!.tokens[0]?.x;
-  return { store, context, handle, move, delta, ack, x };
+  return { store, context, handle, move, delta, ack, x, pendingMoves };
 }
 
 describe('online movement reconciliation', () => {
@@ -46,7 +49,7 @@ describe('online movement reconciliation', () => {
     f.ack(first.cmdId, 2);
     f.ack(final.cmdId, 2);
     expect(f.x()).toBe(100);
-    expect(f.context.pendingMoves.size).toBe(0);
+    expect(f.pendingMoves()).toBe(0);
     expect(f.store.movesAwaitingState).toBe(1);
     expect(f.context.view.setMovesInFlight.mock.lastCall![0]).toBeGreaterThan(0);
     f.delta(3, 100);

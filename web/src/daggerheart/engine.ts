@@ -3,6 +3,7 @@
 
 import { formatText, type TextVars } from '../core/util/text-template';
 import { signed } from '../core/util/format';
+import { currentSession } from '../core/session';
 import { CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, tierOf } from './data';
 import { featureOrigin } from './feature-origin';
 import type { RollContribution, RollSource } from '../protocol';
@@ -184,17 +185,6 @@ export function syncResources(c: CharacterSheet): void {
   materializeSharedPools(c);
 }
 
-let gmFear = 0;
-/** The GM's current Fear count (0-12), supplied by the host; `@fear` values read it. */
-export function setGmFear(n: number | undefined): void {
-  gmFear = Math.max(0, Math.floor(n ?? 0));
-}
-
-/** The Fear count last supplied by `setGmFear`. */
-export function gmFearValue(): number {
-  return gmFear;
-}
-
 export function evalValue(value: ModValue | undefined, c: CharacterSheet): number {
   if (typeof value === 'number') return value;
   if (!value) return 0;
@@ -204,7 +194,7 @@ export function evalValue(value: ModValue | undefined, c: CharacterSheet): numbe
   const key = m[2].toLowerCase();
   let n = 0;
   if (key === 'tier') n = tierOf(c.level);
-  else if (key === 'fear') n = gmFear;
+  else if (key === 'fear') n = currentSession().gmFear;
   else if (key === 'hope') n = c.hope.on;
   else if (key.startsWith('cards_')) n = [...c.loadout, ...c.vault].filter((d) => d.domain.toLowerCase() === key.slice(6)).length;
   else if (key === 'level') n = c.level;
@@ -459,8 +449,7 @@ export function isManualOverride(effect: ActiveEffect): boolean {
 let manualCounter = 0;
 
 /**
- * The sheet's Manual override, created on first use as a v2 effect instance, in the shape `convertV1EffectInstance`
- * gives a converted one: its Armor adjustment is a passive `modify`, its recorded edits stay in `manualChanges`.
+ * The sheet's Manual override, created on first use as an effect instance: its Armor adjustment is a passive `modify`, its recorded edits stay in `manualChanges`.
  */
 function manualOverride(c: CharacterSheet): ActiveEffect {
   const existing = c.effects.find(isManualOverride);

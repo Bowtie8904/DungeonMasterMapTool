@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { configureDmSheet } from '../api';
+import { startSession } from '../core/session';
 import { cachedInventoryRarity, fetchCompendiumCategory, fetchCompendiumIndex, invalidateCompendium, needsInventoryRarityCatalogs, refreshInventoryRarities } from './compendium';
 import { loadRulesData } from './rules';
 import { refreshCharacterAutomation } from './persist';
 import { emptyCharacter } from './data';
 
-afterEach(() => { configureDmSheet(''); invalidateCompendium(); vi.unstubAllGlobals(); });
+afterEach(() => { startSession(); invalidateCompendium(); vi.unstubAllGlobals(); });
 
 it('shares downloads across actors, rules and tools without sharing mutable automation', async () => {
   const categories = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items'];
@@ -58,7 +58,7 @@ it('keeps custom fetchers and DM authorization scopes isolated', async () => {
   const other = vi.fn(async () => new Response(JSON.stringify({ entries: [] })));
   await fetchCompendiumCategory('classes', request);
   await fetchCompendiumCategory('classes', other);
-  configureDmSheet('different-grant');
+  startSession({ dmSheetToken: 'different-grant' });
   await fetchCompendiumCategory('classes', request);
   expect(request).toHaveBeenCalledTimes(2);
   expect(other).toHaveBeenCalledTimes(1);
@@ -106,7 +106,7 @@ it('resolves inventory rarity from the scoped catalog without changing sheet dat
   await refreshInventoryRarities();
   expect(cachedInventoryRarity(item)).toBeUndefined();
   expect(cachedInventoryRarity({ ...item, type: 'consumable' })).toBe('Uncommon');
-  configureDmSheet('another-test-scope');
+  startSession({ dmSheetToken: 'another-test-scope' });
   expect(cachedInventoryRarity({ ...item, type: 'consumable' })).toBeUndefined();
 });
 
@@ -127,7 +127,7 @@ it('loads missing inventory catalogs when an initially empty sheet receives item
   expect(needsInventoryRarityCatalogs([item, consumable])).toBe(false);
   expect(cachedInventoryRarity(item)).toBe('Rare');
   expect(fetch.mock.calls.filter(([url]) => url.endsWith('/items'))).toHaveLength(1);
-  configureDmSheet('different-grant');
+  startSession({ dmSheetToken: 'different-grant' });
   expect(needsInventoryRarityCatalogs([item])).toBe(true);
 });
 

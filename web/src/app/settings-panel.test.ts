@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { App } from './app';
-import { confirmDialog, noticeDialog } from './dialogs';
+import { SettingsPanel } from './settings-panel';
+import { confirmDialog, noticeDialog } from '../dialogs';
 
 class Element {
   className = '';
@@ -33,12 +33,12 @@ function fixture() {
   vi.stubGlobal('HTMLElement', Element);
   const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };
   vi.stubGlobal('localStorage', storage);
-  const context = {
-    audio: {}, audioGesture: vi.fn(), updateSoundUi: vi.fn(),
+  const panel = Object.assign(Object.create(SettingsPanel.prototype) as SettingsPanel, {
+    host: { audio: {} }, audioGesture: vi.fn(), updateSoundUi: vi.fn(),
     audioSection: new Element('section'), volumeBox: new Element('div'),
     soundBtn: new Element('button'), soundToggle: new Element('input'),
-  };
-  const section = Reflect.get(App.prototype, 'buildSettings').call(context) as Element;
+  });
+  const section = Reflect.get(SettingsPanel.prototype, 'build').call(panel) as Element;
   const button = section.all().find(node => node.className === 'settings-shortcuts')!;
   return { section, button, body, documentStub, storage };
 }

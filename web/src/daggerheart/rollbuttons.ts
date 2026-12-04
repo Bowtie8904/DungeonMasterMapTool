@@ -2,6 +2,7 @@
 // roll results (Hope, weapon and feature damage), effects of the feature that made the roll, and other features' roll triggers.
 
 import { el } from '../core/dom';
+import { currentSession } from '../core/session';
 import { sharedText } from './text-catalog';
 import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';
@@ -36,8 +37,8 @@ export interface RollButtonHost {
 }
 
 /**
- * The tag of a plain chat roll a v2 rule posted (`requestChatRoll` without damage or spent resource), which v1's
- * card-named roll contexts below never claim: the v2 Invigoration's Hope dice carry v1's `featureAction:` tag for its own trigger.
+ * The tag of a plain chat roll a rule posted (`requestChatRoll` without damage or spent resource), which the card-named roll
+ * contexts below never claim: Invigoration's Hope dice carry a `featureAction:` tag for its own trigger.
  */
 export const V2_PLAIN_ROLL_TAG = 'v2plain';
 
@@ -99,7 +100,7 @@ function parseV2WeaponTag(tags: readonly string[]): { source: string; rule: stri
 
 /**
  * A roll trigger's repeat of a posted roll: `title` names the trigger in the new roll's label, `source` names it in the advantage or
- * disadvantage contribution. `advantageDie`/`disadvantageDie` are the largest sizes automation v2 sources add to v1's own.
+ * disadvantage contribution. `advantageDie`/`disadvantageDie` are the largest sizes the automation sources add.
  */
 export interface RerollSpec { title: string; source: string; die: 'hope' | 'duality'; advantage?: boolean; disadvantage?: boolean;
   advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie }
@@ -245,8 +246,8 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     box.replaceChildren();
     box.hidden = true;
     if (host.isActorActive?.(m.actorId!) === false) return;
-    // A v2 follow-up names its source instance and chat action rule; the button runs exactly that rule. A v1
-    // follow-up (no source rule) is no longer offered: automation v1 is retired.
+    // A follow-up names its source instance and chat action rule; the button runs exactly that rule. A follow-up without a
+    // source rule is not offered.
     if (action.source === undefined || action.rule === undefined) return;
     const sheet = await host.sheet(m.actorId!);
     const followUp = await sheet?.bus.v2FollowUp?.(action.source, action.rule);
@@ -350,12 +351,11 @@ function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null 
   return box;
 }
 
-/** V2 ally-damage reactions used from a damage report (`<message id>:<ts>:<actor>:<source>/<rule>`), this client session. */
-const usedAllyReactions = new Set<string>();
-
 function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
   if (!m.incomingDamage || !m.actorId) return null;
   const box = el('div', { class: 'roll-actions' });
+  // Each reaction is used at most once per damage report and character on this connection.
+  const usedAllyReactions = currentSession().usedAllyReactions;
   const paint = async () => {
     const buttons: HTMLElement[] = [];
     if (host.isActorActive?.(m.actorId!) !== false) for (const id of host.actorIds?.() ?? []) {
@@ -393,10 +393,9 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
   return box;
 }
 
-/** Sources whose roll reward bonus could not be evaluated, already reported this session: a card repaints often. */
-const reportedRewardProblems = new Set<string>();
-
+/** Reports a source whose roll reward bonus could not be evaluated once per connection: a card repaints often. */
 function reportRewardProblem(host: RollButtonHost, key: string, message: string): void {
+  const reportedRewardProblems = currentSession().reportedRewardProblems;
   if (reportedRewardProblems.has(key)) return;
   reportedRewardProblems.add(key);
   host.toast(sharedText('rollButtons.rewardsUnavailable', { problem: message }));
@@ -493,7 +492,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     }));
     const sheets = values.filter((value): value is { actorId: string; sheet: RollButtonSheet } => !!value);
     // Automation v2 after-roll triggers: each sheet this client controls offers its rules for the roll; the sheet selects them by
-    // audience (self on its own roll, ally on another character's roll, any on both), as v1's loop over the sheets does.
+    // audience (self on its own roll, ally on another character's roll, any on both).
     const v2 = (await Promise.all(sheets.map(entry => entry.sheet.bus.v2RollActions?.(m, host.playerId).catch((error: Error) => {
       host.toast(sharedText('rollButtons.triggersUnavailable', { problem: error.message }));
       return [];
