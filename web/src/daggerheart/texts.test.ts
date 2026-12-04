@@ -3,8 +3,9 @@ import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
 import { applyReportLines, countText, damageRollLabel, formatText, noUsesLeftText, notEnoughTrackText, plural, pluralName, templatePlaceholders,
   trackCountText, trackNoun, validateCatalogTexts, validateTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
-import type { ActionDef } from '../automation-v2/v1-types';
 import { catalogFiles, liveCatalog } from '../catalog-fixtures';
+
+type ActionDef = Parameters<typeof blockedTitle>[0];
 
 describe('formatText', () => {
   it('matches the shared conformance cases', () => {
@@ -39,7 +40,7 @@ describe('catalog button labels', () => {
       if (!value || typeof value !== 'object') return;
       const record = value as Record<string, unknown>;
       const name = typeof record.name === 'string' ? record.name : owner;
-      // v2 action rules (converted maintained entries, task R3 onwards) are checked as their v1 actions were.
+      // Action rules (`trigger.type: 'action'`) and any `actions`/`conditionalActions` entry with a label are checked.
       const v2Action = /\.rules\[\d+\]$/.test(path) && typeof record.trigger === 'object' && record.trigger !== null
         && (record.trigger as { type?: unknown }).type === 'action';
       if (name && (/\.(?:actions|conditionalActions)\[\d+\]$/.test(path) || v2Action) && typeof record.label === 'string') {
@@ -57,7 +58,6 @@ describe('catalog button labels', () => {
     for (const file of catalogFiles()) {
       check(liveCatalog(file), file);
     }
-    // The walk reads v1 actions; every v2 rewrite of the maintained catalogs (task K8: 92 left) leaves fewer of them.
     expect(checked.length).toBeGreaterThan(50);
   });
 });
@@ -89,7 +89,7 @@ describe('applied texts', () => {
       .toEqual(['spent 1 Hope', 'Ayla feels better', 'Cleared 2 HP']);
     expect(applyReportLines(undefined, ['a'], {})).toEqual(['a']);
   });
-  it('keeps the cost line by structure, not by its text (task TX2a)', () => {
+  it('keeps the cost line by structure, not by its text', () => {
     // A cost line with any wording stays first when the caller says it leads; a line that only reads like one does not.
     expect(applyReportLines({ report: ['{effects}', 'done'] }, ['paid: 1 Hope', 'Cleared 2 HP'], {}, true)).toEqual(['paid: 1 Hope', 'Cleared 2 HP', 'done']);
     expect(applyReportLines({ report: ['first', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], {}, false)).toEqual(['first', 'spent 1 Hope', 'Cleared 2 HP']);
@@ -97,12 +97,11 @@ describe('applied texts', () => {
 });
 
 describe('per-field overrides', () => {
-  // The v1 roll option texts (rollOptionText, rollOptionAppliedLabel) were retired (task M2).
   it('formats option and blocked texts', () => {
     const option = { label: 'Boost', texts: { name: '{source}', option: 'Big {label}', applied: 'Used {source}' } };
     const s = { source: 'Card', origin: undefined, option } as Parameters<typeof optionRowParts>[0];
     expect(optionRowParts(s)).toEqual({ name: 'Card', text: 'Big Boost' });
-    // Task TX2b: both texts are required, never defaulted.
+    // Both texts are required, never defaulted.
     expect(() => optionRowParts({ ...s, option: { id: 'boost', label: 'Boost', texts: { option: 'Big' } } })).toThrow('Mitigation option "boost" has no texts.name');
     expect(optionRowParts({ ...s, option: { label: 'Boost', texts: { name: 'Nm', option: 'Does it' } } } as typeof s)).toEqual({ name: 'Nm', text: 'Does it' });
     expect(blockedTitle({ label: 'X', texts: { blocked: 'Nope.' } } as ActionDef, 'No Hope', {})).toBe('Nope. No Hope');
@@ -110,7 +109,7 @@ describe('per-field overrides', () => {
   });
 });
 
-// Task TX0: count-dependent wording; TextTemplatesTest.countWording pins the same outputs on the host.
+// Count-dependent wording; TextTemplatesTest.countWording pins the same outputs on the host.
 describe('count wording', () => {
   it('uses the singular for exactly 1 and the plural otherwise', () => {
     expect([plural(1, 'die', 'dice'), plural(0, 'die', 'dice'), plural(2, 'die', 'dice')]).toEqual(['die', 'dice', 'dice']);

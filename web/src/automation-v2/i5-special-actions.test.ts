@@ -1,25 +1,20 @@
-// Task I5: the v1 special card actions (`specialAction`) and Vitality's stored effect. Mass Disguise and Night Terror convert onto
-// generic steps (a new `startCountdown`, `requestChatRoll.values`); Vitality's card action stays v1 for its card vaulting (J4), and
-// its stored effect converts to a `permanent` effect whose `permanentGrants` edit mode reverses exactly as v1's removeVitality.
+// Special card actions on generic steps (Mass Disguise's `startCountdown`, Night Terror's host roll) and Vitality's permanent
+// effect, whose recorded `permanentGrants` sheet edit mode reverses.
 import { describe, expect, it } from 'vitest';
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalog } from '../catalog-fixtures';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import type { ActiveEffect } from '../daggerheart/engine';
 import { removePermanentEffect } from '../daggerheart/permanent-effect';
 import { migrateVitality, removeVitality } from '../daggerheart/vitality';
 import { buildBatch } from './batch';
-import { loadCatalogSources } from './catalog';
-import { convertV1Automation, convertV1VitalityEffect } from './convert-v1';
-import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
-import type { Automation, Rule } from './schema';
+import type { Automation, Effect, Rule } from './schema';
 import { actionReport } from './surfaces';
-import type { Automation as V1Automation } from './v1-types';
-
 import { withTexts } from './test-texts';
-type Entry = { id: string; name: string; automation?: V1Automation };
-const domainCards = JSON.parse(v1CatalogText('domain-cards.json')) as { entries: Entry[] } & Record<string, unknown>;
+
+type Entry = { id: string; name: string; automation?: Automation };
+const domainCards = liveCatalog<{ entries: Entry[] }>('domain-cards');
 const entry = (id: string): Entry => structuredClone(domainCards.entries.find(item => item.id === id)!);
 
 function sheet(card?: Entry): CharacterSheet {
@@ -28,8 +23,7 @@ function sheet(card?: Entry): CharacterSheet {
   c.loadout = [];
   c.hp.on = 0; c.stress.on = 0;
   if (card) c.loadout.push({ name: card.name, domain: 'Midnight', level: 1, recall: 0, cardType: 'Spell', text: '', instanceId: 'c1',
-    automation: convertV1Automation(structuredClone(card.automation), 'domain-cards', '/automation', new Map(), card.name, card.name,
-      { source: card.name }) } as never);
+    automation: structuredClone(card.automation) } as never);
   return c;
 }
 
@@ -44,27 +38,8 @@ async function run(c: CharacterSheet, name: string, fear: number, answers: { amo
   return { result, rolls, src, ctx };
 }
 
-describe('I5 conversion of specialAction', () => {
-  it('converts the maintained Vitality, Mass Disguise and Night Terror (Vitality since J4)', () => {
-    const { legacy } = loadCatalogSources({ ...domainCards, entries: ['mass-disguise', 'night-terror', 'vitality'].map(entry) });
-    expect(legacy).toEqual([]);
-  });
-
-  it('rejects fields v1\'s host ignores beside the kind', () => {
-    const reject = (action: Record<string, unknown>) => {
-      try { convertV1Automation({ actions: [{ id: 'use', label: 'Use', ...action }] }, 'domain-cards', '/automation'); }
-      catch (error) { return (error as CatalogValidationError).diagnostics[0].path; }
-      throw new Error('converted');
-    };
-    expect(reject({ specialAction: 'nightTerror', cost: { hope: 1 } })).toBe('/automation/actions/0/cost');
-    expect(reject({ specialAction: 'massDisguise', cost: { stress: 2 } })).toBe('/automation/actions/0/cost');
-    expect(reject({ specialAction: 'massDisguise', steps: [] })).toBe('/automation/actions/0/steps');
-    expect(reject({ specialAction: 'massDisguise', uses: { max: 1, per: 'rest' } })).toBe('/automation/actions/0/uses');
-  });
-});
-
-describe('I5 parity with v1 (SpecialCardActions.apply)', () => {
-  it('Mass Disguise marks one Stress and starts "Mass Disguise — <character>" at 8, as v1', async () => {
+describe('special card actions', () => {
+  it('Mass Disguise marks one Stress and starts "Mass Disguise — <character>" at 8', async () => {
     const c = sheet(entry('mass-disguise'));
     c.name = 'Ana';
     const { result, src, ctx } = await run(c, 'Mass Disguise', 0);
@@ -91,7 +66,7 @@ describe('I5 parity with v1 (SpecialCardActions.apply)', () => {
     expect(result.operations.map(op => op.type)).toEqual(['use', 'changeFear', 'hostRoll']);
     expect(result.operations.find(op => op.type === 'changeFear')).toEqual(
       { type: 'changeFear', operation: 'clear', requested: 2, before: 3, after: 1 });
-    // `{result}` (the total) and `{fear}` (the Fear the commit left) are the host's; the Java test compares them with v1's lines.
+    // `{result}` (the total) and `{fear}` (the Fear the commit left) are filled by the host.
     const hostRoll = { type: 'hostRoll', source: src.key, label: 'Night Terror damage', count: 2, sides: 6, damage: 'physical',
       consequence: 'Stole and discarded 2 GM Fear (remaining: {fear}). Damage to each Horrified target: {result}.' };
     expect(result.operations.find(op => op.type === 'hostRoll')).toEqual(hostRoll);
@@ -99,7 +74,7 @@ describe('I5 parity with v1 (SpecialCardActions.apply)', () => {
     expect(batch.operations.find(op => op.type === 'hostRoll')).toEqual(hostRoll);
   });
 
-  it('Night Terror with no Fear stolen posts v1\'s two lines and rolls nothing', async () => {
+  it('Night Terror with no Fear stolen posts its two lines and rolls nothing', async () => {
     const c = sheet(entry('night-terror'));
     const { result, rolls, src, ctx } = await run(c, 'Night Terror', 2, { amount: 0 });
     expect(result.status).toBe('completed');
@@ -119,13 +94,13 @@ describe('I5 parity with v1 (SpecialCardActions.apply)', () => {
   });
 });
 
-describe('I5 reuse under another source (criterion 3)', () => {
+describe('the same steps under another source', () => {
   const automation: Automation = { rules: [{ id: 'action-use', label: 'Keep watch', trigger: { type: 'action' }, steps: [
     { type: 'applyEffect', effect: { key: 'Ward', name: 'Ward', kind: 'buff', duration: 'permanent', stacking: 'stack' }, as: 'ward' },
     { type: 'grant', stat: 'stress', amount: 2, lifetime: 'permanent', record: { expr: 'results.ward' } },
     { type: 'startCountdown', name: 'Watch of {who}', values: { who: { expr: 'actor.name' } }, start: { expr: '3 + 1' } },
   ] }] };
-  // Task TX2b: with its required texts, as the row "Sentinel" shows them.
+  // With its required texts, as the row "Sentinel" shows them.
   withTexts(automation, 'Sentinel');
 
   it('runs a permanent recorded grant and a countdown with other names and values', async () => {
@@ -155,61 +130,37 @@ describe('I5 reuse under another source (criterion 3)', () => {
   });
 });
 
-describe('I5 Vitality effect: convertV1VitalityEffect and edit-mode removal parity with v1', () => {
+describe('Vitality permanent effect: edit-mode removal', () => {
   for (const [label, totals, benefits] of [['totals at their slots', { hp: 6, stress: 6 }, ['hp', 'stress', 'thresholds']],
     ['totals above their slots', { hp: 12, stress: 12 }, ['stress', 'hp']], ['one track', { hp: 12, stress: 6 }, ['stress', 'thresholds']]] as const) {
-    it(`reverses the grants exactly as removeVitality (${label})`, () => {
-      // The sheet after v1's Vitality action: the slots already gained, the effect recorded by migrateVitality.
-      const v1 = sheet();
-      v1.vitalityBenefits = [...benefits];
+    it(`records the instance and reverses its grants in edit mode (${label})`, () => {
+      // The sheet after the Vitality action: the slots already gained, the benefits listed and no effect recorded yet.
+      const c = sheet();
+      c.vitalityBenefits = [...benefits];
       for (const stat of ['hp', 'stress'] as const) {
         const gained = (benefits as readonly string[]).includes(stat) ? 1 : 0;
-        v1[stat].slots = 6 + gained; v1[stat].total = Math.max(6 + gained, totals[stat]); v1[stat].on = 6 + gained;
+        c[stat].slots = 6 + gained; c[stat].total = Math.max(6 + gained, totals[stat]); c[stat].on = 6 + gained;
       }
-      const v2 = structuredClone(v1);
-      // The effect v1's migrateVitality recorded (task M2: migrateVitality now records the converted v2 instance itself).
-      const manualChanges: { hp?: number; stress?: number } = {};
-      const vitalityTotalChanges: { hp?: number; stress?: number } = {};
-      for (const stat of ['hp', 'stress'] as const) if ((benefits as readonly string[]).includes(stat)) {
-        manualChanges[stat] = 1;
-        if (v1[stat].total === v1[stat].slots) vitalityTotalChanges[stat] = 1;
-      }
-      const legacy = { id: 'vitality-permanent', name: 'Vitality', kind: 'buff', until: 'manual', source: 'Vitality', vitality: true,
-        manualChanges, vitalityTotalChanges, text: 'Vitality',
-        modifiers: (benefits as readonly string[]).includes('thresholds') ? [{ stat: 'thresholds', value: 2 }] : [] } as unknown as ActiveEffect;
-      v1.effects = [legacy];
-      const converted = convertV1VitalityEffect(legacy);
-      const migrated = structuredClone(v2);
-      migrateVitality(migrated);
-      expect({ ...migrated.effects[0], text: 'Vitality' }).toEqual({ ...converted, text: 'Vitality' });
-      expect(converted).toMatchObject({ id: legacy.id, key: 'Vitality', name: 'Vitality', until: 'permanent', stacking: 'stack', vitality: true });
-      expect(converted.automation?.rules.flatMap(rule => rule.steps))
+      // The tracks before the action: the removal takes back the slot and the total the grant raised.
+      const before = { hp: { slots: 6, total: totals.hp, on: 6 }, stress: { slots: 6, total: totals.stress, on: 6 } };
+      migrateVitality(c);
+      expect(c.effects).toHaveLength(1);
+      expect(c.effects[0]).toMatchObject({ id: 'vitality-permanent', key: 'Vitality', name: 'Vitality', until: 'permanent', stacking: 'stack', vitality: true });
+      expect((c.effects[0] as unknown as Effect).automation?.rules.flatMap(rule => rule.steps))
         .toEqual((benefits as readonly string[]).includes('thresholds') ? [{ type: 'modify', stat: 'thresholds', value: 2 }] : []);
-      v2.effects = [converted as unknown as ActiveEffect];
-      // Reloading the converted sheet (normalizeSheet runs migrateVitality) keeps exactly the one converted effect.
-      const reloaded = normalizeSheet(structuredClone(v2), v2.name);
+      // Reloading the sheet (normalizeSheet runs migrateVitality) keeps exactly the one instance.
+      const reloaded = normalizeSheet(structuredClone(c), c.name);
       expect(reloaded.effects.map(effect => effect.until)).toEqual(['permanent']);
-      expect(reloaded.vitalityBenefits).toEqual(v1.vitalityBenefits);
-      removeVitality(v1, v1.effects[0], true);
-      expect(removePermanentEffect(v2, v2.effects[0], false)).toBe(false);
-      expect(removePermanentEffect(v2, v2.effects[0], true)).toBe(true);
-      for (const stat of ['hp', 'stress'] as const) expect(v2[stat], stat).toEqual(v1[stat]);
-      expect(v2.effects).toEqual([]);
-      // The same markers as v1's removal, so a reload re-creates nothing and the host's save check sees an explicit removal.
-      expect([v2.vitalityBenefits, v2.vitalityEffectRemoved, v2.vitalityRemoval?.editMode])
-        .toEqual([v1.vitalityBenefits, v1.vitalityEffectRemoved, v1.vitalityRemoval?.editMode]);
-      const afterRemoval = normalizeSheet(structuredClone(v2), v2.name);
+      expect(reloaded.vitalityBenefits).toEqual([...benefits]);
+      expect(removePermanentEffect(c, c.effects[0], false)).toBe(false);
+      removeVitality(c, c.effects[0], true);
+      for (const stat of ['hp', 'stress'] as const) expect(c[stat], stat).toEqual(before[stat]);
+      expect(c.effects).toEqual([]);
+      // The removal markers, so a reload re-creates nothing and the host's save check sees an explicit removal.
+      expect([c.vitalityBenefits, c.vitalityEffectRemoved, c.vitalityRemoval?.editMode]).toEqual([[...benefits], true, true]);
+      const afterRemoval = normalizeSheet(structuredClone(c), c.name);
       expect(afterRemoval.effects).toEqual([]);
-      for (const stat of ['hp', 'stress'] as const) expect(afterRemoval[stat], stat).toEqual(v1[stat]);
+      for (const stat of ['hp', 'stress'] as const) expect(afterRemoval[stat], stat).toEqual(before[stat]);
     });
   }
-
-  it('rejects an authored vitality effect and inconsistent records', () => {
-    const path = (fn: () => unknown) => { try { fn(); } catch (error) { return (error as CatalogValidationError).diagnostics[0].path; } throw new Error('converted'); };
-    expect(path(() => convertV1Automation({ actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect',
-      effect: { name: 'Vitality', kind: 'buff', vitality: true } }] }] } as never, 'domain-cards', '/automation'))).toMatch(/vitality$/);
-    expect(path(() => convertV1VitalityEffect({ id: 'v', name: 'Vitality', kind: 'buff', vitality: true, manualChanges: { hp: 1 },
-      vitalityTotalChanges: { stress: 1 } }))).toBe('/effect/vitalityTotalChanges/stress');
-    expect(path(() => convertV1VitalityEffect({ id: 'v', name: 'Vitality', kind: 'buff' }))).toBe('/effect/vitality');
-  });
 });

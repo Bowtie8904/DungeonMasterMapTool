@@ -76,8 +76,7 @@ function setup(readOnly = false, configure?: (c: CharacterSheet) => void, visibl
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   const feature: Feature = { name: 'Magic Gift', source: 'Class', text: 'Complete gift description',
-    automation: { uses: { max: 2, per: 'longRest' }, resources: [{ id: 'gift', label: 'Gift tokens', max: 4, initial: 0 }],
-      actions: [{ id: 'gift', label: 'Gain Hope', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] } };
+    automation: { rules: [] } };
   c.features = [feature];
   c.resources = { gift: 2 };
   c.quickAccessFavorites = [favoriteKey('feature', feature)];

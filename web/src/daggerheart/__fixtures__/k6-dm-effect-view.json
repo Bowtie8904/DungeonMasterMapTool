@@ -1,0 +1,118 @@
+{
+ "blessingTwoOptions": {
+  "key": "Blessing",
+  "name": "Blessing",
+  "kind": "buff",
+  "stacking": "stack",
+  "text": "Holy light.\nGlows.",
+  "automation": {
+   "rules": [
+    {
+     "id": "dm-uses",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "state",
+       "id": "dmUses",
+       "valueType": "number",
+       "initial": 2,
+       "max": 2
+      }
+     ]
+    },
+    {
+     "id": "option-part-1",
+     "label": "Boon 1",
+     "trigger": {
+      "type": "roll",
+      "phase": "before",
+      "on": "attack",
+      "activation": "optional",
+      "audience": "self",
+      "scope": "any"
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "state.dmUses > 0"
+       },
+       "unavailable": "This effect has no uses remaining."
+      },
+      {
+       "type": "rollModifier",
+       "value": 1
+      },
+      {
+       "type": "setState",
+       "state": "dmUses",
+       "value": {
+        "expr": "state.dmUses - 1"
+       }
+      }
+     ],
+     "presentation": {
+      "mergeRollModifier": true,
+      "optionId": "part-1",
+      "selectionGroup": "dm-effect:dm-two"
+     },
+     "texts": {
+      "name": "Blessing",
+      "option": "Boon 1",
+      "applied": "Blessing - Boon 1"
+     }
+    },
+    {
+     "id": "option-part-2",
+     "label": "Boon 2",
+     "trigger": {
+      "type": "roll",
+      "phase": "before",
+      "on": "attack",
+      "activation": "optional",
+      "audience": "self",
+      "scope": "any"
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "state.dmUses > 0"
+       },
+       "unavailable": "This effect has no uses remaining."
+      },
+      {
+       "type": "rollModifier",
+       "value": 2
+      },
+      {
+       "type": "setState",
+       "state": "dmUses",
+       "value": {
+        "expr": "state.dmUses - 1"
+       }
+      }
+     ],
+     "presentation": {
+      "mergeRollModifier": true,
+      "optionId": "part-2",
+      "selectionGroup": "dm-effect:dm-two"
+     },
+     "texts": {
+      "name": "Blessing",
+      "option": "Boon 2",
+      "applied": "Blessing - Boon 2"
+     }
+    }
+   ]
+  },
+  "while": {
+   "expr": "state.dmUses > 0"
+  },
+  "id": "dm-two",
+  "until": "scene",
+  "dmManaged": true
+ }
+}

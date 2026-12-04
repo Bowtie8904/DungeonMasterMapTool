@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type Feature } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
 import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import type { Automation, Reset } from './schema';
@@ -10,7 +9,7 @@ import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './s
 import { runRule } from './runtime';
 import { FakeElement, installFakeDom, openDialog } from './test-dom';
 import { amountDialog, inlineMessage, optionRowText, reportView, resourceReadOnly, rollOptionRow, rollTriggerButton,
-  selectionDialog, sourceRow } from './widgets';
+  diceSelectionDialog, selectionDialog, sourceRow } from './widgets';
 
 const spark: Automation = { rules: [
   { id: 'setup', trigger: { type: 'passive' }, steps: [
@@ -37,9 +36,9 @@ const spark: Automation = { rules: [
   { id: 'after-feature', label: 'Echo', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps: [] },
 ] };
 
-// Task TX2b: the rules carry their required texts, as the feature row shows them with the labels these tests pass (no origin).
+// The rules carry their required texts, as the feature row shows them with the labels these tests pass (no origin).
 const feature = (name: string, automation: Automation): Feature =>
-  ({ source: 'Class', name, text: '', automation: withTexts(automation, name) as unknown as V1Automation });
+  ({ source: 'Class', name, text: '', automation: withTexts(automation, name) });
 
 function setup(automation: Automation = spark, configure?: (c: ReturnType<typeof emptyCharacter>) => void) {
   const c = emptyCharacter('Hero');
@@ -82,7 +81,7 @@ describe('v2 source rows', () => {
     expect((group.children[1] as FakeElement).className).toBe('muted usage-counter');
   });
 
-  it('puts a counter shared by every sheet action at the row end, like a v1 source limit', async () => {
+  it('puts a counter shared by every sheet action at the row end, like a source-wide use limit', async () => {
     installFakeDom();
     const { c, ctx, source } = setup({ rules: [
       { id: 'limit', trigger: { type: 'passive' }, steps: [{ type: 'counter', id: 'source', max: 2, per: 'shortRest' }] },
@@ -102,7 +101,7 @@ describe('v2 source rows', () => {
     expect(existing.text()).toBe('kept');
   });
 
-  it('disables blocked actions with the v1 blocker wording and the configured tooltip prefix', async () => {
+  it('disables blocked actions with the blocker wording and the configured tooltip prefix', async () => {
     installFakeDom();
     const { c, ctx, source } = setup(spark, sheet => {
       sheet.hope.on = 0;
@@ -146,7 +145,7 @@ describe('v2 source rows', () => {
 describe('v2 roll rows', () => {
   const event = () => rollEventContext({ kind: 'action', tags: ['trait:Agility', 'action'] });
 
-  it('renders matching before-roll options with v1 row text, cost, uses and activation', async () => {
+  it('renders matching before-roll options with the row text, cost, uses and activation', async () => {
     installFakeDom();
     const { c, ctx, sources } = setup();
     const views = await rollOptionViews(ctx, sources, event(), { actor: ctx.actor }, () => ({ actor: c.name }));
@@ -255,9 +254,43 @@ describe('v2 dialogs and messages', () => {
     await openDialog(body)!.buttons('Cancel')[0].click();
     expect(await cancelled).toBeUndefined();
   });
+
+  it('picks dice as toggle buttons: one replaces the other when only one may be picked, several are bounded', async () => {
+    const { body } = installFakeDom();
+    const dice = [{ index: 0, sides: 12, face: 3, kept: true, source: 'Hope' }, { index: 1, sides: 12, face: 9, kept: true, source: 'Fear' },
+      { index: 2, sides: 6, face: 2, kept: false, source: 'Advantage' }];
+    const single = diceSelectionDialog({ title: 'Reroll', prompt: 'Pick a die', dice, min: 1, max: 1 });
+    let dialog = openDialog(body, 'Reroll')!;
+    let buttons = dialog.querySelectorAll('button.roll-die');
+    expect(buttons.map(button => button.ariaLabel)).toEqual(['Hope, die 1: d12, rolled 3', 'Fear, die 2: d12, rolled 9',
+      'Advantage, die 3: d6, rolled 2, discarded']);
+    expect(dialog.buttons('Apply')[0].disabled).toBe(true);
+    await buttons[0].click();
+    await buttons[1].click();
+    expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    await dialog.buttons('Apply')[0].click();
+    expect(await single).toEqual([1]);
+
+    const several = diceSelectionDialog({ title: 'Reroll', prompt: 'Pick two', dice, min: 2, max: 2 });
+    dialog = openDialog(body, 'Reroll')!;
+    buttons = dialog.querySelectorAll('button.roll-die');
+    await buttons[2].click();
+    await buttons[0].click();
+    await buttons[1].click();
+    expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true']);
+    await buttons[2].click();
+    expect(dialog.buttons('Apply')[0].disabled).toBe(true);
+    await buttons[1].click();
+    await dialog.buttons('Apply')[0].click();
+    expect(await several).toEqual([0, 1]);
+
+    const cancelled = diceSelectionDialog({ title: 'Reroll', prompt: 'Pick', dice, min: 1, max: 1 });
+    await openDialog(body)!.buttons('Cancel')[0].click();
+    expect(await cancelled).toBeUndefined();
+  });
 });
 
-describe('v2 mode display and mode reports (task F2)', () => {
+describe('v2 mode display and mode reports', () => {
   /** A native mode feature with other names, a different mode group and costs: no feature-specific code reads any of it. */
   const attunement: Automation = { rules: [
     { id: 'attune', label: 'Attune', trigger: { type: 'action' }, steps: [

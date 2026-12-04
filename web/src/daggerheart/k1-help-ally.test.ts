@@ -1,57 +1,54 @@
-// Task K1 (`host-roll-modifier`, Help an Ally): v1 help actions, help dice, Experiences and helper armor Evasion convert to the
-// `helpAlly` step and the `helpDie`/`helpExperiences`/`helpEvasion` declarations; the host builds the ally's help as a v2 effect
-// whose option adds a `helperDie`, rolled in the ordinary roll (sent first) and pooled by the host. The host half is K1HelpAllyTest.
-import { readFileSync, writeFileSync } from 'node:fs';
+// Help an Ally (`host-roll-modifier`): help actions, help dice, Experiences and helper armor Evasion are the `helpAlly` step and the
+// `helpDie`/`helpExperiences`/`helpEvasion` declarations; the host builds the ally's help as a v2 effect whose option adds a
+// `helperDie`, rolled in the ordinary roll (sent first) and pooled by the host. The host half is K1HelpAllyTest, which builds the help
+// effects of the shared fixture `k1-help-ally.json` that these tests put on the sheet.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { v1CatalogText } from '../catalog-fixtures';
-import { convertV1Automation, convertV1EffectInstance, convertV1HelpEffect, helpAllyEffect, v1HelpEffect, type HelpAllyGrant } from '../automation-v2/convert-v1';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
+import { liveCatalog } from '../catalog-fixtures';
 import { sheetSources } from '../automation-v2/dispatch';
 import { emptyBeforeRollFold, foldBeforeRoll, rollVotes, type V2CommitRequest } from '../automation-v2/surfaces';
-import type { Category } from '../automation-v2/schema';
+import type { Automation } from '../automation-v2/schema';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { rollBonus, type ActiveEffect } from './engine';
 import { addHelperDice, helpAllyDie } from './help-ally';
 import { v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollPanel } from './v2-sheet';
-import { openRollDialog, type RollRequest } from './view';
-import type { Automation as V1Automation } from '../automation-v2/v1-types';
+import { openRollDialog, type RollRequest } from './view';
 
-type Source = { id: string; name: string; text?: string; domain?: string; level?: number; recall?: number; automation?: V1Automation;
+
+type Source = { id: string; name: string; text?: string; domain?: string; level?: number; recall?: number; automation?: Automation;
   features?: Source[] };
-const v1 = (file: string): Source[] => JSON.parse(v1CatalogText(file)).entries;
-const classes = v1('classes');
-const cards = v1('domain-cards');
-const armor = v1('armor');
+const entries = (file: string): Source[] => liveCatalog<{ entries: Source[] }>(file).entries;
+const classes = entries('classes');
+const cards = entries('domain-cards');
+const armor = entries('armor');
+const copy = (automation: Automation | undefined) => structuredClone(automation) as Automation;
 
-const convert = (automation: unknown, category: Category, name?: string) =>
-  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), name) as unknown as V1Automation;
-
-/** A helper sheet with the given v1 sources converted, with their instance IDs. */
+/** A helper sheet with the given live sources, with their instance IDs. */
 function helper(setup: { features?: readonly string[]; cards?: readonly string[]; armor?: string }): CharacterSheet {
   const c = emptyCharacter('Helper');
   c.hope.on = 3;
   for (const id of setup.features ?? [])
     for (const feature of classes.find(entry => entry.id === id)!.features!)
       c.features.push({ name: feature.name, text: feature.text ?? '', source: 'Subclass',
-        ...feature.automation && { automation: convert(feature.automation, 'classes', feature.name) } });
+        ...feature.automation && { automation: copy(feature.automation) } });
   for (const name of setup.cards ?? []) {
     const entry = cards.find(item => item.name === name)!;
     c.loadout.push({ name, domain: entry.domain!, type: 'Ability', level: entry.level!, recall: entry.recall!, text: entry.text!,
-      automation: convert(entry.automation, 'domain-cards', name) });
+      automation: copy(entry.automation) });
   }
   if (setup.armor) {
     const entry = armor.find(item => item.name === setup.armor)!;
     c.activeArmor = { name: entry.name, tier: 2, score: 4, major: 8, severe: 16,
-      automation: convert(entry.automation, 'armor', entry.name) };
+      automation: copy(entry.automation) };
   }
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
 
-/** Marks the source use of the v2 instance of the v1 source `legacyKey` (its saved `source` counter). */
+/** Marks the source use of the source with usage key `legacyKey` (its saved `source` counter). */
 function spendSourceUse(c: CharacterSheet, legacyKey: string, per: string): void {
   const source = sheetSources(c).sources.find(item => item.name === legacyKey.slice(legacyKey.indexOf(':') + 1))!;
   c.automationState ??= { version: 1, sources: {} } as never;
@@ -67,87 +64,20 @@ async function offered(c: CharacterSheet) {
     spellcastOnly: choice.spellcastOnly, blocker: choice.blocker })) };
 }
 
-describe('K1 conversion', () => {
-  const rules = (source: Source | undefined, category: Category) =>
-    (convert(source!.automation, category, source!.name) as unknown as { rules: { id: string; steps: unknown[]; condition?: unknown }[] }).rules;
-  const feature = (id: string, name: string) => classes.find(entry => entry.id === id)!.features!.find(item => item.name === name);
-
-  it('converts help actions to a final helpAlly step after their cost and uses, dropping what v1 never sends', () => {
-    expect(rules(feature('bard-wordsmith-mastery', 'Epic Poetry'), 'classes')).toMatchObject([
-      { id: 'help-die', steps: [{ type: 'helpDie', die: 10 }] },
-      { id: 'action-help', steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'helpAlly', die: 10 }],
-        description: 'Narrate the moment as if writing the tale of your ally\'s heroism in a memoir.' }]);
-    const aid = rules(feature('sorcerer-primal-origin-specialization', 'Enchanted Aid'), 'classes');
-    expect(aid.find(rule => rule.id === 'action-use')!.steps).toEqual([{ type: 'spend', resource: { track: 'hope' }, amount: 1 },
-      { type: 'helpAlly', die: 8, spellcastOnly: true }]);
-    expect(rules(feature('bard-wordsmith-specialization', 'Eloquent'), 'classes').find(rule => rule.id === 'action-help')!.steps)
-      .toEqual([{ type: 'use', counter: 'source' }, { type: 'helpAlly', die: 6 }]);
-    // The help action's sendRoll and report (Heavenly Aid) are never sent or posted by v1.
-    const heavenly = rules(feature('summoner-theurgy-specialization', 'Heavenly Aid'), 'classes').find(rule => rule.id === 'action-help')!;
-    expect(JSON.stringify(heavenly)).not.toMatch(/requestChatRoll|"report"/);
-    expect(heavenly.steps.at(-1)).toEqual({ type: 'helpAlly', die: 6 });
-  });
-
-  it('converts Love Guard to a deferred source use spent by the helpEvasion marker', () => {
-    const love = rules(armor.find(entry => entry.id === 'love-guard'), 'armor');
-    expect(love.find(rule => rule.id === 'help-evasion')!.steps).toEqual([{ type: 'helpEvasion', amount: 1, counter: 'source' }]);
-    // v1 ignores the action's own Helper effect step: the Evasion comes from helpAllyEvasion.
-    expect(love.find(rule => rule.id === 'action-use')!.steps).toEqual([{ type: 'spend', resource: { track: 'hope' }, amount: 1 },
-      { type: 'use', counter: 'source', deferred: true }, { type: 'helpAlly', die: 6 }]);
-  });
-
-  it('converts Runic Adrenaline\'s die override behind marked HP and Tactician to the Experiences marker', () => {
-    const runic = rules(cards.find(entry => entry.name === 'Runic Adrenaline'), 'domain-cards');
-    expect(runic[0]).toEqual({ id: 'help-die', trigger: { type: 'passive' }, condition: { expr: 'actor.tracks.hp.marked >= 1' },
-      steps: [{ type: 'helpDie', die: 8 }] });
-    expect(rules(cards.find(entry => entry.name === 'Tactician'), 'domain-cards')[0])
-      .toEqual({ id: 'help-experiences', trigger: { type: 'passive' }, steps: [{ type: 'helpExperiences' }] });
-  });
-
-  it.each([
-    ['an Evasion marker off armor', { helpAllyEvasion: 1, uses: { max: 1, per: 'scene' } }, 'classes', 'helpAllyEvasion'],
-    ['an Evasion marker beside another use limit', { helpAllyEvasion: 1, uses: { max: 2, per: 'scene' } }, 'armor', 'helpAllyEvasion'],
-    ['Experiences off a domain card', { helpAllyExperience: true }, 'armor', 'helpAllyExperience'],
-    ['a die that is no advantage die', { helpAllyDie: { die: 7 } }, 'classes', 'helpAllyDie/die'],
-    ['a help action with a field v1 ignores for help', { actions: [{ id: 'h', label: 'H', helpAlly: { die: 6 }, chatOnly: true }] }, 'classes', 'actions/0/chatOnly'],
-    ['an Evasion help action without a Hope cost', { helpAllyEvasion: 1, uses: { max: 1, per: 'scene' },
-      actions: [{ id: 'h', label: 'H', helpAlly: { die: 6 } }] }, 'armor', 'actions/0/cost'],
-  ] as const)('rejects %s', (_name, automation, category, field) => {
-    try { convert(automation, category); throw new Error('converted'); } catch (error) {
-      expect(error).toBeInstanceOf(CatalogValidationError);
-      expect((error as CatalogValidationError).diagnostics[0].path).toBe(`/automation/${field}`);
-    }
-  });
-});
-
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k1-help-ally.json', import.meta.url));
-const GRANTS: { name: string; grant: HelpAllyGrant }[] = [
-  { name: 'standard help', grant: { id: 'help-1', helper: { id: 'helper', name: 'Helper' }, die: 6 } },
-  { name: 'Enchanted Aid', grant: { id: 'help-2', helper: { id: 'sorcerer', name: 'Sorcerer' }, die: 8, spellcastOnly: true } },
-  { name: 'Tactician help', grant: { id: 'help-3', helper: { id: 'tactician', name: 'Tactician' }, die: 10,
-    experiences: [{ name: 'Teamwork', mod: 2 }, { name: 'Cautious', mod: -1 }] } },
-];
+/** The v2 help effects the host builds (the fixture's `v2`): the standard help (a d6 from Helper), Enchanted Aid (a Spellcast-only d8)
+ * and a Tactician help (a d10 with the helper's Experiences). */
+const CASES = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { cases: Array<{ name: string; v2: { automation?: Automation } }> }).cases;
+type HelpEffect = { automation: Automation };
+const helpEffect = (name: 'standard help' | 'Enchanted Aid' | 'Tactician help') =>
+  structuredClone(CASES.find(item => item.name === name)!.v2) as HelpEffect;
 
-describe('K1 help effect (shared with HelpAllyRules)', () => {
-  it('builds the v2 help effect and converts the v1 one the host built before', () => {
-    const cases = GRANTS.map(({ name, grant }) => ({ name, grant, v1: v1HelpEffect(grant), v2: helpAllyEffect(grant) }));
-    if (process.env.UPDATE_K1_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify({ description: 'Task K1: v1 help effects (HelpAllyRules.effect) and the v2 help effects the host now builds (HelpAllyRules.v2Effect, helpAllyEffect), checked by k1-help-ally.test.ts and K1HelpAllyTest.', cases }, null, 2)}\n`);
-    const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { cases: typeof cases };
-    expect(fixture.cases).toEqual(JSON.parse(JSON.stringify(cases)));
-    for (const item of cases) {
-      expect(convertV1HelpEffect(item.v1)).toEqual(item.v2);
-      expect(convertV1EffectInstance(item.v1)).toEqual(item.v2);
-    }
-    // Only the host's own shape converts.
-    const edited = { ...cases[0].v1, text: 'A d12 die' };
-    expect(() => convertV1HelpEffect(edited)).toThrow(CatalogValidationError);
-  });
-
+describe('the help effect (shared with HelpAllyRules)', () => {
   it('offers the helper die and the Experiences as one option that removes the effect', async () => {
     installFakeDom();
     const c = emptyCharacter('Ally');
     c.hope.on = 2;
-    c.effects.push(helpAllyEffect(GRANTS[2].grant) as unknown as ActiveEffect);
+    c.effects.push(helpEffect('Tactician help') as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();
     const panel = v2RollPanel(c, {}, { tags: ['action', 'trait:Agility'] })!;
     await panel.ready;
@@ -162,7 +92,7 @@ describe('K1 help effect (shared with HelpAllyRules)', () => {
     await reaction.ready;
     expect(reaction.votes()).toEqual({ balance: 0 });
     const spellcast = emptyCharacter('Ally');
-    spellcast.effects.push(helpAllyEffect(GRANTS[1].grant) as unknown as ActiveEffect);
+    spellcast.effects.push(helpEffect('Enchanted Aid') as unknown as ActiveEffect);
     syncAutomationState(spellcast);
     const plain = v2RollPanel(spellcast, {}, { tags: ['action', 'trait:Agility'] })!;
     await plain.ready;
@@ -173,7 +103,7 @@ describe('K1 help effect (shared with HelpAllyRules)', () => {
   });
 
   it('folds and votes a helper die as advantage that is not the roller\'s own', () => {
-    const rule = helpAllyEffect(GRANTS[0].grant).automation!.rules[0];
+    const rule = helpEffect('standard help').automation.rules[0];
     expect(rollVotes([rule])).toEqual({ balance: 1, helpers: 1 });
     const fold = emptyBeforeRollFold();
     expect(foldBeforeRoll(fold, [{ type: 'dualityDice', operation: 'helperDie', size: 6, source: 'effect:help-1' }], 'Help', true)).toBeUndefined();
@@ -182,7 +112,7 @@ describe('K1 help effect (shared with HelpAllyRules)', () => {
 
   it('adds each helper die as its own contribution and names it for the host\'s pool', () => {
     const c = emptyCharacter('Ally');
-    c.effects.push(helpAllyEffect(GRANTS[0].grant) as unknown as ActiveEffect);
+    c.effects.push(helpEffect('standard help') as unknown as ActiveEffect);
     const request = { label: 'Agility', expression: '2d12+3', contributions: [{ label: 'Hope die', expression: '1d12' }] } as RollRequest;
     addHelperDice(c, request, [{ size: 6, source: 'effect:help-1' }], true, []);
     expect(request).toMatchObject({ expression: '2d12+3+1d6', advantagePool: { labels: ['Help from Helper'], sourceKeys: ['effect:help-1'] } });
@@ -196,17 +126,17 @@ describe('K1 help effect (shared with HelpAllyRules)', () => {
   });
 });
 
-// ---- what v1 produced (v1 retired, task M2) ----
-/** The roller's own Advantage contribution v1's roll dialog sent beside the help. */
-const V1_ADVANTAGE: Record<string, unknown> = { 'help alone': [], 'help beside the roller\'s own advantage': [{ label: 'Advantage', expression: '1d6' }],
+// ---- the expected results ----
+/** The roller's own Advantage contribution the roll dialog sends beside the help. */
+const EXPECTED_ADVANTAGE: Record<string, unknown> = { 'help alone': [], 'help beside the roller\'s own advantage': [{ label: 'Advantage', expression: '1d6' }],
   'help declined (a Normal roll)': [] };
-/** v1's Help an Ally dialog with 0 and 1 HP marked: the standard help's die and each help with its die, restriction and blocker. */
+/** The Help an Ally dialog with 0 and 1 HP marked: the standard help's die and each help with its die, restriction and blocker. */
 const help = (text: string, die: number, extra: Record<string, unknown> = {}) => ({ text, die, spellcastOnly: false, ...extra });
 const same = (offer: unknown) => [offer, offer];
 const epic = help('Epic Poetry: Help an Ally: roll d10 advantage (1 Hope)', 10);
 const eloquent = help('Eloquent: Help an Ally without spending Hope (no Hope cost)', 6);
 const loveGuard = help('Love Guard: Helper: spent Hope to help an ally (1 Hope)', 6);
-const V1_OFFERED: Record<string, unknown[]> = {
+const EXPECTED_OFFERED: Record<string, unknown[]> = {
   'Epic Poetry': same({ standard: 10, choices: [epic] }),
   'Enchanted Aid with its swap used': same({ standard: 6, choices: [help('Enchanted Aid: Help an Ally: d8 (1 Hope)', 8, { spellcastOnly: true })] }),
   Eloquent: same({ standard: 6, choices: [eloquent] }),
@@ -216,14 +146,14 @@ const V1_OFFERED: Record<string, unknown[]> = {
   'Runic Adrenaline and Tactician': [{ standard: 6, choices: [] }, { standard: 8, choices: [] }],
 };
 
-describe('K1 roll dialog parity: the v1 help effect (transactional) and the v2 one (sent first)', () => {
+describe('the roll dialog with a help effect (sent first)', () => {
   const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backdrop');
 
   async function roll(choose: (dialog: FakeElement) => Promise<void>) {
     const { body } = installFakeDom();
     const c = emptyCharacter('Ally');
     c.traits.find(trait => trait.name === 'Agility')!.mod = 3;
-    c.effects.push(helpAllyEffect(GRANTS[0].grant) as unknown as ActiveEffect);
+    c.effects.push(helpEffect('standard help') as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();
     const rolls: RollRequest[] = [];
     const commit = vi.fn(async (_request: V2CommitRequest) => true);
@@ -248,19 +178,18 @@ describe('K1 roll dialog parity: the v1 help effect (transactional) and the v2 o
     }, '2d12+1d6+3', true],
     ['help declined (a Normal roll)', async (dialog: FakeElement) => { await button(dialog, 'Normal').click(); }, '2d12+3', false],
   ] as const)('%s', async (_name, choose, expression, advantage) => {
-    // v1 sent `expression` with helpAdvantage `advantage` and the help as a host option (v1 retired, task M2).
     const modern = await roll(choose);
     // The v2 roll carries the help die itself (the host pools it), and removes the help once sent.
     expect(modern.request.expression).toBe(advantage ? `${expression}+1d6` : expression);
     expect(modern.request.hostOptions).toBeUndefined();
     expect(modern.request.advantagePool).toEqual({ labels: ['Help from Helper'], sourceKeys: ['effect:help-1'] });
     expect(modern.request.contributions!.filter(part => part.label === 'Advantage'))
-      .toEqual(V1_ADVANTAGE[_name]);
+      .toEqual(EXPECTED_ADVANTAGE[_name]);
     expect(modern.commits.flatMap(request => request.runs).flatMap(run => run.result.operations).map(op => op.type)).toEqual(['removeEffect']);
   });
 });
 
-describe('K1 Help an Ally dialog parity: v1 sources and the same sources converted', () => {
+describe('the Help an Ally dialog of the live sources', () => {
   it.each([
     ['Epic Poetry', { features: ['bard-wordsmith-mastery'] }, undefined],
     ['Enchanted Aid with its swap used', { features: ['sorcerer-primal-origin-specialization'] }, ['feat:Enchanted Aid', 'longRest']],
@@ -274,11 +203,11 @@ describe('K1 Help an Ally dialog parity: v1 sources and the same sources convert
       const c = helper(setup);
       c.hp.on = marked;
       if (used) spendSourceUse(c, used[0], used[1]);
-      expect(await offered(c), `${marked} HP marked`).toEqual(V1_OFFERED[name][marked]);
+      expect(await offered(c), `${marked} HP marked`).toEqual(EXPECTED_OFFERED[name][marked]);
     }
   });
 
-  it('Runic Adrenaline raises the standard help to a d8 only with HP marked, as v1', async () => {
+  it('Runic Adrenaline raises the standard help to a d8 only with HP marked', async () => {
     const c = helper({ cards: ['Runic Adrenaline'] });
     expect((await offered(c)).standard).toBe(6);
     c.hp.on = 1;

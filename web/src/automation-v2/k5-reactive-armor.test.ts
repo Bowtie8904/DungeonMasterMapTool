@@ -1,39 +1,23 @@
-// Task K5: v1 `armorHalfEffect`, `armorFullHeldEffect` and `armorFullEffect` -> host-applied watch rules (the G3h producer).
-// `overflowHope` converts since task Z4 (z4-remaining.test.ts); `zeroHopeClearArmor` since task K9 (k9-witch-linked.test.ts).
-// The host half is K5HostTest.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+/// Reactive armor effects: host-applied watch rules on the armor that apply an effect while (half of / all) the Armor Slots are
+// marked, or once when the track becomes full. The host half is K5HostTest.
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
-import { v1CatalogText } from '../catalog-fixtures';
-import { convertV1Automation } from './convert-v1';
-import { CatalogValidationError } from './diagnostics';
+import { liveCatalogText } from '../catalog-fixtures';
 import { isHostWatch, watchRuns, withCurrentDefinitions } from './lifecycle';
 import type { Automation } from './schema';
 
-type Entry = { id: string; name: string; feature?: { name: string }; automation?: V1Automation };
-// The v1 originals (R3 rewrote the converting armor entries as v2).
-const armor: Entry[] = JSON.parse(v1CatalogText('armor')).entries;
+type Entry = { id: string; name: string; feature?: { name: string }; automation?: Automation };
+const armor: Entry[] = JSON.parse(liveCatalogText('armor')).entries;
 const entry = (feature: string): Entry => structuredClone(armor.find(item => item.feature?.name === feature)!);
-// Last Bastion's effect also carries a v1 `mitigation` (EffectDef.mitigation, converted since task L2c); the pinned K5 host fixture
-// keeps the armorFullEffect rules of the effect without it.
-const bastion = (): unknown => {
-  const automation = entry('Last Bastion').automation as unknown as { armorFullEffect: Record<string, unknown> };
-  delete automation.armorFullEffect.mitigation;
-  return automation;
-};
-const FIXTURE =fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k5-conversions.json', import.meta.url));
-// `name` names the converted texts (task TX3a), as the armor row the sheet holds it on.
-const v2 = (automation: unknown, category: Parameters<typeof convertV1Automation>[1] = 'armor', name?: string) =>
-  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), name, name,
-    name === undefined ? undefined : { source: name }) as unknown as Automation;
+const v2 = (automation: unknown): Automation => structuredClone(automation) as Automation;
+// Last Bastion's effect also carries a damage.before mitigation rule (last test).
+const bastion = (): unknown => entry('Last Bastion').automation;
 
 const FULL = 'actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max';
 const HALF = 'actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max';
 
-describe('K5 reactive armor effects -> host-applied watch rules', () => {
+describe('Reactive armor effects (host-applied watch rules)', () => {
   it('Beacon of Despair keeps its effect while at least half of the Armor Slots are marked', () => {
     const rules = v2(entry('Beacon of Despair').automation).rules;
     expect(rules.map(rule => rule.id)).toEqual(['armor-half-enter', 'armor-half-exit']);
@@ -65,15 +49,6 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
     expect(rules.every(isHostWatch)).toBe(true);
   });
 
-  it('is armor only, as v1 reads these from the equipped armor', () => {
-    for (const field of ['armorHalfEffect', 'armorFullHeldEffect', 'armorFullEffect']) {
-      try { v2({ [field]: { name: 'X', kind: 'buff', until: 'manual', text: 'x' } }, 'weapons'); throw new Error('converted'); } catch (error) {
-        expect(error).toBeInstanceOf(CatalogValidationError);
-        expect((error as CatalogValidationError).diagnostics[0].code).toBe('v1-ambiguous');
-      }
-    }
-  });
-
   it('leaves every rule to the host: the browser producer runs none', () => {
     for (const feature of ['Beacon of Despair', 'Reinforced', 'Last Bastion']) {
       const c: CharacterSheet = mockCharacter();
@@ -89,7 +64,7 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
     const automation = v2(entry('Reinforced').automation);
     const base = mockCharacter();
     const previous = structuredClone(base);
-    previous.activeArmor = { ...base.activeArmor!, name: 'Irontree', catalog: { id: 'irontree', category: 'armor' } as never, automation: { modifiers: [] } as never };
+    previous.activeArmor = { ...base.activeArmor!, name: 'Irontree', catalog: { id: 'irontree', category: 'armor' } as never, automation: { rules: [] } as never };
     delete (previous.activeArmor as { instanceId?: string }).instanceId;
     const current = structuredClone(previous);
     current.activeArmor = { ...current.activeArmor!, instanceId: 'armor-9', automation: automation as never };
@@ -100,20 +75,9 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
     expect((withCurrentDefinitions(previous, current).activeArmor as { instanceId?: string }).instanceId).toBeUndefined();
   });
 
-  it('converts the Last Bastion entry with its effect mitigation (task L2c) as the effect\'s damage.before rule', () => {
+  it('holds the Last Bastion effect\'s mitigation as the effect\'s damage.before rule', () => {
     const converted = JSON.stringify(v2(entry('Last Bastion').automation));
     expect(converted).toContain('"mitigation-bastion"');
     expect(converted).toContain('"damage.before"');
-  });
-
-  it('converts overflowHope since task Z4 (an armor.cleared rule; z4-remaining.test.ts) and only on armor', () => {
-    expect(v2({ overflowHope: 1 }).rules.map(rule => rule.trigger)).toEqual([{ type: 'event', event: 'armor.cleared' }]);
-    expect(() => v2({ overflowHope: 1 }, 'domain-cards')).toThrow(CatalogValidationError);
-  });
-
-  it('pins the converted entries the host tests read (k5-conversions.json)', () => {
-    const converted = Object.fromEntries(['Beacon of Despair', 'Reinforced', 'Last Bastion'].map(feature => [feature, v2(feature === 'Last Bastion' ? bastion() : entry(feature).automation, 'armor', feature)]));
-    if (process.env.UPDATE_K5_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(converted, null, 2)}\n`);
-    expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(converted)));
   });
 });

@@ -1,8 +1,8 @@
-// Task CE7: adding, renaming, moving and removing an entry's features and spells in the Basics tab, for every category that has
+// Adding, renaming, moving and removing an entry's features and spells in the Basics tab, for every category that has
 // them: the entry still validates after each change, saved features keep the identity characters link them by, removing asks
 // first and names the part, the Automation tab's source dropdown follows, and nothing is written while the GM changes nothing.
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { featureId } from '../automation-v2/data-migration';
 import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
 import { basicsTab } from './basics-tab';
 import { entryChecks, validateEntry } from './checks';
@@ -23,6 +23,20 @@ function sample(category: string, test: (entry: Entry) => boolean): Entry {
   const found = catalogFiles().find(file => file.category === category && test(file.entry));
   if (!found) throw new Error(`No ${category} entry for the test`);
   return structuredClone(found.entry);
+}
+
+/**
+ * The host's feature identity (CatalogFiles.featureId): an explicit `_catalogFeatureId`, otherwise Java's
+ * `UUID.nameUUIDFromBytes` (MD5, version 3) of "entryId:features:index:name".
+ */
+function hostFeatureId(entry: Entry, feature: Part, index: number): string {
+  const id = typeof feature._catalogFeatureId === 'string' ? feature._catalogFeatureId : '';
+  if (id.trim()) return id;
+  const bytes = createHash('md5').update(`${String(entry.id ?? '')}:features:${index}:${String(feature.name ?? '')}`, 'utf8').digest();
+  bytes[6] = bytes[6] & 0x0f | 0x30;
+  bytes[8] = bytes[8] & 0x3f | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 const atLeast = (key: string, n: number) => (entry: Entry) => parts(entry, key).length >= n;
@@ -50,14 +64,14 @@ describe('entry parts in Basics', () => {
     let checked = 0;
     for (const file of catalogFiles()) {
       parts(file.entry, 'features').forEach((feature, i) => {
-        expect(featureIdentity(file.entry.id, feature, i)).toBe(featureId(file.entry, feature, 'features', i));
+        expect(featureIdentity(file.entry.id, feature, i)).toBe(hostFeatureId(file.entry, feature, i));
         checked++;
       });
     }
     expect(checked).toBeGreaterThan(200);
     const odd = { id: 'ü-1', name: 'x' };
     const feature = { name: 'Größe “quoted” 🎲' };
-    expect(featureIdentity(odd.id, feature, 3)).toBe(featureId(odd, feature, 'features', 3));
+    expect(featureIdentity(odd.id, feature, 3)).toBe(hostFeatureId(odd, feature, 3));
     expect(featureIdentity('a', { name: 'n', _catalogFeatureId: 'kept' }, 0)).toBe('kept');
   });
 

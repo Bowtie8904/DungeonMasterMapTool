@@ -1,150 +1,36 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { runSheetRule, sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
-import { assignInstanceIds, hasUnassignedV2Row, readAutomationState, syncAutomationState } from './automation-state';
+import { liveCatalogText } from '../catalog-fixtures';
+import { assignInstanceIds, hasUnassignedV2Row, readAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
-import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
-import { derivedStats, statBreakdown, syncDerived, traitTotal } from './engine';
-import { updateCharacterAutomation } from './persist';
+import { emptyCharacter } from './data';
 import { subclassesOf, type RulesData } from './rules';
 import { applyTestingBuild } from './testing';
 
-// Task R3: a character saved before R3 holds v1 copies of the sources R3 rewrote as v2, and their v1 state (uses spent,
-// resource values, active effects with their counters). Loading it against the rewritten catalogs hydrates each row to the
-// v2 catalog copy, and task B's legacy mapping carries the state over. The host's side is R3SavedSheetsTest.
-// The v1 engine that played the saved sheet is retired (task M2): the fixture is frozen, and its `browser` values are the
-// derived values v1 produced for it, which the migrated sheet must reproduce.
-
 const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'];
-const v1Files = CATEGORIES.map(category => JSON.parse(v1CatalogText(category)) as CompendiumFile);
 const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);
 const entry = (files: CompendiumFile[], category: string, id: string): CompendiumEntry =>
   structuredClone(files.find(file => file.category === category)!.entries.find(item => item.id === id)!);
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
-/** The values a player sees that the migrated sources feed. */
-function observed(c: CharacterSheet) {
-  syncDerived(c);
-  return {
-    stats: derivedStats(c), stress: c.stress.on, hope: c.hope.on, traits: (['Agility', 'Strength', 'Knowledge'] as const).map(trait => traitTotal(c, trait)),
-    effects: c.effects.map(effect => ({ name: effect.name, until: effect.until })),
-  };
-}
 
-/** The browser's load path (persist.ts `loadCharacter`): normalize, refresh rows from the compendium, sync state. */
-function loadInBrowser(saved: unknown, files: CompendiumFile[], hostHydrated = false): CharacterSheet {
-  const c = normalizeSheet(JSON.parse(JSON.stringify(saved)), 'Saved');
-  updateCharacterAutomation(c, files);
-  // Online, the host hydrates the sheet before it sends it (CatalogSheets, OnlineSessionServer.preferCatalogCopies,
-  // R3SavedSheetsTest): equipment rows the pre-R3 host linked to their catalog entry (every row of a sheet it saved) then
-  // arrive as v2 as well. A never-linked equipment row with a differing copy is kept as a GM override and stays v1.
-  if (hostHydrated) for (const [category, rows] of [['armor', [c.activeArmor!]], ['consumables', c.inventory]] as const)
-    for (const row of rows) {
-      const catalog = files.find(file => file.category === category)!.entries.find(item => item.name === row.name);
-      if (catalog && isV2(catalog.automation)) row.automation = structuredClone(catalog.automation);
-    }
-  expect(syncAutomationState(c)).toBeUndefined();
-  return c;
-}
-
-// The saved sheet is a shared fixture: R3SavedSheetsTest hydrates the same file on the host against the real catalogs.
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/r3-saved-sheet.json', import.meta.url));
-
-describe('a saved sheet from before R3', () => {
-  const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8'));
-  const saved = fixture.sheet;
-  // The saved sheet as loaded without any catalog: its v1 rows no longer fold into the derived values.
-  const unrefreshed = observed(normalizeSheet(structuredClone(saved), 'Saved'));
-  // What v1 showed for the saved sheet (the fixture's pinned browser values).
-  const before = { ...unrefreshed, traits: fixture.browser.traits, stats: { ...unrefreshed.stats, evasion: fixture.browser.evasion,
-    armorSlots: fixture.browser.armorScore, major: fixture.browser.majorThreshold, severe: fixture.browser.severeThreshold,
-    proficiency: fixture.browser.proficiency } };
-  // What the migrated sheet shows: the same, except the saved Full Surge effect is a v1 instance whose +2 traits modifiers
-  // are no longer read (v1 effect modifiers retired, task M2; the one-time data migration converts saved effects).
-  const migrated = { ...before, traits: [0, 0, 0] };
-
-  it('was played with v1 state: a spent use, resource values and an active effect', () => {
-    expect(saved.usage['card:Full Surge']).toMatchObject({ used: 1, per: 'longRest' });
-    expect(saved.resources).toMatchObject({ 'strange-pattern': 7, retribution: 3 });
-    expect(saved.effects.map((effect: { name: string }) => effect.name)).toEqual(expect.arrayContaining(['Full Surge', 'Flight']));
-    expect(before.stress).toBe(3);
-  });
-
-  it('hydrates its feature, heritage and card rows to the v2 catalog copies and keeps their state', async () => {
-    const c = loadInBrowser(saved, liveFiles);
-    for (const row of [...c.features, ...c.heritage, ...c.loadout]) {
-      const category = c.loadout.includes(row as never) ? 'domain-cards' : c.heritage.includes(row as never) ? 'ancestries' : 'classes';
-      expect(isV2(row.automation), row.name).toBe(true);
-      const file = liveFiles.find(item => item.category === category)!;
-      const catalog = file.entries.flatMap(item => [item, ...(item.features ?? [])]).find(item => item.name === row.name)!;
-      expect(row.automation, row.name).toEqual(catalog.automation);
-    }
-    const state = readAutomationState(c)!;
-    const record = (name: string) => Object.values(state.sources).find(source => source.source?.name === name)!;
-    // Uses spent: the v1 `card:Full Surge` usage becomes the v2 source's counter, still spent.
-    expect(record('Full Surge').legacy).toBeUndefined();
-    expect(Object.values(record('Full Surge').counters ?? {})).toEqual([expect.objectContaining({ used: 1, per: 'longRest' })]);
-    // Resource values: these v1 resources are character pools (`resource` steps with `pool`), which keep living in the sheet's
-    // `resources` map, so the v2 runtime reads the saved values.
-    const surge = c.loadout.find(card => card.name === 'Full Surge')!;
-    const run = await runSheetRule(c, surge.instanceId!, 'action-use');
-    expect(sheetContext(c).state.pools).toMatchObject({ 'strange-pattern': 7, retribution: 3, flight: 3 });
-    // The active Flight effect keeps its token counter (the `flight` pool its tokenResource names).
-    expect(c.effects.find(effect => effect.name === 'Flight')).toMatchObject({ tokenResource: 'flight' });
-    // The spent use blocks the v2 action as it blocked the v1 one.
-    expect(run.status).not.toBe('completed');
-    expect(JSON.stringify(run)).toMatch(/use|Use/);
-    // Active effects keep running, and every derived value is unchanged, except that the armor row stays v1 until the host
-    // hydrates it, and v1 automation is retired (task M2): Gambeson's +1 Evasion is missing.
-    expect(sheetSources(c).problems).toEqual([]);
-    expect(observed(c)).toEqual({ ...migrated, stats: { ...migrated.stats, evasion: migrated.stats.evasion - 1 } });
-    for (const rows of Object.values(statBreakdown(c))) for (const row of rows) expect(row.problem, row.label).toBeUndefined();
-  });
-
-  it("migrates its equipment rows too once the host hydrates them, with the jam portions left", async () => {
-    const c = loadInBrowser(saved, liveFiles, true);
-    expect(isV2(c.activeArmor!.automation)).toBe(true);
-    const jam = c.inventory.find(item => item.name === 'Boomberry Jam')!;
-    expect(isV2(jam.automation)).toBe(true);
-    // Two of five portions were eaten under v1; the v2 action eats the fourth from three.
-    const run = await runSheetRule(c, jam.instanceId!, 'action-eat');
-    expect(run.status).toBe('completed');
-    expect(run.status === 'completed' && run.operations).toEqual([expect.objectContaining({ type: 'spend', amount: 1, before: 3, after: 2 })]);
-    expect(sheetSources(c).problems).toEqual([]);
-    expect(observed(c)).toEqual(migrated);
-  });
-
-  it('round-trips the migrated sheet through a save and a reload without losing state', () => {
-    const first = loadInBrowser(saved, liveFiles, true);
-    const again = loadInBrowser(JSON.parse(JSON.stringify(first)), liveFiles, true);
-    expect(again.automationState).toEqual(first.automationState);
-    expect(observed(again)).toEqual(migrated);
-  });
-
-  it('keeps loading unchanged against v1 catalogs (an external or older compendium)', () => {
-    const c = loadInBrowser(saved, v1Files);
-    for (const row of [...c.features, ...c.heritage, ...c.loadout]) expect(isV2(row.automation), row.name).toBe(false);
-    expect(observed(c)).toEqual(unrefreshed);
-  });
-});
-
-describe('a Copycat card borrowing a rewritten (v2) card', () => {
+describe('a Copycat card borrowing a v2 card', () => {
   it('counts as a row the render must give an instance ID before the derived values', () => {
     const c = emptyCharacter('Copier');
     const surge = entry(liveFiles, 'domain-cards', 'full-surge');
-    c.loadout = [{ name: 'Copycat', domain: 'Midnight', type: 'Ability', level: 1, recall: 0, text: '', automation: { uses: { max: 1, per: 'rest' } },
+    c.loadout = [{ name: 'Copycat', domain: 'Midnight', type: 'Ability', level: 1, recall: 0, text: '',
       borrowedCard: { card: cardFrom(surge, c) } } as never];
     expect(hasUnassignedV2Row(c)).toBe(true);
     assignInstanceIds(c);
     expect(hasUnassignedV2Row(c)).toBe(false);
-    c.loadout[0].borrowedCard!.card = cardFrom(entry(v1Files, 'domain-cards', 'full-surge'), c);
+    // A borrowed card without v2 automation is no such row.
+    const plain = entry(liveFiles, 'domain-cards', 'full-surge');
+    delete plain.automation;
+    c.loadout[0].borrowedCard!.card = cardFrom(plain, c);
     delete c.loadout[0].instanceId;
     expect(hasUnassignedV2Row(c)).toBe(false);
   });
 });
 
-describe('reapplying a testing build on the live (partly v2) catalogs', () => {
+describe('reapplying a testing build on the live catalogs', () => {
   const file = (category: string) => liveFiles.find(item => item.category === category)!.entries;
   const data: RulesData = { classes: file('classes'), ancestries: file('ancestries'), communities: file('communities'),
     weapons: file('weapons'), armor: file('armor'), consumables: file('consumables'), cards: file('domain-cards'),

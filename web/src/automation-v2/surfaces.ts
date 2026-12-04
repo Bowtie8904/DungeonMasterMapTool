@@ -26,7 +26,7 @@ export type Completed = Extract<RuntimeResult, { status: 'completed' }>;
 export interface SurfaceLabels { actor: string; origin?: string }
 
 /** A pool a spend or change addresses: a core track or a source-local resource. */
-/** A core track, a source-local resource, or a shared pool by its pool key (task N1). */
+/** A core track, a source-local resource, or a shared pool by its pool key. */
 export type PoolId = { actor: string; track: Track } | { actor: string; source: string; resource: string } | { actor: string; pool: string };
 
 export interface CostPart { pool: PoolId; label: string; amount: number }
@@ -64,10 +64,10 @@ export interface ActionView {
 /** A read-only display of an active effect's counter ("3 / d6", or "Inactive"). */
 export interface EffectCounterView { label: string; text: string; cardOnly?: boolean }
 
-/** The active mode of one of a source's mode groups (task F2): the group and the name of the mode's effect. */
+/** The active mode of one of a source's mode groups: the group and the name of the mode's effect. */
 export interface ModeView { group: string; mode: string; label: string }
 
-/** Task J0: one entity a source holds (`createEntity`): its name and its stats, as saved. */
+/** One entity a source holds (`createEntity`): its name and its stats, as saved. */
 export interface EntityView { id: string; kind: string; name: string; stats: Record<string, number> }
 
 export interface SourceView {
@@ -75,10 +75,10 @@ export interface SourceView {
   resources: ResourceView[];
   /** Active modes of the source's `setMode` groups, in group order; a group without an active mode is omitted. */
   modes: ModeView[];
-  /** Task J0: the entities the source holds, in the order they were created. */
+  /** The entities the source holds, in the order they were created. */
   entities: EntityView[];
   effectCounters: EffectCounterView[];
-  /** Editable number fields of the source's `presentation.stateFields` (task N2). */
+  /** Editable number fields of the source's `presentation.stateFields`. */
   stateFields: StateFieldView[];
   /** `card`: resources show in the header and on the compact card, not in the action row. */
   resourceLayout?: 'card';
@@ -206,12 +206,12 @@ export function ruleRollTitle(source: RuntimeSource, rule: Rule, labels: Surface
     ? formatText(ruleText(rule, 'roll'), textVars(source, rule, labels)) : undefined;
 }
 
-/** Text of a rule's chat button (a follow-up, task G2e; an after-roll trigger; a claim): its `texts.chatButton` (required). */
+/** Text of a rule's chat button (a follow-up; an after-roll trigger; a claim): its `texts.chatButton` (required). */
 export function ruleChatButtonText(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string {
   return formatText(ruleText(rule, 'chatButton'), textVars(source, rule, labels));
 }
 
-/** A pool's name; a core track's noun for `n` (task TX0: "1 Armor Slot", "2 Armor Slots"). */
+/** A pool's name; a core track's noun for `n`. */
 function poolLabel(ctx: RuntimeContext, pool: PoolId, n = 2): string {
   if ('track' in pool) return trackNoun(pool.track, n);
   if ('pool' in pool) {
@@ -241,7 +241,7 @@ async function resolvePool(ctx: RuntimeContext, source: RuntimeSource, ref: Reso
   options: { trigger?: Trigger; lets?: readonly Step[]; event?: RuntimeEvent }): Promise<PoolId | undefined> {
   if ('track' in ref) return { actor: ctx.actor, track: ref.track };
   if ('resource' in ref) {
-    // A shared or bound pool (task N1) is a character-level pool, which the runtime resolves.
+    // A shared or bound pool is a character-level pool, which the runtime resolves.
     const { shared, bound } = poolDeclarations(source.automation);
     if (!shared.some(item => item.id === ref.resource) && !bound.some(item => item.id === ref.resource))
       return { actor: ctx.actor, source: source.key, resource: ref.resource };
@@ -254,9 +254,9 @@ const resourceRead = async (ctx: RuntimeContext, source: RuntimeSource, id: stri
   number(await probe(ctx, source, { expr: `resources[${JSON.stringify(id)}]` }));
 
 /**
- * Highest value a declared resource may hold, like v1 `resourceGroupRoom`: the runtime's capacity rule (`resourceCapacity`,
- * task N2), so the sheet's inputs and manual adjustment use the one computation every change step uses. It counts v1-defined
- * resources (`RuntimeContext.legacyResources`) and each shared pool once. Throws when a limit cannot be read.
+ * Highest value a declared resource may hold: the runtime's capacity rule (`resourceCapacity`), so the sheet's inputs and
+ * manual adjustment use the one computation every change step uses. It counts each shared pool once. Throws when a limit
+ * cannot be read.
  */
 export async function resourceRoom(ctx: RuntimeContext, source: RuntimeSource, step: ResourceStep): Promise<number> {
   const room = resourceCapacity(ctx, source, step.id);
@@ -298,7 +298,7 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
   return views;
 }
 
-/** Source kinds whose resources v1 showed on their own card, never in the sheet header (v1 `cardResourceIds`: active cards and items). */
+/** Source kinds whose resources v1 showed on their own card, never in the sheet header. */
 const CARD_PLACED = new Set<RuntimeSource['kind']>(['card', 'spell', 'borrowed']);
 const cardPlaced = (source: RuntimeSource) => CARD_PLACED.has(source.kind) || source.inventory;
 
@@ -346,7 +346,7 @@ export async function resourceAdjustment(ctx: RuntimeContext, source: RuntimeSou
   if (next === current) return undefined;
   const rule: Rule = { id: ADJUST_RULE, label: step.label, trigger: { type: 'action' },
     steps: [{ type: 'change', resource: { resource: id }, operation: 'set', amount: next }] };
-  // Task TX3a: the edit's report is titled as the field's run always was ("<origin> - <source> - <field>").
+  // The edit's report is titled as the field's run always was ("<origin> - <source> - <field>").
   fillRuleTexts(rule, { source: source.name, ...labels.origin && { origin: labels.origin } });
   const derived: RuntimeSource = { ...source, automation: { ...source.automation,
     rules: [...source.automation.rules.filter(item => item.id !== ADJUST_RULE), rule] } };
@@ -357,7 +357,7 @@ export async function resourceAdjustment(ctx: RuntimeContext, source: RuntimeSou
 }
 
 /**
- * An editable state of a source (task N2): its value, or none for an optional state that holds none. Task I3: `options` lists the
+ * An editable state of a source: its value, or none for an optional state that holds none. `options` lists the
  * values of an enum state (a choice field, whose value is one of them); `once` shows a field that holds a value read-only.
  */
 export interface StateFieldView { state: string; label: string; value?: number | string; optional: boolean; options?: string[]; once?: boolean }
@@ -393,7 +393,7 @@ export const STATE_FIELD_RULE = 'state-field';
 
 /**
  * A state field edit as a one-step rule of the source (the probe's pattern), so it commits through the ordinary commit
- * path: `setState` of a whole number, or `clear` for a blank optional field. It logs no report, as v1's field does not.
+ * path: `setState` of a whole number, or `clear` for a blank optional field. It logs no report not.
  */
 export function stateFieldEdit(source: RuntimeSource, view: StateFieldView, value: number | string | undefined): { source: RuntimeSource; rule: Rule } {
   const rule: Rule = { id: STATE_FIELD_RULE, label: view.label, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
@@ -430,7 +430,7 @@ function modeLabel(automation: Automation, group: string, mode: string): string 
   return mode;
 }
 
-/** Active modes of the source's declared mode groups (task F2), read from its saved state. */
+/** Active modes of the source's declared mode groups, read from its saved state. */
 export function modeViews(ctx: RuntimeContext, source: RuntimeSource): ModeView[] {
   const groups: string[] = [];
   for (const rule of source.automation.rules)
@@ -443,7 +443,7 @@ export function modeViews(ctx: RuntimeContext, source: RuntimeSource): ModeView[
   });
 }
 
-/** Task J0: the entities the source holds, read from its saved state (its `entities`, as `createEntity` steps made them). */
+/** The entities the source holds, read from its saved state (its `entities`, as `createEntity` steps made them). */
 export function entityViews(ctx: RuntimeContext, source: RuntimeSource): EntityView[] {
   return (ctx.state.sources[source.key]?.entities ?? []).map(entity =>
     ({ id: entity.id, kind: entity.kind, name: entity.name, stats: { ...entity.stats } }));
@@ -479,7 +479,7 @@ export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule:
       lets.push({ type: 'let', as: step.as, value: [selected] });
       continue;
     }
-    // Task J1: a transformation pays its Stress after the form is chosen; the button shows it as the action's cost, as v1 does.
+    // A transformation pays its Stress after the form is chosen; the button shows it as the action's cost.
     if (step.type === 'transform' && step.stress) {
       const pool: PoolId = { actor: ctx.actor, track: 'stress' };
       const existing = parts.find(part => samePool(part.pool, pool));
@@ -524,7 +524,7 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
   return availability === NOTHING_TO_EDIT ? undefined : availability;
 }
 
-/** {@link ruleAvailability}: the rule's dry run found no die to pick or edit (diagnostic code `nodice`, task I4b). */
+/** {@link ruleAvailability}: the rule's dry run found no die to pick or edit (diagnostic code `nodice`). */
 const NOTHING_TO_EDIT: unique symbol = Symbol('nothing to edit');
 
 /**
@@ -539,7 +539,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
     if (await probe(ctx, source, step.when, { trigger: rule.trigger, event }) === false)
       return formatText(step.unavailable, { source: source.name });
   }
-  // Task RD4: v1 reports a death-move action's death-state checks before its uses.
+  // V1 reports a death-move action's death-state checks before its uses.
   for (const step of rule.steps) {
     if (step.type !== 'deathMove' || step.move === undefined) continue;
     const blocker = ctx.deathMoveAvailability?.(step.move);
@@ -552,7 +552,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
       origin: { source: source.key, action: step.action } });
     if (blocker) return blocker;
   }
-  // Task J0: v1 reports a full Entity limit before the uses and the cost.
+  // V1 reports a full Entity limit before the uses and the cost.
   for (const step of rule.steps) {
     if (step.type !== 'summonEntities') continue;
     const blocker = summonUnavailable(ctx, source, step);
@@ -628,7 +628,7 @@ async function actionView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) }, counters: [...new Set(counters)] };
 }
 
-/** The sheet row of one v2 source: resources, actions and limited-use counters laid out like v1 rows. */
+/** The sheet row of one v2 source: resources, actions and limited-use counters laid out */
 export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, labels: SurfaceLabels): Promise<SourceView> {
   const resources = await resourceViews(ctx, source);
   const declared = declarations(source.automation).counters;
@@ -669,7 +669,7 @@ function diceText(json: JsonValue | undefined): string | undefined {
   const count = number(json.count), sides = number(json.sides), bonus = number(json.bonus);
   if (count === undefined || sides === undefined) return undefined;
   if (count === 0) return bonus ? signed(bonus) : undefined;
-  // Task M3b: subtracted dice (a penalty die) are a negative dice term, as v1's `-1d6`; a bonus keeps its own sign.
+  // Subtracted dice (a penalty die) are a negative dice term, as v1's `-1d6`; a bonus keeps its own sign.
   return signedDice(`${json.subtract === true ? '-' : ''}${count}d${sides}${bonus ? signed(bonus) : ''}`);
 }
 
@@ -751,7 +751,7 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const counter = counterStep && await counterView(ctx, source, counterStep);
   const availability = condition.ok ? await ruleAvailability(ctx, source, rule, event)
     : sharedText('blocked.unavailableCondition', { problem: condition.diagnostic.message });
-  // Task I4b: a rule with no die to pick or edit on this roll is not offered, as v1 hides such dice triggers.
+  // A rule with no die to pick or edit on this roll is not offered, as v1 hides such dice triggers.
   if (availability === NOTHING_TO_EDIT) return undefined;
   const blocker = availability;
   const activation = trigger.activation;
@@ -765,7 +765,7 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const before = trigger.phase === 'before';
   return {
     source, rule, activation,
-    // A before-roll row shows its `texts.name` and `texts.option`; an after-roll rule is named by its label (task TX2b: required).
+    // A before-roll row shows its `texts.name` and `texts.option`; an after-roll rule is named by its label.
     name: before ? formatText(ruleText(rule, 'name'), vars) : ruleText(rule, 'label'),
     text: before ? formatText(ruleText(rule, 'option'), vars) : ruleText(rule, 'label'),
     ...displayValue && { value: displayValue }, preview, dice, cost, costText: costLabel, ...amount && { amount },
@@ -791,7 +791,7 @@ export async function rollOptionViews(ctx: RuntimeContext, sources: readonly Run
   return rollViews(ctx, sources, 'before', roll, meta, labels, initial);
 }
 
-/** Task F4: the roll reward bonuses that apply to a finished roll, and the rules that grant them (named in the reward claim). */
+/** The roll reward bonuses that apply to a finished roll, and the rules that grant them (named in the reward claim). */
 export interface RollRewardBonus {
   hope: number;
   stress: number;
@@ -838,9 +838,9 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
     for (const rule of source.automation.rules) {
       const trigger = rule.trigger;
       if (trigger.type !== 'roll' || trigger.phase !== phase) continue;
-      // Passive roll modifiers fold into the roll's bonus like v1 roll modifiers (task O2); they are not option rows.
+      // Passive roll modifiers fold into the roll's bonus modifiers ; they are not option rows.
       if (phase === 'before' && isPassiveRollModifier(rule)) continue;
-      // Roll reward bonuses fold into the roll's reward claim (task F4, `rollRewardBonus`); they are not triggers.
+      // Roll reward bonuses fold into the roll's reward claim ; they are not triggers.
       if (phase === 'after' && isRollRewardRule(rule)) continue;
       const hidden = !!rule.presentation?.hidden;
       if (hidden && (phase === 'before' ? trigger.activation === 'optional' : trigger.activation !== 'automatic')) continue;
@@ -856,14 +856,14 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
 }
 
 /**
- * v1-style "ACTION USED" lines for a completed run: leading spends merge into one "spent ..." line, then
+ * v1-style "ACTION USED" lines for a completed run: leading spends merge into one "spent..." line, then
  * one line per visible change, then report texts. `texts.report` replaces the generated effect lines.
  */
 export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed,
   labels: SurfaceLabels): { title: string; lines: string[] } {
   const vars = textVars(source, rule, labels);
   const actorName = (id: string) => result.state.actors[id]?.name ?? ctx.state.actors[id]?.name ?? id;
-  // Task TX2c: a line about another character names them (texts.json `report.otherActor`).
+  // A line about another character names them (texts.json `report.otherActor`).
   const prefix = (actor: string, line: string) => actor === ctx.actor ? line : sharedText('report.otherActor', { actor: actorName(actor), line });
   const operations = result.operations;
   const leading: CostPart[] = [];
@@ -881,12 +881,12 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   const costLine = costText(leading) ? sharedText('report.spent', { cost: costText(leading) }) : undefined;
   const lines: string[] = costLine ? [costLine] : [];
   const effectNames = new Map<string, string>();
-  // A mode effect applied by an earlier run is named by the source's own mode definitions (task F2).
+  // A mode effect applied by an earlier run is named by the source's own mode definitions.
   for (const item of source.automation.rules)
     for (const step of walkSteps(item.steps)) if (step.type === 'setMode') effectNames.set(step.effect.key, step.effect.name);
-  // A mode change (task F2) reports the mode it entered and left, not the effect it applied and removed for it.
+  // A mode change reports the mode it entered and left, not the effect it applied and removed for it.
   const modeEffects = new Set(operations.flatMap(op => op.type === 'setMode' && typeof op.effect === 'string' ? [op.effect] : []));
-  // Task J0: a summon reports the entities it added ("summoned 2 Fate Spirits (First Circle)"), not the pool change before it.
+  // A summon reports the entities it added ("summoned 2 Fate Spirits (First Circle)"), not the pool change before it.
   const summoned = new Set(operations.flatMap((op, i) => op.type === 'summonEntities' && operations[i - 1]?.type === 'change' ? [i - 1] : []));
   // Entity names for entity-change lines: as the run left them, else as they were before it (a removed entity).
   const entityName = (source: JsonValue | undefined, id: JsonValue | undefined) => {
@@ -903,24 +903,24 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
   const reported = applyReportLines(rule.texts, lines, vars, costLine !== undefined);
   return {
-    // Task TX2b: every reporting rule sets its own title (an entry-level `texts.reportTitle` is no longer read); a rule of a kind
+    // Every reporting rule sets its own title (an entry-level `texts.reportTitle` is no longer read); a rule of a kind
     // that posts no titled report (a before-roll option, an event rule other than rest.reported) has none.
     title: rule.texts?.reportTitle !== undefined || requiredRuleTexts(rule).includes('reportTitle')
       ? formatText(ruleText(rule, 'reportTitle'), vars) : '',
-    // `explicitReport` (task I5): a run without a cost line or report step of its own reports nothing; its chat roll is its record.
+    // `explicitReport`: a run without a cost line or report step of its own reports nothing; its chat roll is its record.
     lines: reported.length || rule.presentation?.explicitReport || !operations.some(op => op.type === 'requestChatRoll') ? reported
       : [sharedText('report.used')],
   };
 }
 
-/** Task J0: "hp 3, stress 1" for an entity's stats. */
+/** "hp 3, stress 1" for an entity's stats. */
 function statText(stats: JsonValue | undefined): string {
   return stats && typeof stats === 'object' && !Array.isArray(stats)
     ? Object.entries(stats).map(([key, value]) => sharedText('report.entity.stat', { stat: key, amount: String(value) }))
       .join(sharedJoin('report.entity.statJoin')) : '';
 }
 
-// Task TX2c: every generated report line is a texts.json template (`report.*`).
+// Every generated report line is a texts.json template (`report.*`).
 function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<string, string>,
   prefix: (actor: string, line: string) => string, modeEffects: ReadonlySet<string>,
   entityName: (source: JsonValue | undefined, id: JsonValue | undefined) => string): string | undefined {
@@ -936,7 +936,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       if (op.type === 'spend') return who(sharedText('report.spend', vars));
       if (op.operation === 'set') return who(sharedText('report.set', { resource: poolLabel(ctx, pool), amount: number(op.after) ?? 0 }));
       if (!('track' in pool)) return who(sharedText(op.operation === 'gain' ? 'report.gain' : 'report.spend', vars));
-      // v1's wording for the ownerless core tracks (task N2): scars are gained or healed, permanent HP slots are lost.
+      // v1's wording for the ownerless core tracks: scars are gained or healed, permanent HP slots are lost.
       if (pool.track === 'scars') return who(sharedPlural(op.operation === 'clear' ? 'report.scars.heal' : 'report.scars.gain', amount, { amount }));
       if (pool.track === 'permanentHp') return who(sharedPlural('report.permanentHp.lose', amount, { amount }));
       return who(sharedText(op.operation === 'clear' ? 'report.clear' : op.operation === 'gain' ? 'report.gain' : 'report.mark', vars));
@@ -960,7 +960,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       return prefix(String(op.holder), sharedText(op.reason === 'mode changed' ? 'report.effect.left' : 'report.effect.ended',
         { effect: effectNames.get(String(op.key)) ?? String(op.key) }));
     case 'setMode': return sharedText('report.mode.entered', { effect: effectNames.get(`id:${String(op.effect)}`) ?? String(op.mode) });
-    // Task J0: v1's summon line, and the generic entity changes.
+    // V1's summon line, and the generic entity changes.
     case 'summonEntities': {
       const count = number(op.count) ?? 0;
       return sharedText('report.summoned', { count, name: count === 1 ? String(op.name) : pluralName(String(op.name)), label: String(op.label) });
@@ -1007,20 +1007,20 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       return sharedText('report.table', { result, text: String(op.text) });
     }
     case 'report': return typeof op.text === 'string' ? op.text : undefined;
-    // Task I5: a GM countdown the host starts, and a permanent slot grant.
+    // A GM countdown the host starts, and a permanent slot grant.
     case 'startCountdown': return sharedText('report.countdown', { name: String(op.name), amount: number(op.start) ?? 0 });
-    // Task J4: a card moved to the vault, or swapped with a vault card.
+    // A card moved to the vault, or swapped with a vault card.
     case 'moveCard':
       return op.operation === 'swap' ? sharedText('report.card.swap', { card: String(op.card), take: String(op.take) })
         : sharedText(op.permanent ? 'report.card.vaultPermanent' : 'report.card.vault', { card: String(op.card) });
-    // Task I6: the character's ancestry replaced, keeping one of its features.
+    // The character's ancestry replaced, keeping one of its features.
     case 'replaceAncestry': return sharedText('report.ancestry', { ancestry: String(op.ancestry), feature: String(op.feature) });
-    // Task Z2: a rest report's die rerolled (v1 restReroll): the host, which knows the resting character and what the kept value
+    // A rest report's die rerolled: the host, which knows the resting character and what the kept value
     // cleared, adds v1's report lines.
     case 'rerollRestDie': return undefined;
-    // Task Z5: v1 Invigoration's restore line.
+    // V1 Invigoration's restore line.
     case 'restoreUse': return sharedText('report.restoreUse', { actor: String(op.actorName), name: String(op.name) });
-    // Task Z2: v1's refreshUses line.
+    // V1's refreshUses line.
     case 'refreshUses': {
       const refreshed = number(op.refreshed) ?? 0;
       return sharedPlural('report.refreshUses', refreshed, { count: refreshed, through: String(op.through) });
@@ -1069,7 +1069,7 @@ export interface PostedRollRef { id: string | number; ts: number; rolls: number[
 /**
  * An after-roll operation that changes the roll in chat, which the host applies (G2a): a roll modifier, an outcome, a Duality
  * dice swap, bonus or reroll, or a dice edit of the event roll. A `repeat` is not one: the roll owner posts it as a new roll.
- * Task I8: so is the `rollReward {instead}` of an alternative reward, which closes the roll's one reward claim (the host records it).
+ * So is the `rollReward {instead}` of an alternative reward, which closes the roll's one reward claim (the host records it).
  */
 export function isPostedRollChange(op: Operation): boolean {
   return op.type === 'rollModifier' || op.type === 'rollOutcome' || op.type === 'dualityDice' && op.operation !== 'repeat'
@@ -1104,7 +1104,7 @@ export interface V2CommitRequest {
    */
   rollSent?: boolean;
   /**
-   * The request claims a benefit of a chat report for its actor (task G3b2): the report's message and the claimed option (a claim
+   * The request claims a benefit of a chat report for its actor: the report's message and the claimed option (a claim
    * rule of another character's source). The host checks the claim and records it with the commit.
    */
   claim?: { message: { id: string | number; ts: number }; benefit: string };
@@ -1113,13 +1113,13 @@ export interface V2CommitRequest {
 /** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */
 export interface V2Report { title: string; lines: string[]; rollSource?: RollSource;
   /**
-   * The rule's chat follow-up (`Rule.followUp`, task G2e) and the source instance of the run that produced this report, which the
+   * The rule's chat follow-up (`Rule.followUp`) and the source instance of the run that produced this report, which the
    * host resolves against that run and attaches to the posted report as `actionFollowUp`.
    */
   followUp?: { rule: string; source: string };
   /**
-   * The rule that invites claims (`Rule.invite`, task G3b2) and the source instance of the run that produced this report: the host
-   * resolves it against that run and attaches the claims to the posted report as v1's `actionBenefits`. Task K9: `maxClaims` is the
+   * The rule that invites claims (`Rule.invite`) and the source instance of the run that produced this report: the host
+   * resolves it against that run and attaches the claims to the posted report as v1's `actionBenefits`. `maxClaims` is the
    * run's value of an expression-valued `invite.maxClaims` (the run result's `inviteMaxClaims`).
    */
   invite?: { rule: string; source: string; maxClaims?: number } }
@@ -1223,17 +1223,17 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
  * runs that only fold into a roll need no commit.
  */
 export function needsCommit(request: V2CommitRequest): boolean {
-  // A claim is recorded by the host, and an invitation attached by it (task G3b2), even when the run changed nothing.
+  // A claim is recorded by the host, and an invitation attached by it, even when the run changed nothing.
   return request.runs.some(run => run.result.operations.length > 0 || run.roll !== undefined) || request.claim !== undefined
     || !!request.reports?.some(report => report.invite !== undefined);
 }
 
-/** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */
+/** Roll contributions of before-roll operations: one per `rollModifier`, labelled options. */
 export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, operations: readonly Operation[], labels: SurfaceLabels):
   { label: string; expression: string; notes?: { label: string; impact: string }[] }[] {
   return operations.flatMap(op => {
     if (op.type !== 'rollModifier') return [];
-    // Task TX2b: only a rule that adds a modifier has (and needs) its texts.applied.
+    // Only a rule that adds a modifier has (and needs) its texts.applied.
     const label = ruleAppliedLabel(view, labels);
     const value = number(op.value);
     const dice = diceText(op.dice);
@@ -1242,7 +1242,7 @@ export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, o
 }
 
 /**
- * Task I4b: v1's "Dice resource" note naming the pool a contribution's dice belong to (`rollModifier.diceResource`). The host keeps
+ * V1's "Dice resource" note naming the pool a contribution's dice belong to (`rollModifier.diceResource`). The host keeps
  * it on the breakdown entry, where after-roll rules read it as `event.roll.dice[].resource` and v1's readers find it too. Task
  * TX2a: a machine marker (protocol, also matched by the host's WarriorAutomation), not a configurable text.
  */
@@ -1277,13 +1277,13 @@ export interface BeforeRollFold {
   /** Largest advantage or disadvantage die size set by an option. */
   advantageDie?: AdvantageDie;
   disadvantageDie?: AdvantageDie;
-  /** The trait the roll uses instead of its own (`rollTrait`); the first selected option that sets one wins, as in v1. */
+  /** The trait the roll uses instead of its own (`rollTrait`); the first selected option that sets one wins. */
   trait?: string;
   /** Duality dice replaced by a d20. */
   hopeD20: boolean;
   fearD20: boolean;
   /**
-   * Task K1: helpers' advantage dice (`dualityDice helperDie`), by the source that gave each. The roll owner rolls them beside the
+   * Helpers' advantage dice (`dualityDice helperDie`), by the source that gave each. The roll owner rolls them beside the
    * roller's own advantage die and the host keeps only the highest (`RollRequest.advantagePool`).
    */
   helperDice: { size: AdvantageDie; source: string }[];
@@ -1295,32 +1295,32 @@ export interface OutgoingDamageSetting {
   proficiency?: number;
   damageDie?: number;
   multiplier?: 2;
-  /** Task TX3b: with `multiplier`, the breakdown label of the doubling entry (`texts.doubled`). */
+  /** With `multiplier`, the breakdown label of the doubling entry (`texts.doubled`). */
   doubled?: string;
-  /** Task TX3b: with `combo`, the breakdown label of the Combo Dice (`texts.combo`). */
+  /** With `combo`, the breakdown label of the Combo Dice (`texts.combo`). */
   comboLabel?: string;
   magic?: boolean;
   /** The option lets the player maximize one damage die. */
   maximizeDie?: boolean;
-  /** Task TX3c: with `maximizeDie`, the label of the maximized die's breakdown note (the option's shown name, `texts.name`). */
+  /** With `maximizeDie`, the label of the maximized die's breakdown note (the option's shown name, `texts.name`). */
   maximizeLabel?: string;
   /** The option starts a Combo Strike: a weapon damage roll carries the Combo die. */
   combo?: boolean;
   /** The option doubles matching damage dice: a damage roll carries `damageRules.matchingDice`. */
   matchingDice?: boolean;
-  /** `proficiency` applies only while the damage roll is a critical hit (task F4); the roll owner filters it. */
+  /** `proficiency` applies only while the damage roll is a critical hit ; the roll owner filters it. */
   critical?: boolean;
-  /** Task I4b: the option rerolls damage dice below a value its staged run evaluates (`V2RollStage.rerollBelow`). */
+  /** The option rerolls damage dice below a value its staged run evaluates (`V2RollStage.rerollBelow`). */
   rerollBelow?: boolean;
   /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
   maximize?: number;
-  /** The option's source instance key and rule ID (set by the roll owner), which the host reads the setting from (task R2). */
+  /** The option's source instance key and rule ID (set by the roll owner), which the host reads the setting from. */
   source?: string;
   rule?: string;
-  /** Task H1: 0 scales the damage by the unfloored Proficiency (never below 0) instead of the sheet's floor of 1. */
+  /** 0 scales the damage by the unfloored Proficiency (never below 0) instead of the sheet's floor of 1. */
   minimumProficiency?: 0;
   /**
-   * Task H1: the option's `option:` roll tag when a rule of its source reads it (`optionTag`), set by the roll owner. A weapon
+   * The option's `option:` roll tag when a rule of its source reads it (`optionTag`), set by the roll owner. A weapon
    * damage roll carries it in its tags and, for a Proficiency option, on the weapon dice it scales (`event.roll.dice[].option`).
    */
   tag?: string;
@@ -1329,12 +1329,12 @@ export interface OutgoingDamageSetting {
 export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false, helperDice: [] });
 
 /** The `outgoingDamage` settings of a rule's steps (they are constants, so previews and staged runs agree). */
-/** `label` is read only for a rule with an outgoing damage step (task TX2b: its required `texts.applied`). */
+/** `label` is read only for a rule with an outgoing damage step. */
 export function outgoingDamageSettings(rule: Rule, label: string | (() => string)): OutgoingDamageSetting | undefined {
   const step = rule.steps.find((item): item is Extract<Step, { type: 'outgoingDamage' }> => item.type === 'outgoingDamage');
   return step && { label: typeof label === 'function' ? label() : label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
     ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
-    // Task TX3b: the breakdown labels of the doubling entry and of the Combo Dice (required texts of such a rule).
+    // The breakdown labels of the doubling entry and of the Combo Dice (required texts of such a rule).
     ...step.multiplier === 2 && { doubled: ruleText(rule, 'doubled') }, ...step.combo === true && { comboLabel: ruleText(rule, 'combo') },
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
     ...step.maximizeDie === true && { maximizeLabel: ruleText(rule, 'name') },
@@ -1400,7 +1400,7 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
 }
 
 /**
- * Advantage suggestion of roll rules; the roll dialog's advantage control stays authoritative. `helpers` (task K1) counts the helper
+ * Advantage suggestion of roll rules; the roll dialog's advantage control stays authoritative. `helpers` counts the helper
  * dice among the advantage votes: they make the roll an advantage roll but are not the roller's own advantage die.
  */
 export interface RollVotes { balance: number; advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie; helpers?: number }
@@ -1425,13 +1425,13 @@ export function rollVotes(rules: readonly Rule[]): RollVotes {
 
 /**
  * Damage dice rules (`damageRules`) of active passive rules as extra damage pools for a damage roll, labelled
- * with the step's required `label` (task TX3b). Rules of a weapon source apply only to rolls with that weapon
+ * with the step's required `label`. Rules of a weapon source apply only to rolls with that weapon
  * (`weapon` is the rolled weapon's source key). Other `damageRules` operations are blocked by `foldBeforeRoll`.
  */
 const DAMAGE_POOL_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode'] as const;
 
 /**
- * True when an active passive `damageRules` step offers the physical/magic damage type choice (`typeChoice`, task F2): a
+ * True when an active passive `damageRules` step offers the physical/magic damage type choice (`typeChoice`): a
  * weapon's own rules only for that weapon's damage (`weapon` is its source key), any other source's for every weapon, like
  * v1 `damageTypeChoice` on a weapon or an active effect.
  */
@@ -1454,7 +1454,7 @@ export async function passiveDamagePools(ctx: RuntimeContext, sources: readonly 
       ...op.maximumOnes === true && { maximumOnes: true }, ...op.proficiencyOnly === true && { proficiencyOnly: true },
       ...onesAs && { onesAs }, ...onesBonus && { onesBonus },
       ...(op.explode === 'once' || op.explode === 'repeat') && { explode: op.explode },
-      // Task TX3b: the step's required breakdown label (no fallback to the source's name), a template with `{source}`.
+      // The step's required breakdown label (no fallback to the source's name), a template with `{source}`.
       label: formatText(String(op.label), { source: source.name }),
     } }];
   });

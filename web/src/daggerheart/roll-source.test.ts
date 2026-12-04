@@ -15,7 +15,7 @@ describe('roll source snapshots', () => {
   });
   it('copies only descriptions and does not follow subsequent sheet edits', () => {
     const c = emptyCharacter('Roller');
-    c.features.push({ name: 'Feature', text: '**Rules**', source: 'Class', automation: { actions: [{ id: 'use', label: 'Use' }] } });
+    c.features.push({ name: 'Feature', text: '**Rules**', source: 'Class', automation: { rules: [] } });
     const source = rollSourceFor(c, 'feat:Feature');
     c.features[0].text = 'Changed rules';
     expect(source).toEqual({ name: 'Feature', text: '**Rules**', source: 'Class' });

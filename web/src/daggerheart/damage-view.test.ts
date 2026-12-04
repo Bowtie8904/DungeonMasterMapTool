@@ -3,7 +3,8 @@ import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
 import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
-import { convertV1Automation, convertV1EffectInstance } from '../automation-v2/convert-v1';
+import type { Automation } from '../automation-v2/schema';
+import FIXTURES from './__fixtures__/damage-view.json';
 
 class Element {
   className = '';
@@ -32,8 +33,8 @@ class Element {
 
 afterEach(() => vi.unstubAllGlobals());
 
-// v1 mitigation is retired (task M2): sources and effects below carry the converted v2 form of the v1 data.
-const v2Of = (v1: unknown) => convertV1Automation(structuredClone(v1), 'classes', '/automation');
+// The sources and effects below carry damage.before rules frozen in __fixtures__/damage-view.json.
+const fixture = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;
 
 it.each([false, true])('marks ordinary damage reports for ally reactions, excluding negated damage (%s)', async negated => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
@@ -41,9 +42,7 @@ it.each([false, true])('marks ordinary damage reports for ally reactions, exclud
   const c = mockCharacter();
   c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.features = [];
   c.activeArmor = undefined;
-  c.effects = negated ? [convertV1EffectInstance({ id: 'mist', name: 'Mist', kind: 'buff', mitigation: [
-    { id: 'immune', label: 'Physical immunity', passive: true, negate: true },
-  ] }) as never] : [];
+  c.effects = negated ? [structuredClone(FIXTURES['Mist effect']) as never] : [];
   expect(syncAutomationState(c)).toBeUndefined();
   const root = new Element('root');
   const done = vi.fn();
@@ -52,8 +51,6 @@ it.each([false, true])('marks ordinary damage reports for ally reactions, exclud
   expect(done).toHaveBeenCalledOnce();
   expect(done.mock.calls[0][2]).toBe(!negated);
 });
-
-// The v1 `protectionZone` mitigation (Zone of Protection committed through the host) was retired with v1 mitigation (task M2).
 
 it('recomputes a host-backed damage result against a refreshed sheet using the original selections', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
@@ -65,9 +62,7 @@ it('recomputes a host-backed damage result against a refreshed sheet using the o
   c.effects = [];
   c.stress.on = 2; c.stress.slots = 6;
   // A host-settled v2 option (it clears Stress through the host commit).
-  c.features = [{ source: 'Test', name: 'Rise', text: '', automation: v2Of({ mitigation: [
-    { id: 'rise', label: 'Rise Up', passive: true, when: { markingHp: true }, clearStress: 1 },
-  ] }) }];
+  c.features = [{ source: 'Test', name: 'Rise', text: '', automation: fixture('Rise') }];
   expect(syncAutomationState(c)).toBeUndefined();
   const commit = vi.fn(async (
     _damage: NonNullable<FeatureRequest['incomingDamage']>,
@@ -95,11 +90,7 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
   c.armorTrack.on = 0;
   c.armorTrack.slots = 3;
   c.hope.on = 5;
-  c.features = [{ source: 'Test', name: 'Protection', text: '', automation: v2Of({ mitigation: [
-    { id: 'armor', label: 'Flexible armor', defaultOn: true, armorSlots: 'any' },
-    { id: 'tokens', label: 'Spend protection', defaultOn: true, quantity: true, cost: { hope: 1 }, reduce: 1 },
-    { id: 'recovery', label: 'Recover', passive: true, recoveryChoice: true },
-  ] }) }];
+  c.features = [{ source: 'Test', name: 'Protection', text: '', automation: fixture('Protection') }];
   expect(syncAutomationState(c)).toBeUndefined();
   const root = new Element('root');
   const done = vi.fn();
@@ -141,10 +132,7 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
     c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.activeArmor = undefined;
     c.armorTrack = { on: 0, slots: 3, total: 3 };
     c.proficiency.on = 2;
-    c.features = [{ source: 'Test', name: 'Unyielding Armor', text: '', automation: v2Of({ mitigation: [
-      { id: 'hidden', label: 'Unyielding Armor', hiddenRoll: true, defaultOn: true, when: { armor: true },
-        roll: { count: '@proficiency', sides: 6, success: 6 }, saveArmor: 1 },
-    ] }) }];
+    c.features = [{ source: 'Test', name: 'Unyielding Armor', text: '', automation: fixture('Unyielding Armor') }];
     expect(syncAutomationState(c)).toBeUndefined();
     const root = new Element('root');
     const done = vi.fn();
@@ -163,11 +151,6 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
 it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way (task L1)', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
-  const v1 = { mitigation: [
-    { id: 'ward', label: 'Ward', texts: { option: '{label}: halve physical damage' }, description: 'Once per scene.',
-      halve: true, when: { type: 'physical' }, uses: { max: 1, per: 'scene' }, cost: { stress: 1 } },
-    { id: 'plate', label: 'Plate', passive: true, armorCost: { hope: 1 }, armorSeverity: 1 },
-  ] } as const;
   const dialog = (automation: unknown) => {
     const c = mockCharacter();
     c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.effects = []; c.usage = {}; c.activeArmor = undefined;
@@ -186,11 +169,11 @@ it('shows a v2 damage.before option exactly like its v1 option did, and applies 
     armor.checked = true; armor.fire('change');
     return { c, root, done, before, after: root.text };
   };
-  const two = dialog(v2Of(v1));
+  const two = dialog(fixture('Guard'));
   expect(two.before).toContain('Ward: halve physical damage (1 Stress)');
   expect(two.before).toContain('Once per scene. (1/1 left)');
   await two.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
-  // What v1 showed and applied (kept as a snapshot when v1 was retired, task M2).
+  // What the dialog showed and applied.
   expect({ before: two.before, after: two.after, done: two.done.mock.calls,
     tracks: [two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on] }).toMatchSnapshot();
   // The spent use is in the source's saved counter.

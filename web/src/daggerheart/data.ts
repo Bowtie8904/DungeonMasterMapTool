@@ -8,7 +8,7 @@ import { migrateVitality } from './vitality';
 import { fillLegacyOrigins, type FeatureOrigin } from './feature-origin';
 import { syncAutomationState, type AutomationState } from './automation-state';
 import { ignoresBurden } from './creation-declarations';
-import type { Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
 
 export type TraitName = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 
@@ -85,7 +85,7 @@ export interface InventoryItem {
   pairedWeapon?: string;
   image?: string;
   witchTalisman?: { sourceActorId: string; activationId: string };
-  /** Task Z1: the host-created item of an itemHolder linked grant (\Effect.linked\); it moves only by an inventory transfer. */
+  /** The host-created item of an itemHolder linked grant (\Effect.linked\); it moves only by an inventory transfer. */
   linkedItem?: { sourceActorId: string; grantId: string };
   catalog?: CatalogLink;
   name: string;
@@ -130,7 +130,7 @@ export interface Feature {
   instanceId?: string;
   catalog?: CatalogLink;
   source: string;
-  /** Task TX4: where the row comes from, as data; the shown `source` text is never read to decide anything. */
+  /** Where the row comes from, as data; the shown `source` text is never read to decide anything. */
   origin?: FeatureOrigin;
   name: string;
   text: string;
@@ -333,7 +333,7 @@ export const TRAIT_ORDER: TraitName[] = ['Agility', 'Strength', 'Finesse', 'Inst
 
 /**
  * `Weapon.generated` of the active weapon a source grants while no other weapon is active (v1 `unarmedWeapon`, v2
- * `generatedWeapon`, task F4). The saved value predates F4, when only one feature granted such a weapon; it marks any
+ * `generatedWeapon`). The saved value predates F4, when only one feature granted such a weapon; it marks any
  * source-granted weapon and is kept so saved sheets and older clients read it unchanged.
  */
 export const SOURCE_WEAPON = 'brawler';
@@ -480,7 +480,7 @@ export function normalizeSheet(stored: Partial<CharacterSheet>, name: string): C
   const sheet = { ...base, ...stored } as CharacterSheet;
   if (!stored.mancer) sheet.mancer = { done: true };
   migrateVitality(sheet);
-  // Task TX4 (legacy read, rows stored before it): a class or heritage row without an origin gets the one its source text named.
+  // A class or heritage row without an origin gets the one its source text named.
   fillLegacyOrigins(sheet.features);
   fillLegacyOrigins(sheet.heritage);
   syncDeathState(sheet);
@@ -490,7 +490,6 @@ export function normalizeSheet(stored: Partial<CharacterSheet>, name: string): C
 
 export function mockCharacter(): CharacterSheet {
   const flexible = { name: 'Flexible', text: '+1 to Evasion.' };
-  const flexibleAuto: Automation = { modifiers: [{ stat: 'evasion', value: 1 }] };
   return {
     name: 'Mira Ashvale',
     pronouns: 'she/her',
@@ -533,7 +532,7 @@ export function mockCharacter(): CharacterSheet {
       { source: 'Community - Wildborne', origin: { kind: 'community', name: 'Wildborne' }, name: 'Community feature', text: 'Community feature text from the community card.' },
     ],
     activeWeapons: [{ name: 'Shortbow', slot: 'Primary', damageType: 'phys', trait: 'Agility', range: 'Far', damage: '2d6+3', hands: 2, tier: 1 }],
-    activeArmor: { name: 'Gambeson Armor', score: 3, major: 5, severe: 11, tier: 1, feature: flexible, automation: flexibleAuto },
+    activeArmor: { name: 'Gambeson Armor', score: 3, major: 5, severe: 11, tier: 1, feature: flexible },
     carriedWeapons: [
       { name: 'Dagger', slot: 'Secondary', damageType: 'phys', trait: 'Finesse', range: 'Melee', damage: 'd8+1', hands: 1, tier: 1 },
       {
@@ -541,14 +540,14 @@ export function mockCharacter(): CharacterSheet {
         feature: { name: 'Quick', text: 'Mark Stress to target another creature in range' },
       },
     ],
-    carriedArmor: [{ name: 'Leather Armor', score: 3, major: 6, severe: 13, tier: 1, feature: flexible, automation: flexibleAuto }],
+    carriedArmor: [{ name: 'Leather Armor', score: 3, major: 6, severe: 13, tier: 1, feature: flexible }],
     gold: 12,
     inventory: [
       { name: 'Torch', note: 'Starting kit', type: 'gear', qty: 1 },
       { name: '50 feet of rope', type: 'gear', qty: 1 },
       { name: 'Basic supplies', type: 'gear', qty: 1 },
-      { name: 'Minor Health Potion', note: 'Clear 1d4 HP', type: 'consumable', qty: 2, automation: { actions: [{ id: 'use', label: 'Drink', steps: [{ op: 'clear', resource: 'hp', amount: '1d4' }] }] } },
-      { name: 'Minor Stamina Potion', note: 'Clear 1d4 Stress', type: 'consumable', qty: 5, capped: true, automation: { actions: [{ id: 'use', label: 'Drink', steps: [{ op: 'clear', resource: 'stress', amount: '1d4' }] }] } },
+      { name: 'Minor Health Potion', note: 'Clear 1d4 HP', type: 'consumable', qty: 2 },
+      { name: 'Minor Stamina Potion', note: 'Clear 1d4 Stress', type: 'consumable', qty: 5, capped: true },
       { name: 'Class item', note: 'Listed on the class character guide', type: 'class item', qty: 1 },
       { name: 'Silver Locket', note: 'Loot - Uncommon', type: 'loot', qty: 1 },
     ],

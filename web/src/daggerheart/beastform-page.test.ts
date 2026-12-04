@@ -1,5 +1,5 @@
-// The Beastform page of a transformed Druid, driven through its real buttons (user report after G3x released the v2 Druid): the form
-// weapon's attack and damage, its features' actions and the page's chat posts work for a v2 form (v1 forms retired, task M2). A v2 form's features
+// The Beastform page of a transformed Druid, driven through its real buttons: the form weapon's attack and damage, its features'
+// actions and the page's chat posts work for a form. A form's features
 // (`Effect.features`) name no `source`, which the roll dialog's option sources, the chat roll source and the page itself read; the
 // batch of a feature's action is pinned in `beastform-page-batches.json`, which `AutomationBatchBeastformPageTest` applies on the
 // host together with the page's chat posts.
@@ -20,8 +20,8 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { activeWeapons, syncDerived, type ActiveEffect } from './engine';
 import { rollSourceFor } from './roll-source';
 import type { SharedEntry } from '../shared-cards';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
-import type { Automation } from '../automation-v2/v1-types';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
+import type { Automation } from '../automation-v2/schema';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/beastform-page-batches.json', import.meta.url));
 
@@ -144,7 +144,7 @@ describe('Beastform page buttons', () => {
     delete batch.requestId;
     expect(batch.source.key).toBe(`effect:${form.id}/feature:1`);
     expect(batch.reports?.length).toBeGreaterThan(0);
-    // The host requires a report's roll source to name its source (v1's form features carry their form's name).
+    // The host requires a report's roll source to name its source (the form's name).
     for (const report of batch.reports!) expect(report.rollSource).toEqual({ name: "Bird's-Eye View", text: expect.any(String), source: form.name });
     // The host test applies the batch to the sheet it was built on and posts the page's chat entries from that sheet.
     const scenarios = [{ name: 'Winged Beast: Bird\'s-Eye View', start: await transformed('Winged Beast'), request: batch,

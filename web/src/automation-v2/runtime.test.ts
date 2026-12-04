@@ -45,7 +45,7 @@ const signatures = (handlers: Record<string, RegisteredHandler> = {}) =>
 function source(automation: Automation, options: { raw?: boolean; templates?: Template[]; handlers?: Record<string, RegisteredHandler>;
   category?: 'classes' | 'items'; key?: string } = {}): RuntimeSource {
   const category = options.category ?? 'classes';
-  // Task TX2b: the rules carry their required texts, as the source "Source" shows them.
+  // The rules carry their required texts, as the source "Source" shows them.
   withTexts(automation, 'Source');
   if (!options.raw)
     validateCatalog({ format: 'dmmap-daggerheart', version: 2, category, entries: [{ id: 'src', name: 'Source', automation }] },
@@ -123,7 +123,7 @@ describe('v2 runtime: conditions, ordering and named outputs', () => {
     ])] });
     const ctx = context();
     const before = structuredClone(ctx.state);
-    // Task TX2a: the amount is a structured field; the message is display text that no code parses.
+    // The amount is a structured field; the message is display text that no code parses.
     expect(failed(await runRule(ctx, src, 'act'))).toMatchObject({ path: '/rules/0/steps/1', code: 'unpayable', source: 'src-1',
       message: 'Cannot pay 4 hope: only 3 available', amount: 4 });
     expect(ctx.state).toEqual(before);
@@ -416,13 +416,6 @@ describe('v2 runtime: source state', () => {
     expect(failed(await runRule(context(), invalid, 'act'))).toMatchObject({ code: 'type', path: '/rules/1/steps/0/value' });
   });
 
-  it('refuses to write a legacy mirror record', async () => {
-    const src = source({ rules: [declarations, action([{ type: 'use', counter: 'daily' }])] });
-    const ctx = context();
-    ctx.state.sources['src-1'] = { source: { kind: 'feature', name: 'Source' }, legacy: true };
-    expect(failed(await runRule(ctx, src, 'act'))).toMatchObject({ code: 'state' });
-  });
-
   it('consumes items only from inventory sources', async () => {
     const item = source({ rules: [action([{ type: 'consumeItem', amount: 1 }])] }, { category: 'items' });
     const result = completed(await runRule(context(), item, 'act'));
@@ -461,7 +454,7 @@ describe('v2 runtime: source state', () => {
       { type: 'let', value: expr('hasEffect("ward")'), as: 'has' }])] });
     const result = completed(await runRule(context(), src, 'act'));
     expect(result.results.has).toBe(true);
-    // Task L3: the staged instance carries its evaluated bindings, which effectParam reads.
+    // The staged instance carries its evaluated bindings, which effectParam reads.
     expect(result.state.actors.hero.effects).toEqual([{ id: 'effect-2', key: 'ward', source: 'src-1', params: { amount: 2 } }]);
     expect(result.operations[0]).toMatchObject({ type: 'applyEffect', holder: 'hero', params: { amount: 2 } });
     expect(result.operations[0].effect).not.toHaveProperty('bindings');
@@ -513,7 +506,7 @@ describe('v2 runtime: dice, tables and reports', () => {
     expect(failed(await runRule(context(), missing, 'act'))).toMatchObject({ code: 'text', message: 'Missing report value "{n}"' });
     const nonScalar = source({ rules: [action([{ type: 'report', text: '{n}', values: { n: [[1]] } }])] }, { raw: true });
     expect(failed(await runRule(context(), nonScalar, 'act'))).toMatchObject({ code: 'type' });
-    // Task F2: an array of scalars is listed as its items joined by ", ".
+    // An array of scalars is listed as its items joined by ", ".
     const list = source({ rules: [action([{ type: 'report', text: '[{n}]', values: { n: [3, 5] } }])] }, { raw: true });
     const result = await runRule(context(), list, 'act');
     expect(result).toMatchObject({ status: 'completed', reports: ['[3, 5]'] });
@@ -559,7 +552,7 @@ describe('v2 runtime: triggers and events', () => {
     expect(failed(await runRule(context(), afterRoll, 'r'))).toMatchObject({ code: 'value' });
     const marked = source({ rules: [{ id: 'm', trigger: { type: 'event', event: 'hp.marked' },
       steps: [{ type: 'let', value: expr('event.marked.count'), as: 'n' }] }] });
-    // Task G3a: hp.marked also tells damage application from other saved changes and reports their Stress.
+    // hp.marked also tells damage application from other saved changes and reports their Stress.
     expect(completed(await runRule(context(), marked, 'm', { marked: { count: 2, damage: true, stress: 0 } })).results).toEqual({ n: 2 });
     expect(failed(await runRule(context(), marked, 'm', { marked: { count: 2, damage: true, stress: 0, extra: 1 } }))).toMatchObject({ code: 'value' });
     expect(failed(await runRule(context(), marked, 'm', { marked: {} }))).toMatchObject({ code: 'value' });

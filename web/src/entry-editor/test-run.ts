@@ -1,4 +1,4 @@
-// Task CE5: the "Test it" sandbox (docs/CATALOG_EDITOR.md, "Test it"). The working copy of the entry, unsaved edits included, is
+// The "Test it" sandbox (docs/CATALOG_EDITOR.md, "Test it"). The working copy of the entry, unsaved edits included, is
 // loaded the way the app loads a served catalog (`loadCompendiumFile`), put on a sample character built from the real catalogs
 // (`applyTestingBuild`, then placed where the entry belongs: a card in the loadout, a weapon or armor equipped, an item in the
 // inventory, or the class, subclass, ancestry, community or transformation the character is built with) and run through the real
@@ -78,7 +78,7 @@ export async function loadTestCatalogs(http: EditorHttp): Promise<TestCatalogs> 
       if (category === 'transformations') { files[category] = { entries: [] } as unknown as CompendiumFile; return; }
       throw new Error(words(TEST_WORDS.catalogFailed, { status: result.status }));
     }
-    files[category] = loadCompendiumFile(result.body, category, { convert: false }).file;
+    files[category] = loadCompendiumFile(result.body, category).file;
   }));
   const entries = (category: string) => files[category]?.entries ?? [];
   return { files, data: {
@@ -320,7 +320,7 @@ function holders(entry: CompendiumEntry): Array<{ name: string; pointer: string;
  * sources and the entry's own ones. Throws with a plain message when the sample cannot be built.
  */
 export function buildSandbox(catalogs: TestCatalogs, category: string, working: Record<string, unknown>, settings: TestSettings): Sandbox {
-  const loaded = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 2, category, entries: [clone(working)] }, category, { convert: false });
+  const loaded = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 2, category, entries: [clone(working)] }, category);
   const entry = loaded.file.entries[0];
   if (!entry) throw new Error(TEST_WORDS.notLoaded);
   const { sheet, placement } = buildSheet(catalogs, category, entry, settings);

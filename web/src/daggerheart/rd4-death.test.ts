@@ -1,38 +1,31 @@
-// Task RD4: death moves in v2. The death resolution stays code-owned (`death.ts`, `death-view.ts`, the host's `DeathMoves`); the
-// sources configure it with a `deathMove` declaration (v1 `Automation.deathMove`), a death-move action opens the core dialog
-// (v1 `ActionDef.deathMove`), the Doomsday Potion runs on primitives (v1 `doomsday`) and Life Ward gives a ward effect that declares
-// `deathMove {kind: "lifeWard"}` (v1 `EffectDef.lifeWard`). Every entry RD4 made live was compared with its archived v1 original;
-// since the v1 engine is retired (task M2) the v2 results it matched are pinned as literals and snapshots.
+// Death moves in v2. The death resolution stays code-owned (`death.ts`, `death-view.ts`, the host's `DeathMoves`); the sources
+// configure it with a `deathMove` declaration, a death-move action opens the core dialog, the Doomsday Potion runs on primitives and
+// Life Ward gives a ward effect that declares `deathMove {kind: "lifeWard"}`. The results are pinned as literals and snapshots.
 // The batches are pinned in `rd4-death-batches.json`, which `AutomationBatchRD4Test` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { buildBatch } from '../automation-v2/batch';
-import { convertV1Automation } from '../automation-v2/convert-v1';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { ActorSnapshot } from '../automation-v2/evaluate';
 import { runRule, type RuntimeSource } from '../automation-v2/runtime';
-import type { Automation, Category } from '../automation-v2/schema';
+import type { Automation } from '../automation-v2/schema';
 import { actionReport } from '../automation-v2/surfaces';
-import { missingStepTexts } from '../automation-v2/validate';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry } from './compendium';
 import { mockCharacter, type CharacterSheet } from './data';
 import { syncDeathState } from './death';
-import type { Automation as V1Automation } from '../automation-v2/v1-types';
+import FIXTURES from './__fixtures__/rd4-death.json';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './v2-host';
 import { deathMoveStep } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
 import type { LinkedActor } from '../protocol';
 
-type Entry = CompendiumEntry & { id: string; name: string; automation?: V1Automation;
-  features?: Array<{ name: string; text?: string; automation?: V1Automation }> };
-const v1Entry = (file: string, id: string): Entry => (JSON.parse(v1CatalogText(file)).entries as Entry[]).find(item => item.id === id)!;
+type Entry = CompendiumEntry & { id: string; name: string; automation?: Automation;
+  features?: Array<{ name: string; text?: string; automation?: Automation }> };
 const liveEntry = (file: string, id: string): Entry => (JSON.parse(liveCatalogText(file)).entries as Entry[]).find(item => item.id === id)!;
-const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -67,7 +60,7 @@ function v2Source(c: CharacterSheet, name: string): RuntimeSource {
   return source!;
 }
 
-/** The live entries with a death-move action, where the sheet holds them, and their v1 button text. */
+/** The live entries with a death-move action, where the sheet holds them, and their button text. */
 const DEATH_ACTIONS: Array<{ file: string; id: string; slot: Slot; feature?: string; button: string; move: string; uses?: boolean }> = [
   { file: 'armor', id: 'hallowed-heroplate', slot: 'armor', button: 'Blessed', move: 'risk', uses: true },
   { file: 'domain-cards', id: 'battle-hardened', slot: 'card', button: 'Instead of death move: clear HP', move: 'battleHardened', uses: true },
@@ -76,7 +69,7 @@ const DEATH_ACTIONS: Array<{ file: string; id: string; slot: Slot; feature?: str
   { file: 'classes', id: 'blood-hunter-order-of-the-ghost-slayer-mastery', slot: 'feature', feature: 'Spectral Form', button: 'Death move', move: 'spectral' },
 ];
 
-/** The death-state cases v1's actionBlocker reads, and spent uses (v1 usage, the v2 source counter). */
+/** The death-state cases the action's blocker reads, and a spent use (the source counter). */
 const STATES: Array<{ name: string; apply: (c: CharacterSheet) => void; spent?: boolean }> = [
   { name: 'every HP marked', apply: c => { c.hp.on = 6; } },
   { name: 'an HP unmarked', apply: c => { c.hp.on = 5; } },
@@ -86,19 +79,16 @@ const STATES: Array<{ name: string; apply: (c: CharacterSheet) => void; spent?: 
 ];
 
 describe('RD4 death-move actions (v1 routeDeathAction)', () => {
-  function sheet(item: typeof DEATH_ACTIONS[number], live: boolean, state: typeof STATES[number]): CharacterSheet {
+  function sheet(item: typeof DEATH_ACTIONS[number], state: typeof STATES[number]): CharacterSheet {
     const c = bare();
-    place(c, item.slot, live ? liveEntry(item.file, item.id) : v1Entry(item.file, item.id), item.feature);
+    place(c, item.slot, liveEntry(item.file, item.id), item.feature);
     state.apply(c);
     expect(syncAutomationState(c)).toBeUndefined();
     if (state.spent && item.uses) {
-      if (!live) c.usage = { [item.slot === 'armor' ? `armor:${c.activeArmor!.name}` : `card:${c.loadout[0].name}`]: { used: 1, per: 'longRest' } };
-      else {
-        const source = sheetSources(c).sources.find(item => item.automation.rules.some(rule => deathMoveStep(rule)))!;
-        c.automationState ??= { version: 1, sources: {} };
-        c.automationState.sources[source.key] = { source: { kind: item.slot === 'armor' ? 'armor' : 'card', name: source.name },
-          counters: { source: { used: 1, per: 'longRest' } } };
-      }
+      const source = sheetSources(c).sources.find(item => item.automation.rules.some(rule => deathMoveStep(rule)))!;
+      c.automationState ??= { version: 1, sources: {} };
+      c.automationState.sources[source.key] = { source: { kind: item.slot === 'armor' ? 'armor' : 'card', name: source.name },
+        counters: { source: { used: 1, per: 'longRest' } } };
     }
     return c;
   }
@@ -129,72 +119,22 @@ describe('RD4 death-move actions (v1 routeDeathAction)', () => {
 
   it.each(DEATH_ACTIONS.flatMap(item => STATES.filter(state => !state.spent || item.uses).map(state => [item.id, state.name, item, state] as const)))(
     '%s with %s: the same button, blocker and dialog move as v1', async (_id, _state, item, state) => {
-      // Task M2: the v1 engine is gone; the v2 result, which equalled v1's (task RD4), is pinned as a snapshot.
-      const v2 = await press(sheet(item, true, state), item.button);
+      // The result is pinned as a snapshot.
+      const v2 = await press(sheet(item, state), item.button);
       expect(v2).toMatchSnapshot();
       expect(v2.disabled).toBe(state.name !== 'every HP marked');
       if (!v2.disabled) expect(v2.chosen).toBe(item.move);
     });
-
-  it('converts each v1 death action to a deathMove step of that move, after a deferred use of the source\'s limit', () => {
-    for (const item of DEATH_ACTIONS) {
-      const v1 = v1Entry(item.file, item.id);
-      const live = liveEntry(item.file, item.id);
-      const v1Automation = item.feature ? v1.features!.find(f => f.name === item.feature)!.automation! : v1.automation!;
-      const liveAutomation = (item.feature ? live.features!.find(f => f.name === item.feature)!.automation : live.automation) as unknown as Automation;
-      const actions = [...v1Automation.actions ?? [], ...v1Automation.conditionalActions ?? []].filter(action => action.deathMove);
-      const rules = liveAutomation.rules.filter(rule => deathMoveStep(rule));
-      expect(rules.map(rule => [rule.id, deathMoveStep(rule)!.move])).toEqual(actions.map(action => [`action-${action.id}`, action.deathMove]));
-      for (const rule of rules)
-        expect(rule.steps.filter(step => step.type === 'use')).toEqual(v1Automation.uses ? [{ type: 'use', counter: 'source', deferred: true }] : []);
-    }
-  });
 });
 
-describe('RD4 death-move declarations (v1 Automation.deathMove, read by the host)', () => {
-  /** Every v1 source that declares a death move, with the live copy beside it. */
-  function pairs(): Array<{ name: string; v1: V1Automation; live: Automation }> {
-    const out: Array<{ name: string; v1: V1Automation; live: Automation }> = [];
-    for (const file of ['armor', 'classes', 'consumables', 'domain-cards', 'items', 'transformations']) {
-      const live = JSON.parse(liveCatalogText(file)).entries as Entry[];
-      for (const entry of JSON.parse(v1CatalogText(file)).entries as Entry[]) {
-        const current = live.find(item => item.id === entry.id)!;
-        for (const [source, copy] of [[entry, current], ...(entry.features ?? []).map(feature => [feature, current.features!.find(item => item.name === feature.name)!])] as const)
-          if (source.automation?.deathMove) out.push({ name: source.name, v1: source.automation, live: copy.automation as unknown as Automation });
-      }
-    }
-    return out;
-  }
-
-  it('makes every death-move source live with v1\'s kind, moves and bonus, and the source\'s use as its counter', () => {
-    const found = pairs();
-    expect(found.map(item => item.name).sort()).toEqual(['Battle-Hardened','Cathartoid Egg', 'Hallowed Heroplate', 'Life Ward',
-      'Mask of the Dance Master', 'Phoenix Feather', 'Reliquary of the Sightless Saint', 'Spectral Form', 'Unbreakable', 'Won’t Stay Dead'].sort());
-    for (const item of found) {
-      expect(isV2(item.live), item.name).toBe(true);
-      const declarations = item.live.rules.flatMap(rule => rule.steps.filter(step => step.type === 'deathMove' && step.kind !== undefined)
-        .map(step => ({ rule, step })));
-      if (item.v1.deathMove!.kind === 'lifeWard') { expect(declarations, item.name).toEqual([]); continue; }
-      expect(declarations, item.name).toHaveLength(1);
-      const [{ rule, step }] = declarations;
-      expect([rule.trigger.type, rule.condition]).toEqual(['passive', undefined]);
-      // Task TX3c: with every text its kind shows (the converter writes them).
-      const { texts, ...declared } = step as Extract<typeof step, { type: 'deathMove' }>;
-      expect(declared).toEqual({ type: 'deathMove', ...item.v1.deathMove, ...item.v1.uses && { counter: 'source' } });
-      expect(missingStepTexts(step), item.name).toEqual([]);
-      if (item.v1.deathMove!.kind === 'hopeBonus') expect(texts).toBeUndefined();
-      if (item.v1.uses) expect(item.live.rules.flatMap(rule => rule.steps).find(found => found.type === 'counter' && found.id === 'source'))
-        .toEqual({ type: 'counter', id: 'source', ...item.v1.uses });
-    }
-  });
-
-  it('keeps the Mask token gain\'s table confirmation and its capped pool, as v1\'s sheet does', async () => {
+describe('death-move declarations', () => {
+  it('keeps the Mask token gain\'s table confirmation and its capped pool', async () => {
     const live = bare();
     place(live, 'item', liveEntry('items', 'mask-of-the-dance-master'));
     expect(syncAutomationState(live)).toBeUndefined();
     const rule = v2Source(live, 'Mask of the Dance Master').automation.rules.find(item => item.id === 'action-gain-token')!;
     expect(rule.presentation?.confirm).toBe('Confirm at the table that you have earned this Mask token.');
-    // v1 gained one token, capped at its pool's max of 4.
+    // One token, capped at its pool's max of 4.
     for (const [tokens, after] of [[0, 1], [3, 4], [4, 4]]) {
       live.resources = { 'death-mask': tokens };
       const sources = sheetSources(live).sources;
@@ -229,7 +169,7 @@ describe('RD4 death-move declarations (v1 Automation.deathMove, read by the host
     return c;
   }
 
-  /** The drinker's state after a v2 drink (the values v1's rollDoomsday left, task RD4). */
+  /** The drinker's state after a v2 drink. */
   function after(result: Awaited<ReturnType<typeof v2Drink>>['result']) {
     const actor = result.state.actors[Object.keys(result.state.actors)[0]] as ActorSnapshot;
     return { hp: actor.tracks.hp.marked, stress: actor.tracks.stress.marked, scars: actor.tracks.scars!.marked,
@@ -250,28 +190,24 @@ describe('RD4 death-move declarations (v1 Automation.deathMove, read by the host
   }
 
 describe('RD4 Doomsday Potion (v1 rollDoomsday)', () => {
-  // Task M2: v1's rollDoomsday is gone; the v2 lines and sheet, which equalled v1's (task RD4), are pinned as a snapshot (and
-  // three cases' sheets as v1's values in rd4-death-batches.json, below).
+  // The lines and sheet are pinned as a snapshot (and three cases' sheets in rd4-death-batches.json, below).
   it.each(CASES.map(item => [item.name, item] as const))('%s: the same sheet and report lines as v1', async (_name, item) => {
     const v2 = doomSheet(item.setup);
     const { result, lines } = await v2Drink(v2, item);
     expect(lines.length).toBeGreaterThan(0);
     expect({ lines, sheet: after(result) }).toMatchSnapshot();
-    // v1 then uses up one potion (useConsumableUnit); the v2 run consumes it in the same commit.
+    // The run uses up one potion in the same commit.
     expect(result.operations.filter(op => op.type === 'consumeItem')).toHaveLength(1);
   });
 
-  it('applies the Invincible effect v1 adds: doubled Proficiency and immunity to all damage until the end of the scene', async () => {
+  it('applies the Invincible effect: doubled Proficiency and immunity to all damage until the end of the scene', async () => {
     const item = CASES[0];
     const v2 = doomSheet(item.setup);
     const { result } = await v2Drink(v2, item);
     const applied = result.operations.find(op => op.type === 'applyEffect')!;
     const effect = (applied as unknown as { effect: { name: string; duration: string; automation: Automation } }).effect;
     expect([effect.name, effect.duration]).toEqual(['Invincible', 'scene']);
-    const converted = convertV1Automation({ actions: [{ id: 'x', label: 'X', steps: [{ op: 'effect',
-      effect: v1Entry('consumables', 'doomsday-potion').automation!.actions![0].doomsday!.effect }] }] }, 'consumables', '/automation');
-    const expected = (converted.rules[0].steps.find(step => step.type === 'applyEffect') as { effect: { automation: Automation } }).effect.automation;
-    expect(effect.automation).toEqual(expected);
+    expect(effect.automation).toEqual(FIXTURES.invincibleAutomation);
   });
 });
 
@@ -286,11 +222,11 @@ function linked(c: CharacterSheet, id: string): LinkedActor {
       ...effect.sourceKey !== undefined && { source: effect.sourceKey } })) };
 }
 
-/** The caster holding the live Life Ward card (or its v1 original), Hope 6. */
-function wardCaster(live: boolean, hope = 6): CharacterSheet {
+/** The caster holding the live Life Ward card, Hope 6. */
+function wardCaster(hope = 6): CharacterSheet {
   const c = bare('Caster');
   c.hope.on = hope;
-  place(c, 'card', live ? liveEntry('domain-cards', 'life-ward') : v1Entry('domain-cards', 'life-ward'));
+  place(c, 'card', liveEntry('domain-cards', 'life-ward'));
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -315,34 +251,34 @@ async function castWard(c: CharacterSheet, others: Record<string, Other>, target
   return { ctx, source, rule, before, sources, result: await runRule(ctx, source, rule.id) };
 }
 
-describe('RD4 Life Ward (v1 lifeWard: the host\'s Life Ward branch of the feature action)', () => {
+describe('Life Ward', () => {
   const others = (): Record<string, Other> => ({
     ally: { name: 'Ally', sheet: bare('Ally'), owner: 'p1', connected: false },
     friend: { name: 'Friend', sheet: bare('Friend'), owner: 'p2', connected: true },
     goblin: { name: 'Goblin' },
   });
 
-  it('offers another character, never the caster or an NPC token, spends 3 Hope and gives the target v1\'s ward', async () => {
+  it('offers another character, never the caster or an NPC token, spends 3 Hope and gives the target the ward', async () => {
     const offered: string[][] = [];
-    const { result } = await castWard(wardCaster(true), others(), 'ally', offered);
+    const { result } = await castWard(wardCaster(), others(), 'ally', offered);
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    // v1's host: another player's character (offline ones too), never the caster.
+    // Another player's character (offline ones too), never the caster.
     expect(offered).toEqual([['ally', 'friend']]);
     expect(result.operations.filter(op => op.type === 'spend').map(op => op.amount)).toEqual([3]);
     const applied = result.operations.find(op => op.type === 'applyEffect')! as unknown as { holder: string;
       effect: { key: string; name: string; kind: string; duration: string; stacking: string; text: string; automation: Automation } };
     expect(applied.holder).toBe('ally');
-    const v1Ward = (v1Entry('domain-cards', 'life-ward').automation!.actions![0].steps![0] as unknown as { effect: Record<string, unknown> }).effect;
     expect({ name: applied.effect.name, kind: applied.effect.kind, until: applied.effect.duration, text: applied.effect.text })
-      .toEqual({ name: v1Ward.name, kind: v1Ward.kind, until: v1Ward.until, text: v1Ward.text });
-    // v1's host removes the caster's other wards from every character first; the death resolution reads the declaration.
+      .toEqual({ name: 'Life Ward', kind: 'buff', until: 'manual', text: 'Clear 1 HP instead of making a death move. Ends when used, '
+        + 'when the caster recasts Life Ward, or on the caster\'s long rest (not the target\'s).' });
+    // The caster's other wards are removed from every character first; the death resolution reads the declaration.
     expect(applied.effect.stacking).toBe('replaceSourceEverywhere');
     expect(applied.effect.automation.rules).toEqual([{ id: 'life-ward', trigger: { type: 'passive' },
       steps: [{ type: 'deathMove', kind: 'lifeWard', texts: expect.objectContaining({ consumed: expect.any(String) }) }] }]);
   });
 
-  it('is blocked without 3 Hope, as v1\'s cost blocks it', async () => {
-    const live = wardCaster(true, 2);
+  it('is blocked without 3 Hope, by its cost', async () => {
+    const live = wardCaster(2);
     const sources = sheetSources(live).sources;
     const source = v2Source(live, 'Life Ward');
     const { ruleBlocker } = await import('../automation-v2/surfaces');
@@ -350,62 +286,27 @@ describe('RD4 Life Ward (v1 lifeWard: the host\'s Life Ward branch of the featur
   });
 });
 
-describe('RD4 conversion', () => {
-  const convert = (automation: unknown, category: Category = 'items') => convertV1Automation(structuredClone(automation), category, '/automation');
-  const rejects = (automation: unknown, path: string, category: Category = 'items') => {
-    try { convert(automation, category); } catch (error) {
-      expect(error).toBeInstanceOf(CatalogValidationError);
-      expect((error as CatalogValidationError).diagnostics[0].path).toBe(path);
-      return;
-    }
-    throw new Error(`converted: ${path}`);
-  };
-
-  it('rejects the host-written death state on an authored effect, and a ward outside a Life Ward source\'s targeted action', () => {
-    for (const field of ['unconsciousHp', 'spectralHp', 'phaseMovement'])
-      rejects({ actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'X', kind: 'buff', [field]: field === 'phaseMovement' ? true : 3 } }] }] },
-        `/automation/actions/0/steps/0/effect/${field}`);
-    rejects({ actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'Ward', kind: 'buff', lifeWard: true } }] }] },
-      '/automation/actions/0/steps/0/effect/lifeWard');
-    rejects({ deathMove: { kind: 'lifeWard' }, actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'Ward', kind: 'buff', lifeWard: true } }] }] },
-      '/automation/actions/0/steps/0/effect/lifeWard', 'domain-cards');
-    rejects({ deathMove: { kind: 'lifeWard' }, actions: [{ id: 'a', label: 'A', target: 'party', steps: [] }] }, '/automation/actions/0/target', 'domain-cards');
-  });
-
-  it('rejects what v1 ignores beside a death move', () => {
-    rejects({ actions: [{ id: 'a', label: 'A', deathMove: 'risk', cost: { hope: 1 } }] }, '/automation/actions/0/cost');
-    rejects({ actions: [{ id: 'a', label: 'A', deathMove: 'blaze' }] }, '/automation/actions/0/deathMove');
-    rejects({ rollOptions: [{ id: 'a', label: 'A', roll: 'action', deathMove: 'risk' }] }, '/automation/rollOptions/0/deathMove');
-    rejects({ deathMove: { kind: 'hopeBonus', moves: ['risk'], bonus: 1 }, uses: { max: 1, per: 'rest' } }, '/automation/deathMove/kind');
-    rejects({ deathMove: { kind: 'egg' } }, '/automation/deathMove', 'weapons');
-    rejects({ actions: [{ id: 'a', label: 'A', doomsday: { effect: { name: 'I', kind: 'buff' } }, steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] },
-      '/automation/actions/0/steps', 'consumables');
-    rejects({ deathMove: { kind: 'mask', moves: ['risk'], bonus: 1 }, resources: [{ id: 'death-mask', label: 'Tokens', initial: 0, max: 4 }],
-      actions: [{ id: 'a', label: 'A', confirm: 'Sure?', steps: [{ op: 'gain', resource: 'death-mask', amount: 1 }] }] }, '/automation/actions/0/confirm');
-  });
-});
-
 // The batches the runtime builds (as the sheet sends them), replayed by `AutomationBatchRD4Test` against the host on the start sheets.
-describe('RD4 batches for the host (read by AutomationBatchRD4Test)', () => {
+describe('batches for the host (read by AutomationBatchRD4Test)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/rd4-death-batches.json', import.meta.url));
   const start = (c: CharacterSheet) => structuredClone({ name: c.name, level: c.level, hp: c.hp, stress: c.stress, hope: c.hope,
     armorTrack: c.armorTrack, permanentHp: c.permanentHp, scars: c.scars, effects: c.effects, loadout: c.loadout, inventory: c.inventory,
     ...c.automationState && { automationState: c.automationState } });
 
-  it('pins the batches of the runtime, matching v1', async () => {
+  it('pins the batches of the runtime', async () => {
     const scenarios: unknown[] = [];
     for (const item of [CASES[0], CASES[1], CASES[4]]) {
       const c = doomSheet(item.setup);
       const run = await v2Drink(c, item);
       const request = buildBatch(run.before, run.result, { actor: run.ctx.actor, actors: { [run.ctx.actor]: 'ACTOR' }, source: run.source,
         sources: run.sources, rule: run.rule.id });
-      // The expected sheet was v1's (task RD4); the pinned file keeps those values, which the v2 run must still reach.
+      // The pinned file keeps the expected sheet, which the run must reach.
       const sheet = after(run.result);
       scenarios.push({ name: `Doomsday Potion: ${item.name}`, start: { ACTOR: start(c) }, request,
         expected: { ACTOR: { hp: sheet.hp, stress: sheet.stress, scars: sheet.scars, hope: sheet.hope, hopeSlots: sheet.slots,
           effects: sheet.effects, qty: 1 } } });
     }
-    const caster = wardCaster(true);
+    const caster = wardCaster();
     const held = bare('Friend');
     held.effects = [{ id: 'old-ward', name: 'Life Ward', key: 'Life Ward', kind: 'buff', until: 'manual', stacking: 'replaceSourceEverywhere',
       source: 'Life Ward', sourceKey: v2Source(caster, 'Life Ward').key, sourceActorId: 'ACTOR', params: {},
@@ -422,7 +323,7 @@ describe('RD4 batches for the host (read by AutomationBatchRD4Test)', () => {
   });
 });
 
-describe('RD4 Life Ward borrowed by Copycat (the generic borrowed-card path, task J3)', () => {
+describe('Life Ward borrowed by Copycat (the generic borrowed-card path)', () => {
   it('keeps its targeted action, the ward\'s declaration and stacking, and validates as a card', async () => {
     const { prepareBorrowedCard } = await import('./copycat');
     const { validateCatalog } = await import('../automation-v2/validate');

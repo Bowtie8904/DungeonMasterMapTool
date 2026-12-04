@@ -21,7 +21,7 @@ import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
 import { rerollRequestFor, V2_PLAIN_ROLL_TAG, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
-import type { Step as V2Step } from '../automation-v2/schema';
+import { isAutomation, type Step as V2Step } from '../automation-v2/schema';
 import { attachmentDef, attachItem, attachTargets, detachItem } from './attachments';
 import { isVitalityEffect, removeVitality } from './vitality';
 import { isPermanentEffect, removePermanentEffect } from './permanent-effect';
@@ -48,7 +48,7 @@ import { pickCopycatCard } from './copycat-view';
 import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
-import { automationKind, storedV1EffectAutomation, UNCONVERTED_AUTOMATION, unconvertedAutomation } from '../automation-v2/catalog';
+import { UNSUPPORTED_AUTOMATION, unsupportedAutomation, unsupportedEffectAutomation } from '../automation-v2/catalog';
 import { sheetContext, sheetSources, spellcastCounterBlocker } from '../automation-v2/dispatch';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { effectCounterViews, headerResources, resourceViews } from '../automation-v2/surfaces';
@@ -61,14 +61,15 @@ import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2
   requestedRollTrait, requestedRollTags, v2AllyDamageReactions, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2RestRerolls, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { GENERATED_WEAPON_EFFECT, generatedWeaponEffectModifiers, generatedWeaponTraitChoice } from './generated-weapon';
 import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
-import type { ActionDef, Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
+import type { SpellDamageSpec } from '../protocol';
 import { isAnyKey, isKey } from '../keys';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
   helpAdvantage?: boolean;
   /**
-   * Task K1: the contributions of the v2 helpers' dice (and the help effects' other contributions) and the help effects' source keys.
+   * The contributions of the v2 helpers' dice (and the help effects' other contributions) and the help effects' source keys.
    * The host keeps only the highest of the roll's single advantage dice among them and its own "Advantage" die, and records the help on
    * the roll (`RollMessage.helpAlly`), as v1's transactional help roll did.
    */
@@ -78,10 +79,10 @@ export interface RollRequest {
   deathrun?: { effectId: string; count: number };
   deathrunRemove?: number;
   weaponDamage?: { proficiency: number; proficiencyBonus: number; maximizeDie?: number; multiplier: number; options: Array<{ key: string; id: string }>;
-    /** The selected v2 options' source instance keys and rule IDs, whose outgoingDamage settings the host reads (task R2). */
+    /** The selected v2 options' source instance keys and rule IDs, whose outgoingDamage settings the host reads. */
     v2Options?: Array<{ source: string; rule: string }> };
   damageRules?: { comboDie?: number; maximumOnes?: boolean; rerollBelow?: number; matchingDice?: boolean;
-    /** Task TX3c: the labels of the host's maximum-ones and reroll-below breakdown notes (the sources that set them). */
+    /** The labels of the host's maximum-ones and reroll-below breakdown notes (the sources that set them). */
     maximumOnesLabel?: string; rerollBelowLabel?: string;
     weaponRules?: { onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat'; label?: string; rollSource?: RollSource } };
   label: string;
@@ -121,7 +122,7 @@ export class SheetBus {
   /** Opens the damage dialog for an equipped weapon; set by the rendered sheet. */
   damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string; effect?: string } }, linkedSource?: RollSource) => boolean;
   /** Opens the damage dialog for a spell; onSent runs once the roll was sent. */
-  spellDamage?: (label: string, spec: NonNullable<ActionDef['damage']>, critical: boolean, onSent: () => void, rollSource?: RollSource) => boolean;
+  spellDamage?: (label: string, spec: SpellDamageSpec, critical: boolean, onSent: () => void, rollSource?: RollSource) => boolean;
   subscribe(fn: (save?: boolean) => void): void { this.listeners.push(fn); }
   notify(save = true): void { this.listeners.forEach((fn) => fn(save)); }
   private rollWatchers = new Set<(m: RollMessage | null) => void>();
@@ -136,7 +137,7 @@ export class SheetBus {
     if (m) this.v2RollPosted?.(m);
   }
   private rollUpdateWatchers = new Set<(update: RollUpdate) => void>();
-  /** Calls `listener` with each host update of a roll in chat (task G2e). Returns an unsubscribe. */
+  /** Calls `listener` with each host update of a roll in chat. Returns an unsubscribe. */
   watchRollUpdates(listener: (update: RollUpdate) => void): () => void {
     this.rollUpdateWatchers.add(listener);
     return () => { this.rollUpdateWatchers.delete(listener); };
@@ -147,15 +148,15 @@ export class SheetBus {
   }
   /** Automation v2 after-roll controls for this sheet's own roll in chat; set by the rendered sheet. */
   v2RollActions?: (m: RollMessage, viewerPlayer?: string) => Promise<V2ChatAction[]>;
-  /** A v2 chat follow-up button of a report (task G2e, `actionFollowUp` with a source and rule); set by the rendered sheet. */
+  /** A v2 chat follow-up button of a report ; set by the rendered sheet. */
   v2FollowUp?: (source: string, rule: string) => Promise<import('./v2-sheet').V2FollowUp | undefined>;
-  /** Task Z4: v2 actions this sheet offers on another character's incoming-damage report; set by the rendered sheet. */
+  /** V2 actions this sheet offers on another character's incoming-damage report; set by the rendered sheet. */
   v2AllyDamageReactions?: () => Promise<Array<import('./v2-sheet').V2FollowUp & { key: string }>>;
-  /** Automation v2 roll reward bonuses of this sheet for its own roll in chat (task F4); set by the rendered sheet. */
+  /** Automation v2 roll reward bonuses of this sheet for its own roll in chat ; set by the rendered sheet. */
   v2RollReward?: (m: RollMessage) => RollRewardBonus;
-  /** A v2 claim of a chat report's benefit for this sheet's character (task G3b2); set by the rendered sheet. */
+  /** A v2 claim of a chat report's benefit for this sheet's character ; set by the rendered sheet. */
   v2Claim?: (message: import('./v2-sheet').V2ClaimMessage, option: string) => Promise<import('./v2-sheet').V2Claim | undefined>;
-  /** Task Z2: this sheet's v2 rerolls (`rest.reported` rules) of a die of a posted rest report; set by the rendered sheet. */
+  /** This sheet's v2 rerolls (`rest.reported` rules) of a die of a posted rest report; set by the rendered sheet. */
   v2RestRerolls?: (message: { id: string | number; ts: number }, die: import('./v2-sheet').V2RestDie) => Promise<import('./v2-sheet').V2RestReroll[]>;
   /** Runs automatic v2 after-roll triggers once this sheet's own roll is posted; set by the rendered sheet. */
   v2RollPosted?: (m: RollMessage) => void;
@@ -219,12 +220,12 @@ export interface SheetViewOptions {
   v2CommitReports?: boolean;
   /** The party v2 `selectTargets` steps offer beside this character. */
   v2Party?: () => readonly PartyMember[];
-  /** Task K7: snapshots of the party members a v2 workflow can act on (their host-linked copies), by actor ID. */
+  /** Snapshots of the party members a v2 workflow can act on (their host-linked copies), by actor ID. */
   v2Actors?: () => Record<string, import('../automation-v2/evaluate').ActorSnapshot>;
-  /** Task Z5: this character's spent limited uses as its host-linked copy lists them (a v2 `restoreUse` offers them). */
+  /** This character's spent limited uses as its host-linked copy lists them (a v2 `restoreUse` offers them). */
   v2SelfUses?: () => readonly import('../automation-v2/schema').SpentUse[];
   /**
-   * Task G3h: registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
+   * Registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
    * (the sheet runs its browser-run watch rules from it, `v2WatchRules`). Without it no browser watch rule runs.
    */
   v2WatchSaves?: (listener: (previous: CharacterSheet) => void) => void;
@@ -292,14 +293,14 @@ function armorBadges(a: Armor): HTMLElement {
  * feature's v2 row renders.
  */
 function offersActions(automation: Automation | undefined): boolean {
-  if (automationKind(automation) !== 'v2') return false;
+  if (!isAutomation(automation)) return false;
   const rules = (automation as { rules?: unknown }).rules;
   return Array.isArray(rules) && rules.some(rule => (rule as { trigger?: { type?: unknown } } | null)?.trigger?.type === 'action');
 }
 
 /**
  * The Use button of a Hope feature without a v2 action (it only spends its Hope): the feature's own `texts.button`, else the
- * generic word (task TX2c moves generic phrasing into texts.json).
+ * generic word.
  */
 function hopeUseText(f: Feature): string {
   return f.automation?.texts?.button ?? 'Use';
@@ -344,7 +345,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     await opts.onDeathMove(move, extras);
   }, opts.onDeathOptions, initial);
   /**
-   * The core Help an Ally dialog. Task K1: it also lists the sheet's v2 help rules and reads its v2 helper dice, loaded before it opens
+   * The core Help an Ally dialog. It also lists the sheet's v2 help rules and reads its v2 helper dice, loaded before it opens
    * (the sheet's own state, no host request); a v2 help commits through the v2 commit path with the chosen ally.
    */
   const helpDialog = (choice?: Pick<V2HelpChoice, 'source' | 'rule'>): Promise<void> => {
@@ -626,9 +627,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.v2SelfUses && { selfUses: opts.v2SelfUses },
     rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
     ...opts.actorId && { actorId: opts.actorId },
-    // Task K1: a v2 help rule's button opens the core Help an Ally dialog with it selected.
+    // A v2 help rule's button opens the core Help an Ally dialog with it selected.
     helpAlly: choice => { void helpDialog(choice).catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); },
-    // Task RD4: a v2 death-move action opens the core death-move dialog with its move chosen.
+    // A v2 death-move action opens the core death-move dialog with its move chosen.
     deathMove: move => deathDialog(move),
   };
   opts.v2WatchSaves?.(previous => { void v2WatchRules(c, v2Options, previous).catch(error => console.warn('Watch rules:', error)); });
@@ -643,7 +644,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const ref = Math.random().toString(36).slice(2, 12);
     const full: RollRequest = { ...r, ref, source: r.source ?? source, ...(rollSource ? { rollSource } : {}), ...(weapon ? { weapon } : {}), ...(opts.actorId ? { actorId: opts.actorId } : {}) };
     onRef?.(ref);
-    // Recorded before the send (task K6): a transactional roll (host-owned options) is broadcast by the host before it answers, and
+    // Recorded before the send: a transactional roll (host-owned options) is broadcast by the host before it answers, and
     // the roll's automatic v2 triggers (bus.v2RollPosted) only run for a roll this sheet has recorded. An unsent roll is forgotten.
     if (opts.bus) {
       const input = details ? { ...details, tags: full.source?.split(',').filter(Boolean) ?? details.tags }
@@ -657,7 +658,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     };
     return typeof sent === 'boolean' ? remember(sent) : sent.then(remember, (error: unknown) => { remember(false); throw error; });
   };
-  /** Task J3: a v2 rule's `borrowCard` step opens Copycat's card picker over the host's list of the other characters' cards. */
+  /** A v2 rule's `borrowCard` step opens Copycat's card picker over the host's list of the other characters' cards. */
   if (opts.actorId) v2Options.performBorrow = async request => {
     const picked = await pickCopycatCard(c, opts.actorId!, request.maxLevel);
     return picked && { actor: picked.actorId, from: picked.actorName, name: picked.card.name, level: picked.card.level };
@@ -685,10 +686,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       return sent;
     }
     if (request.spent !== undefined) {
-      // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
+      // A resource roll: the dice the player paid for, a damage roll when it has a type.
       const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
       const expression = `${request.count}d${request.sides}${request.bonus ? `+${request.bonus}` : ''}`;
-      // Task TX0b: "1 handful of gold", "2 handfuls of gold".
+      // "1 handful of gold", "2 handfuls of gold".
       const breakdown = countText(request.count, request.spentOne ?? request.spent, request.spent);
       const post = () => sendRoll(request.damage
         ? `damage,${request.damage === 'magic' ? `magicdamage${key?.startsWith('card:') ? ',spelldamage' : ''}` : 'physicaldamage'}`
@@ -704,7 +705,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
     const base = request.base?.value ?? 0;
-    // Task Z5: a roll tagged for a feature action is marked as a v2 plain roll, which v1's card-named roll contexts
+    // A roll tagged for a feature action is marked as a v2 plain roll, which v1's card-named roll contexts
     // (rollbuttons.ts rollContext) leave alone.
     const plainTags = actionTag.length ? [...actionTag, V2_PLAIN_ROLL_TAG] : actionTag;
     const post = () => sendRoll(plainTags.join(','), undefined, rollSource, undefined, { tags: plainTags, ...(rollSource && { rollSource }) })({
@@ -717,7 +718,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     return sent;
   };
   /**
-   * A v2 rule's damage request: opens the damage dialog of a sheet damage action exactly as v1 does, titled with the source's row label
+   * A v2 rule's damage request: opens the damage dialog of a sheet damage action, titled with the source's row label
    * and charging the action's cost beside the selected options'. Resolves true once the roll was sent, false when the dialog closed
    * unsent or could not open; nothing is spent or applied before the send.
    */
@@ -732,7 +733,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     const dice = request.dice ?? { count: 0, sides: 2 };
     const { count, sides, bonus } = dice;
-    const spec: NonNullable<ActionDef['damage']> = { dice: `${count}d${sides}${bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : ''}`,
+    const spec: SpellDamageSpec = { dice: `${count}d${sides}${bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : ''}`,
       ...request.fixed !== undefined && { fixed: request.fixed }, ...request.extraDice !== undefined && { extraDice: request.extraDice },
       // A spell's damage is magic unless typed, as v1's chat-card feature damage (spellDamage).
       ...request.damageType !== undefined ? { type: request.damageType } : request.spell ? { type: 'magic' as const } : {},
@@ -796,12 +797,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   v2Options.holdRollTriggers = holdRollTriggers;
   v2Options.rollTriggersReady = async () => { await Promise.allSettled([...rollHolds]); };
   /**
-   * The feature weapon a v2 source's damage rule makes (G2c, `requestRoll.weapon`), named like v1's feature weapon after the source's
+   * The feature weapon a v2 source's damage rule makes (G2c, `requestRoll.weapon`), named weapon after the source's
    * row; undefined when the source or rule is gone.
    */
   const v2FeatureWeapon = (sourceKey: string, ruleId: string, label: string, effect?: { rule?: string; key: string }): Weapon | undefined => {
     const own = sheetSources(c).sources.find(source => source.key === sourceKey)?.automation.rules;
-    // Task G2e: the weapon rule of the effect the requesting rule applies (`requestRoll.weaponEffect`).
+    // The weapon rule of the effect the requesting rule applies (`requestRoll.weaponEffect`).
     const rules = effect ? own?.find(item => item.id === effect.rule)?.steps
       .find((step): step is Extract<V2Step, { type: 'applyEffect' }> => step.type === 'applyEffect' && step.effect.key === effect.key)?.effect.automation?.rules
       : own;
@@ -919,7 +920,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         if (posted) await v2AutomaticRollTriggers(c, v2Options, posted, next => postedRoll(c, next, bus.sent.get(ref)));
       });
     };
-    // The next host update of a roll in chat (task G2e): automatic rules that do not change the roll wait for the ones that do.
+    // The next host update of a roll in chat: automatic rules that do not change the roll wait for the ones that do.
     v2Options.rollUpdated = m => new Promise(resolve => {
       const stop = bus.watchRollUpdates(update => {
         if (update.id !== m.id || update.ts !== m.ts) return;
@@ -1005,25 +1006,25 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
 
   const v2HidesProse = (automation: unknown) => sheetSources(c).sources.some(source =>
     source.automation === automation && source.automation.presentation?.hideProseControls === true);
-  // Task M5: only a v2 source's presentation names a Spellcast Difficulty; v1 automation runs nowhere.
-  const spellcastDifficulty = (automation: Automation | undefined) => automationKind(automation) === 'v2'
+  // Only a v2 source's presentation names a Spellcast Difficulty; v1 automation runs nowhere.
+  const spellcastDifficulty = (automation: Automation | undefined) => isAutomation(automation)
     ? sheetSources(c).sources.find(source => source.automation === automation)?.automation.presentation?.spellcastDifficulty
     : undefined;
   /** Re-evaluates rendered action buttons after a resource changes without re-rendering the sheet. */
   let actionRefreshers: Array<() => void> = [];
   const refreshActions = () => actionRefreshers.forEach((fn) => fn());
   /**
-   * The automation row of a source: a v2 source's actions, resources and state (D1 surfaces). Task M2: there is no v1 engine;
-   * a source whose automation is still v1 (it could not convert on load) offers nothing and says so on the sheet.
+   * The automation row of a source: its actions, resources and state (surfaces). A source whose automation is not a v2 block
+   * offers nothing and says so on the sheet.
    */
   function actionRow(_key: string, a: Automation | undefined, label: string): HTMLElement | null {
-    if (automationKind(a) === 'v2')
+    if (isAutomation(a))
       return v2SourceRow(c, v2Options, { automation: a, label, register: refresh => actionRefreshers.push(refresh), onAdjusted: () => render(false) })?.element ?? null;
-    return a !== undefined && unconvertedAutomation(a) ? el('div', { class: 'error' }, `${label}: ${UNCONVERTED_AUTOMATION}`) : null;
+    return a !== undefined && unsupportedAutomation(a) ? el('div', { class: 'error' }, `${label}: ${UNSUPPORTED_AUTOMATION}`) : null;
   }
 
   /** The weapon a damage request rolls with (a v2 damage rule's feature weapon, a spell's damage). */
-  function featureWeapon(label: string, spec: NonNullable<ActionDef['damage']>): Weapon {
+  function featureWeapon(label: string, spec: SpellDamageSpec): Weapon {
     const spellcast = c.traits.find(trait => trait.spellcast);
     const count = spellcast ? Math.max(0, Math.floor(traitTotal(c, spellcast.name))) : 0;
     const dice = (spec.count === 'spellcast'
@@ -1036,7 +1037,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
 
   let previousEquipment = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
   const render = (save = true) => {
-    // Task G3h: consequence lines of the sheet's own effect settling, posted once this render (which settles too) is done.
+    // Consequence lines of the sheet's own effect settling, posted once this render (which settles too) is done.
     queueMicrotask(() => {
       const lines = takeLifecycleReports(c);
       if (lines.length && !opts.readOnly?.()) opts.onLog?.(formatActionReport({ title: sharedText('report.effectEndedTitle'), character: c.name, lines }));
@@ -1232,7 +1233,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           const b = el('button', { class: 'small', type: 'button', title }, label);
           b.addEventListener('click', () => openRestDialog(root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? reportedRestDice(result) : undefined); opts.onChange?.(); render(); },
             opts.onRest, {
-              // Task Z2: the other characters' host-linked copies, and the action a rest choice casts before the rest (restConfig cast).
+              // The other characters' host-linked copies, and the action a rest choice casts before the rest (restConfig cast).
               ...opts.v2Actors && { actors: opts.v2Actors },
               ...opts.onV2Commit && { cast: async (sourceKey: string, ruleId: string) => {
                 const source = sheetSources(c).sources.find(item => item.key === sourceKey);
@@ -1330,14 +1331,14 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           });
           return host;
         })(),
-        // Task Z3: a v2 source's dice pools (presentation.dicePools), in the same vital box.
+        // A v2 source's dice pools (presentation.dicePools), in the same vital box.
         ...activeFeatures(c).flatMap(f => v2DicePoolBoxes(f.automation).map(pool => vital(pool.label, pool.box))),
       ),
     );
   }
 
   /**
-   * Task Z3: the boxes of a v2 source's dice pools, laid out like v1's (dicePoolControls): each die shows its face and the die
+   * The boxes of a v2 source's dice pools, laid out like v1's (dicePoolControls): each die shows its face and the die
    * effect's own sheet actions as its buttons (`texts.button`, titled by the description), committed like any v2 action.
    */
   function v2DicePoolBoxes(automation: unknown): { label: string; box: HTMLElement }[] {
@@ -1394,7 +1395,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
 
   function hopePips(compact = false): HTMLElement {
     const track = pips(c.hope, 'hope', 'var(--hope)', true, render, c.scars, 0, 0, undefined, !compact || opts.readOnly?.() !== true, compact);
-    // Task J2: the Hope slots trained companion options give (v1 Light in the Dark: the last slot).
+    // The Hope slots trained companion options give.
     let index = c.hope.slots;
     for (const option of companionHopeTraining(c)) for (let n = 0; n < option.slots; n++) {
       const slot = track.children[--index] as HTMLElement | undefined;
@@ -1422,7 +1423,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     nav.setAttribute('role', 'tablist');
     for (const [id, label] of PAGES) {
       if (id === 'companion' && !companionRules(c)) continue;
-      // The transformation page is named by its form's label (task J1; "Beastform" for v1).
+      // The transformation page is named by its form's label.
       if (id === 'beastform' && !c.effects.some(isTransformationEffect)) continue;
       const poolKeys = dicePoolEffectKeys(c);
       const effectCount = c.effects.filter(e => !isPoolDie(e, poolKeys)).length;
@@ -1651,7 +1652,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     dialog.append(el('h4', {}, sharedText('companion.damageDialog.title')),
       el('label', {}, sharedText('damageDialog.amountLabel'), amount), type,
-      // Task TX3c: named by the companion declaration's armored option (trained or not), not by code.
+      // Named by the companion declaration's armored option (trained or not), not by code.
       el('label', { class: 'dh-roll-option' }, armored, el('span', {}, sharedText('companion.damageDialog.armored', { option: armoredOptionName(c) }))),
       error, el('div', { class: 'acts' }, cancel, apply));
     document.body.append(dialog);
@@ -1666,7 +1667,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const rows = c.effects.filter(e => !isPoolDie(e, poolKeys)).map((e) => {
       const dismiss = el('button', { class: 'small', type: 'button' }, sharedText('effects.remove'));
       const manual = isManualOverride(e);
-      // A v1 Vitality effect and (task I5) any v2 permanent effect are removed only in edit mode, which reverses their grants.
+      // A v1 Vitality effect and any v2 permanent effect are removed only in edit mode, which reverses their grants.
       const vitality = isVitalityEffect(e) || isPermanentEffect(e);
       const weaponBuff = e.id === GENERATED_WEAPON_EFFECT;
       const partyGrant = !!e.partyGrantFrom || !!e.earthAuraGrant;
@@ -1675,7 +1676,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       if (weaponBuff) dismiss.title = sharedText('effects.dismiss.weaponBuff', { weapon: e.source ?? sharedText('effects.dismiss.generatedWeapon') });
       if (manual && !canEdit()) dismiss.title = sharedText('effects.dismiss.manual');
       if (vitality && !canEdit()) dismiss.title = sharedText('effects.dismiss.vitality', { effect: e.name });
-      // Task TX3c: a party grant's copy says why by its grant's `dismiss` text.
+      // A party grant's copy says why by its grant's `dismiss` text.
       if (e.partyGrantDismiss) dismiss.title = e.partyGrantDismiss;
       if (e.lockedHp) dismiss.title = sharedText('effects.dismiss.lockedHp');
       dismiss.addEventListener('click', () => {
@@ -1705,11 +1706,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           if (actions) node.append(actions);
           return node;
         }),
-        // A v2 effect carries its actions in its own automation. Task M2: a stored v1 effect's own `actions` no longer run.
-        ...(automationKind((e as { automation?: Automation }).automation) === 'v2' && actorAutomationAvailable(e.sourceActorId)
+        // An effect carries its actions in its own automation.
+        ...(isAutomation((e as { automation?: Automation }).automation) && actorAutomationAvailable(e.sourceActorId)
           ? [actionRow(`effect:${e.id}`, (e as { automation?: Automation }).automation, e.name)].flatMap(row => row ? [row] : []) : []),
-        // Task M5: any stored v1 effect automation (actions, modifiers, roll options, ...) shows the notice, since none of it runs.
-        ...(storedV1EffectAutomation(e) ? [el('div', { class: 'error' }, `${e.name}: ${UNCONVERTED_AUTOMATION}`)] : []),
+        // A stored effect in the version-1 format shows the notice, since none of its automation runs.
+        ...(unsupportedEffectAutomation(e) ? [el('div', { class: 'error' }, `${e.name}: ${UNSUPPORTED_AUTOMATION}`)] : []),
       );
     });
     const name = el('input', { placeholder: sharedText('effects.add.namePlaceholder') });
@@ -1718,7 +1719,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const add = el('button', { class: 'small', type: 'button' }, sharedText('effects.add.button'));
     add.addEventListener('click', () => {
       if (!name.value.trim()) return;
-      // A plain v2 effect instance (task M2): no automation, kept until it is dismissed.
+      // A plain v2 effect instance: no automation, kept until it is dismissed.
       const effectName = name.value.trim();
       c.effects = c.effects.filter(effect => effect.dmManaged || effect.name !== effectName);
       c.effects.push({ id: `e${randomId()}`, key: effectName, name: effectName, kind: kind.value as 'buff' | 'debuff', stacking: 'replaceKey',
@@ -1759,7 +1760,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const node = quick ? quickEntry('feature', f, f.source, [rich(f.text)], useButton ? [useButton] : []) : featureCard(f, use);
     const actions = actionRow(`feat:${f.name}`, f.automation, f.name);
     if (actions) node.append(actions);
-    if (quick && automationKind(f.automation) === 'v2' && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
+    if (quick && isAutomation(f.automation) && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
       const resources = v2SourceRow(c, v2Options, { automation: f.automation, label: f.name, part: 'resources', onAdjusted: () => render(false) });
       if (resources) node.append(resources.element);
     }
@@ -1842,10 +1843,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const form = c.effects.find(isTransformationEffect)!;
     const drop = el('button', { type: 'button', class: 'small' }, `Drop ${transformationLabel(c)!}`);
     drop.addEventListener('click', () => { c.effects = c.effects.filter(e => e !== form); render(); });
-    // A v2 form's features are nested sources of the effect (task J1); a v1 form's are keyed by name.
+    // A v2 form's features are nested sources of the effect ; a v1 form's are keyed by name.
     const rows = effectFeatures(form).map((f, i) => {
       const node = featureCard(f);
-      const actions = actionRow(automationKind(f.automation) === 'v2' ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);
+      const actions = actionRow(isAutomation(f.automation) ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);
       if (actions) node.append(actions);
       // Posted as the sheet stores it (the host finds an effect's features on the sheet), without the displayed source.
       return share(node, { category: 'feature', item: form.features![i] });
@@ -1880,10 +1881,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     unequip.hidden = !!w.generated;
     unequip.addEventListener('click', () => { c.activeWeapons.splice(c.activeWeapons.indexOf(w), 1); c.carriedWeapons.push(w); render(); });
     const actions = actionRow(`weapon:${w.name}`, w.automation, w.feature?.name ?? w.name);
-    // The host's Unloaded effect of a reloading weapon (a v2 instance, task M2): its Reload action sits beside the attack.
+    // The host's Unloaded effect of a reloading weapon (a v2 instance): its Reload action sits beside the attack.
     const unloaded = c.effects.find(e => e.unloadedWeapon === w.name && actorAutomationAvailable(e.sourceActorId));
     const reload = unloaded ? actionRow(`effect:${unloaded.id}`, (unloaded as { automation?: Automation }).automation, unloaded.name) : null;
-    // A source-granted weapon's trait choice (task F4): the v1 sheet field, or the granting v2 source's declared state.
+    // A source-granted weapon's trait choice: the v1 sheet field, or the granting v2 source's declared state.
     const choice = isSourceWeapon(w) ? generatedWeaponTraitChoice(c) : undefined;
     const traitChoice = choice ? el('select', { ariaLabel: `${w.name} trait` }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name))) : undefined;
     if (traitChoice && choice) {
@@ -2203,7 +2204,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     // A v2 grimoire's own rules (task R3: Tempest's three casts, converted from the card's v1 actions, with the prose Spellcast
     // buttons of its spells hidden) render on the card; a v1 grimoire keeps only its spells' controls, as before.
-    if (loadout && (!spells || automationKind(d.automation) === 'v2')) {
+    if (loadout && (!spells || isAutomation(d.automation))) {
       const actions = actionRow(cardKey, d.automation, d.name);
       if (actions) acts.append(actions);
     }
@@ -2552,13 +2553,13 @@ export function openHopeDistribution(host: HTMLElement, title: string, total: nu
   refresh();
 }
 
-/** Task TX4: the roll dialog's preview of a duality roll's modifier and extra dice. */
+/** The roll dialog's preview of a duality roll's modifier and extra dice. */
 function previewModifier(modifier: string, dice: string[]): string {
   return dice.length ? sharedText('rollDialog.preview.extraDice', { modifier, dice: dice.join(sharedJoin('rollDialog.preview.diceJoin')) })
     : sharedText('rollDialog.preview.modifier', { modifier });
 }
 
-/** Task TX4: the breakdown label of a spent Experience (a companion's, doubled by Adept). */
+/** The breakdown label of a spent Experience (a companion's, doubled by Adept). */
 function experienceLabelText(name: string, companion: boolean, adept: boolean): string {
   const label = sharedText(companion ? 'roll.breakdown.companionExperience' : 'roll.breakdown.experience', { name });
   return adept ? sharedText('roll.breakdown.adeptDoubled', { label }) : label;
@@ -2595,10 +2596,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   crit.checked = critical;
   /**
    * Damage settings of the selected v2 options (`outgoingDamage`): applied to a damage roll, carried by an attack roll. A
-   * critical-only setting (task F4) applies while the dialog's critical hit is set.
+   * critical-only setting applies while the dialog's critical hit is set.
    */
   const v2Outgoing = () => (v2Panel?.outgoing() ?? []).filter(setting => !setting.critical || crit.checked);
-  /** Task H1: option tags a weapon damage roll carries for the selected v2 outgoing-damage options whose source reads them. */
+  /** Option tags a weapon damage roll carries for the selected v2 outgoing-damage options whose source reads them. */
   const damageOptionTags = () => [...new Set(v2Outgoing().flatMap(s => s.tag ? [s.tag] : []))];
   /** Selected options that start a Combo Strike: only one Combo cost can be chosen. */
   const combos = () => v2Outgoing().filter(s => s.combo).length;
@@ -2638,7 +2639,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     const instances = sourceInstances(c);
     const modern = (staged?.options ?? []).flatMap(option => {
       const key = instances.find(source => source.key === option.source.key)?.legacyKey;
-      // Options of cards, items and effects; a feature's option too when a rule of it reads the tag (task G2e, `optionTag`).
+      // Options of cards, items and effects; a feature's option too when a rule of it reads the tag.
       const tag = key ? v2OptionTag(c, option.source, option.optionId) : undefined;
       return key && tag ? [{ rank: rollOptionSourceIndex(c, currentTargets(), { key, automation: option.source.automation }), tag }] : [];
     });
@@ -2646,7 +2647,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   };
   const suggest = (preserveOwn = false) => {
     const v2Balance = v2Panel?.votes().balance ?? 0;
-    // Task K1: a v2 helper die votes for advantage but is not the roller's own advantage die.
+    // A v2 helper die votes for advantage but is not the roller's own advantage die.
     const v2Own = v2Balance - (v2Panel?.votes().helpers ?? 0);
     const ownSources = v2Own > 0 ? 1 : 0;
     if (!preserveOwn) ownAdvantage.checked = ownSources > 0;
@@ -2656,7 +2657,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   };
   const blocker = () => {
     if (combos() > 1) return sharedText('rollDialog.blocked.oneCombo');
-    // Task H1: a half-Proficiency roll (Glancing Blow) cannot start a multi-target run: v1's host refused its Deathrun option there,
+    // A half-Proficiency roll (Glancing Blow) cannot start a multi-target run: v1's host refused its Deathrun option there,
     // and the run's tag and unfloored Proficiency do not survive the half-Proficiency damage path.
     const halfRun = halfProficiency ? v2Outgoing().find(s => s.minimumProficiency === 0 || s.tag) : undefined;
     if (halfRun) return sharedText('rollDialog.blocked.halfProficiency', { label: halfRun.label });
@@ -2695,13 +2696,13 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const baseProficiency = () => halfProficiency ? Math.ceil(derivedStats(c).proficiency / 2) : derivedStats(c).proficiency;
   const proficiencyExtra = () => (halfProficiency ? baseProficiency() - derivedStats(c).proficiency : proficiencyBonus)
     + v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0)
-    // Task H1: an option with `minimumProficiency: 0` scales by the unfloored Proficiency (Deathrun's floor of 0).
+    // An option with `minimumProficiency: 0` scales by the unfloored Proficiency (Deathrun's floor of 0).
     + (v2Outgoing().some(s => s.minimumProficiency === 0) ? unflooredProficiency(c) - derivedStats(c).proficiency : 0);
   const magicDamage = () => v2Outgoing().some(s => s.magic);
   const damageType = el('select', { ariaLabel: sharedText('rollDialog.damageTypeAria') },
     el('option', { value: 'physical' }, sharedText('rollDialog.damageType.physical')), el('option', { value: 'magic' }, sharedText('rollDialog.damageType.magic')));
   damageType.value = weapon?.damageType === 'magic' ? 'magic' : 'physical';
-  // The physical/magic choice of an active passive v2 `damageRules typeChoice` (task F2; the v1 stance and weapon flags retired in M2).
+  // The physical/magic choice of an active passive v2 `damageRules typeChoice`.
   const otherworldly = () => !!weapon && !!v2Panel?.damageTypeChoice();
   const damageTypeField = el('label', { class: 'dh-roll-field' }, sharedText('rollDialog.damageTypeLabel'), damageType);
   damageTypeField.hidden = !otherworldly();
@@ -2714,7 +2715,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   };
   const damageParts = (b: RollBonus) => {
     const contributions: RollContribution[] = [...damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools()), ...(damageText(b).extra ? [{ label: sharedText('roll.breakdown.criticalHit'), expression: String(damageText(b).extra) }] : [])];
-    // Task H1: a v2 Proficiency option whose source reads its tag tags the weapon dice it scales (the first contribution), so the
+    // A v2 Proficiency option whose source reads its tag tags the weapon dice it scales (the first contribution), so the
     // source's after-roll rules can tell those dice apart (`event.roll.dice[].option`).
     const scaling = v2Outgoing().find(s => s.tag && s.proficiency);
     if (scaling && contributions[0] && !contributions[0].option) contributions[0] = { ...contributions[0], option: scaling.tag };
@@ -2728,10 +2729,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         if (index >= offset && index < offset + count) {
           const sides = maximizableDamageDice(part.expression).find(die => die.index === index - offset)?.sides;
           part.expression = maximizeDamageDie(part.expression, index - offset);
-          // Task TX3c: the note names the option that maximized the die (its shown name), with the shared impact.
+          // The note names the option that maximized the die (its shown name), with the shared impact.
           const maximizer = v2Outgoing().find(s => s.maximizeDie);
           part.notes = [...(part.notes ?? []), { label: maximizer?.maximizeLabel ?? '', impact: sharedText('damage.note.maximizedDie') }];
-          // Task H1: on dice an option tags, the maximized die stays a die of the roll (at its maximum), as v1's Deathrun kept it.
+          // On dice an option tags, the maximized die stays a die of the roll (at its maximum), as v1's Deathrun kept it.
           if (part.option && sides) part.maximized = [...part.maximized ?? [], sides];
           break;
         }
@@ -2827,7 +2828,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const total = currentMod() + b.value + (staged?.modifier.value ?? 0) + expMod;
       const requestedAdvantage = Number(advantage) as Advantage;
       const actualAdvantage = requestedAdvantage === -1 && fold?.ignoreDisadvantage.length ? 0 : requestedAdvantage;
-      // Task K1: the v2 helpers' dice, rolled in this roll beside the roller's own advantage die (the host keeps the highest).
+      // The v2 helpers' dice, rolled in this roll beside the roller's own advantage die (the host keeps the highest).
       const v2Helpers = fold?.helperDice ?? [];
       const rolledAdvantage = v2Helpers.length && actualAdvantage === 1 && !ownAdvantage.checked ? 0 : actualAdvantage;
       const advantageDie = fold?.advantageDie ?? 6;
@@ -2838,13 +2839,13 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const pools = v2Pools();
       const weaponRules = weapon ? weaponDamageRules(c, weapon, pools) : undefined;
       const v2RuleSource = weaponRules ? pools.find(p => (p.onesAs || p.explode || p.onesBonus) && p.label.slice(0, 60) === weaponRules.label)?.rollSource : undefined;
-      const ruleEffect = weaponRules ? c.effects.find(effect => effect.name === weaponRules.label || effect.damage?.label === weaponRules.label) : undefined;
+      const ruleEffect = weaponRules ? c.effects.find(effect => effect.name === weaponRules.label) : undefined;
       const ruleSource = weaponRules ? v2RuleSource ?? rollSourceFor(c, `feat:${weaponRules.label}`)
         ?? rollSourceFor(c, ruleEffect ? `effect:${ruleEffect.id}` : `weapon:${weapon!.name}`) : undefined;
       const request: RollRequest = weapon ? {
         label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly() ? `${label} (${damageType.value})`.slice(0, 80) : label,
         ...(magicDamage() || damageOptionTags().length ? { source: ['damage', ...(magicDamage() || weapon.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : []),
-          // Task H1: the tags of the selected v2 options whose source reads them (the weapon damage roll's tags are otherwise v1's).
+          // The tags of the selected v2 options whose source reads them (the weapon damage roll's tags are otherwise v1's).
           ...damageOptionTags()].join(',') } : {}),
         ...(combos() > 0 || v2Outgoing().some(s => s.matchingDice) || staged?.rerollBelow !== undefined || damagePool(weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(v2Outgoing().some(s => s.matchingDice) ? { matchingDice: true } : {}),
@@ -2852,9 +2853,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
           ...(damagePool(weapon, pools)?.maximumOnes ? { maximumOnes: true, ...damagePool(weapon, pools)?.maximumOnesLabel
             ? { maximumOnesLabel: damagePool(weapon, pools)!.maximumOnesLabel } : {} } : {}),
           ...(weaponRules ? { weaponRules: { ...weaponRules, rollSource: ruleSource } } : {}),
-          // The v2 options' value, evaluated when they were staged (task I4b).
+          // The v2 options' value, evaluated when they were staged.
           ...(staged?.rerollBelow !== undefined ? { rerollBelow: staged.rerollBelow,
-            // Task TX3c: the host's reroll note is labelled by the option that set the value (its `texts.name`).
+            // The host's reroll note is labelled by the option that set the value (its `texts.name`).
             ...staged.rerollBelowLabel !== undefined && { rerollBelowLabel: staged.rerollBelowLabel } } : {}),
         } } : {}),
         ...damageParts(b),
@@ -2882,7 +2883,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         kind: 'duality',
         ...(fold?.difficulty === undefined ? {} : { difficulty: fold.difficulty }),
         contributions: [
-          // Task TX2c: the shared roll.breakdown texts; the host finds the advantage die by the same roll.breakdown.advantage text.
+          // The shared roll.breakdown texts; the host finds the advantage die by the same roll.breakdown.advantage text.
           { label: sharedText('roll.breakdown.hopeDie'), expression: `1d${hopeDie}` },
           { label: sharedText('roll.breakdown.fearDie'), expression: `1d${fearDie}` },
           ...(rolledAdvantage === 0 ? [] : [{ label: sharedText(rolledAdvantage === 1 ? 'roll.breakdown.advantage' : 'roll.breakdown.disadvantage'),

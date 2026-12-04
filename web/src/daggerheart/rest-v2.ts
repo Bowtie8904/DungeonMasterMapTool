@@ -1,4 +1,4 @@
-// Task RD1: automation v2 rest choices and downtime actions in the rest dialog. The rest resolution stays code-owned (rest.ts): it
+// Automation v2 rest choices and downtime actions in the rest dialog. The rest resolution stays code-owned (rest.ts): it
 // reads each rule's `restConfig` as a declaration and runs the rule's steps on the rest's copy of the sheet at the point of the rest its
 // event (or downtime timing) names, as v1's `resolveRestOnSheet` runs a v1 rest benefit or downtime action there. The whole rest is
 // then saved like any v1 rest (or committed through the host's rest request). Contract: "Rest and downtime actions (RD1)" in
@@ -30,7 +30,7 @@ export interface V2RestRule { source: RuntimeSource; rule: Rule; config: RestCon
 
 export const restStart = (c: CharacterSheet): RestStart => ({ hp: c.hp.on, stress: c.stress.on, armor: c.armorTrack.on, hope: c.hope.on });
 
-/** The key a move or choice ID names its source by: the source's legacy key (`item:<name>`, ...) when it has one, as v1's IDs do. */
+/** The key a move or choice ID names its source by: the source's usage key (`item:<name>`,...) when it has one. */
 export const restSourceKey = (source: RuntimeSource): string => source.legacyKey ?? source.key;
 
 const configOf = (rule: Rule): RestConfig => (rule.steps.find(step => step?.type === 'restConfig') as RestConfig | undefined) ?? { type: 'restConfig' };
@@ -51,12 +51,12 @@ function activeSources(c: CharacterSheet): RuntimeSource[] {
 const RANKS: Record<string, number> = { feature: 0, effectFeature: 0, heritage: 1, effect: 2, card: 3, spell: 3, borrowed: 3, item: 4, weapon: 5, armor: 6 };
 const rank = (source: RuntimeSource) => RANKS[source.kind] ?? 7;
 
-/** A label like v1's rest labels: `<source>: <texts.button>` (a rest choice's button is required, task TX2b). */
+/** A label labels: `<source>: <texts.button>` (a rest choice's button is required). */
 function label(source: RuntimeSource, rule: Rule): string {
   return `${source.name}: ${formatText(ruleText(rule, 'button'), { source: source.name, label: ruleText(rule, 'label') })}`;
 }
 
-/** Passive `restConfig` declarations of the active sources (v1 `Automation.rest.extraMoves`/`longMovesInShort`). */
+/** Passive `restConfig` declarations of the active sources. */
 export function v2RestPassives(c: CharacterSheet): Array<{ source: RuntimeSource; config: RestConfig }> {
   return activeSources(c).flatMap(source => source.automation.rules
     .filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
@@ -74,7 +74,7 @@ export function v2RestChoices(c: CharacterSheet, kind: RestKind, roll?: DiceRoll
       && !v2RestBlocker(c, choice, { rest: { kind, start, ...choice.rule.trigger.type === 'event' && choice.rule.trigger.event === 'rest.move' && { move: '', ally: false } } }, roll)));
 }
 
-/** The downtime actions of the sheet offered as moves of a rest of `kind` (v1 `downtimeActions`): `additional` ones get their own slot. */
+/** The downtime actions of the sheet offered as moves of a rest of `kind`: `additional` ones get their own slot. */
 export function v2DowntimeActions(c: CharacterSheet, kind: RestKind, additional = false): V2RestRule[] {
   const sources = activeSources(c);
   const ctx = sheetContext(c, { sources });
@@ -110,7 +110,7 @@ class Unanswered extends Error {}
 export type RestAnswers = Record<string, string[]>;
 
 /**
- * Task J5: a question of a downtime action, one of its top-level `choose` steps with its options (those whose condition holds) and
+ * A question of a downtime action, one of its top-level `choose` steps with its options (those whose condition holds) and
  * bounds evaluated on the sheet and the answers to the earlier questions (`results`, as the step would read them).
  */
 export interface RestQuestion { as: string; prompt: string; options: Array<{ id: string; label: string }>; min: number; max: number }
@@ -119,7 +119,7 @@ export interface RestQuestion { as: string; prompt: string; options: Array<{ id:
 function restQuestion(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'choose' }>, at: string,
   event: Record<string, unknown> | undefined, results: Readonly<Record<string, RuntimeValue>>): RestQuestion {
   if (step.inline) throw new Error(`${source.name}: the rest asks no inline choice (${step.prompt})`);
-  // Task I6: read as the runtime reads a choice (explicit or data-driven options, `optionsFrom`, with the answers before it), so a
+  // Read as the runtime reads a choice (explicit or data-driven options, `optionsFrom`, with the answers before it), so a
   // question whose options depend on an earlier answer (an ancestry's features) lists them; fewer options than `min` are kept
   // for the rest to report, as before.
   const result = ruleChoice(ctx, source, rule, step, at, event, results, undefined, false);
@@ -129,7 +129,7 @@ function restQuestion(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, st
 }
 
 /**
- * Task J5: the questions of a v2 downtime move for the rest dialog: its top-level `choose` steps in order, each read with the answers
+ * The questions of a v2 downtime move for the rest dialog: its top-level `choose` steps in order, each read with the answers
  * to the ones before it. Nothing else of the rule runs. A question another step's answer made impossible is reported by the rest.
  */
 export function v2RestQuestions(c: CharacterSheet, entry: V2RestRule, answers: RestAnswers = {}, ancestries?: CompendiumEntry[]): RestQuestion[] {
@@ -173,14 +173,14 @@ export function v2ConditionHolds(c: CharacterSheet, entry: V2RestRule, event: Re
 }
 
 /**
- * Task Z2: the operations a rest rule's run staged on other characters (a `change` of a core track or an `applyEffect` with a
+ * The operations a rest rule's run staged on other characters (a `change` of a core track or an `applyEffect` with a
  * `target`, as the runtime emits them), with the rule and its source. The rest request carries them; the host applies them to the
  * other characters' saved sheets in the rest's transaction (`OnlineSessionServer.resolveBoneValorRest`, through `AutomationBatch`),
  * refusing a change staged from a stale copy (409).
  */
 export interface RestAllyRun { source: string; kind: string; name: string; rule: string; label: string; operations: Operation[] }
 
-/** Task Z2: the other characters a rest rule may act on (host-linked copies, `V2SheetOptions.actors`) and its target answer. */
+/** The other characters a rest rule may act on (host-linked copies, `V2SheetOptions.actors`) and its target answer. */
 export interface RestTargets {
   /** The other characters' snapshots by actor ID (the resting character is not among them). */
   actors?: Readonly<Record<string, ActorSnapshot>>;
@@ -191,7 +191,7 @@ export interface RestTargets {
 }
 
 /**
- * Task Z2: the prompted `selectTargets` step of a rest choice (a top-level step without `all`), which the rest dialog asks before the
+ * The prompted `selectTargets` step of a rest choice (a top-level step without `all`), which the rest dialog asks before the
  * rest (at most one per rule), with its candidates among the other characters and its bounds; undefined when it has none.
  */
 export function v2RestTargetQuestion(c: CharacterSheet, entry: V2RestRule, actors: Readonly<Record<string, ActorSnapshot>> = {}):
@@ -211,7 +211,7 @@ export function v2RestTargetQuestion(c: CharacterSheet, entry: V2RestRule, actor
   return { prompt: step.prompt, candidates, min: bound(step.min, 'min'), max: Math.min(bound(step.max, 'max'), candidates.length) };
 }
 
-/** Task Z2: the other characters a rest's `selectTargets` step offers (the runtime's candidates, without the resting character). */
+/** The other characters a rest's `selectTargets` step offers (the runtime's candidates, without the resting character). */
 function restCandidates(step: Extract<Step, { type: 'selectTargets' }>, actors: Readonly<Record<string, ActorSnapshot>>): ActorSnapshot[] {
   return Object.values(actors).filter(actor => !(actor.sheetless && step.from !== 'anyActor')
     && !(step.from === 'connectedParty' && actor.connected !== true));
@@ -233,7 +233,7 @@ export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Recor
       options.allyRuns.push({ source: entry.source.key, kind: entry.source.kind, name: entry.source.name, rule: entry.rule.id,
         label: ruleText(entry.rule, 'label'), operations });
     }
-    // Task RD2: v1 reports a move benefit only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
+    // V1 reports a move benefit only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
     if (options.quiet && !lines.length) return null;
     // v1 titles a rest move's line by its source and label (its switch or move shows the button text instead).
     const title = sharedText('rest.ruleTitle', { source: entry.source.name, label: ruleText(entry.rule, 'label') });
@@ -285,9 +285,9 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
   const lines: string[] = [];
   let rolls = 0;
   const spent: string[] = [];
-  /** Task TX2a: the first report line is a "spent ..." cost line (structural, for `applyReportLines`). */
+  /** The first report line is a "spent..." cost line (structural, for `applyReportLines`). */
   let leadingCost = false;
-  /** A run of `spend` steps is one "spent ..." line, as v1 reports an action's cost. */
+  /** A run of `spend` steps is one "spent..." line, as v1 reports an action's cost. */
   const flushCost = () => {
     if (!spent.length) return;
     if (!lines.length) leadingCost = true;
@@ -327,15 +327,14 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
     } else c.resources = { ...c.resources, [target.key]: value };
     changed();
   };
-  /** The source's saved state record, created as the runtime creates it (`sourceRecord`); a legacy mirror cannot take v2 state. */
+  /** The source's saved state record, created as the runtime creates it (`sourceRecord`). */
   const record = () => {
     const saved = (c.automationState ??= { version: 1, sources: {} } as NonNullable<CharacterSheet['automationState']>) as { sources: Record<string, SourceState> };
     const found = saved.sources[source.key] ??= { source: { kind: source.kind, name: source.name } };
-    if (found.legacy) throw new Error(`${entry.source.name}: this source has a legacy state mirror; v2 state cannot be written to it`);
     return found;
   };
   const track = (name: string) => name === 'hp' ? c.hp : name === 'stress' ? c.stress : name === 'armor' ? c.armorTrack : name === 'hope' ? c.hope : undefined;
-  // Task Z2: other characters, staged on copies of their host-linked snapshots; the operations the run records on them; the targets
+  // Other characters, staged on copies of their host-linked snapshots; the operations the run records on them; the targets
   // a `selectTargets` step bound (`results.<as>`) and the current item of each `forEach` over them (`locals.<item>`).
   const others = new Map(Object.entries(options.actors ?? {}).map(([id, actor]) => [id, structuredClone(actor) as ActorSnapshot]));
   const operations: Operation[] = [];
@@ -354,7 +353,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
     switch (step.type) {
       case 'restConfig': return;
       case 'selectTargets': {
-        // Task Z2: the other characters a rest rule acts on: every candidate (`all`), or the ones the rest dialog chose.
+        // The other characters a rest rule acts on: every candidate (`all`), or the ones the rest dialog chose.
         if (step.includeSelf) throw new Error(`${entry.source.name}: a rest changes the resting character on its own sheet; a rest target is another character`);
         if (step.filter !== undefined) throw new Error(`${entry.source.name}: the rest cannot read a target filter (${path}/filter)`);
         if (options.listing && !step.all) throw new Unanswered();
@@ -379,7 +378,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         return;
       }
       case 'forEach': {
-        // Task Z2: a forEach over the targets a selectTargets step of this rule chose (`results.<as>`), its item a character.
+        // A forEach over the targets a selectTargets step of this rule chose (`results.<as>`), its item a character.
         const match = /^\s*results\.([A-Za-z_][\w-]*)\s*$/.exec(step.collection.expr);
         const chosen = match ? selections.get(match[1]) : undefined;
         if (!chosen || step.collect !== undefined || step.as !== undefined)
@@ -393,7 +392,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         return;
       }
       case 'choose': {
-        // Task J5: the rest dialog asks a downtime action's choices before the rest; its answers bind the step as the runtime's would.
+        // The rest dialog asks a downtime action's choices before the rest; its answers bind the step as the runtime's would.
         if (rule.trigger.type !== 'action') throw new Error(`${entry.source.name}: only a downtime action asks a choice in the rest (${step.prompt})`);
         if (options.listing) throw new Unanswered();
         const question = restQuestion(current().ctx, source, rule, step, path, event, results);
@@ -463,7 +462,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
       }
       case 'change': {
         if (step.target !== undefined) {
-          // Task Z2: a core track of another character, staged on its snapshot and recorded as the runtime records it.
+          // A core track of another character, staged on its snapshot and recorded as the runtime records it.
           const other = targetOf(step.target, path);
           if (!('track' in step.resource) || !['hp', 'stress', 'armor', 'hope'].includes(step.resource.track) || step.operation === 'set')
             throw new Error(`${entry.source.name}: the rest changes another character's HP, Stress, Armor or Hope only`);
@@ -531,7 +530,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
       }
       case 'applyEffect': {
         if (step.target !== undefined) {
-          // Task Z2: an effect for another character, recorded as the runtime records it, with the removals its stacking makes on
+          // An effect for another character, recorded as the runtime records it, with the removals its stacking makes on
           // that character's copy (the host's batch checks them against the saved sheet).
           const other = targetOf(step.target, path);
           const { bindings: _bindings, ...definition } = structuredClone(step.effect);
@@ -569,10 +568,10 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           const result = ruleBindings(current().ctx, source, rule, bindings, `${path}/effect/bindings`, event, results);
           if (!result.ok) fail(result);
           params = (result as { value: Record<string, unknown> }).value;
-          // Task I7 and Z3: its text, name and own rule labels and descriptions are filled from the bindings.
+          // Its text, name and own rule labels and descriptions are filled from the bindings.
           fillBoundTexts(definition, params);
         }
-        // Task J5: the locked HP is evaluated as the effect is applied (a rest releases the previous rest's locks before it heals).
+        // The locked HP is evaluated as the effect is applied (a rest releases the previous rest's locks before it heals).
         if (definition.lockedHp !== undefined) {
           const locked = num(definition.lockedHp, `${path}/effect/lockedHp`);
           if (!Number.isInteger(locked) || locked < 1 || locked > 1000) throw new Error(`${entry.source.name}: locked HP is a whole number from 1 to 1000`);
@@ -603,14 +602,13 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         changed();
         return;
       case 'refreshUses': {
-        // Task Z2: v1's runAction in the rest: the usage entries of the periods (but the source's own) and the other sources' v2
-        // counters of them are refreshed; the legacy mirrors follow the usage map at the next sync.
+        // The usage entries of the periods (but the source's own) and the other sources' counters of them are refreshed.
         const periods = new Set<string>(REFRESH_PERIODS[step.through]);
         const keys = Object.keys(c.usage ?? {}).filter(key => periods.has(c.usage[key].per) && key !== (source.legacyKey ?? source.key));
         for (const key of keys) delete c.usage[key];
         let refreshed = keys.length;
         for (const [key, saved] of Object.entries(c.automationState?.sources ?? {})) {
-          if (key === source.key || saved.legacy || !saved.counters) continue;
+          if (key === source.key || !saved.counters) continue;
           for (const [id, counter] of Object.entries(saved.counters)) {
             if (!periods.has(counter.per)) continue;
             if (counter.used > 0) refreshed++;
@@ -631,7 +629,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         return;
       }
       case 'replaceAncestry': {
-        // Task I6: the core-owned ancestry replacement on the rest's copy of the sheet, as v1's rest replaces it.
+        // The core-owned ancestry replacement on the rest's copy of the sheet, as v1's rest replaces it.
         const text = (value: typeof step.ancestry, at: string): string => {
           if (typeof value === 'string') return value;
           const result = ruleValue(current().ctx, source, rule, value, at, 'string', event, results);
@@ -659,7 +657,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         const bonus = step.dice.bonus === undefined ? 0 : num(step.dice.bonus, `${path}/dice/bonus`);
         if (!Number.isInteger(count) || count < 0 || count > 1000 || !Number.isInteger(sides) || sides < 2 || sides > 1000)
           throw new Error(`${entry.source.name}: a roll needs 0-1000 dice of 2-1000 sides`);
-        // A single die whose total alone is cleared from a track (v1's "clear 1d10 HP") is recorded with that track, as v1 records it.
+        // A single die whose total alone is cleared from a track is recorded with that track, as v1 records it.
         const next = steps[i + 1];
         const clearing = count === 1 && bonus === 0 && next?.type === 'change' && next.operation === 'clear' && 'track' in next.resource
           && (next.resource.track === 'hp' || next.resource.track === 'stress' || next.resource.track === 'armor')
@@ -695,7 +693,7 @@ const effectKey = (effect: CharacterSheet['effects'][number]) => {
 const isProtected = (effect: CharacterSheet['effects'][number]) => !!effect.dmManaged || (effect.until as string | undefined) === 'permanent';
 
 /**
- * Task RD1: a downtime move's result table (`restConfig.table`, v1 `downtime.table`), rolled after the move's steps: the repeat
+ * A downtime move's result table (`restConfig.table`, v1 `downtime.table`), rolled after the move's steps: the repeat
  * roll (when declared) gives the number of results, then each result rolls the table's dice and reads `outcomes[total - 1]` clamped
  * to the list. Each of v1's report lines is pushed as its roll is made (the rest records a die with the line it belongs to).
  */

@@ -1,0 +1,479 @@
+{
+ "gates": {
+  "requiresEffect": {
+   "rules": [
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "hasEffect(\"Aura\")"
+       },
+       "unavailable": "Required effect is not active"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  },
+  "excludesEffect": {
+   "rules": [
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "!hasEffect(\"Aura\")"
+       },
+       "unavailable": "Effect is already active"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  },
+  "requiresFeature": {
+   "rules": [
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "hasFeature(\"Gift\")"
+       },
+       "unavailable": "Required feature is not available"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  },
+  "excludesFeature": {
+   "rules": [
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "!hasFeature(\"Gift\")"
+       },
+       "unavailable": "This option has been replaced by another feature"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  },
+  "requiresZeroHope": {
+   "rules": [
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "actor.tracks.hope.current == 0"
+       },
+       "unavailable": "Requires zero Hope"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  },
+  "minimumHope": {
+   "rules": [
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "actor.tracks.hope.current >= 3"
+       },
+       "unavailable": "Not enough Hope"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  },
+  "requiresResource": {
+   "rules": [
+    {
+     "id": "resources",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "resource",
+       "id": "charge",
+       "label": "Charge",
+       "initial": 0,
+       "pool": "charge",
+       "max": 2
+      }
+     ]
+    },
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "resources[\"charge\"] > 0"
+       },
+       "unavailable": "Requires Charge"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  },
+  "resourceEmpty": {
+   "rules": [
+    {
+     "id": "resources",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "resource",
+       "id": "charge",
+       "label": "Charge",
+       "initial": 0,
+       "pool": "charge",
+       "max": 2
+      }
+     ]
+    },
+    {
+     "id": "rest-b",
+     "label": "B",
+     "trigger": {
+      "type": "event",
+      "event": "rest.completed",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "resources[\"charge\"] == 0"
+       },
+       "unavailable": "Only while Charge is empty"
+      },
+      {
+       "type": "change",
+       "operation": "gain",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "button": "B"
+     }
+    }
+   ]
+  }
+ },
+ "consumingBenefit": {
+  "rules": [
+   {
+    "id": "rest-b",
+    "label": "B",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "B"
+    }
+   }
+  ]
+ },
+ "minHopeBenefit": {
+  "rules": [
+   {
+    "id": "rest-b",
+    "label": "B",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.rest.start.hope >= 4"
+      },
+      "then": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": "all"
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "requires 4 Hope; skipped."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "B"
+    }
+   }
+  ]
+ },
+ "allyTendBonus": {
+  "rules": [
+   {
+    "id": "rest-modifier-0",
+    "label": "Rest move benefit",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "automatic"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "tend",
+      "rest": "short",
+      "bonus": 2
+     }
+    ],
+    "condition": {
+     "expr": "event.rest.ally"
+    },
+    "texts": {
+     "button": "Rest move benefit"
+    }
+   }
+  ]
+ },
+ "stressModifierAndBenefit": {
+  "rules": [
+   {
+    "id": "rest-b",
+    "label": "B",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "stress"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "B"
+    }
+   },
+   {
+    "id": "rest-modifier-0",
+    "label": "Rest move benefit",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "automatic"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "stress"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Rest move benefit"
+    }
+   }
+  ]
+ }
+}

@@ -1,6 +1,6 @@
 // Minimal v2 dispatch for character sheets (backlog task C). v1 sources stay on the v1 engine; v2 sources are
 // enumerated, validated, and run through runtime.ts against a workflow state built from the sheet. Their passive
-// stat operations fold into the v1 engine's derived values through `passiveStatValues` (task O1).
+// stat operations fold into the v1 engine's derived values through `passiveStatValues`.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
 import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_STRING, readAutomationState, sourceInstances,
@@ -11,7 +11,6 @@ import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { noUsesLeftText } from '../daggerheart/texts';
-import { automationKind } from './catalog';
 import { CatalogValidationError, isObject } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
@@ -19,6 +18,7 @@ import { availableActions, collectPassiveRollModifiers, collectPassiveStats, cou
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
 import type { LinkedActor } from '../protocol';
+import { isAutomation } from '../automation-v2/schema';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
@@ -66,7 +66,7 @@ function categoryOf(instance: SourceInstance, row: Row | undefined): Category {
 }
 
 /**
- * Validates one source's automation as a single-entry catalog; the result is cached per automation object. Task L3: a held effect
+ * Validates one source's automation as a single-entry catalog; the result is cached per automation object. A held effect
  * instance's automation reads its saved bindings as `params`, typed from their values (`effectParams`).
  */
 function validationProblem(automation: object, category: Category, name: string, options: DispatchOptions,
@@ -109,7 +109,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
   for (const field of ROW_FIELDS)
     rowsOf(c, field).forEach((row, i) => {
       if (typeof row.instanceId === 'string') rows.set(row.instanceId, row);
-      else if (automationKind(row.automation) === 'v2')
+      else if (isAutomation(row.automation))
         problems.push({ source: field === 'activeArmor' ? field : `${field}/${i}`, name: String(row.name ?? ''),
           message: 'This v2 source has no instance ID yet; sync the sheet automation state before running it' });
     });
@@ -118,7 +118,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
   const migration = new Map<string, string>();
   for (const problem of automationMigrationProblems(c)) if (!migration.has(problem.source)) migration.set(problem.source, problem.message);
   for (const instance of sourceInstances(c)) {
-    if (automationKind(instance.automation) !== 'v2') continue;
+    if (!isAutomation(instance.automation)) continue;
     const row = rows.get(instance.key);
     const category = categoryOf(instance, row);
     if (stateProblem) {
@@ -142,7 +142,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
       ...(instance.kind === 'armor' || instance.kind === 'weapon') && typeof feature === 'string' && feature && { label: feature },
       automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables', legacyKey: instance.legacyKey,
       ...effectParams(instance.effect), ...instance.prefix && { poolScope: instance.prefix },
-      // Task Z1: an effect instance's applier, whose pool its `bindPool {actor: "source"}` bindings mirror.
+      // An effect instance's applier, whose pool its `bindPool {actor: "source"}` bindings mirror.
       ...instance.kind === 'effect' && typeof instance.effect?.sourceActorId === 'string' && instance.effect.sourceActorId
         && { applier: instance.effect.sourceActorId },
       ...active.has(instance.automation) ? { poolOrder: active.get(instance.automation) } : { inactive: true } });
@@ -154,7 +154,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
  * The automation objects of the sheet's active sources with their position in v1's `resourceDefinitions` order, which
  * decides the last (defining) source of a shared pool: equipped armor, weapons, features (with companion training and
  * effect features), heritage, loadout cards and an available borrowed card, items with quantity, then the borrowed
- * card and its spells again (v1's `copied`), then effects. A source listed twice takes its last position. Spells of
+ * card and its spells again, then effects. A source listed twice takes its last position. Spells of
  * owned cards are not active here, as v1 reads no resources from them.
  */
 function activeAutomations(c: CharacterSheet): Map<unknown, number> {
@@ -180,7 +180,7 @@ let materializing = false;
  * Stores the initial value of every shared pool that an active v2 source defines and the sheet does not hold yet, as
  * v1's `syncResources` stores its resources' initial values, so v1 readers (`@<pool>`, `requiresResource`...) see the
  * value v2 reads. As v1 clamps its own resources there, every defined pool is also re-clamped to 0 and its current
- * maximum, then to its group's remaining `groupMax` room in v1's resource order (task N2), so a lowered maximum lowers
+ * maximum, then to its group's remaining `groupMax` room in v1's resource order, so a lowered maximum lowers
  * the stored value. A pool whose values cannot be evaluated is left as it is; v2 runs report it.
  */
 export function materializeSharedPools(c: CharacterSheet): void {
@@ -216,14 +216,13 @@ export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySe
   for (const [key, values] of result.resources) {
     const source = byKey.get(key)!;
     const record = saved.sources[key] ??= { source: { kind: source.kind, name: source.name.slice(0, MAX_STATE_STRING) } };
-    if (record.legacy) continue;
     const resources = record.resources ??= {};
     for (const [id, value] of values) resources[id] = value;
   }
 }
 
 /**
- * Task RD3 (`presentation.spellcastCounter`, v1 `automaticRestUse`): whether the v2 source `automation` of the sheet declares a
+ * Whether the v2 source `automation` of the sheet declares a
  * Spellcast roll counter that has no use left, so the card's prose Spellcast roll button is blocked. False for a v1 source, a
  * source without the field or a counter that cannot be read.
  */
@@ -231,7 +230,7 @@ export function spellcastCounterSpent(c: CharacterSheet, automation: object | un
   return spellcastCounterBlocker(c, automation) !== undefined;
 }
 
-/** Task TX0: why a spent Spellcast counter blocks the Spellcast roll ("No uses left until a long rest"), else undefined. */
+/** Why a spent Spellcast counter blocks the Spellcast roll ("No uses left until a long rest"), else undefined. */
 export function spellcastCounterBlocker(c: CharacterSheet, automation: object | undefined): string | undefined {
   // Only a source that declares the counter pays for the source lookup (the sheet asks this once per Spellcast button it renders).
   if (!automation || typeof (automation as { presentation?: { spellcastCounter?: unknown } }).presentation?.spellcastCounter !== 'string') return undefined;
@@ -293,13 +292,13 @@ function savedCount(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
-/** Task J2: the companion's Stress track (marked, slots) while a source declares a companion and the companion exists. */
+/** The companion's Stress track (marked, slots) while a source declares a companion and the companion exists. */
 function companionStress(c: CharacterSheet): { marked: number; max: number } | undefined {
   const stress = c.companion?.stress;
   return companionRules(c) && stress ? { marked: stress.on, max: stress.slots } : undefined;
 }
 
-/** Task I7: the active weapon of a slot, as `weaponDie` finds it (an effect's replacement weapon counts). */
+/** The active weapon of a slot, as `weaponDie` finds it (an effect's replacement weapon counts). */
 function slotWeapon(c: CharacterSheet, slot: 'primary' | 'secondary') {
   return activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot);
 }
@@ -321,24 +320,24 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
       stress: { marked: c.stress.on, max: c.stress.slots },
       armor: { marked: c.armorTrack.on, max: c.armorTrack.slots },
       hope: { current: c.hope.on, max: c.hope.slots },
-      // Ownerless core pools (task N1); absent saved values read as 0, as everywhere in the sheet code. A saved value
+      // Ownerless core pools ; absent saved values read as 0, as everywhere in the sheet code. A saved value
       // that is not a number leaves the track out, so reading it fails visibly (as on the host).
       ...savedCount(c.scars) !== undefined && { scars: { marked: savedCount(c.scars)!, max: hopeTotal(c) } },
       ...savedCount(c.permanentHp) !== undefined && { permanentHp: { marked: savedCount(c.permanentHp)!, max: c.hp.slots } },
-      // Gold (task N2): the character's coins, an amount without a maximum.
+      // Gold: the character's coins, an amount without a maximum.
       ...savedCount(c.gold) !== undefined && { gold: { current: savedCount(c.gold)! } },
-      // Task J2: the companion's Stress while an active source declares a companion and the companion exists.
+      // The companion's Stress while an active source declares a companion and the companion exists.
       ...companionStress(c) && { companionStress: companionStress(c)! },
     },
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;
       return { id: effect.id, key: typeof key === 'string' && key ? key : effect.name,
-        // A DM-managed effect, and (task I5) a permanent one that only sheet edit mode removes, is never replaced or removed by a rule.
+        // A DM-managed effect, and a permanent one that only sheet edit mode removes, is never replaced or removed by a rule.
         ...(effect.dmManaged || (effect.until as string | undefined) === 'permanent') && { protected: true },
         ...typeof effect.group === 'string' && effect.group && { group: effect.group },
-        // Task I7: the tags `hasEffectTag` reads in a run, through the same derivation as the committed sheet (`effectTags`).
+        // The tags `hasEffectTag` reads in a run, through the same derivation as the committed sheet (`effectTags`).
         ...effectTags(effect).length && { tags: effectTags(effect) },
-        // Task L3: the saved bindings `effectParam` reads.
+        // The saved bindings `effectParam` reads.
         ...effectParams(effect as unknown as Record<string, unknown>),
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
@@ -347,12 +346,12 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
 }
 
 /**
- * Task K7: the read model of another party member from its host-linked copy (`linkedActors`): identity, level, core tracks, the
+ * The read model of another party member from its host-linked copy (`linkedActors`): identity, level, core tracks, the
  * HP floor (permanently marked and locked HP) and effects. Every derived stat and trait reads 0, as a claim's inviting character
  * does; the host applies a change of it to the live sheet and refuses one staged from a stale copy.
  */
 /**
- * Task K9 (`effectState` on a sheet; the host's SheetQueries.effectState): the number state `state` of the first effect of `key`
+ * The number state `state` of the first effect of `key`
  * (a v1 effect by its name) the sheet holds: the saved value (`automationState.sources["effect:<id>"].state`), else the literal
  * number `initial` of the effect's own passive `state` declaration; for a v1 effect, `counter.value` as its `counter` (v1 Lunar
  * Phases). Undefined otherwise.
@@ -388,7 +387,7 @@ export function linkedActorSnapshot(linked: LinkedActor): ActorSnapshot {
       permanentHp: { marked: linked.permanentHp, max: linked.hp.slots } },
     effects: linked.effects.map(effect => ({ id: effect.id, key: effect.key, ...effect.source !== undefined && { source: effect.source },
       ...effect.protected && { protected: true }, ...effect.group !== undefined && { group: effect.group } })),
-    // Task Z5: the spent limited uses the host lists (`restoreUse`).
+    // The spent limited uses the host lists (`restoreUse`).
     ...Array.isArray(linked.spentUses) && { spentUses: linked.spentUses } };
 }
 
@@ -405,9 +404,9 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   createId?: RuntimeContext['createId'];
   /** The party `selectTargets` offers; members also given in `actors` are offered with their snapshot. */
   party?: RuntimeContext['party'];
-  /** Task I6: the served ancestry catalog, for `ancestries()`, `ancestryFeatures()` and `replaceAncestry`. */
+  /** The served ancestry catalog, for `ancestries()`, `ancestryFeatures()` and `replaceAncestry`. */
   ancestries?: readonly AncestryCatalogEntry[];
-  /** Task Z5: the character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
+  /** The character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
   selfUses?: readonly import('./schema').SpentUse[];
 } = {}): RuntimeContext {
   const actor = options.actor ?? 'self';
@@ -441,21 +440,21 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
         : kind === 'armor' ? !!c.activeArmor && (id === undefined || catalogId(c.activeArmor) === id)
         : c.inventory.some(item => item.qty > 0 && (id === undefined || catalogId(item) === id)),
       weaponDie: slot => Number(/\d*d(\d+)/i.exec(slotWeapon(c, slot)?.damage ?? '')?.[1] ?? 0),
-      // Task I7: the weapon's name and saved range text (absent for an empty slot).
+      // The weapon's name and saved range text (absent for an empty slot).
       weaponName: slot => slotWeapon(c, slot)?.name,
       weaponRange: slot => slotWeapon(c, slot)?.range,
       hasEffectTag: tag => c.effects.some(effect => effectTags(effect).includes(tag)),
       effectState: (key, state) => effectStateOf(c, key, state),
-      // Task J4: the card source's own row is the one holding its instance ID (a spell's or borrowed card's key extends it).
+      // The card source's own row is the one holding its instance ID (a spell's or borrowed card's key extends it).
       cards: source => {
         const rowKey = source.key.split('/')[0];
         const view = (card: CharacterSheet['loadout'][number]) => ({ name: card.name, level: Number.isInteger(card.level) ? card.level : 0,
           domain: card.domain, permanent: card.permanentlyVaulted === true, own: card.instanceId === rowKey });
         return { loadout: c.loadout.map(view), vault: c.vault.map(view), fixed: c.testingCharacter === true };
       },
-      // Task J2: the companion lifecycle's availability and training picks (v1 companionAvailable, hasCompanionTraining).
+      // The companion lifecycle's availability and training picks.
       companionAvailable: () => companionAvailable(c),
-      // Task I6: the ancestry catalog collections, where the caller supplies the served catalog.
+      // The ancestry catalog collections, where the caller supplies the served catalog.
       ...options.ancestries && {
         ancestries: () => options.ancestries!.map(entry => entry.name),
         ancestryFeatures: (ancestry: string) => ancestryFeatureNames(options.ancestries!, ancestry),
@@ -472,7 +471,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       companionTraining: id => companionRules(c) && c.companion ? c.companion.training.filter(training => training.id === id).length : 0,
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
-      // Task G3h: an active v2 shared pool (the keys group rooms count, `groupMembers`). Task M2: v1 resource definitions are no pools.
+      // An active v2 shared pool (the keys group rooms count, `groupMembers`). V1 resource definitions are no pools.
       hasPool: id => groupMembers(options.sources ?? sheetSources(c).sources).has(id),
     },
     state,
@@ -528,7 +527,7 @@ export interface PassiveRollTerm { label: string; value: number; dice?: string }
 /** A v2 source's passive roll modifiers for one roll; `problem` is set when they could not be evaluated (no terms). */
 export interface PassiveRollValue { terms: PassiveRollTerm[]; problem?: string }
 
-/** Task M3b: subtracted dice (a penalty die) lead with a minus, as v1's `-1d6`, which the roll writes as a negative dice term. */
+/** Subtracted dice (a penalty die) lead with a minus, as v1's `-1d6`, which the roll writes as a negative dice term. */
 const diceString = (dice: { count: number; sides: number; bonus?: number; subtract?: true }): string =>
   `${dice.subtract ? '-' : ''}${dice.count}d${dice.sides}${dice.bonus ? `${dice.bonus > 0 ? '+' : ''}${dice.bonus}` : ''}`;
 
@@ -653,7 +652,7 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
 
 /**
  * Folds the passive `modify` and source-lifetime `grant` operations for `stats` (v2 stat names) of the given
- * active v2 automation blocks of a sheet, keyed by automation object. The caller (the v1 engine's derived values)
+ * active v2 automation blocks of a sheet, keyed by automation object. The caller
  * decides which sources are active, so v1 and v2 sources share one activity, ordering and labelling model.
  * Values read derived stats lazily. A source that cannot be evaluated (a cycle, an evaluation failure, a
  * non-integer value, no instance ID, invalid automation or saved state) contributes nothing and reports why.
@@ -665,7 +664,7 @@ export function passiveStatValues(c: CharacterSheet, automations: readonly objec
 
 /**
  * The passive roll modifiers of the given active v2 automation blocks that apply to a roll, keyed by automation
- * object (task O2). The v1 engine's `rollBonus` folds them beside its own roll modifiers, so both share one
+ * object. The v1 engine's `rollBonus` folds them beside its own roll modifiers, so both share one
  * activity, ordering and labelling model. A source that cannot be evaluated contributes nothing and reports why.
  */
 export function passiveRollModifierValues(c: CharacterSheet, automations: readonly object[], roll: RollContextData, meta: RollMeta):

@@ -12,7 +12,7 @@ const fixed = (...faces: number[]) => { let i = 0; return () => faces[i++ % face
 function setup(mutate?: (c: CharacterSheet) => void) {
   const c = mockCharacter();
   c.heritage = []; c.features = []; c.loadout = []; c.inventory = []; c.activeWeapons = [];
-  if (c.activeArmor) c.activeArmor = { ...c.activeArmor, automation: {} };
+  if (c.activeArmor) c.activeArmor = { ...c.activeArmor, automation: { rules: [] } };
   c.hp.on = 0; c.stress.on = 0; c.hope.on = 3; c.armorTrack.on = 0; c.usage = {};
   mutate?.(c);
   const d = derivedStats(c);

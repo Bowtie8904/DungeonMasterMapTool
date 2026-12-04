@@ -50,42 +50,42 @@ export interface RuntimeSource {
   inactive?: boolean;
   /** An active source's position in v1's resource order (see `activeAutomations` in dispatch.ts); absent, list order. */
   poolOrder?: number;
-  /** The source's legacy usage key (`feat:<name>`, `card:<name>`...), which a `counterMax` step names (task G3h). */
+  /** The source's legacy usage key (`feat:<name>`, `card:<name>`...), which a `counterMax` step names. */
   legacyKey?: string;
-  /** Task Z4: the name of the feature the source's row shows (armor and weapons), which code-owned report lines use. */
+  /** The name of the feature the source's row shows (armor and weapons), which code-owned report lines use. */
   label?: string;
   /**
-   * Task Z1: the character that applied an effect instance (its `sourceActorId`). Its `bindPool {actor: "source"}` bindings
+   * The character that applied an effect instance (its `sourceActorId`). Its `bindPool {actor: "source"}` bindings
    * resolve to the host-kept mirror of that character's pool (`sourcePoolKey`); without it they bind the holder's own pool.
    */
   applier?: string;
 }
 
 /**
- * Task Z1: the key of the holder's mirror of pool `pool` of the character `actor` (a `bindPool {actor: "source"}` binding) in the
+ * The key of the holder's mirror of pool `pool` of the character `actor` (a `bindPool {actor: "source"}` binding) in the
  * character-level resources map. The host keeps it equal to that character's pool and applies the holder's spends of it there.
  */
 export const sourcePoolKey = (actor: string, pool: string): string => `source:${actor}:${pool}`;
-/** Task Z1: whether a resources-map key is a mirror of another character's pool (see `sourcePoolKey`). */
+/** Whether a resources-map key is a mirror of another character's pool (see `sourcePoolKey`). */
 export const isSourcePoolKey = (key: string): boolean => key.startsWith('source:');
 
-/** Task Z1: the label of a mirrored pool: the `label` of a binding of the sources that resolves to `key`, else its pool ID. */
+/** The label of a mirrored pool: the `label` of a binding of the sources that resolves to `key`, else its pool ID. */
 export function sourcePoolLabel(sources: Iterable<RuntimeSource>, key: string): string {
   for (const source of sources) {
     if (source.applier === undefined) continue;
     for (const binding of poolDeclarations(source.automation).bound)
-      // Task TX3b: a binding of another character's pool names it with its required label.
+      // A binding of another character's pool names it with its required label.
       if (binding.actor === 'source' && sourcePoolKey(source.applier, binding.pool) === key) return binding.label!;
   }
   return key.slice(key.lastIndexOf(':') + 1);
 }
 
 /**
- * Task G3h: the `counterMax` steps of a v2 automation, directly in its unconditional passive rules (a host-read marker, so the
+ * The `counterMax` steps of a v2 automation, directly in its unconditional passive rules (a host-read marker, so the
  * host's `SourceAutomation.V2.counterMaxima` reads the same steps).
  */
 export function counterMaxima(automation: Automation): Extract<Step, { type: 'counterMax' }>[] {
-  // Also read from unvalidated sheet copies (v1 `usesMax`), so malformed rules are skipped, not trusted.
+  // Also read from unvalidated sheet copies, so malformed rules are skipped, not trusted.
   const rules: unknown = automation.rules;
   return (Array.isArray(rules) ? rules as Rule[] : [])
     .filter(rule => rule?.trigger?.type === 'passive' && rule.condition === undefined && Array.isArray(rule.steps))
@@ -94,11 +94,10 @@ export function counterMaxima(automation: Automation): Extract<Step, { type: 'co
 }
 
 /**
- * Task G3h: the most uses an active source raises the counter `counter` of `source` to (0 when none does): the `counterMax`
- * steps of the context's active v2 sources that name the source's usage key, and for its `source` counter (v1 `uses`) the v1
- * `usesOverrides` of the sheet's active v1 sources (`legacyUsesOverrides`), so a mixed v1/v2 sheet keeps the override.
+ * The most uses an active source raises the counter `counter` of `source` to (0 when none does): the `counterMax` steps of the
+ * context's active sources that name the source's usage key.
  */
-export function counterOverride(ctx: Pick<RuntimeContext, 'sources' | 'legacyUsesOverrides'>, source: RuntimeSource, counter: string): number {
+export function counterOverride(ctx: Pick<RuntimeContext, 'sources'>, source: RuntimeSource, counter: string): number {
   if (!source.legacyKey) return 0;
   let max = 0;
   for (const other of Object.values(ctx.sources ?? {})) {
@@ -106,18 +105,17 @@ export function counterOverride(ctx: Pick<RuntimeContext, 'sources' | 'legacyUse
     for (const step of counterMaxima(other.automation))
       if (step.source === source.legacyKey && step.counter === counter) max = Math.max(max, step.max);
   }
-  if (counter === 'source') max = Math.max(max, ctx.legacyUsesOverrides?.[source.legacyKey] ?? 0);
   return max;
 }
 
-/** Task J0: the `entityPool` declarations of a v2 automation, directly in its unconditional passive rules. */
+/** The `entityPool` declarations of a v2 automation, directly in its unconditional passive rules. */
 export function entityPoolSteps(automation: Automation): Extract<Step, { type: 'entityPool' }>[] {
   return automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
     .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: 'entityPool' }> => step.type === 'entityPool'));
 }
 
 /**
- * Task J0: why `additions` (entities per pool ID) cannot be summoned, in v1 `summonProblem`'s words, or null when they can.
+ * Why `additions` (entities per pool ID) cannot be summoned, in v1 `summonProblem`'s words, or null when they can.
  * Empty selections are not a problem (the summon itself requires at least one entity).
  */
 export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction' | 'total' | 'room'>,
@@ -160,7 +158,7 @@ export interface PoolDefinition { source: RuntimeSource; resource: string }
  * `resourceDefinitions` keeps the last definition of an ID.
  */
 export function resolvePool(sources: Iterable<RuntimeSource>, from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
-  // Task Z1: an effect's binding of its applier's pool reads the host-kept mirror, which no source of the holder defines.
+  // An effect's binding of its applier's pool reads the host-kept mirror, which no source of the holder defines.
   if (from.applier !== undefined && poolDeclarations(from.automation).bound.some(item => item.pool === pool && item.actor === 'source'))
     return { key: sourcePoolKey(from.applier, pool) };
   const list = [...sources];
@@ -215,22 +213,22 @@ export interface ChoiceRequest { prompt: string; options: { id: string; label: s
 export interface TargetRequest { prompt: string; candidates: { id: string; name: string }[]; min: number; max: number }
 export interface EntityRequest { prompt: string; candidates: { id: string; kind: string; name: string }[]; min: number; max: number }
 /**
- * A dice picker (task I4b, `selectDice`): the selectable dice of a roll, each with its position in the roll's `dice` (`index`), its
+ * A dice picker: the selectable dice of a roll, each with its position in the roll's `dice` (`index`), its
  * size, face, whether it counts toward the total (`kept`) and the breakdown entry it belongs to (`source`). Answered with indexes.
  */
 export interface DiceRequest { prompt: string; dice: { index: number; sides: number; face: number; kept: boolean; source: string }[];
   min: number; max: number }
 /**
- * Task J0: one entity pool a summon may add to: its key (`<source key>/<resource>`), the entity name, the pool's label, the
+ * One entity pool a summon may add to: its key (`<source key>/<resource>`), the entity name, the pool's label, the
  * entities it holds and how many more its own maximum leaves room for (its group's limit is the request's `total`/`room`).
  */
 export interface SummonPool { id: string; name: string; label: string; held: number; space: number }
 /**
- * Task J0: how many entities to add to each pool (`summonEntities`): at most `perAction` in all and, when the pools share a group
+ * How many entities to add to each pool (`summonEntities`): at most `perAction` in all and, when the pools share a group
  * limit, `room` more of `total` (`held` are held now). Infinite limits are `null`. Answered with a count per pool ID.
  */
 export interface SummonRequest { prompt: string; pools: SummonPool[]; perAction: number; total: number | null; held: number; room: number | null }
-/** Task J3: a domain card of another active character's loadout of printed level 1 to `maxLevel`, to borrow (`borrowCard`). */
+/** A domain card of another active character's loadout of printed level 1 to `maxLevel`, to borrow (`borrowCard`). */
 export interface BorrowRequest { prompt: string; maxLevel: number }
 /** The lending character's ID and name and the card's name and printed level, as the host lists them. */
 export interface BorrowChoice { actor: string; from: string; name: string; level: number }
@@ -244,7 +242,7 @@ export interface ChatRollRequest { label: string; count: number; sides?: number;
   base?: { label: string; value: number }; origin: { source: string; rule?: string };
   /** A damage roll of this type, with a flat `bonus` after the dice, paid for by `spent` (named in the roll's breakdown). */
   damage?: 'magic' | 'physical'; bonus?: number; spent?: string;
-  /** Task TX0b: the singular of `spent`, named when exactly one die was paid for. */
+  /** The singular of `spent`, named when exactly one die was paid for. */
   spentOne?: string;
   /** Shown on the posted roll's card; `{result}` becomes its total. */
   consequence?: string;
@@ -261,11 +259,11 @@ export interface DamageRequest { dice?: { count: number; sides: number; bonus?: 
   recipient?: string }
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
   origin?: { source: string; rule?: string; action?: string };
-  /** The ID of the source's action rule whose `requestDamage` is the roll's weapon (task G2c). */
+  /** The ID of the source's action rule whose `requestDamage` is the roll's weapon. */
   weapon?: string;
-  /** With `weapon`: the key of the effect the requesting rule applies, whose own rule `weapon` is (task G2e). */
+  /** With `weapon`: the key of the effect the requesting rule applies, whose own rule `weapon` is. */
   weaponEffect?: string;
-  /** Task Z4: numbers the posted roll carries by name (`requestRoll.record`), as `v2record:<name>:<n>` source tags. */
+  /** Numbers the posted roll carries by name (`requestRoll.record`), as `v2record:<name>:<n>` source tags. */
   record?: Readonly<Record<string, number>> }
 
 /**
@@ -295,14 +293,14 @@ export interface Interactions {
   choose?(request: ChoiceRequest): Answer<readonly string[]>;
   selectTargets?(request: TargetRequest): Answer<readonly string[]>;
   selectEntities?(request: EntityRequest): Answer<readonly string[]>;
-  /** Task I4b: the indexes of the dice the player picked. */
+  /** The indexes of the dice the player picked. */
   selectDice?(request: DiceRequest): Answer<readonly number[]>;
   requestAmount?(request: AmountRequest): Answer<number>;
-  /** Task J0: how many entities to add to each pool (`summonEntities`), by pool ID; pools left out add none. */
+  /** How many entities to add to each pool (`summonEntities`), by pool ID; pools left out add none. */
   summonEntities?(request: SummonRequest): Answer<Readonly<Record<string, number>>>;
-  /** Task J3: the card the player borrows (`borrowCard`). */
+  /** The card the player borrows (`borrowCard`). */
   borrowCard?(request: BorrowRequest): Answer<BorrowChoice>;
-  /** Task J1: the form a `transform` step applies (v1's Beastform dialog). */
+  /** The form a `transform` step applies. */
   transform?(request: TransformRequest): Answer<TransformChoice>;
   /** Returns the completed roll as documented roll data (validated before use). Options run inside the roll join through `nested`. */
   requestRoll?(request: RollRequest, nested?: NestedRuns): Answer<unknown>;
@@ -340,7 +338,7 @@ export interface RuntimeContext {
   /** The character whose sheet this is, when the caller knows its ID (display only: a held effect applied by this character binds its own pool). */
   ownActor?: string;
   /**
-   * Task I6: `ancestry` is the sheet's ancestry text (a mixed "A / B"; default: the ancestries joined so) and `ancestryFeature` the
+   * `ancestry` is the sheet's ancestry text (a mixed "A / B"; default: the ancestries joined so) and `ancestryFeature` the
    * one ancestry feature the character keeps (absent while it keeps all of them).
    */
   character: { class: string; subclass: string; ancestries: string[]; community: string; ancestry?: string; ancestryFeature?: string };
@@ -351,17 +349,6 @@ export interface RuntimeContext {
   rollSnapshot?: WorkflowState;
   /** Other v2 sources by key, needed to read resources through explicit cross-source handles. */
   sources?: Readonly<Record<string, RuntimeSource>>;
-  /**
-   * The v1-defined custom resources of the sheet (v1 `resourceDefinitions`, task N2), which share the character's resources
-   * map with v2 pools: each key once, with its group, evaluated `groupMax` and v1 resource-order rank (source position *
-   * MAX_STATE_ITEMS + declaration index). Group rooms and re-clamping count them as v1 does.
-   */
-  legacyResources?: readonly LegacyResource[];
-  /**
-   * Task G3h: the v1 `usesOverrides` of the sheet's active v1 sources, the highest per usage key, which raise a v2 source's
-   * `source` counter as v1's `usesMax` raises a v1 source's uses (`counterOverride`).
-   */
-  legacyUsesOverrides?: Readonly<Record<string, number>>;
   templates?: readonly Template[];
   handlers?: Readonly<Record<string, RegisteredHandler>>;
   interactions?: Interactions;
@@ -371,23 +358,23 @@ export interface RuntimeContext {
    */
   party?: readonly PartyMember[];
   /**
-   * Task F4: the name of the acting character's active generated weapon, when a generated weapon is its only active weapon. The
+   * The name of the acting character's active generated weapon, when a generated weapon is its only active weapon. The
    * `steps` of a `generatedWeapon` step of that name apply only then.
    */
   generatedWeapon?: string;
   rollAvailability?(request: RollRequest): string | undefined;
   /**
-   * Task RD4: why the core death-move dialog cannot be opened for `move` now (v1 `actionBlocker`'s death-move checks), read as the
+   * Why the core death-move dialog cannot be opened for `move` now, read as the
    * availability of a death-move action (`deathMove {move}`) before its uses.
    */
   deathMoveAvailability?(move: string): string | undefined;
   /**
    * The `option:` roll tag the roll owner writes for a before-roll option of `source` (its `presentation.optionId`), which
-   * `optionTag("<id>")` reads (task G2e); undefined where the owner writes none. Without it, `optionTag` fails the run.
+   * `optionTag("<id>")` reads ; undefined where the owner writes none. Without it, `optionTag` fails the run.
    */
   optionTag?(source: RuntimeSource, optionId: string): string | undefined;
   /**
-   * Task J1: the forms of a family that the served class catalog declares (a `transform` with `catalog`, v1 `assumeBeastform`, which
+   * The forms of a family that the served class catalog declares (a `transform` with `catalog`, v1 `assumeBeastform`, which
    * reads the Druid class catalog). Without it such a step fails.
    */
   catalogForms?(group: string): readonly FormStep[] | Promise<readonly FormStep[]>;
@@ -398,8 +385,8 @@ export interface RuntimeContext {
 }
 
 /**
- * Task Z4: the report line of a literal track change of an `armor.cleared` rule (`isLiteralTrackChange`), naming the source's
- * label: v1's Overflowing line "<feature>: gained <n> Hope.". Task TX2c: texts.json `report.literal.*`, shared with the host
+ * The report line of a literal track change of an `armor.cleared` rule (`isLiteralTrackChange`), naming the source's
+ * label: v1's Overflowing line "<feature>: gained <n> Hope.". Texts.json `report.literal.*`, shared with the host
  * (ArmorFeatureRules.literalTrackLine).
  */
 export function literalTrackLine(label: string, step: Extract<Step, { type: 'change' }>, amount: number): string {
@@ -409,11 +396,9 @@ export function literalTrackLine(label: string, step: Extract<Step, { type: 'cha
     { label, amount, resource: trackNoun(name, amount) });
 }
 
-/** Task I6: the character's ancestry text (`character.ancestry`). */
+/** The character's ancestry text (`character.ancestry`). */
 export const characterAncestry = (c: RuntimeContext['character']): string => c.ancestry ?? c.ancestries.join(' / ');
 
-/** A v1-defined custom resource (see `RuntimeContext.legacyResources`). */
-export interface LegacyResource { key: string; group?: string; groupMax?: number; max?: number; rank: number }
 
 export interface RuntimeDiagnostic {
   /** JSON Pointer into the source automation, or into `/templates/<id>` for template steps. */
@@ -423,14 +408,14 @@ export interface RuntimeDiagnostic {
   source?: string;
   /** Template call chain, outermost first. */
   calls?: string[];
-  /** Task TX2a: the amount an `unpayable` spend could not pay (structured; `message` is display text only). */
+  /** The amount an `unpayable` spend could not pay (structured; `message` is display text only). */
   amount?: number;
 }
 
 export type Operation = { type: string } & { [key: string]: JsonValue };
 
 /**
- * Task J0: a part of a completed run that ran as another source (the `entities.summoned` rules a summon runs for the sources whose
+ * A part of a completed run that ran as another source (the `entities.summoned` rules a summon runs for the sources whose
  * entity pools it added to): its source, the operations it covers (`operations`, consecutive, in order) and the staged state after
  * them. A commit splits the run at these parts, so each part is checked as its own source's run (see `commitRun`).
  */
@@ -438,9 +423,9 @@ export interface RunSegment { source: string; operations: number; state: Workflo
 
 export type RuntimeResult =
   | { status: 'completed'; state: WorkflowState; operations: Operation[]; reports: string[]; results: Record<string, JsonValue>;
-      /** Task J0: the run's parts by source, in order, when a part ran as another source; absent otherwise. */
+      /** The run's parts by source, in order, when a part ran as another source; absent otherwise. */
       segments?: RunSegment[];
-      /** Task K9: the rule's expression-valued `invite.maxClaims`, evaluated when the run completed. */
+      /** The rule's expression-valued `invite.maxClaims`, evaluated when the run completed. */
       inviteMaxClaims?: number }
   | { status: 'skipped'; reason: string }
   | { status: 'cancelled'; path: string }
@@ -482,7 +467,7 @@ function nestedSteps(step: Step): Step[][] {
   }
 }
 
-/** Task J1: the `form` or `formWaiver` declarations of an automation (top-level steps of its unconditional passive rules). */
+/** The `form` or `formWaiver` declarations of an automation (top-level steps of its unconditional passive rules). */
 export function formSteps<T extends 'form' | 'formWaiver'>(automation: Automation, type: T): Extract<Step, { type: T }>[] {
   return automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
     .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: T }> => step.type === type));
@@ -530,7 +515,7 @@ interface Frame {
   calls: readonly string[];
   extra?: Readonly<Record<string, RuntimeValue>>;
   /**
-   * Task TX4: the bindings (`as`) of `change` steps on another character's track, by the index of the operation each emitted. A
+   * The bindings (`as`) of `change` steps on another character's track, by the index of the operation each emitted. A
    * report step that states such a binding names it on its operation (`changes`), so the host can restate the line with the amount
    * the live sheet applied.
    */
@@ -582,20 +567,20 @@ const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDi
 function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boolean): string | undefined {
   if (step.type === 'consumeItem' && !inventory) return 'consumeItem requires an inventory source, not a feature or effect';
   if (!trigger) return undefined;
-  // Task G3b2: the claimant runs a claim rule of another character's source; it changes only the claimant's tracks and effects.
+  // The claimant runs a claim rule of another character's source; it changes only the claimant's tracks and effects.
   if (trigger.type === 'claim') {
     if (!CLAIM_STEPS.has(step.type)) return `${step.type} cannot run in a claim rule`;
     if ((step.type === 'spend' || step.type === 'change') && !(typeof step.resource === 'object' && 'track' in step.resource))
       return 'A claim rule changes only the claimant\'s core tracks';
-    // Task G3c: a `change` of a core track may name the inviting character (`event.claim.source`).
+    // A `change` of a core track may name the inviting character (`event.claim.source`).
     if (step.type === 'change' && step.target !== undefined && !isClaimSourceTarget(step))
       return 'A claim rule changes only the claimant or the inviting character';
     if ((step.type === 'applyEffect' || step.type === 'removeEffect') && step.target !== undefined)
       return 'A claim rule changes only the claimant';
   }
   const passive = trigger.type === 'passive';
-  // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig`, which a run skips.
-  // Task RD4: a death-move action (`move`) is a step of an action rule.
+  // A rest choice and a downtime action declare how they change the rest with `restConfig`, which a run skips.
+  // A death-move action (`move`) is a step of an action rule.
   if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
     && !(step.type === 'deathMove' && step.move !== undefined)) return `${step.type} requires a passive rule`;
   if (passive && !PASSIVE_STEPS.has(step.type)) return `${step.type} cannot run in a passive rule`;
@@ -617,7 +602,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
   if (step.type === 'rollDifficulty' && roll !== 'before') return 'rollDifficulty requires a before-roll trigger';
   if (step.type === 'rollTrait' && roll !== 'before') return 'rollTrait requires a before-roll trigger';
-  // `extraDie` runs in both phases: a die of `size` before a roll, the host's extra Hope or Fear die after it (task G2e).
+  // `extraDie` runs in both phases: a die of `size` before a roll, the host's extra Hope or Fear die after it.
   if (step.type === 'dualityDice' && (!roll || step.operation !== 'extraDie' && BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
     return `${step.operation} is not available ${roll ? `${roll} a roll` : 'outside a roll trigger'}`;
   if ((step.type === 'adjustDamage' || step.type === 'damageGate' || step.type === 'damageDice')
@@ -631,9 +616,9 @@ class Execution {
   private evaluationState?: WorkflowState;
   readonly operations: Operation[] = [];
   readonly reports: string[] = [];
-  /** Task K8: effects this run applied; a replaceSourceEverywhere replacement removes only effects held before the run. */
+  /** Effects this run applied; a replaceSourceEverywhere replacement removes only effects held before the run. */
   private readonly appliedEffects = new Set<string>();
-  /** Task J0: finished parts of the run that ran as another source (see `RunSegment`), and where the current part starts. */
+  /** Finished parts of the run that ran as another source (see `RunSegment`), and where the current part starts. */
   readonly segments: RunSegment[] = [];
   private segment?: { source: string; start: number };
   /** A roll was requested in this run; a summon cannot then split it into parts (and the other way round). */
@@ -677,11 +662,11 @@ class Execution {
       actor,
       entity: ref => this.entity(ref),
       queries: { ...this.ctx.queries, hasEffect: (key, includeProtected = true) => actor(this.ctx.actor).effects.some(effect => effect.key === key && (includeProtected || !effect.protected)),
-        // Task I7: answered from the staged actor effects too, so an effect applied earlier in the run counts.
+        // Answered from the staged actor effects too, so an effect applied earlier in the run counts.
         // The snapshot carries `effectTags` of each held instance (the committed sheet's derivation, dispatch.ts); an effect
         // applied in the run carries its definition's tags, which `effectTags` keeps as they are.
         hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, key: effect.key }).includes(tag)),
-        // Task K9: a held v2 effect's state as the run has staged it; otherwise (a v1 effect) the sheet's query.
+        // A held v2 effect's state as the run has staged it; otherwise (a v1 effect) the sheet's query.
         // An effect applied earlier in the run is read from its applyEffect operation. As the host (SheetQueries.effectStateOf):
         // the staged value, else the literal initial of an unconditional passive number state declaration.
         effectState: (key, state) => {
@@ -701,7 +686,7 @@ class Execution {
           }
           return undefined;
         },
-        // Task L3: answered from the staged actor effects too, so an effect applied earlier in the run is read with its bindings.
+        // Answered from the staged actor effects too, so an effect applied earlier in the run is read with its bindings.
         effectParam: (key, name) => {
           const params = actor(this.ctx.actor).effects.find(effect => effect.key === key)?.params;
           return params && Object.hasOwn(params, name) ? params[name] : undefined;
@@ -824,7 +809,7 @@ class Execution {
     const { key, definition } = this.resolve(from, pool);
     const stored = (this.evaluationState ?? this.staged).pools?.[key];
     if (stored !== undefined) return stored;
-    // Task Z1: a mirror the host has not written (yet) holds nothing.
+    // A mirror the host has not written (yet) holds nothing.
     if (isSourcePoolKey(key)) return 0;
     if (!definition) throw poolUnavailable(pool);
     return this.initialValue(definition.source, definition.resource);
@@ -832,10 +817,10 @@ class Execution {
 
   /**
    * The value and capacity of the pool stored under `key`; changing a pool requires an active defining source. The
-   * capacity is its maximum, lowered by the room its `group` has left (task N2, see `groupRoom`).
+   * capacity is its maximum, lowered by the room its `group` has left.
    */
   private poolByKey(key: string, from?: RuntimeSource): { current: number; max?: number } {
-    // Task Z1: the holder spends another character's pool through its mirror, which can only fall (its maximum is its value).
+    // The holder spends another character's pool through its mirror, which can only fall (its maximum is its value).
     if (isSourcePoolKey(key)) {
       const current = (this.evaluationState ?? this.staged).pools?.[key] ?? 0;
       return { current, max: current };
@@ -848,7 +833,7 @@ class Execution {
   }
 
   /**
-   * The highest value a resource may hold (v1 `resourceGroupRoom`): its own maximum and, when it declares `group` and
+   * The highest value a resource may hold: its own maximum and, when it declares `group` and
    * `groupMax`, the group maximum minus what the other members hold. A shared pool's group members are the other pools
    * that active sources define with the same group (character-level, as v1's one resources map); a local resource's are
    * the same source's other local resources of that group. Undefined means uncapped.
@@ -864,7 +849,7 @@ class Execution {
       // v1 resourceGroupRoom: every other member of the group in the character's one resources map, each key once (a pool
       // shared by several sources, or also defined by a v1 source, is one member), by its stored value (absent is 0).
       const pools = (this.evaluationState ?? this.staged).pools ?? {};
-      for (const [other, member] of groupMembers(this.poolSources(from), this.ctx.legacyResources))
+      for (const [other, member] of groupMembers(this.poolSources(from)))
         if (other !== key && member.group === group) others += pools[other] ?? 0;
     } else {
       for (const [other, entry] of declarationsOf(source.automation).resources)
@@ -895,8 +880,7 @@ class Execution {
         this.fail(frame, path, 'limit', `A sheet holds at most ${MAX_STATE_SOURCES} source records`);
       state = { source: { kind: source.kind, name: source.name.slice(0, MAX_STATE_STRING) } };
       this.staged.sources[source.key] = state;
-    } else if (state.legacy)
-      this.fail(frame, path, 'state', `Source "${source.name}" has a legacy state mirror; v2 state cannot be written to it`);
+    }
     return state;
   }
 
@@ -962,7 +946,7 @@ class Execution {
     return max === undefined ? initial : Math.min(initial, max);
   }
 
-  /** A declared resource's initial value, at least 0, not yet clamped to its maximum (v1 `applyRest` writes it so). */
+  /** A declared resource's initial value, at least 0, not yet clamped to its maximum. */
   unclampedInitial(source: RuntimeSource, id: string): number {
     const declaration = declarationsOf(source.automation).resources.get(id);
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
@@ -985,7 +969,7 @@ class Execution {
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no state "${id}"`);
     const stored = (this.evaluationState ?? this.staged).sources[source.key]?.state?.[id];
     const type = storable(declaration.step.valueType);
-    // An optional state (task N2) reads as an optional value: absent while it holds none and declares no initial value.
+    // An optional state reads as an optional value: absent while it holds none and declares no initial value.
     const optional = declaration.step.optional === true;
     if (stored !== undefined) {
       const value = adapt(freezeState(stored), type, `Saved state "${id}"`);
@@ -1023,7 +1007,7 @@ class Execution {
     else changes.delete(name);
   }
 
-  /** Task TX4: the index of the last emitted `change` of another character's track (see `Frame.changeOps`). */
+  /** The index of the last emitted `change` of another character's track (see `Frame.changeOps`). */
   private foreignChange = -1;
 
   emit(operation: Operation): void {
@@ -1046,7 +1030,7 @@ class Execution {
         if (frame.template || frame.depth !== 1)
           this.fail(frame, path, 'declaration', 'Declarations belong directly in an unconditional passive rule');
         return undefined;
-      // Task RD1: read by the rest resolution without running the rule.
+      // Read by the rest resolution without running the rule.
       case 'restConfig':
         if (frame.trigger?.type !== 'event' && frame.trigger?.type !== 'action') return this.declarative(frame, step, path);
         return undefined;
@@ -1062,7 +1046,7 @@ class Execution {
         return roll;
       }
       case 'damageDice': {
-        // Task L2a: read by the code-owned damage resolution as a declaration; a run rolls it like a plain roll.
+        // Read by the code-owned damage resolution as a declaration; a run rolls it like a plain roll.
         const roll = this.rollDice(frame, step.dice, `${path}/dice`, 'plain', 'dice');
         this.emit({ type: 'damageDice', source: frame.source.key, ...step.success !== undefined && { success: step.success },
           ...step.each !== undefined && { each: step.each }, roll: toJson(roll) } as unknown as Operation);
@@ -1121,12 +1105,12 @@ class Execution {
       case 'refreshUses': return this.refreshUses(frame, step);
       case 'restoreUse': return this.restoreUse(frame, step, path);
       case 'rerollRestDie': return this.rerollRestDie(frame, path);
-      // Task K1: the help the host gives an ally; the sheet's Help an Ally dialog names the ally in the commit (`ally`).
+      // The help the host gives an ally; the sheet's Help an Ally dialog names the ally in the commit (`ally`).
       case 'helpAlly':
         if (frame.depth !== 1) this.fail(frame, path, 'context', 'helpAlly must be directly in an action rule');
         this.emit({ type: 'helpAlly', source: frame.source.key, die: step.die, ...step.spellcastOnly && { spellcastOnly: true } });
         return undefined;
-      // Task RD4: a death-move action's button opens the core death-move dialog (the sheet routes it there); it never runs.
+      // A death-move action's button opens the core death-move dialog (the sheet routes it there); it never runs.
       case 'deathMove':
         if (step.move !== undefined) this.fail(frame, path, 'interaction', 'Use the Death move dialog to resolve this feature and its costs.');
         return this.declarative(frame, step, path);
@@ -1145,7 +1129,7 @@ class Execution {
     switch (step.type) {
       case 'modify': this.emit({ type: 'modify', source, stat: step.stat, value: this.number(frame, step.value, `${path}/value`) }); break;
       case 'grant': {
-        // Task I5: a recorded permanent grant names the permanent effect of the actor that records its reversal.
+        // A recorded permanent grant names the permanent effect of the actor that records its reversal.
         let record: EffectRef | undefined;
         if (step.record !== undefined) {
           const value = this.value(frame, step.record, `${path}/record`);
@@ -1171,7 +1155,7 @@ class Execution {
           const { linkedDamage, rerollBelow, ...settings } = step;
           this.emit({ ...structuredClone(settings) as unknown as Operation, source,
             ...linkedDamage !== undefined && { linkedDamage: this.number(frame, linkedDamage, `${path}/linkedDamage`) },
-            // Task I4b: the damage dice below this value are rerolled once by the host (`damageRules.rerollBelow`).
+            // The damage dice below this value are rerolled once by the host (`damageRules.rerollBelow`).
             ...rerollBelow !== undefined && { rerollBelow: this.integer(frame, rerollBelow, `${path}/rerollBelow`, 0, MAX_SIDES) } });
         }
         break;
@@ -1188,9 +1172,9 @@ class Execution {
         this.evaluationState = frame.trigger?.type === 'roll' && frame.trigger.phase === 'before' ? this.ctx.rollSnapshot : undefined;
         try {
           this.emit({ type: 'rollModifier', source, ...number('value', step.value),
-            // Task M3b: subtracted dice (a penalty die) stay marked, so the roll owner writes them as a negative dice term.
+            // Subtracted dice (a penalty die) stay marked, so the roll owner writes them as a negative dice term.
             ...step.dice && { dice: { ...dice(step.dice, `${path}/dice`), ...step.dice.subtract && { subtract: true } } },
-            // Task I4b: the roll owner marks the contribution's dice as dice of this pool.
+            // The roll owner marks the contribution's dice as dice of this pool.
             ...step.diceResource !== undefined && { diceResource: step.diceResource } });
         } finally { this.evaluationState = undefined; }
         break;
@@ -1226,7 +1210,7 @@ class Execution {
       case 'generatedWeapon': {
         const { steps, ...weapon } = step;
         this.emit({ ...structuredClone(weapon) as unknown as Operation, source });
-        // Its own modifiers apply while it is the character's active weapon (task F4).
+        // Its own modifiers apply while it is the character's active weapon.
         if (steps && this.ctx.generatedWeapon === step.name)
           for (const [i, modify] of steps.entries()) {
             if (modify.type !== 'modify') this.fail(frame, `${path}/steps/${i}`, 'context', 'A generated weapon applies only modify steps');
@@ -1240,7 +1224,7 @@ class Execution {
       case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement': case 'counterMax':
       case 'entityPool': case 'helpDie': case 'helpExperiences': case 'helpEvasion':
         this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
-      // Task J1: read by `transform` steps from the declaring source, never folded.
+      // Read by `transform` steps from the declaring source, never folded.
       case 'form': this.emit({ type: 'form', source, group: step.group, name: step.name }); break;
       case 'formWaiver': this.emit({ type: 'formWaiver', source, group: step.group, forms: [...step.forms] }); break;
       default: this.fail(frame, path, 'unsupported', `Unsupported step type "${(step as { type: unknown }).type}"`);
@@ -1273,10 +1257,10 @@ class Execution {
       const actor = this.actorSnapshot(frame, handle.actor, path);
       if (actor.sheetless) this.fail(frame, path, 'reference', `${actor.name} has no character sheet`);
       if (target.track === 'hope') return { current: actor.tracks.hope.current, max: actor.tracks.hope.max, marks: false };
-      // Gold (task N2) holds coins and has no maximum.
+      // Gold holds coins and has no maximum.
       if (target.track === 'gold') return { current: this.at(frame, path, () => optionalGold(actor)).current, marks: false };
       const name = target.track;
-      // Task J2: the companion's Stress exists only while the character has a companion.
+      // The companion's Stress exists only while the character has a companion.
       const track = name === 'scars' || name === 'permanentHp' || name === 'companionStress'
         ? this.at(frame, path, () => optionalTrack(actor, name)) : actor.tracks[name];
       return { current: track.marked, max: track.max, marks: true };
@@ -1299,13 +1283,13 @@ class Execution {
       if (target.track === 'hope') tracks.hope.current = value;
       else if (target.track === 'gold') optionalGold(actor).current = value;
       else if (target.track === 'scars') {
-        // Each scar crosses out one Hope slot (v1 syncDeathState): the Hope maximum shrinks and Hope above it is lost.
+        // Each scar crosses out one Hope slot: the Hope maximum shrinks and Hope above it is lost.
         const scars = optionalTrack(actor, 'scars');
         scars.marked = value;
         tracks.hope.max = Math.max(0, scars.max - value);
         tracks.hope.current = Math.min(tracks.hope.current, tracks.hope.max);
       } else if (target.track === 'permanentHp') {
-        // Permanently marking HP also marks that many HP (v1 runAction), never beyond the HP slots.
+        // Permanently marking HP also marks that many HP, never beyond the HP slots.
         const permanent = optionalTrack(actor, 'permanentHp');
         tracks.hp.marked = Math.min(tracks.hp.max, tracks.hp.marked + Math.max(0, value - permanent.marked));
         permanent.marked = value;
@@ -1363,7 +1347,7 @@ class Execution {
       // current capacity (a lowered maximum, or a fuller group).
       next = Math.min(pool.max, pool.current + amount);
     } else {
-      // Clearing HP stops at the healing floor: permanently marked HP plus locked HP, never above the HP slots (v1 hpHealingFloor).
+      // Clearing HP stops at the healing floor: permanently marked HP plus locked HP, never above the HP slots.
       let floor = 0;
       if (track === 'hp' && operation === 'clear') {
         const actor = this.actorSnapshot(frame, handle.actor, path);
@@ -1383,7 +1367,7 @@ class Execution {
   private clearingArmor = false;
 
   /**
-   * Task Z4: an Armor clear of the acting character runs its equipped armor's `armor.cleared` rules (v1 `overflowHope`, which v1's
+   * An Armor clear of the acting character runs its equipped armor's `armor.cleared` rules (v1 `overflowHope`, which v1's
    * action steps applied on every Armor clear), as `armorCleared` in lifecycle.ts does for the code-owned clears: each rule whose
    * condition holds (`event.armor {requested, cleared}`, read as the armor) stages its literal track changes for the actor, and its
    * report line names the armor's feature, else the armor.
@@ -1432,7 +1416,7 @@ class Execution {
       counterOverride(this.ctx, frame.source, step.counter));
     const used = this.staged.sources[frame.source.key]?.counters?.[step.counter]?.used ?? 0;
     if (used >= max) this.fail(frame, path, 'exhausted', `"${step.counter}" has no uses left (${used} of ${max} used)`);
-    // A deferred use only requires a use left; a later rule of the source consumes it (task G2c, v1 deferSourceUse).
+    // A deferred use only requires a use left; a later rule of the source consumes it.
     if (step.deferred) return undefined;
     this.writeSlot(frame.source, frame, path, 'counters', step.counter, { used: used + 1, per: declaration.step.per });
     this.emit({ type: 'use', source: frame.source.key, counter: step.counter, used: used + 1, max });
@@ -1454,7 +1438,7 @@ class Execution {
     const declaration = frame.declared?.states.get(step.state);
     if (!declaration) return this.fail(frame, `${path}/state`, 'reference', `Undeclared state "${step.state}"`);
     if (step.clear) {
-      // Task N2: clearing an optional state removes its saved value.
+      // Clearing an optional state removes its saved value.
       if (declaration.step.optional !== true) return this.fail(frame, `${path}/clear`, 'state', 'Only an optional state can be cleared');
       const record = this.sourceRecord(frame.source, frame, path);
       if (record.state) delete record.state[step.state];
@@ -1528,11 +1512,11 @@ class Execution {
       if (die.pool === 'hope' || die.pool === 'fear')
         this.fail(frame, `${path}/where`, 'dice', `Die ${i} is the ${die.pool === 'hope' ? 'Hope' : 'Fear'} die; edit Duality dice with dualityDice`);
       // The host edits only the dice v1 lets a player pick: no Combo Strike dice and no subtracted (disadvantage) dice, unless
-      // the edit may change any die (`anyPool`, task I4b: v1's luck charm).
+      // the edit may change any die (`anyPool`: v1's luck charm).
       if (die.pool === 'combo' && !step.anyPool) this.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be modified.');
       if (die.pool === 'subtracted' && !step.anyPool)
         this.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be edited`);
-      // Task H1: a die a feature maximized has no rolled face to edit (not even with anyPool).
+      // A die a feature maximized has no rolled face to edit (not even with anyPool).
       if (die.pool === 'maximized') this.fail(frame, `${path}/where`, 'dice', `Die ${i} was maximized instead of rolled and cannot be edited`);
       dice.push(i);
       if (step.operation === 'set') {
@@ -1540,7 +1524,7 @@ class Execution {
         values.push(this.integer(scoped, step.value, `${path}/value`, 1, die.sides));
       }
     });
-    // Code `nodice` (task I4b): an after-roll rule with nothing to edit is left off the chat card, as v1 hides its dice triggers then.
+    // Code `nodice`: an after-roll rule with nothing to edit is left off the chat card.
     if (!dice.length) this.fail(frame, `${path}/where`, 'nodice', 'No die of the posted roll matches this edit');
     // v1 doubles exactly one damage die; the host does the same.
     if (step.operation === 'double' && dice.length !== 1)
@@ -1551,7 +1535,7 @@ class Execution {
   }
 
   /**
-   * Task H1 (multi-target dice): the player picks `count` of the event roll's dice that `where` selects (kept dice only), and
+   * The player picks `count` of the event roll's dice that `where` selects (kept dice only), and
    * the host posts the roll again as a new roll without them once the run commits. No face is rolled, so the run knows the
    * result: it binds the number of selected dice that remain. At least one must remain.
    */
@@ -1680,7 +1664,7 @@ class Execution {
     return ids;
   }
 
-  /** Task TX2c: `key` is the plural texts.json key of the blocker (`blocked.atLeast.options`, `.targets`, `.entities`). */
+  /** `key` is the plural texts.json key of the blocker (`blocked.atLeast.options`, `.targets`, `.entities`). */
   private available(frame: Frame, count: number, min: number, key: string, path: string, vars: TextVars = {}): void {
     if (count < min) this.fail(frame, path, 'unavailable', sharedPlural(key, min, { ...vars, min, count }));
   }
@@ -1727,7 +1711,7 @@ class Execution {
     return { options, min, max: Math.min(max, options.length) };
   }
 
-  /** Task I6: checks a selection answer of a `choose` step read through `ruleChoice` (distinct known IDs within its bounds). */
+  /** Checks a selection answer of a `choose` step read through `ruleChoice` (distinct known IDs within its bounds). */
   checkSelection(frame: Frame, answer: unknown, known: readonly string[], min: number, max: number, path: string): string[] {
     return this.selection(frame, answer, known, min, max, path);
   }
@@ -1738,7 +1722,7 @@ class Execution {
     // (host-linked actor data, task K). The party tells whether a snapshot actor's player is connected.
     const connected = new Map((this.ctx.party ?? []).map(member => [member.id, member.connected]));
     for (const actor of Object.values(this.staged.actors)) {
-      // Task K8: an actor known by identity only is offered to `anyActor` alone (v1 anyActor: any active actor, NPC tokens included).
+      // An actor known by identity only is offered to `anyActor` alone.
       if (actor.sheetless && step.from !== 'anyActor') continue;
       if (step.from === 'connectedParty' && (actor.connected ?? connected.get(actor.id)) !== true && actor.id !== this.ctx.actor) continue;
       if (actor.id === this.ctx.actor && !step.includeSelf) continue;
@@ -1751,7 +1735,7 @@ class Execution {
     }
     const { min, max } = this.bounds(frame, step, path);
     this.available(frame, candidates.length, min, 'blocked.atLeast.targets', path);
-    // Task K8: every candidate, without a prompt (v1's party and allActors targets).
+    // Every candidate, without a prompt.
     if (step.all) {
       if (candidates.length > max)
         this.fail(frame, `${path}/max`, 'choice', `${candidates.length} targets are available, more than the ${max} this step allows`);
@@ -1788,9 +1772,9 @@ class Execution {
   }
 
   /**
-   * Task I4b: the player picks dice of a roll in a dice picker; binds their positions in the roll's `dice`, ascending. Too few
+   * The player picks dice of a roll in a dice picker; binds their positions in the roll's `dice`, ascending. Too few
    * selectable dice fail the run with code `nodice` before anything is asked, so an after-roll rule with no die to pick is left
-   * off the chat card, as v1 hides its dice triggers then.
+   * off the chat card.
    */
   private async selectDice(frame: Frame, step: Extract<Step, { type: 'selectDice' }>, path: string): Promise<RuntimeValue> {
     const roll = this.value(frame, step.roll, `${path}/roll`, 'roll') as RollRef;
@@ -1833,7 +1817,7 @@ class Execution {
     const trait = step.trait === undefined ? undefined
       : typeof step.trait === 'string' ? step.trait : this.value(frame, step.trait, `${path}/trait`, 'string') as string;
     const difficulty = step.difficulty === undefined ? undefined : this.number(frame, step.difficulty, `${path}/difficulty`);
-    // Task Z4: the numbers the posted roll carries by name (`v2record:` tags), read by after-roll rules with `rollRecord`.
+    // The numbers the posted roll carries by name (`v2record:` tags), read by after-roll rules with `rollRecord`.
     let record: Record<string, number> | undefined;
     for (const [name, value] of Object.entries(step.record ?? {})) {
       const n = this.number(frame, value, `${path}/record/${name}`);
@@ -1865,10 +1849,10 @@ class Execution {
     if (base && !Number.isInteger(base.value)) this.fail(frame, `${path}/base/value`, 'value', 'The base must be a whole number');
     const bonus = step.bonus === undefined ? undefined : this.number(frame, step.bonus, `${path}/bonus`);
     if (bonus !== undefined && (!Number.isInteger(bonus) || bonus < 0)) this.fail(frame, `${path}/bonus`, 'value', 'The bonus must be a whole number of at least 0');
-    // Task I5: the consequence's own placeholders are filled now; `{result}` is left for the host, which knows the total.
+    // The consequence's own placeholders are filled now; `{result}` is left for the host, which knows the total.
     const consequence = step.consequence === undefined ? undefined : step.values === undefined ? step.consequence
       : this.formatted(frame, step.consequence, step.values, path, 'consequence', step.host ? ['result', 'fear'] : ['result']).slice(0, 1000);
-    // Task I5: the host rolls and posts it with the run's commit (in its transaction), so nothing is posted before the host applies it.
+    // The host rolls and posts it with the run's commit (in its transaction), so nothing is posted before the host applies it.
     if (step.host) {
       if (count < 1) this.fail(frame, `${path}/count`, 'value', 'A host-posted roll needs at least one die');
       this.emit({ type: 'hostRoll', source: frame.source.key, label: step.label, count, sides: step.sides!,
@@ -1897,7 +1881,7 @@ class Execution {
     const origin = { source: frame.source.key, ...frame.rule && { rule: frame.rule } };
     let request: DamageRequest;
     if (step.weapon !== undefined) {
-      // The damage of the posted roll's weapon (task G2c); its Fear die initializes options that read the attack's Fear.
+      // The damage of the posted roll's weapon ; its Fear die initializes options that read the attack's Fear.
       const roll = this.eventRoll(frame)?.data;
       if (!roll?.weapon || !roll.weaponName) this.fail(frame, `${path}/weapon`, 'unavailable', 'The roll has no weapon to roll damage for');
       request = { weapon: roll.weaponName, ...roll.hasDuality && { attackFear: roll.fear },
@@ -1939,7 +1923,7 @@ class Execution {
   }
 
   /**
-   * Task L2b: a `forEach` that only collects (no body steps) evaluated synchronously, for the code-owned pipelines that read a
+   * A `forEach` that only collects (no body steps) evaluated synchronously, for the code-owned pipelines that read a
    * rule's steps as declarations (the damage resolution's consequences).
    */
   collectItems(frame: Frame, step: Extract<Step, { type: 'forEach' }>, path: string): readonly RuntimeValue[] {
@@ -2057,7 +2041,7 @@ class Execution {
       case 'modify': case 'grant':
         if (stats.has(step.stat)) this.declarative(frame, step, path);
         return undefined;
-      // Task F4: a generated weapon's own modifiers apply while it is the character's active weapon.
+      // A generated weapon's own modifiers apply while it is the character's active weapon.
       case 'generatedWeapon':
         if (this.ctx.generatedWeapon === step.name)
           (step.steps ?? []).forEach((modify, i) => {
@@ -2157,11 +2141,11 @@ class Execution {
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, toJson(this.value(frame, value, `${path}/bindings/${key}`))]));
     const list = this.effectsOf(frame, holder, path);
-    // Task I3: a grouped effect first replaces the holder's other effects of its group (v1 addEffect), then its stacking applies.
+    // A grouped effect first replaces the holder's other effects of its group, then its stacking applies.
     if (effect.group !== undefined)
       this.removeEffects(holder, list, other => (other as { group?: string }).group === effect.group && !(other as { protected?: boolean }).protected, 'replaced');
     if (effect.stacking === 'replaceKey') this.removeEffects(holder, list, other => other.key === effect.key && !(other as { protected?: boolean }).protected, 'replaced');
-    // Task K8: replaceSourceEverywhere replaces on the holder as replaceSource; the host's batch removes the caster's effect of that
+    // ReplaceSourceEverywhere replaces on the holder as replaceSource; the host's batch removes the caster's effect of that
     // key and source from every other character (AutomationBatch.removeCasterEffects, v1 exclusiveSource), which only the host knows.
     else if (effect.stacking === 'replaceSource' || effect.stacking === 'replaceSourceEverywhere')
       this.removeEffects(holder, list, other => other.key === effect.key && other.source === frame.source.key
@@ -2173,13 +2157,13 @@ class Execution {
     list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group },
       ...effect.tags !== undefined && { tags: [...effect.tags] }, ...Object.keys(bindings).length && { params: scalarParams(bindings) } });
     const { bindings: _unused, ...definition } = structuredClone(effect);
-    // Task J5: the locked HP is evaluated as the effect is applied, and the instance carries the whole number.
+    // The locked HP is evaluated as the effect is applied, and the instance carries the whole number.
     if (effect.lockedHp !== undefined) {
       const locked = this.number(frame, effect.lockedHp, `${path}/lockedHp`);
       if (!Number.isInteger(locked) || locked < 1 || locked > 1000) this.fail(frame, `${path}/lockedHp`, 'value', 'Locked HP is a whole number from 1 to 1000');
       definition.lockedHp = locked;
     }
-    // Task I7: an effect with bindings carries its text with the placeholders filled from them (validated as scalars); task Z3: its
+    // An effect with bindings carries its text with the placeholders filled from them (validated as scalars); task Z3: its
     // name and its own rules' labels and descriptions too.
     if (effect.bindings !== undefined) fillBoundTexts(definition, bindings);
     this.emit({ type: 'applyEffect', holder, id, source: frame.source.key, effect: definition as unknown as JsonValue, params: bindings });
@@ -2200,7 +2184,7 @@ class Execution {
   }
 
   private async removeEffect(frame: Frame, step: Extract<Step, { type: 'removeEffect' }>, path: string): Promise<undefined> {
-    // Task Z3: the running effect instance itself (an effect's own rule), not every effect of its key; nothing when it already ended.
+    // The running effect instance itself (an effect's own rule), not every effect of its key; nothing when it already ended.
     if (step.self) {
       if (frame.source.kind !== 'effect' || !frame.source.key.startsWith('effect:'))
         this.fail(frame, `${path}/self`, 'context', 'Only an effect\'s own rules can end the effect itself');
@@ -2226,14 +2210,14 @@ class Execution {
   }
 
   /**
-   * Task J0: the entity pools of the active sources, as v1 `summonCircles` finds them: the first source that counts entities in a
+   * The entity pools of the active sources, as v1 `summonCircles` finds them: the first source that counts entities in a
    * pool names them, a pool no active source defines is skipped, and pools follow v1's resource order. `room` is the group limit
-   * (v1 `summonLimits`) of the first pool whose resource declares a `groupMax`.
+   * of the first pool whose resource declares a `groupMax`.
    */
   entityPools(from: RuntimeSource): { pools: (SummonPool & { source: RuntimeSource; resource: string })[];
     total: number | null; held: number; room: number | null } {
     const sources = this.poolSources(from);
-    const members = groupMembers(sources, this.ctx.legacyResources);
+    const members = groupMembers(sources);
     const stored = (this.evaluationState ?? this.staged).pools ?? {};
     const found = new Map<string, SummonPool & { source: RuntimeSource; resource: string; rank: number;
       group?: { source: RuntimeSource; resource: string; name: string; key?: string } }>();
@@ -2286,7 +2270,7 @@ class Execution {
     this.segment = { source, start: this.operations.length };
   }
 
-  /** The run's parts by source (task J0), or undefined when it ran as its own source only. */
+  /** The run's parts by source, or undefined when it ran as its own source only. */
   runSegments(main: string): RunSegment[] | undefined {
     if (!this.segment) return undefined;
     const parts = [...this.segments, { source: this.segment.source, operations: this.operations.length - this.segment.start, state: this.staged }];
@@ -2302,7 +2286,7 @@ class Execution {
   }
 
   /**
-   * Task J1: the forms of `group` the character's active sources declare, in source order (v1 `beastformCatalog` reads every
+   * The forms of `group` the character's active sources declare, in source order (v1 `beastformCatalog` reads every
    * feature's `beastforms`); the running source counts even when the caller did not list it.
    */
   private declaredForms(from: RuntimeSource, group: string): FormStep[] {
@@ -2310,14 +2294,14 @@ class Execution {
       .flatMap(source => formSteps(source.automation, 'form').filter(step => step.group === group));
   }
 
-  /** Task J1: the name of the first active source whose `formWaiver` of `group` lists `form` (v1 `freeBeastformItem`). */
+  /** The name of the first active source whose `formWaiver` of `group` lists `form`. */
   private formWaiver(from: RuntimeSource, group: string, form: string): string | undefined {
     return this.poolSources(from).find(source => !source.inactive
       && formSteps(source.automation, 'formWaiver').some(step => step.group === group && step.forms.includes(form)))?.name;
   }
 
   /**
-   * Task J1: v1's Beastform, Evolution and assume-Beastform actions (druid.ts `transformBeastform`, `assumeBeastform`). The player
+   * V1's Beastform, Evolution and assume-Beastform actions (druid.ts `transformBeastform`, `assumeBeastform`). The player
    * picks a form (unless the step fixes one), the run pays the step's Stress (none while a waiver covers the form) plus a hybrid's
    * own, applies the composed form effect (its group replaces the previous form) and reports v1's lines.
    */
@@ -2493,7 +2477,7 @@ class Execution {
     return undefined;
   }
 
-  /** The text a report step adds (task L2a: also read by the damage resolution's consequence declarations). */
+  /** The text a report step adds. */
   reportText(frame: Frame, step: Extract<Step, { type: 'report' }>, path: string): string {
     return this.formatted(frame, step.text, step.values, path);
   }
@@ -2502,7 +2486,7 @@ class Execution {
     const filled: Record<string, string> = {};
     const text = this.formatted(frame, step.text, step.values, path, 'text', [], filled);
     this.reports.push(text);
-    // Task TX4: a value that states a change of another character's track (`results.<binding>` of that change) names the change on
+    // A value that states a change of another character's track (`results.<binding>` of that change) names the change on
     // the operation (`changes`: placeholder -> how many operations back), with the template and the values the text was filled
     // from, so the host restates the line with the amount it applied instead of matching the shown text.
     const changes: Record<string, number> = {};
@@ -2532,7 +2516,7 @@ class Execution {
         this.fail(frame, `${path}/values/${key}`, 'type', `Report values must be numbers, strings, booleans or arrays of them, got ${describe(result)}`);
       values[key] = String(result);
     }
-    // Task L2b: `{source}` is the name of the rule's source in report text, unless the step gives a value of that name.
+    // `{source}` is the name of the rule's source in report text, unless the step gives a value of that name.
     if (textField === 'text' && !Object.hasOwn(values, 'source') && !keep.includes('source') && templatePlaceholders(template).includes('source'))
       values.source = frame.source.name;
     const missing = templatePlaceholders(template).find(name => !Object.hasOwn(values, name) && !keep.includes(name));
@@ -2542,7 +2526,7 @@ class Execution {
   }
 
   /**
-   * Task J3: the player picks a card to borrow; the run emits the closed operation naming the lending character, the card and its
+   * The player picks a card to borrow; the run emits the closed operation naming the lending character, the card and its
    * level, which the host checks against its own data and answers with a copy of its catalog card. Binds `{name, level, from}`.
    */
   private async borrowCard(frame: Frame, step: Extract<Step, { type: 'borrowCard' }>, path: string): Promise<RuntimeRecord> {
@@ -2556,7 +2540,7 @@ class Execution {
   }
 
   /**
-   * Task J4: a card moves between the loadout and the vault. The player's pick (a `choose` interaction over the cards the step
+   * A card moves between the loadout and the vault. The player's pick (a `choose` interaction over the cards the step
    * computes) or the source's own card is named in the emitted operation by name and position, which the host checks against the
    * saved sheet; the step binds the card that went to the vault.
    */
@@ -2594,7 +2578,7 @@ class Execution {
   }
 
   /**
-   * Task I6: the core-owned ancestry replacement (v1 `replaceAncestry`). The served catalog must offer the feature for the ancestry
+   * The core-owned ancestry replacement. The served catalog must offer the feature for the ancestry
    * (`ancestryFeatures`, v1's "Choose a valid ancestry and feature."); the operation also names the ancestry and the kept feature the
    * character had (`from`), which the host checks against the saved sheet before it replaces the heritage rows. Once per run.
    */
@@ -2612,8 +2596,8 @@ class Execution {
   }
 
   /**
-   * Task Z2 (v1 `refreshUses`): clears every spent use of the periods `through` names on every other source of the acting character
-   * (v2 counters and the legacy mirrors of v1's `usage`), as v1 refreshes them; the host applies the same reset to the saved sheet
+   * Clears every spent use of the periods `through` names on every other source of the acting character
+   * (v2 counters and the legacy mirrors of v1's `usage`); the host applies the same reset to the saved sheet
    * (`AutomationBatch`, `SavedAutomationState.resetCounters` and the `usage` map). The operation carries how many spent uses the run
    * refreshed, for its report line.
    */
@@ -2636,10 +2620,10 @@ class Execution {
   }
 
   /**
-   * Task Z5 (v1 Invigoration's restore): offers the spent limited uses of every character the run knows with a host-linked
+   * Offers the spent limited uses of every character the run knows with a host-linked
    * listing (`ActorSnapshot.spentUses`: the acting character first, then the others), lets the player pick one and restores it on
    * the staged listing. Emits `{type: "restoreUse", source, holder, key, used, name}`, `used` being the uses spent as listed (the
-   * host refuses the restore when the live sheet no longer shows them, 409). Fails when no use is spent (v1's message).
+   * host refuses the restore when the live sheet no longer shows them, 409). Fails when no use is spent.
    */
   private async restoreUse(frame: Frame, step: Extract<Step, { type: 'restoreUse' }>, path: string): Promise<undefined> {
     const options: { id: string; label: string }[] = [];
@@ -2665,7 +2649,7 @@ class Execution {
   }
 
   /**
-   * Task Z2 (v1 `restReroll`): rolls the rest report's die (`event.rest.die`, a dice text `NdS` with an optional `+N` or `-N`) again
+   * Rolls the rest report's die (`event.rest.die`, a dice text `NdS` with an optional `+N` or `-N`) again
    * and keeps the higher total. The sheet rolls it, as every v2 die; the host applies the kept value to the stored report and the
    * track the die cleared when the run commits, and refuses a die already rerolled or no longer showing `previous` (409).
    */
@@ -2689,7 +2673,7 @@ class Execution {
     return undefined;
   }
 
-  /** Task I5: a GM countdown of the session, started by the host when the run commits. */
+  /** A GM countdown of the session, started by the host when the run commits. */
   private async startCountdown(frame: Frame, step: Extract<Step, { type: 'startCountdown' }>, path: string): Promise<undefined> {
     const start = this.integer(frame, step.start, `${path}/start`, 1, 100);
     const name = this.formatted(frame, step.name, step.values, path, 'name').trim().slice(0, 100);
@@ -2717,7 +2701,7 @@ function fromJson(value: unknown, type: ValueType, where: string): RuntimeValue 
   return adapt(value as RuntimeValue, type, where);
 }
 
-/** Task L3: the scalar values of evaluated effect bindings, as a held instance's `params` (`effectParam`). */
+/** The scalar values of evaluated effect bindings, as a held instance's `params` (`effectParam`). */
 function scalarParams(values: Readonly<Record<string, unknown>>): Record<string, number | string | boolean> {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === 'number' && Number.isFinite(value)
     || typeof value === 'string' || typeof value === 'boolean')) as Record<string, number | string | boolean>;
@@ -2732,7 +2716,7 @@ export function eventValue(trigger: Trigger, event: RuntimeEvent | undefined): R
     return record({ roll: trigger.phase === 'before' ? rollContextRecord(checkRollContext(event.roll, 'event.roll'))
       : new RollRef('event-roll', checkRollData(event.roll, 'event.roll')) });
   }
-  // Task G3c: a claim rule reads the inviting character (`event.claim.source`) when the claimant's sheet names it; no event data
+  // A claim rule reads the inviting character (`event.claim.source`) when the claimant's sheet names it; no event data
   // leaves the scope without `event`, so a rule that reads it fails with a reference error.
   if (trigger.type === 'claim' && event !== undefined) {
     const extra = Object.keys(event).find(key => key !== 'source');
@@ -2755,7 +2739,7 @@ export interface RollMeta {
   /** Weapon used, when the roll is a weapon attack or weapon damage roll. */
   weapon?: { slot: 'primary' | 'secondary'; source?: string };
   /**
-   * Task K8: the roll was posted by another player than the one the holder belongs to (audience `otherPlayer`). The sheet sets it
+   * The roll was posted by another player than the one the holder belongs to (audience `otherPlayer`). The sheet sets it
    * from the message's `fromId` and the viewing player; absent, no `otherPlayer` rule matches.
    */
   otherPlayer?: boolean;
@@ -2827,7 +2811,7 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
       return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: sharedText('blocked.noneLeft') }] };
     await exec.steps(frame, rule.steps, `${path}/steps`);
     const segments = exec.runSegments(source.key);
-    // Task K9: a claim limit from the run (v1 `benefitsPerAmount`), a whole number from 0 (no claim) to 100.
+    // A claim limit from the run, a whole number from 0 (no claim) to 100.
     let inviteMaxClaims: number | undefined;
     if (rule.invite !== undefined && typeof rule.invite.maxClaims === 'object') {
       const at = `${path}/invite/maxClaims`;
@@ -2862,7 +2846,7 @@ export function ruleCondition(ctx: RuntimeContext, source: RuntimeSource, rule: 
 }
 
 /**
- * Task L1: synchronously evaluates one value of a rule (`value` at JSON Pointer `path` inside the source automation) in its
+ * Synchronously evaluates one value of a rule (`value` at JSON Pointer `path` inside the source automation) in its
  * source's scope with the rule's event data, for code-owned pipelines that read a rule's steps as declarations (the damage
  * resolution reads `damage.before` rules this way). The caller's state is read directly and never changed.
  */
@@ -2893,7 +2877,7 @@ export function evaluateExpression(ctx: RuntimeContext, source: RuntimeSource, v
 }
 
 /**
- * Task L2a: for the same declaration readers, a rule's effect `bindings` (as JSON, as `applyEffect` stores them as the effect's
+ * For the same declaration readers, a rule's effect `bindings` (as JSON, as `applyEffect` stores them as the effect's
  * params) or a report text formatted from its values exactly as the `report` step formats it. `results` are the values earlier
  * declarations bound (`as`).
  */
@@ -2905,7 +2889,7 @@ export function ruleBindings(ctx: RuntimeContext, source: RuntimeSource, rule: R
 }
 
 /**
- * Task I6: for the rest dialog's downtime moves, the options and bounds of a rule's `choose` step as it would ask them now (with the
+ * For the rest dialog's downtime moves, the options and bounds of a rule's `choose` step as it would ask them now (with the
  * results of the earlier steps), and, given an `answer`, the checked selection it binds (`selection`). `checkAvailable: false`
  * lists fewer options than the step's minimum instead of failing (the rest reports the unanswerable question).
  */
@@ -2921,7 +2905,7 @@ export function ruleChoice(ctx: RuntimeContext, source: RuntimeSource, rule: Rul
   });
 }
 
-/** Task L2b: the values a collect-only `forEach` produces (see `Execution.collectItems`), for the damage resolution. */
+/** The values a collect-only `forEach` produces (see `Execution.collectItems`), for the damage resolution. */
 export function ruleCollect(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'forEach' }>,
   path: string, event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>):
   { ok: true; value: readonly RuntimeValue[] } | { ok: false; diagnostic: RuntimeDiagnostic } {
@@ -2952,7 +2936,7 @@ function ruleDeclaration<T>(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
 }
 
 /**
- * Task I7 and Z3: fills `{name}` placeholders of an applied effect's text, its name and its own rules' labels and descriptions from
+ * Fills `{name}` placeholders of an applied effect's text, its name and its own rules' labels and descriptions from
  * its evaluated bindings (validation checks that each placeholder names a scalar binding). The holder keeps the filled texts.
  */
 export function fillBoundTexts(definition: Pick<Effect, 'name' | 'text' | 'automation'>, bindings: Readonly<Record<string, unknown>>): void {
@@ -2966,7 +2950,7 @@ export function fillBoundTexts(definition: Pick<Effect, 'name' | 'text' | 'autom
 }
 
 /**
- * A roll value of plain dice (the `roll` step's result): the faces of `sides`-sided dice rolled for `sourceName`. Task L2a: the
+ * A roll value of plain dice (the `roll` step's result): the faces of `sides`-sided dice rolled for `sourceName`. The
  * damage resolution binds the dice it counted for a mitigation (`damageDice.as`) the same way.
  */
 export function plainRoll(id: string, faces: readonly number[], sides: number, sourceName: string, kind = 'plain', pool = 'dice',
@@ -2979,7 +2963,7 @@ export function plainRoll(id: string, faces: readonly number[], sides: number, s
 }
 
 /**
- * Task L1: a declared counter's maximum (raised by `counterMax`, as the `use` step reads it), its spent uses and its reset
+ * A declared counter's maximum (raised by `counterMax`, as the `use` step reads it), its spent uses and its reset
  * period, synchronously, from the caller's state.
  */
 export function counterUses(ctx: RuntimeContext, source: RuntimeSource, counter: string):
@@ -3053,16 +3037,15 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
  * same rule are skipped unevaluated, so a stat read inside an unrelated rule cannot form a dependency cycle.
  * The caller's state is read directly and never changed; failures are returned as diagnostics.
  */
-/** A member of a resource group in the character's resources map: a v2 pool key or a v1-defined resource, each key once. */
-export interface GroupMember { group?: string; rank: number; legacy?: LegacyResource; definition?: PoolDefinition }
+/** A member of a resource group in the character's resources map: a shared pool key, each key once. */
+export interface GroupMember { group?: string; rank: number; definition: PoolDefinition }
 
 /**
- * Every key of the character's resources map that an active v2 source defines (as a shared pool) or a v1 source defines
- * (`legacyResources`), each once: a v1 resource stored under a pool's key is that pool, and the v2 definition gives its
- * group. `rank` is v1's resource order: the position where the key was first declared (source position, then
- * declaration index), as v1's `resourceDefinitions` Map keeps it.
+ * Every key of the character's resources map that an active source defines as a shared pool, each once, with the group its
+ * definition gives. `rank` is the resource order: the position where the key was first declared (source position, then
+ * declaration index).
  */
-export function groupMembers(sources: readonly RuntimeSource[], legacy: readonly LegacyResource[] = []): Map<string, GroupMember> {
+export function groupMembers(sources: readonly RuntimeSource[]): Map<string, GroupMember> {
   const members = new Map<string, GroupMember>();
   sources.forEach((source, index) => {
     if (source.inactive) return;
@@ -3075,41 +3058,29 @@ export function groupMembers(sources: readonly RuntimeSource[], legacy: readonly
       members.set(key, { group: declarationsOf(definition.source.automation).resources.get(definition.resource)!.step.group, rank, definition });
     });
   });
-  for (const resource of legacy) {
-    const member = members.get(resource.key);
-    if (member) { member.rank = Math.min(member.rank, resource.rank); continue; }
-    members.set(resource.key, { group: resource.group, rank: resource.rank, legacy: resource });
-  }
   return members;
 }
 
 /**
- * The value every resource-map key that a v1 or active v2 source defines should hold, where it differs from
- * `ctx.state.pools` (task N2, v1's `syncResources` over v1 and v2 definitions alike): an absent v2 pool becomes its
- * definition's initial value, each value is clamped to 0 and its maximum, then, in v1's resource order (`groupMembers`),
- * to the room its group has left under its own `groupMax`, counting only members that declare a `groupMax`, as v1 does.
- * A value that cannot be evaluated maps to its failure message and leaves the stored value as it is. Used to store and
- * re-clamp values where v1 reads them (`materializeSharedPools`).
+ * The value every resource-map key that an active source defines should hold, where it differs from `ctx.state.pools`: an
+ * absent pool becomes its definition's initial value, each value is clamped to 0 and its maximum, then, in resource order
+ * (`groupMembers`), to the room its group has left under its own `groupMax`, counting only members that declare a
+ * `groupMax`. A value that cannot be evaluated maps to its failure message and leaves the stored value as it is. Used to
+ * store and re-clamp the values of the sheet's resources map (`materializeSharedPools`).
  */
 export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | string> {
   const sources = Object.values(ctx.sources ?? {});
   const exec = new Execution({ ...ctx, interactions: undefined }, false);
   const out = new Map<string, number | string>();
   const entries: { key: string; member: GroupMember; value: number; groupMax?: number }[] = [];
-  for (const [key, member] of groupMembers(sources, ctx.legacyResources)) {
+  for (const [key, member] of groupMembers(sources)) {
     try {
       const stored = ctx.state.pools?.[key];
-      if (member.definition) {
-        const { source, resource } = member.definition;
-        const max = exec.resourceMax(source, resource);
-        const value = Math.max(0, Math.min(max ?? Infinity, stored ?? exec.initialValue(source, resource)));
-        const step = declarationsOf(source.automation).resources.get(resource)!.step;
-        entries.push({ key, member, value, ...step.group !== undefined && step.groupMax !== undefined && { groupMax: exec.groupMax(source, resource) } });
-      } else {
-        const legacy = member.legacy!;
-        const value = Math.max(0, Math.min(legacy.max ?? Infinity, stored ?? 0));
-        entries.push({ key, member, value, ...legacy.group !== undefined && legacy.groupMax !== undefined && { groupMax: legacy.groupMax } });
-      }
+      const { source, resource } = member.definition;
+      const max = exec.resourceMax(source, resource);
+      const value = Math.max(0, Math.min(max ?? Infinity, stored ?? exec.initialValue(source, resource)));
+      const step = declarationsOf(source.automation).resources.get(resource)!.step;
+      entries.push({ key, member, value, ...step.group !== undefined && step.groupMax !== undefined && { groupMax: exec.groupMax(source, resource) } });
     } catch (error) {
       if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
       out.set(key, error.message);
@@ -3132,11 +3103,11 @@ export interface PeriodResourceResets { pools: Map<string, number>; resources: M
 
 /**
  * The values v2 `resource` declarations take at a reset event, by v1's rest rules (`applyRest`). With `longRestLoss`, every
- * active source's resource with a `loss` loses it (v1 `longRestLoss`, floored at 0); v1 applies it before the rest ends any
+ * active source's resource with a `loss` loses it; v1 applies it before the rest ends any
  * effect, so `applyRest` calls this once for the losses (no periods) and again after the effects ended for the resets. Every
  * resource whose `reset.per` is in `periods` is set to its `reset.to`, else its initial value, at least 0 (v1
  * `max(minimumReset ?? 0, resetValue ?? initial)`): a pool unclamped, as v1, a local resource clamped to its maximum. Local
- * resources of every source are reset (v1 also resets the resources of vaulted cards); a shared pool is reset once per key by
+ * resources of every source are reset; a shared pool is reset once per key by
  * its defining active source, else by the last inactive source sharing it. A value that cannot be evaluated is left
  * unchanged. Only the context's sources are considered.
  */
@@ -3182,7 +3153,7 @@ export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<R
     }
   }
   // v1 writes max(minimumReset ?? 0, resetValue ?? initial) unclamped; its syncResources (and v2's materializeSharedPools for a
-  // pool) clamp it to the maximum and group room afterwards. The converter writes minimumReset and resetValue into `reset.to` (task RD3),
+  // pool) clamp it to the maximum and group room afterwards. The converter writes minimumReset and resetValue into `reset.to`,
   // so the value is `reset.to` or the initial value, at least 0.
   const resetValue = (source: RuntimeSource, id: string, step: Extract<Step, { type: 'resource' }>) => step.reset!.to === undefined
     ? exec.unclampedInitial(source, id) : Math.max(0, exec.resourceNumber(source, id, 'reset/to', step.reset!.to));
@@ -3204,12 +3175,12 @@ export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<R
 }
 
 /**
- * The highest value a declared resource may hold now: the runtime's own capacity rule (v1 `resourceGroupRoom`, task N2), so
+ * The highest value a declared resource may hold now: the runtime's own capacity rule, so
  * the sheet's resource inputs and manual adjustment (F1) use the computation every change step uses. Undefined is uncapped.
  * Throws an `EvaluationError` or runtime failure when a limit cannot be evaluated.
  */
 /**
- * Task J0: why a `summonEntities` step of `source` cannot run now (v1's actionBlocker reads it before the uses and the cost): the
+ * Why a `summonEntities` step of `source` cannot run now: the
  * group of the entity pools is full, or no pool has room. Undefined when it can; a limit that cannot be read gives its message.
  */
 export function summonUnavailable(ctx: RuntimeContext, source: RuntimeSource, step: Extract<Step, { type: 'summonEntities' }>): string | undefined {
@@ -3225,7 +3196,7 @@ export function summonUnavailable(ctx: RuntimeContext, source: RuntimeSource, st
   }
 }
 
-/** Task J0: the entity pools a summon of `source` would offer now (`SummonRequest.pools`), for display and tests. */
+/** The entity pools a summon of `source` would offer now (`SummonRequest.pools`), for display and tests. */
 export function summonPools(ctx: RuntimeContext, source: RuntimeSource): Omit<SummonRequest, 'prompt' | 'perAction'> {
   const { pools, ...limits } = new Execution({ ...ctx, interactions: undefined }, false).entityPools(source);
   return { pools: pools.map(({ id, name, label, held, space }) => ({ id, name, label, held, space })), ...limits };
@@ -3260,7 +3231,7 @@ export function collectPassiveStats(ctx: RuntimeContext, sources: readonly Runti
   return { operations, diagnostics };
 }
 
-/** Task TX2b: defined beside the other rule classes in validate.ts (the required texts depend on it). */
+/** Defined beside the other rule classes in validate.ts (the required texts depend on it). */
 export { isPassiveRollModifier };
 
 /**

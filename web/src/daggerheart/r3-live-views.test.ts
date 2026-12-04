@@ -416,12 +416,11 @@ describe('Witch controls from the live catalog', () => {
 
   it('tracks Witch tokens and the lunar die only on their cards, without exposing linked pools as class resources', async () => {
     const { c } = setup();
-    c.effects.push({ id: 'held-talisman', name: 'Enchanted Talisman benefits', kind: 'buff', witchLinked: 'talisman',
-      resources: [{ id: 'talisman-tokens:creator:activation', label: 'Talisman tokens', initial: 2 }] });
+    c.effects.push({ id: 'held-talisman', name: 'Enchanted Talisman benefits', kind: 'buff' });
     expect(syncAutomationState(c)).toBeUndefined();
     const root = renderSheetView({ character: c, onRoll: () => false, onV2Commit: hostCommit(c) }) as unknown as FakeElement;
     await settle();
-    // Circle of Power and Enchanted Talisman (v1) and Walk Between Worlds (v2) each show their Tokens on the card.
+    // Circle of Power, Enchanted Talisman and Walk Between Worlds each show their Tokens on the card.
     expect(root.querySelectorAll('input').filter(i => i.ariaLabel === 'Tokens')).toHaveLength(3);
     expect(root.querySelectorAll('input').some(i => i.ariaLabel === 'Talisman tokens')).toBe(false);
     expect(root.querySelectorAll('output').filter(i => i.ariaLabel === 'Lunar die')).toHaveLength(1);

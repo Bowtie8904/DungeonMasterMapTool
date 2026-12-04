@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cardFrom, invalidateCompendium, refreshInventoryRarities, type CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
@@ -8,14 +8,14 @@ import * as artworkEditor from '../token-artwork';
 import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import { applyRest, derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, statBreakdown, syncDerived, traitTotal } from './engine';
 import { emptyChoices } from './rules';
-import { convertV1Automation, convertV1EffectInstance } from '../automation-v2/convert-v1';
 import { syncAutomationState } from './automation-state';
+import EFFECTS from './__fixtures__/domain-card-view.json';
 
 let effectCounter = 0;
 const automationOf = (effect: unknown) => (effect as { automation?: unknown } | undefined)?.automation;
-/** Adds an effect as the v2 instance its v1 definition converts to (v1 effects are no longer read, task M2). */
-function addEffect(c: CharacterSheet, effect: Record<string, unknown>, source?: string): void {
-  c.effects.push(convertV1EffectInstance({ id: `effect-${++effectCounter}`, ...effect, ...(source && { source }) }) as never);
+/** Adds an effect instance frozen in __fixtures__/domain-card-view.json, under a fresh ID. */
+function addEffect(c: CharacterSheet, name: keyof typeof EFFECTS): void {
+  c.effects.push({ ...structuredClone(EFFECTS[name]), id: `effect-${++effectCounter}` } as never);
   expect(syncAutomationState(c)).toBeUndefined();
 }
 
@@ -81,8 +81,10 @@ it.each(['card', 'list'] as const)('shows the shared Tempest instructions and th
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  const entry = catalog.entries.find(item => item.id === 'tempest')!;
+  const catalog: CompendiumFile = JSON.parse(liveCatalogText('domain-cards'));
+  // The card without automation: its spells show the plain Spellcast buttons its text asks for.
+  const { automation: _automation, ...entry } = catalog.entries.find(item => item.id === 'tempest')!;
+  entry.spells = entry.spells!.map(({ automation: _spell, ...spell }) => spell);
   const c = emptyCharacter('Caster');
   c.mancer = { done: true };
   c.traits.find(trait => trait.name === 'Instinct')!.spellcast = true;
@@ -332,7 +334,7 @@ it('offers matching inventory stacks together when only their artwork differs', 
   }
 });
 
-it('task Z4: offers the live v2 Hideous Retribution reaction on an ally\'s damage and rolls it like v1\'s card reaction', async () => {
+it('offers the live Hideous Retribution reaction on an ally\'s damage and rolls it as the card\'s reaction', async () => {
   const body = new Element('body');
   vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag),
@@ -353,7 +355,7 @@ it('task Z4: offers the live v2 Hideous Retribution reaction on an ally\'s damag
     renderSheetView({ character: c, bus, onRoll: roll });
     const [reaction, ...others] = await bus.v2AllyDamageReactions!();
     expect(others).toEqual([]);
-    // v1 titles the button like the trigger ("Hideous Retribution reaction") and disables it without a Spellcast trait.
+    // The button is titled like the trigger ("Hideous Retribution reaction") and disabled without a Spellcast trait.
     expect(reaction.text).toBe('Hideous Retribution reaction');
     expect(reaction.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
     if (!spellcast) continue;
@@ -432,8 +434,6 @@ it('keeps hidden nested roll controls hidden despite label layout styles', () =>
   expect(css).toMatch(/\.dh-option-rolldlg\s+\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
 });
 
-// The v1 Deathrun dialog controls, the v1 Cruel Precision option of the plain roll dialog and the v1 Teleport/Book of Homet
-// spell limits and host gates were retired with the v1 engine (task M2).
 it('keeps Vitality visible under Effects but removable only in edit mode, reversing its benefits', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
@@ -602,7 +602,7 @@ it('defaults edit mode off and gates base traits, Proficiency, names, background
   c.hp.slots = 6;
   c.experiences = [{ name: 'Survivor', mod: 2 }];
   c.traits[0].mod = 3;
-  addEffect(c, { name: 'Trait buff', kind: 'buff', modifiers: [{ stat: 'trait.Agility', value: 5 }] });
+  addEffect(c, 'Trait buff');
   const changed = vi.fn();
   const root = renderSheetView({ character: c, onRoll: () => true, onChange: changed }) as unknown as Element;
   const toggle = () => root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!;
@@ -743,14 +743,14 @@ it('edits contiguous capacities and keeps Armor overrides additive and persisten
   c.hp.on = 5;
   c.stress.on = 4;
   c.activeArmor = { name: 'Armor', score: 3, tier: 1 };
-  addEffect(c, { name: 'Armor buff', kind: 'buff', modifiers: [{ stat: 'armorScore', value: 2 }] });
+  addEffect(c, 'Armor buff');
   setTrackSlots(c, 'hp', 9);
   expect(c.hp.slots).toBe(9);
   expect(c.hp.on).toBe(5);
   setTrackSlots(c, 'hp', 3);
   expect(c.hp).toEqual({ total: 12, slots: 3, on: 3 });
   c.permanentHp = 2;
-  addEffect(c, { name: 'HP lock', kind: 'debuff', lockedHp: 1, until: 'rest' });
+  addEffect(c, 'HP lock');
   setTrackSlots(c, 'hp', 0);
   expect(c.hp.slots).toBe(3);
   setTrackSlots(c, 'stress', 2);
@@ -777,7 +777,7 @@ it('combines all manual changes without double-counting and reverses only manual
   c.hp.slots = 6;
   c.evasion = 10;
   c.activeArmor = { name: 'Armor', score: 3, tier: 1 };
-  addEffect(c, { name: 'Buff', kind: 'buff', modifiers: [{ stat: 'trait.Agility', value: 5 }, { stat: 'evasion', value: 2 }] });
+  addEffect(c, 'Buff');
   setTrackSlots(c, 'hp', 8);
   setTrackSlots(c, 'stress', 4);
   setManualStat(c, 'proficiency', 3);
@@ -816,7 +816,7 @@ it('clears reverted adjustments and migrates existing Armor-only overrides into 
   setManualStat(c, 'trait.Strength', -5);
   setManualStat(c, 'trait.Strength', 0);
   expect(c.effects.filter(isManualOverride)).toHaveLength(0);
-  addEffect(c, { name: 'Manual override', kind: 'debuff', modifiers: [{ stat: 'armorScore', value: -1 }] }, 'manual:armor-slots');
+  addEffect(c, 'Manual override');
   setManualStat(c, 'evasion', 2);
   expect(c.effects.filter(isManualOverride)).toHaveLength(1);
   expect(automationOf(c.effects.find(isManualOverride))).toMatchObject({ rules: [{ steps: [{ type: 'modify', stat: 'armorScore', value: -1 }] }] });
@@ -833,7 +833,7 @@ it('presents a friendly manual source and hides the override Armor badge', async
   vi.stubGlobal('requestAnimationFrame', () => {});
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
-  addEffect(c, { name: 'Armor buff', kind: 'buff', modifiers: [{ stat: 'armorScore', value: 2 }] }, 'Armor feature');
+  addEffect(c, 'Armor buff from an Armor feature');
   setTrackSlots(c, 'armor', 3);
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
   await root.querySelectorAll('button').find(b => b.text() === 'Effects (2)')!.click();
@@ -856,7 +856,7 @@ it('edits base Evasion rather than its buffed total and records Proficiency pip 
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.evasion = 10;
-  addEffect(c, { name: 'Evasion buff', kind: 'buff', modifiers: [{ stat: 'evasion', value: 3 }] });
+  addEffect(c, 'Evasion buff');
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
   expect(root.querySelectorAll('input').some(input => input.ariaLabel === 'Evasion base value')).toBe(false);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
@@ -992,7 +992,8 @@ it('switches both zones globally without saving character data and preserves exp
   const c = emptyCharacter('Caster');
   c.mancer = { done: true };
   c.loadout = [{ name: 'Active', level: 2, domain: 'Codex', type: 'Spell', recall: 1, text: 'Full active text',
-    automation: convertV1Automation({ resources: [{ id: 'tokens', label: 'Tokens', max: 3, initial: 2 }] }, 'domain-cards', '/automation') }];
+    automation: { rules: [{ id: 'resources', trigger: { type: 'passive' },
+      steps: [{ type: 'resource', id: 'tokens', label: 'Tokens', initial: 2, pool: 'tokens', max: 3 }] }] } }];
   c.resources = { tokens: 2 };
   expect(syncAutomationState(c)).toBeUndefined();
   c.vault = [{ name: 'Vaulted', level: 1, domain: 'Arcana', type: 'Ability', recall: 2, text: 'Full vaulted text' }];
@@ -1017,7 +1018,6 @@ it('switches both zones globally without saving character data and preserves exp
     expect(summaries.map(row => row.children.slice(0, 4).map(child => (child as Element).text())))
       .toEqual([['2', 'Active', 'Codex', '\u26A1 1'], ['1', 'Vaulted', 'Arcana', '\u26A1 2']]);
     expect(rows[0].text()).toContain('Full active text');
-    // (The v1 resource counter input this row showed was retired with v1 resources, task M2.)
     expect(rows[1].text()).toContain('Full vaulted text');
   }
   const row = root.querySelectorAll('details')[0];

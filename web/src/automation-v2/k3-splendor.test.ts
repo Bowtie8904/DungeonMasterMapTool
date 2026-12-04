@@ -1,46 +1,34 @@
-// Task K3: Splendor's `splendorAction`. Only `sunlight` (Stunning Sunlight) converts, with primitives and no handler: a roll trigger
-// that asks for Hope, spends it, rolls both damage results and reports them. v1 resolves it on the Online Play host
-// (`OnlineSessionServer.resolveSplendorAction`, covered by `OnlineSessionServerTest.splendorSunlightV1HostRollsBothDamageCases...`,
-// which also checks v1's result against this file's fixture); the browser's v1 side was `availableRollTriggers` (retired, task M2). `v1Host` restates
-// the host's code. The batches the v2 runtime builds are pinned in `k3-sunlight-batches.json`, which `AutomationBatchK3Test`
-// replays against the host. Every other kind has a named blocker (last describe).
+// Splendor's Stunning Sunlight, with primitives and no handler: a roll trigger that asks for Hope, spends it, rolls both damage
+// results and reports them. `hostResult` restates the expected result of the Online Play host. The batches the runtime builds
+// are pinned in `k3-sunlight-batches.json`, which `AutomationBatchK3Test` replays against the host. The card's automation is a
+// frozen fixture (__fixtures__/k3-splendor.json) because the pinned batches carry it verbatim.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
-import { v1Catalog, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalog } from '../catalog-fixtures';
 import { prepareBorrowedCard } from '../daggerheart/copycat';
 import { buildBatch } from './batch';
-import { loadCatalogSources } from './catalog';
-import { convertV1Automation } from './convert-v1';
-import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews, ruleBlocker } from './surfaces';
+import FIXTURES from './__fixtures__/k3-splendor.json';
 
-type Entry = { id: string; name: string; level: number; cardType: string; recall: number; text?: string; automation?: V1Automation };
-const cards = v1Catalog<{ entries: Entry[] }>('domain-cards').entries;
+type Entry = { id: string; name: string; level: number; cardType: string; recall: number; text?: string };
+const cards = liveCatalog<{ entries: Entry[] }>('domain-cards').entries;
 const NAME = 'Stunning Sunlight';
-const v1Card = (name = NAME) => cards.find(card => card.name === name)!;
-const convert = (automation: unknown): Automation => convertV1Automation(structuredClone(automation), 'domain-cards', '/automation');
-const reason = (fn: () => unknown): string => {
-  try { fn(); } catch (error) {
-    if (error instanceof CatalogValidationError) return error.diagnostics.map(item => `${item.code} ${item.path}: ${item.message}`).join('\n');
-    throw error;
-  }
-  return '';
-};
+const card = () => cards.find(item => item.name === NAME)!;
+const automation = (): Automation => structuredClone(FIXTURES[NAME]) as unknown as Automation;
 
-function sheet(version: 1 | 2, hope = 6): CharacterSheet {
+function sheet(hope = 6): CharacterSheet {
   const c = mockCharacter();
   c.heritage = []; c.features = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.activeWeapons = []; c.name = 'Hero';
-  const card = v1Card();
-  c.loadout = [{ name: card.name, domain: 'Splendor', level: card.level, type: card.cardType as 'Spell', recall: card.recall, text: card.text ?? '',
-    automation: (version === 1 ? structuredClone(card.automation) : convert(card.automation)) as never }];
+  const entry = card();
+  c.loadout = [{ name: entry.name, domain: 'Splendor', level: entry.level, type: entry.cardType as 'Spell', recall: entry.recall, text: entry.text ?? '',
+    automation: automation() as never }];
   c.hope.on = hope;
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -68,8 +56,8 @@ async function run(c: CharacterSheet, amount: number, faces: number[], roll = po
   return { ctx, src, before, result, sources, report: actionReport(ctx, src, found, result, { actor: c.name }), rule: found };
 }
 
-/** `OnlineSessionServer.resolveSplendorAction` for `sunlight`, restated: pay the Hope, then report both damage results. */
-function v1Host(c: CharacterSheet, amount: number, faces: number[]) {
+/** The expected host result, restated: pay the Hope, then report both damage results. */
+function hostResult(c: CharacterSheet, amount: number, faces: number[]) {
   if (!Number.isInteger(amount) || amount < 1) throw new Error('Choose a positive amount of Hope.');
   if (amount > c.hope.on) throw new Error('Not enough Hope');
   const success = faces.slice(0, 3), failure = faces.slice(3, 7);
@@ -79,48 +67,22 @@ function v1Host(c: CharacterSheet, amount: number, faces: number[]) {
     `Failed reaction: 4d20+5 [${failure.join(', ')}] + 5 = ${sum(failure) + 5} magic damage; temporarily Stunned.`] };
 }
 
-describe('K3 conversion', () => {
-  it('converts Stunning Sunlight into an amount of Hope, a Hope spend, two rolls and their reports', () => {
-    const converted = convert(v1Card().automation);
-    const rule = converted.rules.find(item => item.id === 'trigger-damage')!;
+describe('Stunning Sunlight in the maintained catalog', () => {
+  it('asks for an amount of Hope, spends it, rolls twice and reports both results', () => {
+    const live = liveCatalog<{ entries: Array<{ name: string; automation: Automation }> }>('domain-cards').entries.find(item => item.name === NAME)!.automation;
+    const rule = live.rules.find(item => item.id === 'trigger-damage')!;
     expect(rule.trigger).toMatchObject({ type: 'roll', phase: 'after', on: 'source:card:Stunning Sunlight', audience: 'self', section: 'result' });
     expect(rule.steps.map(step => step.type)).toEqual(['requestAmount', 'spend', 'report', 'roll', 'roll', 'forEach', 'forEach', 'report', 'report']);
     expect(rule.steps[0]).toMatchObject({ type: 'requestAmount', min: 1, max: { expr: 'actor.tracks.hope.current' }, as: 'amount', unavailable: 'Not enough Hope' });
     expect(rule.steps[1]).toEqual({ type: 'spend', resource: { track: 'hope' }, amount: { expr: 'results.amount' } });
-    // v1 requires its own card's Spellcast roll that is not a reaction, and a met difficulty when one is known.
+    // It requires its own card's Spellcast roll that is not a reaction, and a met difficulty when one is known.
     expect(JSON.stringify(rule.condition)).toContain('contains(event.roll.tags, \\"spellcast\\") && !contains(event.roll.tags, \\"reaction\\")');
     expect(JSON.stringify(rule.condition)).toContain('event.roll.successKnown');
   });
-
-  it('converts every Splendor entry', () => {
-    const { legacy } = loadCatalogSources(v1CatalogText('domain-cards'));
-    const held = legacy.filter(item => /splendorAction/.test(JSON.stringify(item.automation)));
-    // Task K7 converts Healing Hands, Second Wind and Salvation Beam (host-linked actor data, k7-host-linked-actors.test.ts), K8
-    // Resurrection (k8-host-linked-workflows.test.ts), Z5 Invigoration and Zone of Protection (z5-last-entries.test.ts).
-    expect(held.map(item => item.name)).toEqual([]);
-  });
-
-  const trigger = (extra: Record<string, unknown>) => ({ conditionalRollTriggers: [{ id: 'damage', label: 'S', on: 'card:S', hostOwned: true, splendorAction: 'sunlight', ...extra }] });
-  it.each([
-    ['a cost (v1\'s host ignores it)', trigger({ cost: { hope: 1 } }), '/conditionalRollTriggers/0/cost'],
-    ['steps (v1\'s host ignores them)', trigger({ steps: [] }), '/conditionalRollTriggers/0/steps'],
-    ['a trigger without hostOwned', trigger({ hostOwned: undefined }), '/conditionalRollTriggers/0/hostOwned'],
-    ['an unknown kind', trigger({ splendorAction: 'smite' }), '/conditionalRollTriggers/0/splendorAction'],
-    ['sunlight on a sheet action (v1 resolves it only after a roll)', { actions: [{ id: 'a', label: 'A', hostOwned: true, splendorAction: 'sunlight' }] }, '/actions/0/splendorAction'],
-    ['a roll option', { rollOptions: [{ id: 'o', label: 'O', roll: 'action', splendorAction: 'sunlight' }] }, '/rollOptions/0/splendorAction'],
-  ])('rejects %s at the original path', (_name, input, path) => {
-    expect(reason(() => convert(input))).toContain(path);
-  });
-
-  it('lists splendorAction among the fields after which v1 never sends an action roll', () => {
-    const input = { actions: [{ id: 'a', label: 'A', hostOwned: true, splendorAction: 'secondWind', sendRoll: { dice: '1d6', label: 'x' } }] };
-    expect(reason(() => convert(input))).toMatch(/splendorAction|sendRoll/);
-  });
 });
 
-describe('K3 browser parity: availability', () => {
-  // The last column is whether v1 offered it: its sheet listed the trigger (availableRollTriggers, retired in task M2) and its host
-  // accepted the roll (a Spellcast tag and no reaction tag for the card's roll).
+describe('Stunning Sunlight availability', () => {
+  // The last column is whether it is offered: the card's own Spellcast roll without a reaction tag, and a met difficulty when one is known.
   const contexts: Array<[string, string[], number, number, number, number | undefined, boolean]> = [
     ['a Spellcast roll of the card with Hope', SPELLCAST, 15, 10, 3, undefined, true],
     ['a critical Spellcast roll', SPELLCAST, 15, 5, 5, undefined, true],
@@ -131,15 +93,15 @@ describe('K3 browser parity: availability', () => {
     ['a roll of another card', ['action', 'spellcast', 'card:Healing Hands'], 15, 10, 3, undefined, false],
     ['a plain action roll', ['action'], 15, 10, 3, undefined, false],
   ];
-  it.each(contexts)('is offered on %s exactly when v1 offers it', async (_name, tags, total, hope, fear, difficulty, v1Offered) => {
-    const c = sheet(2);
+  it.each(contexts)('is offered on %s exactly when expected', async (_name, tags, total, hope, fear, difficulty, offered) => {
+    const c = sheet();
     const sources = sheetSources(c).sources;
     const views = await rollTriggerViews(sheetContext(c, { sources }), sources, posted(tags, total, hope, fear, difficulty), { actor: 'self' }, () => ({ actor: c.name }));
-    expect(views.some(view => view.source.name === NAME), 'offered by v2').toBe(v1Offered);
+    expect(views.some(view => view.source.name === NAME), 'offered').toBe(offered);
   });
 
-  it('is unavailable without Hope, where v1\'s dialog has no valid amount', async () => {
-    const c = sheet(2, 0);
+  it('is unavailable without Hope, where no amount is valid', async () => {
+    const c = sheet(0);
     const src = source(c);
     const found = src.automation.rules.find(item => item.id === 'trigger-damage')!;
     const blocker = await ruleBlocker(sheetContext(c, { sources: sheetSources(c).sources }), src, found, { roll: posted(SPELLCAST) });
@@ -147,28 +109,28 @@ describe('K3 browser parity: availability', () => {
   });
 });
 
-describe('K3 host parity: the staged result equals v1\'s host result', () => {
+describe('Stunning Sunlight result: the staged result equals the host result', () => {
   const cases: Array<[string, number, number[]]> = [
     ['one Hope', 1, [20, 1, 7, 3, 4, 5, 6]],
     ['all six Hope', 6, [1, 1, 1, 1, 1, 1, 1]],
     ['three Hope', 3, [12, 18, 9, 20, 20, 20, 20]],
   ];
-  it.each(cases)('%s: pays the Hope and reports both damage results like v1', async (_name, amount, faces) => {
-    const v1 = v1Host(sheet(1), amount, faces);
-    const { result, report } = await run(sheet(2), amount, faces);
-    expect(result.state.actors.self.tracks.hope.current).toBe(v1.hope);
-    // The cost line is generated ("spent N Hope", v1: "Spent N Hope: that many targets make a Reaction Roll (14)."); the rest are the rule's.
+  it.each(cases)('%s: pays the Hope and reports both damage results', async (_name, amount, faces) => {
+    const expected = hostResult(sheet(), amount, faces);
+    const { result, report } = await run(sheet(), amount, faces);
+    expect(result.state.actors.self.tracks.hope.current).toBe(expected.hope);
+    // The cost line is generated ("spent N Hope"); the rest are the rule's.
     expect(report.lines[0]).toBe(`spent ${amount} Hope`);
     expect(report.lines[1]).toBe('That many targets make a Reaction Roll (14).');
-    expect(report.lines.slice(2)).toEqual(v1.lines);
+    expect(report.lines.slice(2)).toEqual(expected.lines);
     const rolls = result.operations.filter(op => op.type === 'roll') as unknown as Array<{ roll: { roll: { dice: Array<{ sides: number }> } } }>;
     expect(rolls.map(op => op.roll.roll.dice.length)).toEqual([3, 4]);
     expect(rolls.flatMap(op => op.roll.roll.dice.map(die => die.sides))).toEqual([20, 20, 20, 20, 20, 20, 20]);
   });
 
-  it('refuses an amount outside 1..Hope like v1 (the dialog bounds), without paying anything', async () => {
+  it('refuses an amount outside 1..Hope (the dialog bounds), without paying anything', async () => {
     for (const amount of [0, 7]) {
-      const c = sheet(2);
+      const c = sheet();
       const sources = sheetSources(c).sources;
       const ctx = { ...sheetContext(c, { sources }), interactions: { requestAmount: () => amount } };
       const result = await runRule(ctx, source(c), 'trigger-damage', { roll: posted(SPELLCAST) });
@@ -179,13 +141,13 @@ describe('K3 host parity: the staged result equals v1\'s host result', () => {
 });
 
 // ---- the real host path ---------------------------------------------------------------------------------------------------------
-// The batches the v2 runtime produces (built by `buildBatch`, as the sheet sends them) are written to a fixture that
-// `AutomationBatchK3Test` replays against the host (and `OnlineSessionServerTest` runs v1's real host on). `ACTOR` is the character ID.
-describe('K3 batches for the host (read by AutomationBatchK3Test)', () => {
+// The batches the runtime produces (built by `buildBatch`, as the sheet sends them) are written to a fixture that
+// `AutomationBatchK3Test` replays against the host. `ACTOR` is the character ID.
+describe('Stunning Sunlight batches for the host (read by AutomationBatchK3Test)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k3-sunlight-batches.json', import.meta.url));
 
   async function scenario(name: string, hope: number, amount: number, faces: number[]) {
-    const c = sheet(2, hope);
+    const c = sheet(hope);
     const { src, before, result, sources } = await run(c, amount, faces);
     const request = buildBatch(before, result, { actor: 'self', actors: { self: 'ACTOR' }, source: src, sources, rule: 'trigger-damage' });
     const kept = c.loadout.filter(card => card.name === NAME);
@@ -193,10 +155,10 @@ describe('K3 batches for the host (read by AutomationBatchK3Test)', () => {
     const states = Object.fromEntries(Object.entries(c.automationState?.sources ?? {}).filter(([key]) => keys.has(key)));
     const start = structuredClone({ level: c.level, hp: c.hp, stress: c.stress, hope: c.hope, armorTrack: c.armorTrack, loadout: kept,
       ...c.automationState && { automationState: { ...c.automationState, sources: states } } });
-    return { name, source: src.key, start, request, v1: { amount, hope }, expected: { hopeOn: v1Host(sheet(1, hope), amount, faces).hope, faces } };
+    return { name, source: src.key, start, request, v1: { amount, hope }, expected: { hopeOn: hostResult(sheet(hope), amount, faces).hope, faces } };
   }
 
-  it('pins the batches of the runtime, matching v1\'s host result', async () => {
+  it('pins the batches of the runtime, matching the host result', async () => {
     const scenarios = [
       await scenario('one Hope of six', 6, 1, [20, 1, 7, 3, 4, 5, 6]),
       await scenario('all Hope', 4, 4, [1, 2, 3, 4, 5, 6, 7]),
@@ -206,10 +168,10 @@ describe('K3 batches for the host (read by AutomationBatchK3Test)', () => {
   });
 });
 
-describe('K3 Copycat-borrowed Stunning Sunlight', () => {
+describe('Copycat-borrowed Stunning Sunlight', () => {
   /** A Copycat row holding the borrowed card, as the host stores it (`CopycatCards.prepare`). */
   function copycatSheet(): CharacterSheet {
-    const c = sheet(2);
+    const c = sheet();
     const borrowed = prepareBorrowedCard(structuredClone(c.loadout[0]) as never);
     c.loadout = [{ name: 'Copycat', domain: 'Grace', level: 9, type: 'Spell', recall: 3, text: '', instanceId: 'c1', automation: { rules: [] } as never,
       borrowedCard: { sourceActorId: 'lender', sourceActorName: 'Lena', card: borrowed } } as never];
@@ -217,10 +179,10 @@ describe('K3 Copycat-borrowed Stunning Sunlight', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   }
-  // v1 tags the Spellcast roll of a borrowed card with `card:Copycat/<name>` (roll-source.ts), and its host accepted that key.
+  // The Spellcast roll of a borrowed card is tagged `card:Copycat/<name>` (roll-source.ts).
   const BORROWED = ['action', 'spellcast', `card:Copycat/${NAME}`];
 
-  it('is offered on the borrowed card\'s Spellcast roll and runs the v2 rule', async () => {
+  it('is offered on the borrowed card\'s Spellcast roll and runs the rule', async () => {
     const c = copycatSheet();
     const sources = sheetSources(c).sources;
     const views = await rollTriggerViews(sheetContext(c, { sources }), sources, posted(BORROWED), { actor: 'self' }, () => ({ actor: c.name }));
@@ -241,10 +203,3 @@ describe('K3 Copycat-borrowed Stunning Sunlight', () => {
   });
 });
 
-describe('K3 named blockers (none left since task Z5)', () => {
-  it('rejects a zone without the Protection pool v1 keeps its value in', () => {
-    const message = reason(() => convert({ conditionalRollTriggers: [{ id: 't', label: 'T', on: 'card:T', hostOwned: true, splendorAction: 'zone' }] }));
-    expect(message).toContain('v1-reference');
-    expect(message).toMatch(/"protection"/);
-  });
-});

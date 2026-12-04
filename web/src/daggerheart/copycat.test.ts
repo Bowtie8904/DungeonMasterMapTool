@@ -51,11 +51,10 @@ describe('Copycat', () => {
   });
 
   it('rewrites nested featureAction and option tags', () => {
-    const copied: DomainCard = { ...card('Book'), spells: [{ name: 'Spell', text: '', automation: {
-      rollTriggers: [{ id: 'cast', label: 'Cast', on: 'featureAction:card:Book/Spell:cast' }, { id: 'option', label: 'Option', on: 'option:card:Book/Spell:bonus' }],
-    } }] };
-    expect(prepareBorrowedCard(copied).spells![0].automation!.rollTriggers![0].on).toBe('featureAction:card:Copycat/Book/Spell:cast');
-    expect(prepareBorrowedCard(copied).spells![0].automation!.rollTriggers![1].on).toBe('option:card:Copycat/Book/Spell:bonus');
+    const tags = { rules: [], notes: ['featureAction:card:Book/Spell:cast', 'option:card:Book/Spell:bonus'] };
+    const copied: DomainCard = { ...card('Book'), spells: [{ name: 'Spell', text: '', automation: tags }] };
+    expect(prepareBorrowedCard(copied).spells![0].automation!.notes![0]).toBe('featureAction:card:Copycat/Book/Spell:cast');
+    expect(prepareBorrowedCard(copied).spells![0].automation!.notes![1]).toBe('option:card:Copycat/Book/Spell:bonus');
   });
 
   it.each(['short', 'long'] as const)('removes copied automation, effects and uses on %s rest, even vaulted', kind => {

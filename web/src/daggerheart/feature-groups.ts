@@ -1,4 +1,4 @@
-import type { Automation } from '../automation-v2/v1-types';
+import { isAutomation, type Automation } from '../automation-v2/schema';
 import { featureOrigin, type FeatureOrigin } from './feature-origin';
 
 type GroupableFeature = {
@@ -8,15 +8,9 @@ type GroupableFeature = {
   automation?: Automation;
 };
 
-type GrantingAutomation = { grantsFeatures?: string[]; groupGrantedFeatures?: boolean; presentation?: { grantsFeatures?: string[]; groupGrantedFeatures?: boolean }; rules?: unknown };
-
-/**
- * The features a feature grants and whether they nest under it. A v2 block (own `rules`) keeps them in `presentation`
- * (task K4); a v1 block keeps them on the automation itself.
- */
+/** The features a feature grants and whether they nest under it (`presentation.grantsFeatures`/`groupGrantedFeatures`). */
 export function grantedFeatures(automation: Automation | undefined): { names: string[]; group: boolean } {
-  const source = automation as GrantingAutomation | undefined;
-  const from = source && Object.hasOwn(source, 'rules') ? source.presentation : source;
+  const from = isAutomation(automation) ? automation.presentation : undefined;
   return { names: from?.grantsFeatures ?? [], group: from?.groupGrantedFeatures === true };
 }
 
@@ -42,7 +36,7 @@ export function groupFeatures<T extends GroupableFeature>(features: T[]): Array<
 }
 
 export function characterFeatureGroups<T extends GroupableFeature & { hope?: boolean }>(features: T[], heritage: T[]): Array<{ feature: T; children: T[] }> {
-  // Task TX4: ordered by the rows' origins, never by their shown source text.
+  // Ordered by the rows' origins, never by their shown source text.
   const rank = (f: T) => {
     const kind = featureOrigin(f)?.kind;
     if (f.hope || kind === 'hope') return 0;

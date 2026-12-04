@@ -1,0 +1,157 @@
+{
+ "armor evasion +1": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ },
+ "Full Plate": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -2
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ },
+ "Rested effect": {
+  "key": "Rested",
+  "name": "Rested",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "id": "rested",
+  "until": "rest"
+ },
+ "armor Agility -1": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ },
+ "Shortbow - Accurate": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "automatic",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "applied": "Shortbow - Accurate"
+    }
+   }
+  ]
+ },
+ "Blessing effect": {
+  "key": "Blessing",
+  "name": "Blessing",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "roll",
+      "phase": "before",
+      "on": "attack",
+      "activation": "automatic",
+      "scope": "any"
+     },
+     "steps": [
+      {
+       "type": "rollModifier",
+       "value": 2,
+       "dice": {
+        "count": 1,
+        "sides": 4
+       }
+      }
+     ],
+     "texts": {
+      "applied": "Blessing"
+     }
+    }
+   ]
+  },
+  "id": "blessing",
+  "until": "manual"
+ },
+ "Proficiency Potion effect": {
+  "key": "Proficiency Potion",
+  "name": "Proficiency Potion",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "proficiency",
+       "value": 1
+      }
+     ]
+    }
+   ]
+  },
+  "id": "potion",
+  "until": "manual"
+ }
+}

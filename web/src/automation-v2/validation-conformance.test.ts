@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import type { ValidationOptions } from './schema';
+import { CONFORMANCE_DIRECTORY, conformanceCases } from './conformance-fixture';
 
 // Shared with the Java host (CatalogSourcesConformanceTest): both implementations must produce these exact outcomes.
-const directory = new URL('../../../src/test/resources/daggerheart/automation-v2/', import.meta.url);
+const directory = CONFORMANCE_DIRECTORY;
 const read = (name: string): unknown => JSON.parse(readFileSync(new URL(name, directory), 'utf8'));
 
 interface Case {
@@ -16,7 +17,7 @@ interface Case {
   expect: { sources?: unknown[]; diagnostics?: unknown[] };
 }
 
-const { cases } = read('validation-conformance.json') as { cases: Case[] };
+const cases = conformanceCases<Case>();
 
 function outcome(item: Case): Case['expect'] {
   const options: ValidationOptions = {};
@@ -30,7 +31,7 @@ function outcome(item: Case): Case['expect'] {
       : item.input.text ?? item.input.catalog;
   try {
     const { sources } = loadCatalogSources(input, options);
-    return { sources: sources.map(source => ({ path: source.path, kind: source.status === 'v2' ? 'v2' : 'v1',
+    return { sources: sources.map(source => ({ path: source.path, kind: 'v2',
       ...(source.entryId !== undefined ? { entryId: source.entryId } : {}),
       ...(source.name !== undefined ? { name: source.name } : {}) })) };
   } catch (error) {

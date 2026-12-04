@@ -3,7 +3,7 @@ import { characterFeatureGroups } from './feature-groups';
 import type { Feature } from './data';
 import { legacyFeatureOrigin } from './feature-origin';
 
-/** Task TX4: rows carry their origin; their source text is reworded to show it is not read. */
+/** Rows carry their origin; their source text is reworded to show it is not read. */
 const row = (source: string, name: string, extra: Partial<Feature> = {}): Feature =>
   ({ source: `${source} (reworded)`, origin: legacyFeatureOrigin(source), name, text: '', ...extra });
 
@@ -28,7 +28,7 @@ describe('character feature groups', () => {
   });
 
   it('keeps explicitly granted features inside their parent', () => {
-    const parent: Feature = row('Subclass mastery - Test', 'Elements', { automation: { groupGrantedFeatures: true, grantsFeatures: ['Fire', 'Earth'] } });
+    const parent: Feature = row('Subclass mastery - Test', 'Elements', { automation: { rules: [], presentation: { groupGrantedFeatures: true, grantsFeatures: ['Fire', 'Earth'] } } });
     const fire: Feature = { ...row('Subclass mastery - Test', 'Fire'), text: 'Fire rules' };
     const earth: Feature = { ...row('Subclass mastery - Test', 'Earth'), text: 'Earth rules' };
     const other: Feature = { ...row('Class feature - Test', 'Fire'), text: 'Different source' };

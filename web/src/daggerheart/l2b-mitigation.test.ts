@@ -1,65 +1,36 @@
-// Task L2b: the remaining MitigationOption fields of automation v2 sources (report, reportRoll, hiddenRoll, destroyResourceOnMax,
-// giveFear, clearStress, gainTokens, gainHope, markStress, loadoutDomain, patronDice, reflectHp, recoveryChoice, consumeItem and
-// quantity). Every converting field and every catalog option that converts with them is resolved through its converted
-// `damage.before` rule over randomized damage, sheets, pools, quantities, recovery choices, dice and selections. v1's mitigation
-// code is retired (task M2): what v1 resolved (the arithmetic, the dice the dialog rolls and shows, blockers, costs, the applied
-// pools, Hope, Stress and items, and the report) is pinned as a digest of that trace, recorded from the v1 option on the last v1
-// engine (it equalled the converted rule's trace there). The host half is MitigationRulesTest and OnlineSessionServerTest (the
-// options the host settles itself).
+// The remaining mitigation option fields of automation v2 sources (report, reportRoll, hiddenRoll, destroyResourceOnMax, giveFear,
+// clearStress, gainTokens, gainHope, markStress, loadoutDomain, patronDice, reflectHp, recoveryChoice, consumeItem and quantity).
+// The option fields (FIXTURES.fields, FIXTURES.item) and the catalog sources that use them (FIXTURES.catalog) are resolved through
+// their `damage.before` rules over randomized damage, sheets, pools, quantities, recovery choices, dice and selections; the
+// arithmetic, the dice the dialog rolls and shows, blockers, costs, the applied pools, Hope, Stress and items, and the report are
+// pinned as a digest of that trace. The host half is MitigationRulesTest and OnlineSessionServerTest (the options the host settles
+// itself).
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { v1CatalogText } from '../catalog-fixtures';
-import { convertV1Automation } from '../automation-v2/convert-v1';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
-import type { Automation as V2Automation, Category } from '../automation-v2/schema';
+import type { Automation, Category } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
 import { derivedStats, syncResources } from './engine';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { Automation } from '../automation-v2/v1-types';
+import { sheetSources } from '../automation-v2/dispatch';
 
-const convert = (automation: unknown, category: Category = 'classes') =>
-  convertV1Automation(structuredClone(automation), category, '/automation') as unknown as V2Automation;
+import FIXTURES from './__fixtures__/l2b-mitigation.json';
 
-/** Every converting L2b field, in combinations v1 resolves in different stages. */
-const FIELDS: Automation = {
-  resources: [{ id: 'tokens', label: 'Charge tokens', initial: 0, max: 6 }, { id: 'plain', label: 'Plain', initial: 0 },
-    { id: 'ward', label: 'Ward power', initial: 1 }],
-  mitigation: [
-    { id: 'report', label: 'Echo {x}', when: { armor: true }, report: 'the attacker marks a {Stress}.' },
-    { id: 'hope', label: 'Divine', passive: true, when: { armor: true }, gainHope: 2 },
-    { id: 'fear', label: 'Flicker', when: { armor: true, avoidsAll: true }, gainHope: 1, giveFear: 1 },
-    { id: 'bulky', label: 'Bulky', passive: true, finalSevere: true, markStress: 2 },
-    { id: 'rise', label: 'Rise', passive: true, when: { markingHp: true }, clearStress: 2 },
-    { id: 'charge', label: 'Charge', passive: true, when: { type: 'magic', markingHp: true }, gainTokens: { resource: 'tokens', perHp: 2 } },
-    { id: 'plain', label: 'Plain', defaultOn: true, markedHpOnly: true, cost: { stress: 1 }, gainTokens: { resource: 'plain', amount: 3 } },
-    { id: 'recover', label: 'Recover', passive: true, when: { severity: ['severe', 'massive'] }, finalSevere: true, recoveryChoice: true },
-    { id: 'retaliate', label: 'Retaliate', when: { markingHp: true }, cost: { stress: 1 }, reflectHp: true },
-    { id: 'vengeance', label: 'Vengeance', when: { markingHp: true }, cost: { hope: 1 }, patronDice: 'vengeance' },
-    { id: 'swarm', label: 'Swarm', quantity: true, roll: { count: 'quantity', sides: 8 }, cost: { plain: 1 } },
-    { id: 'scale', label: 'Scale', quantity: true, reduce: 2, cost: { stress: 1 } },
-    { id: 'severe', label: 'Severe scale', quantity: true, severity: 1, when: { armor: true }, cost: { hope: 1 } },
-    { id: 'ward', label: 'Ward', cost: { hope: 1 }, roll: { sides: 8 }, destroyResourceOnMax: 'ward', reportRoll: true },
-    { id: 'domain', label: 'Domain', loadoutDomain: { domain: 'Splendor', min: 2 }, replaceHp: true, cost: { stress: '@hp' } },
-    { id: 'hidden', label: 'Hidden', hiddenRoll: true, defaultOn: true, when: { armor: true },
-      roll: { count: '@proficiency', sides: 6, success: 6 }, saveArmor: 1 },
-    { id: 'zeroes', label: 'Zeroes', passive: true, gainHope: 0, clearStress: 0, giveFear: 0, markStress: 0, report: '' },
-  ],
-};
+/** A mitigation source: its v2 automation and the IDs of the pools it declares (they hold a random amount before the damage). */
+type Source = { automation: unknown; pools: string[] };
 
-/** An item option that consumes the item. */
-const ITEM: Automation = { mitigation: [
-  { id: 'mirror', label: 'Mirror', negate: true, cost: { hope: 1 }, consumeItem: true },
-  { id: 'plain', label: 'Plain', passive: true, reduce: 1 },
-] };
+/**
+ * Every option field, in combinations resolved in different stages (FIXTURES.fields; on armor too, FIXTURES.fieldsOnArmor), and an
+ * item option that consumes the item beside a plain one (FIXTURES.item).
+ */
+const FIELDS = FIXTURES.fields as Source;
 
 function random(seed: number) {
   let state = seed >>> 0;
   return (n: number) => { state = (state * 1664525 + 1013904223) >>> 0; return state % n; };
 }
 
-/** Dice for both resolutions: one seeded face per die, so both consume the sequence in the same order. */
+/** Seeded dice: one face per die, consumed in a fixed order. */
 function dice(seed: number) {
   const next = random(seed);
   return (expr: string) => {
@@ -87,7 +58,7 @@ function mount(c: CharacterSheet, slot: Slot, name: string, automation: Automati
   }
 }
 
-function sheet(name: string, automation: unknown, next: (n: number) => number, slot: Slot, pools: readonly { id: string }[] = (automation as Automation).resources ?? []): CharacterSheet {
+function sheet(name: string, automation: unknown, next: (n: number) => number, slot: Slot, pools: readonly string[] = []): CharacterSheet {
   const c = mockCharacter();
   c.heritage = []; c.features = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.resources = {};
   c.activeArmor = undefined; c.activeWeapons = [];
@@ -102,8 +73,8 @@ function sheet(name: string, automation: unknown, next: (n: number) => number, s
   if (slot === 'item') c.inventory[0].qty = 1 + next(3);
   expect(syncAutomationState(c)).toBeUndefined();
   syncResources(c);
-  // The pools the automation declares hold a random amount (a pool above its maximum is allowed, as v1 reads it).
-  for (const resource of pools) c.resources![resource.id] = next(8);
+  // The pools the automation declares hold a random amount (a pool above its maximum is allowed).
+  for (const id of pools) c.resources![id] = next(8);
   return c;
 }
 
@@ -124,22 +95,22 @@ const state = (c: CharacterSheet) => {
     items: c.inventory.map(item => item.qty), evasion: d.evasion, major: d.major, severe: d.severe };
 };
 
-/** What the dialog and the host read of the option, whichever version it comes from. */
+/** What the dialog and the host read of the option. */
 const flags = (m: ReturnType<typeof availableMitigations>[number]) => [m.option.label, !!m.option.passive, !!m.option.defaultOn,
   !!m.option.hiddenRoll, !!m.option.reportRoll, m.option.giveFear ?? 0, !!m.option.quantity, !!m.option.recoveryChoice, m.option.markStress ?? 0,
   m.option.consumeItem ?? false];
 
-/** A digest of everything a resolution showed and applied, comparable with the trace v1 recorded. */
+/** A digest of everything a resolution showed and applied. */
 const digest = (trace: unknown[]) => createHash('sha1').update(JSON.stringify(trace)).digest('hex');
 
-/** Resolves the converted options over randomized sheets and damage; returns the applied count and the trace's digest. */
-function resolve(name: string, v1: Automation, category: Category, seed: number, runs: number): { applied: number; digest: string } {
-  const v2 = convert(v1, category);
+/** Resolves the options over randomized sheets and damage; returns the applied count and the trace's digest. */
+function resolve(name: string, source: Source, category: Category, seed: number, runs: number): { applied: number; digest: string } {
+  const v2 = source.automation;
   const slot = SLOTS[category];
   const trace: unknown[] = [];
   let applied = 0;
   for (let run = 0; run < runs; run++) {
-    const c = sheet(name, v2, random(seed * 1000 + run), slot, v1.resources ?? []);
+    const c = sheet(name, v2, random(seed * 1000 + run), slot, source.pools);
     const options = availableMitigations(c);
     expect(options.every(m => !m.v2?.problem), `${name}: ${options.map(m => m.v2?.problem).join('; ')}`).toBe(true);
     trace.push(options.map(flags));
@@ -167,9 +138,8 @@ function resolve(name: string, v1: Automation, category: Category, seed: number,
   return { applied, digest: digest(trace) };
 }
 
-/** The trace digests of the catalog options, recorded from their v1 options on the last v1 engine (task TX0b re-pinned Never
- * Upstaged and the fields digest after a wording-only change: "gained 1 <pool> token."). */
-const V1_CATALOG_DIGESTS: Record<string, string> = {
+/** The trace digests of the catalog options. */
+const CATALOG_DIGESTS: Record<string, string> = {
   'Resonant Aegis': '80ede670c67f30ec9f3118636ab75739a23774ea', 'Prismhide Armor': '0e88f36b27fc514747a0e43d7ee5c5e9cdb7fcf5',
   'Briarforged Armor': '311998c420f83ca8d0bbd9d194403b32d86dcbf8', 'Ruinwake Aegis': 'caefaeef9b35277330b77e010256e19160ee92f0',
   'Brightnerv Vest': '2345a880f668508ef28850067b7e1149a80d4728', 'Gravefaith Harness': 'ed1686d8cd4883aabe3d53a28863aa31bd332b7c',
@@ -184,91 +154,34 @@ const V1_CATALOG_DIGESTS: Record<string, string> = {
   'Thorn Skin': 'e05b4176d62956800d5dab6ba6c54b7a4b271e5b', 'Unyielding Armor': 'a6216ea8202a6d53ab74a4111154325a9e7f60d7',
 };
 
-type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[] };
-const L2B = ['report', 'reportRoll', 'hiddenRoll', 'destroyResourceOnMax', 'giveFear', 'clearStress', 'gainTokens', 'gainHope', 'markStress',
-  'loadoutDomain', 'patronDice', 'reflectHp', 'recoveryChoice', 'consumeItem', 'quantity'];
+/** Catalog sources with one of these option fields. */
+const catalogSources = () => FIXTURES.catalog as Array<Source & { name: string; category: Category }>;
 
-/** Catalog sources with an L2b field whose v1 mitigation converts. */
-function catalogSources(): { name: string; category: Category; automation: Automation }[] {
-  const out: { name: string; category: Category; automation: Automation }[] = [];
-  for (const category of ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'] as Category[])
-    for (const entry of JSON.parse(v1CatalogText(category)).entries as Holder[])
-      for (const { name, automation } of [entry, ...entry.features ?? []]) {
-        const options = [...automation?.mitigation ?? [], ...automation?.conditionalMitigation ?? []];
-        if (!options.some(option => L2B.some(field => Object.hasOwn(option, field)))) continue;
-        try { convert(automation, category); } catch (error) {
-          if (error instanceof CatalogValidationError) continue;
-          throw error;
-        }
-        out.push({ name, category, automation: automation! });
-      }
-  return out;
-}
-
-describe('L2b mitigation: the remaining options resolve like their v1 options', () => {
-  it('converts each field into a dialog control, declaration or consequence step in v1\'s order', () => {
-    const rules = convert(FIELDS).rules;
-    const rule = (id: string) => rules.find(item => item.id === `mitigation-${id}`)!;
-    expect(rule('swarm').steps[0]).toEqual({ type: 'requestAmount', prompt: 'How many to spend', min: 1, max: 20, as: 'quantity', inline: true, costSuffix: ' each' });
-    expect(rule('swarm').steps).toContainEqual({ type: 'damageDice', dice: { count: { expr: 'results.quantity' }, sides: 8 } });
-    expect(rule('recover').steps[0]).toMatchObject({ type: 'choose', as: 'recovery', min: 1, max: 1, options: [{ id: 'hope' }, { id: 'stress' }] });
-    expect(rule('domain').steps[0]).toEqual({ type: 'require', when: { expr: 'loadoutCount("Splendor") >= 2' },
-      unavailable: 'Requires more matching domain cards in the active loadout' });
-    expect(rule('rise').steps).toContainEqual({ type: 'damageGate', gate: 'marksHp' });
-    expect(rule('rise').steps.at(-2)).toMatchObject({ type: 'change', resource: { track: 'stress' }, operation: 'clear', amount: 2 });
-    expect(rule('bulky').steps).toContainEqual({ type: 'adjustDamage', operation: 'markStress', amount: 2 });
-    expect(rule('fear').steps).toContainEqual({ type: 'changeFear', operation: 'gain', amount: 1 });
-    expect(rule('hidden').steps).toContainEqual({ type: 'damageDice', dice: { count: { expr: 'actor.base.proficiency' }, sides: 6 }, success: 6, hidden: true });
-    expect(rule('ward').steps).toContainEqual(expect.objectContaining({ type: 'damageDice', post: true, as: 'dice' }));
-    expect(rule('report').steps.at(-1)).toEqual({ type: 'report', text: 'Echo {{x}}: the attacker marks a {{Stress}}.' });
-    // 0 amounts and an empty report are no-ops in v1, so they leave nothing behind.
-    expect(rule('zeroes').steps).toEqual([]);
-    expect(convert(ITEM, 'items').rules.find(item => item.id === 'mitigation-mirror')!.steps[0]).toEqual({ type: 'consumeItem', amount: 1 });
-  });
-
-  it('rejects what v1 resolves differently or a v2 source cannot carry yet', () => {
-    const fail = (mitigation: Record<string, unknown>, resources: unknown[] = []) => {
-      try { convert({ resources, mitigation: [{ id: 'a', label: 'A', ...mitigation }] }); } catch (error) { return (error as CatalogValidationError).diagnostics[0]; }
-      return undefined;
-    };
-    expect(fail({ protectionZone: true })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/protectionZone' });
-    expect(fail({ gainHope: -1 })).toMatchObject({ code: 'v1-bounds', path: '/automation/mitigation/0/gainHope' });
-    expect(fail({ clearStress: 1.5 })).toMatchObject({ code: 'v1-bounds' });
-    expect(fail({ giveFear: -1 })).toMatchObject({ code: 'v1-bounds' });
-    expect(fail({ gainTokens: { resource: 'other', amount: 1 } })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/gainTokens/resource' });
-    expect(fail({ gainTokens: { resource: 'pool', amount: -1 } }, [{ id: 'pool', label: 'Pool', initial: 0 }])).toMatchObject({ code: 'v1-bounds' });
-    expect(fail({ hiddenRoll: true })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/hiddenRoll' });
-    expect(fail({ hiddenRoll: true, roll: { sides: 8 } })).toMatchObject({ code: 'v1-unsupported' });
-    expect(fail({ reportRoll: true })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/reportRoll' });
-    expect(fail({ patronDice: 'heal' })).toMatchObject({ code: 'v1-shape' });
-    // A consumed item needs an inventory source (v1 never offers the option of another source), so the entry stays v1.
-    expect(fail({ consumeItem: true })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/consumeItem' });
-  });
-
-  it('resolves every converting field exactly like v1 over randomized damage, sheets, pools and selections', () => {
-    const fields = resolve('Ward', FIELDS, 'classes', 1, 120), armor = resolve('Ward', FIELDS, 'armor', 3, 30), item = resolve('Item', ITEM, 'items', 2, 60);
+describe('the remaining mitigation options', () => {
+  it('resolves every option field over randomized damage, sheets, pools and selections', () => {
+    const fields = resolve('Ward', FIELDS, 'classes', 1, 120), armor = resolve('Ward', FIXTURES.fieldsOnArmor, 'armor', 3, 30);
+    const item = resolve('Item', FIXTURES.item, 'items', 2, 60);
     expect(fields.applied).toBeGreaterThan(50);
     expect(armor.applied).toBeGreaterThan(10);
     expect(item.applied).toBeGreaterThan(30);
-    // Recorded from the v1 options on the last v1 engine.
     expect([fields.digest, armor.digest, item.digest]).toEqual(['70a30a798d15d30d852500c7e2498fe24fab4cee',
       'cb6fa776baa56e563c5a3678a5caea82c1817743', '76f8713246223a9624dd9ac5ce2c36b1118a8e61']);
   }, 240_000);
 
-  it('resolves every converting catalog option exactly like v1', () => {
+  it('resolves every catalog option with these fields', () => {
     const sources = catalogSources();
     expect(sources.length).toBeGreaterThanOrEqual(24);
     const slots = new Set<Slot>();
-    const digests = sources.map(({ name, automation, category }, i) => {
-      slots.add(SLOTS[category]);
-      return [name, resolve(name, automation, category, 100 + i, 40).digest];
+    const digests = sources.map((source, i) => {
+      slots.add(SLOTS[source.category]);
+      return [source.name, resolve(source.name, source, source.category, 100 + i, 40).digest];
     });
     expect([...slots].sort()).toEqual(['armor', 'card', 'feature', 'item']);
-    expect(Object.fromEntries(digests)).toEqual(V1_CATALOG_DIGESTS);
+    expect(Object.fromEntries(digests)).toEqual(CATALOG_DIGESTS);
   }, 240_000);
 
-  it('shows the declared quantity and recovery controls and asks the host for the hidden roll as v1 does', () => {
-    const c = sheet('Ward', convert(FIELDS), random(5), 'feature');
+  it('shows the declared quantity and recovery controls and asks the host for the hidden roll', () => {
+    const c = sheet('Ward', structuredClone(FIELDS.automation), random(5), 'feature');
     const options = availableMitigations(c);
     const swarm = options.find(m => m.option.id === 'mitigation-swarm')!;
     expect(swarm.option).toMatchObject({ quantity: true, quantityLimit: 20, quantityPrompt: 'How many to spend', quantityCostSuffix: ' each' });

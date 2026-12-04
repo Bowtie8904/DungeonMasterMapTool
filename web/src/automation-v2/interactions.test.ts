@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type Feature } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
 import { sheetContext, sheetSources } from './dispatch';
 import { COMMIT_UNAVAILABLE, dialogInteractions, ROLL_REQUEST_UNAVAILABLE, unavailableCommit } from './interactions';
 import { CANCELLED } from './runtime';
@@ -83,7 +82,7 @@ describe('dialog interactions', () => {
   });
 });
 
-// Task TX2b: with the required texts, as "Banner" shows them with the labels these runs pass (no origin).
+// With the required texts, as "Banner" shows them with the labels these runs pass (no origin).
 const workflow: Automation = withTexts({ rules: [
   { id: 'setup', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'charge', label: 'Charge', initial: 3, max: 5 }] },
   { id: 'rally', label: 'Rally', trigger: { type: 'action' }, steps: [
@@ -99,7 +98,7 @@ const workflow: Automation = withTexts({ rules: [
 function setup() {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
-  c.features = [{ source: 'Class', name: 'Banner', text: '', automation: workflow as unknown as V1Automation } satisfies Feature];
+  c.features = [{ source: 'Class', name: 'Banner', text: '', automation: workflow } satisfies Feature];
   expect(syncAutomationState(c)).toBeUndefined();
   const { sources, problems } = sheetSources(c);
   expect(problems).toEqual([]);

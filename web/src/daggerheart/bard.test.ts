@@ -1,10 +1,10 @@
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
 import { updateCharacterAutomation } from './persist';
 
-const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 
 function bard() {
   const c = emptyCharacter('Bard');
@@ -17,7 +17,6 @@ function bard() {
 }
 
 describe('Bard automation', () => {
-  // v1 song/Rally Die/Heart of a Poet automation retired (task M2); only the catalog refresh remains here.
   it('refreshes existing Gifted Performer sheets with the split songs without duplicate features or lost usage', () => {
     const c = bard();
     c.features = c.features.filter(f => !['Epic Song', 'Heartbreaking Song'].includes(f.name));

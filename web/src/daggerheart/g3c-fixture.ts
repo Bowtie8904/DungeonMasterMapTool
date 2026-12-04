@@ -1,10 +1,9 @@
-// Shared fixture builders of G3c (cross-actor transfers): the claim batches the claimant's sheet sends for the converted Share the
-// Burden claim rule. g3c-transfer.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
-// which OnlineSessionServerTest replays through the real host beside v1's claim path.
+// Shared fixture builders of cross-actor transfers: the claim batches the claimant's sheet sends for the claim rule of the catalog
+// card Share the Burden. g3c-transfer.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
+// which OnlineSessionServerTest replays through the real host.
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
 import { buildRequestBatch } from '../automation-v2/batch';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
 import type { Automation as V2Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { installFakeDom } from '../automation-v2/test-dom';
@@ -25,16 +24,15 @@ export interface TransferCase { name: string; claimant: { hope: number; stress: 
 export const CASES: TransferCase[] = [
   // The Stress fits and the Hope track has room: 2 Stress move, and the caster gains 2 Hope.
   { name: 'share-the-burden', claimant: { hope: 2, stress: 3 }, caster: { stress: { marked: 4, max: 6 }, hope: { current: 1, max: 6 } }, amount: 2 },
-  // The caster's Hope track holds only one more: v1 reports the Hope actually gained.
+  // The caster's Hope track holds only one more: the report names the Hope actually gained.
   { name: 'share-the-burden-hope-capped', claimant: { hope: 2, stress: 3 }, caster: { stress: { marked: 4, max: 6 }, hope: { current: 5, max: 6 } }, amount: 2 },
 ];
 
+/** The catalog card Share the Burden as it is served; a fresh copy on every call. */
 export function shareTheBurden(): { name: string; automation: V2Automation } {
-  const catalog = liveCatalog<{ entries: { id: string }[] }>('domain-cards');
+  const catalog = liveCatalog<{ entries: { id: string; name: string; automation: V2Automation }[] }>('domain-cards');
   const entry = catalog.entries.find(item => item.id === 'share-the-burden')!;
-  const converted = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [entry] }).entries[0] as unknown as
-    { name: string; automation: V2Automation };
-  return { name: converted.name, automation: converted.automation };
+  return { name: entry.name, automation: entry.automation };
 }
 
 export function claimant(hope: number, stress: number): CharacterSheet {
@@ -58,7 +56,7 @@ export function report(source: string, item: TransferCase, name: string, automat
 
 /**
  * The claim batch the claimant's sheet sends for `item` (the host test fills in the message identity and the claimant); `edit` changes the
- * converted automation first (task TX4: a reworded report step).
+ * card's automation first (a reworded report step).
  */
 export async function claimBatch(item: TransferCase, edit?: (automation: V2Automation) => void): Promise<Record<string, unknown>> {
   installFakeDom();

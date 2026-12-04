@@ -1,9 +1,9 @@
 // Generic source-namespaced automation state (automation v2 backlog task B).
 // A v2 source's record receives the slots it declares once from the sheet's own fields (`usage`, `resources`, the known
-// stances, the unarmed trait...) on normalize/save; v1 sources run nowhere (task M2) and get no record.
+// stances, the unarmed trait...) on normalize/save; automation without rules runs nowhere and gets no record.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
-import type { Reset, Step } from '../automation-v2/schema';
+import { isAutomation, type Reset, type Step } from '../automation-v2/schema';
 import type { CharacterSheet } from './data';
 import { companionDeclaration } from './companion';
 
@@ -28,8 +28,6 @@ export interface ModeState { mode: string; effect?: string }
 export interface SourceState {
   /** Informational descriptor refreshed from the sheet; the record key is the identity. */
   source: { kind: SourceKind; name: string };
-  /** A v1 source's mirror record of an older save: never authoritative, dropped by the next `syncAutomationState` (task M2c). */
-  legacy?: true;
   resources?: Record<string, number>;
   counters?: Record<string, CounterState>;
   state?: Record<string, StateValue>;
@@ -57,8 +55,8 @@ const RESERVED = new Set(['__proto__', 'prototype', 'constructor']);
 const RESETS: ReadonlySet<string> = new Set(['rest', 'shortRest', 'longRest', 'scene', 'session']);
 const KINDS: ReadonlySet<string> = new Set(['feature', 'heritage', 'card', 'spell', 'borrowed', 'weapon', 'armor',
   'item', 'training', 'effect', 'effectFeature']);
-const RECORD_KEYS = ['source', 'legacy', 'resources', 'counters', 'state', 'entities', 'modes'] as const;
-/** Saved `usage` key suffixes; the v2 counter IDs they map to follow the v1 converter (see `counterIds`). */
+const RECORD_KEYS = ['source', 'resources', 'counters', 'state', 'entities', 'modes'] as const;
+/** Saved `usage` key suffixes and the counter IDs they map to (see `counterIds`). */
 const LEGACY_COUNTER = /^(.*):(action|roll|mitigation):([^:]*)$/;
 /** Copycat's borrowed-card keys and resource/pool IDs use this fixed prefix (copycat.ts). */
 const BORROWED_PREFIX = 'Copycat';
@@ -127,7 +125,6 @@ function validateSource(value: unknown, path: string): void {
   if (typeof source.kind !== 'string' || !KINDS.has(source.kind)) fail(`${path}/source/kind`, 'is not a supported source kind');
   if (typeof source.name !== 'string' || source.name.length > MAX_STATE_STRING)
     fail(`${path}/source/name`, `must be a string of at most ${MAX_STATE_STRING} characters`);
-  if (Object.hasOwn(record, 'legacy') && record.legacy !== true) fail(`${path}/legacy`, 'must be true when present');
   if (Object.hasOwn(record, 'resources'))
     idMap(record.resources, `${path}/resources`, (entry, at) => { if (!finite(entry)) fail(at, 'must be a finite number'); });
   if (Object.hasOwn(record, 'counters'))
@@ -229,12 +226,12 @@ function stateInstanceIds(value: unknown): string[] {
 
 /**
  * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid `instanceId` yet: the
- * v2 dispatch skips such a source until `assignInstanceIds` runs (task R3: a row just added from the compendium).
+ * v2 dispatch skips such a source until `assignInstanceIds` runs.
  */
 export function hasUnassignedV2Row(c: CharacterSheet): boolean {
   const sheet = c as unknown as Record<RowField, unknown>;
   const holdsV2 = (card: unknown): boolean => isRecord(card)
-    && (isV2(card.automation) || list(card.spells).some(spell => isRecord(spell) && isV2(spell.automation)));
+    && (isAutomation(card.automation) || list(card.spells).some(spell => isRecord(spell) && isAutomation(spell.automation)));
   // A Copycat card's borrowed card is a source of its own, keyed by the Copycat row's ID.
   return ROW_FIELDS.some(([field]) => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field])).some(row =>
     isRecord(row) && !isInstanceId(row.instanceId)
@@ -360,7 +357,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     for (const row of fields.flatMap(field => rows(field)))
       push({ key: row.instanceId as string, kind, name: nameOf(row), legacyKey: `${tag}:${nameOf(row)}`, automation: row.automation });
 
-  // Task J2: the first feature row declaring a companion (v1 `companion` or a v2 `companion` step); its trained options' sources.
+  // The first feature row declaring a companion; its trained options' sources.
   const owner = rows('features').find(f => isRecord(f.automation) && companionDeclaration(f.automation));
   const declared = owner && companionDeclaration(owner.automation) as unknown;
   const rules = isRecord(declared) ? declared : undefined;
@@ -389,18 +386,13 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
 // ---------------------------------------------------------------------------------------------------------
 // Seeding from sheet fields
 
-/** Discriminator shared with `automationKind` in automation-v2/catalog.ts: an own `rules` property is v2. */
-function isV2(automation: unknown): automation is Json {
-  return isRecord(automation) && Object.hasOwn(automation, 'rules');
-}
-
 /**
  * Declared slots. `pools` maps each shared resource's local ID to its pool ID: shared pools live in the sheet's
- * character-level `resources` map (task N1), so they are not slots of the source record.
+ * character-level `resources` map, so they are not slots of the source record.
  */
 interface Declared { resources: Set<string>; pools: Map<string, string>; counters: Set<string>; state: Set<string>; modes: Set<string> }
 
-function declarations(automation: Json): Declared {
+function declarations(automation: object): Declared {
   const declared: Declared = { resources: new Set(), pools: new Map(), counters: new Set(), state: new Set(), modes: new Set() };
   const walk = (steps: unknown, top: boolean): void => {
     for (const value of list(steps)) {
@@ -418,7 +410,7 @@ function declarations(automation: Json): Declared {
       else if (step.type === 'table') list(step.outcomes).forEach(outcome => { if (isRecord(outcome)) walk(outcome.steps, false); });
     }
   };
-  for (const rule of list(automation.rules)) if (isRecord(rule)) walk(rule.steps, true);
+  for (const rule of list((automation as Json).rules)) if (isRecord(rule)) walk(rule.steps, true);
   return declared;
 }
 
@@ -571,7 +563,7 @@ function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState 
 export type ResetEvent = 'shortRest' | 'longRest' | 'scene' | 'session';
 
 /**
- * The reset periods `event` refreshes, as v1 refreshes `usage`: a rest refreshes `rest`, `shortRest` and `scene` limits and a
+ * The reset periods `event` refreshes, as the sheet refreshes `usage`: a rest refreshes `rest`, `shortRest` and `scene` limits and a
  * long rest also `longRest` ones (`applyRest`); a scene end refreshes `scene` limits and a new session `scene` and `session`
  * ones (the host's `resetPeriod`).
  */
@@ -586,7 +578,7 @@ export function resetPeriods(event: ResetEvent): ReadonlySet<Reset> {
 
 /**
  * Refreshes every saved v2 counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
- * is removed, as v1 removes its `usage` entry, so the source reads it as unused. A v1 mirror record of an older save is left
+ * is removed, as its `usage` entry is, so the source reads it as unused. A record without counters is left
  * to the following `syncAutomationState`, which drops it. Invalid or newer saved state is left unchanged. Returns the number
  * of counters refreshed.
  */
@@ -595,7 +587,7 @@ export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState
   if (!state) return 0;
   let refreshed = 0;
   for (const record of Object.values(state.sources)) {
-    if (record.legacy || !record.counters) continue;
+    if (!record.counters) continue;
     for (const [id, counter] of Object.entries(record.counters)) {
       if (!periods.has(counter.per)) continue;
       delete record.counters[id];
@@ -610,7 +602,7 @@ export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState
 export interface MigrationProblem { source: string; name: string; message: string }
 
 /**
- * v2 sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` (task N1):
+ * v2 sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` :
  * a shared pool, which lives in that map, or a local resource whose record does not hold the value yet and would be
  * seeded from it. The value is kept unchanged; callers report these and do not run the source until the saved value is
  * repaired, rather than run it from its initial value. Call after `syncAutomationState`.
@@ -622,12 +614,12 @@ export function automationMigrationProblems(c: CharacterSheet): MigrationProblem
   const fields = new SheetFields(c, instances);
   const problems: MigrationProblem[] = [];
   for (const instance of instances) {
-    if (!isV2(instance.automation)) continue;
+    if (!isAutomation(instance.automation)) continue;
     const record = state?.sources[instance.key];
     const declared = declarations(instance.automation);
     const slots: Array<[string, string]> = [...[...declared.resources].map((id): [string, string] => [id, id]), ...declared.pools];
     for (const [id, saved] of slots) {
-      if (!declared.pools.has(id) && record && !record.legacy && record.resources && Object.hasOwn(record.resources, id)) continue;
+      if (!declared.pools.has(id) && record && record.resources && Object.hasOwn(record.resources, id)) continue;
       const key = `${instance.prefix}${saved}`;
       const invalid = fields.invalidResource(key);
       if (!invalid) continue;
@@ -645,7 +637,7 @@ function describeSaved(value: unknown): string {
 }
 
 /**
- * Task J1: whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
+ * Whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
  * form effect carries `transformation` and `group`, and a `form` of that group a v2 source of the sheet declares has the feature.
  */
 function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], instance: SourceInstance): boolean {
@@ -653,12 +645,12 @@ function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], 
   const effect = c.effects.find(item => item.id === id) as unknown as Json | undefined;
   if (!effect || !isRecord(effect.transformation) || typeof effect.group !== 'string') return false;
   const group = effect.group;
-  return instances.some(source => isV2(source.automation) && list(source.automation.rules).some(rule => isRecord(rule)
+  return instances.some(source => isAutomation(source.automation) && list(source.automation.rules).some(rule => isRecord(rule)
     && list(rule.steps).some(step => isRecord(step) && step.type === 'form' && step.group === group
       && list(step.features).some(feature => isRecord(feature) && feature.name === instance.name))));
 }
 
-/** Task J1: a carried record keeps only the resources, counters, state and modes the receiving feature declares. */
+/** A carried record keeps only the resources, counters, state and modes the receiving feature declares. */
 function declaredOnly(record: SourceState, declared: Declared): SourceState {
   const pick = <T>(map: Record<string, T> | undefined, ids: Set<string>) => {
     const kept = Object.fromEntries(Object.entries(map ?? {}).filter(([id]) => ids.has(id)));
@@ -669,9 +661,8 @@ function declaredOnly(record: SourceState, declared: Declared): SourceState {
 }
 
 /**
- * Assigns row instance IDs and refreshes the generic state (task B): v2 sources keep their records and receive absent declared
- * slots once from the sheet's fields. v1 sources run nowhere (task M2) and keep only a non-mirror record they already had; a
- * v1 mirror record (`legacy`) of an older save is dropped. Invalid or newer stored state is left untouched, and so is the
+ * Assigns row instance IDs and refreshes the generic state: sources keep their records and receive absent declared slots once
+ * from the sheet's fields. A source whose automation is not a v2 block runs nowhere and keeps only a record it already had. Invalid or newer stored state is left untouched, and so is the
  * whole state when the refresh would need more than `MAX_STATE_SOURCES` records; both return an actionable problem for the
  * caller to show. `copyRows` must be set when rows may be shared with stored input.
  */
@@ -691,34 +682,34 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
   const add = (key: string, record: SourceState | undefined) => {
     if (record) { sources[key] = record; count++; }
   };
-  // Task J1: v1 keys a Beastform feature's usage by its name (`feat:<name>`), so it survives the form: the saved record of a feature of
+  // A Beastform feature's usage is keyed by its name (`feat:<name>`), so it survives the form: the saved record of a feature of
   // an effect that is gone moves to the next feature of that name of a transformation form (`Effect.transformation`) whose family
   // (`group`) declares a feature of that name (a form's once-per-rest action stays spent when the character transforms again). An
   // effect that is not a form never takes such a record, and the record keeps only the slots the new feature declares.
   const present = new Set(instances.map(instance => instance.key));
   const orphans = new Map<string, string>();
   for (const [key, record] of Object.entries(previous))
-    if (!present.has(key) && !record.legacy && record.source.kind === 'effectFeature' && !orphans.has(record.source.name))
+    if (!present.has(key) && record.source.kind === 'effectFeature' && !orphans.has(record.source.name))
       orphans.set(record.source.name, key);
   const moved = new Set<string>();
   for (const instance of instances) {
     let existing = Object.hasOwn(previous, instance.key) ? previous[instance.key] : undefined;
-    const orphan = !existing && instance.kind === 'effectFeature' && isV2(instance.automation) && formFeatureOf(c, instances, instance)
+    const orphan = !existing && instance.kind === 'effectFeature' && isAutomation(instance.automation) && formFeatureOf(c, instances, instance)
       ? orphans.get(instance.name.slice(0, MAX_STATE_STRING)) : undefined;
     if (orphan !== undefined && !moved.has(orphan)) {
       existing = declaredOnly(previous[orphan], declarations(instance.automation as Json));
       moved.add(orphan);
     }
-    const kept = existing && !existing.legacy ? existing : undefined;
+    const kept = existing;
     const overflow: Overflow = (section, needed) => {
       overflowed ??= `Automation state was not updated: ${instance.name.slice(0, 80)} would need ${needed} saved ${section} entries, more than the limit of `
         + `${MAX_STATE_ITEMS}. The previously saved state is kept unchanged; remove unused resources, counters or state from that source, then save again.`;
     };
-    add(instance.key, isV2(instance.automation) ? seededRecord(instance, declaredSlots(fields, instance, declarations(instance.automation)), kept, overflow)
+    add(instance.key, isAutomation(instance.automation) ? seededRecord(instance, declaredSlots(fields, instance, declarations(instance.automation)), kept, overflow)
       : kept);
   }
   for (const [key, record] of Object.entries(previous))
-    if (!present.has(key) && !record.legacy && !moved.has(key)) add(key, record);
+    if (!present.has(key) && !moved.has(key)) add(key, record);
   if (overflowed) return overflowed;
   if (count > MAX_STATE_SOURCES)
     return `Automation state was not updated: ${count} sources need saved state, more than the limit of ${MAX_STATE_SOURCES}. `

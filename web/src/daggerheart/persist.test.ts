@@ -248,8 +248,8 @@ describe('chat inventory synchronization', () => {
     const c = mockCharacter();
     c.inventory = [{ name: 'Custom recipe', type: 'gear', qty: 1, custom: true }];
     updateCharacterAutomation(c, [{
-      format: 'dmmap-daggerheart', version: 1, label: 'Items', category: 'items', entries: [{ id: 'recipe', name: 'Custom recipe', automation: {
-        actions: [{ id: 'craft', label: 'Craft', timing: 'downtime' }], rest: { extraMoves: 1 },
+      format: 'dmmap-daggerheart', version: 2, label: 'Items', category: 'items', entries: [{ id: 'recipe', name: 'Custom recipe', automation: {
+        rules: [{ id: 'rest', trigger: { type: 'passive' }, steps: [{ type: 'restConfig', extraMoves: 1 }] }],
       } }],
     }]);
     expect(c.inventory[0].automation).toBeUndefined();

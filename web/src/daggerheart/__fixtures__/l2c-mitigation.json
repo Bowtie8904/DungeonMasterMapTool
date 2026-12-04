@@ -1,0 +1,87 @@
+{
+ "plating": {
+  "rules": [
+   {
+    "id": "mitigation-plate",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Plate",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Plate"
+    }
+   }
+  ]
+ },
+ "reservoir": {
+  "rules": [
+   {
+    "id": "overflow-hope",
+    "trigger": {
+     "type": "event",
+     "event": "armor.cleared"
+    },
+    "condition": {
+     "expr": "event.armor.requested > event.armor.cleared"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ },
+ "sturdy": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ }
+}

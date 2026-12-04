@@ -1,17 +1,15 @@
-// D2-a: `rollTrait` (chooseTrait) beside the rest of the roll pipeline on the real attack dialog: passive roll
-// modifiers keyed to the new and the old trait, Experience, advantage, and several trait-swapping options. The v1 half
-// was retired with the v1 engine (task M2); the snapshots hold the results v1 produced.
+// `rollTrait` (a trait-swapping option) beside the rest of the roll pipeline on the real attack dialog: passive roll modifiers
+// keyed to the new and the old trait, Experience, advantage, and several trait-swapping options. The keyed modifiers and the
+// second swap are frozen in __fixtures__/d2a-roll-trait.json.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
-import type { Category } from '../automation-v2/schema';
+import type { Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { syncAutomationState } from './automation-state';
-import { convertedFor } from '../automation-v2/test-texts';
-import type { TextNames } from '../automation-v2/required-texts';
 import { emptyCharacter, type Weapon } from './data';
-import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import { liveCatalog } from '../catalog-fixtures';
+import FIXTURES from './__fixtures__/d2a-roll-trait.json';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 
@@ -19,11 +17,8 @@ const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trai
 const FIGHTER = (() => {
   return (liveCatalog('domain-cards').entries as { id: string; automation: Automation }[]).find(item => item.id === 'versatile-fighter')!.automation;
 })();
-const OTHER_SWAP: Automation = { rollOptions: [{ id: 'swap2', label: 'Other swap', roll: 'attack', weapon: 'any', chooseTrait: true, defaultOn: true }] };
-
-// Task TX3a: named as the sheet row that holds it shows it.
-const converted = (automation: Automation, category: Category, names: TextNames): Automation =>
-  'rules' in automation ? automation : convertedFor<Automation>(automation, category, names);
+/** A second trait-swapping option ("Other swap", default on), its texts named as the card "Other Swap" shows them. */
+const OTHER_SWAP = FIXTURES['Other Swap'] as unknown as Automation;
 
 interface Card { name: string; automation: Automation }
 function sheet(cards: Card[], modifiers: Automation | undefined): Sheet {
@@ -32,9 +27,9 @@ function sheet(cards: Card[], modifiers: Automation | undefined): Sheet {
   c.hope.on = 4; c.stress.on = 2; c.hope.slots = 6; c.stress.slots = 6; c.proficiency.on = 2;
   const set = (name: string, mod: number) => { c.traits.find(trait => trait.name === name)!.mod = mod; };
   set('Strength', 1); set('Agility', 2); set('Finesse', 0); set('Instinct', 1); set('Presence', -1); set('Knowledge', 3);
-  if (modifiers) c.features = [{ source: 'Class', name: 'Keyed', text: '', automation: converted(modifiers, 'classes', { source: 'Keyed', origin: 'Class' }) }];
+  if (modifiers) c.features = [{ source: 'Class', name: 'Keyed', text: '', automation: structuredClone(modifiers) }];
   c.loadout = cards.map(card => ({ name: card.name, level: 3, domain: 'Blade', type: 'Ability', recall: 1, text: '',
-    automation: converted(card.automation, 'domain-cards', { source: card.name }) }));
+    automation: structuredClone(card.automation) }));
   c.experiences = [{ name: 'Trail', mod: 2 }];
   c.activeWeapons.push({ ...SWORD });
   expect(syncAutomationState(c)).toBeUndefined();
@@ -71,7 +66,7 @@ async function play(c: Sheet, how: Play) {
   if (how.advantage) await dialog.buttons().find(button => button.text().startsWith('Advantage'))!.click();
   await settle();
   const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => /Modifier/.test(text));
-  // v2 rows follow the v1 rows in the dialog whatever their source order, so rows are compared as a set.
+  // Rows are compared as a set, whatever their source order.
   const defaults = rows.map(row => `${row.text().split(' - ')[0]}=${row.querySelector('select')?.value}`).sort();
   vi.spyOn(Math, 'random').mockReturnValue(0);
   await dialog.buttons('Roll to chat')[0].click();
@@ -82,7 +77,8 @@ async function play(c: Sheet, how: Play) {
     contributions: sent.contributions?.map(part => [part.label, part.expression]) } };
 }
 
-const KEYED: Automation = { modifiers: [{ roll: 'trait:Finesse', value: 2 }, { roll: 'trait:Strength', value: 5 }, { roll: 'trait:Knowledge', value: -1 }] } as unknown as Automation;
+/** Passive roll modifiers of the class feature "Keyed": +2 to Finesse, +5 to Strength and -1 to Knowledge rolls. */
+const KEYED = FIXTURES.Keyed as unknown as Automation;
 
 describe('D2-a rollTrait on the real attack dialog', () => {
   it.each(['Finesse', 'Strength', 'Knowledge', undefined] as const)(

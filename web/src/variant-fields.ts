@@ -118,7 +118,7 @@ export function variantFields(entry: CatalogObject): VariantField[] {
       if (!isCatalogObject(value)) return;
       const formula = v2DiceFormula(value);
       if (formula !== undefined) {
-        // A v2 dice object (`{count, sides, bonus?}`) is one dice formula, as the v1 `"1d4"` string it was converted from.
+        // A dice object (`{count, sides, bonus?}`) is one dice formula, like the text `"1d4"`.
         const section = sectionOf(chain);
         const base = KEY_LABELS[String(path[path.length - 1])] ?? 'Dice';
         const count = (seen.get(`${section}|${base}`) ?? 0) + 1;
@@ -195,12 +195,11 @@ export function writeField(entry: CatalogObject, field: VariantField, raw: strin
 }
 
 /**
- * Why a customized copy cannot be saved: a v2 automation block of it (the entry's, or a feature's or spell's) that no
- * longer validates, with the field path and reason; '' when it is valid. v1 automation is not checked here (the host's
- * catalog validation reads it, and an unconvertible v1 source keeps running on v1).
+ * Why a customized copy cannot be saved: an automation block of it (the entry's, or a feature's or spell's) that does not
+ * validate or is not a v2 block, with the field path and reason; '' when it is valid.
  */
 export function variantAutomationProblem(category: string, variant: CatalogObject): string {
-  // The live loader's per-source check: only explicit v2 blocks are validated (no on-load conversion).
+  // The live loader's per-source check.
   const { problems } = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 1, category, entries: [variant] }, category);
   const diagnostics = problems.flatMap(problem => problem.diagnostics);
   return diagnostics.length ? `This change makes the copy's automation invalid, so it cannot be saved: ${diagnostics

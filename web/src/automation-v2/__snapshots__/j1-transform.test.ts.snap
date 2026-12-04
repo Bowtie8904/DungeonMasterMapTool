@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Agile Scout as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Agile Scout 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -35,7 +35,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Agile Scout as v1 build
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Aquatic Predator as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Aquatic Predator 1`] = `
 {
   "canCast": false,
   "evasion": 4,
@@ -70,7 +70,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Aquatic Predator as v1 
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Aquatic Scout as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Aquatic Scout 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -105,7 +105,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Aquatic Scout as v1 bui
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Armored Sentry as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Armored Sentry 1`] = `
 {
   "canCast": false,
   "evasion": 1,
@@ -140,7 +140,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Armored Sentry as v1 bu
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Epic Aquatic Beast as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Epic Aquatic Beast 1`] = `
 {
   "canCast": false,
   "evasion": 3,
@@ -175,7 +175,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Epic Aquatic Beast as v
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Great Predator as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Great Predator 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -210,7 +210,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Great Predator as v1 bu
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Great Winged Beast as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Great Winged Beast 1`] = `
 {
   "canCast": false,
   "evasion": 3,
@@ -245,7 +245,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Great Winged Beast as v
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Household Friend as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Household Friend 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -280,7 +280,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Household Friend as v1 
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Massive Behemoth as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Massive Behemoth 1`] = `
 {
   "canCast": false,
   "evasion": 1,
@@ -316,7 +316,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Massive Behemoth as v1 
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Mighty Lizard as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Mighty Lizard 1`] = `
 {
   "canCast": false,
   "evasion": 1,
@@ -351,7 +351,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Mighty Lizard as v1 bui
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Mighty Strider as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Mighty Strider 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -386,7 +386,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Mighty Strider as v1 bu
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Mythic Aerial Hunter as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Mythic Aerial Hunter 1`] = `
 {
   "canCast": false,
   "evasion": 4,
@@ -421,7 +421,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Mythic Aerial Hunter as
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Nimble Grazer as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Nimble Grazer 1`] = `
 {
   "canCast": false,
   "evasion": 3,
@@ -456,7 +456,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Nimble Grazer as v1 bui
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Pack Predator as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Pack Predator 1`] = `
 {
   "canCast": false,
   "evasion": 1,
@@ -491,7 +491,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Pack Predator as v1 bui
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Pouncing Predator as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Pouncing Predator 1`] = `
 {
   "canCast": false,
   "evasion": 3,
@@ -526,7 +526,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Pouncing Predator as v1
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Powerful Beast as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Powerful Beast 1`] = `
 {
   "canCast": false,
   "evasion": 1,
@@ -561,7 +561,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Powerful Beast as v1 bu
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Stalking Arachnid as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Stalking Arachnid 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -596,7 +596,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Stalking Arachnid as v1
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Striking Serpent as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Striking Serpent 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -631,7 +631,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Striking Serpent as v1 
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Terrible Lizard as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Terrible Lizard 1`] = `
 {
   "canCast": false,
   "evasion": 2,
@@ -666,7 +666,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Terrible Lizard as v1 b
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes Winged Beast as v1 builds it 1`] = `
+exports[`transformations (Druid Beastform) > composes Winged Beast 1`] = `
 {
   "canCast": false,
   "evasion": 3,
@@ -701,7 +701,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes Winged Beast as v1 buil
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes the evolved or hybrid Legendary Beast as v1, with its Stress 1`] = `
+exports[`transformations (Druid Beastform) > composes the evolved or hybrid Legendary Beast, with its Stress 1`] = `
 {
   "canCast": false,
   "evasion": 3,
@@ -736,7 +736,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes the evolved or hybrid L
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes the evolved or hybrid Legendary Hybrid as v1, with its Stress 1`] = `
+exports[`transformations (Druid Beastform) > composes the evolved or hybrid Legendary Hybrid, with its Stress 1`] = `
 {
   "canCast": false,
   "evasion": 3,
@@ -771,7 +771,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes the evolved or hybrid L
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > composes the evolved or hybrid Mythic Beast as v1, with its Stress 1`] = `
+exports[`transformations (Druid Beastform) > composes the evolved or hybrid Mythic Beast, with its Stress 1`] = `
 {
   "canCast": false,
   "evasion": 5,
@@ -806,7 +806,7 @@ exports[`J1 browser parity with v1 (druid.ts) > composes the evolved or hybrid M
 }
 `;
 
-exports[`J1 browser parity with v1 (druid.ts) > transforms the Yeti Coat's wearer into the class catalog's Powerful Beast for the scene, as v1 1`] = `
+exports[`transformations (Druid Beastform) > transforms the Yeti Coat's wearer into the class catalog's Powerful Beast for the scene 1`] = `
 {
   "canCast": false,
   "evasion": 1,

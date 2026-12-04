@@ -1,11 +1,7 @@
-import { v1Catalog, liveCatalog } from '../catalog-fixtures';
-// G3c: cross-actor transfers. Share the Burden (`ChatBenefit.transferStress`) converts to a claim rule whose steps also change the
-// inviting character (`event.claim.source`); `transferHope` and `distributeHope` stay unconverted until K supplies the party's
-// data. OnlineSessionServerTest replays the fixture's claim batches through the real host beside v1's claimActionBenefit.
+// Cross-actor transfers. Share the Burden is a claim rule whose steps also change the inviting character (`event.claim.source`).
+// OnlineSessionServerTest replays the fixture's claim batches through the real host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadCatalogSources } from '../automation-v2/catalog';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { runRule } from '../automation-v2/runtime';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
@@ -26,20 +22,13 @@ async function sequentially() {
   return cases;
 }
 
-function convert(automation: Record<string, unknown>, category = 'domain-cards') {
-  return () => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: category as 'domain-cards', entries: [{ id: 'x', name: 'X', automation }] });
-}
-
-describe('G3c Share the Burden conversion', () => {
-  it('converts the catalog card, and the shared fixture is what the converter produces', async () => {
-    const raw = liveCatalog<{ entries: { id: string }[] } & Record<string, unknown>>('domain-cards');
-    const { legacy } = loadCatalogSources({ ...raw, entries: raw.entries.filter(item => item.id === 'share-the-burden') });
-    expect(legacy).toEqual([]);
+describe('Share the Burden claim rule', () => {
+  it('holds the catalog card\'s claim rule, and the shared fixture holds the catalog card', async () => {
     const { automation } = shareTheBurden();
     if (process.env.G3C_WRITE === '1')
-      writeFileSync(fixturePath, JSON.stringify({ description: 'G3c cross-actor transfers. `converted` is the v2 automation the converter produces for Share the Burden (asserted by '
-        + 'g3c-transfer.test.ts); `cases` hold the claim batches the claimant\'s sheet sends for it. OnlineSessionServerTest runs v1\'s claimActionBenefit and these batches '
-        + 'through the real host and compares the sheets.', converted: { id: 'share-the-burden', automation },
+      writeFileSync(fixturePath, JSON.stringify({ description: 'Cross-actor transfers. `converted` is the automation of the catalog card Share the Burden (asserted by '
+        + 'g3c-transfer.test.ts); `cases` hold the claim batches the claimant\'s sheet sends for it. OnlineSessionServerTest runs these batches '
+        + 'through the real host.', converted: { id: 'share-the-burden', automation },
         cases: await sequentially() }, null, 1) + '\n');
     const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as Fixture;
     expect(fixture.converted.automation).toEqual(automation);
@@ -68,31 +57,15 @@ describe('G3c Share the Burden conversion', () => {
       amount: 1, target: source }] } as never;
     expect(() => validateCatalog(action as never)).toThrow(/event/);
   });
-
-  it('rejects the v1 combinations that have no lossless conversion', () => {
-    const benefit = (extra: Record<string, unknown>) => convert({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', transferStress: true, ...extra }] }] });
-    expect(benefit({ steps: [{ op: 'gain', resource: 'hope', amount: 1 }] })).toThrow(/ignores its steps/);
-    expect(() => benefit({ exclusiveClaim: true, cost: { hope: 1 }, report: { text: 'Done.' } })()).not.toThrow();
-    // transferStress: false is v1's ordinary benefit.
-    expect(() => convert({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', transferStress: false,
-      steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] }] })()).not.toThrow();
-  });
-
-  it('converts transferHope and distributeHope since task K7 (host-linked actor data)', () => {
-    const raw = v1Catalog<{ entries: { name: string }[] } & Record<string, unknown>>('communities');
-    expect(loadCatalogSources({ ...raw, entries: raw.entries.filter(item => item.name === 'Hearthborne') }).legacy).toEqual([]);
-    const classes = v1Catalog<{ entries: { features?: { name: string }[] }[] } & Record<string, unknown>>('classes');
-    expect(loadCatalogSources({ ...classes, entries: classes.entries.filter(item => item.features?.some(feature => feature.name === 'Aid of the Spirits')) }).legacy).toEqual([]);
-  });
 });
 
-describe('G3c Share the Burden on the claimant\'s sheet', () => {
+describe('Share the Burden on the claimant\'s sheet', () => {
   for (const item of CASES) {
-    it(`claims ${item.name} as v1's host transfers it`, async () => {
+    it(`claims ${item.name} and transfers the Stress to the inviting character`, async () => {
       const batch = await claimBatch(item);
       const stress = item.claimant.stress, caster = item.caster;
       const hopeGained = Math.min(item.amount, caster.hope.max - caster.hope.current);
-      // v1: the claimant clears the Stress, the caster marks it and gains Hope capped by its Hope track.
+      // The claimant clears the Stress, the caster marks it and gains Hope capped by its Hope track.
       expect((batch.operations as { type: string }[]).filter(operation => operation.type === 'change')).toEqual([
         expect.objectContaining({ type: 'change', operation: 'clear', amount: item.amount, resource: { resource: { actor: 'ally', track: 'stress' } },
           before: stress, after: stress - item.amount }),
@@ -105,7 +78,7 @@ describe('G3c Share the Burden on the claimant\'s sheet', () => {
     });
   }
 
-  it('names the reported gain on the report operation, whatever the report step\'s wording (task TX4)', async () => {
+  it('names the reported gain on the report operation, whatever the report step\'s wording', async () => {
     const reworded = '{to} +{hope} Hoffnung ({amount} Stress von {from})';
     const batch = await claimBatch(CASES[1], automation => {
       const step = automation.rules.find(rule => rule.id === 'action-use-claim-transfer')!.steps.find(item => item.type === 'report')!;
@@ -123,7 +96,7 @@ describe('G3c Share the Burden on the claimant\'s sheet', () => {
     for (const item of fixture.cases) expect(await claimBatch(item), item.name).toEqual(item.batch);
   });
 
-  it('offers the amount from the claimant\'s marked Stress and the inviting character\'s free slots, as v1\'s dialog does', async () => {
+  it('offers the amount from the claimant\'s marked Stress and the inviting character\'s free slots', async () => {
     installFakeDom();
     const item = CASES[0];
     const { name, automation } = shareTheBurden();

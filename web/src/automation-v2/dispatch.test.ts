@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
 import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
 import type { Automation } from './schema';
 import { withTexts } from './test-texts';
 
 const feature = (name: string, automation: unknown): Feature =>
-  ({ source: 'Class', name, text: '', automation: automation as V1Automation });
+  ({ source: 'Class', name, text: '', automation: automation as Automation });
 const card = (name: string, automation: unknown): DomainCard =>
-  ({ level: 1, domain: 'Grace', type: 'Ability', name, text: '', recall: 0, automation: automation as V1Automation });
+  ({ level: 1, domain: 'Grace', type: 'Ability', name, text: '', recall: 0, automation: automation as Automation });
 
-// Task TX2b: with the required texts, as the class feature row "Surge" shows them.
+// With the required texts, as the class feature row "Surge" shows them.
 const surge: Automation = withTexts({ rules: [
   { id: 'setup', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'charge', label: 'Charge', initial: 0, max: 3 }] },
   { id: 'surge', label: 'Surge', trigger: { type: 'action' }, steps: [
@@ -20,6 +19,7 @@ const surge: Automation = withTexts({ rules: [
   ] },
   { id: 'loaded', label: 'Loaded', trigger: { type: 'action' }, condition: { expr: 'resources.charge > 0' }, steps: [] },
 ] }, 'Surge', 'Class');
+// Automation without rules is not a v2 source and never runs.
 const rally = { actions: [{ id: 'rally', label: 'Rally', cost: { hope: 1 } }] };
 
 function sheet(): CharacterSheet {
@@ -41,7 +41,7 @@ describe('v2 sheet dispatch', () => {
     expect(sheetActor(c, 'self').effects).toEqual([{ id: 'effect-1', key: 'Ward', source: 'feature-123' }]);
   });
 
-  it('enumerates valid v2 sources, reports invalid ones, and skips v1 sources', () => {
+  it('enumerates valid v2 sources, reports invalid ones, and skips automation without rules', () => {
     const c = sheet();
     const { sources, problems } = sheetSources(c);
     expect(sources.map(source => [source.name, source.category, source.key])).toEqual([

@@ -1,0 +1,169 @@
+{
+ "Trait buff": {
+  "key": "Trait buff",
+  "name": "Trait buff",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "trait.Agility",
+       "value": 5
+      }
+     ]
+    }
+   ]
+  },
+  "until": "manual"
+ },
+ "Armor buff": {
+  "key": "Armor buff",
+  "name": "Armor buff",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "armorScore",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  "until": "manual"
+ },
+ "HP lock": {
+  "key": "HP lock",
+  "name": "HP lock",
+  "kind": "debuff",
+  "stacking": "replaceKey",
+  "lockedHp": 1,
+  "until": "rest"
+ },
+ "Buff": {
+  "key": "Buff",
+  "name": "Buff",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "trait.Agility",
+       "value": 5
+      }
+     ]
+    },
+    {
+     "id": "modifiers-1",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "evasion",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  "until": "manual"
+ },
+ "Manual override": {
+  "key": "Manual override",
+  "name": "Manual override",
+  "kind": "debuff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "armorScore",
+       "value": -1
+      }
+     ]
+    }
+   ]
+  },
+  "until": "manual",
+  "source": "manual:armor-slots"
+ },
+ "Armor buff from an Armor feature": {
+  "key": "Armor buff",
+  "name": "Armor buff",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "armorScore",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  "until": "manual",
+  "source": "Armor feature"
+ },
+ "Evasion buff": {
+  "key": "Evasion buff",
+  "name": "Evasion buff",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "evasion",
+       "value": 3
+      }
+     ]
+    }
+   ]
+  },
+  "until": "manual"
+ }
+}

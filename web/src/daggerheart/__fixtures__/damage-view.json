@@ -1,0 +1,347 @@
+{
+ "Mist effect": {
+  "key": "Mist",
+  "name": "Mist",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "automation": {
+   "rules": [
+    {
+     "id": "mitigation-immune",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Physical immunity",
+     "steps": [
+      {
+       "type": "adjustDamage",
+       "operation": "negate"
+      }
+     ],
+     "texts": {
+      "name": "Mist",
+      "option": "Physical immunity"
+     }
+    }
+   ]
+  },
+  "id": "mist",
+  "until": "manual"
+ },
+ "Rise": {
+  "rules": [
+   {
+    "id": "mitigation-rise",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Rise Up",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "damageGate",
+      "gate": "marksHp"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "clear",
+      "amount": 1,
+      "as": "stressCleared"
+     },
+     {
+      "type": "report",
+      "text": "{source}: cleared {cleared} Stress.",
+      "values": {
+       "cleared": {
+        "expr": "results.stressCleared"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Rise Up"
+    }
+   }
+  ]
+ },
+ "Protection": {
+  "rules": [
+   {
+    "id": "mitigation-armor",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Flexible armor",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Flexible armor"
+    }
+   },
+   {
+    "id": "mitigation-tokens",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Spend protection",
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "How many to spend",
+      "min": 1,
+      "max": 20,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " each"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Spend protection"
+    }
+   },
+   {
+    "id": "mitigation-recovery",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Recover",
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Not Done Yet (automatic on Severe damage)",
+      "min": 1,
+      "max": 1,
+      "as": "recovery",
+      "options": [
+       {
+        "id": "hope",
+        "label": "Gain 1 Hope"
+       },
+       {
+        "id": "stress",
+        "label": "Clear 1 Stress"
+       }
+      ],
+      "inline": {
+       "default": {
+        "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
+       },
+       "ariaLabel": "Not Done Yet recovery"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(results.recovery, \"stress\")"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "stress"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "as": "cleared"
+       },
+       {
+        "type": "report",
+        "text": "Not Done Yet: cleared {amount} Stress.",
+        "values": {
+         "amount": {
+          "expr": "results.cleared"
+         }
+        }
+       }
+      ],
+      "else": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "gained"
+       },
+       {
+        "type": "report",
+        "text": "Not Done Yet: gained {amount} Hope.",
+        "values": {
+         "amount": {
+          "expr": "results.gained"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Recover"
+    }
+   }
+  ]
+ },
+ "Unyielding Armor": {
+  "rules": [
+   {
+    "id": "mitigation-hidden",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Unyielding Armor",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": {
+        "expr": "actor.base.proficiency"
+       },
+       "sides": 6
+      },
+      "success": 6,
+      "hidden": true
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "saveArmor",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Unyielding Armor"
+    }
+   }
+  ]
+ },
+ "Guard": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "mitigation-ward",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-ward",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Ward",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "mitigation-ward"
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"physical\""
+      },
+      "unavailable": "Physical damage only"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "description": "Once per scene.",
+    "texts": {
+     "option": "{label}: halve physical damage",
+     "name": "{source}"
+    }
+   },
+   {
+    "id": "mitigation-plate",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Plate",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "armorSeverity",
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "armorCost",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Plate"
+    }
+   }
+  ]
+ }
+}

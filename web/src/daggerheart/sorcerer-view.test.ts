@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { CompendiumFile } from './compendium';
 import { openRollDialog, renderSheetView, type RollRequest } from './view';
@@ -73,7 +73,6 @@ function setup() {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-// v1 die overrides (Runic Adrenaline, Lightheaded, helper dice), the Sorcerer dialogs and v1 help effects were retired (task M2).
 describe('Automatic Duality dice', () => {
   function open(c: CharacterSheet, targets = ['action', 'trait:Agility']) {
     const body = setup();
@@ -106,7 +105,7 @@ describe('Automatic Duality dice', () => {
 });
 
 describe('Grouped class features', () => {
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+  const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 
   it('groups only the four opted-in feature families, retaining Focus as its own feature', () => {
     const groups = catalog.entries.flatMap(entry => groupFeatures(entry.features ?? []))
@@ -119,7 +118,7 @@ describe('Grouped class features', () => {
   });
 
   it('does not hide missing, duplicate, or unrelated features', () => {
-    const parent = { name: 'Parent', source: 'one', automation: { groupGrantedFeatures: true, grantsFeatures: ['Child', 'Missing'] } };
+    const parent = { name: 'Parent', source: 'one', automation: { rules: [], presentation: { groupGrantedFeatures: true as const, grantsFeatures: ['Child', 'Missing'] } } };
     const child = { name: 'Child', source: 'one' };
     const other = { name: 'Child', source: 'two' };
     expect(groupFeatures([other, parent, child])).toEqual([
@@ -133,13 +132,13 @@ describe('Grouped class features', () => {
     expect(groupFeatures([parent, secondParent, child]).every(group => group.children.length === 0)).toBe(true);
   });
 
-  it('refreshes legacy parent metadata and retains spent song uses', () => {
+  it('refreshes missing parent metadata and retains spent song uses', () => {
     const c = emptyCharacter('Bard');
     c.className = 'Bard';
     c.subclass = 'Troubadour';
     c.features = catalog.entries.find(e => e.id === 'bard-troubadour-foundation')!.features!
       .map(f => ({ ...structuredClone(f), source: 'Subclass foundation - Troubadour' }));
-    delete c.features[0].automation!.groupGrantedFeatures;
+    delete c.features[0].automation!.presentation!.groupGrantedFeatures;
     c.usage['feat:Relaxing Song'] = { used: 1, per: 'longRest' };
     updateCharacterAutomation(c, [catalog]);
     const group = groupFeatures(c.features).find(g => g.feature.name === 'Gifted Performer')!;

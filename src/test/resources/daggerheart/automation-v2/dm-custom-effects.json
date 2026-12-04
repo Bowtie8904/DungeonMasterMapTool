@@ -1,5 +1,5 @@
 {
-  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1; mitigation presets convert since task L3, penalty dice as subtracted rollModifier dice since task M3b). rollMatching: whether a posted roll (its source tags, Duality or not) spends a use of an effect expiring on consumeOn, as the host's v1 DmCustomEffects.matchingRolls decides and the v2 dm-use-on-roll rule must.",
+  "description": "DM dialog definitions and the v2 instance DmCustomEffects.create builds from each (id \"dm-fixture\"); null when a definition cannot be built as v2. rollMatching: which rolls (source tags, Duality or not) spend a use of an effect consumed on a roll tag.",
   "rollMatching": [
     {"consumeOn": "action", "tags": ["action"], "duality": true, "spends": true},
     {"consumeOn": "action", "tags": ["reaction"], "duality": true, "spends": false},
@@ -64,64 +64,6 @@
           {
             "type": "narrative",
             "text": "Glows."
-          }
-        ]
-      },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Blessing",
-        "kind": "buff",
-        "until": "scene",
-        "dmManaged": true,
-        "text": "Holy light.\nGlows.",
-        "dmUsesRemaining": 2,
-        "dmUsesMax": 2,
-        "modifiers": [
-          {
-            "stat": "evasion",
-            "value": 1
-          },
-          {
-            "roll": "attack",
-            "value": 1,
-            "dice": "1d4"
-          },
-          {
-            "stat": "hpSlots",
-            "value": 1
-          }
-        ],
-        "rollOptions": [
-          {
-            "id": "part-3",
-            "label": "Blessing",
-            "roll": "action",
-            "value": 2,
-            "hostOwned": true,
-            "dice": "1d6",
-            "advantage": "advantage",
-            "cost": {
-              "hope": 1
-            },
-            "defaultOn": true,
-            "exclusive": "dm-effect:dm-fixture"
-          }
-        ],
-        "actions": [
-          {
-            "id": "part-4",
-            "label": "Recover",
-            "hostOwned": true,
-            "cost": {
-              "hope": 1
-            },
-            "steps": [
-              {
-                "op": "clear",
-                "resource": "stress",
-                "amount": 1
-              }
-            ]
           }
         ]
       },
@@ -332,39 +274,6 @@
           }
         ]
       },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Fleeting Blessing",
-        "kind": "buff",
-        "until": "manual",
-        "dmManaged": true,
-        "text": "",
-        "dmUsesRemaining": 2,
-        "dmUsesMax": 2,
-        "dmConsumeOnRoll": "action",
-        "rollOptions": [
-          {
-            "id": "part-0",
-            "label": "Fleeting Blessing",
-            "roll": "action",
-            "value": 1,
-            "hostOwned": true,
-            "cost": {
-              "stress": 1
-            },
-            "exclusive": "dm-effect:dm-fixture"
-          },
-          {
-            "id": "part-1",
-            "label": "Fleeting Blessing",
-            "roll": "reaction",
-            "value": 0,
-            "hostOwned": true,
-            "advantage": "disadvantage",
-            "exclusive": "dm-effect:dm-fixture"
-          }
-        ]
-      },
       "v2": {
         "key": "Fleeting Blessing",
         "name": "Fleeting Blessing",
@@ -522,41 +431,6 @@
           }
         ]
       },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Hex",
-        "kind": "debuff",
-        "until": "longRest",
-        "dmManaged": true,
-        "text": "",
-        "dmUsesRemaining": 1,
-        "dmUsesMax": 1,
-        "dmConsumeOnRoll": "magicdamage",
-        "modifiers": [
-          {
-            "roll": "spelldamage",
-            "value": -1
-          },
-          {
-            "stat": "trait.Agility",
-            "value": -1
-          }
-        ],
-        "actions": [
-          {
-            "id": "part-2",
-            "label": "Drain",
-            "hostOwned": true,
-            "steps": [
-              {
-                "op": "clear",
-                "resource": "hope",
-                "amount": 1
-              }
-            ]
-          }
-        ]
-      },
       "v2": {
         "key": "Hex",
         "name": "Hex",
@@ -689,17 +563,6 @@
           }
         ]
       },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Shaken",
-        "kind": "debuff",
-        "until": "session",
-        "dmManaged": true,
-        "text": "Your voice wavers.",
-        "dmUsesRemaining": 3,
-        "dmUsesMax": 3,
-        "dmConsumeOnRoll": "trait:Presence"
-      },
       "v2": {
         "key": "Shaken",
         "name": "Shaken",
@@ -794,54 +657,6 @@
             "operation": "gain",
             "label": "Rally",
             "value": 2
-          }
-        ]
-      },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Fortified",
-        "kind": "buff",
-        "until": "rest",
-        "dmManaged": true,
-        "text": "",
-        "modifiers": [
-          {
-            "stat": "stressSlots",
-            "value": 1
-          },
-          {
-            "roll": "reaction",
-            "value": 0,
-            "dice": "1d8"
-          }
-        ],
-        "actions": [
-          {
-            "id": "part-2",
-            "label": "Brace",
-            "hostOwned": true,
-            "cost": {
-              "stress": 1
-            },
-            "steps": [
-              {
-                "op": "mark",
-                "resource": "armor",
-                "amount": 1
-              }
-            ]
-          },
-          {
-            "id": "part-3",
-            "label": "Rally",
-            "hostOwned": true,
-            "steps": [
-              {
-                "op": "gain",
-                "resource": "hope",
-                "amount": 2
-              }
-            ]
           }
         ]
       },
@@ -963,25 +778,6 @@
           }
         ]
       },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Aegis",
-        "kind": "buff",
-        "until": "manual",
-        "dmManaged": true,
-        "text": "",
-        "mitigation": [
-          {
-            "id": "part-0",
-            "label": "Aegis",
-            "passive": true,
-            "when": {
-              "type": "magic"
-            },
-            "halve": true
-          }
-        ]
-      },
       "v2": {
         "key": "Aegis",
         "name": "Aegis",
@@ -1062,64 +858,6 @@
             "type": "option",
             "target": "attack",
             "value": 1
-          }
-        ]
-      },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Bulwark",
-        "kind": "buff",
-        "until": "scene",
-        "dmManaged": true,
-        "text": "",
-        "dmUsesRemaining": 2,
-        "dmUsesMax": 2,
-        "modifiers": [
-          {
-            "stat": "evasion",
-            "value": 1
-          }
-        ],
-        "rollOptions": [
-          {
-            "id": "part-5",
-            "label": "Bulwark",
-            "roll": "attack",
-            "value": 1,
-            "hostOwned": true,
-            "exclusive": "dm-effect:dm-fixture"
-          }
-        ],
-        "mitigation": [
-          {
-            "id": "part-1",
-            "label": "Bulwark",
-            "passive": true,
-            "when": {
-              "type": "physical"
-            },
-            "reduce": 3
-          },
-          {
-            "id": "part-2",
-            "label": "Bulwark",
-            "passive": true,
-            "severity": 1
-          },
-          {
-            "id": "part-3",
-            "label": "Bulwark",
-            "passive": true,
-            "negate": true
-          },
-          {
-            "id": "part-4",
-            "label": "Bulwark",
-            "passive": true,
-            "when": {
-              "type": "magic"
-            },
-            "double": true
           }
         ]
       },
@@ -1318,27 +1056,6 @@
           }
         ]
       },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Bane",
-        "kind": "debuff",
-        "until": "manual",
-        "dmManaged": true,
-        "text": "",
-        "dmUsesRemaining": 1,
-        "dmUsesMax": 1,
-        "rollOptions": [
-          {
-            "id": "part-0",
-            "label": "Bane",
-            "roll": "action",
-            "value": 0,
-            "hostOwned": true,
-            "dice": "-1d6",
-            "exclusive": "dm-effect:dm-fixture"
-          }
-        ]
-      },
       "v2": {
         "key": "Bane",
         "name": "Bane",
@@ -1434,21 +1151,6 @@
           }
         ]
       },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Curse",
-        "kind": "debuff",
-        "until": "scene",
-        "dmManaged": true,
-        "text": "",
-        "modifiers": [
-          {
-            "roll": "attack",
-            "value": 0,
-            "dice": "-1d6"
-          }
-        ]
-      },
       "v2": {
         "key": "Curse",
         "name": "Curse",
@@ -1506,25 +1208,6 @@
           }
         ]
       },
-      "v1": {
-        "id": "dm-fixture",
-        "name": "Searing",
-        "kind": "buff",
-        "until": "manual",
-        "dmManaged": true,
-        "text": "",
-        "modifiers": [
-          {
-            "roll": "damage",
-            "value": 1
-          },
-          {
-            "roll": "magicdamage",
-            "value": 1
-          }
-        ]
-      },
-      "v2Blocker": "damage modifiers that differ only in their damage tag stay on the v1 path: v1 applies only the first of them",
       "v2": null
     }
   ]

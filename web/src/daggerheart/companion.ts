@@ -2,9 +2,9 @@ import type { CharacterSheet, CompanionChoices, CompanionTraining, Feature, Rang
 import type { DiceRoll } from './engine';
 import { hpHealingFloor } from './death';
 import { featureOrigin } from './feature-origin';
-import type { Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
 import { companionText } from '../automation-v2/required-texts';
-import type { CompanionText, CompanionTexts } from '../automation-v2/schema';
+import { isAutomation, type CompanionText, type CompanionTexts } from '../automation-v2/schema';
 import { sharedJoin, sharedText } from './text-catalog';
 
 export interface CompanionOption {
@@ -29,14 +29,11 @@ export interface CompanionRules {
   options: CompanionOption[];
 }
 
-// Task J2 (companion lifecycle): a source declares the companion as a v2 `companion` step (an unconditional passive rule of its
+// A source declares the companion as a v2 `companion` step (an unconditional passive rule of its
 // v2 automation); `companionTraining` likewise. Its options name their capabilities (`stat: "hope"`, `armored`, `rescue`).
 // See "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
 
 type V2Companion = CompanionRules & { type: 'companion'; options: (CompanionOption & { armored?: true; rescue?: true })[] };
-
-const isV2Automation = (automation: unknown): automation is { rules: unknown } =>
-  typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 /** The steps of a v2 automation's unconditional passive rules of the given type (declarations the sheet reads). */
 function declarations<T>(automation: { rules: unknown }, type: string): T[] {
@@ -50,12 +47,12 @@ function declarations<T>(automation: { rules: unknown }, type: string): T[] {
 
 /** The companion rules a v2 automation declares (its `companion` step), or undefined. */
 export function companionDeclaration(automation: unknown): V2Companion | undefined {
-  return isV2Automation(automation) ? declarations<V2Companion>(automation, 'companion')[0] : undefined;
+  return isAutomation(automation) ? declarations<V2Companion>(automation, 'companion')[0] : undefined;
 }
 
 /** The extra companion training picks a v2 automation grants (its `companionTraining` step). */
 export function companionTrainingCount(automation: unknown): number {
-  return isV2Automation(automation) ? declarations<{ count: number }>(automation, 'companionTraining')[0]?.count ?? 0 : 0;
+  return isAutomation(automation) ? declarations<{ count: number }>(automation, 'companionTraining')[0]?.count ?? 0 : 0;
 }
 
 /** What training an option gives beyond its own fields: extra owner Hope slots, the Armored and the last-HP rescue capabilities. */
@@ -98,7 +95,7 @@ export function emptyCompanionChoices(): CompanionChoices {
 }
 
 export function companionStartLevel(c: CharacterSheet): number {
-  // Task TX4: a companion from a multiclass subclass starts at the level of that multiclass (read from the row's origin).
+  // A companion from a multiclass subclass starts at the level of that multiclass (read from the row's origin).
   const row = c.features.find(f => companionDeclaration(f.automation));
   const origin = row && featureOrigin(row);
   if (origin?.kind !== 'multiclass') return 1;
@@ -207,7 +204,7 @@ export function companionWeapon(c: CharacterSheet): Weapon | undefined {
   const rules = companionRules(c);
   if (!c.companion || !rules) return undefined;
   const pet = c.companion;
-  // Task TX3c: the attack row's name is a shared text; its feature is the companion declaration's (a stored declaration without
+  // The attack row's name is a shared text; its feature is the companion declaration's (a stored declaration without
   // its texts, which validation rejects, shows none rather than wording from code).
   const feature = declaredText(rules, 'weaponFeature'), text = declaredText(rules, 'weaponText');
   return {
@@ -218,14 +215,14 @@ export function companionWeapon(c: CharacterSheet): Weapon | undefined {
   };
 }
 
-/** Task TX3c: the command text a companion roll's source shows (the companion declaration's), or undefined without one. */
+/** The command text a companion roll's source shows (the companion declaration's), or undefined without one. */
 export function companionCommandText(c: CharacterSheet): string | undefined {
   const rules = companionRules(c);
   return rules ? declaredText(rules, 'command') : undefined;
 }
 
 /**
- * A companion declaration's text (its v2 step's `texts`, task TX3c), or undefined when a stored copy lacks it (`companionText`
+ * A companion declaration's text (its v2 step's `texts`), or undefined when a stored copy lacks it (`companionText`
  * throws there).
  */
 function declaredText(rules: CompanionRules, field: CompanionText): string | undefined {
@@ -233,7 +230,7 @@ function declaredText(rules: CompanionRules, field: CompanionText): string | und
 }
 
 /**
- * Task TX3c: the name of the companion option that lets an owner Armor Slot replace companion Stress: the trained one, else the
+ * The name of the companion option that lets an owner Armor Slot replace companion Stress: the trained one, else the
  * one the companion declaration offers (no code wording).
  */
 export function armoredOptionName(c: CharacterSheet): string {

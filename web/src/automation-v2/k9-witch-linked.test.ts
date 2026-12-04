@@ -1,28 +1,25 @@
-// Task K9: the Witch and linked leftovers that the agreed primitives plus four reusable extensions express (no handler):
-// - `zeroHopeClearArmor` (Last Light Engine): a host-applied watch rule with the new trigger `given` and a literal `change`;
-// - `requiresSourceEffect` (Vital Ward, Conjured Steeds): `Effect.requiresSourceEffect`, tied by the host to the inviting character's
-//   effect instance it recorded on the invitation (v1 `activationId`);
-// - `benefitsPerAmount` (Conjured Steeds): an expression-valued `invite.maxClaims` evaluated when the inviting run completes;
-// - `lunarPhases` + `witchAction` lunarRoll/lunarAdvance (Moon mastery): `roll`/`let` + `branch` per face + `applyEffect`, reading the
-//   held phase through the new `effectState(key, state)` expression.
-// v1 was the browser engine (`runActionDetailed` for the lunar actions, retired in task M2: its results are literals here) and the host (`ArmorFeatureRules`, `ArcanaSageRules`,
-// `attachActionBenefits`); the host halves are K9HostTest and OnlineSessionServerTest.
+// Witch and linked sources on primitives (no handler), read from the maintained catalog (Candescent Robes' rule without its texts
+// from the frozen fixture __fixtures__/k9-witch-linked.json):
+// - Last Light Engine: a host-applied watch rule with the trigger `given` and a literal `change`;
+// - Vital Ward, Conjured Steeds: `Effect.requiresSourceEffect`, tied by the host to the inviting character's effect instance it
+//   recorded on the invitation;
+// - Conjured Steeds: an expression-valued `invite.maxClaims` evaluated when the inviting run completes;
+// - Lunar Phases (Moon mastery): `roll`/`let` + `branch` per face + `applyEffect`, reading the held phase through the
+//   `effectState(key, state)` expression.
+// The host halves are K9HostTest and OnlineSessionServerTest.
 import { describe, expect, it } from 'vitest';
-import { v1Catalog } from '../catalog-fixtures';
+import { liveCatalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
-import { convertV1Automation } from './convert-v1';
-import { CatalogValidationError } from './diagnostics';
 import { effectStateOf, sheetContext, sheetSources } from './dispatch';
 import { isHostWatch, watchRuns } from './lifecycle';
 import { runRule, type RuntimeSource } from './runtime';
-import type { Automation, Category, Rule, Step } from './schema';
+import type { Automation, Rule, Step } from './schema';
+import FIXTURES from './__fixtures__/k9-witch-linked.json';
 
-type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: V1Automation }>;
-  automation?: V1Automation; domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => v1Catalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-const convert = (automation: unknown, category: Category): Automation => convertV1Automation(structuredClone(automation), category, '/automation');
+type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;
+  automation?: Automation; domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
+const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
 const rule = (automation: Automation, id: string): Rule => automation.rules.find(item => item.id === id)!;
 
 function bare(): CharacterSheet {
@@ -49,10 +46,10 @@ async function run(c: CharacterSheet, ruleId: string, answers: { faces?: number[
   return result;
 }
 
-describe('K9 Last Light Engine (zeroHopeClearArmor) -> a host-applied watch rule', () => {
-  const robes = () => convert(entry('armor', 'candescent-robes').automation, 'armor');
+describe('Last Light Engine: a host-applied watch rule', () => {
+  const robes = () => structuredClone(FIXTURES['Candescent Robes']) as Automation;
 
-  it('clears the Armor Slots on the Hope drop to 0 while the same armor stays equipped (v1 sameArmor)', () => {
+  it('clears the Armor Slots on the Hope drop to 0 while the same armor stays equipped', () => {
     const automation = robes();
     expect(automation.rules).toEqual([{ id: 'zero-hope-clear-armor',
       trigger: { type: 'watch', condition: { expr: 'actor.tracks.hope.current == 0' }, edge: 'enter', given: { expr: 'equipped("armor", source.id)' } },
@@ -66,16 +63,11 @@ describe('K9 Last Light Engine (zeroHopeClearArmor) -> a host-applied watch rule
     spent.hope.on = 0;
     expect(watchRuns(c, spent).runs).toEqual([]);
   });
-
-  it('keeps 0 as no rule and other categories rejected, as v1 reads it only from the equipped armor', () => {
-    expect(convert({ zeroHopeClearArmor: 0 }, 'armor').rules).toEqual([]);
-    expect(() => convert({ zeroHopeClearArmor: 1 }, 'weapons')).toThrow(CatalogValidationError);
-  });
 });
 
-describe('K9 requiresSourceEffect and benefitsPerAmount', () => {
+describe('requiresSourceEffect and an amount-dependent claim limit', () => {
   it('Vital Ward: the claimed ward requires the caster\'s Vital Ward, which the host ties to the cast it recorded', () => {
-    const automation = convert(entry('domain-cards', 'vital-ward').automation, 'domain-cards');
+    const automation = entry('domain-cards', 'vital-ward').automation!;
     for (const kind of ['physical', 'magic']) {
       const claim = rule(automation, `action-${kind}-claim-enter`);
       const apply = claim.steps.find((step): step is Extract<Step, { type: 'applyEffect' }> => step.type === 'applyEffect')!;
@@ -84,8 +76,8 @@ describe('K9 requiresSourceEffect and benefitsPerAmount', () => {
     }
   });
 
-  it('Conjured Steeds: one claim per Hope beyond the first (v1 chatBenefitLimit max(0, amount - 1)), the caster excluded', async () => {
-    const automation = convert(entry('domain-cards', 'conjured-steeds').automation, 'domain-cards');
+  it('Conjured Steeds: one claim per Hope beyond the first (max(0, amount - 1)), the caster excluded', async () => {
+    const automation = entry('domain-cards', 'conjured-steeds').automation!;
     const conjure = rule(automation, 'action-conjure');
     expect(conjure.invite).toEqual({ rules: ['action-conjure-claim-ride'], allowSourceOwner: true,
       maxClaims: { expr: 'max(0, results.amount - 1)' }, excludeSourceActor: true });
@@ -97,34 +89,26 @@ describe('K9 requiresSourceEffect and benefitsPerAmount', () => {
       c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: 'Spell', recall: e.recall!, text: e.text ?? '', automation: automation as never } as never);
       syncAutomationState(c);
       const result = await run(c, 'action-conjure', { amount });
-      // v1 ArcanaSageRules.selectAmount: chatBenefitLimit = max(0, amount - 1).
       expect(result.inviteMaxClaims).toBe(Math.max(0, amount - 1));
       expect(result.state.actors[Object.keys(result.state.actors)[0]].tracks.hope.current).toBe(3 - amount);
     }
   });
-
-  it('rejects requiresSourceEffect outside a chat benefit and benefitsPerAmount without a host-owned amount', () => {
-    expect(() => convert({ actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'X', kind: 'buff', requiresSourceEffect: 'Y' } }] }] }, 'domain-cards'))
-      .toThrow(/requiresSourceEffect/);
-    expect(() => convert({ actions: [{ id: 'a', label: 'A', benefitsPerAmount: true, chatBenefits: [{ id: 'b', label: 'B' }] }] }, 'domain-cards'))
-      .toThrow(/benefitsPerAmount/);
-  });
 });
 
-describe('K9 Lunar Phases (lunarPhases, witchAction lunarRoll/lunarAdvance)', () => {
+describe('Lunar Phases', () => {
   const moon = () => entry('classes', 'witch-moon-mastery').features!.find(feature => feature.name === 'Lunar Phases')!;
   const v2Sheet = () => {
     const c = bare();
-    c.features.push({ name: 'Lunar Phases', text: '', source: 'Witch: Moon', automation: convert(moon().automation, 'classes') as never });
+    c.features.push({ name: 'Lunar Phases', text: '', source: 'Witch: Moon', automation: moon().automation as never });
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   };
-  // v1's phase texts per face and its line `Lunar Phases: rolled|increased to <face>. <text>` (v1's runAction, retired in task M2).
+  // The phase texts per face and the line `Lunar Phases: rolled|increased to <face>. <text>`.
   const PHASES = ['Spend a Hope to negate Minor damage.', '+2 to damage rolls.', '+2 to damage rolls.', '+3 to Major and Severe damage thresholds.',
     '+1 to Evasion.', '+1 to Evasion.'];
   const phaseText = (face: number) => PHASES[face - 1];
 
-  it.each([1, 2, 3, 4, 5, 6])('rolls face %i and applies v1\'s phase, counter and line', async face => {
+  it.each([1, 2, 3, 4, 5, 6])('rolls face %i and applies the phase, counter and line', async face => {
     const result = await run(v2Sheet(), 'action-roll', { faces: [face] });
     const applied = result.operations.filter(op => op.type === 'applyEffect') as unknown as { effect: Record<string, unknown> }[];
     expect(applied).toHaveLength(1);
@@ -134,7 +118,7 @@ describe('K9 Lunar Phases (lunarPhases, witchAction lunarRoll/lunarAdvance)', ()
     expect(result.reports).toEqual([`Lunar Phases: rolled ${face}. ${phaseText(face)}`]);
   });
 
-  it('advances the held phase (a 6 becomes a 1) as v1 does', async () => {
+  it('advances the held phase (a 6 becomes a 1)', async () => {
     for (const previous of [1, 3, 6]) {
       const next = previous % 6 + 1;
       const rolled = await run(v2Sheet(), 'action-roll', { faces: [previous] });
@@ -174,7 +158,7 @@ describe('K9 Lunar Phases (lunarPhases, witchAction lunarRoll/lunarAdvance)', ()
     expect(result.results).toMatchObject({ face: 5, other: false });
   });
 
-  it('refuses the advance without a held phase, as v1 (actionBlocker)', async () => {
+  it('refuses the advance without a held phase', async () => {
     const c = v2Sheet();
     const sources = sheetSources(c).sources;
     const result = await runRule(sheetContext(c, { sources }), source(c, 'action-advance'), 'action-advance');
