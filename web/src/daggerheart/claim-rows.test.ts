@@ -1,10 +1,10 @@
-// Claim rows of the catalog: a claim that opens a feature action of the effect it applies (`trigger.opens`, Cannonball), and an effect
-// that both a claim and the source's own action apply (Rejuvenation Barrier, Spectral Mist): a claim's effect is keyed per inviting
-// character (`claim:<actor>:<key>`), so its stacking removes only the same caster's claimed effect.
+// Claim rows: a claim that opens a feature action of the effect it applies (`trigger.opens`, test-claim-opens-action-card), and an
+// effect that both a claim and the source's own uses apply (test-claimed-ward-card): a claim's effect is keyed per inviting character
+// (`claim:<actor>:<key>`), so its stacking removes only the same caster's claimed effect.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { sheetSources } from './automation/dispatch';
-import type { Automation, Category, Effect, FormStep, Rule } from '../automation/schema';
+import type { Automation, Category, Effect, Rule } from '../automation/schema';
 import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom } from '../test-support/fake-dom';
 import type { ChatMessage } from '../protocol';
@@ -12,8 +12,8 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { claimButton } from './sheet/sheet-actions';
 
-type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
-const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file.replace('.json', '')).entries.find(item => item.id === id)!;
+type Entry = { id: string; name: string; automation: Automation };
+const card = (id: string): Entry => testEntry<Entry>('domain-cards', id);
 const ruleOf = (automation: unknown, id: string): Rule => (automation as Automation).rules.find(item => item.id === id)!;
 const effectOf = (rule: Rule): Effect => {
   const found: Effect[] = [];
@@ -24,12 +24,13 @@ const effectOf = (rule: Rule): Effect => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function cannonball(): Automation {
-  const druid = entry('classes.json', 'druid');
-  const beastform = druid.features!.find(feature => feature.name === 'Beastform')!.automation as unknown as Automation;
-  const forms = beastform.rules.find(rule => rule.id === 'beastforms')!.steps as FormStep[];
-  return forms.find(form => form.name === 'Armored Sentry')!.features!.find(feature => feature.name === 'Cannonball')!.automation!;
-}
+const OPENS = 'test-claim-opens-action-card';
+const cannonball = (): Automation => card(OPENS).automation;
+/** The effect a throw claim applies and the feature action it opens. */
+const opened = () => {
+  const trigger = ruleOf(cannonball(), 'action-launch-claim-strength').trigger as Extract<Rule['trigger'], { type: 'claim' }>;
+  return trigger.opens!;
+};
 
 function sheet(): CharacterSheet {
   const c = emptyCharacter('Thrower');
@@ -47,22 +48,12 @@ function report(source: string, name: string, kind: string, category: Category, 
       sources: { [source]: { name, kind, category, automation: { rules } } } } };
 }
 
-describe('Cannonball (a claim that opens a feature action) and the Druid class', () => {
-  it('opens, for each throw claim, the attack of the feature its effect grants', () => {
-    const automation = cannonball();
-    for (const id of ['agility', 'strength']) {
-      const claim = ruleOf(automation, `action-launch-claim-${id}`);
-      expect(claim.trigger).toEqual({ type: 'claim', exclusive: true, opens: { effect: 'Cannonball Throw', feature: 0, rule: 'action-attack' } });
-      const feature = effectOf(claim).features![0];
-      expect(feature.automation!.rules.find(item => item.id === 'action-attack')).toMatchObject({ trigger: { type: 'action' } });
-    }
-    expect(ruleOf(automation, 'action-launch').invite).toMatchObject({ allowSourceOwner: true });
-  });
-
+describe('a claim that opens a feature action', () => {
   it('opens the attack on the claimant\'s sheet once the claim was applied', async () => {
     installFakeDom();
     const automation = cannonball();
-    const message = report('claim:caster:feat-1', 'Cannonball', 'feature', 'classes', automation, ['action-launch-claim-strength']);
+    const name = card(OPENS).name;
+    const message = report('claim:caster:feat-1', name, 'card', 'domain-cards', automation, ['action-launch-claim-strength']);
     const c = sheet();
     expect(syncAutomationState(c)).toBeUndefined();
     // The host stores what the claim applied and answers with the sheet; the claimant's sheet then holds the effect.
@@ -70,7 +61,7 @@ describe('Cannonball (a claim that opens a feature action) and the Druid class',
       for (const op of request.runs[0].result.operations) {
         if (op.type !== 'applyEffect') continue;
         const { duration, ...definition } = structuredClone(op.effect) as unknown as Effect & Record<string, unknown>;
-        c.effects.push({ ...definition, id: op.id, until: duration, source: 'Cannonball', sourceActorId: 'caster', sourceKey: 'claim:caster:feat-1',
+        c.effects.push({ ...definition, id: op.id, until: duration, source: name, sourceActorId: 'caster', sourceKey: 'claim:caster:feat-1',
           params: op.params } as never);
       }
       expect(syncAutomationState(c)).toBeUndefined();
@@ -85,32 +76,35 @@ describe('Cannonball (a claim that opens a feature action) and the Druid class',
     expect(outcome.claimed).toBe(true);
     expect(rolls).toEqual([]);
     expect(await outcome.open!()).toBe('');
-    // The feature attack is the Strength attack roll of the "Cannonball Throw" feature.
-    expect(rolls).toEqual([{ trait: 'Strength', attack: true, title: expect.stringContaining('Cannonball') }]);
-    expect(sheetSources(c).sources.some(source => source.kind === 'effectFeature' && source.name === 'Cannonball Throw')).toBe(true);
+    // The feature attack is the Strength attack roll of the feature the claim opens.
+    const { effect, feature, rule } = opened();
+    const attack = effectOf(ruleOf(automation, 'action-launch-claim-strength')).features![feature].automation!.rules.find(item => item.id === rule)!;
+    expect(rolls).toEqual([{ trait: 'Strength', attack: true, title: expect.stringContaining(attack.texts!.roll!) }]);
+    expect(sheetSources(c).sources.some(source => source.kind === 'effectFeature' && source.name === effect)).toBe(true);
   });
 
   it('tells the claimant to open the effect when the sheet does not hold it yet', async () => {
     installFakeDom();
     const automation = cannonball();
-    const message = report('claim:caster:feat-1', 'Cannonball', 'feature', 'classes', automation, ['action-launch-claim-agility']);
+    const message = report('claim:caster:feat-1', card(OPENS).name, 'card', 'domain-cards', automation, ['action-launch-claim-agility']);
     const c = sheet();
     expect(syncAutomationState(c)).toBeUndefined();
     const claim = (await claimButton(c, { commit: async () => true }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'action-launch-claim-agility'))!;
     const outcome = await claim.run();
-    expect(await outcome.open!()).toContain('Cannonball Throw is ready');
+    expect(await outcome.open!()).toContain(`${opened().effect} is ready`);
   });
 });
 
-describe('effects both a claim and the source\'s own action apply', () => {
-  const mist = () => entry('domain-cards.json', 'spectral-mist').automation as unknown as Automation;
-  const barrier = () => entry('domain-cards.json', 'rejuvenation-barrier').automation as unknown as Automation;
+describe('effects both a claim and the source\'s own uses apply', () => {
+  const WARD = 'test-claimed-ward-card';
+  const ward = () => card(WARD).automation;
+  /** The effect's key and the stacking of each rule that applies it. */
+  const effectKey = () => effectOf(ruleOf(ward(), 'action-use')).key;
 
-  it('uses three stackings: a claim per caster, a host-run action per source, a browser trigger by name', () => {
-    expect(effectOf(ruleOf(mist(), 'action-use-claim-mist')).stacking).toBe('replaceSource');
-    expect(effectOf(ruleOf(mist(), 'action-use')).stacking).toBe('replaceSource');
-    expect(effectOf(ruleOf(barrier(), 'trigger-use-claim-barrier')).stacking).toBe('replaceSource');
-    expect(effectOf(ruleOf(barrier(), 'trigger-use')).stacking).toBe('replaceKey');
+  it('applies the effect per caster from a claim, per source from the host-run action and by name from the browser trigger', () => {
+    // The test card declares the three stackings the runtime tests below rely on.
+    expect(['action-use-claim-ward', 'action-use', 'trigger-use-claim-ward', 'trigger-use'].map(id => effectOf(ruleOf(ward(), id)).stacking))
+      .toEqual(['replaceSource', 'replaceSource', 'replaceSource', 'replaceKey']);
   });
 
   /** The claim of `automation`'s option for a claimant that holds `held`, with the operations its run stages. */
@@ -130,23 +124,21 @@ describe('effects both a claim and the source\'s own action apply', () => {
   }
 
   it('keeps the claimant\'s own cast of the effect, and replaces only the same caster\'s earlier claim', async () => {
-    const effect = 'Spectral Mist';
+    const effect = effectKey();
     // The claimant's own cast (a host-run action: its own source key) stays beside the claim.
-    expect(await claimOps(mist(), 'action-use-claim-mist', 'claim:caster:card-1', [{ name: effect, sourceKey: 'card-1', sourceActorId: 'ally' }]))
+    expect(await claimOps(ward(), 'action-use-claim-ward', 'claim:caster:card-1', [{ name: effect, sourceKey: 'card-1', sourceActorId: 'ally' }]))
       .toEqual([['applyEffect', effect]]);
     // The same caster's earlier claim is replaced; another caster's stays.
-    expect(await claimOps(mist(), 'action-use-claim-mist', 'claim:caster:card-1', [{ name: effect, sourceKey: 'claim:caster:card-1', sourceActorId: 'caster' }]))
+    expect(await claimOps(ward(), 'action-use-claim-ward', 'claim:caster:card-1', [{ name: effect, sourceKey: 'claim:caster:card-1', sourceActorId: 'caster' }]))
       .toEqual([['removeEffect', 'held-0'], ['applyEffect', effect]]);
-    expect(await claimOps(mist(), 'action-use-claim-mist', 'claim:caster:card-1', [{ name: effect, sourceKey: 'claim:other:card-1', sourceActorId: 'other' }]))
+    expect(await claimOps(ward(), 'action-use-claim-ward', 'claim:caster:card-1', [{ name: effect, sourceKey: 'claim:other:card-1', sourceActorId: 'other' }]))
       .toEqual([['applyEffect', effect]]);
   });
 
-  it('replaces the effect by name for the barrier\'s own cast, a claimed one included', async () => {
-    // The trigger's `replaceKey` stacking replaces any same-named effect that is not DM-managed, a claimed one included.
-    const own = effectOf(ruleOf(barrier(), 'trigger-use'));
-    expect(own.stacking).toBe('replaceKey');
-    // A claim of the same barrier replaces only that caster's claim, leaving the claimant's own cast.
-    expect(await claimOps(barrier(), 'trigger-use-claim-barrier', 'claim:caster:card-1', [{ name: 'Rejuvenation Barrier', sourceKey: 'card-1' }]))
-      .toEqual([['applyEffect', 'Rejuvenation Barrier']]);
+  it('keeps the claimant\'s own cast when the claim of the by-name trigger applies the effect', async () => {
+    // The trigger's own `replaceKey` stacking replaces any same-named effect that is not DM-managed; a claim of the same trigger
+    // replaces only that caster's claim, leaving the claimant's own cast.
+    expect(await claimOps(ward(), 'trigger-use-claim-ward', 'claim:caster:card-1', [{ name: effectKey(), sourceKey: 'card-1' }]))
+      .toEqual([['applyEffect', effectKey()]]);
   });
 });

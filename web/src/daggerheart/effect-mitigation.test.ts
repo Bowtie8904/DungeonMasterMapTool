@@ -1,11 +1,12 @@
 // Entry-level mitigation of automation sources. An effect's own mitigation options (with the options that keep the effect from
-// its ends), a loadout card's damage rewards and its unarmored base are resolved through the live entries over randomized damage,
-// sheets and selections; the dialog's options, the arithmetic, blockers, costs, the kept and ended effects, Hope, Armor Slots,
-// derived stats and the report are pinned as a digest of that trace. The host half is MitigationRulesTest and
-// OnlineSessionServerTest (live sheets).
+// its ends; one test effect per kind of option, test-mitigation-effects-card), a loadout card's damage rewards
+// (test-wounded-hope-card, test-unmarked-armor-card) and its unarmored base (test-unarmored-base-card) are resolved over randomized
+// damage, sheets and selections; the dialog's options, the arithmetic, blockers, costs, the kept and ended effects, Hope, Armor
+// Slots, derived stats and the report are pinned as a digest of that trace (with the test texts). The host half is
+// MitigationRulesTest and OnlineSessionServerTest.
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { sheetSources } from './automation/dispatch';
 import type { Automation, Effect } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
@@ -40,8 +41,7 @@ function dice(seed: number) {
   };
 }
 
-const entryOf = (text: string, id: string): Holder => (JSON.parse(text).entries as Holder[]).find(entry => entry.id === id)!;
-const liveEntry = (category: string, id: string) => entryOf(liveCatalogText(category), id);
+const testCard = (id: string) => testEntry<Holder>('domain-cards', id);
 
 /** Every object of `value` (depth first) that `test` accepts. */
 function walk<T>(value: unknown, test: (item: Record<string, unknown>) => boolean, out: T[] = []): T[] {
@@ -53,36 +53,24 @@ function walk<T>(value: unknown, test: (item: Record<string, unknown>) => boolea
   return out;
 }
 
-/** The live entries whose effects carry mitigation options, those effects, and the effects to hold beside them. */
-const EFFECT_ENTRIES: Array<{ category: string; id: string; effects: string[]; held?: string[] }> = [
-  { category: 'armor', id: 'endure-all-bulwark', effects: ['Last Bastion'] },
-  { category: 'classes', id: 'witch-moon-foundation', effects: ['Night\'s Glamour'] },
-  { category: 'classes', id: 'druid-warden-of-the-elements-mastery', effects: ['Elemental Dominion: Earth'], held: ['Channeling: Earth'] },
-  { category: 'classes', id: 'guardian', effects: ['Unstoppable'] },
-  { category: 'consumables', id: 'circle-of-the-void', effects: ['Circle of the Void'] },
-  { category: 'consumables', id: 'pastries-of-warmth', effects: ['Pastry Warmth'] },
-  { category: 'consumables', id: 'vial-of-featherfall', effects: ['Featherfall'] },
-  { category: 'domain-cards', id: 'book-of-yarrow', effects: ['Magic Immunity'] },
-  { category: 'domain-cards', id: 'conjure-swarm', effects: ['Tekaira Armored Beetles'] },
-  { category: 'domain-cards', id: 'frenzy', effects: ['Frenzied'] },
-  { category: 'domain-cards', id: 'specter-of-the-dark', effects: ['Specter of the Dark'] },
-  { category: 'items', id: 'soulweave-cloak', effects: ['Incorporeal (Soulweave Cloak)'] },
-  { category: 'items', id: 'two-faced-aegis-brooch', effects: ['Aegis: Physical Immunity', 'Aegis: Magic Immunity'] },
-];
+/**
+ * The test card whose actions each apply an effect with one kind of own mitigation option: an automatic halving (stacking), an
+ * option that keeps the effect from its HP-marking end (`preserveOnHp`, `unlessOption`), damage dice that lower the marked HP, an
+ * optional severity reduction, an automatic reduction with an option that keeps the effect from its damage end (`preserveOnDamage`),
+ * an optional negation, armor blocking beside a threshold modifier, and a negation that removes its own effect.
+ */
+const EFFECTS_CARD = 'test-mitigation-effects-card';
+/** Effects held beside a pair (a held channel effect, whose stored tags name the channel). */
+const HELD: Record<string, string[]> = { 'Test Dice Ward': ['Channeling: Test'] };
 
 interface HeldPair { entry: string; name: string; v2: Effect; held: string[] }
 
-/** Each effect with mitigation of the live entries. */
+/** Each effect with mitigation of the test card. */
 function heldPairs(): HeldPair[] {
-  return EFFECT_ENTRIES.flatMap(({ category, id, effects, held = [] }) => {
-    const live = liveEntry(category, id);
-    return effects.map(name => {
-      const v2 = walk<Effect>(live, item => item.key === name && typeof item.stacking === 'string'
-        && JSON.stringify(item.automation ?? {}).includes('"damage.before"'))[0];
-      expect(v2, `${id}: ${name}`).toBeDefined();
-      return { entry: live.name, name, v2, held };
-    });
-  });
+  const source = testCard(EFFECTS_CARD);
+  return walk<Effect>(source, item => typeof item.key === 'string' && typeof item.stacking === 'string'
+    && JSON.stringify(item.automation ?? {}).includes('"damage.before"'))
+    .map(v2 => ({ entry: source.name, name: v2.key, v2, held: HELD[v2.key] ?? [] }));
 }
 
 /** The stored instance the host's batch builds for an applied effect (AutomationBatch.apply). */
@@ -164,22 +152,17 @@ function resolveHeld(pair: HeldPair, seed: number, runs: number): { applied: num
 
 /** The trace digests of the held effects. */
 const HELD_DIGESTS: Record<string, string> = {
-  'Last Bastion': '3e1f48a9e38391d08d79e84b67b1f479325c40b6', 'Night\'s Glamour': 'e9c1b87b7d97810e3739130a2ae4d887f2df9d3d',
-  'Elemental Dominion: Earth': 'ee6c5654aef834c1406c7bf0bbd621f80f06b30d', 'Unstoppable': '8419c04d1c17b67528cbef1342130f9a98832b8c',
-  'Circle of the Void': '407bcda0b0013ae9c7718dea52e8759a76d6ee16', 'Pastry Warmth': '919cf3467e7e2a2a20444795679ca75406894bd3',
-  'Featherfall': '9d84665a8515431307943cbcc0b27c8b5a49fcba', 'Magic Immunity': '76870d558c26df43712a3f513f7a63cd07e8f11c',
-  'Tekaira Armored Beetles': '3b54947529f5ca5d369a11939c3de3a703bc4939', 'Frenzied': '490c14ee8b0bad7c655fe2e812b4ab4f16e02a60',
-  'Specter of the Dark': '0df6279728058e1c8e9c2c6d10f038091c2c49f8', 'Incorporeal (Soulweave Cloak)': '510b7e32c511901a2470ea232bec4deef822ea25',
-  'Aegis: Physical Immunity': 'dcba827e6542cfd8edc02b5a2d61d43e3bf49d5c', 'Aegis: Magic Immunity': 'a9e7725d94154e3840a8d84e95a97860cb5151e6',
+  'Test Halving Ward': 'a9d0878eed65dbe9cf3cd333fa4c0b41b1c5cf80', 'Test Maintained Veil': '23c4771ffc6ca04976a8756c1dfb282c401e7c2b',
+  'Test Dice Ward': 'fcf8d86ae92785bce8cf0d6c6812497a0c86da7c', 'Test Severity Ward': 'e4afd9c80f543ded06df3f1625a815735c15b0d4',
+  'Test Kept Shell': '12f35ccab8e8d43095a62fcf444dfa249095371e', 'Test Optional Negation': 'fb898404f3d3e89d40daa5f1774783e75c6eb727',
+  'Test Armor Breaker': '3096b1f86e0cd38d3be555b9bf599c14de389ba9', 'Test One-Shot Immunity': 'dd516182dea78d41b87e30ca0372ae40e2b547a0',
 };
 
 describe('effect mitigation: an effect\'s own options', () => {
   const pairs = heldPairs();
 
-  it('finds every effect with mitigation of the live entries', () => {
-    expect(pairs.map(pair => pair.name)).toEqual(['Last Bastion', 'Night\'s Glamour', 'Elemental Dominion: Earth', 'Unstoppable',
-      'Circle of the Void', 'Pastry Warmth', 'Featherfall', 'Magic Immunity', 'Tekaira Armored Beetles', 'Frenzied',
-      'Specter of the Dark', 'Incorporeal (Soulweave Cloak)', 'Aegis: Physical Immunity', 'Aegis: Magic Immunity']);
+  it('finds the effect of every action of the test card', () => {
+    expect(pairs).toHaveLength(testCard(EFFECTS_CARD).automation!.rules.length);
   });
 
   it.each(heldPairs().map((pair, i) => [pair.name, pair, i] as const))('%s', (_name, pair, i) => {
@@ -188,19 +171,8 @@ describe('effect mitigation: an effect\'s own options', () => {
     expect(digest).toBe(HELD_DIGESTS[pair.name]);
   }, 120_000);
 
-  it('has gates for the options that keep their effect and unlessOption on the effect\'s ends', () => {
-    const glamour = pairs.find(pair => pair.name === 'Night\'s Glamour')!.v2;
-    expect(glamour.ends).toContainEqual({ event: 'hp.marked', when: { expr: 'event.marked.damage || event.marked.stress == 0' }, unlessOption: 'maintain' });
-    const maintain = glamour.automation!.rules.find(rule => rule.id === 'mitigation-maintain')!;
-    expect(maintain.presentation).toEqual({ optionId: 'maintain' });
-    expect(maintain.steps).toContainEqual({ type: 'damageGate', gate: 'preserveOnHp' });
-    const beetles = pairs.find(pair => pair.name === 'Tekaira Armored Beetles')!.v2;
-    expect(beetles.ends).toEqual([{ event: 'damage.after', when: { expr: 'event.damage.amount > 0' }, unlessOption: 'keep' }]);
-    expect(beetles.automation!.rules.find(rule => rule.id === 'mitigation-keep')!.steps).toContainEqual({ type: 'damageGate', gate: 'preserveOnDamage' });
-  });
-
-  it('keeps Night\'s Glamour when its option is applied and ends it otherwise', () => {
-    const pair = pairs.find(item => item.name === 'Night\'s Glamour')!;
+  it('keeps an effect when its option is applied and ends it otherwise (preserveOnHp)', () => {
+    const pair = pairs.find(item => item.name === 'Test Maintained Veil')!;
     for (const keep of [true, false]) {
       const c = baseSheet(random(77));
       c.hp.slots = 6; c.hp.on = 0; c.stress.slots = 6; c.stress.on = 0; c.armorTrack.slots = 0; c.armorTrack.on = 0;
@@ -208,33 +180,23 @@ describe('effect mitigation: an effect\'s own options', () => {
       const options = availableMitigations(c);
       const r = computeDamage(c, options, { damage: 30, type: 'physical', armor: false, selected: new Set(keep ? options.map(m => m.id) : []) }, () => 1);
       expect(applyDamage(c, r, 'physical', () => 1)).toBeTruthy();
-      const held = c.effects.find(e => e.name === 'Night\'s Glamour');
+      const held = c.effects.find(e => e.name === pair.name);
       // The receipt the host's hp.marked reads when another option cleared the Stress the maintenance paid.
       expect({ kept: !!held, stress: c.stress.on, receipt: held?.hpMaintenance }).toEqual({ kept: keep, stress: keep ? 1 : 0, receipt: keep ? 1 : undefined });
     }
   });
 });
 
-describe('the live entries', () => {
-  it('ships the entries as v2 without their former fields, and Stance Fighter with its stances', () => {
-    for (const { category, id } of [...EFFECT_ENTRIES, { category: 'domain-cards', id: 'bare-bones' },
-      { category: 'domain-cards', id: 'blood-touched' }, { category: 'domain-cards', id: 'valor-touched' }]) {
-      const text = JSON.stringify(liveEntry(category, id));
-      expect(text.includes('"rules"'), id).toBe(true);
-      for (const field of ['"mitigation"', '"conditionalDamageRewards"', '"unarmoredBase":{', '"preserveEffect"'])
-        expect(text.includes(field), `${id} ${field}`).toBe(false);
-    }
-    expect(JSON.stringify(liveEntry('classes', 'brawler-martial-artist-foundation'))).toContain('"stances"');
-  });
-});
-
 const card = (name: string, domain: string, automation?: unknown) =>
   ({ level: 1, domain, type: 'Ability', name, text: '', recall: 0, ...automation !== undefined && { automation } }) as never;
 
-describe('damage rewards: Blood-Touched and Valor-Touched', () => {
-  it.each([['blood-touched', 'Blood', 67, '65487fa564af14d148632ab1fc0ebd531439fc39'],
-    ['valor-touched', 'Valor', 119, '329d1739c14f31efefbf158b2a5fe57931fece5f']] as const)('%s', (id, domain, expectedRewarded, expectedDigest) => {
-    const live = liveEntry('domain-cards', id);
+describe('damage rewards gated by the loadout\'s domain count', () => {
+  // test-wounded-hope-card: gain a Hope after marking 2+ HP; test-unmarked-armor-card: clear an Armor Slot after marking HP without
+  // marking armor. Both need 4 or more cards of their domain in the loadout.
+  it.each([['test-wounded-hope-card', 67, 'a925df0a7da995bd3bfb3cd8752dbd876fdefce6'],
+    ['test-unmarked-armor-card', 119, 'ae588481f214c441a6af0fd98f417cde5fda67a8']] as const)('%s', (id, expectedRewarded, expectedDigest) => {
+    const live = testCard(id) as Holder & { domain: string };
+    const domain = live.domain;
     expect(JSON.stringify(live.automation)).toContain('"damage.after"');
     // An Armor Slot cost marks Armor too (the reward's unmarked-Armor gate reads it), and Overflowing armor gains Hope on an
     // over-clear: Plating reduces by 2 for an Armor Slot, the Reservoir armor gains 1 Hope on an over-clear.
@@ -270,24 +232,25 @@ describe('damage rewards: Blood-Touched and Valor-Touched', () => {
   });
 
   it('names a damage rule it cannot apply instead of dropping it, and applies nothing of it', () => {
-    const live = structuredClone(liveEntry('domain-cards', 'blood-touched').automation) as unknown as Automation;
+    const source = testCard('test-wounded-hope-card') as Holder & { domain: string };
+    const live = structuredClone(source.automation)!;
     const rule = live.rules.find(item => item.id === 'damage-reward-1')!;
     rule.steps.push({ type: 'report', text: '{x}', values: { x: { expr: 'actor.level / (actor.level - actor.level)' } } });
     const c = baseSheet(random(5));
     c.hp.on = 0; c.hp.slots = 6; c.hope.on = 0;
-    c.loadout.push(card('Blood-Touched', 'Blood', live));
-    for (let i = 1; i <= 3; i++) c.loadout.push(card(`Blood card ${i}`, 'Blood'));
+    c.loadout.push(card(source.name, source.domain, live));
+    for (let i = 1; i <= 3; i++) c.loadout.push(card(`${source.domain} card ${i}`, source.domain));
     expect(syncAutomationState(c)).toBeUndefined();
     const r = computeDamage(c, availableMitigations(c), { damage: 30, type: 'physical', armor: false, selected: new Set() }, () => 1);
     const report = applyDamage(c, r, 'physical', () => 1)!;
-    expect(report).toMatch(/Blood-Touched: damage-reward-1 was not applied \(.*zero/i);
+    expect(report).toMatch(new RegExp(`${source.name}: damage-reward-1 was not applied \\(.*zero`, 'i'));
     expect(c.hope.on).toBe(0);
   });
 });
 
-describe('unarmored base: Bare Bones', () => {
+describe('unarmored base', () => {
   it('derives the Armor Score, thresholds and their breakdown with and without armor', () => {
-    const live = liveEntry('domain-cards', 'bare-bones');
+    const live = testCard('test-unarmored-base-card');
     // Sturdy: +1 Armor Score and +2 thresholds.
     const sturdy = FIXTURES.sturdy;
     const trace: unknown[] = [];
@@ -295,7 +258,7 @@ describe('unarmored base: Bare Bones', () => {
       const next = random(600 + run);
       const c = baseSheet(next);
       c.traits = c.traits.map(trait => ({ ...trait, mod: next(5) - 1 }));
-      c.loadout.push(card('Bare Bones', 'Valor', structuredClone(live.automation)));
+      c.loadout.push(card(live.name, 'Valor', structuredClone(live.automation)));
       if (next(3) === 0) c.activeArmor = { name: 'Chainmail', score: 4, major: 7, severe: 15, tier: 1 } as never;
       if (next(2)) c.loadout.push(card('Sturdy', 'Valor', structuredClone(sturdy)));
       if (next(2)) c.effects.push({ key: 'Strong', name: 'Strong', kind: 'buff', stacking: 'replaceKey', automation: { rules: [{ id: 'modifiers-0',
@@ -303,6 +266,6 @@ describe('unarmored base: Bare Bones', () => {
       expect(syncAutomationState(c)).toBeUndefined();
       trace.push(derivedStats(c), statBreakdown(c));
     }
-    expect(digest(trace)).toBe('76b3cc4e6ad4044a3677588023f8247a98fce4b2');
+    expect(digest(trace)).toBe('ab854fec33565de966dbe5fce96e26632c743e88');
   });
 });

@@ -18,6 +18,22 @@
   "test-required-effect-claim-card",
   "test-phase-die-card",
   "test-step-zone-card",
-  "test-restore-use-card"
+  "test-restore-use-card",
+  "test-failed-attack-damage-card",
+  "test-claim-opens-action-card",
+  "test-claimed-ward-card",
+  "test-mitigation-effects-card",
+  "test-wounded-hope-card",
+  "test-unmarked-armor-card",
+  "test-unarmored-base-card",
+  "test-armor-aura-card",
+  "test-dice-run-card",
+  "test-experience-swap-card",
+  "test-experience-refund-card",
+  "test-token-bonus-card",
+  "test-critical-reward-card",
+  "test-reward-instead-card",
+  "test-fear-instead-card",
+  "test-trait-swap-card"
  ]
 }

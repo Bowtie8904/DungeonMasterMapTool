@@ -1,20 +1,24 @@
-// Before-roll automation options in the sheet's roll dialog, with live catalog entries where one exists: an Experience cost replacement
-// (Adept) with an Experience refund (Honed Expertise), an item an option uses up (Attune Potion), an inline amount (Know the Tide)
-// and an option whose table runs after the send (retried when the host declines its commit).
+// Before-roll automation options in the sheet's roll dialog, with test catalog entries: an Experience cost replacement
+// (test-experience-swap-card) with an Experience refund (test-experience-refund-card), an item an option uses up
+// (test-option-draught), an inline amount (test-token-bonus-card) and an option whose table runs after the send (retried when the
+// host declines its commit).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
-import type { Automation } from '../automation/schema';
+import { testEntry } from '../test-support/test-catalogs';
+import type { Automation, Step } from '../automation/schema';
 import type { CommitRequest } from './automation/surfaces';
 import { withTexts } from '../test-support/automation-texts';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
+import { rollCostBlocker } from './engine';
+import { sharedText } from './text-catalog';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
-type Feature = { name: string; text: string; automation?: Automation };
-type Entry = { id: string; name: string; text: string; automation?: Automation; features?: Feature[] };
-const entry = (category: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(category).entries.find(item => item.id === id)!;
-const feature = (category: string, id: string, name: string): Feature => entry(category, id).features!.find(item => item.name === name)!;
+type Feature = { name: string; text: string; automation: Automation };
+const entry = (category: string, id: string): Feature => testEntry<Feature>(category, id);
+/** A test card held as a class feature. */
+const feature = (id: string): Feature => entry('domain-cards', id);
+const ROLL = () => sharedText('rollDialog.go');
 
 function hero(setup: (c: CharacterSheet) => void): CharacterSheet {
   const c = emptyCharacter('Hero');
@@ -48,59 +52,61 @@ const optionRow = (dialog: FakeElement, text: string) =>
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Experience cost replacement and refund', () => {
+  const SWAP = 'test-experience-swap-card';
+  const REFUND = 'test-experience-refund-card';
   const wizard = (c: CharacterSheet) => {
-    c.features = [
-      { source: 'Subclass', ...feature('classes', 'wizard-school-of-knowledge-foundation', 'Adept') },
-      { source: 'Subclass', ...feature('classes', 'wizard-school-of-knowledge-mastery', 'Honed Expertise') },
-    ] as CharacterSheet['features'];
+    c.features = [{ source: 'Subclass', ...feature(SWAP) }, { source: 'Subclass', ...feature(REFUND) }] as CharacterSheet['features'];
     c.experiences = [{ name: 'Trail', mod: 2 }];
   };
 
-  it('Adept marks a Stress instead of spending Hope and doubles the Experience; Honed Expertise refunds it on a 5 or higher', async () => {
+  it('a replacement marks a Stress instead of spending Hope and doubles the Experience; the refund returns it on its minimum', async () => {
+    const swap = feature(SWAP);
+    const cost = swap.automation.rules[0].steps.find(step => step.type === 'experienceCost') as Extract<Step, { type: 'experienceCost' }>;
+    const refundStep = feature(REFUND).automation.rules[0].steps[0] as Extract<Step, { type: 'experienceRefund' }>;
     for (const [random, refunded] of [[0.9, true], [0, false]] as const) {
       const { body } = installFakeDom();
       const c = hero(wizard);
       const ui = render(c);
       const dialog = await traitDialog(body, ui.root, 'Agility');
-      const adept = optionRow(dialog, 'Adept');
+      const adept = optionRow(dialog, swap.name);
       await adept.querySelector('input[type="checkbox"]')!.toggle(true);
       await settle();
       // The replacement needs an Experience.
-      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
-      expect(dialog.text()).toContain('Select an Experience to use Adept');
+      expect(dialog.buttons(ROLL())[0].disabled).toBe(true);
+      expect(dialog.text()).toContain(rollCostBlocker(c, {}, false, [cost] as never));
       const select = dialog.querySelector('select')!;
       select.value = '0';
       await select.dispatch('change');
       await settle();
       vi.spyOn(Math, 'random').mockReturnValue(random);
-      await dialog.buttons('Roll to chat')[0].click();
+      await dialog.buttons(ROLL())[0].click();
       await settle();
       vi.restoreAllMocks();
       expect(ui.rolls).toHaveLength(1);
       const refund = ui.rolls[0].contributions!.find(part => part.notes?.some(note => note.label === 'Experience cost'))!;
-      expect(refund.label).toMatch(/^Honed Expertise: 1d6 = [1-6]$/);
+      expect(refund.label).toMatch(new RegExp(`^${feature(REFUND).name}: ${refundStep.diceText} = [1-6]$`));
       expect(refund.notes).toEqual([{ label: 'Experience cost', impact: refunded ? '1 Stress refunded' : '1 Stress spent' }]);
       // The Experience counts twice.
-      expect(ui.rolls[0].contributions!.some(part => part.label.includes('Trail') && part.expression === '4')).toBe(true);
+      expect(ui.rolls[0].contributions!.some(part => part.label.includes('Trail') && part.expression === String(2 * cost.multiplier!))).toBe(true);
     }
   });
 });
 
 describe('options that use up an item', () => {
   const potion = (qty: number) => (c: CharacterSheet) => {
-    const found = entry('consumables', 'attune-potion');
+    const found = entry('consumables', 'test-option-draught');
     c.inventory = [{ name: found.name, note: '', type: 'consumable', qty, automation: found.automation }] as CharacterSheet['inventory'];
   };
 
-  it('Attune Potion: sends +1 on an Instinct roll and commits the used potion', async () => {
+  it('sends the option\'s bonus on an Instinct roll and commits the used item', async () => {
     const { body } = installFakeDom();
     const c = hero(potion(1));
     const ui = render(c);
     const dialog = await traitDialog(body, ui.root, 'Instinct');
-    await optionRow(dialog, 'Attune Potion').querySelector('input[type="checkbox"]')!.toggle(true);
+    await optionRow(dialog, entry('consumables', 'test-option-draught').name).querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
-    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-    await dialog.buttons('Roll to chat')[0].click();
+    expect(dialog.buttons(ROLL())[0].disabled).toBe(false);
+    await dialog.buttons(ROLL())[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     expect(ui.commit).toHaveBeenCalledOnce();
@@ -109,30 +115,32 @@ describe('options that use up an item', () => {
 });
 
 describe('inline amounts', () => {
+  const TOKENS = 'test-token-bonus-card';
   const seaborne = (c: CharacterSheet) => {
-    c.heritage = [{ source: 'Community', ...feature('communities', 'seaborne', 'Know the Tide') }] as CharacterSheet['heritage'];
+    c.heritage = [{ source: 'Community', ...feature(TOKENS) }] as CharacterSheet['heritage'];
     // The tokens are a shared pool, held in the sheet's resources.
-    c.resources = { tide: 2 };
+    c.resources = { 'test-tokens': 2 };
   };
 
-  it('Know the Tide: blocks an amount outside the tokens held and spends the chosen tokens for the bonus', async () => {
+  it('blocks an amount outside the tokens held and spends the chosen tokens for the bonus', async () => {
     const { body } = installFakeDom();
     const c = hero(seaborne);
     const ui = render(c);
     const dialog = await traitDialog(body, ui.root, 'Agility');
-    const row = optionRow(dialog, 'Know the Tide');
+    const row = optionRow(dialog, feature(TOKENS).name);
+    const request = feature(TOKENS).automation.rules[1].steps[0] as Extract<Step, { type: 'requestAmount' }>;
     await row.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
     const amount = row.querySelectorAll('input').find(input => input.type === 'number')!;
     amount.value = '3';
     await amount.dispatch('input');
     await settle();
-    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
-    expect(dialog.text()).toMatch(/Tide tokens.*1.*2/);
+    expect(dialog.buttons(ROLL())[0].disabled).toBe(true);
+    expect(dialog.text()).toContain(sharedText('blocked.chooseAmount', { label: request.prompt, min: 1, max: 2 }));
     amount.value = '2';
     await amount.dispatch('input');
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(ROLL())[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     expect(ui.rolls[0].contributions!.some(part => part.expression === '2')).toBe(true);
@@ -156,12 +164,13 @@ describe('options that run after the send', () => {
       const dialog = await traitDialog(body, ui.root, 'Agility');
       await optionRow(dialog, 'Omen').querySelector('input[type="checkbox"]')!.toggle(true);
       await settle();
-      void dialog.buttons('Roll to chat')[0].click();
+      void dialog.buttons(ROLL())[0].click();
       await settle();
       expect(ui.rolls).toHaveLength(1);
       const prompt = openDialog(body)!;
       expect(prompt.text()).toContain('Omen');
-      await prompt.buttons(retry ? 'Try again' : 'Cancel')[0].click();
+      // The confirm dialog's own Cancel (dialogs.ts) beside the retry button of the texts.
+      await prompt.buttons(retry ? sharedText('v2sheet.retryButton') : 'Cancel')[0].click();
       await settle();
       expect(ui.commit).toHaveBeenCalledTimes(retry ? 2 : 1);
       expect(ui.rolls).toHaveLength(1);

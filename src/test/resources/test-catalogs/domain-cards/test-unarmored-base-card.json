@@ -1,0 +1,44 @@
+{
+ "id": "test-unarmored-base-card",
+ "name": "Test Unarmored Base",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 1,
+ "text": "Without armor: Armor Score 2 plus Strength, and thresholds by tier.",
+ "automation": {
+  "rules": [
+   {
+    "id": "unarmored-base",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "unarmoredBase",
+      "score": 2,
+      "trait": "Strength",
+      "thresholdsByTier": {
+       "1": [
+        8,
+        17
+       ],
+       "2": [
+        10,
+        22
+       ],
+       "3": [
+        12,
+        29
+       ],
+       "4": [
+        14,
+        36
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

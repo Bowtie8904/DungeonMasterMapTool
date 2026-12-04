@@ -5,7 +5,7 @@
 // OnlineSessionServerTest.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import type { Automation, Category } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
 import { prepareBorrowedCard } from './copycat';
@@ -13,9 +13,8 @@ import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText as costText, type DamageInput,
   type DamageResult } from './damage';
 import { applyRest, syncResources } from './engine';
+import { sharedText } from './text-catalog';
 import FIXTURES from '../test-support/fixtures/daggerheart/mitigation-framework.json';
-
-const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 /** A mitigation source: its automation, and the keys of the texts each option set itself (by rule ID), which the dialog rows
  * compare; the other required texts are compared through the rendered rows. */
@@ -133,10 +132,10 @@ function ownTexts(source: Source, option: { id: string; texts?: object }): Recor
 }
 
 const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
-/** The digests of the outcomes. */
+/** The digests of the outcomes (with the test texts, so the shown blockers and costs read as their keys). */
 const DIGEST = {
-  fields: '5cfcb9343aeafa6477393dfbaf0e7dbb6e630d773a2db314caab7f521b7ea34d',
-  catalog: 'defa0b5181743a324c4446a7a584b522619c73fb0c6495c9d84bd3e3847b4315',
+  fields: '01b66c6f8e122a0318ec0a57ff5d77fdb5810e7cc9b8ab595f30a6e81a78af02',
+  catalog: '1c3197fe2f2b52fe51bb4b1fab89043c4d69c4e59645664667422fcd9e9c13de',
 };
 
 describe('mitigation framework: v2 damage.before rules', () => {
@@ -163,18 +162,15 @@ describe('mitigation framework: v2 damage.before rules', () => {
   }, 120_000);
 
   it('makes a spent v2 mitigation use available again after the rest that refreshes it', () => {
-    // Live entries with limited uses of each period: a long-rest, a short-rest and a scene limit.
-    const picks: { category: Category; id: string; slot: Slot; per: string }[] = [
-      { category: 'items', id: 'ring-of-resistance', slot: 'item', per: 'longRest' },
-      { category: 'armor', id: 'dragonscale-armor', slot: 'armor', per: 'shortRest' },
-      { category: 'armor', id: 'slipphase-carapace', slot: 'armor', per: 'scene' },
-    ];
+    // A limited mitigation use (test-rest-limited-ward, once per long rest) with each period: a long-rest, a short-rest and a scene
+    // limit, held as an item and as armor.
+    const picks: { slot: Slot; per: string }[] = [{ slot: 'item', per: 'longRest' }, { slot: 'armor', per: 'shortRest' }, { slot: 'armor', per: 'scene' }];
+    const NO_USES = ['longRest', 'rest', 'scene', 'session'].map(per => sharedText(`blocked.noUses.${per}`));
     for (const pick of picks) {
-      const entry = (text: string) => (JSON.parse(text).entries as { id: string; name: string; automation: Automation }[])
-        .find(item => item.id === pick.id)!;
-      const live = entry(liveCatalogText(pick.category));
-      expect(isV2(live.automation), `${pick.id} ships as v2`).toBe(true);
-      const sheets = [live].map(source => {
+      const ward = testEntry<{ id: string; name: string; automation: Automation }>('items', 'test-rest-limited-ward');
+      const limits = ward.automation.rules.find(rule => rule.id === 'limits')!.steps[0] as { per: string };
+      limits.per = pick.per;
+      const sheets = [ward].map(source => {
         const c = mockCharacter();
         c.heritage = []; c.features = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.resources = {};
         c.activeArmor = undefined; c.activeWeapons = [];
@@ -190,16 +186,16 @@ describe('mitigation framework: v2 damage.before rules', () => {
       for (const c of sheets) {
         const [option] = availableMitigations(c);
         const result = computeDamage(c, [option], { damage: 20, type: 'physical', armor: false, selected: new Set([option.id]) }, () => 1);
-        expect(result.applied.map(m => m.id), pick.id).toEqual([option.id]);
+        expect(result.applied.map(m => m.id), pick.per).toEqual([option.id]);
         expect(applyDamage(c, result, 'physical', () => 1)).toBeTruthy();
         c.hp.on = 5; c.armorTrack.on = 0; c.stress.on = 0;
       }
       const [spent] = blockers();
-      expect(spent[0]).toMatch(/^No uses left/);
+      expect(NO_USES).toContain(spent[0]);
       // A short rest refreshes rest, shortRest and scene limits; a long rest every rest limit.
       for (const c of sheets) applyRest(c, 'short');
       const [short] = blockers();
-      expect(short[0] === null, `${pick.id} after a short rest`).toBe(pick.per !== 'longRest');
+      expect(short[0] === null, `${pick.per} after a short rest`).toBe(pick.per !== 'longRest');
       for (const c of sheets) applyRest(c, 'long');
       const [long] = blockers();
       expect(long).toEqual([null]);

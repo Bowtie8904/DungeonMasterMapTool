@@ -1,0 +1,115 @@
+{
+ "id": "test-claimed-buff-weapon",
+ "name": "Test Claimed Buff Weapon",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 1,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Test Claimed Buff",
+  "text": "On a successful attack, mark a Stress to let one ally take +2 to their next attack roll."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-boost",
+    "label": "Test Claimed Buff: an ally gains +2",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Claimed Buff: an ally gains +2",
+     "reportTitle": "{source} - Test Claimed Buff"
+    },
+    "invite": {
+     "rules": [
+      "trigger-boost-claim"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "trigger-boost-claim",
+    "label": "Take +2 to your next attack roll",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Claimed Boost",
+       "name": "Test Claimed Boost",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "+2 to your next attack roll.",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "texts": {
+           "optionNote": "ready",
+           "name": "Test Claimed Boost",
+           "option": "prepared",
+           "applied": "Test Claimed Boost - prepared"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 2
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Claimed Boost"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Take +2 to your next attack roll",
+     "reportTitle": "Take +2 to your next attack roll"
+    }
+   }
+  ]
+ }
+}

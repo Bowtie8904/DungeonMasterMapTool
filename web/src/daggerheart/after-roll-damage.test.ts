@@ -1,9 +1,10 @@
-// After-roll rules that roll damage from a roll's chat card, on the rendered sheet: Glancing Blow (live domain card) rolls the
-// failed attack's weapon damage at half Proficiency and marks a Stress after the damage roll was sent.
+// After-roll rules that roll damage from a roll's chat card, on the rendered sheet: the test card test-failed-attack-damage-card rolls
+// the failed attack's weapon damage at half Proficiency and marks a Stress after the damage roll was sent.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import type { Automation } from '../automation/schema';
-import type { CommitRequest } from './automation/surfaces';
+import { costText, type CommitRequest } from './automation/surfaces';
+import { sharedText } from './text-catalog';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
@@ -11,8 +12,12 @@ import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Entry = { id: string; name: string; domain: string; level: number; cardType: string; recall: number; text: string; automation: Automation };
+const CARD = 'test-failed-attack-damage-card';
+/** The card's after-roll damage rule. */
+const rule = () => testEntry<Entry>('domain-cards', CARD).automation.rules[0];
+const ROLL = () => sharedText('rollDialog.go');
 const card = (id: string): DomainCard => {
-  const entry = liveCatalog<{ entries: Entry[] }>('domain-cards').entries.find(item => item.id === id)!;
+  const entry = testEntry<Entry>('domain-cards', id);
   return { name: entry.name, domain: entry.domain, level: entry.level, type: entry.cardType as DomainCard['type'], recall: entry.recall,
     text: entry.text, automation: entry.automation as never };
 };
@@ -24,7 +29,7 @@ function fighter(): CharacterSheet {
   c.proficiency.on = 2;
   c.activeWeapons = [{ name: 'Longsword', slot: 'Primary', trait: 'Agility', range: 'Melee', damage: 'd10+3', damageType: 'phys', hands: 2,
     tier: 1 }] as CharacterSheet['activeWeapons'];
-  c.loadout = [card('glancing-blow')];
+  c.loadout = [card(CARD)];
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -50,7 +55,7 @@ const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backd
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('Glancing Blow from a failed attack\'s chat card', () => {
+describe('after-roll damage from a failed attack\'s chat card', () => {
   it('rolls the attack\'s weapon damage at half Proficiency to the attack\'s recipient and marks a Stress after the send', async () => {
     for (const toId of ['dm', undefined]) {
       const { body } = installFakeDom();
@@ -60,14 +65,15 @@ describe('Glancing Blow from a failed attack\'s chat card', () => {
       const actions = await ui.bus.rollActions!(attack(toId ? { toId } : {}));
       expect(actions).toHaveLength(1);
       const button = (actions[0].element as unknown as FakeElement).buttons()[0];
-      expect(button.text()).toBe('Glancing Blow (1 Stress)');
+      expect(button.text()).toBe(sharedText('cost.withCost', { text: rule().texts!.chatButton!,
+        cost: costText([{ pool: { track: 'stress' }, amount: 1 }] as never) }));
       // The run waits in the damage dialog: nothing is committed before the damage is sent.
       const clicked = button.click();
       await settle();
       expect(ui.commit).not.toHaveBeenCalled();
       const dialog = backdrop(body)!;
       expect(dialog).toBeTruthy();
-      await dialog.buttons('Roll to chat')[0].click();
+      await dialog.buttons(ROLL())[0].click();
       await settle();
       await clicked;
       expect(ui.rolls).toHaveLength(1);
@@ -98,12 +104,12 @@ describe('Glancing Blow from a failed attack\'s chat card', () => {
     c.loadout = [];
     expect(syncAutomationState(c)).toBeUndefined();
     const dialog = backdrop(body)!;
-    void dialog.buttons('Roll to chat')[0].click();
+    void dialog.buttons(ROLL())[0].click();
     await settle();
     // The dialog stays open with the reason; cancelling it ends the run without a commit.
     expect(ui.rolls).toEqual([]);
-    expect(dialog.text()).toContain('Glancing Blow changed and cannot be used on this roll.');
-    await dialog.buttons('Cancel')[0].click();
+    expect(dialog.text()).toContain(`${rule().label} changed and cannot be used on this roll.`);
+    await dialog.buttons(sharedText('dialog.cancel'))[0].click();
     await settle();
     await clicked;
     expect(ui.commit).not.toHaveBeenCalled();

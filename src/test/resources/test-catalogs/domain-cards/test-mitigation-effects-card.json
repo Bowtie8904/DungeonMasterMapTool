@@ -1,0 +1,579 @@
+{
+ "id": "test-mitigation-effects-card",
+ "name": "Test Mitigation Effects",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Each action applies an effect with its own damage mitigation.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-effect-0",
+    "label": "Test Halving Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Halving Ward",
+       "name": "Test Halving Ward",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "stack",
+       "text": "Test Halving Ward mitigates damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-halve",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "label": "Test Halving Ward",
+          "texts": {
+           "option": "Test Halving Ward option",
+           "name": "Test Halving Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Halving Ward",
+     "chatButton": "Test Halving Ward",
+     "roll": "Test Halving Ward",
+     "reportTitle": "Test Halving Ward"
+    }
+   },
+   {
+    "id": "action-effect-1",
+    "label": "Test Maintained Veil",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Maintained Veil",
+       "name": "Test Maintained Veil",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Test Maintained Veil mitigates damage.",
+       "ends": [
+        {
+         "event": "hp.marked",
+         "when": {
+          "expr": "event.marked.damage || event.marked.stress == 0"
+         },
+         "unlessOption": "maintain"
+        },
+        {
+         "event": "damage.dealt",
+         "unlessOption": "maintain"
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "option-maintain",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "maintain"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           }
+          ],
+          "label": "Test Maintained Veil: keep",
+          "texts": {
+           "option": "Keep Test Maintained Veil",
+           "name": "Test Maintained Veil",
+           "applied": "Test Maintained Veil: keep"
+          }
+         },
+         {
+          "id": "mitigation-maintain",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "presentation": {
+           "optionId": "maintain"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           },
+           {
+            "type": "damageGate",
+            "gate": "markingHp"
+           },
+           {
+            "type": "damageGate",
+            "gate": "preserveOnHp"
+           }
+          ],
+          "label": "Test Maintained Veil",
+          "texts": {
+           "option": "Test Maintained Veil option",
+           "name": "Test Maintained Veil"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Maintained Veil",
+     "chatButton": "Test Maintained Veil",
+     "roll": "Test Maintained Veil",
+     "reportTitle": "Test Maintained Veil"
+    }
+   },
+   {
+    "id": "action-effect-2",
+    "label": "Test Dice Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Dice Ward",
+       "name": "Test Dice Ward",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Test Dice Ward mitigates damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-dice",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "steps": [
+           {
+            "type": "damageGate",
+            "gate": "markingHp"
+           },
+           {
+            "type": "damageDice",
+            "dice": {
+             "count": {
+              "expr": "event.damage.markedHp"
+             },
+             "sides": 6
+            },
+            "success": 6,
+            "each": true
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "markedHp",
+            "amount": -1
+           }
+          ],
+          "label": "Test Dice Ward",
+          "texts": {
+           "option": "Test Dice Ward option",
+           "name": "Test Dice Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Dice Ward",
+     "chatButton": "Test Dice Ward",
+     "roll": "Test Dice Ward",
+     "reportTitle": "Test Dice Ward"
+    }
+   },
+   {
+    "id": "action-effect-3",
+    "label": "Test Severity Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Severity Ward",
+       "name": "Test Severity Ward",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Test Severity Ward mitigates damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-severity",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "severity",
+            "amount": 1
+           }
+          ],
+          "label": "Test Severity Ward",
+          "texts": {
+           "option": "Test Severity Ward option",
+           "name": "Test Severity Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Severity Ward",
+     "chatButton": "Test Severity Ward",
+     "roll": "Test Severity Ward",
+     "reportTitle": "Test Severity Ward"
+    }
+   },
+   {
+    "id": "action-effect-4",
+    "label": "Test Kept Shell",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Kept Shell",
+       "name": "Test Kept Shell",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Test Kept Shell mitigates damage.",
+       "ends": [
+        {
+         "event": "damage.after",
+         "when": {
+          "expr": "event.damage.amount > 0"
+         },
+         "unlessOption": "keep"
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-reduce",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "steps": [
+           {
+            "type": "adjustDamage",
+            "operation": "severity",
+            "amount": 1
+           }
+          ],
+          "label": "Test Kept Shell",
+          "texts": {
+           "option": "Test Kept Shell option",
+           "name": "Test Kept Shell"
+          }
+         },
+         {
+          "id": "mitigation-keep",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "condition": {
+           "expr": "hasEffect(\"Test Kept Shell\")"
+          },
+          "presentation": {
+           "optionId": "keep"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "hasEffect(\"Test Kept Shell\")"
+            },
+            "unavailable": "Required effect is no longer active"
+           },
+           {
+            "type": "spend",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           },
+           {
+            "type": "damageGate",
+            "gate": "preserveOnDamage"
+           }
+          ],
+          "label": "Test Kept Shell",
+          "texts": {
+           "option": "Test Kept Shell option",
+           "name": "Test Kept Shell"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Kept Shell",
+     "chatButton": "Test Kept Shell",
+     "roll": "Test Kept Shell",
+     "reportTitle": "Test Kept Shell"
+    }
+   },
+   {
+    "id": "action-effect-5",
+    "label": "Test Optional Negation",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Optional Negation",
+       "name": "Test Optional Negation",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Test Optional Negation mitigates damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-negate",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"magic\""
+            },
+            "unavailable": "Magic damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           }
+          ],
+          "label": "Test Optional Negation",
+          "texts": {
+           "option": "Test Optional Negation option",
+           "name": "Test Optional Negation"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Optional Negation",
+     "chatButton": "Test Optional Negation",
+     "roll": "Test Optional Negation",
+     "reportTitle": "Test Optional Negation"
+    }
+   },
+   {
+    "id": "action-effect-6",
+    "label": "Test Armor Breaker",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Armor Breaker",
+       "name": "Test Armor Breaker",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Test Armor Breaker mitigates damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "severeThreshold",
+            "value": 4
+           }
+          ]
+         },
+         {
+          "id": "mitigation-block",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "steps": [
+           {
+            "type": "adjustDamage",
+            "operation": "blockArmor"
+           }
+          ],
+          "label": "Test Armor Breaker",
+          "texts": {
+           "option": "Test Armor Breaker option",
+           "name": "Test Armor Breaker"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Armor Breaker",
+     "chatButton": "Test Armor Breaker",
+     "roll": "Test Armor Breaker",
+     "reportTitle": "Test Armor Breaker"
+    }
+   },
+   {
+    "id": "action-effect-7",
+    "label": "Test One-Shot Immunity",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test One-Shot Immunity",
+       "name": "Test One-Shot Immunity",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Test One-Shot Immunity mitigates damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-once",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test One-Shot Immunity"
+           }
+          ],
+          "label": "Test One-Shot Immunity",
+          "texts": {
+           "option": "Test One-Shot Immunity option",
+           "name": "Test One-Shot Immunity"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test One-Shot Immunity",
+     "chatButton": "Test One-Shot Immunity",
+     "roll": "Test One-Shot Immunity",
+     "reportTitle": "Test One-Shot Immunity"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "id": "test-rest-limited-ward",
+ "name": "Test Rest Limited Ward",
+ "rarity": "Common",
+ "text": "Once per long rest, halve incoming damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-ward",
+    "label": "Test Rest Limited Ward",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "texts": {
+     "option": "Halve the incoming damage",
+     "name": "Test Rest Limited Ward"
+    }
+   }
+  ]
+ }
+}

@@ -8,15 +8,18 @@ import type { CommitRequest } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { sharedText } from './text-catalog';
+import { testEntry } from '../test-support/test-catalogs';
 import FIXTURES from '../test-support/fixtures/daggerheart/roll-trait-attack-dialog.json';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '2d8+1', hands: 1, tier: 1 };
-const FIGHTER = (() => {
-  return (liveCatalog('domain-cards').entries as { id: string; automation: Automation }[]).find(item => item.id === 'versatile-fighter')!.automation;
-})();
+/** The test card with a trait-swapping attack option (its inline default: the higher of Agility and Knowledge). */
+const SWAP_CARD = testEntry<{ name: string; automation: Automation }>('domain-cards', 'test-trait-swap-card');
+const FIGHTER = SWAP_CARD.automation;
+/** The card's name, which its option row shows. */
+const SWAP = SWAP_CARD.name;
 /** A second trait-swapping option ("Other swap", default on), its texts named as the card "Other Swap" shows them. */
 const OTHER_SWAP = FIXTURES['Other Swap'] as unknown as Automation;
 
@@ -46,9 +49,9 @@ async function play(c: Sheet, how: Play) {
   const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
     onCommit: commit }) as unknown as FakeElement;
   await settle();
-  await root.buttons('Equipment')[0].click();
+  await root.buttons(sharedText('sheet.tab.equipment'))[0].click();
   await settle();
-  await root.buttons().find(button => button.text().startsWith('Attack '))!.click();
+  await root.buttons().find(button => button.text().startsWith(sharedText('sheet.equip.attack', { modifier: '' })))!.click();
   await settle();
   const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
   const rows = dialog.querySelectorAll('div.dh-roll-option-row');
@@ -59,17 +62,17 @@ async function play(c: Sheet, how: Play) {
   }
   if (how.experience) {
     // The Experience control is the select that lists the sheet's Experiences, not a trait choice of an option row.
-    const select = dialog.querySelectorAll('select').find(candidate => candidate.querySelectorAll('option').some(option => option.text().startsWith('Trail')))!;
+    const select = dialog.querySelectorAll('select').find(candidate => candidate.querySelectorAll('option').some(option => option.text().includes('Trail')))!;
     select.value = '0';
     await select.dispatch('change');
   }
-  if (how.advantage) await dialog.buttons().find(button => button.text().startsWith('Advantage'))!.click();
+  if (how.advantage) await dialog.buttons().find(button => button.text() === sharedText('rollDialog.advantage', { die: 6 }))!.click();
   await settle();
-  const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => /Modifier/.test(text));
+  const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => text.includes(sharedText('rollDialog.preview.modifier', { modifier: '' }).trim()));
   // Rows are compared as a set, whatever their source order.
   const defaults = rows.map(row => `${row.text().split(' - ')[0]}=${row.querySelector('select')?.value}`).sort();
   vi.spyOn(Math, 'random').mockReturnValue(0);
-  await dialog.buttons('Roll to chat')[0].click();
+  await dialog.buttons(sharedText('rollDialog.go'))[0].click();
   await settle();
   vi.restoreAllMocks();
   const sent = rolls[0];
@@ -83,34 +86,34 @@ const KEYED = FIXTURES.Keyed as unknown as Automation;
 describe('rollTrait on the real attack dialog', () => {
   it.each(['Finesse', 'Strength', 'Knowledge', undefined] as const)(
     'applies the roll modifiers keyed to the chosen trait and drops the old trait\'s (%s)', async choice => {
-      const c = sheet([{ name: 'Versatile Fighter', automation: FIGHTER }], KEYED);
-      const result = await play(c, { choices: choice ? { 'Versatile Fighter': choice } : {} });
+      const c = sheet([{ name: SWAP, automation: FIGHTER }], KEYED);
+      const result = await play(c, { choices: choice ? { [SWAP]: choice } : {} });
       expect(result).toMatchSnapshot();
       const text = JSON.stringify(result.request!.contributions);
       if (choice === 'Strength') expect(text).toContain('5');
     });
 
   it.each([{ experience: true }, { advantage: true }, { experience: true, advantage: true }])('combines a swapped trait with %o', async how => {
-    const c = sheet([{ name: 'Versatile Fighter', automation: FIGHTER }], KEYED);
-    const result = await play(c, { choices: { 'Versatile Fighter': 'Finesse' }, ...how });
+    const c = sheet([{ name: SWAP, automation: FIGHTER }], KEYED);
+    const result = await play(c, { choices: { [SWAP]: 'Finesse' }, ...how });
     expect(result).toMatchSnapshot();
     const labels = result.request!.contributions!.map(part => part[0]);
     expect(labels.some(label => label.startsWith('Finesse trait')), 'the swapped trait is rolled').toBe(true);
-    expect(labels.some(label => label.startsWith('Experience - Trail')), 'Experience applies').toBe(!!how.experience);
-    expect(labels.includes('Advantage'), 'advantage applies').toBe(!!how.advantage);
+    expect(labels.some(label => label === sharedText('roll.breakdown.experience', { name: 'Trail' })), 'Experience applies').toBe(!!how.experience);
+    expect(labels.includes(sharedText('roll.breakdown.advantage')), 'advantage applies').toBe(!!how.advantage);
   });
 
   it('lets the first selected swap win', async () => {
-    const result = await play(sheet([{ name: 'Versatile Fighter', automation: FIGHTER }, { name: 'Other Swap', automation: OTHER_SWAP }], undefined),
-      { choices: { 'Versatile Fighter': 'Finesse', 'Other swap': 'Knowledge' } });
+    const result = await play(sheet([{ name: SWAP, automation: FIGHTER }, { name: 'Other Swap', automation: OTHER_SWAP }], undefined),
+      { choices: { [SWAP]: 'Finesse', 'Other swap': 'Knowledge' } });
     expect(result).toMatchSnapshot();
     // The Finesse swap of the first card is the one used: Finesse is worth 0, Knowledge 3.
     expect(JSON.stringify(result.request!.contributions)).toContain('Finesse trait');
   });
 
   it('follows source order when the second card swaps first', async () => {
-    const choices = { 'Versatile Fighter': 'Finesse', 'Other swap': 'Knowledge' };
-    const result = await play(sheet([{ name: 'Other Swap', automation: OTHER_SWAP }, { name: 'Versatile Fighter', automation: FIGHTER }], undefined), { choices });
+    const choices = { [SWAP]: 'Finesse', 'Other swap': 'Knowledge' };
+    const result = await play(sheet([{ name: 'Other Swap', automation: OTHER_SWAP }, { name: SWAP, automation: FIGHTER }], undefined), { choices });
     expect(result).toMatchSnapshot();
     expect(JSON.stringify(result.request!.contributions)).toContain('Knowledge trait');
   });
