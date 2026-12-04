@@ -7,30 +7,30 @@
 .ee-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .ee-entry { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; border-color: transparent; background: transparent; padding: 6px 8px; }
 .ee-entry.active { border-color: var(--accent-border); background: var(--accent-soft); }
-.ee-unsaved-mark, .ee-badge { font-size: 11px; color: #ffcf70; }
+.ee-unsaved-mark, .ee-badge { font-size: 11px; color: var(--ee-mark-text); }
 .ee-main-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .ee-main { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px; }
 .ee-status { margin: 0; padding: 4px 14px; min-height: 1.2em; color: var(--muted); }
 .ee-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .ee-title { flex: 1; min-width: 200px; }
 .ee-expert { display: flex; align-items: center; gap: 4px; font-size: 12px; }
-.ee-blocked { color: #ff8a8a; width: 100%; text-align: right; }
+.ee-blocked { color: var(--error-soft); width: 100%; text-align: right; }
 .ee-tabs { display: flex; gap: 4px; margin: 10px 0; }
 .ee-tab.active { border-color: var(--accent); background: var(--accent-soft); }
 .ee-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
 .ee-checks { position: sticky; top: 0; border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--panel); }
 .ee-check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.ee-check { border-left: 3px solid #e57373; padding: 4px 8px; font-size: 12.5px; }
-.ee-check.warning { border-left-color: #ffb74d; }
+.ee-check { border-left: 3px solid var(--ee-problem); padding: 4px 8px; font-size: 12.5px; }
+.ee-check.warning { border-left-color: var(--ee-warning); }
 .ee-check-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .ee-technical { display: block; color: var(--muted); font-family: monospace; overflow-wrap: anywhere; }
-.ee-ok { color: #81c784; }
-.ee-error, .ee-reason, .ee-invalid-note { color: #ff8a8a; }
+.ee-ok { color: var(--ee-ok-text); }
+.ee-error, .ee-reason, .ee-invalid-note { color: var(--error-soft); }
 .ee-muted { color: var(--muted); }
 .ee-help { display: block; color: var(--muted); font-size: 11.5px; }
 .ee-field { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; }
 .ee-field-name { font-size: 12px; font-weight: 600; }
-.ee-required-mark { color: #ffcf70; font-weight: 400; }
+.ee-required-mark { color: var(--ee-mark-text); font-weight: 400; }
 .ee-inline, .ee-number-source, .ee-dice, .ee-condition-row, .ee-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ee-number { width: 90px; }
 .ee-small { width: 64px; }
@@ -39,11 +39,11 @@
 .ee-formula, .ee-json { font-family: monospace; width: 100%; box-sizing: border-box; }
 /* The app-wide rule above styles only text and password inputs; the editor's text areas and number/search fields need it too. */
 .ee-editor textarea, .ee-editor input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']) {
-  background: #1f252d; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: inherit;
+  background: var(--control-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: inherit;
 }
 .ee-editor textarea:not(.ee-formula):not(.ee-json) { font-family: inherit; }
 .ee-editor input::placeholder, .ee-editor textarea::placeholder { color: var(--muted); }
-.ee-editor input.invalid, .ee-editor textarea.invalid { border-color: #e57373; }
+.ee-editor input.invalid, .ee-editor textarea.invalid { border-color: var(--ee-problem); }
 .ee-editor textarea { width: 100%; box-sizing: border-box; }
 .ee-group { border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; margin: 6px 0; }
 .ee-part + .ee-part { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 6px; }
@@ -113,8 +113,8 @@
 .ee-test-after h4 { width: 100%; }
 .ee-test-chat { display: flex; flex-direction: column; gap: 6px; }
 .ee-test-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
-.ee-trace.ok::marker { color: #81c784; }
-.ee-trace.stop { color: #ff8a8a; }
-.ee-trace.ask { color: #9fc0f7; }
+.ee-trace.ok::marker { color: var(--ee-ok-text); }
+.ee-trace.stop { color: var(--error-soft); }
+.ee-trace.ask { color: var(--action-banner-text); }
 .ee-trace.info { color: var(--muted); }
 @media (max-width: 900px) { .ee-editor, .ee-body, .ee-basics, .ee-picker-body { grid-template-columns: 1fr; } }

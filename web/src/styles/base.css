@@ -1,5 +1,7 @@
 /* Base: the colour variables, resets and shared primitives (buttons, inputs, icon buttons, helper classes).
-   Every page loads it first; main.ts imports the stylesheets in cascade order. */
+   Every page loads it first (styles/index.css). The colours used by more than one rule or area are named after what
+   they show; the others after the rule that uses them, grouped by the stylesheet that uses them first.
+   Translucent black and white: --black-88 has the hex alpha 88, --black-45pct an alpha of 45 %. */
 
 :root {
   color-scheme: dark;
@@ -11,29 +13,331 @@
   --accent: #4fc3f7;
   --accent-soft: #4fc3f71a;
   --accent-border: #4fc3f780;
+
+  /* Shared controls */
+  --error: #ff8a80;
+  --control-bg: #1f252d;
+  --primary-bg: #1f6f93;
+  --primary-border: #2c8fba;
+  --pressed-bg: #d3d9df;
+  --pressed-text: #14181e;
+
+  /* Map tools, overlays and the token condition menu */
+  --tool-rail-bg: #171b21f2;
+  --selection-controls-bg: #171b21e8;
+  --floating-panel-bg: #171b21f7;
+  --black-44: #0004;
+  --players-overlay-bg: #0b0d101c;
+  --black: #000;
+  --overlay-heading-text: #a4acb5;
+  --countdown-row-bg: #0b0d1066;
+  --effect-row-border: #6fae6f;
+  --debuff: #c55;
+  --effect-row-open-bg: #0b0d10a8;
+  --overlay-muted-text: #9da6b2;
+  --error-soft: #ff8a8a;
+  --overlay-text: #bac2cb;
+  --fear-overlay-bg: #0b0d10b8;
+  --fear-border: #6b4fa3;
+  --fear-text: #b79cf0;
+  --fear-count-text: #e4d9ff;
+  --fear-token-bg: #8e5cf0;
+  --fear-light: #d3bfff;
+  --fear-token-glow: #8e5cf0aa;
+  --black-88: #0008;
+  --banner-bg: rgba(23, 27, 33, 0.92);
+  --banner-accent: #e8a33d;
+  --black-45pct: rgba(0, 0, 0, 0.45);
+  --toast-bg: #263238;
+  --black-cc: rgba(0, 0, 0, 0.8);
+  --condition-menu-border: #48505b;
+  --condition-menu-bg: #20242b;
+  --condition-menu-text: #f2f3f5;
+  --black-99: #0009;
+  --condition-menu-hover-bg: #343b46;
+  --condition-menu-accent: #a9d2ff;
+  --condition-menu-divider-bg: #454c56;
+  --black-bb: #000b;
+  --condition-dialog-backdrop: #080a0dcc;
+  --condition-icon-border: #555e6a;
+  --condition-icon-bg: #15181e;
+  --condition-icon-selected-border: #72b7ff;
+  --condition-icon-selected-bg: #263d55;
+  --condition-icon-selected-ring: #72b7ff99;
+  --condition-icon-selected-glow: #72b7ff66;
+  --condition-icon-check-text: #101923;
+  --condition-dialog-error-text: #ff9a9a;
+
+  /* Player page shell and app dialogs */
+  --status-bg: #333;
+  --status-open-bg: #1b5e20;
+  --status-closed-bg: #6d4c00;
+  --status-kicked-bg: #7f1d1d;
+  --unread-dot: #efad52;
+  --black-aa: #000a;
+  --actor-bg: #12161b;
+  --actor-hover-bg: #1c222b;
+  --actor-hover-border: #596579;
+  --actor-art-bg: #2a2f38;
+  --actor-status-text: #c4cddd;
+  --text-soft: #a6b2c3;
+  --dialog-error: #ff9b9b;
+
+  /* Chat log, message cards and rolls */
+  --log-bg: #10141b80;
+  --chat-entry-border: #303947;
+  --chat-entry-from: #222a36;
+  --chat-entry-to: #191f29;
+  --black-33: #0003;
+  --white-05: #ffffff05;
+  --chat-roll-border: #66573b;
+  --chat-roll-glow: #ad81301a;
+  --chat-roll-from: #252b35;
+  --chat-critical-border: #d7a93e;
+  --chat-critical-glow: #e6b94f2b;
+  --chat-critical-from: #302a1d;
+  --chat-critical-to: #1d1e22;
+  --chat-critical-ring: #e6b94f55;
+  --chat-critical-halo: #e6b94f38;
+  --black-55: #0005;
+  --white-22: #fff2;
+  --chat-whisper-text: #edccf4;
+  --chat-whisper-border: #785488;
+  --chat-emote-border: #538b91;
+  --chat-emote-from: #21343a;
+  --chat-emote-to: #192329;
+  --emote-text: #a9e3dd;
+  --chat-rest-border: #3f6b57;
+  --chat-rest-stripe: #4fb58a;
+  --chat-rest-glow: #2f8f6a22;
+  --chat-rest-from: #1f2b29;
+  --chat-rest-to: #181f24;
+  --rest-banner-text: #7fd8b0;
+  --rest-tag-text: #9fb8ab;
+  --chat-damage-border: #6e3b3f;
+  --chat-damage-stripe: #d9545c;
+  --chat-damage-glow: #c0393f26;
+  --chat-damage-from: #2b2025;
+  --chat-damage-to: #1b1a21;
+  --damage-banner-text: #f29a9f;
+  --damage-tag-text: #d9b2b4;
+  --damage-tag-magic-border: #5b4a86;
+  --damage-tag-magic-text: #c7b6f2;
+  --damage-hp-border: #8a3c43;
+  --damage-hp-from: #d9545c40;
+  --damage-hp-to: #2a1519;
+  --damage-hp-shadow: #d9545c33;
+  --white-10: #ffffff10;
+  --damage-hp-text: #ffd6d8;
+  --damage-hp-label-text: #e3a3a7;
+  --damage-hp-none-from: #4fb58a33;
+  --damage-hp-none-to: #15241e;
+  --damage-hp-none-shadow: #4fb58a26;
+  --damage-hp-none-text: #c9f2de;
+  --damage-hp-none-label-text: #8fcfb1;
+  --report-title-text: #e8ecf2;
+  --damage-severity-bg: #d9545c26;
+  --damage-severity-text: #f2b6b9;
+  --damage-severity-negated-bg: #4fb58a22;
+  --damage-severity-negated-text: #9fdcbf;
+  --white-0a: #ffffff0a;
+  --report-lines-text: #cfd5de;
+  --chat-action-border: #4a5f86;
+  --chat-action-stripe: #6c9cf0;
+  --chat-action-glow: #4a78d426;
+  --chat-action-from: #1f2735;
+  --chat-action-to: #181d27;
+  --action-banner-text: #9fc0f7;
+  --help-ally-border: #55416d;
+  --help-ally-glow: #553b7045;
+  --help-ally-from: #292536;
+  --help-ally-banner-text: #d7bcff;
+  --help-ally-tag-border: #76549b;
+  --help-ally-tag-text: #eadbff;
+  --help-ally-arrow-text: #c6a2f5;
+  --help-ally-details-text: #c7bdcf;
+  --help-ally-details-border: #4d435b;
+  --help-ally-bonus-bg: #65bb8f18;
+  --help-ally-bonus-text: #9fe0bb;
+  --chat-reaction-border: #7a6a3a;
+  --chat-reaction-stripe: #e0b64a;
+  --chat-reaction-glow: #e0b64a22;
+  --chat-reaction-from: #2a2619;
+  --chat-reaction-to: #1c1a14;
+  --chat-system-glow: #8e5cf026;
+  --chat-system-from: #262036;
+  --chat-system-to: #1b1a24;
+  --white-08: #ffffff08;
+  --white-03: #ffffff03;
+  --message-avatar-bg: #354456;
+  --message-avatar-text: #c8dff5;
+  --whisper-avatar-bg: #563760;
+  --whisper-avatar-text: #f0c5fb;
+  --message-time-text: #9da9b9;
+  --shared-card-border: #53677c66;
+  --shared-card-bg: #10172188;
+  --transfer-offer-border: #5da89b88;
+  --transfer-offer-stripe: #5da89b;
+  --transfer-offer-source-text: #8bc7ba;
+  --shared-qty-n-border: #5da89b99;
+  --shared-qty-n-bg: #5da89b26;
+  --shared-qty-n-text: #d9f3ec;
+  --shared-qty-label-text: #cfe7e1;
+  --inventory-action-border: #4fc3f799;
+  --inventory-action-hover-bg: #4fc3f733;
+  --white: #fff;
+  --primary-hover-bg: #2680a8;
+  --related-bg: #7d8fff17;
+  --related-border: #8c9dff70;
+  --related-text: #d3dbff;
+  --related-hover-bg: #7d8fff30;
+  --related-hover-border: #a9b6ff;
+  --related-hover-text: #eef1ff;
+  --inventory-action-disabled-border: #53677c55;
+  --shared-badges-bg: #53677c33;
+  --shared-badges-text: #b7c8db;
+  --white-0c: #ffffff0c;
+  --shared-domain-border: #9c7bc077;
+  --shared-domain-from: #39294066;
+  --inventory-drop-target-bg: #4fc3f70a;
+  --roll-title-text: #d2dbe8;
+  --roll-die-border: #52667d;
+  --roll-die-from: #3e5068;
+  --roll-die-to: #263241;
+  --white-18: #ffffff18;
+  --roll-die-text: #e2edfa;
+  --hope-light: #ffda84;
+  --roll-die-hope-border: #ab8138;
+  --roll-die-hope-from: #755728;
+  --roll-die-hope-to: #392d1e;
+  --roll-die-fear-text: #e0d0ff;
+  --roll-die-fear-border: #8866be;
+  --roll-die-fear-from: #574079;
+  --roll-die-fear-to: #2d243e;
+  --roll-die-critical-text: #ffe6a1;
+  --roll-die-critical-border: #e6b94f;
+  --roll-die-critical-from: #896b2e;
+  --roll-die-critical-to: #40321b;
+  --white-30: #ffffff30;
+  --roll-die-critical-glow: #e6b94f66;
+  --roll-die-secret-text: #d8c6f5;
+  --roll-die-secret-border: #6b5a8a;
+  --roll-modifier-text: #b7d1bb;
+  --roll-equals-text: #8793a3;
+  --roll-total-text: #ffe2a0;
+  --white-14: #ffffff14;
+  --roll-total-label-text: #bca97f;
+  --roll-action-group-border: #8c9dff1f;
+  --roll-outcome-hope-bg: #a379181a;
+  --roll-outcome-hope-border: #a3791844;
+  --roll-outcome-fear-text: #d9c2ff;
+  --roll-outcome-fear-bg: #8964c61a;
+  --roll-outcome-fear-border: #8964c644;
+  --roll-outcome-crit-bg: #d7a93e24;
+  --roll-outcome-crit-border: #e6b94f88;
+  --roll-outcome-crit-shadow: #e6b94f33;
+  --roll-outcome-success-text: #a6ddb2;
+  --roll-outcome-success-bg: #5da56a1a;
+  --roll-outcome-success-border: #5da56a44;
+  --roll-outcome-failure-text: #f2a4a4;
+  --white-12: #ffffff12;
+  --roll-formula-text: #b8c5d6;
+  --roll-detail-text: #c5cfdd;
+  --roll-detail-source-text: #929fb1;
+  --roll-detail-value-text: #d8e6d9;
+  --whisper-label-border: #9255a0;
+  --whisper-label-bg: #482852;
+  --whisper-label-text: #edbdf5;
+  --dm-chat-state-bg: #10141b;
+  --message-delete-text: #ff7b6b;
+  --roll-secret-note-text: #c9b3f0;
+  --dm-action-label-border: #4fc3f766;
+  --dm-action-label-bg: #4fc3f712;
+  --die-hope-bg: #5a4310;
+  --gold: #f5b942;
+  --magic-bg: #3b2d6b;
+  --fear-pale: #d8c8ff;
+  --die-fear-border: #b388ff;
+  --chip-bg: #2b3440;
+  --outcome-crit-text: #66bb6a;
+
+  /* Compendium, notes and handouts */
+  --white-0d: #ffffff0d;
+  --cmp-cat-active-text: #0b0e12;
+  --white-06: #ffffff06;
+
+  /* Entry editor */
+  --ee-mark-text: #ffcf70;
+  --ee-problem: #e57373;
+  --ee-warning: #ffb74d;
+  --ee-ok-text: #81c784;
+
+  /* Character sheet and its dialogs */
+  --mock-banner-stripe-1: #5d4037;
+  --mock-banner-stripe-2: #4e342e;
+  --dh-die-hope-bg: #ffda841a;
+  --dh-die-hope-hover-text: #ffe8ad;
+  --dh-die-hope-hover-bg: #ffda8433;
+  --portrait-from: #3d6b4f;
+  --portrait-to: #1f3a2c;
+  --trait-border: #428b9c;
+  --trait-inset-shadow: rgba(66,139,156,.14);
+  --trait-hover-border: #76c9dc;
+  --trait-hover-inset-shadow: rgba(66,139,156,.24);
+  --trait-hover-glow: rgba(118,201,220,.2);
+  --sheet-body-text: #c3cbd6;
+  --feat-hope-border: #6b5320;
+  --share-icon-hover-bg: #53677c22;
+  --delete-item-hover-border: #ff8a8088;
+  --inventory-grade-1-border: #d7dce5;
+  --inventory-grade-2-border: #75b7e5;
+  --inventory-grade-3-border: #82c89c;
+  --inventory-grade-4-border: #eaa567;
+  --loot-row-hover-bg: #4fc3f70d;
+  --tag-text: #c9d3df;
+  --tag-phys-bg: #4a3a24;
+  --goldbar-from: #3a2c0c;
+  --goldbar-mid: #1f1a10;
+  --goldbar-border: #8a6a1e;
+  --goldbar-inset-shadow: rgba(245,185,66,.12);
+  --goldbar-glow: rgba(245,185,66,.08);
+  --coin-from: #ffe9a6;
+  --coin-to: #a8741a;
+  --coin-glow: rgba(245,185,66,.6);
+  --goldbar-input-bg: #17130a;
+  --advantage: #2e9e5b;
+  --disadvantage: #c0443d;
+  --black-55pct: rgba(0,0,0,.55);
+  --black-65pct: rgba(0,0,0,.65);
+  --dh-win-title-bg: #1b2027;
+  --switch-track-bg: #58606d;
+  --portrait-edit-indicator-bg: #10151de6;
+  --dh-win-mini-bg: #161b21;
+  --gear-pick-hover-bg: #202833;
+  --black-50pct: rgba(0,0,0,.5);
 }
 * { box-sizing: border-box; }
 .item-name { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: middle; }
 .item-name-text { min-width: 0; overflow-wrap: anywhere; }
 .item-artwork { display: block; width: 28px; height: 28px; flex: 0 0 28px; object-fit: contain; }
-.item-artwork-error { color: #ff8a80; }
+.item-artwork-error { color: var(--error); }
 html, body, #app { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
 button, select, input[type='text'], input[type='password'] {
-  background: #1f252d; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font: inherit;
+  background: var(--control-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font: inherit;
 }
 button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
-button.primary { background: #1f6f93; border-color: #2c8fba; }
+button.primary { background: var(--primary-bg); border-color: var(--primary-border); }
 button:disabled { opacity: 0.5; cursor: default; }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
-.error { color: #ff8a80; min-height: 1.2em; }
+.error { color: var(--error); min-height: 1.2em; }
 .error.small { font-size: 12px; }
 .center { height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .icon-button { width: 40px; height: 40px; padding: 9px; display: grid; place-items: center; flex-shrink: 0; }
 .icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-button[aria-pressed='true'] { background: #d3d9df; color: #14181e; border-color: #e3e8ef; }
+button[aria-pressed='true'] { background: var(--pressed-bg); color: var(--pressed-text); border-color: var(--text); }
 button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .row { display: flex; gap: 6px; }
 .row input[type='text'] { flex: 1; min-width: 0; }
