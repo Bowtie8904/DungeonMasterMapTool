@@ -102,6 +102,10 @@ abstract class SessionService {
         return session.rest;
     }
 
+    final FeatureClaims claims() {
+        return session.claims;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }

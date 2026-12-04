@@ -42,6 +42,7 @@ final class SessionContext {
     final CardSharingService cards;
     final FeatureSteps steps;
     final RestService rest;
+    final FeatureClaims claims;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -66,6 +67,7 @@ final class SessionContext {
         this.cards = new CardSharingService(this);
         this.steps = new FeatureSteps(this);
         this.rest = new RestService(this);
+        this.claims = new FeatureClaims(this);
     }
 
     Campaign campaign() {

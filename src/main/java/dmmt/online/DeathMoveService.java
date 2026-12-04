@@ -109,7 +109,7 @@ final class DeathMoveService extends SessionService {
                         : "inventory".equals(field) ? "item" : "feat";
                 String category = "loadout".equals(field) ? "domain-cards" : "activeArmor".equals(field) ? "armor"
                         : "inventory".equals(field) ? ("consumable".equals(entry.path("type").asText()) ? "consumables" : "items")
-                        : OnlineSessionServer.featureCategory(entry);
+                        : FeatureClaims.featureCategory(entry);
                 String sourceKind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
                         : "inventory".equals(field) ? "item" : "heritage".equals(field) ? "heritage" : "feature";
                 DeathMoves.Source source = DeathMoves.source(kind + ":" + name, name,

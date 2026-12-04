@@ -81,7 +81,7 @@ final class RestService extends SessionService {
                             choice.putObject("texts").put("chatButton", label).put("reportTitle", label);
                             choice.putArray("steps").addObject().put("op", "inventory").put("itemId", id);
                         }
-                        server().attachActionBenefits(message, actor, next, MAPPER.createObjectNode().put("allowSourceOwner", true), choices);
+                        claims().attachActionBenefits(message, actor, next, MAPPER.createObjectNode().put("allowSourceOwner", true), choices);
                         report.add(TextCatalog.sharedText("rest.forage.choose"));
                     }
                 }
