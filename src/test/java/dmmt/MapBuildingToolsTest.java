@@ -193,43 +193,42 @@ class MapBuildingToolsTest {
             dmmt.render.CanvasMapRenderer.setEffectAnimationsEnabled(true);
             dmmt.render.CanvasMapRenderer.setLightFlickerEnabled(false);
             try {
-                set(f.app, "targetFps", 60);
-                set(f.app, "animationFps", 30);
-                set(f.app, "idleFps", 10);
+                f.app.frameLoop.targetFps = 60;
+                f.app.frameLoop.animationFps = 30;
+                f.app.frameLoop.idleFps = 10;
                 for (boolean performance : new boolean[]{false, true}) {
                     dmmt.render.PerformanceMode.setEnabled(performance);
-                    set(f.app, "lastInputNanos", 0L);
+                    f.app.lastInputNanos = 0L;
                     for (var type : java.util.List.of(MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_ENTERED,
                             MouseEvent.MOUSE_EXITED, MouseEvent.MOUSE_ENTERED_TARGET, MouseEvent.MOUSE_EXITED_TARGET)) {
-                        invoke(f.app, "recordInteractionInput", f.mouse(type, 20, 20, MouseButton.NONE, false));
+                        f.app.frameLoop.recordInteractionInput(f.mouse(type, 20, 20, MouseButton.NONE, false));
                     }
                     f.move(20, 20);
-                    assertEquals(0L, get(f.app, "lastInputNanos"));
-                    assertEquals(performance ? 5 : 10, invoke(f.app, "renderFps", System.nanoTime(), false, false));
+                    assertEquals(0L, f.app.lastInputNanos);
+                    assertEquals(performance ? 5 : 10, f.app.frameLoop.renderFps(System.nanoTime(), false, false));
                     f.project.getWeather().setType("MIST");
                     f.move(25, 20);
-                    assertEquals(performance ? 10 : 30, invoke(f.app, "renderFps", System.nanoTime(), false, false));
-                    invoke(f.app, "recordInteractionInput",
-                            f.mouse(MouseEvent.MOUSE_DRAGGED, 30, 20, MouseButton.PRIMARY, false));
-                    assertEquals(performance ? 20 : 60, invoke(f.app, "renderFps", System.nanoTime(), false, false));
-                    long lastInput = (long) get(f.app, "lastInputNanos");
+                    assertEquals(performance ? 10 : 30, f.app.frameLoop.renderFps(System.nanoTime(), false, false));
+                    f.app.frameLoop.recordInteractionInput(f.mouse(MouseEvent.MOUSE_DRAGGED, 30, 20, MouseButton.PRIMARY, false));
+                    assertEquals(performance ? 20 : 60, f.app.frameLoop.renderFps(System.nanoTime(), false, false));
+                    long lastInput = f.app.lastInputNanos;
                     f.move(35, 20);
                     long afterTimeout = lastInput + dmmt.service.Tuning.RECENT_INPUT_MS.get() * 1_000_000L + 1;
-                    assertEquals(performance ? 10 : 30, invoke(f.app, "renderFps", afterTimeout, false, false),
+                    assertEquals(performance ? 10 : 30, f.app.frameLoop.renderFps(afterTimeout, false, false),
                             "Ordinary hovering does not prolong the interaction interval");
-                    set(f.app, "lastInputNanos", 0L);
-                    invoke(f.app, "recordInteractionInput", new javafx.scene.input.KeyEvent(
+                    f.app.lastInputNanos = 0L;
+                    f.app.frameLoop.recordInteractionInput(new javafx.scene.input.KeyEvent(
                             javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.RIGHT,
                             false, false, false, false));
-                    assertEquals(performance ? 20 : 60, invoke(f.app, "renderFps", System.nanoTime(), false, false));
+                    assertEquals(performance ? 20 : 60, f.app.frameLoop.renderFps(System.nanoTime(), false, false));
                     f.project.getWeather().setType("NONE");
                 }
                 dmmt.render.PerformanceMode.setEnabled(false);
                 for (String enumName : java.util.List.of("REVEAL_BRUSH", "WALL_DRAW", "WALL_ERASE")) {
                     f.app.state.setActiveTool(dmmt.app.editor.EditorTool.valueOf(enumName));
-                    set(f.app, "lastInputNanos", 0L);
+                    f.app.lastInputNanos = 0L;
                     f.move(50, 50);
-                    assertEquals(60, invoke(f.app, "renderFps", System.nanoTime(), false, false));
+                    assertEquals(60, f.app.frameLoop.renderFps(System.nanoTime(), false, false));
                 }
             } finally {
                 dmmt.render.PerformanceMode.setEnabled(false);
@@ -244,7 +243,7 @@ class MapBuildingToolsTest {
             Fixture f = fixture();
             var portal = DmProject.Interactable.builder().id("door").x1(80).y1(100).x2(120).y2(100).build();
             f.project.getInteractables().add(portal);
-            set(f.app, "lastInputNanos", 0L);
+            f.app.lastInputNanos = 0L;
             f.move(20, 20);
             f.app.mapView.renderPointerOverlay();
             long count = (long) f.app.mapView.overlayRedraws;
@@ -253,17 +252,17 @@ class MapBuildingToolsTest {
             parameters.setFill(javafx.scene.paint.Color.TRANSPARENT);
             int normal = canvas.snapshot(parameters, null).getPixelReader().getArgb(100, 85);
             f.move(30, 20);
-            assertFalse((boolean) get(f.app, "dmHoverPending"));
+            assertFalse(f.app.dmHoverPending);
             f.app.mapView.renderPointerOverlay();
             assertEquals(count, f.app.mapView.overlayRedraws);
             f.move(100, 100);
-            assertTrue((boolean) get(f.app, "dmHoverPending"));
-            assertEquals(0L, get(f.app, "lastInputNanos"), "Hover highlights never promote the map frame rate");
+            assertTrue(f.app.dmHoverPending);
+            assertEquals(0L, f.app.lastInputNanos, "Hover highlights never promote the map frame rate");
             f.app.mapView.renderPointerOverlay();
             assertEquals(++count, f.app.mapView.overlayRedraws);
             assertNotEquals(normal, canvas.snapshot(parameters, null).getPixelReader().getArgb(100, 85));
             f.move(101, 100);
-            assertFalse((boolean) get(f.app, "dmHoverPending"));
+            assertFalse(f.app.dmHoverPending);
             f.app.mapView.renderPointerOverlay();
             assertEquals(count, f.app.mapView.overlayRedraws);
             f.canvas.getOnMouseExited().handle(f.mouse(MouseEvent.MOUSE_EXITED, 401, 100, MouseButton.NONE, false));

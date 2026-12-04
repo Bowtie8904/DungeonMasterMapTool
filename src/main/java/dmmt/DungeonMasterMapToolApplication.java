@@ -19,10 +19,7 @@ import dmmt.remote.RemoteSaveLink;
 import dmmt.remote.RemoteHandouts;
 import dmmt.ui.RemoteSessionPanel;
 import dmmt.render.CanvasMapRenderer;
-import dmmt.render.FrameProfiler;
-import dmmt.render.OverlayTextures;
 import dmmt.render.PerformanceMode;
-import dmmt.render.WeatherType;
 import dmmt.service.Dd2vttImportService;
 import dmmt.service.DuplicateCheckService;
 import dmmt.service.FogService;
@@ -37,7 +34,6 @@ import dmmt.ui.HandoutWindow;
 import dmmt.ui.RecentHandouts;
 import dmmt.ui.Icons;
 import dmmt.ui.MapBrowser;
-import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.property.DoubleProperty;
@@ -59,7 +55,6 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -77,7 +72,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import dmmt.log.Log;
@@ -100,19 +94,15 @@ import dmmt.ui.OnlinePlayPanel;
 import dmmt.ui.PartyDock;
 import dmmt.ui.RemoteTransferOverlay;
 import dmmt.ui.TokenBrowser;
-import java.util.HashMap;
 import java.util.stream.IntStream;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.OverrunStyle;
-import javafx.scene.input.DragEvent;
 import javafx.scene.input.InputEvent;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
-import javafx.stage.Popup;
 
 /**
  * The desktop application: builds the DM window, runs the render loop and wires the parts of the editor.
@@ -132,9 +122,6 @@ public class DungeonMasterMapToolApplication extends Application {
     static final String PREF_FPS_TARGET = "render.targetFps";
     static final String PREF_FPS_ANIMATION = "render.animationFps";
     static final String PREF_FPS_IDLE = "render.idleFps";
-    private static final int DEFAULT_FPS_TARGET = 60;
-    private static final int DEFAULT_FPS_ANIMATION = 30;
-    private static final int DEFAULT_FPS_IDLE = 10;
     private static final String PREF_SIDEBAR_VISIBLE = "ui.sidebarVisible";
     static final String PREF_PARTY_PINNED = "ui.party.pinned";
     static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
@@ -233,20 +220,7 @@ public class DungeonMasterMapToolApplication extends Application {
     final ControlVisibility dmControlVisibility = new ControlVisibility();
     StackPane loadingOverlay;
     long lastInputNanos = System.nanoTime();
-    volatile int targetFps = DEFAULT_FPS_TARGET;
-    volatile int animationFps = DEFAULT_FPS_ANIMATION;
-    volatile int idleFps = DEFAULT_FPS_IDLE;
-    private long lastFrameNanos;
     boolean dmHoverPending;
-    private Label metricsLabel;
-    private Tooltip metricsTooltip;
-    private Popup diagnosticsPopup;
-    private ToggleButton diagnosticsToggle;
-    private final Map<String, Long> metricsSectionNanos = new HashMap<>();
-    private long metricsWindowStart;
-    private int metricsFrames;
-    private long metricsNanosSum;
-    private long metricsNanosMax;
 
     /** Package-private for tests. */
     final EditorHistory editorHistory = new EditorHistory(() -> state.getProject(), lightingEngine, new EditorHistory.Host() {
@@ -421,10 +395,7 @@ public class DungeonMasterMapToolApplication extends Application {
         CanvasMapRenderer.setFogSoftness(preferences.getDouble(PREF_FOG_SOFTNESS, CanvasMapRenderer.DEFAULT_FOG_SOFTNESS));
         CanvasMapRenderer.setFogFadeEnabled(preferences.getBoolean(PREF_FOG_FADE, true));
         CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(preferences.getInt(TextEditing.PREF_TEXT_ROTATION, 0), 90));
-        targetFps = clampFps(preferences.getInt(PREF_FPS_TARGET, DEFAULT_FPS_TARGET));
-        animationFps = clampFps(preferences.getInt(PREF_FPS_ANIMATION, DEFAULT_FPS_ANIMATION));
-        CanvasMapRenderer.setAnimationFps(animationFps);
-        idleFps = clampFps(preferences.getInt(PREF_FPS_IDLE, DEFAULT_FPS_IDLE));
+        frameLoop.loadFrameRates();
         state.setProject(DmProject.builder().build());
         startupProjectId = state.getProject().getId();
         state.getProject().getMap().setSourceType("custom");
@@ -523,49 +494,7 @@ public class DungeonMasterMapToolApplication extends Application {
             preferences.putBoolean(PREF_PERFORMANCE_MODE, on);
             status(on ? "Performance mode on." : "Performance mode off.");
         });
-        metricsLabel = new Label("Waiting for the first frames...");
-        metricsLabel.setWrapText(true);
-        metricsLabel.setMaxWidth(460);
-        metricsLabel.getStyleClass().add("diagnostics-metrics");
-        metricsTooltip = Icons.tooltip("Waiting for the first frames...");
-        Tooltip.install(metricsLabel, metricsTooltip);
-        Label diagnosticsTitle = new Label("Rendering diagnostics");
-        diagnosticsTitle.getStyleClass().add("diagnostics-title");
-        VBox diagnosticsContent = new VBox(6, diagnosticsTitle, metricsLabel);
-        diagnosticsContent.getStyleClass().add("diagnostics-popup");
-        diagnosticsContent.getStylesheets().add(Icons.STYLESHEET);
-        diagnosticsPopup = new Popup();
-        diagnosticsPopup.getContent().add(diagnosticsContent);
-        diagnosticsPopup.setAutoHide(false);
-        diagnosticsPopup.setHideOnEscape(false);
-        diagnosticsToggle = Icons.toggle(MaterialDesignC.CHART_BOX_OUTLINE,
-                "Show rendering diagnostics (FPS, frame timing and memory)");
-        diagnosticsToggle.setOnAction(event -> {
-            if (diagnosticsToggle.isSelected()) {
-                Bounds anchor = diagnosticsToggle.localToScreen(diagnosticsToggle.getBoundsInLocal());
-                if (anchor == null) {
-                    diagnosticsToggle.setSelected(false);
-                    return;
-                }
-                diagnosticsPopup.show(diagnosticsToggle, anchor.getMinX(), anchor.getMinY());
-                Platform.runLater(() -> {
-                    if (!diagnosticsPopup.isShowing()) {
-                        return;
-                    }
-                    Rectangle2D screen = Screen.getScreensForRectangle(
-                                    anchor.getMinX(), anchor.getMinY(), 1, 1).stream()
-                            .findFirst().orElse(Screen.getPrimary()).getVisualBounds();
-                    double x = Math.max(screen.getMinX(),
-                            Math.min(anchor.getMinX(), screen.getMaxX() - diagnosticsPopup.getWidth()));
-                    double y = Math.max(screen.getMinY(), anchor.getMinY() - diagnosticsPopup.getHeight() - 8);
-                    diagnosticsPopup.setX(x);
-                    diagnosticsPopup.setY(y);
-                });
-            } else {
-                diagnosticsPopup.hide();
-            }
-        });
-        diagnosticsPopup.setOnHidden(event -> diagnosticsToggle.setSelected(false));
+        ToggleButton diagnosticsToggle = diagnostics.createToggle();
         playerOutputLabel = new Label();
         playerOutputLabel.setMinWidth(Region.USE_PREF_SIZE);
         playerOutputLabel.getStyleClass().add("player-output-status");
@@ -763,9 +692,7 @@ public class DungeonMasterMapToolApplication extends Application {
             stopping = true;
             LOG.info("Closing application window; saving pending changes and stopping services.");
             mapSession.saveOnExit();
-            if (diagnosticsPopup != null) {
-                diagnosticsPopup.hide();
-            }
+            diagnostics.hide();
             if (handoutWindow != null) {
                 handoutWindow.close();
             }
@@ -808,126 +735,8 @@ public class DungeonMasterMapToolApplication extends Application {
         autoSaveTicker.setCycleCount(Animation.INDEFINITE);
         autoSaveTicker.play();
 
-        scene.addEventFilter(InputEvent.ANY, this::recordInteractionInput);
-        AnimationTimer timer = new AnimationTimer() {
-            @Override
-            public void handle(long now) {
-                boolean viewportScrolling = playerViewport.playerViewportScrollVelocity().magnitude() > 0;
-                if (!viewportScrolling) {
-                    playerViewport.viewportScrollNanos = 0;
-                }
-                // Frame rates are configurable: target while interacting, animation for moving effects, idle otherwise.
-                boolean fogFading = renderer.isFogAnimating() || playerWindow.playerRenderer.isFogAnimating();
-                int fps = renderFps(now, fogFading, viewportScrolling);
-                // 10% slack so vsync jitter does not push a frame to the next tick.
-                long minInterval = (long) (900_000_000L / fps);
-                if (now - lastFrameNanos < minInterval) {
-                    if (dmHoverPending) {
-                        mapView.renderPointerOverlay();
-                    }
-                    return;
-                }
-                lastFrameNanos = now;
-                long frameStart = System.nanoTime();
-                long section = FrameProfiler.start();
-                updateWorkspaceLighting();
-                playerWindow.applyPlayerScale();
-                playerViewport.updatePlayerViewportDrag(now);
-                remoteWorkspace.remoteFrameBoundary();
-                if (playerWindow.frozenPlayerProject != null) {
-                    playerWindow.playerLightingEngine.update(playerWindow.frozenPlayerProject);
-                }
-                FrameProfiler.lap("light engine", section);
-                renderDm();
-                FrameProfiler.measure("player overhead", () -> playerWindow.renderPlayer());
-                recordFrame(System.nanoTime() - frameStart, now, fps);
-            }
-        };
-        timer.start();
-    }
-
-    private int renderFps(long now, boolean fogFading, boolean viewportScrolling) {
-        boolean animated = hasAnimation(state.getProject())
-                || (playerWindow.frozenPlayerProject != null && hasAnimation(playerWindow.frozenPlayerProject));
-        boolean recentInput = now - lastInputNanos < Tuning.RECENT_INPUT_MS.get() * 1_000_000L
-                || playerWindow.laserActive || canvas.laserToolActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
-                || fogFading || editorHistory.feedback().active(now) || viewportScrolling;
-        return PerformanceMode.isEnabled()
-                ? recentInput ? Math.min(PerformanceMode.interactionFps(), targetFps)
-                : animated ? PerformanceMode.textureAnimationFps() : Math.min(PerformanceMode.idleFps(), idleFps)
-                : recentInput ? targetFps : animated ? Math.min(animationFps, targetFps) : idleFps;
-    }
-
-    private void recordInteractionInput(InputEvent event) {
-        boolean editInput = event instanceof MouseEvent mouse
-                && (mouse.getButton() == MouseButton.PRIMARY || mouse.isPrimaryButtonDown())
-                || event instanceof KeyEvent key
-                && key.getEventType() == KeyEvent.KEY_PRESSED && key.getCode() != KeyCode.ESCAPE
-                || event instanceof DragEvent;
-        if (remoteWorkspace.remoteWorkspaceReplica != null && !remoteWorkspace.remoteEditsReady() && editInput) {
-            if (!RemoteWorkspaceCoordinator.isRemoteLifecycleControl(event.getTarget())) {
-                if (event instanceof MouseEvent mouse
-                        && mouse.getEventType() == MouseEvent.MOUSE_PRESSED
-                        || event instanceof KeyEvent key
-                        && key.getEventType() == KeyEvent.KEY_PRESSED) {
-                    status("Remote editing is paused: " + remoteWorkspace.remoteWorkspaceReplica.status());
-                }
-                event.consume();
-                return;
-            }
-        }
-        if (event instanceof MouseEvent mouse
-                && !mouse.isPrimaryButtonDown() && !mouse.isSecondaryButtonDown() && !mouse.isMiddleButtonDown()
-                && (mouse.getEventType() == MouseEvent.MOUSE_MOVED
-                || mouse.getEventType() == MouseEvent.MOUSE_ENTERED
-                || mouse.getEventType() == MouseEvent.MOUSE_EXITED
-                || mouse.getEventType() == MouseEvent.MOUSE_ENTERED_TARGET
-                || mouse.getEventType() == MouseEvent.MOUSE_EXITED_TARGET)) {
-            return;
-        }
-        lastInputNanos = System.nanoTime();
-    }
-
-    /** Collects per-frame render times and refreshes the status bar readout about once a second. */
-    private void recordFrame(long frameNanos, long nowNanos, int targetFramesPerSecond) {
-        if (metricsWindowStart == 0) {
-            metricsWindowStart = nowNanos;
-        }
-        metricsFrames++;
-        metricsNanosSum += frameNanos;
-        metricsNanosMax = Math.max(metricsNanosMax, frameNanos);
-        FrameProfiler.drain().forEach((name, nanos) -> metricsSectionNanos.merge(name, nanos, Long::sum));
-        long elapsed = nowNanos - metricsWindowStart;
-        if (elapsed < 1_000_000_000L) {
-            return;
-        }
-        Runtime rt = Runtime.getRuntime();
-        long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
-        long allocatedMb = rt.totalMemory() / (1024 * 1024);
-        double frames = metricsFrames;
-        List<Map.Entry<String, Long>> sections = metricsSectionNanos.entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed()).toList();
-        StringBuilder top = new StringBuilder();
-        StringBuilder detail = new StringBuilder("Exclusive application-thread elapsed time per frame (ms; not GPU time):");
-        for (int i = 0; i < sections.size(); i++) {
-            Map.Entry<String, Long> entry = sections.get(i);
-            String ms = String.format(Locale.ROOT, "%.1f", entry.getValue() / 1e6 / frames);
-            detail.append("\n").append(entry.getKey()).append(": ").append(ms);
-            if (i < 2) {
-                top.append(top.length() == 0 ? "" : ", ").append(entry.getKey()).append(' ').append(ms);
-            }
-        }
-        detail.append("\n\n'base redraw' only appears when the map image layer had to be redrawn.");
-        metricsLabel.setText(String.format(Locale.ROOT, "%.0f/%d fps | %.1f ms average (max %.1f) | %d/%d MB | %s",
-                metricsFrames * 1e9 / elapsed, targetFramesPerSecond,
-                        metricsNanosSum / 1e6 / metricsFrames, metricsNanosMax / 1e6, usedMb, allocatedMb, top));
-        metricsTooltip.setText("Frames per second (actual/limit) | average and worst frame time | heap in use/allocated | slowest parts\n"
-                + "Render-part timings are exclusive application-thread elapsed time, not GPU timings.\n\n" + detail);
-        metricsSectionNanos.clear();
-        metricsWindowStart = nowNanos;
-        metricsFrames = 0;
-        metricsNanosSum = 0;
-        metricsNanosMax = 0;
+        scene.addEventFilter(InputEvent.ANY, frameLoop::recordInteractionInput);
+        frameLoop.start();
     }
 
     // ---- DM controls panel (right side) ----
@@ -1051,19 +860,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- New / import / open / save ----
 
-    /** True when the map has flickering lights or moving effect textures and animations are enabled. */
-    private static boolean hasAnimation(DmProject candidate) {
-        boolean animated = CanvasMapRenderer.effectAnimationsOn();
-        boolean flicker = CanvasMapRenderer.flickerOn(candidate);
-        if (animated && candidate.getWeather() != null && WeatherType.from(candidate.getWeather().getType()) != WeatherType.NONE) {
-            return true;
-        }
-        return candidate.getOverlays().stream().anyMatch(o -> animated && OverlayTextures.isMoving(o.getTexture())
-                || flicker && o.isEmitsLight() && OverlayTextures.lightFlicker(o.getTexture()) > 0)
-                || flicker && candidate.effectiveLights().stream().anyMatch(l -> l.isEnabled()
-                && l.getFlicker() != null && l.getFlicker().isEnabled() && l.getFlicker().getStrength() > 0);
-    }
-
     // ---- Tools & fog editing ----
 
     // ---- Project switching & control sync ----
@@ -1169,10 +965,6 @@ public class DungeonMasterMapToolApplication extends Application {
     // ---- Wall editing ----
 
     // ---- Player scale (1 inch per tile) ----
-
-    private static int clampFps(int fps) {
-        return Math.max(1, Math.min(Tuning.MAX_FPS.get(), fps));
-    }
 
     // ---- Map switching ----
 
@@ -1297,4 +1089,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final MapDropTarget mapDrops = new MapDropTarget(this);
     final MapToolIndicators indicators = new MapToolIndicators(this);
     final DmMapView mapView = new DmMapView(this);
+    final RenderDiagnostics diagnostics = new RenderDiagnostics();
+    final FrameLoop frameLoop = new FrameLoop(this);
 }

@@ -373,18 +373,18 @@ final class ControlsPanel {
     }
 
     VBox frameRateGrid() {
-        HBox targetRow = calibrationRow("Target FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_TARGET, app.targetFps, Math.min(10, Tuning.MAX_FPS.get()), Tuning.MAX_FPS.get(),
+        HBox targetRow = calibrationRow("Target FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_TARGET, app.frameLoop.targetFps, Math.min(10, Tuning.MAX_FPS.get()), Tuning.MAX_FPS.get(),
                 "Frame rate while you interact with the map (mouse, keyboard, laser). Applies to DM and player view.",
-                value -> app.targetFps = value));
-        HBox animationRow = calibrationRow("Animation FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_ANIMATION, app.animationFps, 1, Tuning.MAX_FPS.get(),
+                value -> app.frameLoop.targetFps = value));
+        HBox animationRow = calibrationRow("Animation FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_ANIMATION, app.frameLoop.animationFps, 1, Tuning.MAX_FPS.get(),
                 "Frame rate of effect textures and light flicker. Flicker never updates faster than this, even while you interact (never above the target FPS).",
                 value -> {
-                    app.animationFps = value;
+                    app.frameLoop.animationFps = value;
                     CanvasMapRenderer.setAnimationFps(value);
                 }));
-        HBox idleRow = calibrationRow("Idle FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_IDLE, app.idleFps, 1, Math.min(60, Tuning.MAX_FPS.get()),
+        HBox idleRow = calibrationRow("Idle FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_IDLE, app.frameLoop.idleFps, 1, Math.min(60, Tuning.MAX_FPS.get()),
                 "Frame rate when nothing moves and there was no input for a moment. Lower saves CPU.",
-                value -> app.idleFps = value));
+                value -> app.frameLoop.idleFps = value));
         VBox grid = new VBox(4, targetRow, animationRow, idleRow);
         app.dmControlVisibility.registerRow("performance", targetRow, "target", "target");
         app.dmControlVisibility.registerRow("performance", animationRow, "animation", "animation");
