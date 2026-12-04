@@ -26,7 +26,7 @@ import dmmt.ui.ControlVisibility;
 import dmmt.ui.HandoutWindow;
 import dmmt.ui.RecentHandouts;
 import dmmt.ui.SettingsWindow;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import dmmt.ui.MapBrowser;
 import javafx.application.Application;
 import javafx.application.Platform;

@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.log.Log;
 import dmmt.audio.AudioCategory;
 import dmmt.audio.AudioEngine;

@@ -1,5 +1,7 @@
 package dmmt.api;
 
+import dmmt.fx.ControlNames;
+import dmmt.fx.ControlTooltips;
 import dmmt.ui.ControlKeyImages;
 import dmmt.log.Log;
 import javafx.event.ActionEvent;

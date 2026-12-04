@@ -11,7 +11,7 @@ import dmmt.render.CanvasMapRenderer;
 import dmmt.render.WeatherType;
 import dmmt.ui.AudioControls;
 import dmmt.ui.ControlSection;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import dmmt.ui.SettingsWindow;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;

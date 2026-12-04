@@ -66,7 +66,7 @@ class DmControlApiTest {
             Slider slider = new Slider(0, 1, .5);
             Label label = new Label("Opacity");
             HBox row = new HBox(label, slider);
-            dmmt.ui.Icons.tooltip(slider, "Original help");
+            dmmt.fx.Icons.tooltip(slider, "Original help");
             registry.register("effects.opacity", row);
             assertEquals("Opacity of effects on the map", slider.getAccessibleText());
             assertEquals(slider.getAccessibleText(), label.getAccessibleText());
@@ -77,7 +77,7 @@ class DmControlApiTest {
             api.add("audio.play", all);
             api.add("audio.musicPlay", music);
             api.add("audio.effectsPause", effects);
-            dmmt.ui.Icons.tooltip(all, "Later refresh");
+            dmmt.fx.Icons.tooltip(all, "Later refresh");
             assertEquals("Pause or resume music and sound effects", all.getAccessibleText());
             var hoverTooltips = all.getProperties().values().stream()
                     .filter(Tooltip.class::isInstance).map(Tooltip.class::cast).toList();
@@ -89,10 +89,10 @@ class DmControlApiTest {
             assertEquals(all.getAccessibleText(), api.execute("audio.play", Map.of()).get("tooltip"));
             assertEquals(slider.getAccessibleText(), api.describe(List.of("effects.opacity")).getFirst().get("tooltip"));
             Button category = new Button("Combat");
-            dmmt.ui.Icons.tooltip(category, "Combat: playing");
+            dmmt.fx.Icons.tooltip(category, "Combat: playing");
             api.replaceGroup("audio.category", Map.of("audio.category.test", category));
             assertEquals("Combat: playing", api.describe(List.of("audio.category.test")).getFirst().get("tooltip"));
-            dmmt.ui.Icons.tooltip(category, "Exploration: paused");
+            dmmt.fx.Icons.tooltip(category, "Exploration: paused");
             category.setText("Exploration");
             assertEquals("Exploration: paused", api.describe(List.of("audio.category.test")).getFirst().get("tooltip"));
             Button torch = new Button();

@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.testkit.Fx;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;

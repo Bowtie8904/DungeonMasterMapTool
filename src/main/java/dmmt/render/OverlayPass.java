@@ -2,7 +2,7 @@ package dmmt.render;
 
 import dmmt.model.DmProject;
 import dmmt.model.Tuning;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;

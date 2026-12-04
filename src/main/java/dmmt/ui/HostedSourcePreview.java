@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.model.Tuning;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Bounds;

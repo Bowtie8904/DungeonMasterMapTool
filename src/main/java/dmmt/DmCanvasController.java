@@ -6,7 +6,7 @@ import dmmt.model.DmProject;
 import dmmt.model.Tuning;
 import dmmt.remote.RemotePlayerSession;
 import dmmt.render.CanvasMapRenderer;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import javafx.application.Platform;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.GraphicsContext;

@@ -8,7 +8,7 @@ import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.model.Tuning;
 import dmmt.ui.Dialogs;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;

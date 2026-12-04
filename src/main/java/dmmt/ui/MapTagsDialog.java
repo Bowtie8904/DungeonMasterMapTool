@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.model.MapTags;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;

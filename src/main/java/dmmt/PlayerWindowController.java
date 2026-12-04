@@ -13,7 +13,7 @@ import dmmt.render.CanvasMapRenderer;
 import dmmt.render.FrameProfiler;
 import dmmt.service.ProjectService;
 import dmmt.ui.HandoutWindow;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import dmmt.ui.PlayerViewTransition;
 import dmmt.ui.WindowsPlayerWindow;
 import javafx.geometry.Rectangle2D;

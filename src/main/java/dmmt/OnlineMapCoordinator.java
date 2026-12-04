@@ -10,7 +10,7 @@ import dmmt.ui.ControlVisibility;
 import javafx.stage.Stage;
 import dmmt.model.DmProject;
 import dmmt.ui.Dialogs;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import dmmt.ui.MapBrowser;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;

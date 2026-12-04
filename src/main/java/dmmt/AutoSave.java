@@ -1,9 +1,9 @@
 package dmmt;
 
 import dmmt.app.AppPreferences;
+import dmmt.fx.Icons;
 import dmmt.model.DmProject;
 import dmmt.model.Tuning;
-import dmmt.ui.Icons;
 import java.io.IOException;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;

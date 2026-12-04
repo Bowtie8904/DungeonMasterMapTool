@@ -3,7 +3,7 @@ package dmmt;
 import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
 import dmmt.model.Tuning;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import dmmt.ui.MapBrowser;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;

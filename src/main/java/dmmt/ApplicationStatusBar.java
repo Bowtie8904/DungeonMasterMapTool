@@ -1,8 +1,8 @@
 package dmmt;
 
 import dmmt.app.AppPreferences;
+import dmmt.fx.Icons;
 import dmmt.render.PerformanceMode;
-import dmmt.ui.Icons;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;

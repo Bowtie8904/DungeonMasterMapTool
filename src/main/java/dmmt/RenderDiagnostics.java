@@ -1,7 +1,7 @@
 package dmmt;
 
+import dmmt.fx.Icons;
 import dmmt.render.FrameProfiler;
-import dmmt.ui.Icons;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;

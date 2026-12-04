@@ -1,7 +1,7 @@
 package dmmt.ui;
 
-import dmmt.api.ControlTooltips;
 import dmmt.api.DmControlApi;
+import dmmt.fx.ControlTooltips;
 import dmmt.log.Log;
 import dmmt.service.AppSettings;
 import javafx.scene.Node;

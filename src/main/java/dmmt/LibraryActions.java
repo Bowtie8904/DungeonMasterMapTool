@@ -16,7 +16,7 @@ import dmmt.service.MultiLevelService;
 import dmmt.service.RecentMaps;
 import dmmt.ui.Dialogs;
 import dmmt.ui.DuplicateMapsDialog;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import dmmt.ui.MapBrowser;
 import dmmt.ui.MapBrowserHost;
 import dmmt.ui.MapLocationDialog;

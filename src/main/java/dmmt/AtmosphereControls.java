@@ -8,7 +8,7 @@ import dmmt.render.CanvasMapRenderer;
 import dmmt.render.WeatherEffects;
 import dmmt.render.WeatherType;
 import dmmt.service.FogService;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
