@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cardFrom, invalidateCompendium, refreshInventoryRarities, type CompendiumFile } from './compendium';
+import { cardFrom, invalidateCompendium, refreshInventoryRarities } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import * as artworkEditor from '../token-artwork';
@@ -9,6 +9,7 @@ import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import { applyRest, derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, statBreakdown, syncDerived, traitTotal } from './engine';
 import { emptyChoices } from './rules';
 import { syncAutomationState } from './automation-state';
+import { sharedText } from './text-catalog';
 import EFFECTS from '../test-support/fixtures/daggerheart/domain-card-view.json';
 
 let effectCounter = 0;
@@ -75,16 +76,15 @@ class Element {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it.each(['card', 'list'] as const)('shows the shared Tempest instructions and three plain Spellcast buttons in %s view', async view => {
+it.each(['card', 'list'] as const)('shows a spell card\'s shared instructions and one plain Spellcast button per spell in %s view', async view => {
   const body = new Element('body');
   vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(liveCatalogText('domain-cards'));
-  // The card without automation: its spells show the plain Spellcast buttons its text asks for.
-  const { automation: _automation, ...entry } = catalog.entries.find(item => item.id === 'tempest')!;
-  entry.spells = entry.spells!.map(({ automation: _spell, ...spell }) => spell);
+  // A card without automation: its spells show the plain Spellcast buttons its text asks for.
+  const entry = testEntry('domain-cards', 'test-shared-instructions-spells-card');
+  const spells = entry.spells!.map(spell => spell.name);
   const c = emptyCharacter('Caster');
   c.mancer = { done: true };
   c.traits.find(trait => trait.name === 'Instinct')!.spellcast = true;
@@ -96,30 +96,29 @@ it.each(['card', 'list'] as const)('shows the shared Tempest instructions and th
     save: async () => {},
   };
   const root = renderSheetView({ character: c, cardPreferences, onRoll: request => { requests.push(request); return true; } }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))!.click();
   const card = view === 'card' ? root.querySelectorAll('div').find(node => node.className === 'dcard')! : root.querySelectorAll('details')[0];
   const sections = card.querySelectorAll('div').filter(node => node.className === 'dspell');
-  expect(sections).toHaveLength(3);
-  expect(card.text()).toContain('Choose one of the following tempests');
-  expect(card.text()).toContain('until the GM spends a Fear on their turn to end this spell');
-  expect(card.text().indexOf('Choose one')).toBeLessThan(card.text().indexOf('Blizzard'));
-  expect(card.querySelectorAll('button').filter(button => button.text() === 'Spellcast roll')).toHaveLength(3);
-  for (const [index, name] of ['Blizzard', 'Hurricane', 'Sandstorm'].entries()) {
+  expect(sections).toHaveLength(spells.length);
+  expect(card.text()).toContain(entry.text);
+  expect(card.text().indexOf(entry.text!)).toBeLessThan(card.text().indexOf(spells[0]));
+  expect(card.querySelectorAll('button').filter(button => button.text() === sharedText('sheet.cards.spellcast'))).toHaveLength(spells.length);
+  for (const [index, name] of spells.entries()) {
     expect(sections[index].text()).toContain(name);
-    const buttons = sections[index].querySelectorAll('button').filter(button => button.text() === 'Spellcast roll');
-    expect(buttons.map(button => button.text())).toEqual(['Spellcast roll']);
+    const buttons = sections[index].querySelectorAll('button').filter(button => button.text() === sharedText('sheet.cards.spellcast'));
+    expect(buttons).toHaveLength(1);
     await buttons[0].click();
-    await body.querySelectorAll('button').filter(button => button.text() === 'Roll to chat').at(-1)!.click();
-    expect(requests.at(-1)?.label).toBe(`Spellcast (Instinct) - ${name}`);
+    await body.querySelectorAll('button').filter(button => button.text() === sharedText('rollDialog.go')).at(-1)!.click();
+    expect(requests.at(-1)?.label).toBe(sharedText('sheet.cards.spellcastRoll', { trait: 'Instinct', name }).slice(0, 80));
     expect(requests.at(-1)?.source).toContain(`card:${name}`);
     expect(requests.at(-1)?.source).not.toContain('featureAction:');
     expect(requests.at(-1)?.rollSource?.name).toBe(name);
   }
   c.vault = c.loadout.splice(0);
   const vaulted = renderSheetView({ character: c, cardPreferences, onRoll: () => true }) as unknown as Element;
-  await vaulted.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  const disabled = vaulted.querySelectorAll('button').filter(button => button.text() === 'Spellcast roll');
-  expect(disabled).toHaveLength(3);
+  await vaulted.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))!.click();
+  const disabled = vaulted.querySelectorAll('button').filter(button => button.text() === sharedText('sheet.cards.spellcast'));
+  expect(disabled).toHaveLength(spells.length);
   expect(disabled.every(button => button.disabled)).toBe(true);
 });
 
@@ -132,10 +131,10 @@ it('offers Create Character or Import from Demiplane only on an uncreated sheet 
   vi.stubGlobal('HTMLTextAreaElement', Element);
   const c = emptyCharacter('New actor');
   const root = renderSheetView({ character: c, actorId: 'new', onRoll: () => false, onImport: vi.fn() }) as unknown as Element;
-  expect(root.querySelectorAll('button').find(button => button.text() === 'Create Character')).toBeDefined();
-  expect(root.querySelectorAll('button').find(button => button.text() === 'Import from Demiplane')?.disabled).toBe(false);
+  expect(root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.banner.start.create'))).toBeDefined();
+  expect(root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.banner.start.import'))?.disabled).toBe(false);
   const readOnly = renderSheetView({ character: c, actorId: 'new', onRoll: () => false, onImport: vi.fn(), readOnly: () => true }) as unknown as Element;
-  expect(readOnly.querySelectorAll('button').find(button => button.text() === 'Import from Demiplane')?.disabled).toBe(true);
+  expect(readOnly.querySelectorAll('button').find(button => button.text() === sharedText('sheet.banner.start.import'))?.disabled).toBe(true);
 });
 
 it('marks loot rarity and carried tiers but keeps active equipment names plain', async () => {
@@ -192,7 +191,7 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
   const root = renderSheetView({ character: c, bus, onChange: changed, onRoll: () => true }) as unknown as Element;
   const grade = (node: Element) => node.querySelectorAll('span')
     .find(child => child.className.split(' ').includes('inventory-grade'));
-  await root.querySelectorAll('button').find(button => button.text() === 'Equipment')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.equipment'))!.click();
   for (const [name, level] of [['Equipped sword', 1], ['Equipped armor', 2], ['Carried sword', 3], ['Carried armor', 4]] as const) {
     const container = root.querySelectorAll(name.startsWith('Equipped') ? 'div' : 'tr')
       .find(node => (node.className === 'slot' || node.tag === 'tr') && node.text().includes(name))!;
@@ -208,16 +207,16 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
   }
   for (const name of ['Equipped sword', 'Equipped armor']) {
     const active = root.querySelectorAll('div').find(node => node.className === 'slot' && node.text().includes(name))!;
-    await active.querySelectorAll('button').find(button => button.text() === 'Unequip')!.click();
+    await active.querySelectorAll('button').find(button => button.text() === sharedText('sheet.equip.unequip'))!.click();
     const carried = root.querySelectorAll('tr').find(node => node.text().includes(name))!;
     expect(grade(carried)).toBeDefined();
     expect(carried.querySelectorAll('img')).toHaveLength(1);
-    await carried.querySelectorAll('button').find(button => button.text() === 'Equip')!.click();
+    await carried.querySelectorAll('button').find(button => button.text() === sharedText('sheet.equip.equip'))!.click();
     const equipped = root.querySelectorAll('div').find(node => node.className === 'slot' && node.text().includes(name))!;
     expect(grade(equipped)).toBeUndefined();
     expect(equipped.querySelectorAll('img')).toHaveLength(0);
   }
-  await root.querySelectorAll('button').find(button => button.text() === 'Loot')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.loot'))!.click();
   const rows = () => root.querySelectorAll('tr').filter(node => node.querySelectorAll('td').length);
   const sorted = ['Duplicate', 'Herb', 'Plain', 'Potion', 'Relic', 'Treasure', 'Treasure', 'Unknown', 'Without rarity'];
   sorted.forEach((name, i) => expect(rows()[i].text()).toContain(name));
@@ -277,7 +276,7 @@ it.each([
   const onChange = vi.fn();
   const onShare = vi.fn();
   const root = renderSheetView({ character: c, onRoll: () => true, onChange, onShare }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Loot')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.loot'))!.click();
   const row = (name: string) => root.querySelectorAll('tr').find(entry => entry.text().includes(name))!;
   expect(row('Old custom item').querySelectorAll('img')[0].src).toBe(image);
   expect(c.inventory[0].image).toBeUndefined();
@@ -285,7 +284,7 @@ it.each([
   expect(row('Plain catalog item').querySelectorAll('img')[0].src).toBe(image);
   expect(c.inventory[2].image).toBeUndefined();
 
-  await root.querySelectorAll('button').find(button => button.ariaLabel === 'Add custom item')!.click();
+  await root.querySelectorAll('button').find(button => button.ariaLabel === sharedText('sheet.loot.custom.title'))!.click();
   body.querySelectorAll('input').find(input => input.ariaLabel === 'Item name')!.value = 'New custom item';
   body.querySelectorAll('textarea')[0].value = 'A description.';
   body.querySelectorAll('select')[0].value = type;
@@ -324,7 +323,7 @@ it('offers matching inventory stacks together when only their artwork differs', 
   ];
   const onShare = vi.fn();
   const root = renderSheetView({ character: c, onRoll: () => true, onShare }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Loot')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.loot'))!.click();
   for (const [name, item] of [['Custom supplies', c.inventory[0]], ['Catalog supplies', c.inventory[2]]] as const) {
     await root.querySelectorAll('button').find(button => button.ariaLabel === `Offer ${name} for transfer`)!.click();
     const form = body.querySelectorAll('form').at(-1)!;
@@ -334,56 +333,56 @@ it('offers matching inventory stacks together when only their artwork differs', 
   }
 });
 
-it('offers the live Hideous Retribution reaction on an ally\'s damage and rolls it as the card\'s reaction', async () => {
+it('offers a card\'s ally-damage reaction and rolls it as the card\'s reaction', async () => {
   const body = new Element('body');
   vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(liveCatalogText('domain-cards'));
-  const automation = catalog.entries.find(card => card.id === 'hideous-retribution')!.automation;
-  expect(JSON.stringify(automation)).toContain('"offer":"allyDamage"');
+  const found = testEntry('domain-cards', 'test-ally-damage-reaction-card');
+  const automation = found.automation as unknown as { rules: Array<{ id: string; trigger: { offer?: string }; texts: Record<string, string> }> };
+  const offered = automation.rules.find(rule => rule.trigger.offer === 'allyDamage')!;
   for (const spellcast of [true, false]) {
     const c = emptyCharacter('Caster');
     c.mancer = { done: true };
     c.traits.find(t => t.name === 'Instinct')!.spellcast = spellcast;
     c.traits.find(t => t.name === 'Instinct')!.mod = 3;
-    c.loadout = [{ name: 'Hideous Retribution', level: 2, domain: 'Dread', type: 'Spell', recall: 2, text: '', automation: structuredClone(automation) }];
+    c.loadout = [cardFrom(found, c)];
     const bus = new SheetBus();
     const roll = vi.fn((_request: RollRequest) => true);
     renderSheetView({ character: c, bus, onRoll: roll });
     const [reaction, ...others] = await bus.allyDamageReactions!();
     expect(others).toEqual([]);
-    // The button is titled like the trigger ("Hideous Retribution reaction") and disabled without a Spellcast trait.
-    expect(reaction.text).toBe('Hideous Retribution reaction');
-    expect(reaction.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
+    // The button is titled by the rule's chat button text and disabled without a Spellcast trait.
+    expect(reaction.text).toBe(offered.texts.chatButton);
+    expect(reaction.blocker ?? null).toBe(spellcast ? null : sharedText('v2sheet.error.noSpellcastTrait'));
     if (!spellcast) continue;
     void reaction.run();
-    for (let i = 0; i < 20 && !body.querySelectorAll('button').some(b => b.text() === 'Roll to chat'); i++)
+    for (let i = 0; i < 20 && !body.querySelectorAll('button').some(b => b.text() === sharedText('rollDialog.go')); i++)
       await new Promise(resolve => setTimeout(resolve, 0));
-    await body.querySelectorAll('button').filter(b => b.text() === 'Roll to chat').at(-1)!.click();
+    await body.querySelectorAll('button').filter(b => b.text() === sharedText('rollDialog.go')).at(-1)!.click();
     for (let i = 0; i < 20 && !roll.mock.calls.length; i++) await new Promise(resolve => setTimeout(resolve, 0));
     const request = roll.mock.calls.at(-1)![0] as unknown as RollRequest;
-    expect(request.source?.split(',')).toEqual(expect.arrayContaining(['reaction', 'spellcast', 'trait:Instinct', 'featureAction:card:Hideous Retribution:reaction']));
+    expect(request.source?.split(',')).toEqual(expect.arrayContaining(['reaction', 'spellcast', 'trait:Instinct', `featureAction:card:${found.name}:reaction`]));
     expect(request.source?.split(',')).not.toContain('action');
     expect(request.contributions).toContainEqual({ label: 'Instinct trait', expression: '3' });
   }
 });
 
-it.each(['card', 'list'] as const)('does not offer recall for permanently vaulted Resurrection (%s view)', async view => {
+it.each(['card', 'list'] as const)('does not offer recall for a permanently vaulted card (%s view)', async view => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
   const c = emptyCharacter('Caster');
   c.mancer = { done: true };
-  c.vault = [{ name: 'Resurrection', level: 10, domain: 'Splendor', type: 'Spell', recall: 2, text: '', permanentlyVaulted: true }];
+  c.vault = [{ name: 'Test Vaulted Spell', level: 10, domain: 'Splendor', type: 'Spell', recall: 2, text: '', permanentlyVaulted: true }];
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))!.click();
   if (view === 'list') await root.querySelectorAll('button').find(button => button.ariaLabel === 'List view')!.click();
-  expect(root.text()).toContain('Permanently vaulted');
-  expect(root.querySelectorAll('button').some(button => button.text().includes('Recall to loadout'))).toBe(false);
+  expect(root.text()).toContain(sharedText('sheet.cards.permanentlyVaulted'));
+  expect(root.querySelectorAll('button').some(button => button.text().includes(sharedText('sheet.cards.recall', { recall: 2 })))).toBe(false);
   expect(c.loadout).toHaveLength(0);
 });
 
@@ -444,8 +443,8 @@ it('keeps Vitality visible under Effects but removable only in edit mode, revers
   c.vitalityBenefits = ['hp', 'thresholds'];
   c.hp.slots = 7;
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(b => b.text() === 'Effects (1)')!.click();
-  const remove = () => root.querySelectorAll('button').find(b => b.text() === 'Remove')!;
+  await root.querySelectorAll('button').find(b => b.text() === `${sharedText('sheet.tab.effects')} (1)`)!.click();
+  const remove = () => root.querySelectorAll('button').find(b => b.text() === sharedText('effects.remove'))!;
   expect(root.text()).toContain('Vitality');
   expect(remove().disabled).toBe(true);
   await remove().click();
@@ -474,7 +473,7 @@ it('shows Background pronouns in the header, synchronizes edits, and handles leg
   const pronouns = () => root.querySelectorAll('textarea').find(input => input.ariaLabel === 'Pronouns')!;
   expect(header()).toBe('Hero (they/them)');
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
-  await root.querySelectorAll('button').find(b => b.text() === 'Background')!.click();
+  await root.querySelectorAll('button').find(b => b.text() === sharedText('sheet.tab.background'))!.click();
   expect(pronouns().value).toBe('they/them');
   pronouns().value = 'he/him';
   pronouns().listeners.get('input')?.();
@@ -501,6 +500,16 @@ it('shows Background pronouns in the header, synchronizes edits, and handles leg
   expect(c.description.Pronouns).toBe('');
 });
 
+/** A sheet header line: its label text and the value. */
+const header = {
+  cls: (text: string) => sharedText('sheet.header.class') + text,
+  multi: (text: string, domain?: string) => sharedText('sheet.header.multiclass')
+    + [text, domain ? sharedText('sheet.header.multiclassDomain', { domain }) : ''].filter(Boolean).join(' - '),
+  domains: (text: string) => sharedText('sheet.header.domains') + text,
+  heritage: (text: string) => sharedText('sheet.header.heritage') + text,
+  player: (text: string) => sharedText('sheet.header.player') + text,
+};
+
 it('formats current class, multiclass and mixed heritage in the sheet header', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
@@ -519,8 +528,8 @@ it('formats current class, multiclass and mixed heritage in the sheet header', a
   const root = renderSheetView({ character: c, bus, onRoll: () => true, onChange: changed }) as unknown as Element;
   const lines = (view: Element) => view.querySelectorAll('div').filter(div => div.className === 'sub').map(div => div.text());
   expect(lines(root)).toEqual([
-    'Class: Wizard - School of Knowledge', 'Multiclass: Ranger - Wayfinder - Domain: Sage',
-    'Domains: Codex & Splendor', 'Heritage: Highborne Vampire Human-Giant', 'Played by Player',
+    header.cls('Wizard - School of Knowledge'), header.multi('Ranger - Wayfinder', 'Sage'),
+    header.domains('Codex & Splendor'), header.heritage('Highborne Vampire Human-Giant'), header.player('Player'),
   ]);
   expect(c.ancestry).toBe('Human / Giant');
   const saves = changed.mock.calls.length;
@@ -530,8 +539,8 @@ it('formats current class, multiclass and mixed heritage in the sheet header', a
   bus.notify(false);
   await Promise.resolve();
   expect(lines(root)).toEqual([
-    'Class: Bard - Troubadour', 'Multiclass: Ranger - Wayfinder - Domain: Sage',
-    'Domains: Codex & Splendor', 'Heritage: Ridgeborne Shapeshifter Simiah', 'Played by Player',
+    header.cls('Bard - Troubadour'), header.multi('Ranger - Wayfinder', 'Sage'),
+    header.domains('Codex & Splendor'), header.heritage('Ridgeborne Shapeshifter Simiah'), header.player('Player'),
   ]);
   expect(c.mancer.choices?.ancestry).toBe('Human');
   expect(c.mancer.choices?.ancestry2).toBe('Giant');
@@ -558,8 +567,8 @@ it('formats testing-character multiclasses without losing their domains', () => 
     ] };
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
   expect(root.querySelectorAll('div').filter(div => div.className === 'sub').map(div => div.text())).toEqual([
-    'Class: Wizard - School', 'Multiclass: Bard - Troubadour - Domain: Grace',
-    'Multiclass: Warrior - Call of the Brave - Domain: Blade', 'Domains: ', 'Heritage: Wildborne Elf-Orc',
+    header.cls('Wizard - School'), header.multi('Bard - Troubadour', 'Grace'),
+    header.multi('Warrior - Call of the Brave', 'Blade'), header.domains(''), header.heritage('Wildborne Elf-Orc'),
   ]);
 });
 
@@ -569,21 +578,21 @@ it('omits missing header identity parts and separators for incomplete and legacy
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
   const cases: Array<{ stored: Partial<CharacterSheet>; expected: string[] }> = [
-    { stored: {}, expected: ['Domains: '] },
+    { stored: {}, expected: [header.domains('')] },
     { stored: { className: 'Ranger', ancestry: 'Human', community: 'Wildborne' },
-      expected: ['Class: Ranger', 'Domains: ', 'Heritage: Wildborne Human'] },
+      expected: [header.cls('Ranger'), header.domains(''), header.heritage('Wildborne Human')] },
     { stored: { subclass: 'Wayfinder', transformation: 'Ghost' },
-      expected: ['Class: Wayfinder', 'Domains: ', 'Heritage: Ghost'] },
+      expected: [header.cls('Wayfinder'), header.domains(''), header.heritage('Ghost')] },
     { stored: { className: 'Druid', subclass: 'Circle: Ancient', ancestry: 'Elf / Human' },
-      expected: ['Class: Druid - Circle: Ancient', 'Domains: ', 'Heritage: Elf-Human'] },
+      expected: [header.cls('Druid - Circle: Ancient'), header.domains(''), header.heritage('Elf-Human')] },
     { stored: { community: 'Underborne', transformation: 'Vampire' },
-      expected: ['Domains: ', 'Heritage: Underborne Vampire'] },
+      expected: [header.domains(''), header.heritage('Underborne Vampire')] },
     { stored: { className: 'Ranger', subclass: '  ', ancestry: '  ', community: '  ', transformation: '  ' },
-      expected: ['Class: Ranger', 'Domains: '] },
+      expected: [header.cls('Ranger'), header.domains('')] },
     { stored: JSON.parse('{"className":null,"subclass":null,"ancestry":null,"community":null}'),
-      expected: ['Domains: '] },
+      expected: [header.domains('')] },
     { stored: JSON.parse('{"className":"Bard","levelUps":[{"level":5,"advancements":[{"type":"multiclass","multiclass":{"className":"Ranger"}}]}]}'),
-      expected: ['Class: Bard', 'Multiclass: Ranger', 'Domains: '] },
+      expected: [header.cls('Bard'), header.multi('Ranger'), header.domains('')] },
   ];
   for (const { stored, expected } of cases) {
     const c = normalizeSheet(stored, 'Legacy');
@@ -610,8 +619,8 @@ it('defaults edit mode off and gates base traits, Proficiency, names, background
   expect(toggle().attributes['aria-checked']).toBe('false');
   expect(root.querySelectorAll('span').find(node => node.text() === 'Edit mode')!.className).toBe('sheet-edit-label muted');
   expect(prof().querySelectorAll('button').every(b => b.disabled)).toBe(true);
-  expect(root.querySelectorAll('button').some(b => b.text() === 'Add a transformation')).toBe(false);
-  await root.querySelectorAll('button').find(b => b.text() === 'Background')!.click();
+  expect(root.querySelectorAll('button').some(b => b.text() === sharedText('sheet.character.addTransformation'))).toBe(false);
+  await root.querySelectorAll('button').find(b => b.text() === sharedText('sheet.tab.background'))!.click();
   expect(root.querySelectorAll('textarea').every(input => input.readOnly)).toBe(true);
   changed.mockClear();
   await toggle().click();
@@ -620,17 +629,17 @@ it('defaults edit mode off and gates base traits, Proficiency, names, background
   expect(root.querySelectorAll('span').find(node => node.text() === 'Edit mode')!.className).toBe('sheet-edit-label');
   expect(prof().querySelectorAll('button').every(b => !b.disabled)).toBe(true);
   expect(root.querySelectorAll('textarea').every(input => !input.readOnly)).toBe(true);
-  const trait = root.querySelectorAll('input').find(input => input.ariaLabel === 'Agility base modifier')!;
+  const trait = root.querySelectorAll('input').find(input => input.ariaLabel === sharedText('sheet.traits.baseAria', { trait: 'Agility' }))!;
   expect(trait.value).toBe('3');
   trait.value = '99';
   trait.listeners.get('change')?.();
   expect(c.traits[0].mod).toBe(99);
   expect(traitTotal(c, 'Agility')).toBe(104);
-  const negative = root.querySelectorAll('input').find(input => input.ariaLabel === 'Agility base modifier')!;
+  const negative = root.querySelectorAll('input').find(input => input.ariaLabel === sharedText('sheet.traits.baseAria', { trait: 'Agility' }))!;
   negative.value = '-99';
   negative.listeners.get('change')?.();
   expect(c.traits[0].mod).toBe(-99);
-  const invalid = root.querySelectorAll('input').find(input => input.ariaLabel === 'Agility base modifier')!;
+  const invalid = root.querySelectorAll('input').find(input => input.ariaLabel === sharedText('sheet.traits.baseAria', { trait: 'Agility' }))!;
   for (const value of ['100', '-100', '1.5']) {
     invalid.value = value;
     invalid.listeners.get('change')?.();
@@ -650,7 +659,7 @@ it('defaults edit mode off and gates base traits, Proficiency, names, background
   bonus.value = '5';
   bonus.listeners.get('change')?.();
   expect(c.experiences[0]).toEqual({ name: 'Explorer', mod: 5 });
-  await root.querySelectorAll('button').find(b => b.ariaLabel === 'Add Experience')!.click();
+  await root.querySelectorAll('button').find(b => b.ariaLabel === sharedText('sheet.bg.addExperience'))!.click();
   expect(c.experiences).toHaveLength(2);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Delete Experience 1')!.click();
   expect(c.experiences).toHaveLength(1);
@@ -672,7 +681,7 @@ it('commits header and Background names only on blur, preserving other text edit
   const root = renderSheetView({ character: c, onRoll: () => true, onChange: changed,
     readOnly: () => readOnly }) as unknown as Element;
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
-  await root.querySelectorAll('button').find(b => b.text() === 'Background')!.click();
+  await root.querySelectorAll('button').find(b => b.text() === sharedText('sheet.tab.background'))!.click();
   for (const label of ['Character name', 'Name']) {
     const input = [...root.querySelectorAll('input'), ...root.querySelectorAll('textarea')].find(input => input.ariaLabel === label)!;
     const before = JSON.stringify(c);
@@ -723,7 +732,7 @@ it('deletes domain cards only from this character in Card and List views', async
   c.vault = [{ ...c.loadout[0], name: 'Vaulted' }];
   const other = structuredClone(c);
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(b => b.text() === 'Domain Cards')!.click();
+  await root.querySelectorAll('button').find(b => b.text() === sharedText('sheet.tab.cards'))!.click();
   expect(root.querySelectorAll('button').some(b => b.ariaLabel.startsWith('Remove '))).toBe(false);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Remove Active from this character')!.click();
@@ -836,14 +845,14 @@ it('presents a friendly manual source and hides the override Armor badge', async
   addEffect(c, 'Armor buff from an Armor feature');
   setTrackSlots(c, 'armor', 3);
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(b => b.text() === 'Effects (2)')!.click();
+  await root.querySelectorAll('button').find(b => b.text() === `${sharedText('sheet.tab.effects')} (2)`)!.click();
   const cards = root.querySelectorAll('div').filter(node => node.className === 'feat hope');
   const manual = cards.find(node => node.text().includes('Manual override'))!;
   const other = cards.find(node => node.text().includes('Armor buff'))!;
-  expect(manual.text()).toContain('from sheet edit mode');
+  expect(manual.text()).toContain(sharedText('effects.fromEditMode'));
   expect(manual.text()).not.toContain('manual:armor-slots');
   expect(manual.querySelectorAll('div').filter(node => node.className === 'badges')).toEqual([]);
-  expect(other.text()).toContain('from Armor feature');
+  expect(other.text()).toContain('Armor feature');
   expect(derivedStats(c).armorSlots).toBe(3);
   expect(statBreakdown(c).armor).toContainEqual({ label: 'Manual override', value: 1 });
 });
@@ -858,9 +867,9 @@ it('edits base Evasion rather than its buffed total and records Proficiency pip 
   c.evasion = 10;
   addEffect(c, 'Evasion buff');
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  expect(root.querySelectorAll('input').some(input => input.ariaLabel === 'Evasion base value')).toBe(false);
+  expect(root.querySelectorAll('input').some(input => input.ariaLabel === sharedText('sheet.vitals.evasionBaseAria'))).toBe(false);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
-  const evasion = root.querySelectorAll('input').find(input => input.ariaLabel === 'Evasion base value')!;
+  const evasion = root.querySelectorAll('input').find(input => input.ariaLabel === sharedText('sheet.vitals.evasionBaseAria'))!;
   expect(evasion.value).toBe('10');
   evasion.value = '15';
   evasion.listeners.get('change')?.();
@@ -869,14 +878,14 @@ it('edits base Evasion rather than its buffed total and records Proficiency pip 
   await proficiency.querySelectorAll('button')[3].click();
   expect(c.proficiency.on).toBe(4);
   expect(c.effects.find(isManualOverride)?.manualChanges).toEqual({ evasion: 5, proficiency: 3 });
-  await root.querySelectorAll('button').find(b => b.text() === 'Effects (2)')!.click();
+  await root.querySelectorAll('button').find(b => b.text() === `${sharedText('sheet.tab.effects')} (2)`)!.click();
   expect(root.text()).toContain('Evasion: +5');
   expect(root.text()).toContain('Proficiency: +3');
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
-  expect(root.querySelectorAll('button').find(b => b.text() === 'Remove')!.disabled).toBe(false);
-  expect(root.querySelectorAll('button').filter(b => b.text() === 'Remove')[1].disabled).toBe(true);
+  expect(root.querySelectorAll('button').find(b => b.text() === sharedText('effects.remove'))!.disabled).toBe(false);
+  expect(root.querySelectorAll('button').filter(b => b.text() === sharedText('effects.remove'))[1].disabled).toBe(true);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
-  await root.querySelectorAll('button').filter(b => b.text() === 'Remove')[1].click();
+  await root.querySelectorAll('button').filter(b => b.text() === sharedText('effects.remove'))[1].click();
   expect(c.evasion).toBe(10);
   expect(c.proficiency.on).toBe(1);
   expect(c.effects.filter(isManualOverride)).toEqual([]);
@@ -958,13 +967,13 @@ it('never lets edit mode bypass a disabled actor and restores it only after re-e
   const root = renderSheetView({ character: c, bus, readOnly: () => readOnly, onRoll: () => true }) as unknown as Element;
   const toggle = () => root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!;
   await toggle().click();
-  const staleInput = root.querySelectorAll('input').find(input => input.ariaLabel === 'Agility base modifier')!;
+  const staleInput = root.querySelectorAll('input').find(input => input.ariaLabel === sharedText('sheet.traits.baseAria', { trait: 'Agility' }))!;
   readOnly = true;
   bus.notify();
   await Promise.resolve();
   expect(toggle().disabled).toBe(true);
   expect(toggle().attributes['aria-checked']).toBe('false');
-  expect(root.querySelectorAll('input').some(input => input.ariaLabel === 'Agility base modifier')).toBe(false);
+  expect(root.querySelectorAll('input').some(input => input.ariaLabel === sharedText('sheet.traits.baseAria', { trait: 'Agility' }))).toBe(false);
   staleInput.value = '99';
   staleInput.listeners.get('change')?.();
   expect(c.traits[0].mod).toBe(0);
@@ -1002,7 +1011,7 @@ it('switches both zones globally without saving character data and preserves exp
   const views = [c, structuredClone(c)].map(character => renderSheetView({
     character, onRoll: () => true, onChange: changed, onShare: share, cardPreferences: preferences,
   }) as unknown as Element);
-  for (const root of views) await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
+  for (const root of views) await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))!.click();
   changed.mockClear();
   const [root] = views;
   expect(root.querySelectorAll('details')).toHaveLength(0);
@@ -1029,7 +1038,7 @@ it('switches both zones globally without saving character data and preserves exp
   await root.querySelectorAll('button').find(button => button.ariaLabel === 'Card view')!.click();
   await root.querySelectorAll('button').find(button => button.ariaLabel === 'List view')!.click();
   expect(root.querySelectorAll('details')[0].open).toBe(true);
-  const search = root.querySelectorAll('input').find(input => input.ariaLabel === 'Search vault cards')!;
+  const search = root.querySelectorAll('input').find(input => input.ariaLabel === `Search ${sharedText('sheet.cards.vault').toLowerCase()} cards`)!;
   search.value = 'missing';
   search.listeners.get('input')?.();
   expect(root.querySelectorAll('details')[1].hidden).toBe(true);
@@ -1087,7 +1096,7 @@ it('displays loadout and vault cards by ascending level without reordering the s
   c.loadout = [card('Loadout 5', 5), card('Loadout 1', 1), card('Loadout 3', 3)];
   c.vault = [card('Vault 4', 4), card('Vault 2', 2)];
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))!.click();
   const names = root.querySelectorAll('div')
     .filter(element => element.className === 'dcard')
     .map(element => element.querySelectorAll('span').find(child => child.className === 'nm')!.text());

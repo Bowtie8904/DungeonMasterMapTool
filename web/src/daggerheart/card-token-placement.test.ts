@@ -2,40 +2,36 @@
 // item's row) and stay out of the sheet header; only class, subclass, heritage, equipment and effect resources reach the header
 // (`headerResources`).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { sourcePoolKey } from '../automation/runtime';
 import type { Automation, Category } from '../automation/schema';
 import { headerResources, resourceViews } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
-import { cardFrom, type CompendiumFile } from './compendium';
+import { cardFrom } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { favoriteKey } from './quick-access';
+import { sharedText } from './text-catalog';
 import { renderSheetView, SheetBus } from './view';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-const live = (file: string): CompendiumFile => JSON.parse(liveCatalogText(file));
-const card = (c: CharacterSheet, id: string) => {
-  const found = live('domain-cards').entries.find(item => item.id === id);
-  if (!found) throw new Error(`Missing ${id}`);
-  return cardFrom(found, c);
-};
-function liveFeature(file: string, name: string): Automation {
-  const visit = (value: unknown): Automation | undefined => {
-    if (Array.isArray(value)) for (const item of value) { const found = visit(item); if (found) return found; }
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      const object = value as Record<string, unknown>;
-      if (object.name === name && object.automation) return object.automation as Automation;
-      for (const item of Object.values(object)) { const found = visit(item); if (found) return found; }
-    }
-    return undefined;
-  };
-  const found = visit(JSON.parse(liveCatalogText(file)));
-  if (!found) throw new Error(`Missing ${name}`);
-  return found;
-}
+type ResourceStep = { type: string; id: string; label: string; pool: string; max: number };
+type Rules = { rules: Array<{ id: string; steps: Array<{ type: string; effect?: Record<string, unknown> } & Partial<ResourceStep>> }> };
+const TOKEN_CARD = testEntry('domain-cards', 'test-token-card');
+const ZONE_CARD = testEntry('domain-cards', 'test-joined-zone-card');
+/** The resource a card declares. */
+const resourceOf = (entry: { automation?: Automation }) =>
+  (entry.automation as unknown as Rules).rules.flatMap(rule => rule.steps).find(step => step.type === 'resource') as ResourceStep;
+const TOKENS = resourceOf(TOKEN_CARD);
+const WARD = resourceOf(ZONE_CARD);
+/** The ward's shown value, as its `display` declares it: a die that shrinks as the value grows, 0 while the value is 0. */
+const wardShown = (value: number) => (WARD.max + 1 - value) * Math.min(value, 1);
+
+/** A source declaring one Charge resource (the same block for every category). */
+const charge = (): Automation => ({ rules: [{ id: 'resources', trigger: { type: 'passive' },
+  steps: [{ type: 'resource', id: 'charge', label: 'Charge', initial: 1, pool: 'charge', max: 3 }] }] }) as unknown as Automation;
 
 function hero(): CharacterSheet {
   const c = emptyCharacter('Hero');
@@ -57,65 +53,59 @@ async function rendered(c: CharacterSheet) {
 
 const inputs = (node: FakeElement | null | undefined) => (node?.querySelectorAll('input') ?? []).map(input => input.getAttribute('aria-label'));
 
-describe('card token placement (live v2 catalogs)', () => {
-  it('shows Twilight Toll, Spellcharge and Zone of Protection tokens on their cards, not in the header, and keeps Favor there', async () => {
+describe('card token placement', () => {
+  it('shows a card\'s tokens and its displayed value on the card, not in the header, and keeps a class resource there', async () => {
     installFakeDom();
     const c = hero();
-    c.traits.find(trait => trait.name === 'Instinct')!.spellcast = true;
-    c.loadout = [card(c, 'twilight-toll'), card(c, 'spellcharge'), card(c, 'zone-of-protection')];
-    c.features = [{ source: 'Class', name: 'Favor', text: '', automation: liveFeature('classes', 'Favor') }];
+    c.loadout = [cardFrom(TOKEN_CARD, c), cardFrom(ZONE_CARD, c)];
+    c.features = [{ source: 'Class', name: 'Class Charge', text: '', automation: charge() }];
     c.quickAccessFavorites = c.loadout.map(d => favoriteKey('domain', d));
-    c.resources = { protection: 4 };
+    c.resources = { [TOKENS.pool]: 2, [WARD.pool]: 2 };
     const ui = await rendered(c);
     const header = ui.header();
-    expect(header).toContain('Favor');
-    for (const label of ['Twilight Toll tokens', 'Spellcharge', 'Protection']) expect(header).not.toContain(label);
+    expect(header).toContain('Charge');
+    for (const label of [TOKENS.label, WARD.label]) expect(header).not.toContain(label);
 
-    // The quick-access card of each: its tokens on the card.
+    // The quick-access card: its tokens on the card.
     const quick = ui.quick()!;
     expect(quick).not.toBeNull();
     await settle();
     const quickCard = (name: string) => quick.querySelectorAll('*').find(node => node.classList.contains('quick-entry') && node.text().includes(name))
       ?? quick.querySelectorAll('*').filter(node => node.text().includes(name) && node.querySelector('input')).at(-1);
-    expect(inputs(quickCard('Twilight Toll'))).toContain('Twilight Toll tokens');
-    expect(inputs(quickCard('Spellcharge'))).toContain('Spellcharge');
+    expect(inputs(quickCard(TOKEN_CARD.name))).toContain(TOKENS.label);
 
-    // The Domain Cards page: each card holds its own field; Zone of Protection shows its die (7 - steps), read-only.
-    await ui.root.buttons('Domain Cards')[0].click();
+    // The Domain Cards page: each card holds its own field; a resource with a `display` shows that value, read-only.
+    await ui.root.buttons(sharedText('sheet.tab.cards'))[0].click();
     await settle();
     const cards = ui.root.querySelectorAll('div.dcard');
     const of = (name: string) => cards.find(node => node.querySelector('span.nm')?.text() === name)!;
-    expect(inputs(of('Twilight Toll'))).toEqual(['Twilight Toll tokens']);
-    expect(inputs(of('Spellcharge'))).toEqual(['Spellcharge']);
-    const zone = of('Zone of Protection').querySelectorAll('input').filter(input => input.getAttribute('aria-label') === 'Protection');
-    expect(zone).toHaveLength(1);
-    expect(zone[0]).toMatchObject({ value: '3', readOnly: true });
-    expect(ui.header()).not.toContain('Protection');
+    expect(inputs(of(TOKEN_CARD.name))).toEqual([TOKENS.label]);
+    const ward = of(ZONE_CARD.name).querySelectorAll('input').filter(input => input.getAttribute('aria-label') === WARD.label);
+    expect(ward).toHaveLength(1);
+    expect(ward[0]).toMatchObject({ value: String(wardShown(2)), readOnly: true });
+    expect(ui.header()).not.toContain(WARD.label);
   });
 });
 
-describe('a joined Zone of Protection (linked resources stay out of the header)', () => {
-  it('keeps the caster\'s Protection value on the holder\'s effect, out of the header', async () => {
-    const zone = (liveFeature('domain-cards', 'Zone of Protection') as unknown as { rules: Array<{ id: string; steps: Array<{ type: string; effect?: Record<string, unknown> }> }> })
-      .rules.find(rule => rule.id === 'trigger-activate-claim-join')!.steps.find(step => step.type === 'applyEffect')!.effect!;
+describe('a joined zone (linked resources stay out of the header)', () => {
+  it('keeps the caster\'s value on the holder\'s effect, out of the header', async () => {
+    const join = (ZONE_CARD.automation as unknown as Rules).rules.find(rule => rule.id === 'action-raise-claim-join')!
+      .steps.find(step => step.type === 'applyEffect')!.effect!;
     const c = hero();
-    const { duration, ...definition } = structuredClone(zone);
-    c.effects.push({ ...definition, id: 'zone-1', until: duration, source: 'Zone of Protection', sourceActorId: 'pc-1',
+    const { duration, ...definition } = structuredClone(join);
+    c.effects.push({ ...definition, id: 'zone-1', until: duration, source: ZONE_CARD.name, sourceActorId: 'pc-1',
       sourceKey: 'claim:pc-1:card-1', params: {} } as never);
-    c.resources = { [sourcePoolKey('pc-1', 'protection')]: 5 };
+    c.resources = { [sourcePoolKey('pc-1', WARD.pool)]: 3 };
     expect(syncAutomationState(c)).toBeUndefined();
     const { sources } = sheetSources(c);
     const rows = await Promise.all(sources.map(async source => ({ source, resources: await resourceViews(sheetContext(c, { sources }), source) })));
-    // The effect's own row shows the value (7 - 5 steps); the header does not.
-    expect(rows.flatMap(row => row.resources).map(view => [view.label, view.shown])).toEqual([['Protection', 2]]);
+    // The effect's own row shows the displayed value; the header does not.
+    expect(rows.flatMap(row => row.resources).map(view => [view.label, view.shown])).toEqual([[WARD.label, wardShown(3)]]);
     expect(headerResources(rows)).toEqual([]);
   });
 });
 
 describe('v2 header placement by source kind', () => {
-  /** A source declaring one Charge resource (the same block for every category). */
-  const charge = (): Automation => ({ rules: [{ id: 'resources', trigger: { type: 'passive' },
-    steps: [{ type: 'resource', id: 'charge', label: 'Charge', initial: 1, pool: 'charge', max: 3 }] }] }) as unknown as Automation;
   const kinds: Array<{ kind: string; category: Category; header: boolean; add: (c: CharacterSheet, automation: Automation) => void }> = [
     { kind: 'class feature', category: 'classes', header: true, add: (c, automation) => { c.features.push({ source: 'Class', name: 'Src', text: '', automation }); } },
     { kind: 'subclass feature', category: 'classes', header: true, add: (c, automation) => { c.features.push({ source: 'Subclass', name: 'Src', text: '', automation }); } },
@@ -142,7 +132,7 @@ describe('v2 header placement by source kind', () => {
     kinds.find(item => item.kind === 'domain card')!.add(c, charge());
     c.resources = { charge: 2 };
     const ui = await rendered(c);
-    await ui.root.buttons('Domain Cards')[0].click();
+    await ui.root.buttons(sharedText('sheet.tab.cards'))[0].click();
     await settle();
     expect(ui.root.querySelector('div.dcard')!.querySelectorAll('input').map(input => input.value)).toEqual(['2']);
   });

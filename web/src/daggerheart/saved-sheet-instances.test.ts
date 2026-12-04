@@ -1,28 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testCatalog, testRulesData } from '../test-support/test-catalogs';
 import { assignInstanceIds, hasUnassignedSourceRow, readAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
-import { subclassesOf, type RulesData } from './rules';
+import { classEntries, subclassCard, subclassesOf, type RulesData } from './rules';
 import { applyTestingBuild } from './testing';
 
-const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'];
-const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);
-const entry = (files: CompendiumFile[], category: string, id: string): CompendiumEntry =>
-  structuredClone(files.find(file => file.category === category)!.entries.find(item => item.id === id)!);
+const entry = (category: string, id: string): CompendiumEntry => testCatalog<CompendiumFile>(category).entries.find(item => item.id === id)!;
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 describe('a Copycat card borrowing a v2 card', () => {
   it('counts as a row the render must give an instance ID before the derived values', () => {
     const c = emptyCharacter('Copier');
-    const surge = entry(liveFiles, 'domain-cards', 'full-surge');
-    c.loadout = [{ name: 'Copycat', domain: 'Midnight', type: 'Ability', level: 1, recall: 0, text: '',
-      borrowedCard: { card: cardFrom(surge, c) } } as never];
+    // The borrowing row holds no rules of its own: only its borrowed card (a test card with rules) makes it a source row.
+    const borrowed = entry('domain-cards', 'test-pool-card');
+    expect(borrowed.automation).toBeDefined();
+    c.loadout = [{ name: 'Test Borrowing Card', domain: 'Valor', type: 'Ability', level: 1, recall: 0, text: '',
+      borrowedCard: { card: cardFrom(borrowed, c) } } as never];
     expect(hasUnassignedSourceRow(c)).toBe(true);
     assignInstanceIds(c);
     expect(hasUnassignedSourceRow(c)).toBe(false);
     // A borrowed card without rules automation is no such row.
-    const plain = entry(liveFiles, 'domain-cards', 'full-surge');
+    const plain = entry('domain-cards', 'test-pool-card');
     delete plain.automation;
     c.loadout[0].borrowedCard!.card = cardFrom(plain, c);
     delete c.loadout[0].instanceId;
@@ -30,16 +29,16 @@ describe('a Copycat card borrowing a v2 card', () => {
   });
 });
 
-describe('reapplying a testing build on the live catalogs', () => {
-  const file = (category: string) => liveFiles.find(item => item.category === category)!.entries;
-  const data: RulesData = { classes: file('classes'), ancestries: file('ancestries'), communities: file('communities'),
-    weapons: file('weapons'), armor: file('armor'), consumables: file('consumables'), cards: file('domain-cards'),
-    items: file('items'), transformations: file('transformations') };
+describe('reapplying a testing build on the test catalogs', () => {
+  const data: RulesData = testRulesData();
 
   it('keeps each retained row\'s instance ID and v2 state, and no new row inherits old state', () => {
     const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
-    const build = { className: 'Wizard', subclass: subclassesOf(data, 'Wizard')[0], stage: 'foundation' as const, level: 1,
-      ancestry: 'Earthkin', community: data.communities[0].name, multiclasses: [] };
+    // A subclass with a specialization, so the later stage adds rows.
+    const className = classEntries(data).find(cls => subclassesOf(data, cls.name).some(name => subclassCard(data, name, 'specialization')))!.name;
+    const subclass = subclassesOf(data, className).find(name => subclassCard(data, name, 'specialization'))!;
+    const build = { className, subclass, stage: 'foundation' as const, level: 1,
+      ancestry: data.ancestries[0].name, community: data.communities[0].name, multiclasses: [] };
     applyTestingBuild(data, c, build);
     const rows = () => [...c.features, ...c.heritage, ...c.loadout];
     const v2Rows = rows().filter(row => isV2(row.automation));
