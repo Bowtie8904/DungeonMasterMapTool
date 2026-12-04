@@ -15,20 +15,26 @@ import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The maintained catalog files are the source of truth (user decision 2026-12-04): the DM edits them in the catalog editor and
- * nothing regenerates them. This is the host side of the guard that replaced {@code rewrite-catalogs --check} (the browser side is
- * web/src/automation/shipped-catalogs.test.ts): every shipped file loads and validates on the host without a warning, holds v2
- * automation sources only, and is already in the format the host writes (an entry PUT), so a save of one entry never changes another
- * file and a save of an unchanged entry rewrites its own bytes.
+ * The only test that reads the production data ({@code dmmap-daggerheart/}), and only to check that it is valid: every catalog
+ * file parses, loads on the host without a warning and passes the catalog and automation validators, holds v2 automation only and
+ * is in the format the host writes; {@code texts.json} holds exactly the keys of {@code texts-keys.json} with their allowed
+ * placeholders, and the application's classpath copy is that file. It never checks what the entries or texts say, nor how many there
+ * are: the catalogs change with every fix, and the tests of the mechanisms use the test catalogs ({@link TestCatalogs}). The browser
+ * side is {@code web/src/production-data-validity.test.ts}.
  */
-class ShippedCatalogFilesTest {
+class ProductionDataValidityTest {
+    /** The production catalog folder. */
+    private static final Path PRODUCTION = Path.of("dmmap-daggerheart");
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
-    void everyShippedCategoryLoadsAndValidatesOnTheHostWithoutAWarning() throws Exception {
+    void everyCategoryLoadsAndValidatesOnTheHostWithoutAWarning() throws Exception {
         List<String> warnings = new ArrayList<>();
         Logger logger = Logger.getLogger("dmmt.online");
         Handler handler = new Handler() {
@@ -39,7 +45,7 @@ class ShippedCatalogFilesTest {
         logger.addHandler(handler);
         HostCatalog.Snapshot snapshot;
         try {
-            snapshot = new HostCatalog().snapshot(LiveCatalogs.LIVE);
+            snapshot = new HostCatalog().snapshot(PRODUCTION);
         } finally {
             logger.removeHandler(handler);
         }
@@ -49,41 +55,34 @@ class ShippedCatalogFilesTest {
             ObjectNode file = (ObjectNode) snapshot.document(category);
             assertEquals(2, file.path("version").asInt(), category);
             assertDoesNotThrow(() -> CatalogFiles.validate(file.deepCopy(), category), category);
+            CatalogFiles.Document document = CatalogFiles.read(PRODUCTION, category);
+            assertDoesNotThrow(() -> CatalogFiles.validate(document.file(), category, document.bytes()), category);
         }
     }
 
     @Test
-    void everyShippedAutomationSourceIsV2() throws Exception {
-        int sources = 0;
+    void everyAutomationSourceIsV2() throws Exception {
         for (String category : CatalogFiles.CATEGORIES) {
-            JsonNode file = LiveCatalogs.read(category);
+            JsonNode file = CatalogFiles.read(PRODUCTION, category).file();
             List<String> v1 = new ArrayList<>();
-            for (JsonNode entry : file.path("entries")) sources += collect(entry, category + "/" + entry.path("id").asText(), v1);
+            for (JsonNode entry : file.path("entries")) collectV1(entry, category + "/" + entry.path("id").asText(), v1);
             assertEquals(List.of(), v1, category);
-            // A version-2 envelope rejects any v1 source (the TypeScript loader does the same).
             assertTrue(CatalogSources.validate(file, CatalogSources.Options.NONE).stream().allMatch(source -> "v2".equals(source.kind())), category);
         }
-        assertTrue(sources > 1000, "explicit automation sources: " + sources);
     }
 
-    /** Counts the explicit sources of an entry (its own, its features' and spells', depth first) and names the v1 ones. */
-    private static int collect(JsonNode source, String where, List<String> v1) {
-        int count = 0;
-        if (source.has("automation")) {
-            count++;
-            if (!CatalogSources.isV2(source.get("automation"))) v1.add(where);
-        }
+    /** Names the v1 automation sources of an entry (its own, its features' and spells', depth first). */
+    private static void collectV1(JsonNode source, String where, List<String> v1) {
+        if (source.has("automation") && !CatalogSources.isV2(source.get("automation"))) v1.add(where);
         for (String key : List.of("features", "spells"))
-            for (JsonNode child : source.path(key)) count += collect(child, where + "/" + child.path("name").asText(), v1);
-        return count;
+            for (JsonNode child : source.path(key)) collectV1(child, where + "/" + child.path("name").asText(), v1);
     }
 
     @Test
-    void everyShippedFileIsInTheFormatTheHostWrites() throws Exception {
+    void everyFileIsInTheFormatTheHostWrites() throws Exception {
         List<String> differing = new ArrayList<>();
-        int files = 0;
         for (String category : CatalogFiles.CATEGORIES) {
-            try (var list = Files.list(LiveCatalogs.LIVE.resolve(category))) {
+            try (var list = Files.list(PRODUCTION.resolve(category))) {
                 for (Path path : list.sorted().toList()) {
                     String name = path.getFileName().toString();
                     if (!name.endsWith(".json")) continue;
@@ -95,11 +94,17 @@ class ShippedCatalogFilesTest {
                             ? CatalogFolders.entryBytes(MAPPER.readTree(bytes), " ", linefeed)
                             : CatalogFiles.entryText(bytes, MAPPER.readTree(bytes));
                     if (!java.util.Arrays.equals(bytes, written)) differing.add(category + "/" + name);
-                    files++;
                 }
             }
         }
         assertEquals(List.of(), differing);
-        assertTrue(files > CatalogFiles.CATEGORIES.size(), "files: " + files);
+    }
+
+    @Test
+    void theTextsHoldExactlyTheKnownKeysAndTheApplicationCarriesThem() throws Exception {
+        Path file = PRODUCTION.resolve(TextCatalog.FILE);
+        assertEquals(List.of(), TextCatalog.problems(MAPPER.readTree(file.toFile()), TextCatalog.KEYS));
+        assertDoesNotThrow(() -> TextCatalog.load(PRODUCTION));
+        assertArrayEquals(Files.readAllBytes(file), TextCatalog.shippedBytes(), "the classpath copy (pom.xml resources) is the shipped file");
     }
 }
