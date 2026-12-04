@@ -97,8 +97,8 @@ describe('live catalog loading (tasks R1 and M2)', () => {
     const problems = compendiumProblems('classes');
     expect(problems.length).toBeGreaterThan(0);
     expect(problems.every(problem => problem.diagnostics[0].code === 'v1-source' && problem.diagnostics[0].message === V1_CATALOG_SOURCE)).toBe(true);
-    // The one-time migration's conversion of the same files (the loader's conversion mode) gives exactly the maintained v2 sources.
-    for (const category of CATEGORIES) expect(loadCompendiumFile(raw(category), category).file).toEqual({ ...live(category), version: 1 });
+    // The conversion of the v1 originals is guarded against its frozen snapshot in v1-archive.test.ts; the maintained files are the
+    // source of truth since 2026-12-04 and may differ from it (fixes and new automation made after the conversion).
   });
 
   it('refreshes a saved sheet from a served v1 catalog without converting it (task M5)', async () => {

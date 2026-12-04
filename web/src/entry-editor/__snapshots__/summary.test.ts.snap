@@ -446,7 +446,7 @@ exports[`CE1 plain-words summary > summarizes domain-cards/deathrun 1`] = `
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”, you may choose to:
         - Remove the effect “Deathrun”.
 
-Before you make an attack roll, only if you do not hold “Deathrun” and you do not hold “Deathrun” and both the roll uses a weapon and the roll is not spell damage, you may choose to:
+Before you make an attack roll, only if you do not hold “Deathrun” and both the roll uses a weapon and the roll is not spell damage, you may choose to:
   1. Add 0 to the roll.
   2. Spend 3 Hope.
   3. Give the effect “Deathrun” (until removed).
@@ -471,7 +471,7 @@ Before you make an attack roll, only if you do not hold “Deathrun” and you d
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”, you may choose to:
         - Remove the effect “Deathrun”.
 
-Before you make an attack roll, only if you do not hold “Deathrun” and you hold “Deathrun” and both the roll uses a weapon and the roll is not spell damage, you may choose to:
+Before you make an attack roll, only if you hold “Deathrun” and both the roll uses a weapon and the roll is not spell damage, you may choose to:
   1. Add 0 to the roll."
 `;
 

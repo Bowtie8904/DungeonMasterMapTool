@@ -202,7 +202,7 @@
      "optionId": "charge"
     },
     "condition": {
-     "expr": "(!hasEffect(\"Smite\")) && (!hasEffect(\"Smite\")) && (!contains(event.roll.tags, \"spellcast\"))"
+     "expr": "(!hasEffect(\"Smite\")) && (!contains(event.roll.tags, \"spellcast\"))"
     }
    },
    {
@@ -235,7 +235,7 @@
      "optionId": "charge"
     },
     "condition": {
-     "expr": "(!hasEffect(\"Smite\")) && (hasEffect(\"Smite\")) && (!contains(event.roll.tags, \"spellcast\"))"
+     "expr": "(hasEffect(\"Smite\")) && (!contains(event.roll.tags, \"spellcast\"))"
     }
    }
   ]

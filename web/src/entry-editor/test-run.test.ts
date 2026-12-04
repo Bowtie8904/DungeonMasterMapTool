@@ -504,3 +504,20 @@ describe('Test it: picking allies', () => {
     expect(again.status).not.toBe('completed');
   });
 });
+
+describe('Test it: Deathrun and Smite once active', () => {
+  // The cards' "active - no cost" options used to require the effect to be both absent and present (a v1 conversion leftover).
+  it.each([['Deathrun', 'option-run-active', 'option-run'], ['Smite', 'option-charge-active', 'option-charge']])(
+    'offers the no-cost option of %s on the next attack after the button made it active', async (name, active, paid) => {
+      const box = buildSandbox(catalogs, 'domain-cards', byName(name).entry, fixed());
+      const own = box.own[0];
+      const before = await rollSituation(box, 'attack');
+      expect(before.views.map(view => view.rule.id)).toContain(paid);
+      expect(before.views.map(view => view.rule.id)).not.toContain(active);
+      const pressed = await runAction(box, own, own.source.automation.rules.find(rule => rule.id === 'action-use')!);
+      expect(pressed.status, text(pressed.trace)).toBe('completed');
+      const after = await rollSituation(box, 'attack');
+      expect(after.views.map(view => view.rule.id)).toContain(active);
+      expect(after.views.map(view => view.rule.id)).not.toContain(paid);
+    });
+});

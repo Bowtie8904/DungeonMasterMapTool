@@ -33,7 +33,8 @@ const data = (): RulesData => ({
   ],
   weapons: [
     { id: 'weapon', name: 'Sword', weapon: { slot: 'primary', trait: 'Agility', range: 'Melee', damage: { dice: 'd6', bonus: 0, type: 'physical' }, burden: 'One-Handed' } },
-    liveCatalog('weapons').entries.find((entry: CompendiumEntry) => entry.id === 'torch'),
+    // Every weapon a live item pairs with (the Torch, and any the GM pairs since): pairing needs both sides.
+    ...liveCatalog('weapons').entries.filter((entry: CompendiumEntry) => entry.pairedItem),
   ],
   armor: [{ id: 'armor', name: 'Leather', armor: { score: 2, major: 6, severe: 12 } }],
   consumables: [],

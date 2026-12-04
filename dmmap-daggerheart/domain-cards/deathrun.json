@@ -510,7 +510,7 @@
      "optionId": "run"
     },
     "condition": {
-     "expr": "(!hasEffect(\"Deathrun\")) && (!hasEffect(\"Deathrun\")) && (event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+     "expr": "(!hasEffect(\"Deathrun\")) && (event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
     }
    },
    {
@@ -542,7 +542,7 @@
      "optionId": "run"
     },
     "condition": {
-     "expr": "(!hasEffect(\"Deathrun\")) && (hasEffect(\"Deathrun\")) && (event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+     "expr": "(hasEffect(\"Deathrun\")) && (event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
     }
    }
   ]
