@@ -34,6 +34,15 @@
   "test-critical-reward-card",
   "test-reward-instead-card",
   "test-fear-instead-card",
-  "test-trait-swap-card"
+  "test-trait-swap-card",
+  "test-step-zoo-card",
+  "test-formula-patterns-card",
+  "test-character-targets-card",
+  "test-common-steps-card",
+  "test-grimoire-card",
+  "test-bond-card",
+  "test-ally-fear-turner-card",
+  "test-charged-strike-card",
+  "test-picked-trait-card"
  ]
 }

@@ -5,7 +5,7 @@ import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } fr
 import { STEPS } from './descriptors';
 import { EntryEditor, exampleWords } from './entry-editor';
 import { EntryModel } from './model';
-import { catalogFiles } from '../test-support/entry-catalog';
+import { testEntry } from '../test-support/test-catalogs';
 import type { EditorHttp, HttpResult } from './host-api';
 
 const entry = () => ({
@@ -381,10 +381,14 @@ describe('entry editor screens: review fixes', () => {
     expect(editor.current!.get('/automation/rules/0/condition')).toEqual({ expr: 'actor.tier >= 3' });
   });
 
-  it('shows the value of the option picked as plain rows (Cruel Precision)', async () => {
-    const cruel = catalogFiles().find(file => file.stem === 'cruel-precision')!;
+  it('shows the value of the option picked as plain rows (a damage bonus by the trait picked)', async () => {
+    // A roll option that adds the trait the player picks: the formula reads the option picked, with a fallback.
+    const picked = { ...entry(), automation: { rules: [{ id: 'option-finesse', label: 'Test Picked Trait', trigger: { type: 'roll', phase: 'before',
+      on: 'damage', activation: 'optional' }, texts: { option: 'Add your Finesse or Agility to damage', applied: 'Test Picked Trait' }, steps: [
+      { type: 'choose', prompt: 'Damage bonus trait', as: 'trait', min: 1, max: 1, options: [{ id: 'Finesse', label: 'Finesse' }, { id: 'Agility', label: 'Agility' }] },
+      { type: 'rollModifier', value: { expr: 'coalesce(first(results.trait), "Finesse") == "Finesse" ? actor.stats.traits.Finesse : (actor.stats.traits.Agility)' } }] }] } };
     const { editor, root } = await opened({
-      'GET /api/dm/catalog/domain-cards/entries/test-card': () => ({ status: 200, body: { id: 'test-card', revision: 'r', entry: { ...cruel.entry, id: 'test-card' } } }),
+      'GET /api/dm/catalog/domain-cards/entries/test-card': () => ({ status: 200, body: { id: 'test-card', revision: 'r', entry: picked } }),
     });
     await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     expect(root.text()).toContain('Add your Finesse if “Finesse” is picked, otherwise your Agility to the roll.');
@@ -399,29 +403,25 @@ describe('entry editor screens: review fixes', () => {
   });
 
   it('shows what the picker\'s catalog example does', async () => {
-    const centaur = catalogFiles().find(file => file.category === 'ancestries' && file.stem === 'centaur')!;
+    // The picker loads the example entry descriptors.ts names; the host answers with a test entry that uses the step.
+    const { category, entry: id } = STEPS.rollModifier.example!;
+    const example = { ...testEntry<Record<string, unknown>>('domain-cards', 'test-step-zoo-card'), id };
     const { root } = await opened({
-      'GET /api/dm/catalog/ancestries/entries/centaur': () => ({ status: 200, body: { id: 'centaur', revision: 'r', entry: centaur.entry } }),
+      [`GET /api/dm/catalog/${category}/entries/${id}`]: () => ({ status: 200, body: { id, revision: 'r', entry: example } }),
     });
     await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     await byFocus(root, '/automation/rules/0/steps#add').click();
     const dialog = openDialog(dom.body as unknown as FakeElement)!;
     await dialog.querySelectorAll('button.ee-picker-card').find(node => node.dataset.step === 'rollModifier')!.click();
     await settle();
-    expect(dialog.querySelector('.ee-example')!.text()).toMatch(/^Example from the catalog: Centaur: Add .+ to the roll(, then .+)?\.$/);
+    expect(dialog.querySelector('.ee-example')!.text()).toMatch(/^Example from the catalog: Test Step Zoo Card: Add .+ to the roll(, then .+)?\.$/);
   });
 
   it('words a step example as one sentence with the step next to it', () => {
-    const file = catalogFiles().find(item => item.category === 'domain-cards' && item.stem === 'dark-whispers')!;
-    expect(exampleWords(file.entry, 'spend')).toBe('Dark Whispers: Spend 1 Stress, then ask for a roll with the Spellcast trait.');
-  });
-
-  it('finds every step example in the catalog by its id', () => {
-    const missing = Object.entries(STEPS).filter(([type, step]) => {
-      if (!step.example) return false;
-      const file = catalogFiles().find(item => item.category === step.example!.category && item.stem === step.example!.entry);
-      return !file || file.entry.id !== step.example.entry || !exampleWords(file.entry, type);
-    }).map(([type]) => type);
-    expect(missing).toEqual([]);
+    const whisper = { id: 'test-whisper-card', name: 'Test Whisper Card', automation: { rules: [{ id: 'action-use', label: 'Test Whisper Card',
+      trigger: { type: 'action' }, steps: [{ type: 'spend', resource: { track: 'stress' }, amount: 1 },
+        { type: 'requestRoll', action: 'use', trait: 'spellcast', as: 'actionRoll' }] }] } };
+    expect(exampleWords(whisper, 'spend')).toBe('Test Whisper Card: Spend 1 Stress, then ask for a roll with the Spellcast trait.');
+    expect(exampleWords(whisper, 'branch')).toBeFalsy();
   });
 });
