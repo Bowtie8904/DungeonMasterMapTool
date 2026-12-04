@@ -30,6 +30,8 @@ export interface Check {
   rule?: string;
   step?: string;
   fix?: CheckFix;
+  /** A one-click fix that does more than set a value here (paired-links.ts: write the other entry). */
+  action?: { label: string; run: () => unknown };
 }
 
 const ENTRY_PREFIX = /^\/entries\/0(?=\/|$)/;

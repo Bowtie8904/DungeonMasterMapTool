@@ -647,6 +647,14 @@ domain for a domain card; damage, trait and range for a weapon; thresholds for a
 picture and the id. The id is created from the name and stays the same when you rename the entry, so characters that hold
 the entry keep it. A live preview shows the card as players see it.
 
+**Linked item and weapon.** An item can come with a weapon (a Torch is both a piece of gear and something to swing):
+pick it in the item's **Linked weapon** list, or the item in the weapon's **Linked item** list. Each one a character owns then
+also gives them the weapon to equip. The two entries must point at each other, so when you save, the editor also updates the
+other side: the newly linked entry points back, the one linked before lets go, and an item that had that weapon loses it (a
+weapon goes with one item only). The status line lists each change. If one of those updates fails, your entry is still saved;
+press **Try again**. A link that points at a missing entry, or at one that does not point back, shows a warning in the checks
+with **Clear the link** or **Link it back**. Consumables cannot be linked.
+
 **Automation.** An entry does things through *behaviours*, and each one reads like a sentence:
 
 - **WHEN** it happens: a button the player presses, a bonus that is always on, an option in a roll window or a button after a

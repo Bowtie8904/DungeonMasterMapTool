@@ -314,8 +314,10 @@ export const CHECK_PLACES = {
 export interface BasicsField {
   path: readonly string[];
   label: string;
-  kind: 'text' | 'long' | 'number' | 'select' | 'toggle' | 'list';
+  kind: 'text' | 'long' | 'number' | 'select' | 'toggle' | 'list' | 'link';
   options?: ReadonlyArray<readonly [string, string]>;
+  /** `link`: the category whose entries the dropdown offers (paired-links.ts keeps both sides agreeing). */
+  link?: string;
   help?: string;
 }
 
@@ -341,6 +343,8 @@ export const BASICS_FIELDS: Readonly<Record<string, readonly BasicsField[]>> = {
     { path: ['weapon', 'damage', 'type'], label: 'Damage type', kind: 'select', options: [['physical', 'Physical'], ['magic', 'Magic']] },
     { path: ['weapon', 'burden'], label: 'Burden', kind: 'select', options: pairs('One-Handed', 'Two-Handed') },
     { path: ['starter'], label: 'Offered at character creation', kind: 'toggle' },
+    { path: ['pairedItem'], label: 'Linked item', kind: 'link', link: 'items',
+      help: 'Characters who own that item also get this weapon to equip, one for each.' },
   ],
   armor: [
     TIER,
@@ -349,7 +353,11 @@ export const BASICS_FIELDS: Readonly<Record<string, readonly BasicsField[]>> = {
     { path: ['armor', 'severe'], label: 'Severe threshold', kind: 'number' },
     { path: ['starter'], label: 'Offered at character creation', kind: 'toggle' },
   ],
-  items: [{ path: ['rarity'], label: 'Rarity', kind: 'select', options: RARITIES }],
+  items: [
+    { path: ['rarity'], label: 'Rarity', kind: 'select', options: RARITIES },
+    { path: ['pairedWeapon'], label: 'Linked weapon', kind: 'link', link: 'weapons',
+      help: 'Each one the character owns also gives them this weapon to equip.' },
+  ],
   consumables: [{ path: ['rarity'], label: 'Rarity', kind: 'select', options: RARITIES }],
   classes: [
     { path: ['kind'], label: 'Class or subclass', kind: 'select', options: [['class', 'Class'], ['subclass', 'Subclass card']] },
@@ -582,6 +590,30 @@ export const CATEGORY_KIND: Readonly<Record<string, string>> = {
   'domain-cards': 'domain card', weapons: 'weapon', armor: 'armor', items: 'item', consumables: 'consumable', classes: 'class or subclass',
   ancestries: 'ancestry', communities: 'community', transformations: 'transformation',
 };
+
+/**
+ * Linked item and weapon (paired-links.ts): the dropdown, the writes that keep the other entry pointing back, and the check.
+ * `{name}` is the other entry, `{kind}` its kind ("weapon"), `{self}` this entry's kind.
+ */
+export const LINK_WORDS = {
+  none: 'None',
+  loadingOption: 'The linked {kind} (list still loading)',
+  missingOption: 'A {kind} that no longer exists',
+  updating: 'Updating the linked entries…',
+  linkedBack: 'Also linked “{name}” ({kind}) back to this {self}.',
+  unlinkedOld: 'Also removed the link back from “{name}” ({kind}).',
+  unlinkedOther: 'Also unlinked “{name}” ({self}): “{target}” can be linked to one {self} only.',
+  gone: 'The linked {kind} no longer exists, so nothing was linked back.',
+  failed: 'Could not update “{name}” ({kind}): {message}',
+  listFailed: 'Could not read the {kind} list to link back: {message}',
+  conflict: 'it was changed elsewhere meanwhile.',
+  failedHint: 'This entry is saved, but the link only goes one way until the other entry is updated. Characters cannot use the pair until then.',
+  tryAgain: 'Try again',
+  missing: 'This links to a {kind} that no longer exists, so characters get no {kind} from it.',
+  oneWay: '“{name}” ({kind}) does not link back to this {self}, so characters cannot use the pair.',
+  clear: 'Clear the link',
+  linkBack: 'Link it back',
+} as const;
 
 /** The meta line of an entry in the list and the preview ("Blade · 4"). */
 export const META_WORDS = { level: 'Level {n}', tier: 'Tier {n}', recall: 'Recall {n}', separator: ' · ' } as const;
