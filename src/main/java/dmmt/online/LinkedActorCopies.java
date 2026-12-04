@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -172,6 +173,6 @@ final class LinkedActorCopies extends SessionService {
                 list.add(hidden);
             }
         });
-        return LinkedActors.message(list, List.of(), true).toString();
+        return messageJson(new ServerMessage.LinkedActors(true, list, List.of()));
     }
 }

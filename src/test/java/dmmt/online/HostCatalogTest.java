@@ -123,7 +123,7 @@ class HostCatalogTest {
         // An unreadable catalog fails the lookup instead of falling back to the stored copy.
         IOException unreadable = assertThrows(IOException.class, () -> broken.automation("item:Torch", "Torch", MAPPER.nullNode()));
         assertTrue(unreadable.getMessage().startsWith("items/torch.json is not valid JSON"), unreadable.getMessage());
-        // An unreadable file that is not a category catalog (notes.json) keeps the pre-R2 rule: the stored copy is used.
+        // An unreadable file that is not a category catalog (notes.json): the stored copy is used.
         Files.writeString(file, items().path("entries").get(0).toString());
         Files.writeString(directory.resolve("notes.json"), "{broken");
         assertTrue(cache.snapshot(directory).automation("item:Lantern", "Lantern", MAPPER.nullNode()).isNull());
@@ -261,7 +261,7 @@ class HostCatalogTest {
 
     @Test
     void theLiveV2TempestResolvesItsCastsAndDamageRulesFromTheCard() throws Exception {
-        // Since R3 the maintained Tempest is v2: the card holds the three casts and their damage rules, and each spell its own.
+        // The maintained Tempest is v2: the card holds the three casts and their damage rules, and each spell its own.
         LiveCatalogs.copy(LiveCatalogs.LIVE, "domain-cards", directory);
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         var card = snapshot.automation("card:Tempest", "Tempest", MAPPER.nullNode());
@@ -284,7 +284,7 @@ class HostCatalogTest {
 
     @Test
     void tempestSpellsResolveCanonicalDamageAndPreserveLegacyActionSources() throws Exception {
-        // The v1 Tempest (R3 rewrote the maintained card as v2).
+        // The v1 Tempest (the maintained card is v2).
         LiveCatalogs.copy(V1Catalogs.directory(), "domain-cards", directory);
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         String[] names = {"Blizzard", "Hurricane", "Sandstorm"};

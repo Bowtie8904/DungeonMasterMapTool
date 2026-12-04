@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
@@ -126,7 +127,7 @@ final class CatalogEndpoints extends SessionService {
                 } finally {
                     hostCatalog.invalidate(directory, category);
                 }
-                channels().broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
+                channels().broadcast(messageJson(new ServerMessage.CatalogChanged()));
                 ObjectNode response = MAPPER.createObjectNode().put("id", saved.id()).put("file", saved.file()).put("revision", saved.revision());
                 if (saved.backup() != null) response.put("backup", saved.backup());
                 json(ctx, 200, response);

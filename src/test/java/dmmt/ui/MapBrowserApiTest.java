@@ -41,8 +41,8 @@ class MapBrowserApiTest {
     }
 
     private MapBrowser browser() {
-        MapBrowser.Host host = (MapBrowser.Host) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[]{MapBrowser.Host.class}, (proxy, method, args) -> null);
+        MapBrowserHost host = (MapBrowserHost) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{MapBrowserHost.class}, (proxy, method, args) -> null);
         return new MapBrowser(new MapLibraryService(dir, new ProjectService()), host,
                 new RecentMaps(new AppSettings(dir.resolve("settings.ini"))));
     }
@@ -127,8 +127,8 @@ class MapBrowserApiTest {
         Fx.run(() -> {
             AtomicReference<Path> current = new AtomicReference<>();
             AtomicReference<Path> requested = new AtomicReference<>();
-            MapBrowser.Host host = (MapBrowser.Host) Proxy.newProxyInstance(getClass().getClassLoader(),
-                    new Class<?>[]{MapBrowser.Host.class}, (proxy, method, args) -> {
+            MapBrowserHost host = (MapBrowserHost) Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{MapBrowserHost.class}, (proxy, method, args) -> {
                         if (method.getName().equals("currentMapFile")) {
                             return current.get();
                         }

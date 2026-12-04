@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import io.javalin.websocket.WsConnectContext;
 
 import java.io.IOException;
@@ -95,7 +96,7 @@ final class ChatService extends SessionService {
                 return "Could not delete chat message: " + e.getMessage();
             }
             cards().sharedCards.values().removeIf(m -> m.path("id").asLong(-1) == id && m.path("ts").asLong() == timestamp);
-            ObjectNode deleted = MAPPER.createObjectNode().put("type", "chatDeleted").put("id", id).put("ts", timestamp);
+            ObjectNode deleted = messageTree(new ServerMessage.ChatDeleted(id, timestamp));
             String to = entry.path("toId").asText("");
             String from = entry.path("fromId").asText("");
             for (OnlineClient client : channels().clients.values()) {
@@ -130,8 +131,7 @@ final class ChatService extends SessionService {
     }
 
     void broadcastChatUpdate(ObjectNode message) {
-        ObjectNode update = MAPPER.createObjectNode().put("type", "chatUpdate");
-        update.set("message", message);
+        ObjectNode update = messageTree(new ServerMessage.ChatUpdate(message));
         channels().broadcast(update.toString());
         toDm(update);
     }
@@ -180,10 +180,15 @@ final class ChatService extends SessionService {
     }
 
     void putChatArtwork(ObjectNode message, String playerId) {
-        Campaign.Actor actor = chatActor(playerId);
-        if (actor == null || actor.getArtwork() == null) return;
-        String url = assets.artworkUrl(campaign().getId(), actor.getArtwork());
+        String url = chatArtwork(playerId);
         if (url != null) message.put("fromArtwork", url);
+    }
+
+    /** The URL of the portrait a player's chat messages show (their chat identity's artwork), or null. */
+    String chatArtwork(String playerId) {
+        Campaign.Actor actor = chatActor(playerId);
+        if (actor == null || actor.getArtwork() == null) return null;
+        return assets.artworkUrl(campaign().getId(), actor.getArtwork());
     }
 
     void registerChatArtwork(JsonNode message) {
@@ -216,7 +221,7 @@ final class ChatService extends SessionService {
             }
             ObjectNode out = chatMessage(client.playerId, client.playerName, to, text);
             if (emote) out.put("emote", true);
-            ObjectNode rollSource = dice().rollSource(msg);
+            ObjectNode rollSource = RollResolver.rollSource(msg);
             if (rollSource != null) out.set("rollSource", rollSource);
             if (msg.path("incomingDamage").asBoolean()) {
                 Campaign.Actor actor = sheets().ownedActor(client.playerId, msg.path("actorId").asText());
@@ -274,26 +279,27 @@ final class ChatService extends SessionService {
         return to;
     }
 
-    void putRecipient(ObjectNode out, String to) {
-        if (to == null || to.isEmpty()) return;
-        out.put("toId", to);
+    /** The ID of a whisper's addressee ({@code toId}), or null for a public message. */
+    static String recipientId(String to) {
+        return to == null || to.isEmpty() ? null : to;
+    }
+
+    /** The name a whisper shows for its addressee ({@code to}), or null when there is none or the player is unknown. */
+    String recipientName(String to) {
+        if (recipientId(to) == null) return null;
+        if ("dm".equals(to)) return "Gamemaster";
         Campaign c = campaign();
         Campaign.Player player = c == null ? null : c.player(to);
-        if ("dm".equals(to)) out.put("to", "Gamemaster");
-        else if (player != null) out.put("to", chatName(to, player.getName()));
+        return player == null ? null : chatName(to, player.getName());
     }
 
     ObjectNode chatMessage(String fromId, String from, String toId, String text) {
-        ObjectNode out = MAPPER.createObjectNode();
+        long id;
         synchronized (lock) {
-            out.put("id", ++chatId);
+            id = ++chatId;
         }
-        out.put("type", "chat").put("ts", System.currentTimeMillis());
-        out.put("fromId", fromId).put("from", chatName(fromId, from));
-        putChatArtwork(out, fromId);
-        putRecipient(out, toId);
-        out.put("text", text);
-        return out;
+        return messageTree(new ServerMessage.Chat(id, System.currentTimeMillis(), fromId, chatName(fromId, from),
+                chatArtwork(fromId), recipientId(toId), recipientName(toId), text));
     }
 
     /** Sends a chat/roll message to everyone, or only to the sender and the addressee for whispers. */
@@ -351,26 +357,17 @@ final class ChatService extends SessionService {
         }
         ctx.session.setIdleTimeout(Duration.ofMinutes(10));
         channels().dmChatClients.put(ctx.sessionId(), new ClientChannels.DmChatClient(ctx, token));
-        ObjectNode hello = MAPPER.createObjectNode().put("type", "dmChatHello").put("protocol", OnlineProtocol.VERSION);
-        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", channels().sessionId).put("sessionName", config.sessionName());
-        hello.put("campaignId", c.getId()).put("campaignName", c.getName()).put("dmColor", c.getDmColor());
-        hello.put("historyLimit", DM_CHAT_HISTORY);
-        channels().sendTo(ctx, hello.toString());
-        ObjectNode roster = MAPPER.createObjectNode().put("type", "roster").put("dmColor", c.getDmColor());
-        roster.set("players", MAPPER.valueToTree(players().roster()));
-        channels().sendTo(ctx, roster.toString());
+        channels().sendTo(ctx, messageJson(new ServerMessage.DmChatHello(OnlineProtocol.VERSION, System.currentTimeMillis(),
+                channels().sessionId, config.sessionName(), c.getId(), c.getName(), c.getDmColor(), DM_CHAT_HISTORY)));
+        channels().sendTo(ctx, messageJson(new ServerMessage.Roster(c.getDmColor(), players().roster())));
         channels().sendTo(ctx, dmChatHistoryJson());
     }
 
     /** The DM's history (as {@link #dmHistory}: {@code dmActions}, {@code secretReal}) with each portrait registered under /a/. */
     String dmChatHistoryJson() {
-        ObjectNode out = MAPPER.createObjectNode().put("type", "dmHistory");
-        ArrayNode messages = out.putArray("messages");
-        for (JsonNode entry : dmHistory(DM_CHAT_HISTORY)) {
-            registerChatArtwork(entry);
-            messages.add(entry);
-        }
-        return out.toString();
+        List<JsonNode> messages = dmHistory(DM_CHAT_HISTORY);
+        messages.forEach(this::registerChatArtwork);
+        return messageJson(new ServerMessage.DmHistory(messages));
     }
 
     void onDmChatMessage(ClientChannels.DmChatClient chat, String text) throws IOException {
@@ -388,14 +385,8 @@ final class ChatService extends SessionService {
         JsonNode msg = MAPPER.readTree(text);
         String type = msg.path("type").asText("");
         switch (type) {
-            case "clockSync" -> {
-                ObjectNode out = MAPPER.createObjectNode();
-                out.put("type", "clockSync");
-                out.set("id", msg.path("id"));
-                out.set("clientSent", msg.path("clientSent"));
-                out.put("serverTime", System.currentTimeMillis());
-                channels().sendTo(chat.ctx(), out.toString());
-            }
+            case "clockSync" -> channels().sendTo(chat.ctx(), messageJson(
+                    new ServerMessage.ClockSync(msg.path("id"), msg.path("clientSent"), System.currentTimeMillis())));
             case "pong" -> { }
             case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGold", "dmDelete" -> {
                 String failure;
@@ -404,13 +395,10 @@ final class ChatService extends SessionService {
                 } catch (IllegalArgumentException e) {
                     failure = e.getMessage();
                 }
-                ObjectNode result = MAPPER.createObjectNode().put("type", "dmResult");
                 JsonNode reqId = msg.get("reqId");
-                if (reqId != null && (reqId.isTextual() && reqId.asText().length() <= 64 || reqId.isIntegralNumber()))
-                    result.set("reqId", reqId);
-                result.put("command", type).put("ok", failure == null);
-                if (failure != null) result.put("error", failure);
-                channels().sendTo(chat.ctx(), result.toString());
+                boolean validReqId = reqId != null && (reqId.isTextual() && reqId.asText().length() <= 64 || reqId.isIntegralNumber());
+                channels().sendTo(chat.ctx(), messageJson(
+                        new ServerMessage.DmResult(validReqId ? reqId : null, type, failure == null, failure)));
             }
             default -> channels().sendTo(chat.ctx(), channels().error("The DM chat page cannot send this message."));
         }

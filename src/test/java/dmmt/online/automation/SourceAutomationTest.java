@@ -18,14 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.json;
 
-/** P4: the host automation accessor ({@link SourceAutomation}). */
+/** The host automation accessor ({@link SourceAutomation}). */
 class SourceAutomationTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private static final JsonNode V1 = json("""
             {"modifiers":[{"stat":"proficiency","value":1}],"reloading":{"dice":"1d6","fail":1}}""");
 
-    // Task TX2b: the rules carry their required texts (TestTexts), as the converter writes them.
+    // The rules carry their required texts (TestTexts), as the converter writes them.
     private static final JsonNode V2 = TestTexts.filled(json("""
             {"rules":[
               {"id":"limits","trigger":{"type":"passive"},"steps":[
@@ -50,7 +50,7 @@ class SourceAutomationTest {
         assertEquals(SourceAutomation.Version.V2, SourceAutomation.of(V2).version());
         assertEquals(SourceAutomation.Origin.STORED, SourceAutomation.of(V1).origin());
 
-        // Task M3: no v1 view at all; a v1 source with fields is legacy and fails visibly, an empty object carries nothing.
+        // No v1 view at all; a v1 source with fields is legacy and fails visibly, an empty object carries nothing.
         assertTrue(SourceAutomation.of(V1).isLegacy());
         assertFalse(SourceAutomation.of(json("{}")).isLegacy());
         assertFalse(SourceAutomation.of(V2).isLegacy());

@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -97,9 +99,7 @@ final class MapPublisher extends SessionService {
     /** Publishes the music and effects state to every browser; late joiners receive the latest one on connect. */
     void publishAudio(ObjectNode audio) {
         synchronized (lock) {
-            ObjectNode message = audio.deepCopy();
-            message.put("type", "audio");
-            audioJson = message.toString();
+            audioJson = messageJson(new ServerMessage.Audio(audio));
             channels().broadcast(audioJson);
         }
     }
@@ -108,7 +108,7 @@ final class MapPublisher extends SessionService {
         synchronized (lock) {
             this.paused = paused;
             for (MapChannel channel : channels.values()) channel.current.put("paused", paused);
-            channels().broadcast("{\"type\":\"pause\",\"paused\":" + paused + "}");
+            channels().broadcast(messageJson(new ServerMessage.Pause(paused)));
         }
     }
 
@@ -238,10 +238,7 @@ final class MapPublisher extends SessionService {
         }
         channel.seq++;
         seqHigh = Math.max(seqHigh, channel.seq);
-        ObjectNode delta = MAPPER.createObjectNode();
-        delta.put("type", "delta").put("seq", channel.seq);
-        delta.set("ops", ops);
-        String json = delta.toString();
+        String json = messageJson(new ServerMessage.Delta(channel.seq, ops));
         channel.logSeqs.addLast(new long[]{channel.seq});
         channel.logJson.addLast(json);
         while (channel.logJson.size() > Math.max(1, config.changeLogSize())) {
@@ -320,10 +317,7 @@ final class MapPublisher extends SessionService {
                 state.putObject("fogMemory").put("cells", encodeBits(memory));
             }
         }
-        ObjectNode message = MAPPER.createObjectNode();
-        message.put("type", "snapshot").put("seq", channel.seq);
-        message.set("state", state);
-        return message.toString();
+        return messageJson(new ServerMessage.Snapshot(channel.seq, state));
     }
 
     /** Measurements on the DM's open map; empty while no players are on it. */
@@ -366,10 +360,8 @@ final class MapPublisher extends SessionService {
     }
 
     String measurementsJson(MapChannel channel) {
-        ObjectNode out = MAPPER.createObjectNode().put("type", "measurements")
-                .put("mapKey", channel == null ? null : channel.key);
-        out.set("items", MAPPER.valueToTree(channel == null ? List.of() : channel.measurements.values()));
-        return out.toString();
+        return messageJson(new ServerMessage.Measurements(channel == null ? null : channel.key,
+                channel == null ? List.of() : channel.measurements.values()));
     }
 
     void onMeasurement(OnlineClient client, JsonNode msg) {
@@ -407,111 +399,112 @@ final class MapPublisher extends SessionService {
         }
     }
 
+    /** A player's map command, run by its {@code kind}. */
+    @FunctionalInterface
+    private interface MapCommand {
+        void run(OnlineClient client, JsonNode msg, String cmdId);
+    }
+
+    /** The map commands by {@code kind}; another kind is refused as unknown. */
+    private final Map<String, MapCommand> commands = Map.of(
+            "mapPing", this::mapPing,
+            "setTokenCondition", this::setTokenCondition,
+            "togglePortal", this::togglePortal,
+            "rotateToken", this::rotateToken,
+            "drawing", this::editDrawing,
+            "moveToken", this::moveToken);
+
     void onCommand(OnlineClient client, JsonNode msg) {
         String cmdId = msg.path("cmdId").asText("");
-        if ("mapPing".equals(msg.path("kind").asText())) {
-            double x = msg.path("x").asDouble(Double.NaN);
-            double y = msg.path("y").asDouble(Double.NaN);
-            if (paused || !msg.path("x").isNumber() || !msg.path("y").isNumber()
-                    || !Double.isFinite(x) || !Double.isFinite(y)
-                    || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
-                    || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported map ping", null));
-                return;
-            }
-            host.mapPing(client.playerId, msg.path("mapId").asText(), msg.path("levelId").asText(), x, y)
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Map ping failed" : result.reason(), null));
-                        } else {
-                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("setTokenCondition".equals(msg.path("kind").asText())) {
-            String tokenId = msg.path("tokenId").asText("");
-            String type = msg.path("condition").path("type").asText("");
-            String name = msg.path("condition").path("name").asText("");
-            String conditionId = msg.path("condition").path("id").asText("");
-            String iconId = msg.path("condition").path("iconId").asText(null);
-            boolean enabled = msg.path("enabled").asBoolean(false);
-            if (paused || tokenId.isBlank()
-                    || msg.path("condition").isMissingNode() || msg.path("condition").isNull()
-                    || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
-                    || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()
-                    || !msg.path("enabled").isBoolean()) {
-                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token condition", null));
-                return;
-            }
-            host.setTokenCondition(client.playerId, tokenId, msg.path("mapId").asText(),
-                    msg.path("levelId").asText(), type, name, conditionId, iconId, enabled)
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            channels().sendTo(client.ctx, reject(cmdId,
-                                    error != null || result == null ? "Condition update failed" : result.reason(), null));
-                        } else {
-                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack")
-                                    .put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("togglePortal".equals(msg.path("kind").asText())) {
-            if (paused
-                    || !msg.path("id").isTextual() || msg.path("id").asText().isBlank()
-                    || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
-                    || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported portal interaction", null));
-                return;
-            }
-            host.togglePortal(client.playerId, msg.path("id").asText(), msg.path("mapId").asText(), msg.path("levelId").asText())
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Portal interaction failed" : result.reason(), null));
-                        } else {
-                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("rotateToken".equals(msg.path("kind").asText())) {
-            String tokenId = msg.path("tokenId").asText("");
-            double rotation = msg.path("rotationDeg").asDouble(Double.NaN);
-            if (paused || tokenId.isEmpty() || !msg.path("rotationDeg").isNumber()
-                    || !Double.isFinite(rotation) || msg.path("mapId").asText("").isEmpty()
-                    || msg.path("levelId").asText("").isEmpty()) {
-                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));
-                return;
-            }
-            host.rotateToken(client.playerId, tokenId, msg.path("mapId").asText(), msg.path("levelId").asText(), rotation)
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Rotation failed" : result.reason(), null));
-                        } else {
-                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("drawing".equals(msg.path("kind").asText())) {
-            if (paused) {
-                channels().sendTo(client.ctx, reject(cmdId, "paused", null));
-                return;
-            }
-            host.editDrawing(client.playerId, msg).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                if (error != null || result == null || !result.ok()) {
-                    channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Drawing failed" : result.reason(), null));
-                } else {
-                    channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                }
-            });
-            return;
-        }
-        if (!"moveToken".equals(msg.path("kind").asText())) {
+        MapCommand command = commands.get(msg.path("kind").asText());
+        if (command == null) {
             channels().sendTo(client.ctx, reject(cmdId, "unknown command", null));
             return;
         }
+        command.run(client, msg, cmdId);
+    }
+
+    /**
+     * Answers a command the host carries out: an ack when it succeeds, else a rejection with the host's reason, or with
+     * {@code failure} when it failed or did not answer within 5 seconds.
+     */
+    private void answerHostCommand(OnlineClient client, String cmdId, CompletableFuture<OnlineSessionServer.MoveResult> pending,
+                                   String failure) {
+        pending.orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
+            if (error != null || result == null || !result.ok()) {
+                channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? failure : result.reason(), null));
+            } else {
+                channels().sendTo(client.ctx, messageJson(new ServerMessage.Ack(cmdId, seq(client))));
+            }
+        });
+    }
+
+    /** Whether a command names a map and a level ({@code mapId}, {@code levelId}: non-blank text). */
+    private static boolean namesMapLevel(JsonNode msg) {
+        return msg.path("mapId").isTextual() && !msg.path("mapId").asText().isBlank()
+                && msg.path("levelId").isTextual() && !msg.path("levelId").asText().isBlank();
+    }
+
+    private void mapPing(OnlineClient client, JsonNode msg, String cmdId) {
+        double x = msg.path("x").asDouble(Double.NaN);
+        double y = msg.path("y").asDouble(Double.NaN);
+        if (paused || !msg.path("x").isNumber() || !msg.path("y").isNumber()
+                || !Double.isFinite(x) || !Double.isFinite(y) || !namesMapLevel(msg)) {
+            channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported map ping", null));
+            return;
+        }
+        answerHostCommand(client, cmdId, host.mapPing(client.playerId, msg.path("mapId").asText(), msg.path("levelId").asText(), x, y),
+                "Map ping failed");
+    }
+
+    private void setTokenCondition(OnlineClient client, JsonNode msg, String cmdId) {
+        String tokenId = msg.path("tokenId").asText("");
+        String type = msg.path("condition").path("type").asText("");
+        String name = msg.path("condition").path("name").asText("");
+        String conditionId = msg.path("condition").path("id").asText("");
+        String iconId = msg.path("condition").path("iconId").asText(null);
+        boolean enabled = msg.path("enabled").asBoolean(false);
+        if (paused || tokenId.isBlank()
+                || msg.path("condition").isMissingNode() || msg.path("condition").isNull()
+                || !namesMapLevel(msg) || !msg.path("enabled").isBoolean()) {
+            channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token condition", null));
+            return;
+        }
+        answerHostCommand(client, cmdId, host.setTokenCondition(client.playerId, tokenId, msg.path("mapId").asText(),
+                msg.path("levelId").asText(), type, name, conditionId, iconId, enabled), "Condition update failed");
+    }
+
+    private void togglePortal(OnlineClient client, JsonNode msg, String cmdId) {
+        if (paused || !msg.path("id").isTextual() || msg.path("id").asText().isBlank() || !namesMapLevel(msg)) {
+            channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported portal interaction", null));
+            return;
+        }
+        answerHostCommand(client, cmdId, host.togglePortal(client.playerId, msg.path("id").asText(), msg.path("mapId").asText(),
+                msg.path("levelId").asText()), "Portal interaction failed");
+    }
+
+    private void rotateToken(OnlineClient client, JsonNode msg, String cmdId) {
+        String tokenId = msg.path("tokenId").asText("");
+        double rotation = msg.path("rotationDeg").asDouble(Double.NaN);
+        if (paused || tokenId.isEmpty() || !msg.path("rotationDeg").isNumber()
+                || !Double.isFinite(rotation) || msg.path("mapId").asText("").isEmpty()
+                || msg.path("levelId").asText("").isEmpty()) {
+            channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));
+            return;
+        }
+        answerHostCommand(client, cmdId, host.rotateToken(client.playerId, tokenId, msg.path("mapId").asText(),
+                msg.path("levelId").asText(), rotation), "Rotation failed");
+    }
+
+    private void editDrawing(OnlineClient client, JsonNode msg, String cmdId) {
+        if (paused) {
+            channels().sendTo(client.ctx, reject(cmdId, "paused", null));
+            return;
+        }
+        answerHostCommand(client, cmdId, host.editDrawing(client.playerId, msg), "Drawing failed");
+    }
+
+    private void moveToken(OnlineClient client, JsonNode msg, String cmdId) {
         String tokenId = msg.path("tokenId").asText("");
         double x = msg.path("x").asDouble(Double.NaN);
         double y = msg.path("y").asDouble(Double.NaN);
@@ -533,9 +526,7 @@ final class MapPublisher extends SessionService {
             if (error != null || result == null) {
                 channels().sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
             } else if (result.ok()) {
-                ObjectNode ack = MAPPER.createObjectNode();
-                ack.put("type", "ack").put("cmdId", cmdId).put("seq", seq(client));
-                channels().sendTo(client.ctx, ack.toString());
+                channels().sendTo(client.ctx, messageJson(new ServerMessage.Ack(cmdId, seq(client))));
                 relayTokenMove(client, tokenId, x, y, moveMapKey);
             } else {
                 channels().sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y(), moveMapKey));
@@ -570,8 +561,7 @@ final class MapPublisher extends SessionService {
             if (!published) {
                 return;
             }
-            String json = MAPPER.createObjectNode().put("type", "tokenMoved").put("mapKey", channel.key)
-                    .put("id", tokenId).put("x", x).put("y", y).toString();
+            String json = messageJson(new ServerMessage.TokenMoved(channel.key, tokenId, x, y));
             for (OnlineClient other : channels().clients.values()) {
                 if (other != sender && channel.key.equals(channelKey(other))) {
                     channels().sendLatestTo(other.ctx, moveMapKey.length() + ":" + moveMapKey + tokenId, json);
@@ -589,30 +579,21 @@ final class MapPublisher extends SessionService {
     }
 
     private String reject(String cmdId, String reason, String tokenId, double hostX, double hostY, String mapKey) {
-        ObjectNode out = MAPPER.createObjectNode();
-        out.put("type", "reject").put("cmdId", cmdId).put("reason", reason);
+        ServerMessage.Reject.Token position = null;
         if (tokenId != null && Double.isFinite(hostX) && Double.isFinite(hostY)) {
-            ObjectNode state = MAPPER.createObjectNode();
-            state.put("id", tokenId).put("x", hostX).put("y", hostY);
-            out.set("token", state);
+            position = new ServerMessage.Reject.Token(tokenId, hostX, hostY);
         } else if (tokenId != null) {
-            ObjectNode state = null;
             synchronized (lock) {
                 MapChannel channel = mapKey == null ? null : channels.get(mapKey);
                 if (channel != null) {
                     for (JsonNode token : channel.current.path("tokens")) {
-                        if (tokenId.equals(token.path("id").asText())) {
-                            state = MAPPER.createObjectNode();
-                            state.put("id", tokenId).put("x", token.path("x").asDouble()).put("y", token.path("y").asDouble());
-                        }
+                        if (tokenId.equals(token.path("id").asText()))
+                            position = new ServerMessage.Reject.Token(tokenId, token.path("x").asDouble(), token.path("y").asDouble());
                     }
                 }
             }
-            if (state != null) {
-                out.set("token", state);
-            }
         }
-        return out.toString();
+        return messageJson(new ServerMessage.Reject(cmdId, reason, position));
     }
 
     void onFogExplored(OnlineClient client, JsonNode msg) {

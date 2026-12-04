@@ -3828,7 +3828,7 @@ catalogs only Smite (both rules), Invoke Torment and First Strike set it, as the
 Retribution adds d8s and has no multiplier, so it never doubles. The browser doubles the roll for the selected flagged options
 (`damageRollFormula`) and marks every contribution of the request `doublingOption: {label, options}` (the first option's
 `texts.doubled` and the applied labels of the doubling options, `RollContribution.doublingOption`; named apart from the posted entry's own `doubling: true`); the host resolves the doubled roll
-from that marker and labels its doubling entry with `label` (`OnlineSessionServer.resolveDice`; an invalid marker is refused
+from that marker and labels its doubling entry with `label` (`RollResolver.resolve`; an invalid marker is refused
 "Invalid roll contribution"). The host no longer matches the labels Smite / Invoke Torment / First Strike on requests. The
 posted doubling entry keeps `doubling: true`; rolls posted before TX2a are still recognized by those labels
 (`PostedRollEdits.LEGACY_DOUBLING_LABELS`, stored chat history only).

@@ -70,8 +70,6 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignO;
 final class ControlsPanel {
     private static final Log LOG = Log.of(ControlsPanel.class);
     private final DungeonMasterMapToolApplication app;
-    Spinner<Double> screenInchesSpinner;
-    Spinner<Double> tileInchesSpinner;
     ToggleGroup measureGroup;
     ColorPicker measureColorPicker;
     ToggleButton effectAnimationsToggle;
@@ -79,7 +77,6 @@ final class ControlsPanel {
     Button removeLightButton;
     final List<Button> lightRevealButtons = new ArrayList<>();
     ToggleButton fogToggleButton;
-    Slider playerZoomSlider;
     Label playerZoomValue;
     final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
     final Map<String, ControlSection> dmSections = new LinkedHashMap<>();
@@ -541,8 +538,8 @@ final class ControlsPanel {
                 // Day has no ambient darkness, so there is nothing to adjust.
                 app.atmosphere.ambientBrightnessSlider.setDisable(preset.darkness() <= 0);
             }
-            if (playerZoomSlider != null) {
-                playerZoomSlider.setValue(app.state.getProject().getViews().getPlayerZoomStep());
+            if (app.playerControls.playerZoomSlider != null) {
+                app.playerControls.playerZoomSlider.setValue(app.state.getProject().getViews().getPlayerZoomStep());
             }
             if (app.playerControls.freezeToggle != null) {
                 app.playerControls.freezeToggle.setSelected(app.remoteWorkspace.remoteWorkspaceReplica == null

@@ -12,8 +12,8 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// Task RD3 released the Slayer mastery as v2 (the party grant is a v2 effect, MartialPreparationGrantsTest); these keep testing v1's synchronizeDowntime on the
-// pre-R3 v1 catalog, which still runs v1 sources until task M.
+// The Slayer mastery is v2 (the party grant is a v2 effect, MartialPreparationGrantsTest); these keep testing v1's synchronizeDowntime on the
+// v1 catalog.
 class WarriorAutomationTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

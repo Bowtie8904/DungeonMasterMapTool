@@ -96,6 +96,54 @@ sets `EditorState#isIoBusy()` while it runs; edits and local API actions wait wh
 an undo or redo follows a fixed order: the wall draft, the arrow-key nudge, the player viewport drag, then the text
 edit. A map switch requested through the local API does not count as user input.
 
+## Online Play host
+
+`dmmt.online` is the Online Play host. It never uses JavaFX: `OnlineSessionController` (application side) starts it,
+publishes map states into it and answers its `OnlineSessionServer.Host` callbacks.
+
+`OnlineSessionServer` is an assembler. It owns the Javalin app and the session lifecycle (start, stop, hosting a
+campaign) and keeps the public API the application calls; the work lives in services. The server creates one
+`ServerContext`, which holds what every service shares (the configuration, the `CampaignStore`, campaign notes, assets,
+the `Host`, the hosted `Campaign` and its `TextCatalog`) and constructs the services in a fixed order. Each service
+extends `SessionService`, which gives it the shared collaborators, accessors for the other services and the JSON reply
+helpers, and registers its own routes in `registerRoutes`.
+
+- transport: `ClientChannels` (sockets, outboxes, broadcast), `PlayerSessions` (login, sessions, DM capabilities,
+  roster), `GameSocket` (the WebSocket handshake and the dispatch of incoming messages), `MapPublisher` (published
+  maps, deltas, snapshots, and the map commands players send, dispatched through a table by command kind);
+- chat and dice: `ChatService`, `DiceService` (rolls, roll identity and visibility, roll updates) with `RollResolver`
+  (rolling a roll request's dice and building its breakdown with the damage rules);
+- sheets: `SheetStore` (reading and hydrating sheets), `SheetCommits` (death normalization, saving changed sheets with
+  their messages, announcing them), `SheetService` (the sheet HTTP endpoints), `LinkedActorCopies`;
+- game actions: `FeatureService` (feature actions, Bone and Valor damage), `FeatureSteps` (costs, limits and steps),
+  `FeatureClaims`, `RestService`, `DeathMoveService`, `CardSharingService`, `SceneService` (scene end, new session, DM
+  effects) and `AutomationBatchEndpoint` (applies one browser-built automation batch per transaction, checked by
+  `AutomationBatch` and the `Batch*Ops` operation handlers);
+- files and catalogs: `CatalogEndpoints`, `HandoutAssetEndpoints`.
+
+**Messages.** The socket messages the host sends are the records of the sealed `ServerMessage` interface in
+`dmmt.online.protocol`, one per `type`; services send them with `SessionService.messageJson` (or `messageTree`, for a
+message they extend, store or pass to the desktop host). A chat or roll record is the fixed head of the message: the
+service adds the optional fields to the tree, and the chat history stores the result. Two roll messages are still trees:
+a special card's feature roll (`FeatureSteps.featureRollMessage`, whose fields are in another order) and the browser-built
+rolls an automation batch reposts. The browser declares the same set as
+`ServerMessage` (`web/src/protocol.ts`) and `DmServerMessage` (`web/src/dm-chat.ts`); `ServerMessageContractTest` and
+`web/src/protocol-contract.test.ts` keep both sides equal through the shared sample fixture
+`src/test/resources/protocol/server-messages.json`. `SheetTrack` reads and sets the core tracks (HP, Stress, Hope, Armor)
+of a saved sheet.
+
+**One lock.** `ServerContext.lock` is the server instance, and every service guards its mutable state with it, so an
+operation runs under one monitor from reading the sheets to committing and announcing them, and the application side
+(which synchronizes on the server) excludes the services. Each service's javadoc names the state the lock guards and the
+state that is thread-safe on its own. Do not give a service its own lock: actions span several services (a batch reads
+sheets, rolls dice, saves and posts chat in one transaction).
+
+The campaign classes (`Campaign`, `CampaignStore`, `CampaignNotes`, `CampaignHandouts`) and the pure rules classes
+(`CharacterSheetRules`, `DeathMoves`, `BoneValorRules`, the automation host in `dmmt.online.automation`) stay in
+`dmmt.online`. They use `dmmt.model` and `dmmt.service`, which are in a package cycle with `dmmt.online` (frozen in
+`ArchitectureTest`), so a separate `dmmt.campaign` or `dmmt.daggerheart` package would join that cycle. Move them once
+that cycle is broken.
+
 ## Browser client
 
 `web/src/main.ts` picks the page from the URL: the player page (`App`), a pop-out character sheet (`sheet.ts`), the DM
@@ -131,6 +179,29 @@ chat and compendium pages, or a tool pop-out.
   so the compiler rejects a message type without a handler. The handlers live with the feature they serve in
   `app/handlers/` (`session`, `map`, `chat`, `sheet`); a message the page does not act on is listed with
   `ignoreMessage`. State messages of one frame arrive as a batch, and the App updates the page once after it.
+- The character sheet: `daggerheart/view.ts` holds `renderSheetView`, which creates one `SheetCtx` per sheet, connects it
+  to the host's `SheetViewOptions` and `SheetBus`, and rebuilds the page on every render. Its parts live in
+  `daggerheart/sheet/` and take the `SheetCtx` as their first argument:
+  - `context.ts`: `SheetCtx` (the character `c`, `opts`, `root`, the sheet's v2 options `v2`, the view `state` that
+    survives rebuilds, `layout`, `rolls`, `dialogs`, `render`, `canEdit`, `readOnly`); `options.ts`: `SheetViewOptions`
+    and `SheetCore`, the part of the context the roll and dialog helpers see;
+  - `sheet-bus.ts`: the contract with the rest of the page (`RollRequest`, `SheetBus` and the result types of its hooks);
+    chat, API and roll-button code import it instead of the view;
+  - the page: `header.ts`, `vitals.ts` (vitals, traits, the minimised strip), `page-tabs.ts` and one module per tab in
+    `pages/` (`character`, `companion`, `beastform`, `cards`, `equipment`, `loot`, `background`, `effects`), and
+    `quick-access-panel.ts`;
+  - shared building blocks: `widgets.ts` (pips, tags, cards), `edit-controls.ts`, `sharing.ts` (chat, transfer, favorite
+    and delete tools), `quick-entry.ts`, `search.ts`, `automation-rows.ts`, `dice-pools.ts`, `layout.ts` (card masonry,
+    stat tooltips);
+  - rolls and dialogs: `rolls.ts` (`SheetRolls`: sending rolls, the roll performers of v2 rules, the bus's roll hooks),
+    `roll-dialog.ts` (`openRollDialog`), `dialogs.ts` (`SheetDialogs`: death move, Help an Ally, damage);
+  - automation v2 on the sheet: `automation-context.ts` (`V2SheetOptions`, the runtime context, reports),
+    `sheet-actions.ts` (source rows and action runs), `roll-panel.ts` (the roll dialog's v2 options), `posted-roll.ts`
+    (`event.roll` of a roll in chat), `roll-triggers.ts` (after-roll triggers) and `claim-tracker.ts` (`ClaimTracker`
+    over `SheetSession.rollClaims`). `daggerheart/v2-sheet.ts` re-exports them for tests and the entry editor.
+
+  The sheet modules import each other without cycles: pages import the shared building blocks and other pages below
+  them, never the header, `page-tabs.ts` or `view.ts`; `architecture.test.ts` fails on a new cycle.
 - `web/src/test-support`: test fixtures and helpers, which production code never imports.
 
 ## Contracts to preserve

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Task L1: the host reads a v2 damage.before rule as the v1 mitigation option it was converted from. */
+/** The host reads a v2 damage.before rule as the v1 mitigation option it was converted from. */
 class MitigationRulesTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -49,7 +49,7 @@ class MitigationRulesTest {
     }
 
     /**
-     * Task L2a: dice and consequence steps (damageDice, applyEffect, removeEffect, change, roll, report) are applied by the browser;
+     * Dice and consequence steps (damageDice, applyEffect, removeEffect, change, roll, report) are applied by the browser;
      * v1's host reads none of the fields they come from, so the host's option is unchanged by them.
      */
     @Test
@@ -73,7 +73,7 @@ class MitigationRulesTest {
     }
 
     /**
-     * Task L2a host parity: every damage.before rule of the maintained entries that ship with L2a fields reads as its archived v1
+     * Every damage.before rule of the maintained entries that ship with these fields reads as its archived v1
      * option does on the host (the fields resolveBoneValorDamage reads: passive, the stage gates, costs and Armor Slot costs).
      */
     @Test
@@ -111,7 +111,7 @@ class MitigationRulesTest {
     }
 
     /**
-     * Task L2b host parity: every damage.before rule of the maintained entries that ship with L2b fields reads as its archived v1
+     * Every damage.before rule of the maintained entries that ship with these fields reads as its archived v1
      * option does on the host, including what the host settles itself (quantity, Fear, Hope, Stress, the recovery choice and the
      * hidden roll).
      */
@@ -167,7 +167,7 @@ class MitigationRulesTest {
     }
 
     /**
-     * Task L2c host parity: the options of every effect of the released entries (EffectDef.mitigation) read from the live v2 effect's
+     * The options of every effect of the released entries (EffectDef.mitigation) read from the live v2 effect's
      * damage.before rules, as the host reads a held v2 instance (category classes), as their archived v1 options do.
      */
     @Test
@@ -206,7 +206,7 @@ class MitigationRulesTest {
     }
 
     /**
-     * Task L3 host parity: Sparkleweave's and Claws of Yifang's options read as their archived v1 options do on the host (which
+     * Sparkleweave's and Claws of Yifang's options read as their archived v1 options do on the host (which
      * reads none of the stored fields), Shield Aura's effect option likewise, and the effect a stored option applies is a valid
      * v2 source on the host once it holds its saved binding (typed params), and invalid without it.
      */
@@ -250,7 +250,7 @@ class MitigationRulesTest {
     }
 
     /**
-     * Task L2c: a loadout card's damage.after rules (v1 conditionalDamageRewards) read as the Hope gain and Armor clear the host's
+     * A loadout card's damage.after rules (v1 conditionalDamageRewards) read as the Hope gain and Armor clear the host's
      * incoming-damage path settles itself; any other step is refused instead of being dropped.
      */
     @Test
@@ -351,7 +351,7 @@ class MitigationRulesTest {
     }
 
     /**
-     * Task Z4: Valorstone's v2 attachment carries its damage.before rule into the armor it is attached to (attachments.ts merges it
+     * Valorstone's v2 attachment carries its damage.before rule into the armor it is attached to (attachments.ts merges it
      * into the armor's automation, which the host reads as the stored armor copy). Read as that armor's v2 automation, the host's
      * option is the one it read from v1's merged attachment mitigation.
      */
@@ -383,7 +383,7 @@ class MitigationRulesTest {
         if (option.path("finalSevere").asBoolean()) out.put("finalSevere", true);
         if (option.path("insteadOfArmor").asBoolean()) out.put("insteadOfArmor", true);
         for (String field : List.of("cost", "armorCost")) if (option.path(field).size() > 0) out.set(field, option.path(field));
-        // Task L2b: the fields the host settles itself.
+        // The fields the host settles itself.
         for (String field : List.of("quantity", "recoveryChoice", "hiddenRoll")) if (option.path(field).asBoolean()) out.put(field, true);
         for (String field : List.of("giveFear", "clearStress", "gainHope", "markStress"))
             if (option.path(field).asInt() > 0) out.set(field, option.path(field));
@@ -413,7 +413,7 @@ class MitigationRulesTest {
                 assertThrows(IllegalArgumentException.class, () -> MitigationRules.legacyOption(v2, "mitigation-a")).getMessage());
     }
     /**
-     * Task Z3: a held die of the live v2 Prayer Dice (the Seraph class entry) offers v1's mitigation option, which the host reads as v1's
+     * A held die of the live v2 Prayer Dice (the Seraph class entry) offers v1's mitigation option, which the host reads as v1's
      * (the reduction and the die's end are the browser's damage resolution), and it is a valid source only with its saved bindings.
      */
     @Test

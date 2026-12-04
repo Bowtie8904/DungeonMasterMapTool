@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * Task I3: the rewritten Elementalist (v1 {@code elementChoice}) on the host. Its choice is the optional enum state
+ * The rewritten Elementalist (v1 {@code elementChoice}) on the host. Its choice is the optional enum state
  * {@code element}: the host reads it as an optional value (absent until chosen, as v1's sheet {@code element}), accepts a state
  * write of one of the elements from the source's own batch, refuses any other value, and the catalog validates.
  */

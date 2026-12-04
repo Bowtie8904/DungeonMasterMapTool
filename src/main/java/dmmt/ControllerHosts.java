@@ -93,23 +93,6 @@ final class ControllerHosts {
             }
 
             @Override
-            public Double screenDiagonalSetting() {
-                return app.controls.screenInchesSpinner == null ? null : app.controls.screenInchesSpinner.getValue();
-            }
-
-            @Override
-            public void showScreenDiagonal(double inches) {
-                if (app.controls.screenInchesSpinner != null) {
-                    app.controls.screenInchesSpinner.getValueFactory().setValue(inches);
-                }
-            }
-
-            @Override
-            public Double tileInchesSetting() {
-                return app.controls.tileInchesSpinner == null ? null : app.controls.tileInchesSpinner.getValue();
-            }
-
-            @Override
             public void finishPlayerViewportDrag() {
                 app.playerViewport.finishPlayerViewportDrag();
             }

@@ -21,7 +21,7 @@ import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Task C1: the catalog folder layout's naming, order, assembly and the conversion of old single files. */
+/** The catalog folder layout's naming, order, assembly and the conversion of old single files. */
 class CatalogFoldersTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     @TempDir Path temp;
@@ -135,7 +135,7 @@ class CatalogFoldersTest {
         }
     }
 
-    /** Task C1 equality: every maintained category served from its folder is a valid, complete combined envelope. */
+    /** Every maintained category served from its folder is a valid, complete combined envelope. */
     @Test
     void everyMaintainedCategoryIsServedAsOneCombinedEnvelope() throws Exception {
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(LiveCatalogs.LIVE);
@@ -150,7 +150,7 @@ class CatalogFoldersTest {
             assertEquals(CatalogFiles.read(LiveCatalogs.LIVE, category).revision(), snapshot.revision(category), category);
             entries += served.path("entries").size();
         }
-        // Catalog files are the source of truth (2026-12-04): entries are added; none of the 1,232 R3 shipped may go missing.
+        // Catalog files are the source of truth: entries are added; none of the 1,232 shipped entries may go missing.
         assertTrue(entries >= 1232, "entries: " + entries);
     }
 }

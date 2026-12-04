@@ -15,9 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * G3e: the host commit of the converted v1 {@code toggleEffect}, {@code endEffect}, {@code giveFear} and {@code removeFear}.
+ * The host commit of the converted v1 {@code toggleEffect}, {@code endEffect}, {@code giveFear} and {@code removeFear}.
  * They need no host code of their own: the browser's runtime emits {@code applyEffect}, {@code removeEffect} and
- * {@code changeFear} operations, which the G1 batch applies atomically and validates against the saved sheets and the
+ * {@code changeFear} operations, which the batch applies atomically and validates against the saved sheets and the
  * campaign's Fear, exactly as v1's feature action host applied them (DM-managed effects never end through a player).
  */
 class AutomationBatchEffectToggleAndFearTest {
@@ -133,7 +133,7 @@ class AutomationBatchEffectToggleAndFearTest {
     }
 
     /**
-     * Task I5: Fear that changed since the browser read it applies to the live pool, as v1's host did; removing Fear the pool no
+     * Fear that changed since the browser read it applies to the live pool, as v1's host did; removing Fear the pool no
      * longer holds rejects the whole batch and its payment (v1: "There is no GM Fear to remove.").
      */
     @Test

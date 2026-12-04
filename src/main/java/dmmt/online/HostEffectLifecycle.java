@@ -13,12 +13,11 @@ import java.util.function.Function;
 import java.util.logging.Logger;
 
 /**
- * Where the Online Play host produces effect lifecycle events (task G3a) and runs {@link EffectLifecycle} on a saved sheet:
- * after a roll of the sheet's character is posted ({@link #afterRoll}, beside v1's {@code ArcanaSageRules.finishForms}) and
- * whenever a sheet change is normalized ({@link #afterChange}). The changed sheet
- * is saved by the caller with the change that produced the event. See docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle (G3a)".
- * Task G3h: {@link #afterChange} is also the host's watch rule producer ({@link EffectLifecycle#watch}), and ended effects apply
- * their {@code effect.expired} consequences ("Reusable G3 extensions (G3h)").
+ * Where the Online Play host produces effect lifecycle events and runs {@link EffectLifecycle} on a saved sheet: after a roll
+ * of the sheet's character is posted ({@link #afterRoll}, beside {@code ArcanaSageRules.finishForms}) and whenever a sheet
+ * change is normalized ({@link #afterChange}). The changed sheet is saved by the caller with the change that produced the
+ * event. See docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle". {@link #afterChange} is also the host's watch rule producer
+ * ({@link EffectLifecycle#watch}), and ended effects apply their {@code effect.expired} consequences.
  */
 final class HostEffectLifecycle {
     private HostEffectLifecycle() { }
@@ -31,8 +30,8 @@ final class HostEffectLifecycle {
 
     /**
      * The {@code attack.made}, {@code action.used} and {@code damage.dealt} events of a posted roll of the holder, then the
-     * settling they cause. Returns the roll card lines: {@code "<effect> ended."} for each ended effect, as v1's
-     * {@code finishForms} reports its own, and a line per condition that could not be evaluated.
+     * settling they cause. Returns the roll card lines: {@code "<effect> ended."} for each ended effect and a line
+     * per condition that could not be evaluated.
      */
     static Outcome afterRoll(ObjectNode sheet, String actorId, JsonNode roll, Campaign campaign) {
         List<String> lines = new ArrayList<>();
@@ -49,8 +48,7 @@ final class HostEffectLifecycle {
 
     /**
      * A normalized sheet change: {@code hp.marked} when the change marked more HP ({@code event.marked.count} is the
-     * increase), then the settling of {@code while} conditions. Ended effects are dropped silently, as v1's normalize drops
-     * its own. Conditions that could not be evaluated are logged (every later change would repeat them, so they are not
+     * increase), then the settling of {@code while} conditions. Ended effects are dropped silently. Conditions that could not be evaluated are logged (every later change would repeat them, so they are not
      * posted to the chat) and returned.
      */
     static List<String> afterChange(ObjectNode sheet, JsonNode previous, String actorId, Campaign campaign) {
@@ -58,9 +56,9 @@ final class HostEffectLifecycle {
     }
 
     /**
-     * As {@link #afterChange(ObjectNode, JsonNode, String, Campaign)}; task G3h: the report lines of the consequences
+     * As {@link #afterChange(ObjectNode, JsonNode, String, Campaign)}; the report lines of the consequences
      * ({@code effect.expired} rules) of the effects it ended are added to {@code reports}, prefixed with the character's name, for
-     * the caller to post with the change (v1 posted Wild Surge's line on the roll card).
+     * the caller to post with the change.
      */
     static List<String> afterChange(ObjectNode sheet, JsonNode previous, String actorId, Campaign campaign, List<String> reports) {
         List<String> lines = new ArrayList<>();
@@ -68,8 +66,7 @@ final class HostEffectLifecycle {
         if (!watches && !holdsLifecycleData(sheet)) return lines;
         List<String> consequences = new ArrayList<>();
         try {
-            // Task G3h: the host-applied watch rules first (v1 ArmorFeatureRules.normalize ran on the same saved change), so an
-            // effect they apply is settled with the rest.
+            // The host-applied watch rules first, so an effect they apply is settled with the rest.
             if (watches) problems(sheet.path("name").asText(""), EffectLifecycle.watch(sheet, previous, actorId, folds(campaign)), lines, consequences);
             change(sheet, previous, actorId, campaign, lines, consequences);
         } finally {
@@ -82,10 +79,9 @@ final class HostEffectLifecycle {
     private static final Logger LOG = Logger.getLogger(HostEffectLifecycle.class.getName());
 
     /**
-     * Task K2: the applying actor's {@code damage.after} ({@code {damage: {severity}}}), produced when the host hears that
+     * The applying actor's {@code damage.after} ({@code {damage: {severity}}}), produced when the host hears that
      * {@code sourceActorId} took damage of {@code severity} (its damage notification; the browser sends Severe or worse hits only):
-     * the {@code actor: "source"} ends of every v2 effect of {@code sheet} that names that actor as {@code sourceActorId} (v1
-     * {@code endOnSourceSevere}), then the settling they cause. Returns whether the sheet changed; problems are logged.
+     * the {@code actor: "source"} ends of every v2 effect of {@code sheet} that names that actor as {@code sourceActorId}, then the settling they cause. Returns whether the sheet changed; problems are logged.
      */
     static boolean afterSourceDamage(ObjectNode sheet, String holderId, String sourceActorId, int severity, Campaign campaign) {
         if (!holdsSourceEnd(sheet, sourceActorId)) return false;
@@ -111,7 +107,7 @@ final class HostEffectLifecycle {
     }
 
     /**
-     * Whether the damage that marked HP paid this effect's maintenance (task L2c): its {@code hpMaintenance} receipt rose by exactly 1
+     * Whether the damage that marked HP paid this effect's maintenance: its {@code hpMaintenance} receipt rose by exactly 1
      * against the stored sheet.
      */
     static boolean maintenancePaid(JsonNode effect, JsonNode previous) {
@@ -131,14 +127,14 @@ final class HostEffectLifecycle {
 
     private static void change(ObjectNode sheet, JsonNode previous, String actorId, Campaign campaign, List<String> lines, List<String> reports) {
         Function<ObjectNode, PassiveStatFold> folds = folds(campaign);
-        int marked = previous == null ? 0 : sheet.path("hp").path("on").asInt() - previous.path("hp").path("on").asInt();
-        int stress = previous == null ? 0 : Math.max(0, sheet.path("stress").path("on").asInt() - previous.path("stress").path("on").asInt());
+        int marked = previous == null ? 0 : SheetTrack.HP.marked(sheet) - SheetTrack.HP.marked(previous);
+        int stress = previous == null ? 0 : Math.max(0, SheetTrack.STRESS.marked(sheet) - SheetTrack.STRESS.marked(previous));
         String name = sheet.path("name").asText("");
         // A saved sheet change, not damage application (the browser reports that one with damage true), so a converted
-        // stance or endOnMarkedHpCount ignores it and endOnMarkedHp keeps v1's host rule (ends unless Stress also rose).
-        // Task L2c: a v2 effect whose maintenance this change paid (its hpMaintenance receipt rose by 1, written by the browser's
-        // damage application when the effect's own option kept it) keeps it, as v1's host normalize did: the option is the
-        // event's option tag for each hp.marked end that names one.
+        // stance or endOnMarkedHpCount ignores it and endOnMarkedHp ends unless Stress also rose.
+        // A v2 effect whose maintenance this change paid (its hpMaintenance receipt rose by 1, written by the browser's
+        // damage application when the effect's own option kept it) keeps it: the option is the event's option tag for each
+        // hp.marked end that names one.
         List<String> tags = new ArrayList<>();
         if (marked > 0) for (JsonNode effect : sheet.path("effects")) {
             if (!effect.path("key").isTextual() || !maintenancePaid(effect, previous)) continue;
@@ -153,8 +149,7 @@ final class HostEffectLifecycle {
     }
 
     private static void report(EffectLifecycle.Result result, List<String> lines) {
-        // Task G3h: an ended effect with consequences (effect.expired rules) reports them instead of the plain line, as v1's
-        // finishForms reports Wild Surge.
+        // An ended effect with consequences (effect.expired rules) reports them instead of the plain line.
         if (result.reports().isEmpty()) for (JsonNode effect : result.ended()) lines.add(endedLine(effect));
         else {
             lines.addAll(result.reports());
@@ -164,7 +159,7 @@ final class HostEffectLifecycle {
         lines.addAll(result.problems());
     }
 
-    /** Task TX2c: "Rally ended." (texts.json {@code effect.ended}). */
+    /** "Rally ended." (texts.json {@code effect.ended}). */
     private static String endedLine(JsonNode effect) {
         return TextCatalog.sharedText("effect.ended", Map.of("effect", effect.path("name").asText()));
     }
@@ -190,7 +185,7 @@ final class HostEffectLifecycle {
         return whileResource(sheet, 0);
     }
 
-    /** Cheap check (task G3h): a rule with a {@code watch} trigger anywhere on the sheet. */
+    /** Cheap check: a rule with a {@code watch} trigger anywhere on the sheet. */
     static boolean holdsWatchRule(JsonNode node, int depth) {
         if (depth > 64) return false;
         if (node.isObject() && "watch".equals(node.path("trigger").path("type").asText(null))) return true;

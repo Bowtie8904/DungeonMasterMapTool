@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static dmmt.testkit.Json.array;
 import static dmmt.testkit.Json.obj;
 
-/** Task N2: the host reads an optional (clearable) number state as an optional value, as runtime.ts does. */
+/** The host reads an optional (clearable) number state as an optional value, as runtime.ts does. */
 class OptionalStateTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

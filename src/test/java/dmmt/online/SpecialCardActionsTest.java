@@ -64,7 +64,7 @@ class SpecialCardActionsTest {
         assertEquals(7, previous.path("hp").path("slots").asInt());
         assertEquals(1, previous.path("effects").size());
         assertEquals("buff", previous.path("effects").get(0).path("kind").asText());
-        // Task M5: the v2 permanent instance (its +2 thresholds a passive modify), as the browser's migrateVitality writes it.
+        // The v2 permanent instance (its +2 thresholds a passive modify), as the browser's migrateVitality writes it.
         assertEquals("permanent", previous.path("effects").get(0).path("until").asText());
         assertEquals(2, previous.path("effects").get(0).path("automation").path("rules").get(0).path("steps").get(0).path("value").asInt());
         var stale = previous.deepCopy();
@@ -94,7 +94,7 @@ class SpecialCardActionsTest {
     }
 
     /**
-     * Task M5: the host records the browser's v2 Vitality instance (vitality-migration.json, pinned by vitality.test.ts), and its
+     * The host records the browser's v2 Vitality instance (vitality-migration.json, pinned by vitality.test.ts), and its
      * +2 thresholds apply on the host as in the browser.
      */
     @Test

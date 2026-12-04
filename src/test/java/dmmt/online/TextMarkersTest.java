@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Task TX2a: machine markers are separate from shown text, and display data never changes a rule's classification. */
+/** Machine markers are separate from shown text, and display data never changes a rule's classification. */
 class TextMarkersTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

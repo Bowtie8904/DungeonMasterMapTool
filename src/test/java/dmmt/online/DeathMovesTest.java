@@ -176,7 +176,7 @@ class DeathMovesTest {
                 .addObject().put("name", key.substring(key.indexOf(':') + 1)).put("qty", 1);
         ObjectNode automation = entry.putObject("automation");
         ObjectNode metadata = automation.putObject("deathMove").put("kind", kind).put("bonus", 1);
-        // Task TX3c: the declaration's texts, as the maintained catalog declares them for this kind.
+        // The declaration's texts, as the maintained catalog declares them for this kind.
         JsonNode texts = catalogTexts(kind);
         if (texts != null) metadata.set("texts", texts.deepCopy());
         for (String move : moves) metadata.withArray("moves").add(move);
@@ -287,7 +287,7 @@ class DeathMovesTest {
         assertEquals(1, valor.path("compendiumRevision").asInt());
     }
 
-    /** Task TX3c: a source move's option, result, effect and refusals are its declaration's texts, never wording in code. */
+    /** A source move's option, result, effect and refusals are its declaration's texts, never wording in code. */
     @Test
     void sourceMovesAreWordedByTheirDeclarations() {
         ObjectNode sheet = sheet();
@@ -314,7 +314,7 @@ class DeathMovesTest {
     }
 
     /**
-     * Task TX3c review: the Spectral Form ended line is worded by its declaration; a catalog that cannot be read (or a source that is
+     * The Spectral Form ended line is worded by its declaration; a catalog that cannot be read (or a source that is
      * gone) leaves the line out and never fails the save that ends the form.
      */
     @Test
@@ -328,7 +328,7 @@ class DeathMovesTest {
         assertNull(SheetCommits.spectralEndedLine(java.util.List::of, "Ada"));
     }
 
-    /** Task TX3c: the Won't Stay Dead texts the chat card and recovery dialog show travel with the Risk It All roll. */
+    /** The Won't Stay Dead texts the chat card and recovery dialog show travel with the Risk It All roll. */
     @Test
     void riskItAllCarriesTheAlternativeRecoveryTexts() {
         ObjectNode sheet = sheet();
@@ -343,7 +343,7 @@ class DeathMovesTest {
     /** The Won't Stay Dead source of the last {@link #riskRoll}. */
     private DeathMoves.Source undying;
 
-    /** Task TX3c: the texts of the maintained catalog's death-move declaration of {@code kind}, or null (hopeBonus declares none). */
+    /** The texts of the maintained catalog's death-move declaration of {@code kind}, or null (hopeBonus declares none). */
     static JsonNode catalogTexts(String kind) {
         try (var files = java.nio.file.Files.walk(Path.of("dmmap-daggerheart"))) {
             for (Path file : files.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {

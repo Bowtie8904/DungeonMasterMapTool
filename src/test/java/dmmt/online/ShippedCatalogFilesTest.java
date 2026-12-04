@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * The maintained catalog files are the source of truth (user decision 2026-12-04): the DM edits them in the catalog editor and
  * nothing regenerates them. This is the host side of the guard that replaced {@code rewrite-catalogs --check} (the browser side is
  * web/src/automation-v2/shipped-catalogs.test.ts): every shipped file loads and validates on the host without a warning, holds v2
- * automation sources only, and is already in the format the host writes (CE3's PUT), so a save of one entry never changes another
+ * automation sources only, and is already in the format the host writes (an entry PUT), so a save of one entry never changes another
  * file and a save of an unchanged entry rewrites its own bytes.
  */
 class ShippedCatalogFilesTest {

@@ -1,7 +1,7 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
 import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsContext;
@@ -80,18 +80,10 @@ final class GameSocket extends SessionService {
             if (grant == null) players().loginClaims.put(playerId, new PlayerSessions.LoginClaim(token, Long.MAX_VALUE));
             synchronized (lock) {
                 channels().clients.put(ctx.sessionId(), client);
-                ObjectNode hello = MAPPER.createObjectNode();
-                hello.put("type", "hello").put("protocol", OnlineProtocol.VERSION);
-                hello.put("playerId", playerId).put("playerName", player.getName());
-                hello.put("accountColor", client.dmActorId == null ? player.getColor() : c.getDmColor());
-                hello.put("serverTime", System.currentTimeMillis());
-                hello.put("sessionName", config.sessionName());
-                hello.put("campaignName", c.getName());
-                hello.put("paused", maps().paused);
-                hello.put("sessionId", channels().sessionId);
-                hello.put("campaignId", c.getId());
-                hello.put("chatActionReports", client.dmActorId == null);
-                channels().sendTo(ctx, hello.toString());
+                channels().sendTo(ctx, messageJson(new ServerMessage.Hello(OnlineProtocol.VERSION, playerId, player.getName(),
+                        client.dmActorId == null ? player.getColor() : c.getDmColor(), System.currentTimeMillis(),
+                        config.sessionName(), c.getName(), maps().paused, channels().sessionId, c.getId(),
+                        client.dmActorId == null)));
                 channels().sendLatestTo(ctx, LinkedActorCopies.LINKED_ACTORS_KEY, linked().linkedActorsMessage(client.playerId));
                 files().sendHandouts(files().handouts(), client);
                 if (maps().audioJson != null) {
@@ -146,14 +138,8 @@ final class GameSocket extends SessionService {
             }
         }
         switch (msg.path("type").asText("")) {
-            case "clockSync" -> {
-                ObjectNode out = MAPPER.createObjectNode();
-                out.put("type", "clockSync");
-                out.set("id", msg.path("id"));
-                out.set("clientSent", msg.path("clientSent"));
-                out.put("serverTime", System.currentTimeMillis());
-                channels().sendTo(ctx, out.toString());
-            }
+            case "clockSync" -> channels().sendTo(ctx, messageJson(
+                    new ServerMessage.ClockSync(msg.path("id"), msg.path("clientSent"), System.currentTimeMillis())));
             case "pong" -> players().onPong(client, msg.path("id").asLong(0));
             case "command" -> maps().onCommand(client, msg);
             case "measurement" -> maps().onMeasurement(client, msg);

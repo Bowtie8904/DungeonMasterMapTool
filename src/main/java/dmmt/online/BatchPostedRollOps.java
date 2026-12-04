@@ -51,101 +51,113 @@ final class BatchPostedRollOps {
         authorizingStep(op, type, posted, key, request.path("source").path("key").asText(""), ruleId, stepUses, actorId);
         int before = roll.path("rolls").size();
         try {
-        switch (type) {
-            case "rollModifier" -> {
-                closed(op, Set.of("type", "source", "value", "dice"), Set.of("type", "source"));
-                if (!op.has("value") && !op.has("dice")) reject(400, "A roll modifier needs a value or dice.", actorId);
-                if (op.has("dice")) {
-                    ObjectNode dice = object(op.path("dice"), "dice");
-                    closed(dice, Set.of("count", "sides", "bonus"), Set.of("count", "sides"));
-                    int count = boundedInt(dice.path("count"), "dice count", 0, posted.maxDice(), actorId);
-                    int sides = boundedInt(dice.path("sides"), "dice sides", 2, 1000, actorId);
-                    int bonus = dice.has("bonus") ? boundedInt(dice.path("bonus"), "dice bonus", -1000, 1000, actorId) : 0;
-                    String expression = count == 0 ? String.valueOf(bonus)
-                            : count + "d" + sides + (bonus > 0 ? "+" + bonus : bonus < 0 ? String.valueOf(bonus) : "");
-                    if (count > 0 || bonus != 0) PostedRollEdits.addDice(roll, expression, label, posted.maxDice(), posted.random(), reports);
+            switch (type) {
+                case "rollModifier" -> rollModifier(op, posted, label, reports, actorId);
+                case "rollReward" -> {
+                    // An alternative reward closes the roll's one reward claim in this batch's transaction, under the checks of the
+                    // standard claim (OnlineSessionServer.handleRollReward): the roller's own successful duality roll with Hope, not critical.
+                    closed(op, Set.of("type", "source", "instead"), Set.of("type", "source", "instead"));
+                    if (!op.path("instead").isBoolean() || !op.path("instead").booleanValue())
+                        reject(400, "A roll reward in a batch must be an alternative reward.", actorId);
+                    claimInstead(roll, actorId);
                 }
-                if (op.has("value")) {
-                    int value = boundedInt(op.path("value"), "roll modifier", -1000, 1000, actorId);
-                    if (value != 0) PostedRollEdits.addDice(roll, String.valueOf(value), label, posted.maxDice(), posted.random(), reports);
+                case "rollOutcome" -> {
+                    closed(op, Set.of("type", "source", "outcome"), Set.of("type", "source", "outcome"));
+                    PostedRollEdits.setOutcome(roll, oneOf(op.path("outcome"), "outcome", Set.of("hope", "fear"), actorId), reports);
                 }
+                case "dualityDice" -> dualityDice(op, posted, label, reports, actorId);
+                case "editDice" -> editDice(op, posted, before, label, reports, actorId);
+                default -> throw new IllegalStateException(type);
             }
-            case "rollReward" -> {
-                // An alternative reward closes the roll's one reward claim in this batch's transaction, under the checks of the
-                // standard claim (OnlineSessionServer.handleRollReward): the roller's own successful duality roll with Hope, not critical.
-                closed(op, Set.of("type", "source", "instead"), Set.of("type", "source", "instead"));
-                if (!op.path("instead").isBoolean() || !op.path("instead").booleanValue())
-                    reject(400, "A roll reward in a batch must be an alternative reward.", actorId);
-                claimInstead(roll, actorId);
-            }
-            case "rollOutcome" -> {
-                closed(op, Set.of("type", "source", "outcome"), Set.of("type", "source", "outcome"));
-                PostedRollEdits.setOutcome(roll, oneOf(op.path("outcome"), "outcome", Set.of("hope", "fear"), actorId), reports);
-            }
-            case "dualityDice" -> {
-                closed(op, Set.of("type", "source", "operation", "die", "value"), Set.of("type", "source", "operation"));
-                switch (oneOf(op.path("operation"), "Duality dice change", Set.of("swap", "bonus", "reroll", "extraDie", "repeat"), actorId)) {
-                    case "swap" -> {
-                        if (op.has("die") || op.has("value")) reject(400, "A swap takes no die or value.", actorId);
-                        PostedRollEdits.swapDuality(roll, reports);
-                    }
-                    case "bonus" -> {
-                        String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear"), actorId);
-                        PostedRollEdits.dualityDieBonus(roll, die, boundedInt(op.path("value"), "Duality die bonus", 1, 100, actorId), label, reports);
-                    }
-                    case "reroll" -> {
-                        if (op.has("value")) reject(400, "A reroll takes no value.", actorId);
-                        String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear", "duality"), actorId);
-                        for (String each : die.equals("duality") ? List.of("hope", "fear") : List.of(die))
-                            PostedRollEdits.rerollDualityDie(roll, each, label, posted.maxDice(), posted.random(), reports);
-                    }
-                    case "extraDie" -> {
-                        // The host rolls an extra Hope or Fear die and keeps the higher one.
-                        if (op.has("value")) reject(400, "An extra die takes no value.", actorId);
-                        String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear"), actorId);
-                        PostedRollEdits.extraDualityDie(roll, die, label, posted.maxDice(), posted.random(), reports);
-                    }
-                    default -> reject(400, "The roll owner posts a repeated roll itself; it is not a change of the roll in chat.", actorId);
-                }
-            }
-            case "editDice" -> {
-                closed(op, Set.of("type", "source", "from", "operation", "dice", "values", "anyPool"), Set.of("type", "source", "from", "operation", "dice"));
-                if (!"event-roll".equals(op.path("from").asText())) reject(400, "Only the roll that triggered the rule can be edited in chat.", actorId);
-                // An edit whose step allows any die (anyPool) may change Combo Strike and subtracted dice too;
-                // the authorizing step matched it, so the rule declares it.
-                if (op.has("anyPool") && !op.path("anyPool").equals(BooleanNode.TRUE))
-                    reject(400, "anyPool must be true when present.", actorId);
-                boolean anyPool = op.path("anyPool").asBoolean(false);
-                String edit = oneOf(op.path("operation"), "dice edit", Set.of("reroll", "double", "set"), actorId);
-                if (!op.path("dice").isArray() || op.path("dice").isEmpty() || op.path("dice").size() > posted.maxDice())
-                    reject(400, "Select dice of the roll in chat.", actorId);
-                List<Integer> dice = new ArrayList<>();
-                for (JsonNode index : op.path("dice")) dice.add(boundedInt(index, "die index", 0, before - 1, actorId));
-                if (PostedRollEdits.isDuality(roll) && (dice.contains(0) || dice.contains(1)))
-                    reject(400, "Edit the Hope and Fear dice with a Duality dice change.", actorId);
-                List<Integer> values = new ArrayList<>();
-                if (edit.equals("set")) {
-                    if (!op.path("values").isArray() || op.path("values").size() != dice.size())
-                        reject(400, "Give one value for each selected die.", actorId);
-                    for (JsonNode value : op.path("values")) values.add(boundedInt(value, "die value", 1, 1000, actorId));
-                } else if (op.has("values")) reject(400, "Only set takes die values.", actorId);
-                if (edit.equals("double") && dice.size() != 1) reject(400, "Double exactly one die of the roll in chat.", actorId);
-                int previous = roll.path("total").asInt();
-                int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, anyPool, posted.maxDice(), posted.random(),
-                        reports, detail -> anyPool || !PostedRollEdits.isComboEntry(roll, detail));
-                // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it.
-                delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
-                roll.put("total", Math.addExact(previous, delta));
-                // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped.
-                HelpAllyRules.refreshPool(roll);
-                reports.add(TextCatalog.sharedText("report.rollTotal", Map.of("before", previous, "after", roll.path("total").asInt())));
-            }
-            default -> throw new IllegalStateException(type);
-        }
         } catch (ArithmeticException e) {
             reject(400, "The changed roll is out of range.", actorId);
         }
         if (roll.toString().length() > MAX_BATCH_BYTES) reject(400, "The changed roll is too large.", actorId);
+    }
+
+    /** A {@code rollModifier}: dice and a flat value added to the posted roll. */
+    private static void rollModifier(JsonNode op, PostedRoll posted, String label, List<String> reports, String actorId) {
+        ObjectNode roll = posted.roll();
+        closed(op, Set.of("type", "source", "value", "dice"), Set.of("type", "source"));
+        if (!op.has("value") && !op.has("dice")) reject(400, "A roll modifier needs a value or dice.", actorId);
+        if (op.has("dice")) {
+            ObjectNode dice = object(op.path("dice"), "dice");
+            closed(dice, Set.of("count", "sides", "bonus"), Set.of("count", "sides"));
+            int count = boundedInt(dice.path("count"), "dice count", 0, posted.maxDice(), actorId);
+            int sides = boundedInt(dice.path("sides"), "dice sides", 2, 1000, actorId);
+            int bonus = dice.has("bonus") ? boundedInt(dice.path("bonus"), "dice bonus", -1000, 1000, actorId) : 0;
+            String expression = count == 0 ? String.valueOf(bonus)
+                    : count + "d" + sides + (bonus > 0 ? "+" + bonus : bonus < 0 ? String.valueOf(bonus) : "");
+            if (count > 0 || bonus != 0) PostedRollEdits.addDice(roll, expression, label, posted.maxDice(), posted.random(), reports);
+        }
+        if (op.has("value")) {
+            int value = boundedInt(op.path("value"), "roll modifier", -1000, 1000, actorId);
+            if (value != 0) PostedRollEdits.addDice(roll, String.valueOf(value), label, posted.maxDice(), posted.random(), reports);
+        }
+    }
+
+    /** A {@code dualityDice} change of the Hope and Fear dice: a swap, a die bonus, a reroll or an extra die. */
+    private static void dualityDice(JsonNode op, PostedRoll posted, String label, List<String> reports, String actorId) {
+        ObjectNode roll = posted.roll();
+        closed(op, Set.of("type", "source", "operation", "die", "value"), Set.of("type", "source", "operation"));
+        switch (oneOf(op.path("operation"), "Duality dice change", Set.of("swap", "bonus", "reroll", "extraDie", "repeat"), actorId)) {
+            case "swap" -> {
+                if (op.has("die") || op.has("value")) reject(400, "A swap takes no die or value.", actorId);
+                PostedRollEdits.swapDuality(roll, reports);
+            }
+            case "bonus" -> {
+                String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear"), actorId);
+                PostedRollEdits.dualityDieBonus(roll, die, boundedInt(op.path("value"), "Duality die bonus", 1, 100, actorId), label, reports);
+            }
+            case "reroll" -> {
+                if (op.has("value")) reject(400, "A reroll takes no value.", actorId);
+                String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear", "duality"), actorId);
+                for (String each : die.equals("duality") ? List.of("hope", "fear") : List.of(die))
+                    PostedRollEdits.rerollDualityDie(roll, each, label, posted.maxDice(), posted.random(), reports);
+            }
+            case "extraDie" -> {
+                // The host rolls an extra Hope or Fear die and keeps the higher one.
+                if (op.has("value")) reject(400, "An extra die takes no value.", actorId);
+                String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear"), actorId);
+                PostedRollEdits.extraDualityDie(roll, die, label, posted.maxDice(), posted.random(), reports);
+            }
+            default -> reject(400, "The roll owner posts a repeated roll itself; it is not a change of the roll in chat.", actorId);
+        }
+    }
+
+    /** An {@code editDice} of the roll that triggered the rule: reroll, double or set selected dice of its {@code before} dice. */
+    private static void editDice(JsonNode op, PostedRoll posted, int before, String label, List<String> reports, String actorId) {
+        ObjectNode roll = posted.roll();
+        closed(op, Set.of("type", "source", "from", "operation", "dice", "values", "anyPool"), Set.of("type", "source", "from", "operation", "dice"));
+        if (!"event-roll".equals(op.path("from").asText())) reject(400, "Only the roll that triggered the rule can be edited in chat.", actorId);
+        // An edit whose step allows any die (anyPool) may change Combo Strike and subtracted dice too;
+        // the authorizing step matched it, so the rule declares it.
+        if (op.has("anyPool") && !op.path("anyPool").equals(BooleanNode.TRUE))
+            reject(400, "anyPool must be true when present.", actorId);
+        boolean anyPool = op.path("anyPool").asBoolean(false);
+        String edit = oneOf(op.path("operation"), "dice edit", Set.of("reroll", "double", "set"), actorId);
+        if (!op.path("dice").isArray() || op.path("dice").isEmpty() || op.path("dice").size() > posted.maxDice())
+            reject(400, "Select dice of the roll in chat.", actorId);
+        List<Integer> dice = new ArrayList<>();
+        for (JsonNode index : op.path("dice")) dice.add(boundedInt(index, "die index", 0, before - 1, actorId));
+        if (PostedRollEdits.isDuality(roll) && (dice.contains(0) || dice.contains(1)))
+            reject(400, "Edit the Hope and Fear dice with a Duality dice change.", actorId);
+        List<Integer> values = new ArrayList<>();
+        if (edit.equals("set")) {
+            if (!op.path("values").isArray() || op.path("values").size() != dice.size())
+                reject(400, "Give one value for each selected die.", actorId);
+            for (JsonNode value : op.path("values")) values.add(boundedInt(value, "die value", 1, 1000, actorId));
+        } else if (op.has("values")) reject(400, "Only set takes die values.", actorId);
+        if (edit.equals("double") && dice.size() != 1) reject(400, "Double exactly one die of the roll in chat.", actorId);
+        int previous = roll.path("total").asInt();
+        int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, anyPool, posted.maxDice(), posted.random(),
+                reports, detail -> anyPool || !PostedRollEdits.isComboEntry(roll, detail));
+        // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it.
+        delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
+        roll.put("total", Math.addExact(previous, delta));
+        // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped.
+        HelpAllyRules.refreshPool(roll);
+        reports.add(TextCatalog.sharedText("report.rollTotal", Map.of("before", previous, "after", roll.path("total").asInt())));
     }
 
     /**

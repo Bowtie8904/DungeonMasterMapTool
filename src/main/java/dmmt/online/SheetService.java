@@ -196,78 +196,13 @@ final class SheetService extends SessionService {
                         return;
                     }
                 }
-                sheets().refreshCatalogSheet((ObjectNode) sheet, previous);
-                if (sheet.path("inventoryRevision").asLong(0) != previous.path("inventoryRevision").asLong(0)
-                        || sheet.path("compendiumRevision").asLong(0) != previous.path("compendiumRevision").asLong(0)
-                        || sheet.path("featureRevision").asLong(0) != previous.path("featureRevision").asLong(0)) {
-                    ObjectNode conflict = errorBody("Inventory, domain cards or feature state changed on the host. Refresh the sheet before saving.");
-                    conflict.set("sheet", previous);
-                    json(ctx, 409, conflict);
-                    return;
-                }
-                CopycatCards.preserveSave((ObjectNode) sheet, previous);
-                SpecialCardActions.preserveSave((ObjectNode) sheet, previous, actor.isTestingCharacter(), expected != null);
-                SplendorActions.preserveSave((ObjectNode) sheet, previous);
-                DmEffectProtection.validate(previous, sheet, null);
-                BoneValorRules.validateSave(previous, (ObjectNode) sheet);
-                String problem = CharacterSheetRules.problem(sheet, previous, actor.isTestingCharacter(), c);
-                if (problem != null) {
-                    json(ctx, 403, errorBody(problem));
-                    return;
-                }
                 ObjectNode saved = (ObjectNode) sheet;
-                JsonNode requestedName = saved.get("name");
-                if (requestedName != null && (!requestedName.isTextual() || requestedName.asText().isBlank())) {
-                    json(ctx, 400, errorBody("Character name must not be empty."));
-                    return;
-                }
-                String name = actor.getName();
-                if (requestedName != null && (expected != null || !requestedName.asText().equals(previous.path("name").asText()))
-                        && !requestedName.asText().equals(actor.getName())) {
-                    name = requestedName.asText().trim();
-                }
-                setSheetName(saved, name);
-                boolean renamed = !name.equals(actor.getName());
-                deaths().validateDeathSave(saved, previous);
-                LinkedGrants.validateSave(saved, previous);
-                if (!saved.has("scars") && previous.has("scars"))
-                    saved.set("scars", previous.get("scars"));
-                JsonNode scars = saved.path("scars");
-                if (!scars.isMissingNode() && (!scars.isInt() || scars.asInt() < 0
-                        || scars.asInt() > saved.path("hope").path("total").asInt(6))) {
-                    json(ctx, 400, errorBody("Scars must be a whole number between zero and the total Hope slots."));
-                    return;
-                }
-                saved.remove("transferClaims");
-                if (previous.has("transferClaims"))
-                    saved.set("transferClaims", previous.get("transferClaims"));
-                ObjectNode beforeNormalization = saved.deepCopy();
-                Map<String, ObjectNode> changes = new LinkedHashMap<>();
-                changes.put(actor.getId(), saved);
-                List<String> deathReports = commits().normalizeDeathChanges(changes);
-                if (!saved.equals(beforeNormalization) || changes.size() > 1
-                        || saved.path("longRestRevision").asLong() != previous.path("longRestRevision").asLong()
-                        || !saved.path("pendingDeathRoll").equals(previous.path("pendingDeathRoll"))) {
-                    ObjectNode report = deathReports.isEmpty() ? null : commits().deathStateMessage(playerId, campaign().player(playerId).getName(),
-                            actor.getName(), deathReports);
-                    commits().persistFeatureSheets(changes, report, report != null, null, renamed ? actor : null, name);
-                    for (var entry : changes.entrySet()) commits().sendFeatureState(c.actor(entry.getKey()), entry.getValue());
-                    if (report != null) chat().deliver(report, null, false);
-                } else {
-                    if (renamed) store.renameActor(c, actor, name, saved);
-                    else store.saveSheet(c.getId(), actor.getId(), saved.toString());
-                    host.actorSheetChanged(actor.getId());
-                }
-                if (renamed || !PlayerSessions.sheetPronouns(saved).equals(PlayerSessions.sheetPronouns(previous))) {
-                    players().publishRoster();
-                    host.rosterChanged();
-                }
-                if (renamed) {
-                    host.campaignChanged(c);
-                }
-                commits().stockChanged(actor.getId());
+                String name = checkSave(saved, previous, actor, c, expected != null);
+                commitSave(playerId, c, actor, saved, previous, name);
                 ctx.header("Cache-Control", "no-store");
                 json(ctx, 200, sheetState(actor));
+            } catch (SaveRefusal e) {
+                json(ctx, e.status, e.body);
             } catch (JsonProcessingException e) {
                 json(ctx, 400, errorBody("Invalid sheet"));
             } catch (IllegalArgumentException e) {
@@ -278,6 +213,96 @@ final class SheetService extends SessionService {
                 json(ctx, 500, errorBody("Could not read or save the character sheet."));
             }
         }
+    }
+
+    /** A sheet save the checks refuse, answered with its status and body. */
+    private static final class SaveRefusal extends RuntimeException {
+        final int status;
+        final ObjectNode body;
+
+        SaveRefusal(int status, ObjectNode body) {
+            super(null, null, false, false);
+            this.status = status;
+            this.body = body;
+        }
+    }
+
+    /**
+     * Checks a sheet the player saves against the stored one ({@code previous}) and keeps the fields only the host changes.
+     * Returns the character's name after the save; a refused save throws {@link SaveRefusal}.
+     */
+    private String checkSave(ObjectNode saved, ObjectNode previous, Campaign.Actor actor, Campaign c, boolean versioned)
+            throws IOException {
+        sheets().refreshCatalogSheet(saved, previous);
+        if (saved.path("inventoryRevision").asLong(0) != previous.path("inventoryRevision").asLong(0)
+                || saved.path("compendiumRevision").asLong(0) != previous.path("compendiumRevision").asLong(0)
+                || saved.path("featureRevision").asLong(0) != previous.path("featureRevision").asLong(0)) {
+            ObjectNode conflict = errorBody("Inventory, domain cards or feature state changed on the host. Refresh the sheet before saving.");
+            conflict.set("sheet", previous);
+            throw new SaveRefusal(409, conflict);
+        }
+        CopycatCards.preserveSave(saved, previous);
+        SpecialCardActions.preserveSave(saved, previous, actor.isTestingCharacter(), versioned);
+        SplendorActions.preserveSave(saved, previous);
+        DmEffectProtection.validate(previous, saved, null);
+        BoneValorRules.validateSave(previous, saved);
+        String problem = CharacterSheetRules.problem(saved, previous, actor.isTestingCharacter(), c);
+        if (problem != null) throw new SaveRefusal(403, errorBody(problem));
+        JsonNode requestedName = saved.get("name");
+        if (requestedName != null && (!requestedName.isTextual() || requestedName.asText().isBlank()))
+            throw new SaveRefusal(400, errorBody("Character name must not be empty."));
+        String name = actor.getName();
+        if (requestedName != null && (versioned || !requestedName.asText().equals(previous.path("name").asText()))
+                && !requestedName.asText().equals(actor.getName())) {
+            name = requestedName.asText().trim();
+        }
+        setSheetName(saved, name);
+        deaths().validateDeathSave(saved, previous);
+        LinkedGrants.validateSave(saved, previous);
+        if (!saved.has("scars") && previous.has("scars"))
+            saved.set("scars", previous.get("scars"));
+        JsonNode scars = saved.path("scars");
+        if (!scars.isMissingNode() && (!scars.isInt() || scars.asInt() < 0
+                || scars.asInt() > saved.path("hope").path("total").asInt(6)))
+            throw new SaveRefusal(400, errorBody("Scars must be a whole number between zero and the total Hope slots."));
+        saved.remove("transferClaims");
+        if (previous.has("transferClaims"))
+            saved.set("transferClaims", previous.get("transferClaims"));
+        return name;
+    }
+
+    /**
+     * Stores a checked sheet save: as a feature change with its death reports when settling the death changes changed it or
+     * other sheets, else as a plain save. A rename or new pronouns republish the roster.
+     */
+    private void commitSave(String playerId, Campaign c, Campaign.Actor actor, ObjectNode saved, ObjectNode previous, String name)
+            throws IOException {
+        boolean renamed = !name.equals(actor.getName());
+        ObjectNode beforeNormalization = saved.deepCopy();
+        Map<String, ObjectNode> changes = new LinkedHashMap<>();
+        changes.put(actor.getId(), saved);
+        List<String> deathReports = commits().normalizeDeathChanges(changes);
+        if (!saved.equals(beforeNormalization) || changes.size() > 1
+                || saved.path("longRestRevision").asLong() != previous.path("longRestRevision").asLong()
+                || !saved.path("pendingDeathRoll").equals(previous.path("pendingDeathRoll"))) {
+            ObjectNode report = deathReports.isEmpty() ? null : commits().deathStateMessage(playerId, campaign().player(playerId).getName(),
+                    actor.getName(), deathReports);
+            commits().persistFeatureSheets(changes, report, report != null, null, renamed ? actor : null, name);
+            for (var entry : changes.entrySet()) commits().sendFeatureState(c.actor(entry.getKey()), entry.getValue());
+            if (report != null) chat().deliver(report, null, false);
+        } else {
+            if (renamed) store.renameActor(c, actor, name, saved);
+            else store.saveSheet(c.getId(), actor.getId(), saved.toString());
+            host.actorSheetChanged(actor.getId());
+        }
+        if (renamed || !PlayerSessions.sheetPronouns(saved).equals(PlayerSessions.sheetPronouns(previous))) {
+            players().publishRoster();
+            host.rosterChanged();
+        }
+        if (renamed) {
+            host.campaignChanged(c);
+        }
+        commits().stockChanged(actor.getId());
     }
 
     static String sheetVersion(String stored, Campaign.Actor actor) {

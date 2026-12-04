@@ -119,7 +119,32 @@ These rules apply to all new and changed code. Existing code is brought in line 
 - Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el`, `button`
   and `openDialog` for DOM, `web/src/core/util/` for JSON guards and number formatting, `automation-v2/step-tree.ts` for
   walking automation steps, `service/JsonMappers` for Jackson, `Tuning` for settings).
-- Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults.
+- Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults. See the next section for what
+  counts as player-visible text and what may stay in code.
+
+**Game text and UI chrome.**
+
+Game text goes into `dmmap-daggerheart/texts.json` (read with `sharedText`, `sharedPlural` or `sharedJoin`) or into the
+catalog entry it belongs to. Players search for it there when they want to change it. Game text is:
+
+- anything that names or explains a Daggerheart rule, stat, resource, roll, card, feature or action: the character
+  sheet's tabs, card titles, field labels and their tooltips ("Evasion", "Short rest: refreshes short-rest abilities
+  ..."), the Character Mancer's steps, hints and problems, and the labels of controls that start a game action
+  ("Spellcast roll", "Help an Ally", "Level up");
+- everything posted to chat: roll titles, breakdown labels, report titles and lines;
+- outcome messages: why a game action is blocked or failed, and every "Not connected. ..." message, because players
+  quote these when they report a problem.
+
+UI chrome may stay in code. It is the text of the app's own generic controls, which would read the same in any game
+system: Cancel, Close, Back and Next of dialogs; search boxes and their placeholders; the card/list view switch; the
+edit-mode switch; the favorite, post-to-chat, transfer and delete icons and their confirmations; expand and collapse
+hints; validation of a number field; and the map, drawing, token, sidebar, settings and login UI. When in doubt, treat a
+text as game text.
+
+Each new key goes into `TEXT_KEYS` (`web/src/daggerheart/text-catalog.ts`), `TextCatalog.KEYS` (Java) and the shared
+fixture `src/test/resources/daggerheart/texts-keys.json`, with its kind and placeholders; `text-catalog.test.ts` and
+`TextCatalogTest` check that the lists and `texts.json` match. Name keys after where the text shows and what it says
+(`sheet.header.shortRest`, `sheet.notConnected.roll`), not after the code that reads it.
 
 **Dependency rules are tested.**
 
@@ -127,6 +152,10 @@ These rules apply to all new and changed code. Existing code is brought in line 
   `dmmt.model` depending on other packages are frozen at the violations recorded in `src/test/resources/archunit_store`;
   only new violations fail. When a change removes a violation, ArchUnit updates the store: commit it with the change.
   `model`, `service`, `lighting`, `log` and `online.automation` must not use JavaFX at all.
+  A stored cycle entry lists sample dependencies with class, member and line number, so a pure move or rename of a line that
+  takes part in a frozen cycle (for example a `JsonMappers.MAPPER` field) can fail the cycle rule although no dependency
+  changed. Either keep such lines where they are, or refreeze with `-Darchunit.freeze.refreeze=true` and check in the diff
+  that only names and line numbers changed, never the set of cycles or packages.
 - Browser client: `web/src/architecture.test.ts` compares the import cycles and the `automation-v2 -> daggerheart` imports
   with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
   change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
@@ -149,20 +178,46 @@ These rules apply to all new and changed code. Existing code is brought in line 
 5. Cover the tool's gestures with a test that drives the canvas handlers, like `MapBuildingToolsTest`.
 
 
+### Add a sheet page
+
+1. Add the page's id to `Page` in `web/src/daggerheart/sheet/context.ts`, and the id with its title key to `PAGES` in
+   `sheet/page-tabs.ts` (the tab bar shows `sharedText(key)`). Add the title to `texts.json` and the three key lists
+   (see "Game text and UI chrome").
+2. Write `sheet/pages/<page>.ts` with `export function <page>Page(ctx: SheetCtx): HTMLElement`. Read the character
+   from `ctx.c` and the host's options from `ctx.opts`; change the character in place and call `ctx.render()` (or
+   `ctx.render(false)` for a change that needs no save); check `ctx.canEdit()` before an edit-mode change. Keep view
+   state that must survive a rebuild (a search query, an expanded row) in `SheetViewState`.
+3. Build with the shared parts: `card`, `vital` and `pips` from `sheet/widgets.ts`, `actionRow` for an automation
+   source's row, `share` for the chat and transfer tools, `ctx.rolls` for rolls and `ctx.dialogs` for the core dialogs.
+   A page module imports only modules below it (see "Browser client" in `docs/ARCHITECTURE.md`), never `view.ts`.
+4. Render it from `pages()` in `sheet/page-tabs.ts`; if the tab shows only for some characters, skip it in `tabs()`
+   and fall back to `char` in `pages()`, as the companion and beastform pages do.
+5. Test it through `renderSheetView` with a `SheetBus`, like `daggerheart/beastform-page.test.ts`.
+
 ### Add a server message type
 
-1. Add the variant to `ServerMessage` in `web/src/protocol.ts` (and the Java side that sends it).
-2. `npx tsc --noEmit` now fails in `web/src/app/app.ts`: `MessageHandlers` needs a handler for every message type.
+1. Add a record to the sealed `ServerMessage` interface in `dmmt.online.protocol`: its `type()`, its fields in the order they
+   are sent (`@JsonPropertyOrder` when `type` is not first), `@JsonInclude(NON_NULL)` on a field that is left out when
+   absent, and a `JsonNode` for an opaque part (a sheet, map state, a stored chat entry). The service sends it with
+   `SessionService.messageJson`, or `messageTree` when it extends, stores or hands the message to the desktop host; it never
+   builds a message `ObjectNode` by hand.
+2. Add a sample to `ServerMessageContractTest.samples()` and rewrite the shared fixture
+   `src/test/resources/protocol/server-messages.json` with `mvn test -Dtest=ServerMessageContractTest -Dprotocol.update=true`.
+3. Add the variant to `ServerMessage` in `web/src/protocol.ts` (or to `DmServerMessage` in `web/src/dm-chat.ts` for the DM
+   chat page) and its type to `PLAYER_TYPES` or `DM_CHAT_TYPES` in `web/src/protocol-contract.test.ts`. That test fails
+   while the fixture and the browser's message types differ.
+4. `npx tsc --noEmit` now fails in `web/src/app/app.ts`: `MessageHandlers` needs a handler for every message type.
    Add the handler to the module in `web/src/app/handlers/` that serves the feature (`session`, `map`, `chat`, `sheet`),
    or start a new module there and spread it into `App.handlers`. A message the player page does not act on gets
    `ignoreMessage`, with a comment saying why.
-3. A handler reaches the page only through its module's host interface (`MapHandlersHost`, ...); add what it needs there
+5. A handler reaches the page only through its module's host interface (`MapHandlersHost`, ...); add what it needs there
    and on the part of `web/src/app` that owns it.
-4. State the handler keeps per connection belongs in `SheetSession` (`web/src/core/session.ts`), not in a module-level
+6. State the handler keeps per connection belongs in `SheetSession` (`web/src/core/session.ts`), not in a module-level
    variable.
-5. Test the handler through `routeMessage` with a small host, like `app/token-moves.test.ts`.
+7. Test the handler through `routeMessage` with a small host, like `app/token-moves.test.ts`.
 
-Removing a message type is the reverse: delete the variant and its one handler line.
+Removing a message type is the reverse: delete the record and its sample, rewrite the fixture, and delete the variant, its
+contract-test entry and its one handler line.
 
 ### Add a step type
 

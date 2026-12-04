@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Task TX2a: the shared texts file; text-catalog.test.ts runs the same fixtures. */
+/** The shared texts file; text-catalog.test.ts runs the same fixtures. */
 class TextCatalogTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path RESOURCES = Path.of("src", "test", "resources", "daggerheart");
@@ -97,7 +97,7 @@ class TextCatalogTest {
         assertTrue(first != TextCatalog.load(folder));
     }
 
-    /** Task TX2c: the classpath copy of the shipped file is the shipped file. */
+    /** The classpath copy of the shipped file is the shipped file. */
     @Test
     void theShippedCopyInTheApplicationIsTheShippedFile() throws Exception {
         assertEquals(Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)), new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8));
@@ -105,7 +105,7 @@ class TextCatalogTest {
     }
 
     /**
-     * Task TX2c (user decision 2026-12-04): a catalog folder without texts.json gets the shipped one and the host's phrases come
+     * A catalog folder without texts.json gets the shipped one and the host's phrases come
      * from a snapshot read when hosting starts: edits during the session change nothing until the next start, and an invalid file
      * is kept and stops the next start with a clear error.
      */

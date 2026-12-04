@@ -69,7 +69,7 @@ signed, `numberText`, dice expression), **MATCH** (the host later matches or reg
 | H36 | PRE:262-266, 291-292 | verb `Rerolled`/`Doubled`/`Set` + `" " + dieWord + " " + n + ": " + before + " -> " + after + "."` | `Rerolled die 2: 1 -> 6.` | `editDice` | none | texts.json `roll.edit.die.rerolled/doubled/set` = `Rerolled die {index}: {before} -> {after}.` (new {index}) | dieWord passed as literal `"die"` from AB:1538 |
 | H37 | PRE:299-300 | note impact `verb + " selected dice: " + faces + " -> " + after.rolls()` | `Rerolled selected dice: [1, 2] -> [5, 6]` | `editDice` note | none | texts.json `roll.note.selectedDice` | LIST (Java `List.toString` brackets) |
 
-## 4. Damage roll host rules and breakdown notes (OSS `resolveDice`, roll handler)
+## 4. Damage roll host rules and breakdown notes (`RollResolver.resolve`, `DiceService.onRoll`)
 
 | id | file:line | code | example output | serves | browser duplicate | proposed home | notes |
 |---|---|---|---|---|---|---|---|

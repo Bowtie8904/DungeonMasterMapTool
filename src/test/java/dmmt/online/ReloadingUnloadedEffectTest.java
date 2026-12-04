@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Task M2: the Unloaded effect a failed Reloading check gives (OnlineSessionServer.unloadedEffect) is a v2 effect instance whose
+ * The Unloaded effect a failed Reloading check gives (OnlineSessionServer.unloadedEffect) is a v2 effect instance whose
  * Reload action spends 1 Stress and ends it. The shared fixture {@code unloaded-effect.json} holds the effect and the batch the
  * browser's weapon-row Reload button commits ({@code reloading-unloaded.test.ts}).
  */
