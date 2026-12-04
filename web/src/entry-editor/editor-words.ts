@@ -253,6 +253,20 @@ export const BEHAVIOUR_KINDS: ReadonlyArray<{ type: Trigger['type']; name: strin
  */
 export const LIMIT_BEHAVIOUR = { name: 'Limited uses', example: 'e.g. once per long rest, twice per scene, once per session' } as const;
 
+/**
+ * Task CE7 (user, 2026-12-04): "+ Add a behaviour" › "Start from a common pattern": a behaviour with its steps already in place
+ * (presets.ts), named and explained here. Only the presets that would be valid here are offered.
+ */
+export const PRESET_WORDS = {
+  title: 'Start from a common pattern',
+  statBonus: { name: 'Stat bonus', example: 'e.g. +1 Evasion while you have this (like Earthkin, Galapa)' },
+  consumable: { name: 'Potion or consumable', example: 'e.g. drink it to get an effect, then it is used up (like Attune Potion, Aetherflower Tea)' },
+  rollBonus: { name: 'Roll bonus option', example: 'e.g. tick it in the roll window: +1 to the roll for 1 Hope (like Centaur, Emberkin)' },
+  payTo: { name: 'Pay to do something', example: 'e.g. spend Hope or mark Stress to get an effect (like Drakona, Dwarf, Guardian)' },
+  makeRoll: { name: 'Make a roll', example: 'e.g. a button that asks for an Agility roll (like Katari, Fungril)' },
+  helpAllies: { name: 'Help allies', example: 'e.g. pick an ally, who gains 1 Hope (like Halfling\'s Luckbringer)' },
+} as const;
+
 /** The words of the `{placeholders}` players' texts use most; others are "filled in by the game". */
 export const PLACEHOLDER_WORDS: Readonly<Record<string, string>> = {
   source: 'the entry\'s name', amount: 'the number', label: 'the behaviour\'s name', die: 'the die', result: 'the result',

@@ -279,6 +279,12 @@ export function uniqueId(base: string, taken: ReadonlySet<string>): string {
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
 }
 
+/** `base`, or `base2`, `base3`… when it is taken: a name formulas can read (`results.base2`). */
+export function uniqueBinding(base: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}${n}`)) return `${base}${n}`;
+}
+
 /** Adds a new behaviour of a trigger kind at the end of an automation (created when missing); returns its pointer. */
 export function addRule(model: EntryModel, automationPointer: string, type: Trigger['type'], names: TextNames): string {
   if (model.get(automationPointer) === undefined) model.set(automationPointer, { rules: [] });
@@ -450,10 +456,14 @@ export function addStep(model: EntryModel, listPointer: string, index: number | 
     const counters = declaredIds(model.get(sourceOf(listPointer) ?? '/automation'), 'counter');
     if (counters.length === 1) step.counter = counters[0];
   }
+  // Task CE7: a result name is read by later steps of the same behaviour, so it is unique there (another behaviour's steps
+  // cannot read it), and stays a valid name for formulas (`targets2`, not `targets-2`).
+  const owner = ruleOfStep(`${listPointer}/`);
+  const results = resultNames(owner ? model.get(owner) : model.entry);
   if (type === 'choose' && Array.isArray(step.options)) {
     // Options are named in later formulas; keep the defaults' names (the GM may rename them in "More settings").
-    step.as = uniqueId(String(step.as ?? 'choice'), resultNames(model.entry));
-  } else if (typeof step.as === 'string') step.as = uniqueId(step.as, resultNames(model.entry));
+    step.as = uniqueBinding(String(step.as ?? 'choice'), results);
+  } else if (typeof step.as === 'string') step.as = uniqueBinding(step.as, results);
   const at = model.insert(listPointer, step, index);
   const rulePointer = ruleOfStep(`${listPointer}/${at}/`);
   if (rulePointer) {

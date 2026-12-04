@@ -508,7 +508,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       resource: field('What', 'resource', 'What changes.'),
       operation: choice('How', 'Gain, clear, mark or set.', opts(['gain', 'gain'], ['clear', 'clear'], ['mark', 'mark'], ['set', 'set to'])),
       amount: field('How much', 'number', 'How much; "all" clears or marks everything.', { options: opts(['all', 'all']) }),
-      target: field('Whose', 'formula', 'Another character whose track changes (the character itself when empty).'),
+      target: field('Whose', 'formula', 'Another character whose track changes (the character itself when empty).', { character: 'one' }),
       as: resultName('Later steps read how much actually changed under this name.'),
     },
     defaults: { resource: { track: 'hope' }, operation: 'gain', amount: 1 },
@@ -855,7 +855,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'ancestries', entry: 'emberkin' },
     fields: {
       effect: field('Effect', 'effect', 'The effect given.', { shape: 'effect' }),
-      target: field('To', 'formula', 'Who gets it (the character itself when empty).'),
+      target: field('To', 'formula', 'Who gets it (the character itself when empty).', { character: 'one' }),
       as: resultName(),
     },
     defaults: { effect: { key: 'effect', name: 'Effect', kind: 'buff', duration: 'scene', stacking: 'replaceSource' } },
@@ -867,7 +867,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'armor', entry: 'blacksignal-harness' },
     fields: {
       key: field('Effect key', 'name', 'The key of the effect removed.', { ref: 'effect' }),
-      target: field('From', 'formula', 'Whose effect (the character itself when empty).'),
+      target: field('From', 'formula', 'Whose effect (the character itself when empty).', { character: 'one' }),
       fromSource: field('Only this entry\'s', 'toggle', 'Only the copies this entry applied.'),
       self: field('This effect itself', 'toggle', 'In an effect: ends this effect.'),
     },
@@ -1038,7 +1038,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'For each…', group: 'flow', help: 'Repeats steps for each item of a list (each target, each die).',
     example: { category: 'ancestries', entry: 'halfling' },
     fields: {
-      collection: field('List', 'formula', 'The list.'),
+      collection: field('List', 'formula', 'The list.', { character: 'list' }),
       item: field('Each item as', 'resultName', 'The steps read the current item under this name.'),
       index: advanced(field('Position as', 'resultName', 'The steps read the item\'s position under this name.')),
       maxIterations: field('At most', 'whole', 'The longest the list can be.'),

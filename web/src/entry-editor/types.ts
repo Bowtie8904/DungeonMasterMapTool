@@ -75,6 +75,11 @@ export interface FieldDescriptor {
   advanced?: true;
   /** Where the field may be set when that is narrower than its step's placement. */
   placement?: Placement;
+  /**
+   * Task CE7: a `formula` field that names a character (`one`: you, the picked character, each picked character) or a list of
+   * them (`list`: the characters picked in an earlier step), edited with a plain dropdown in the normal view.
+   */
+  character?: 'one' | 'list';
 }
 
 export type IdRef = 'counter' | 'resource' | 'state' | 'pool' | 'rule' | 'template' | 'handler' | 'mode' | 'entity' | 'otherCounter'

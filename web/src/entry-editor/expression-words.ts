@@ -218,3 +218,18 @@ export const EQUIPMENT_WORDS: Readonly<Record<string, { one: string; any: string
 };
 
 export const SLOT_WORDS: Readonly<Record<string, string>> = { primary: 'primary', secondary: 'secondary' };
+
+/**
+ * Task CE7: the "Whose" dropdown of a field that names a character (whose track changes, who gets or loses an effect) and the
+ * "List" of a "For each…" over picked characters, plus their words in the "In plain words" summary. `{n}`: the number of the
+ * "Ask the player to pick characters" step.
+ */
+export const CHARACTER_WORDS = {
+  you: 'you',
+  picked: 'the picked character', pickedIn: 'the character picked in step {n}',
+  each: 'each picked character', eachIn: 'each character picked in step {n}',
+  list: 'the characters picked in step {n}', listAny: 'the picked characters',
+  /** The summary: "Gain 3 Hope of the picked character.", "For each picked character:" / "Gain 1 Hope of that character." */
+  summaryPicked: 'the picked character', summaryList: 'the picked characters', summaryEach: 'that character',
+  forEachPicked: 'For each picked character:',
+} as const;
