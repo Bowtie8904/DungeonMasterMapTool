@@ -21,6 +21,7 @@ import javafx.scene.control.TreeView;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -297,85 +298,10 @@ public class MapBrowser extends VBox
         setPrefWidth(270);
         setMinWidth(200);
 
-        Label title = new Label("Maps");
-        title.getStyleClass().add("sidebar-title");
-        Region titleSpacer = new Region();
-        HBox.setHgrow(titleSpacer, Priority.ALWAYS);
-        HBox titleRow = new HBox(4, title, titleSpacer,
-                                 Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE, "New folder in the selected folder",
-                                              () -> createFolder(selectedFolder())),
-                                 Icons.button(MaterialDesignR.REFRESH, "Reload the library from disk", this::refresh));
-        titleRow.getStyleClass().add("toolbar-row");
-
-        HBox actions = new HBox(
-                Icons.button(MaterialDesignM.MAP_PLUS, "New empty map (drop images onto it to build a custom map)",
-                             () -> {
-                                 if (!remote.dispatchRemote("new", java.util.List.of(), selectedFolder()))
-                                     localLibraryAction(host::newMap);
-                             }),
-                Icons.button(MaterialDesignF.FILE_IMPORT_OUTLINE,
-                             "Import one or more .dd2vtt or .uvtt maps",
-                             () -> importAction("import", selectedFolder())),
-                Icons.button(MaterialDesignF.FOLDER_DOWNLOAD_OUTLINE, "Import all maps from a folder",
-                             () -> importAction("importFolder", selectedFolder())),
-                Icons.button(MaterialDesignL.LAYERS_PLUS,
-                             "Import a multilevel map: several .dd2vtt or .uvtt levels (e.g. building floors) as one map",
-                             () -> importAction("importMultiLevel", selectedFolder())),
-                Icons.button(MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save the open map (Ctrl+S)", host::saveMap));
-        actions.getStyleClass().add("toolbar-row");
-        this.actions = actions;
-
-        Label caption = new Label("OPEN MAP");
-        caption.getStyleClass().add("caption");
-        currentMapName.getStyleClass().add("current-map-name");
-        currentMapName.setMaxWidth(Double.MAX_VALUE);
-        VBox nameBox = new VBox(1, caption, currentMapName);
-        HBox.setHgrow(nameBox, Priority.ALWAYS);
-        nameBox.setMinWidth(0);
-        HBox currentCard = new HBox(4, nameBox,
-                                    Icons.button(MaterialDesignR.ROTATE_LEFT, "Rotate the map 90° counter-clockwise",
-                                                 () -> host.rotateMap(false)),
-                                    Icons.button(MaterialDesignR.ROTATE_RIGHT, "Rotate the map 90° clockwise",
-                                                 () -> host.rotateMap(true)));
-        currentCard.getStyleClass().add("current-map-card");
-        currentCard.setStyle("-fx-alignment: center-left;");
-
-        tree.setShowRoot(true);
-        tree.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        tree.setCellFactory(view -> new LibraryCell(this));
-        VBox.setVgrow(tree, Priority.ALWAYS);
-        tree.setOnKeyPressed(event -> {
-            TreeItem<Entry> item = tree.getSelectionModel().getSelectedItem();
-            Entry entry = item == null ? null : item.getValue();
-            if (entry == null)
-            {
-                return;
-            }
-            boolean single = tree.getSelectionModel().getSelectedItems().size() == 1;
-            if (event.getCode() == KeyCode.ENTER && single && entry.isMap())
-            {
-                openMap(entry.mapFile());
-                event.consume();
-            }
-            else if (event.getCode() == KeyCode.F2 && single && !isRoot(entry))
-            {
-                rename(entry);
-                event.consume();
-            }
-            else if (event.getCode() == KeyCode.DELETE && !isRoot(entry))
-            {
-                java.util.List<Entry> maps = selectedMaps();
-                if (!maps.isEmpty())
-                {
-                    deleteMaps(maps);
-                }
-                else if (single)
-                {
-                    delete(entry);
-                }
-                event.consume();
-            }
-        });
+        HBox titleRow = buildTitleRow();
+        actions = buildActionRow();
+        HBox currentCard = buildCurrentCard();
+        configureTree();
 
         Label hint = new Label("Double-click to open · drag to move · Ctrl+click to select several · right-click for more");
         hint.getStyleClass().add("muted");
@@ -392,6 +318,104 @@ public class MapBrowser extends VBox
         catalogStatus.setManaged(false);
         getChildren().addAll(titleRow, actions, currentCard, searchBox, catalogStatus, noResults, tree, hint, recent.build());
         refresh();
+    }
+
+    private HBox buildTitleRow()
+    {
+        Label title = new Label("Maps");
+        title.getStyleClass().add("sidebar-title");
+        Region titleSpacer = new Region();
+        HBox.setHgrow(titleSpacer, Priority.ALWAYS);
+        HBox titleRow = new HBox(4, title, titleSpacer,
+                                 Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE, "New folder in the selected folder",
+                                              () -> createFolder(selectedFolder())),
+                                 Icons.button(MaterialDesignR.REFRESH, "Reload the library from disk", this::refresh));
+        titleRow.getStyleClass().add("toolbar-row");
+        return titleRow;
+    }
+
+    private HBox buildActionRow()
+    {
+        HBox actions = new HBox(
+                Icons.button(MaterialDesignM.MAP_PLUS, "New empty map (drop images onto it to build a custom map)",
+                             () -> {
+                                 if (!remote.dispatchRemote("new", java.util.List.of(), selectedFolder()))
+                                     localLibraryAction(host::newMap);
+                             }),
+                Icons.button(MaterialDesignF.FILE_IMPORT_OUTLINE,
+                             "Import one or more .dd2vtt or .uvtt maps",
+                             () -> importAction("import", selectedFolder())),
+                Icons.button(MaterialDesignF.FOLDER_DOWNLOAD_OUTLINE, "Import all maps from a folder",
+                             () -> importAction("importFolder", selectedFolder())),
+                Icons.button(MaterialDesignL.LAYERS_PLUS,
+                             "Import a multilevel map: several .dd2vtt or .uvtt levels (e.g. building floors) as one map",
+                             () -> importAction("importMultiLevel", selectedFolder())),
+                Icons.button(MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save the open map (Ctrl+S)", host::saveMap));
+        actions.getStyleClass().add("toolbar-row");
+        return actions;
+    }
+
+    private HBox buildCurrentCard()
+    {
+        Label caption = new Label("OPEN MAP");
+        caption.getStyleClass().add("caption");
+        currentMapName.getStyleClass().add("current-map-name");
+        currentMapName.setMaxWidth(Double.MAX_VALUE);
+        VBox nameBox = new VBox(1, caption, currentMapName);
+        HBox.setHgrow(nameBox, Priority.ALWAYS);
+        nameBox.setMinWidth(0);
+        HBox currentCard = new HBox(4, nameBox,
+                                    Icons.button(MaterialDesignR.ROTATE_LEFT, "Rotate the map 90° counter-clockwise",
+                                                 () -> host.rotateMap(false)),
+                                    Icons.button(MaterialDesignR.ROTATE_RIGHT, "Rotate the map 90° clockwise",
+                                                 () -> host.rotateMap(true)));
+        currentCard.getStyleClass().add("current-map-card");
+        currentCard.setStyle("-fx-alignment: center-left;");
+        return currentCard;
+    }
+
+    private void configureTree()
+    {
+        tree.setShowRoot(true);
+        tree.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        tree.setCellFactory(view -> new LibraryCell(this));
+        VBox.setVgrow(tree, Priority.ALWAYS);
+        tree.setOnKeyPressed(this::onTreeKey);
+    }
+
+    /** Enter opens the selected map, F2 renames, Delete deletes the selected maps or the selected folder. */
+    private void onTreeKey(KeyEvent event)
+    {
+        TreeItem<Entry> item = tree.getSelectionModel().getSelectedItem();
+        Entry entry = item == null ? null : item.getValue();
+        if (entry == null)
+        {
+            return;
+        }
+        boolean single = tree.getSelectionModel().getSelectedItems().size() == 1;
+        if (event.getCode() == KeyCode.ENTER && single && entry.isMap())
+        {
+            openMap(entry.mapFile());
+            event.consume();
+        }
+        else if (event.getCode() == KeyCode.F2 && single && !isRoot(entry))
+        {
+            rename(entry);
+            event.consume();
+        }
+        else if (event.getCode() == KeyCode.DELETE && !isRoot(entry))
+        {
+            java.util.List<Entry> maps = selectedMaps();
+            if (!maps.isEmpty())
+            {
+                deleteMaps(maps);
+            }
+            else if (single)
+            {
+                delete(entry);
+            }
+            event.consume();
+        }
     }
 
     void updateRecentList()
