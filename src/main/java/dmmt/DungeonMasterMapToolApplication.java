@@ -207,7 +207,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private DmControlApi controlApi;
     private RemoteWorkspaceHost remoteWorkspaceHost;
     RemoteWorkspaceReplica remoteWorkspaceReplica;
-    private dmmt.remote.RemoteOperationLink remoteOperationLink;
+    dmmt.remote.RemoteOperationLink remoteOperationLink;
     dmmt.remote.RemoteMaps remoteMapsHost;
     private HBox applicationStatusBar;
     private HBox audioStatusSection;
@@ -262,7 +262,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Created once {@link #mapLibrary} exists, see {@link #start}. */
     private DuplicateCheckService duplicateCheckService;
     private final MapRotationService rotationService = new MapRotationService();
-    private final LightingEngine lightingEngine = new LightingEngine();
+    final LightingEngine lightingEngine = new LightingEngine();
     final CanvasMapRenderer renderer = new CanvasMapRenderer(lightingEngine);
 
     private String startupProjectId;
@@ -512,7 +512,6 @@ public class DungeonMasterMapToolApplication extends Application {
     double hoverWorldX;
     double hoverWorldY;
     boolean syncingControls;
-    ContextMenu activeLightMenu;
     ComboBox<String> overlayTextureBox;
     ToggleButton overlayBorderToggle;
     ToggleButton overlayAboveToggle;
@@ -542,7 +541,7 @@ public class DungeonMasterMapToolApplication extends Application {
     ToggleButton textPlayerToggle;
     ToggleButton textAutoSizeToggle;
     private Button removeLightButton;
-    private final java.util.List<Button> lightRevealButtons = new java.util.ArrayList<>();
+    final java.util.List<Button> lightRevealButtons = new java.util.ArrayList<>();
     private Button deleteTextButton;
     private Button deleteEffectButton;
     private ToggleButton fogToggleButton;
@@ -744,7 +743,7 @@ public class DungeonMasterMapToolApplication extends Application {
         @Override
         public void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label)
                 throws IOException {
-            DungeonMasterMapToolApplication.this.setCharacterLight(lightId, settings, label);
+            lightEditing.setCharacterLight(lightId, settings, label);
         }
     });
 
@@ -996,7 +995,7 @@ public class DungeonMasterMapToolApplication extends Application {
         // Clicks inside the popup never reach this scene, so any click here is "outside" the menu.
         scene.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
             finishNudge();
-            hideLightMenu();
+            lightEditing.hideLightMenu();
         });
         scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
             if (embeddedContentHasFocus(scene)) return;
@@ -1120,8 +1119,8 @@ public class DungeonMasterMapToolApplication extends Application {
                     textEditing.deleteSelectedText();
                 } else if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
                     overlayEditing.deleteSelectedOverlay();
-                } else if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
-                    removeLight(state.getSelectedLight().getId());
+                } else if (state.getSelectedLight() != null && lightEditing.findLightById(state.getSelectedLight().getId()) != null) {
+                    lightEditing.removeLight(state.getSelectedLight().getId());
                 } else if (state.getSelectedLayer() != null && !isImageLayerLocked()) {
                     deleteSelectedLayer();
                 }
@@ -1406,7 +1405,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         removeLightButton = Icons.button(MaterialDesignL.LIGHTBULB_OFF_OUTLINE,
                 "Remove the selected lights (Del) — select lights first by clicking one or dragging a box around them",
-                this::removeSelectedLights);
+                lightEditing::removeSelectedLights);
         removeLightButton.setDisable(true);
         lightFlickerToggle = Icons.toggle(MaterialDesignP.PLAY_CIRCLE_OUTLINE,
                 "Light flicker for all maps. Off = no light flickers; on = every light flickers according to its own flicker setting. "
@@ -1424,11 +1423,11 @@ public class DungeonMasterMapToolApplication extends Application {
         Label revealLabel = new Label("Fog reveal");
         revealLabel.getStyleClass().add("muted");
         HBox revealRow = row(revealLabel,
-                lightRevealButton(MaterialDesignM.MAP_CHECK_OUTLINE, "Keep revealed", DmProject.RevealMode.PERSISTENT,
+                lightEditing.lightRevealButton(MaterialDesignM.MAP_CHECK_OUTLINE, "Keep revealed", DmProject.RevealMode.PERSISTENT,
                         "the fog they uncover stays revealed"),
-                lightRevealButton(MaterialDesignM.MAP_MARKER_RADIUS_OUTLINE, "Only while lit", DmProject.RevealMode.WHILE_LIT,
+                lightEditing.lightRevealButton(MaterialDesignM.MAP_MARKER_RADIUS_OUTLINE, "Only while lit", DmProject.RevealMode.WHILE_LIT,
                         "they reveal the fog only while they are on and lighting it"),
-                lightRevealButton(MaterialDesignM.MAP_MARKER_OFF_OUTLINE, "Don't reveal", DmProject.RevealMode.NONE,
+                lightEditing.lightRevealButton(MaterialDesignM.MAP_MARKER_OFF_OUTLINE, "Don't reveal", DmProject.RevealMode.NONE,
                         "they do not reveal any fog"));
         HBox lightRow = row(
                 toolButtons.get(EditorTool.LIGHT_ADD),
@@ -1440,8 +1439,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 Icons.separator(),
                 lightFlickerToggle);
         HBox timeRow = row(timeSegment, Icons.separator(),
-                lightPowerButton(MaterialDesignL.LIGHTBULB_ON_OUTLINE, "Turn on the selected lights", true),
-                lightPowerButton(MaterialDesignL.LIGHTBULB_OUTLINE, "Turn off the selected lights", false));
+                lightEditing.lightPowerButton(MaterialDesignL.LIGHTBULB_ON_OUTLINE, "Turn on the selected lights", true),
+                lightEditing.lightPowerButton(MaterialDesignL.LIGHTBULB_OUTLINE, "Turn off the selected lights", false));
         Label lightHint = new Label("Right-click a light for range, color, flicker and on/off.");
         lightHint.getStyleClass().add("muted");
         lightHint.setWrapText(true);
@@ -2995,7 +2994,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (renderer.isWallLayerVisible() && wallEditing.pickInteractableBadge(worldX, worldY) != null) {
             return Cursor.HAND;
         }
-        if (pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / zoom) != null) {
+        if (lightEditing.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / zoom) != null) {
             return Cursor.HAND;
         }
         if (renderer.isWallLayerVisible() && wallEditing.pickInteractableLine(worldX, worldY) != null) {
@@ -3510,7 +3509,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     if (interactionInProgress() || draggingGroup || marqueeActive) {
                         return;
                     }
-                    java.util.List<String> ids = selectedLightIds();
+                    java.util.List<String> ids = lightEditing.selectedLightIds();
                     if (ids.isEmpty()) {
                         return;
                     }
@@ -3520,21 +3519,21 @@ public class DungeonMasterMapToolApplication extends Application {
                     double minRadius = Double.POSITIVE_INFINITY;
                     double maxRadius = Double.NEGATIVE_INFINITY;
                     for (String id : ids) {
-                        DmProject.LightSource light = findLightById(id);
+                        DmProject.LightSource light = lightEditing.findLightById(id);
                         double radius = Math.max(cell, light.getRange() + Math.copySign(cell, event.getDeltaY()));
                         minRadius = Math.min(minRadius, radius);
                         maxRadius = Math.max(maxRadius, radius);
                         if (!same(radius, light.getRange())) {
-                            before.add(cloneLight(light));
-                            DmProject.LightSource changed = cloneLight(light);
+                            before.add(LightEditing.cloneLight(light));
+                            DmProject.LightSource changed = LightEditing.cloneLight(light);
                             changed.setRange(radius);
                             after.add(changed);
                         }
                     }
                     if (!after.isEmpty()) {
                         editorHistory.executeWithFog("Change light range",
-                                () -> after.forEach(this::applyLightState),
-                                () -> before.forEach(this::applyLightState));
+                                () -> after.forEach(lightEditing::applyLightState),
+                                () -> before.forEach(lightEditing::applyLightState));
                         status("Change light range.");
                     }
                     updateHover(event.getX(), event.getY());
@@ -3654,12 +3653,12 @@ public class DungeonMasterMapToolApplication extends Application {
                     wallEditing.showInteractableContextMenu(portal, event.getScreenX(), event.getScreenY());
                     return;
                 }
-                DmProject.LightSource light = rightClickCancelCandidate ? null : pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom()));
+                DmProject.LightSource light = rightClickCancelCandidate ? null : lightEditing.pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom()));
                 if (light != null) {
                     state.setSelectedTokenId(null);
                     state.setSelectedLight(light);
                     state.setSelectedLayer(null);
-                    showLightContextMenu(light, event.getScreenX(), event.getScreenY());
+                    lightEditing.showLightContextMenu(light, event.getScreenX(), event.getScreenY());
                     return;
                 }
                 DmProject.TextBox textBox = rightClickCancelCandidate ? null : textEditing.pickTextBox(world.x(), world.y());
@@ -3712,8 +3711,8 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (state.getActiveTool().isLightPlaceTool()) {
-                LightPreset preset = LightPreset.forTool(state.getActiveTool());
-                addLightAt(world.x(), world.y(), preset);
+                LightEditing.LightPreset preset = LightEditing.LightPreset.forTool(state.getActiveTool());
+                lightEditing.addLightAt(world.x(), world.y(), preset);
                 setActiveTool(EditorTool.SELECT);
                 String name = state.getActiveTool() == EditorTool.LIGHT_ADD ? "torch" : state.getActiveTool().label().toLowerCase(Locale.ROOT);
                 status("Added " + name + ". Drag it to move; right-click for range, flicker, color and fog reveal.");
@@ -3858,7 +3857,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             state.setSelectedTokenId(null);
 
-            state.setSelectedLight(pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom())));
+            state.setSelectedLight(lightEditing.pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom())));
             if (state.getSelectedLight() != null) {
                 draggingLight = true;
                 dragOffsetX = world.x() - state.getSelectedLight().getX();
@@ -4237,14 +4236,14 @@ public class DungeonMasterMapToolApplication extends Application {
                             "Move light",
                             lightDragFogBefore,
                             () -> {
-                                DmProject.LightSource light = findLightById(lightId);
+                                DmProject.LightSource light = lightEditing.findLightById(lightId);
                                 if (light != null) {
                                     light.setX(afterX);
                                     light.setY(afterY);
                                 }
                             },
                             () -> {
-                                DmProject.LightSource light = findLightById(lightId);
+                                DmProject.LightSource light = lightEditing.findLightById(lightId);
                                 if (light != null) {
                                     light.setX(beforeX);
                                     light.setY(beforeY);
@@ -6139,7 +6138,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (removeLightButton == null || textPlayerToggle == null) {
             return;
         }
-        boolean lightsSelected = !selectedLightIds().isEmpty();
+        boolean lightsSelected = !lightEditing.selectedLightIds().isEmpty();
         removeLightButton.setDisable(!lightsSelected);
         lightRevealButtons.forEach(button -> button.setDisable(!lightsSelected));
         deleteEffectButton.setDisable(overlayEditing.findOverlay(state.getSelectedOverlayId()) == null);
@@ -6172,7 +6171,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (tokenEditing.findToken(state.getSelectedTokenId()) != null) {
                 keys.add(groupKey("token", state.getSelectedTokenId()));
             }
-            if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
+            if (state.getSelectedLight() != null && lightEditing.findLightById(state.getSelectedLight().getId()) != null) {
                 keys.add(groupKey("light", state.getSelectedLight().getId()));
             }
             if (textEditing.findTextBox(state.getSelectedTextId()) != null) {
@@ -6211,7 +6210,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 content.definitions.put(token.getDefinitionId(),
                         dmmt.service.TokenLibraryService.copy(state.getProject().getTokenDefinitions().get(token.getDefinitionId())));
             } else if (key.startsWith("light:")) {
-                content.lights.add(cloneLight(findLightById(id)));
+                content.lights.add(LightEditing.cloneLight(lightEditing.findLightById(id)));
             } else if (key.startsWith("text:")) {
                 content.texts.add(textEditing.cloneText(textEditing.findTextBox(id)));
             } else {
@@ -6258,7 +6257,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
         java.util.List<DmProject.LightSource> lights = new java.util.ArrayList<>();
         for (DmProject.LightSource source : content.lights) {
-            DmProject.LightSource copy = cloneLight(source);
+            DmProject.LightSource copy = LightEditing.cloneLight(source);
             copy.setId("light-" + UUID.randomUUID());
             copy.setX(copy.getX() + dx);
             copy.setY(copy.getY() + dy);
@@ -6315,8 +6314,8 @@ public class DungeonMasterMapToolApplication extends Application {
                     dmmt.service.TokenLibraryService.copy(definition)));
             tokens.forEach(token -> tokenEditing.applyTokenState(token.getId(), token));
             for (DmProject.LightSource light : lights) {
-                if (findLightById(light.getId()) == null) {
-                    state.getProject().getLighting().getLights().add(cloneLight(light));
+                if (lightEditing.findLightById(light.getId()) == null) {
+                    state.getProject().getLighting().getLights().add(LightEditing.cloneLight(light));
                 }
             }
             overlays.forEach(shape -> overlayEditing.applyOverlayState(shape.getId(), shape));
@@ -6343,7 +6342,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (!tokens.isEmpty()) {
                 state.setSelectedTokenId(tokens.get(0).getId());
             } else if (!lights.isEmpty()) {
-                state.setSelectedLight(findLightById(lights.get(0).getId()));
+                state.setSelectedLight(lightEditing.findLightById(lights.get(0).getId()));
             } else if (!overlays.isEmpty()) {
                 state.setSelectedOverlayId(overlays.get(0).getId());
             } else {
@@ -6399,13 +6398,13 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     /** Drops group members that no longer exist (deleted, undone, or image layers that got locked). */
-    private void pruneGroup() {
+    void pruneGroup() {
         state.getGroupKeys().removeIf(key -> groupBounds(key) == null);
     }
 
     private void seedGroupFromSingleSelection() {
         if (tokenEditing.findToken(state.getSelectedTokenId()) != null) state.getGroupKeys().add(groupKey("token", state.getSelectedTokenId()));
-        if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
+        if (state.getSelectedLight() != null && lightEditing.findLightById(state.getSelectedLight().getId()) != null) {
             state.getGroupKeys().add(groupKey("light", state.getSelectedLight().getId()));
         }
         if (textEditing.findTextBox(state.getSelectedTextId()) != null) {
@@ -6423,7 +6422,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private String pickGroupKey(double worldX, double worldY, double zoom) {
         DmProject.TokenInstance token = tokenEditing.pickToken(worldX, worldY);
         if (token != null) return groupKey("token", token.getId());
-        DmProject.LightSource light = pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom));
+        DmProject.LightSource light = lightEditing.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom));
         if (light != null) {
             return groupKey("light", light.getId());
         }
@@ -6508,7 +6507,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return token == null ? null : new double[]{token.getX(), token.getY()};
         }
         if (key.startsWith("light:")) {
-            DmProject.LightSource light = findLightById(id);
+            DmProject.LightSource light = lightEditing.findLightById(id);
             return light == null ? null : new double[]{light.getX(), light.getY()};
         }
         if (key.startsWith("text:")) {
@@ -6556,7 +6555,7 @@ public class DungeonMasterMapToolApplication extends Application {
             DmProject.TokenInstance token = tokenEditing.findToken(id);
             if (token != null) { token.setX(x); token.setY(y); }
         } else if (key.startsWith("light:")) {
-            DmProject.LightSource light = findLightById(id);
+            DmProject.LightSource light = lightEditing.findLightById(id);
             if (light != null) {
                 light.setX(x);
                 light.setY(y);
@@ -6714,7 +6713,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (key.startsWith("token:")) {
                 backups.put(key, TokenEditing.cloneToken(tokenEditing.findToken(id)));
             } else if (key.startsWith("light:")) {
-                backups.put(key, cloneLight(findLightById(id)));
+                backups.put(key, LightEditing.cloneLight(lightEditing.findLightById(id)));
             } else if (key.startsWith("text:")) {
                 backups.put(key, textEditing.cloneText(textEditing.findTextBox(id)));
             } else if (key.startsWith("overlay:")) {
@@ -6748,8 +6747,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (key.startsWith("token:")) {
                     tokenEditing.applyTokenState(id, (DmProject.TokenInstance) entry.getValue());
                 } else if (key.startsWith("light:")) {
-                    if (findLightById(id) == null) {
-                        state.getProject().getLighting().getLights().add(cloneLight((DmProject.LightSource) entry.getValue()));
+                    if (lightEditing.findLightById(id) == null) {
+                        state.getProject().getLighting().getLights().add(LightEditing.cloneLight((DmProject.LightSource) entry.getValue()));
                     }
                 } else if (key.startsWith("text:")) {
                     textEditing.applyTextState(id, (DmProject.TextBox) entry.getValue());
@@ -6777,7 +6776,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return new double[]{token.getX() - r, token.getY() - r, token.getX() + r, token.getY() + r};
         }
         if (key.startsWith("light:")) {
-            DmProject.LightSource light = findLightById(id);
+            DmProject.LightSource light = lightEditing.findLightById(id);
             return light == null ? null : new double[]{light.getX(), light.getY(), light.getX(), light.getY()};
         }
         if (key.startsWith("text:")) {
@@ -6895,370 +6894,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Light context menu ----
 
-    private void showLightContextMenu(DmProject.LightSource light, double screenX, double screenY) {
-        ContextMenu menu = new ContextMenu();
-        menu.getItems().addAll(lightMenuItems(light, true));
-        hideLightMenu();
-        activeLightMenu = menu;
-        menu.setOnHidden(e -> {
-            if (activeLightMenu == menu) {
-                activeLightMenu = null;
-            }
-        });
-        menu.show(dmCanvas, screenX, screenY);
-    }
-
-    /** The shared light options; token lights omit removal because they are switched off instead. */
-    java.util.List<MenuItem> lightMenuItems(DmProject.LightSource light, boolean withRemove) {
-        String id = light.getId();
-
-        CheckMenuItem power = new CheckMenuItem("Light on");
-        power.setSelected(light.isEnabled());
-        power.setOnAction(e -> updateLight(id, power.isSelected() ? "Turn light on" : "Turn light off", l -> l.setEnabled(power.isSelected())));
-
-        Menu revealMenu = new Menu("Fog reveal");
-        ToggleGroup revealGroup = new ToggleGroup();
-        Object[][] revealOptions = {
-                {"Keep revealed", DmProject.RevealMode.PERSISTENT},
-                {"Only while lit", DmProject.RevealMode.WHILE_LIT},
-                {"Don't reveal", DmProject.RevealMode.NONE}
-        };
-        DmProject.RevealMode currentMode = light.getRevealMode() == null ? DmProject.RevealMode.WHILE_LIT : light.getRevealMode();
-        for (Object[] option : revealOptions) {
-            DmProject.RevealMode mode = (DmProject.RevealMode) option[1];
-            RadioMenuItem item = new RadioMenuItem((String) option[0]);
-            item.setToggleGroup(revealGroup);
-            item.setSelected(mode == currentMode);
-            item.setOnAction(e -> updateLight(id, "Change light reveal mode", l -> l.setRevealMode(mode)));
-            revealMenu.getItems().add(item);
-        }
-
-        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
-        Menu rangeMenu = new Menu("Range (" + lightValue(light.getRange() / cell) + " tiles)");
-        ToggleGroup rangeGroup = new ToggleGroup();
-        for (double tiles : Tuning.lightMenuRanges()) {
-            RadioMenuItem item = new RadioMenuItem((tiles == Math.floor(tiles) ? String.valueOf((int) tiles) : String.valueOf(tiles)) + " tiles");
-            item.setToggleGroup(rangeGroup);
-            item.setSelected(Math.abs(light.getRange() - tiles * cell) < 0.5);
-            item.setOnAction(e -> updateLight(id, "Change light range", l -> l.setRange(tiles * cell)));
-            rangeMenu.getItems().add(item);
-        }
-
-        var currentFlicker = light.getFlicker();
-        Menu flickerMenu = new Menu(currentFlicker == null || !currentFlicker.isEnabled() ? "Flicker (off)"
-                : "Flicker (" + lightValue(currentFlicker.getStrength()) + ", speed " + lightValue(currentFlicker.getSpeed()) + ")");
-        ToggleGroup flickerGroup = new ToggleGroup();
-        for (Tuning.Choice<double[]> preset : Tuning.lightMenuFlicker()) {
-            String name = preset.name();
-            double strength = preset.value()[0];
-            double speed = preset.value()[1];
-            boolean off = strength <= 0;
-            DmProject.Flicker current = light.getFlicker();
-            boolean selected = off
-                    ? current == null || !current.isEnabled()
-                    : current != null && current.isEnabled() && same(current.getStrength(), strength) && same(current.getSpeed(), speed);
-            RadioMenuItem item = new RadioMenuItem(name);
-            item.setToggleGroup(flickerGroup);
-            item.setSelected(selected);
-            item.setOnAction(e -> updateLight(id, "Change light flicker", l -> {
-                DmProject.Flicker flicker = l.getFlicker() == null ? DmProject.Flicker.builder().build() : l.getFlicker();
-                flicker.setEnabled(!off);
-                if (!off) {
-                    flicker.setStrength(strength);
-                    flicker.setSpeed(speed);
-                }
-                l.setFlicker(flicker);
-            }));
-            flickerMenu.getItems().add(item);
-        }
-
-        Menu colorMenu = new Menu("Color (" + light.getColor() + ")");
-        ToggleGroup colorGroup = new ToggleGroup();
-        for (Tuning.Choice<String> option : Tuning.lightMenuColors()) {
-            String color = option.value();
-            RadioMenuItem item = new RadioMenuItem(option.name());
-            item.setToggleGroup(colorGroup);
-            item.setSelected(color.equalsIgnoreCase(light.getColor()));
-            javafx.scene.shape.Rectangle swatch = new javafx.scene.shape.Rectangle(12, 12, Color.web(color));
-            item.setGraphic(swatch);
-            item.setOnAction(e -> updateLight(id, "Change light color", l -> l.setColor(color)));
-            colorMenu.getItems().add(item);
-        }
-
-        Menu brightnessMenu = new Menu("Brightness (" + lightValue(light.getIntensity() * 100) + "%)");
-        ToggleGroup brightnessGroup = new ToggleGroup();
-        for (Tuning.Choice<Double> option : Tuning.lightMenuBrightness()) {
-            double value = option.value();
-            RadioMenuItem item = new RadioMenuItem(option.name());
-            item.setToggleGroup(brightnessGroup);
-            item.setSelected(Math.abs(light.getIntensity() - value) < 0.05);
-            item.setOnAction(e -> updateLight(id, "Change light brightness", l -> l.setIntensity(value)));
-            brightnessMenu.getItems().add(item);
-        }
-
-        CheckMenuItem shadows = new CheckMenuItem("Blocked by walls");
-        shadows.setSelected(light.isCastsShadows());
-        shadows.setOnAction(e -> updateLight(id, "Toggle light wall blocking", l -> l.setCastsShadows(shadows.isSelected())));
-
-        java.util.List<MenuItem> items = new java.util.ArrayList<>(java.util.List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
-        if (withRemove) {
-            MenuItem remove = new MenuItem("Remove light");
-            remove.setOnAction(e -> removeLight(id));
-            items.add(new SeparatorMenuItem());
-            items.add(remove);
-        }
-        return items;
-    }
-
-    private static String lightValue(double value) {
-        return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value);
-    }
-
-    void hideLightMenu() {
-        if (activeLightMenu != null) {
-            activeLightMenu.hide();
-            activeLightMenu = null;
-        }
-    }
-
-    private void updateLight(String id, String label, Consumer<DmProject.LightSource> mutator) {
-        DmProject.LightSource light = findAnyLightById(id);
-        if (light == null) {
-            return;
-        }
-        DmProject.LightSource before = cloneLight(light);
-        DmProject.LightSource after = cloneLight(light);
-        mutator.accept(after);
-        if (equipmentLightToken(id) != null) {
-            try {
-                setCharacterLight(id, dmmt.online.Campaign.ActorLightSettings.from(after,
-                        state.getProject().getMap().getGrid().getPixelsPerCell()), label);
-            } catch (IOException | IllegalArgumentException ex) {
-                Dialogs.error(primaryStage, "Could not change character light", ex.getMessage());
-            }
-            return;
-        }
-        editorHistory.executeWithFog(label, () -> applyLightState(after), () -> applyLightState(before));
-        status(label + ".");
-    }
-
-    private DmProject.TokenInstance equipmentLightToken(String lightId) {
-        return state.getProject() == null ? null : state.getProject().getTokens().stream()
-                .filter(token -> token.getActorId() != null && token.getCampaignId() != null
-                        && token.getEquipmentLight() != null && lightId.equals(token.getEquipmentLight().getId()))
-                .findFirst().orElse(null);
-    }
-
-    void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label) throws IOException {
-        var token = equipmentLightToken(lightId);
-        if (token == null) throw new IllegalArgumentException("This token no longer has an equipped character light.");
-        if (remoteWorkspaceReplica != null) {
-            if (!remoteEditsReady() || remoteWorkspaceGestureInProgress() || remoteOperationLink == null)
-                throw new IOException("Wait for host confirmation and finish the current edit before changing character lights.");
-            var mapper = dmmt.service.JsonMappers.create();
-            var payload = mapper.createObjectNode().put("context", remoteWorkspaceReplica.accepted().contextId().toString())
-                    .put("lightId", lightId);
-            payload.set("before", mapper.valueToTree(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
-                    state.getProject().getMap().getGrid().getPixelsPerCell())));
-            payload.set("after", mapper.valueToTree(settings));
-            remoteOperationLink.command("actorLights", "update", payload).whenComplete((reply, failure) -> Platform.runLater(() -> {
-                if (failure != null) reportRemoteError(new IOException("Could not change character light.", failure));
-                else status(label + ".");
-            }));
-            return;
-        }
-        if (onlineController == null) throw new IllegalArgumentException("Open Online Play before editing character lights.");
-        String campaignId = token.getCampaignId(), actorId = token.getActorId();
-        var previous = onlineController.actorLightSettings(campaignId, actorId);
-        List<DmProject> players = new ArrayList<>();
-        List<FogMask.Snapshot> playerBefore = new ArrayList<>();
-        for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
-            DmProject parked = entry.map.project();
-            if (parked == state.getProject() || parked.getFog().getMask() == null) continue;
-            players.add(parked);
-            playerBefore.add(parked.getFog().getMask().snapshot());
-        }
-        List<FogMask.Snapshot> playerAfter = new ArrayList<>();
-        try {
-            editorHistory.executeWithFog(label, () -> {
-                applyCharacterLight(campaignId, actorId, settings);
-                if (playerAfter.isEmpty()) {
-                    for (DmProject parked : players) playerAfter.add(parked.getFog().getMask().snapshot());
-                } else {
-                    for (int i = 0; i < players.size(); i++) restoreCharacterLightPlayerFog(players.get(i), playerAfter.get(i));
-                }
-            }, () -> {
-                applyCharacterLight(campaignId, actorId, previous);
-                for (int i = 0; i < players.size(); i++) restoreCharacterLightPlayerFog(players.get(i), playerBefore.get(i));
-            });
-        } catch (java.io.UncheckedIOException ex) {
-            throw ex.getCause();
-        }
-        status(label + ". Applies to every token for this character.");
-    }
-
-    private void restoreCharacterLightPlayerFog(DmProject players, FogMask.Snapshot snapshot) {
-        players.getFog().getMask().restore(snapshot);
-        ParkedOnlineMap parked = parkedOnlineMap(players);
-        if (parked != null) parked.lighting.markPersistentRevealsApplied(players);
-    }
-
-    private void applyCharacterLight(String campaignId, String actorId, dmmt.online.Campaign.ActorLightSettings settings) {
-        try {
-            onlineController.setActorLightSettings(campaignId, actorId, settings);
-        } catch (IOException | IllegalArgumentException ex) {
-            throw new java.io.UncheckedIOException(ex instanceof IOException io ? io : new IOException(ex.getMessage(), ex));
-        }
-    }
-
-    private void applyLightState(DmProject.LightSource state) {
-        DmProject.LightSource light = findAnyLightById(state.getId());
-        if (light == null) {
-            return;
-        }
-        if (light.getRevealMode() != state.getRevealMode()) {
-            lightingEngine.invalidatePersistentReveal(light.getId());
-        }
-        DmProject.LightSource copy = cloneLight(state);
-        light.setX(copy.getX());
-        light.setY(copy.getY());
-        light.setRange(copy.getRange());
-        light.setColor(copy.getColor());
-        light.setIntensity(copy.getIntensity());
-        light.setCastsShadows(copy.isCastsShadows());
-        light.setEnabled(copy.isEnabled());
-        light.setRevealMode(copy.getRevealMode());
-        light.setFlicker(copy.getFlicker());
-    }
-
-    private java.util.List<String> selectedLightIds() {
-        pruneGroup();
-        java.util.List<String> ids = new java.util.ArrayList<>();
-        for (String key : state.getGroupKeys()) {
-            if (key.startsWith("light:")) {
-                ids.add(keyId(key));
-            }
-        }
-        if (ids.isEmpty() && state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
-            ids.add(state.getSelectedLight().getId());
-        }
-        return ids;
-    }
-
-    private Button lightRevealButton(Ikon icon, String name, DmProject.RevealMode mode, String effect) {
-        Button button = Icons.button(icon, "Set the selected lights to \"" + name + "\": " + effect
-                + " (select lights first by clicking one or dragging a box around them)", () -> setSelectedLightsReveal(mode));
-        button.setDisable(true);
-        lightRevealButtons.add(button);
-        return button;
-    }
-
-    private Button lightPowerButton(Ikon icon, String text, boolean on) {
-        Button button = Icons.button(icon, text + " (select lights first by clicking one or dragging a box around them)",
-                () -> setSelectedLightsEnabled(on));
-        button.setDisable(true);
-        lightRevealButtons.add(button);
-        return button;
-    }
-
-    private void setSelectedLightsEnabled(boolean on) {
-        java.util.List<DmProject.LightSource> before = new java.util.ArrayList<>();
-        java.util.List<DmProject.LightSource> after = new java.util.ArrayList<>();
-        for (String id : selectedLightIds()) {
-            DmProject.LightSource light = findLightById(id);
-            if (light != null && light.isEnabled() != on) {
-                before.add(cloneLight(light));
-                DmProject.LightSource changed = cloneLight(light);
-                changed.setEnabled(on);
-                after.add(changed);
-            }
-        }
-        if (after.isEmpty()) {
-            return;
-        }
-        editorHistory.executeWithFog(on ? "Turn lights on" : "Turn lights off",
-                () -> after.forEach(this::applyLightState),
-                () -> before.forEach(this::applyLightState));
-        status("Turned " + after.size() + (after.size() == 1 ? " light " : " lights ") + (on ? "on." : "off."));
-    }
-
-    private void setSelectedLightsReveal(DmProject.RevealMode mode) {
-        java.util.List<DmProject.LightSource> before = new java.util.ArrayList<>();
-        java.util.List<DmProject.LightSource> after = new java.util.ArrayList<>();
-        for (String id : selectedLightIds()) {
-            DmProject.LightSource light = findLightById(id);
-            DmProject.RevealMode current = light == null || light.getRevealMode() == null
-                    ? DmProject.RevealMode.WHILE_LIT : light.getRevealMode();
-            if (light != null && current != mode) {
-                before.add(cloneLight(light));
-                DmProject.LightSource changed = cloneLight(light);
-                changed.setRevealMode(mode);
-                after.add(changed);
-            }
-        }
-        if (after.isEmpty()) {
-            return;
-        }
-        editorHistory.executeWithFog("Change light reveal mode",
-                () -> after.forEach(this::applyLightState),
-                () -> before.forEach(this::applyLightState));
-        status("Changed the fog reveal of " + after.size() + (after.size() == 1 ? " light." : " lights."));
-    }
-
-    private void removeSelectedLights() {
-        java.util.List<String> ids = selectedLightIds();
-        if (ids.isEmpty()) {
-            return;
-        }
-        if (ids.size() == 1) {
-            removeLight(ids.get(0));
-            return;
-        }
-        java.util.List<DmProject.LightSource> backups = new java.util.ArrayList<>();
-        for (String id : ids) {
-            backups.add(cloneLight(findLightById(id)));
-        }
-        editorHistory.execute(
-                "Remove lights",
-                () -> {
-                    state.getProject().getLighting().getLights().removeIf(l -> ids.contains(l.getId()));
-                    state.getGroupKeys().removeIf(key -> key.startsWith("light:"));
-                    state.setSelectedLight(null);
-                },
-                () -> {
-                    for (DmProject.LightSource backup : backups) {
-                        if (findLightById(backup.getId()) == null) {
-                            state.getProject().getLighting().getLights().add(cloneLight(backup));
-                        }
-                    }
-                }
-        );
-        status("Removed " + ids.size() + " lights.");
-    }
-
-    private void removeLight(String id) {
-        DmProject.LightSource light = findLightById(id);
-        if (light == null) {
-            return;
-        }
-        DmProject.LightSource backup = cloneLight(light);
-        editorHistory.execute(
-                "Remove light",
-                () -> {
-                    state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(id));
-                    if (state.getSelectedLight() != null && id.equals(state.getSelectedLight().getId())) {
-                        state.setSelectedLight(null);
-                    }
-                },
-                () -> {
-                    if (findLightById(id) == null) {
-                        state.getProject().getLighting().getLights().add(cloneLight(backup));
-                    }
-                }
-        );
-        status("Removed light.");
-    }
-
     private boolean contains(DmProject.ImageLayer layer, double x, double y) {
         return x >= layer.getX() && x <= layer.getX() + layer.getWidth()
                 && y >= layer.getY() && y <= layer.getY() + layer.getHeight();
@@ -7340,75 +6975,6 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             statusLabel.setAccessibleText("Current activity: " + text);
         }
-    }
-
-    /** Light placed by a light tool; the values come from the {@code lightPreset.<id>.*} settings. */
-    record LightPreset(String id) {
-        static final LightPreset TORCH = new LightPreset("torch");
-        static final LightPreset CANDLE = new LightPreset("candle");
-        static final LightPreset CAMPFIRE = new LightPreset("campfire");
-        static final LightPreset MAGIC = new LightPreset("magic");
-
-        private Tuning.LightPresetSettings settings() {
-            return Tuning.lightPreset(id);
-        }
-
-        double rangeTiles() {
-            return settings().rangeTiles().get();
-        }
-
-        String color() {
-            return settings().color().get();
-        }
-
-        boolean flicker() {
-            return settings().flicker().get() > 0;
-        }
-
-        double flickerStrength() {
-            return flicker() ? settings().flicker().get() : Tuning.LIGHT_DEFAULT_FLICKER.get();
-        }
-
-        double flickerSpeed() {
-            double speed = settings().flickerSpeed().get();
-            return flicker() && speed > 0 ? speed : Tuning.LIGHT_DEFAULT_FLICKER_SPEED.get();
-        }
-
-        static LightPreset forTool(EditorTool tool) {
-            return switch (tool) {
-                case LIGHT_CANDLE -> CANDLE;
-                case LIGHT_CAMPFIRE -> CAMPFIRE;
-                case LIGHT_MAGIC -> MAGIC;
-                default -> TORCH;
-            };
-        }
-    }
-
-    DmProject.LightSource presetLight(String id, double x, double y, LightPreset preset) {
-        return DmProject.LightSource.builder()
-                .id(id)
-                .x(x)
-                .y(y)
-                .range(state.getProject().getMap().getGrid().getPixelsPerCell() * preset.rangeTiles())
-                .color(preset.color())
-                .flicker(DmProject.Flicker.builder().enabled(preset.flicker())
-                        .strength(preset.flickerStrength()).speed(preset.flickerSpeed()).build())
-                .build();
-    }
-
-    void addLightAt(double x, double y, LightPreset preset) {
-        DmProject.LightSource light = presetLight("light-" + UUID.randomUUID(), x, y, preset);
-        editorHistory.executeWithFog(
-                "Add light",
-                () -> {
-                    if (findLightById(light.getId()) == null) {
-                        state.getProject().getLighting().getLights().add(cloneLight(light));
-                    }
-                    state.setSelectedLight(findLightById(light.getId()));
-                    state.setSelectedLayer(null);
-                },
-                () -> state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(light.getId()))
-        );
     }
 
     java.util.concurrent.CompletableFuture<RemoteHostingController.Details> startRemoteHosting(
@@ -7901,7 +7467,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return remoteErrors;
     }
 
-    private void reportRemoteError(Throwable failure) {
+    void reportRemoteError(Throwable failure) {
         remoteErrorDialogs().report(failure);
     }
 
@@ -8339,7 +7905,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 changed.removeIf(key -> java.util.Objects.equals(before.get(key), after.get(key)));
                 RemoteProjectChanges.apply(state.getProject(), shown.project(), changed);
                 state.setSelectedLayer(state.getSelectedLayer() == null ? null : findLayerById(state.getSelectedLayer().getId()));
-                state.setSelectedLight(state.getSelectedLight() == null ? null : findLightById(state.getSelectedLight().getId()));
+                state.setSelectedLight(state.getSelectedLight() == null ? null : lightEditing.findLightById(state.getSelectedLight().getId()));
                 if (tokenEditing.findToken(state.getSelectedTokenId()) == null) state.setSelectedTokenId(null);
                 if (textEditing.findTextBox(state.getSelectedTextId()) == null) state.setSelectedTextId(null);
                 if (overlayEditing.findOverlay(state.getSelectedOverlayId()) == null) state.setSelectedOverlayId(null);
@@ -8977,11 +8543,11 @@ public class DungeonMasterMapToolApplication extends Application {
                     flushRemoteWorkspaceCommit();
                     if (stopping || state.isIoBusy() || remoteCommitPending || remoteWorkspaceGestureInProgress() || remoteModalShowing())
                         throw new IOException("The host is finishing an edit; wait and reopen the token menu.");
-                    var token = equipmentLightToken(lightId);
+                    var token = lightEditing.equipmentLightToken(lightId);
                     if (token == null || !expected.equals(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
                             state.getProject().getMap().getGrid().getPixelsPerCell())))
                         throw new IOException("The character light changed; reopen the token menu.");
-                    setCharacterLight(lightId, settings, "Change character light");
+                    lightEditing.setCharacterLight(lightId, settings, "Change character light");
                 }));
         saveHost.operations().register("workspace", new dmmt.remote.RemoteOperations.Endpoint() {
             @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> query(
@@ -9224,7 +8790,7 @@ public class DungeonMasterMapToolApplication extends Application {
         roomBarrier = null;
         roomPreview = null;
         this.state.setSelectedLayer(this.state.getSelectedLayer() == null ? null : findLayerById(this.state.getSelectedLayer().getId()));
-        this.state.setSelectedLight(this.state.getSelectedLight() == null ? null : findLightById(this.state.getSelectedLight().getId()));
+        this.state.setSelectedLight(this.state.getSelectedLight() == null ? null : lightEditing.findLightById(this.state.getSelectedLight().getId()));
         if (tokenEditing.findToken(this.state.getSelectedTokenId()) == null) {
             this.state.setSelectedTokenId(null);
         }
@@ -9277,34 +8843,6 @@ public class DungeonMasterMapToolApplication extends Application {
         return state.getProject().getImageLayers().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
     }
 
-    private DmProject.LightSource findLightById(String id) {
-        if (id == null) {
-            return null;
-        }
-        return state.getProject().getLighting().getLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
-    }
-
-    private DmProject.LightSource findAnyLightById(String id) {
-        DmProject.LightSource free = findLightById(id);
-        if (free != null || id == null) {
-            return free;
-        }
-        return state.getProject().effectiveLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
-    }
-
-    DmProject.LightSource pickNearestLight(double x, double y, double maxDistance) {
-        DmProject.LightSource nearest = null;
-        double best = maxDistance;
-        for (DmProject.LightSource light : state.getProject().getLighting().getLights()) {
-            double d = distance(x, y, light.getX(), light.getY());
-            if (d < best) {
-                best = d;
-                nearest = light;
-            }
-        }
-        return nearest;
-    }
-
     private void applyLayerBounds(String layerId, double x, double y, double width, double height) {
         DmProject.ImageLayer layer = findLayerById(layerId);
         if (layer == null) {
@@ -9331,26 +8869,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 .build();
     }
 
-    static DmProject.LightSource cloneLight(DmProject.LightSource source) {
-        return DmProject.LightSource.builder()
-                .id(source.getId())
-                .x(source.getX())
-                .y(source.getY())
-                .range(source.getRange())
-                .color(source.getColor())
-                .intensity(source.getIntensity())
-                .castsShadows(source.isCastsShadows())
-                .enabled(source.isEnabled())
-                .revealMode(source.getRevealMode())
-                .flicker(DmProject.Flicker.builder()
-                        .enabled(source.getFlicker() != null && source.getFlicker().isEnabled())
-                        .strength(source.getFlicker() != null ? source.getFlicker().getStrength() : Tuning.LIGHT_DEFAULT_FLICKER.get())
-                        .speed(source.getFlicker() != null ? source.getFlicker().getSpeed() : Tuning.LIGHT_DEFAULT_FLICKER_SPEED.get())
-                        .build())
-                .build();
-    }
-
-    private boolean same(double a, double b) {
+    boolean same(double a, double b) {
         return Math.abs(a - b) < 0.00001;
     }
 
@@ -9369,4 +8888,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final TextEditing textEditing = new TextEditing(this);
 
     final TokenEditing tokenEditing = new TokenEditing(this);
+
+    final LightEditing lightEditing = new LightEditing(this);
 }

@@ -746,7 +746,7 @@ class MapBuildingToolsTest {
             stage.show();
             try {
                 f.press(100, 70, MouseButton.SECONDARY, false);
-                ContextMenu menu = (ContextMenu) get(f.app, "activeLightMenu");
+                ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
                 assertNotNull(menu);
                 assertEquals(java.util.List.of("Locked", "Door", "Window", "Delete"),
                         menu.getItems().stream().filter(item -> !(item instanceof javafx.scene.control.SeparatorMenuItem))
@@ -757,10 +757,10 @@ class MapBuildingToolsTest {
                 f.api.execute("tools.undo", Map.of());
                 assertEquals("window", portal.getType());
                 menu.hide();
-                set(f.app, "activeLightMenu", null);
+                f.app.lightEditing.activeLightMenu = null;
                 f.api.execute("building.wallLayer", Map.of());
                 f.press(100, 70, MouseButton.SECONDARY, false);
-                assertNull(get(f.app, "activeLightMenu"));
+                assertNull(f.app.lightEditing.activeLightMenu);
             } finally {
                 stage.close();
             }
@@ -1195,7 +1195,7 @@ class MapBuildingToolsTest {
                 stage.show();
                 try {
                     f.press(30, 100, MouseButton.SECONDARY, false);
-                    ContextMenu menu = (ContextMenu) get(f.app, "activeLightMenu");
+                    ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
                     menu.getItems().stream().filter(item -> "Delete".equals(item.getText())).findFirst().orElseThrow().fire();
                     assertEquals(java.util.List.of(before, after), f.project.getInteractables());
                     DmProject.WallSegment replacement = f.project.getWalls().getLast();
@@ -1295,7 +1295,7 @@ class MapBuildingToolsTest {
                 stage.show();
                 try {
                     f.press(100, 100, MouseButton.SECONDARY, false);
-                    ContextMenu menu = (ContextMenu) get(f.app, "activeLightMenu");
+                    ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
                     var locked = (javafx.scene.control.CheckMenuItem) menu.getItems().stream()
                             .filter(item -> "Locked".equals(item.getText())).findFirst().orElseThrow();
                     assertFalse(locked.isSelected());

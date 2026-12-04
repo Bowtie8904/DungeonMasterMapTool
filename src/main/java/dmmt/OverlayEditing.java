@@ -463,11 +463,11 @@ final class OverlayEditing {
             }
         });
         menu.getItems().add(visible);
-        app.hideLightMenu();
-        app.activeLightMenu = menu;
+        app.lightEditing.hideLightMenu();
+        app.lightEditing.activeLightMenu = menu;
         menu.setOnHidden(e -> {
-            if (app.activeLightMenu == menu) {
-                app.activeLightMenu = null;
+            if (app.lightEditing.activeLightMenu == menu) {
+                app.lightEditing.activeLightMenu = null;
             }
         });
         menu.show(app.dmCanvas, screenX, screenY);

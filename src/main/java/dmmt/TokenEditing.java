@@ -140,8 +140,8 @@ final class TokenEditing {
                         : new dmmt.model.DaggerheartAdversary.CombatState(token.getAdversaryState().getMarkedHp(),
                         token.getAdversaryState().getMarkedStress(), token.getAdversaryState().getTokens(),
                         token.getAdversaryState().isDead()))
-                .light(token.getLight() == null ? null : DungeonMasterMapToolApplication.cloneLight(token.getLight()))
-                .equipmentLight(token.getEquipmentLight() == null ? null : DungeonMasterMapToolApplication.cloneLight(token.getEquipmentLight())).build();
+                .light(token.getLight() == null ? null : LightEditing.cloneLight(token.getLight()))
+                .equipmentLight(token.getEquipmentLight() == null ? null : LightEditing.cloneLight(token.getEquipmentLight())).build();
     }
 
     void applyTokenState(String id, DmProject.TokenInstance state) {
@@ -337,9 +337,9 @@ final class TokenEditing {
         items.addAll(tokenLightMenuItems(token));
         items.add(new SeparatorMenuItem());
         items.add(remove);
-        app.hideLightMenu();
-        app.activeLightMenu = new ContextMenu(items.toArray(new MenuItem[0]));
-        app.activeLightMenu.show(app.dmCanvas, screenX, screenY);
+        app.lightEditing.hideLightMenu();
+        app.lightEditing.activeLightMenu = new ContextMenu(items.toArray(new MenuItem[0]));
+        app.lightEditing.activeLightMenu.show(app.dmCanvas, screenX, screenY);
     }
 
     java.util.List<MenuItem> tokenLightMenuItems(DmProject.TokenInstance token) {
@@ -353,16 +353,16 @@ final class TokenEditing {
             items.add(addLight);
         } else {
             Menu lightMenu = new Menu("Light");
-            lightMenu.getItems().addAll(app.lightMenuItems(attached, false));
+            lightMenu.getItems().addAll(app.lightEditing.lightMenuItems(attached, false));
             items.add(lightMenu);
         }
         if (equipment != null && Tuning.ONLINE_CHARACTER_LIGHT_CONTROLS.get()) {
             Menu lightMenu = new Menu(attached == null ? "Light" : "Character light");
-            lightMenu.getItems().addAll(app.lightMenuItems(equipment, false));
+            lightMenu.getItems().addAll(app.lightEditing.lightMenuItems(equipment, false));
             MenuItem reset = new MenuItem("Reset character light");
             reset.setOnAction(e -> {
                 try {
-                    app.setCharacterLight(equipment.getId(), null, "Reset character light");
+                    app.lightEditing.setCharacterLight(equipment.getId(), null, "Reset character light");
                 } catch (IOException | IllegalArgumentException ex) {
                     Dialogs.error(app.primaryStage, "Could not reset character light", ex.getMessage());
                 }
@@ -491,7 +491,7 @@ final class TokenEditing {
     void addTokenLight(String id) {
         DmProject.TokenInstance token = findToken(id);
         if (token == null || token.getLight() != null) return;
-        DmProject.LightSource light = app.presetLight(DmProject.tokenLightId(id), token.getX(), token.getY(), DungeonMasterMapToolApplication.LightPreset.TORCH);
+        DmProject.LightSource light = app.lightEditing.presetLight(DmProject.tokenLightId(id), token.getX(), token.getY(), LightEditing.LightPreset.TORCH);
         DmProject.TokenInstance before = cloneToken(token);
         DmProject.TokenInstance after = cloneToken(token);
         after.setLight(light);

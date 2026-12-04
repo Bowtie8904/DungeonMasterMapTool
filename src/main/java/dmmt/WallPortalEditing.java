@@ -418,11 +418,11 @@ final class WallPortalEditing {
         MenuItem delete = new MenuItem("Delete");
         delete.setOnAction(e -> deleteInteractable(portal));
         menu.getItems().addAll(new SeparatorMenuItem(), delete);
-        app.hideLightMenu();
-        app.activeLightMenu = menu;
+        app.lightEditing.hideLightMenu();
+        app.lightEditing.activeLightMenu = menu;
         menu.setOnHidden(e -> {
-            if (app.activeLightMenu == menu) {
-                app.activeLightMenu = null;
+            if (app.lightEditing.activeLightMenu == menu) {
+                app.lightEditing.activeLightMenu = null;
             }
         });
         menu.show(app.dmCanvas, screenX, screenY);
@@ -471,7 +471,7 @@ final class WallPortalEditing {
             return badge;
         }
         double zoom = Math.max(0.01, app.state.getProject().getViews().getDmCamera().getZoom());
-        if (app.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / zoom) != null) {
+        if (app.lightEditing.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / zoom) != null) {
             return null;
         }
         return pickInteractableLine(worldX, worldY);
