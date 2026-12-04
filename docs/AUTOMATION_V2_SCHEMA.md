@@ -610,31 +610,28 @@ identities without snapshots; K's host-linked actor data is the snapshot half (s
 ### DM custom effects (K6)
 
 The DM effects dialog (`DmEffectsDialog`) builds an effect from typed presets; the host (`DmCustomEffects.create`) stores it on
-each selected character as a **typed v2 instance** on existing primitives. `DmCustomEffects.createV1` still builds the v1 instance
-(kept for saved effects and for the presets below that stay v1), and `DmCustomEffects.toV2` turns it into the v2 instance;
+each selected character as a typed instance on existing primitives (shared fixture `dm-custom-effects.json`: each dialog
+`definition` and the instance built from it):
 
-| v1 | v2 instance |
+| Dialog preset | Instance |
 |---|---|
-| `name`, `kind`, `until`, `text`, `id` | `key` and `name` (the name), `kind`, `until`, `text`, `id`; `stacking: "stack"` (the DM's **Replace** option replaces by name, as v1) |
-| `dmManaged: true` | kept on the instance as its protection marker (host-stamped, never authored; the converter rejects it on an effect a source applies) |
-| `modifiers` (stat, roll) | effect rules `modifiers-<i>`: passive `modify`, `hpSlots`/`stressSlots` a source-lifetime `grant` of `hp`/`stress` (folded into the track capacity by the browser and `DmCustomEffects.reconcileCapacity`), roll modifiers automatic before-roll `rollModifier` rules (`magicdamage`/`spelldamage` select the roll by that exact tag, `source:<tag>`) |
-| `rollOptions` (host-owned) | optional before-roll rules `option-<id>` (`rollModifier`, `dualityDice` advantage/disadvantage, `spend` costs, `defaultOn`, the effect's `selectionGroup`) that commit after the send like any option |
-| `actions` (host-owned resource actions) | action rules `action-<id>`: `spend` costs, then `change` (`clear`/`mark`/`gain`, Hope cleared down to 0 as v1's host) |
-| `dmUsesRemaining`, `dmUsesMax` | the number state `dmUses` (`initial` the remaining uses, `max` the total) and `while: state.dmUses > 0` |
-| uses spent by the selected option or action (no `dmConsumeOnRoll`) | each option and action rule starts with `require state.dmUses > 0` ("This effect has no uses remaining.") and ends with `setState dmUses = state.dmUses - 1`; the options share one selection group, so a roll spends one use, as v1 |
-| `dmConsumeOnRoll: <tag>` | an automatic after-roll rule `dm-use-on-roll` (`presentation.noReport`, description "Expires after <roll> rolls") whose condition is v1's matching (`event.roll.hasDuality` and the tag, or for a damage tag a non-Duality roll tagged `damage` and the tag); options and actions then spend no use |
+| name, kind, duration, text | `key` and `name` (the name), `kind`, `until`, `text`, `id`; `stacking: "stack"` (the DM's **Replace** option replaces by name) |
+| protection | `dmManaged: true` on the instance (host-stamped, never authored; an effect a source applies cannot carry it) |
+| stat and roll modifiers | effect rules `modifiers-<i>`: passive `modify`, `hpSlots`/`stressSlots` a source-lifetime `grant` of `hp`/`stress` (folded into the track capacity by the browser and `DmCustomEffects.reconcileCapacity`), roll modifiers automatic before-roll `rollModifier` rules (`magicdamage`/`spelldamage` select the roll by that exact tag, `source:<tag>`); a penalty die is a subtracted `rollModifier` die ([Subtracted dice](#subtracted-dice-m3b)) |
+| roll options | optional before-roll rules `option-<id>` (`rollModifier`, `dualityDice` advantage/disadvantage, `spend` costs, `defaultOn`, the effect's `selectionGroup`) that commit after the send like any option |
+| resource actions | action rules `action-<id>`: `spend` costs, then `change` (`clear`/`mark`/`gain`, Hope cleared down to 0) |
+| mitigation | the effect's own `damage.before` rules (see the L3 section) |
+| uses | the number state `dmUses` (`initial` the remaining uses, `max` the total) and `while: state.dmUses > 0` |
+| uses spent by the selected option or action | each option and action rule starts with `require state.dmUses > 0` ("This effect has no uses remaining.") and ends with `setState dmUses = state.dmUses - 1`; the options share one selection group, so a roll spends one use |
+| uses spent by rolls of a tag | an automatic after-roll rule `dm-use-on-roll` (`presentation.noReport`, description "Expires after <roll> rolls") whose condition matches the roll (`event.roll.hasDuality` and the tag, or for a damage tag a non-Duality roll tagged `damage` and the tag; shared fixture `rollMatching`); options and actions then spend no use |
 
 **Lifecycle and protection.** The use state is written by the option, action or after-roll rule's own batch (the instance is
 unchanged, so `DmEffectProtection` accepts it); the host's effect lifecycle settles `while` after the batch and removes the effect
-with its last use, as v1's `DmCustomEffects.consume`. Every v1 protection holds: the runtime reads `dmManaged` as a protected
-effect (`hasEffect(key, false)` ignores it, stacking and `removeEffect` keep it), the batch refuses to remove or replace it (403),
-and a saved sheet that adds, changes or drops it is refused except at its rest expiry; scene/session expiry and DM removal are
-unchanged. Host reads go through the P4 accessor: `DmCustomEffects.isV2`, `usesRemaining` (the saved `dmUses`, else its declared
-initial value) and `usesMax`, which the DM dialog shows. The v1 host paths (host-rolled DM options in `resolveCardOptionRoll`,
-`DmCustomEffects.consume`/`matchingRolls`, the plain-roll refusal of a DM option tag) apply only to v1 instances.
-
-**Refused (named blocker).** A damage **mitigation** preset converts since L3 (see that section) and a **penalty die** (`-1d6`, in
-a roll modifier or a roll option) since M3b, as subtracted `rollModifier` dice ([Subtracted dice](#subtracted-dice-m3b)).
+with its last use. The runtime reads `dmManaged` as a protected effect (`hasEffect(key, false)` ignores it, stacking and
+`removeEffect` keep it), the batch refuses to remove or replace it (403), and a saved sheet that adds, changes or drops it is
+refused except at its rest expiry; scene/session expiry and DM removal are unchanged. Host reads go through the accessor:
+`usesRemaining` (the saved `dmUses`, else its declared initial value) and `usesMax`, which the DM dialog shows. The sheet's
+use count and badges are read by `daggerheart/dm-effects.ts`.
 
 #### Subtracted dice (M3b)
 
@@ -3588,12 +3585,13 @@ names its selected v2 options in `weaponDamage.v2Options` (`[{source, rule}]`), 
 
 **The view.** `version()` is `V1` (an automation object without `rules`, including `{}`), `V2` (an object with
 `rules`) or `NONE` (absent, null or any other non-object value), and `origin()` says whether the stored or the
-catalog copy was read. `NONE` is host-only: TypeScript's `automationKind` calls every non-object `'v1'`, so a port
+catalog copy was read. `NONE` is host-only: TypeScript's `isAutomation` is false for every non-object, so a port
 must not read `NONE` as "TypeScript says v1". Like the host's v1 reads before P4, a `NONE` source has no automation
 to read; catalog validation rejects a non-object `automation`.
 
-- Task M3: there is no v1 view. `isLegacy()` is true for a `V1` source with at least one field (`{}` carries nothing),
-  `requireCurrent(name)` throws for it, and `legacyProblem(name)` is the message.
+- There is no v1 view. `isLegacy()` is true for a `V1` source with at least one field (`{}` carries nothing),
+  `requireCurrent(name)` throws for it, and `legacyProblem(name)` is the message ("Rewrite its automation as automation v2
+  (edit its catalog entry, or remove and re-add it on the sheet)").
 - `validate(category, name)` validates a v2 source as a single-entry catalog of the source's category and returns the
   validated `V2` view or the problem text (up to five `<path>: <message>` diagnostics). `v2(category, name)` returns
   the view or throws `IllegalArgumentException` naming the source. Catalog validation only logs problems at load,

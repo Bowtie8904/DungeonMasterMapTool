@@ -17,20 +17,7 @@ interface Case {
   expect: { sources?: unknown[]; diagnostics?: unknown[] };
 }
 
-const sharedCases = conformanceCases<Case>();
-
-/**
- * The catalog envelope version of a case's input, when it can be read without loading the catalog. The Java host still loads
- * version-1 envelopes; this loader rejects every one of them at /version, so the shared version-1 cases are skipped here.
- */
-function envelopeVersion(item: Case): unknown {
-  if (item.input.file) return (read(item.input.file) as { version?: unknown }).version;
-  if (item.input.text !== undefined) {
-    try { return (JSON.parse(item.input.text) as { version?: unknown } | null)?.version; } catch { return undefined; }
-  }
-  return (item.input.catalog as { version?: unknown } | null | undefined)?.version;
-}
-const cases = sharedCases.filter(item => envelopeVersion(item) !== 1);
+const cases = conformanceCases<Case>();
 
 function outcome(item: Case): Case['expect'] {
   const options: ValidationOptions = {};

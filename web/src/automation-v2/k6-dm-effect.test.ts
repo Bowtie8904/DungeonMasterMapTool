@@ -17,11 +17,11 @@ import type { Effect } from './schema';
 import FIXTURES from './__fixtures__/k6-dm-effect.json';
 
 type DmEffectInstance = Omit<Effect, 'duration'> & { id: string; until: Effect['duration']; dmManaged: true };
-interface FixtureCase { name: string; definition: unknown; v1: Record<string, unknown>; v2: DmEffectInstance | null; v2Blocker?: string }
+interface FixtureCase { name: string; definition: { name: string }; v2: DmEffectInstance | null }
 interface MatchingRow { consumeOn: string; tags: string[]; duality: boolean; spends: boolean }
 const FIXTURE = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as
   { cases: FixtureCase[]; rollMatching: MatchingRow[] };
-const fixture = (name: string): FixtureCase => structuredClone(FIXTURE.cases.find(entry => entry.v1.name === name)!);
+const fixture = (name: string): FixtureCase => structuredClone(FIXTURE.cases.find(entry => entry.definition.name === name)!);
 /** The Shaken instance whose uses a matching roll of that kind spends. */
 const shakenOn = (consumeOn: string): DmEffectInstance =>
   structuredClone((FIXTURES.shakenByConsumeOn as Record<string, unknown>)[consumeOn]) as DmEffectInstance;

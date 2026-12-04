@@ -11,9 +11,9 @@ import type { ActiveEffect } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import FIXTURES from './__fixtures__/k6-dm-effect-view.json';
 
-interface FixtureCase { v1: Record<string, unknown>; v2: Record<string, unknown> | null }
+interface FixtureCase { definition: { name: string }; v2: Record<string, unknown> | null }
 const FIXTURE = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as { cases: FixtureCase[] };
-const fixture = (name: string): FixtureCase => structuredClone(FIXTURE.cases.find(entry => entry.v1.name === name)!);
+const fixture = (name: string): FixtureCase => structuredClone(FIXTURE.cases.find(entry => entry.definition.name === name)!);
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '2d8+1', hands: 1, tier: 1 };
 
 function character(...effects: Record<string, unknown>[]) {

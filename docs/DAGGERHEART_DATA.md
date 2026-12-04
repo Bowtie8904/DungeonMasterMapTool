@@ -617,10 +617,12 @@ not supported any more: nothing converts or runs it. All maintained catalogs and
 appears, it is kept as it is, runs nowhere and is reported:
 
 - **Catalog files.** A source without `rules` is reported with the code `v1-source` ("Version-1 automation (no rules) is not
-  supported and does not run; rebuild this source in the entry editor"), with the file, entry ID, name and JSON Pointer. The
+  supported and does not run. Rewrite its automation as automation v2 (edit its catalog entry, or remove and re-add it on
+  the sheet)"), with the file, entry ID, name and JSON Pointer. The
   entry's text, stats and every other entry keep working. A Customize copy with such automation cannot be saved.
 - **Sheet rows and stored effects.** The sheet shows "Its automation is in the unsupported version-1 format, so its actions are
-  unavailable. Re-add it from the compendium, or rebuild its automation in the entry editor." on the row or effect.
+  unavailable. Rewrite its automation as automation v2 (edit its catalog entry, or remove and re-add it on the sheet)." on the
+  row or effect. The host reports the same when an action of such a source is attempted.
 
 Rebuild such an entry in the entry editor (see [Writing an entry](#writing-an-entry)), re-add the item from the compendium, or
 remove it.

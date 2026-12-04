@@ -211,10 +211,10 @@ describe('stored rolls, stored halved damage and the counterfactual end', () => 
 
   it('resolves a DM effect with mitigation presets (the host creates it as v2)', () => {
     const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as {
-      cases: { name: string; v1: Record<string, unknown>; v2: Record<string, unknown> | null }[] };
+      cases: { name: string; definition: Record<string, unknown>; v2: Record<string, unknown> | null }[] };
     const trace: unknown[] = [];
     let applied = 0;
-    for (const entry of fixture.cases.filter(item => item.v2 && JSON.stringify(item.v1).includes('"mitigation"'))) {
+    for (const entry of fixture.cases.filter(item => item.v2 && JSON.stringify(item.definition).toLowerCase().includes('mitigation'))) {
       for (let run = 0; run < 25; run++) {
         const c = baseSheet(random(700 + run));
         c.effects.push(structuredClone(entry.v2!) as never);

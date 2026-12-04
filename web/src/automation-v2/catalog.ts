@@ -72,7 +72,7 @@ export interface CatalogSources {
  * automation never runs. The stored data is kept as it is.
  */
 export const UNSUPPORTED_AUTOMATION = 'Its automation is in the unsupported version-1 format, so its actions are unavailable. '
-  + 'Re-add it from the compendium, or rebuild its automation in the entry editor.';
+  + 'Rewrite its automation as automation v2 (edit its catalog entry, or remove and re-add it on the sheet).';
 
 /**
  * Whether a source's automation is non-empty and not a v2 block (an empty object or no automation carries nothing). Such
@@ -98,7 +98,7 @@ export function unsupportedEffectAutomation(effect: unknown): boolean {
 }
 
 /** The diagnostic message (code `v1-source`) of an automation source that is not a v2 block. */
-export const UNSUPPORTED_SOURCE = 'Version-1 automation (no rules) is not supported and does not run; rebuild this source in the entry editor';
+export const UNSUPPORTED_SOURCE = 'Version-1 automation (no rules) is not supported and does not run. Rewrite its automation as automation v2 (edit its catalog entry, or remove and re-add it on the sheet)';
 
 /** Malformed containers are skipped here; the structural validator that runs afterwards reports them with their JSON Pointer. */
 function visitSources(entries: unknown[], visit: (source: CatalogSource, path: string, entry: boolean) => void): void {
