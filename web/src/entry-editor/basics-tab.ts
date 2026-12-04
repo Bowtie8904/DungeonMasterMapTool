@@ -1,13 +1,17 @@
 // Task CE4: the Basics tab (mockup Main.html): the entry's name, its category's fields, its card text with simple bold / italic /
 // list buttons, its feature or features, "More" (picture, id) and a live preview of the card. Every control writes one field of
-// the entry; values the editor does not offer (an unusual domain, a custom range) are kept and shown as they are.
+// the entry; values the editor does not offer (an unusual domain, a custom range) are kept and shown as they are. Task CE7: features
+// and spells are added, moved and removed here too (parts.ts).
 
 import { isObject } from '../automation-v2/diagnostics';
 import { markdownBlock } from '../compendium';
-import { BASICS_FIELDS, CATEGORY_KIND, EDITOR_WORDS, LINK_WORDS, META_WORDS, type BasicsField, words } from './editor-words';
+import { BASICS_FIELDS, CATEGORY_KIND, EDITOR_WORDS, LINK_WORDS, META_WORDS, PART_WORDS, type BasicsField, words } from './editor-words';
 import type { EntryItem } from './host-api';
 import { childPointer, type EntryModel } from './model';
-import { el, focusKey, row, select, button } from './ui';
+import {
+  addPart, addSingleFeature, hasSingleFeature, movePart, partLists, removable, removePart, removeSingleFeature, renamePart, type PartList,
+} from './parts';
+import { ask, el, focusKey, row, select, button } from './ui';
 
 export interface BasicsEnv {
   model: EntryModel;
@@ -165,6 +169,101 @@ function preview(model: EntryModel): HTMLElement {
   return Object.assign(box, { draw });
 }
 
+/** A part's name or text: always written as text (a part needs both), never removed while the GM types. */
+function partInput(model: EntryModel, pointer: string, label: string, write: (value: string) => void): HTMLInputElement {
+  const value = model.get(pointer);
+  const input = focusKey(el('input', { type: 'text', value: typeof value === 'string' ? value : '' }), pointer);
+  input.setAttribute('aria-label', label);
+  input.addEventListener('input', () => write(input.value));
+  return input;
+}
+
+/** A button that moves the focus key along with what it changes, so the redrawn screen focuses the same part. */
+function partButton(text: string, label: string, focus: string, next: () => string, run: () => unknown, disabled = false): HTMLButtonElement {
+  const item = focusKey(button(text, () => { item.dataset.focus = next(); return run(); }, { ariaLabel: label, disabled }), focus);
+  return item;
+}
+
+const partName = (item: Record<string, unknown>, fallback: string) => typeof item.name === 'string' && item.name.trim() ? item.name : fallback;
+
+/** The features or spells of an entry: each one's name and text, moving and removing them, and adding one at the end. */
+function partGroup(model: EntryModel, key: PartList): HTMLElement | undefined {
+  const allowed = partLists(model.category, model.entry).includes(key);
+  const list = model.entry[key];
+  const items = Array.isArray(list) ? list : [];
+  if (!allowed && !items.length) return undefined;
+  const features = key === 'features';
+  const box = el('fieldset', { class: 'ee-group' }, el('legend', {}, features ? EDITOR_WORDS.features : EDITOR_WORDS.spells));
+  const classKind = features && model.category === 'classes' && model.entry.kind === 'class';
+  let held = false;
+  items.forEach((item, i) => {
+    if (!isObject(item)) return;
+    const at = `/${key}/${i}`;
+    const name = partName(item, words(features ? PART_WORDS.featureNumber : PART_WORDS.spellNumber, { n: i + 1 }));
+    const tools = el('div', { class: 'ee-part-tools' },
+      partButton(EDITOR_WORDS.moveUp, words(PART_WORDS.moveUpLabel, { name }), `${at}#up`, () => i - 1 > 0 ? `/${key}/${i - 1}#up` : `/${key}/${i - 1}#down`,
+        () => movePart(model, key, i, -1), i === 0),
+      partButton(EDITOR_WORDS.moveDown, words(PART_WORDS.moveDownLabel, { name }), `${at}#down`,
+        () => i + 2 < items.length ? `/${key}/${i + 1}#down` : `/${key}/${i + 1}#up`, () => movePart(model, key, i, 1), i === items.length - 1));
+    if (removable(model, key, i)) {
+      tools.append(partButton(EDITOR_WORDS.remove, words(PART_WORDS.removeLabel, { name }), `${at}#remove`, () => `/${key}#add`, async () => {
+        const consequence = features ? PART_WORDS.removeNew : PART_WORDS.removeSpell;
+        if (await ask(words(PART_WORDS.removeTitle, { name }), consequence, PART_WORDS.removeYes, PART_WORDS.removeNo)) removePart(model, key, i);
+      }));
+    } else held = true;
+    const part = el('div', { class: 'ee-part' }, el('div', { class: 'ee-part-head' }, el('strong', {}, name), tools),
+      row(EDITOR_WORDS.partName, partInput(model, `${at}/name`, `${EDITOR_WORDS.partName}: ${name}`, value => renamePart(model, key, i, value))));
+    if (classKind) part.append(row(PART_WORDS.kind, kindSelect(model, at, name)));
+    part.append(row(EDITOR_WORDS.partText, cardText(model, `${at}/text`, `${EDITOR_WORDS.partText}: ${name}`)));
+    box.append(part);
+  });
+  if (held && allowed) box.append(el('small', { class: 'ee-help' }, PART_WORDS.removeHeld));
+  if (allowed) {
+    const add = partButton(features ? PART_WORDS.addFeature : PART_WORDS.addSpell, features ? PART_WORDS.addFeature : PART_WORDS.addSpell,
+      `/${key}#add`, () => `/${key}/${items.length}/name`, () => addPart(model, key));
+    box.append(el('div', { class: 'ee-part-add' }, add, el('small', { class: 'ee-help' }, PART_WORDS.newHelp)));
+  }
+  return box;
+}
+
+/** A class feature's kind: a Hope feature or a class feature (a value the editor does not offer is kept and shown). */
+function kindSelect(model: EntryModel, at: string, name: string): HTMLSelectElement {
+  const pointer = `${at}/type`;
+  const value = model.get(pointer);
+  const options: Array<{ value: string; label: string }> = [{ value: 'hope', label: PART_WORDS.hopeFeature }, { value: 'class', label: PART_WORDS.classFeature }];
+  if (value === undefined) options.unshift({ value: '', label: EDITOR_WORDS.notSet });
+  else if (typeof value === 'string' && !options.some(option => option.value === value))
+    options.push({ value, label: value === 'subclass' ? PART_WORDS.subclassFeature : value });
+  const control = focusKey(select(options, typeof value === 'string' ? value : '', `${PART_WORDS.kind}: ${name}`), pointer);
+  control.addEventListener('change', () => { if (control.value) model.set(pointer, control.value); });
+  return control;
+}
+
+/** An armor's or weapon's feature: its name and text, removing it, or adding one when it has none. */
+function singleFeature(model: EntryModel): HTMLElement | undefined {
+  const feature = model.entry.feature;
+  const allowed = hasSingleFeature(model.category);
+  if (!isObject(feature)) {
+    if (!allowed) return undefined;
+    const add = partButton(PART_WORDS.addFeature, PART_WORDS.addFeature, '/feature#add', () => '/feature/name', () => addSingleFeature(model));
+    return el('fieldset', { class: 'ee-group' }, el('legend', {}, EDITOR_WORDS.feature),
+      el('div', { class: 'ee-part-add' }, add, el('small', { class: 'ee-help' }, PART_WORDS.newHelp)));
+  }
+  const name = partName(feature, EDITOR_WORDS.feature);
+  const box = el('fieldset', { class: 'ee-group' }, el('legend', {}, EDITOR_WORDS.feature));
+  if (allowed) {
+    const kind = CATEGORY_KIND[model.category] ?? model.category;
+    box.append(el('div', { class: 'ee-part-tools' }, partButton(EDITOR_WORDS.remove, words(PART_WORDS.removeLabel, { name }), '/feature#remove',
+      () => '/feature#add', async () => {
+        if (await ask(words(PART_WORDS.removeTitle, { name }), words(PART_WORDS.removeSingle, { kind }), PART_WORDS.removeYes, PART_WORDS.removeNo))
+          removeSingleFeature(model);
+      })));
+  }
+  box.append(row(EDITOR_WORDS.featureName, partInput(model, '/feature/name', EDITOR_WORDS.featureName, value => model.set('/feature/name', value))),
+    row(EDITOR_WORDS.featureText, cardText(model, '/feature/text', EDITOR_WORDS.featureText)));
+  return box;
+}
+
 /** The Basics tab. */
 export function basicsTab(env: BasicsEnv): HTMLElement {
   const model = env.model;
@@ -180,25 +279,11 @@ export function basicsTab(env: BasicsEnv): HTMLElement {
   if (fields.length) form.append(grid);
   if (typeof entry.text === 'string' || !Array.isArray(entry.features))
     form.append(row(EDITOR_WORDS.cardText, cardText(model, '/text', EDITOR_WORDS.cardText), EDITOR_WORDS.cardTextHelp));
-  if (isObject(entry.feature)) {
-    const box = el('fieldset', { class: 'ee-group' }, el('legend', {}, EDITOR_WORDS.feature),
-      row(EDITOR_WORDS.featureName, textInput(model, '/feature/name', EDITOR_WORDS.featureName, false)),
-      row(EDITOR_WORDS.featureText, cardText(model, '/feature/text', EDITOR_WORDS.featureText)));
-    form.append(box);
-  }
+  const single = singleFeature(model);
+  if (single) form.append(single);
   for (const key of ['features', 'spells'] as const) {
-    const list = entry[key];
-    if (!Array.isArray(list) || !list.length) continue;
-    const box = el('fieldset', { class: 'ee-group' }, el('legend', {}, key === 'features' ? EDITOR_WORDS.features : EDITOR_WORDS.spells));
-    list.forEach((item, i) => {
-      if (!isObject(item)) return;
-      const at = `/${key}/${i}`;
-      const name = typeof item.name === 'string' ? item.name : '';
-      box.append(el('div', { class: 'ee-part' },
-        row(EDITOR_WORDS.partName, textInput(model, `${at}/name`, `${EDITOR_WORDS.partName}: ${name}`, false)),
-        ...typeof item.text === 'string' ? [row(EDITOR_WORDS.partText, cardText(model, `${at}/text`, `${EDITOR_WORDS.partText}: ${name}`))] : []));
-    });
-    form.append(box);
+    const box = partGroup(model, key);
+    if (box) form.append(box);
   }
   const more = el('details', { class: 'ee-more' }, el('summary', {}, EDITOR_WORDS.more), el('p', { class: 'ee-help' }, EDITOR_WORDS.moreHelp),
     row(EDITOR_WORDS.image, textInput(model, '/image', EDITOR_WORDS.image, false), EDITOR_WORDS.imageHelp),

@@ -13,6 +13,10 @@ import {
   listCategories, listEntries, loadEntry, saveAsNew, saveEntry, type CategoryItem, type EditorHttp, type EntryItem,
 } from './host-api';
 import { automationSources, EntryModel, OpenSteps, textNamesFor, type ModelChange } from './model';
+import { followSource, sourceOwner } from './parts';
+
+/** A feature's or spell's name or text (Basics). */
+const PART_POINTER = /^\/(?:(?:features|spells)\/\d+|feature)\/(?:name|text)$/;
 import { ask, button, el, focusKey, isArrow, row, select } from './ui';
 import { isKey } from '../chat';
 import { STEPS } from './descriptors';
@@ -60,6 +64,8 @@ export class EntryEditor {
   /** JSON typed in the expert view and not applied yet: unsaved work, kept across redraws. */
   private jsonDraft?: string;
   private source = '/automation';
+  /** The object holding the chosen automation when the screen was last drawn (the entry, a feature, a spell), to follow it. */
+  private sourceHolder?: { entry: Record<string, unknown>; owner: unknown };
   private live: Array<() => void> = [];
   private checks: Check[] = [];
   private hostProblems: Check[] = [];
@@ -224,6 +230,10 @@ export class EntryEditor {
   private changed(change: ModelChange): void {
     this.hostProblems = [];
     this.runChecks();
+    if (change.structural && this.model) {
+      // Task CE7: the chosen automation follows its feature or spell when parts are added, moved or removed.
+      this.source = followSource(this.model.entry, this.source, this.sourceHolder?.owner, this.sourceHolder?.entry === this.model.entry);
+    }
     if (change.structural) this.drawMain();
     else {
       for (const update of this.live) update();
@@ -303,6 +313,7 @@ export class EntryEditor {
       tabBar.append(tab);
     }
     const content = el('div', { class: 'ee-content', role: 'tabpanel' });
+    this.sourceHolder = { entry: model.entry, owner: sourceOwner(model.entry, this.source) };
     switch (this.tab) {
       case 'basics': content.append(basicsTab({ model, live: this.live, links: category => this.links.get(category) })); break;
       case 'automation': content.append(automationTab({
@@ -355,7 +366,7 @@ export class EntryEditor {
       }
       if (check.action) actions.append(button(check.action.label, check.action.run, { class: 'link' }));
       if (check.rule || check.step) actions.append(button(check.step ? EDITOR_WORDS.goToStep : EDITOR_WORDS.goTo, () => this.goTo(check), { class: 'link' }));
-      else if (check.pointer.startsWith('/name') || check.pointer === '' || LINK_POINTERS.has(check.pointer)) actions.append(button(EDITOR_WORDS.goTo, () => { this.tab = 'basics'; this.drawMain(); }, { class: 'link' }));
+      else if (check.pointer.startsWith('/name') || check.pointer === '' || LINK_POINTERS.has(check.pointer) || PART_POINTER.test(check.pointer)) actions.append(button(EDITOR_WORDS.goTo, () => { this.tab = 'basics'; this.drawMain(); }, { class: 'link' }));
       item.append(actions);
       list.append(item);
     }

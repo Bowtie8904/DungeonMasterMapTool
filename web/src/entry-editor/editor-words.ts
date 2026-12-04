@@ -627,3 +627,31 @@ export const META_WORDS = { level: 'Level {n}', tier: 'Tier {n}', recall: 'Recal
 export function words(template: string, values: Record<string, string | number> = {}): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] !== undefined ? String(values[key]) : match);
 }
+
+/**
+ * Task CE7: adding, renaming, moving and removing an entry's features and spells (Basics, parts.ts). A new part's name and text are
+ * written by the GM: nothing here is ever put into the entry.
+ */
+export const PART_WORDS = {
+  addFeature: '+ Add a feature',
+  addSpell: '+ Add a spell',
+  featureNumber: 'Feature {n}',
+  spellNumber: 'Spell {n}',
+  kind: 'Kind',
+  hopeFeature: 'Hope feature',
+  classFeature: 'Class feature',
+  subclassFeature: 'Subclass feature',
+  moveUpLabel: 'Move “{name}” up',
+  moveDownLabel: 'Move “{name}” down',
+  removeLabel: 'Remove “{name}”',
+  newHelp: 'A new one starts empty: write the name and the text players see.',
+  removeTitle: 'Remove “{name}”?',
+  removeYes: 'Remove it',
+  removeNo: 'Keep it',
+  removeNew: 'It was added since the last save, so no character has it yet.',
+  removeSpell: 'Characters who have this grimoire lose the spell from their card the next time their sheet loads. A character whose spells were changed by hand keeps their own list.',
+  removeSingle: 'Characters who carry this {kind} lose the feature from their copy the next time their sheet loads. A character whose copy of the feature was changed by hand keeps it.',
+  removeHeld: 'A saved feature cannot be removed here: characters who learned it could no longer open their sheet. Renaming and moving it is safe; characters keep it.',
+  nameMissing: 'Write the name players see.',
+  textMissing: 'Write the text players see.',
+} as const;

@@ -58,6 +58,15 @@ The editor works on the entry's JSON directly. Each card and field edits a JSON 
 hidden fields (`_editorOriginal`, `_catalogFeatureId`, ids) are carried along untouched. Rule and step ids are
 generated for new items and kept for existing ones.
 
+Features and spells (task CE7, `web/src/entry-editor/parts.ts`): Basics adds, renames, moves and removes the `features[]` of
+classes, subclasses, ancestries, communities and transformations, the `spells[]` of grimoires, and the single `feature` of armor
+and weapons. A new part starts with an empty name and text that the checks require the GM to write. Characters link a learned
+feature by `CatalogFiles.featureId` (its `_catalogFeatureId`, else entry ID, position and name), and saved sheets store it as a
+reference the host must find to open the sheet. So a new feature gets its own `_catalogFeatureId` (`randomId()`), and before a saved
+feature without one is renamed or moved the editor writes its current identity into `_catalogFeatureId`. A saved feature cannot be
+removed in the editor (a sheet whose learned feature is gone does not open); one added since the last save can. Removing a spell or
+an equipment feature asks first: characters' copies follow the catalog unless they were changed by hand.
+
 ### Formulas as menus (`web/src/entry-editor/expressions.ts`)
 
 Two-way pattern mapping built on `parseExpression`:

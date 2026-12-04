@@ -542,6 +542,10 @@ button.share-icon:disabled { opacity: .25; }
 .ee-editor input.invalid, .ee-editor textarea.invalid { border-color: #e57373; }
 .ee-editor textarea { width: 100%; box-sizing: border-box; }
 .ee-group { border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; margin: 6px 0; }
+.ee-part + .ee-part { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 6px; }
+.ee-part-head, .ee-part-tools, .ee-part-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ee-part-head { justify-content: space-between; }
+.ee-part-add { margin-top: 8px; }
 .ee-more > summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
 .ee-basics { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; align-items: start; }
 .ee-basics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 10px; }
