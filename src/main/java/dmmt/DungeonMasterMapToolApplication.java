@@ -338,20 +338,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private int metricsFrames;
     private long metricsNanosSum;
     private long metricsNanosMax;
-    boolean fogDragging;
-    private double fogDragStartWorldX;
-    private double fogDragStartWorldY;
-    private double fogLastWorldX;
-    private double fogLastWorldY;
-    private double fogCurrentWorldX;
-    private double fogCurrentWorldY;
-    private FogMask.Snapshot fogBeforeSnapshot;
     private FogMask.Snapshot lightDragFogBefore;
     FogMask.Snapshot tokenDragFogBefore;
-    BitSet roomBarrier;
-    private long roomBarrierSignature;
-    RoomFillService.Result roomPreview;
-    boolean roomHidePreview;
     boolean hoverInsideCanvas;
     boolean geometryPreviewHover;
     double hoverWorldX;
@@ -518,7 +506,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
         @Override
         public boolean gestureInProgress() {
-            return canvasMouseDown || fogDragging;
+            return canvasMouseDown || fogEditing.fogDragging;
         }
 
         @Override
@@ -994,7 +982,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
         stage.focusedProperty().addListener((obs, was, focused) -> {
             if (!focused) {
-                roomHidePreview = false;
+                fogEditing.roomHidePreview = false;
                 groupSelection.finishNudge();
                 playerViewport.finishPlayerViewportDrag();
                 mapSession.autoSaveIfDirty();
@@ -1187,8 +1175,8 @@ public class DungeonMasterMapToolApplication extends Application {
             boolean enabled = fogToggleButton.isSelected();
             editorHistory.executeWithFog(
                     enabled ? "Enable fog" : "Disable fog",
-                    () -> setFogEnabled(enabled),
-                    () -> setFogEnabled(!enabled)
+                    () -> fogEditing.setFogEnabled(enabled),
+                    () -> fogEditing.setFogEnabled(!enabled)
             );
             status(enabled ? "Fog enabled." : "Fog disabled (reveals are kept).");
         });
@@ -1196,8 +1184,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 toolButtons.get(EditorTool.REVEAL_BRUSH), toolButtons.get(EditorTool.HIDE_BRUSH),
                 toolButtons.get(EditorTool.REVEAL_RECT), toolButtons.get(EditorTool.HIDE_RECT));
         HBox fogFillRow = row(
-                Icons.button(MaterialDesignE.EYE_OUTLINE, "Reveal the whole map", () -> fillFog(true)),
-                Icons.button(MaterialDesignE.EYE_OFF_OUTLINE, "Cover the whole map with fog", () -> fillFog(false)),
+                Icons.button(MaterialDesignE.EYE_OUTLINE, "Reveal the whole map", () -> fogEditing.fillFog(true)),
+                Icons.button(MaterialDesignE.EYE_OFF_OUTLINE, "Cover the whole map with fog", () -> fogEditing.fillFog(false)),
                 toolButtons.get(EditorTool.REVEAL_ROOM),
                 Icons.separator(),
                 brushSlider());
@@ -3134,15 +3122,15 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.sceneProperty().addListener((obs, oldScene, scene) -> {
             if (scene != null) {
                 groupSelection.installNudgeFocusListener(scene);
-                installRoomPreviewKeyFilter(scene);
+                fogEditing.installRoomPreviewKeyFilter(scene);
             }
         });
         if (dmCanvas.getScene() != null) {
             groupSelection.installNudgeFocusListener(dmCanvas.getScene());
-            installRoomPreviewKeyFilter(dmCanvas.getScene());
+            fogEditing.installRoomPreviewKeyFilter(dmCanvas.getScene());
         }
         dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.ANY, event ->
-                roomHidePreview = event.isShiftDown());
+                fogEditing.roomHidePreview = event.isShiftDown());
         dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
             groupSelection.finishNudge();
             canvasMouseDown = true;
@@ -3323,7 +3311,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             if (event.isAltDown()) {
                 event.consume();
-                if (event.getDeltaY() == 0 || fogDragging
+                if (event.getDeltaY() == 0 || fogEditing.fogDragging
                         || overlayEditing.draftOverlay != null || pingArmed || playerWindow.laserActive || laserToolActive) {
                     return;
                 }
@@ -3430,7 +3418,7 @@ public class DungeonMasterMapToolApplication extends Application {
             playerViewport.showViewportTitleTooltip(false);
             hoverInsideCanvas = false;
             geometryPreviewHover = false;
-            roomPreview = null;
+            fogEditing.roomPreview = null;
             hideBrushSizeLabel();
             if (laserToolActive && !event.isPrimaryButtonDown()) {
                 playerWindow.laserTrail.clear();
@@ -3542,7 +3530,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (state.getActiveTool() == EditorTool.REVEAL_ROOM) {
-                revealRoomAt(world.x(), world.y(), !event.isShiftDown());
+                fogEditing.revealRoomAt(world.x(), world.y(), !event.isShiftDown());
                 return;
             }
             if (state.getActiveTool() == EditorTool.ROOM_LABEL) {
@@ -3559,16 +3547,16 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (mask == null) {
                     return;
                 }
-                fogDragging = true;
-                fogDragStartWorldX = world.x();
-                fogDragStartWorldY = world.y();
-                fogLastWorldX = world.x();
-                fogLastWorldY = world.y();
-                fogCurrentWorldX = world.x();
-                fogCurrentWorldY = world.y();
-                fogBeforeSnapshot = mask.snapshot();
+                fogEditing.fogDragging = true;
+                fogEditing.fogDragStartWorldX = world.x();
+                fogEditing.fogDragStartWorldY = world.y();
+                fogEditing.fogLastWorldX = world.x();
+                fogEditing.fogLastWorldY = world.y();
+                fogEditing.fogCurrentWorldX = world.x();
+                fogEditing.fogCurrentWorldY = world.y();
+                fogEditing.fogBeforeSnapshot = mask.snapshot();
                 if (!state.getActiveTool().rect()) {
-                    mask.applyCircle(world.x(), world.y(), brushRadiusWorld(), state.getActiveTool().reveal());
+                    mask.applyCircle(world.x(), world.y(), fogEditing.brushRadiusWorld(), state.getActiveTool().reveal());
                 }
                 return;
             }
@@ -3827,15 +3815,15 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (fogDragging) {
+            if (fogEditing.fogDragging) {
                 FogMask mask = state.getProject().getFog().getMask();
-                fogCurrentWorldX = world.x();
-                fogCurrentWorldY = world.y();
+                fogEditing.fogCurrentWorldX = world.x();
+                fogEditing.fogCurrentWorldY = world.y();
                 if (mask != null && !state.getActiveTool().rect()) {
-                    paintBrushSegment(mask, fogLastWorldX, fogLastWorldY, world.x(), world.y());
+                    fogEditing.paintBrushSegment(mask, fogEditing.fogLastWorldX, fogEditing.fogLastWorldY, world.x(), world.y());
                 }
-                fogLastWorldX = world.x();
-                fogLastWorldY = world.y();
+                fogEditing.fogLastWorldX = world.x();
+                fogEditing.fogLastWorldY = world.y();
                 return;
             }
 
@@ -3971,26 +3959,26 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
 
-            if (fogDragging) {
-                fogDragging = false;
+            if (fogEditing.fogDragging) {
+                fogEditing.fogDragging = false;
                 FogMask mask = state.getProject().getFog().getMask();
-                if (mask != null && fogBeforeSnapshot != null) {
+                if (mask != null && fogEditing.fogBeforeSnapshot != null) {
                     if (state.getActiveTool().rect()) {
                         mask.applyRect(
-                                Math.min(fogDragStartWorldX, fogCurrentWorldX),
-                                Math.min(fogDragStartWorldY, fogCurrentWorldY),
-                                Math.abs(fogCurrentWorldX - fogDragStartWorldX),
-                                Math.abs(fogCurrentWorldY - fogDragStartWorldY),
+                                Math.min(fogEditing.fogDragStartWorldX, fogEditing.fogCurrentWorldX),
+                                Math.min(fogEditing.fogDragStartWorldY, fogEditing.fogCurrentWorldY),
+                                Math.abs(fogEditing.fogCurrentWorldX - fogEditing.fogDragStartWorldX),
+                                Math.abs(fogEditing.fogCurrentWorldY - fogEditing.fogDragStartWorldY),
                                 state.getActiveTool().reveal());
                     }
-                    FogMask.Snapshot before = fogBeforeSnapshot;
+                    FogMask.Snapshot before = fogEditing.fogBeforeSnapshot;
                     FogMask.Snapshot after = mask.snapshot();
                     if (!before.sameBits(after)) {
                         String label = state.getActiveTool().reveal() ? "Reveal fog" : "Hide fog";
                         editorHistory.record(label, () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
                     }
                 }
-                fogBeforeSnapshot = null;
+                fogEditing.fogBeforeSnapshot = null;
                 return;
             }
 
@@ -4103,8 +4091,8 @@ public class DungeonMasterMapToolApplication extends Application {
             draggingLight = false;
             panningDmCamera = false;
             playerViewport.draggingPlayerViewport = false;
-            fogDragging = false;
-            fogBeforeSnapshot = null;
+            fogEditing.fogDragging = false;
+            fogEditing.fogBeforeSnapshot = null;
         });
     }
 
@@ -4225,7 +4213,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         key = java.util.Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
         boolean dynamic = state.getActiveTool() != EditorTool.SELECT || tokenEditing.resizingToken || tokenEditing.rotatingToken || overlayEditing.draftOverlay != null || wallEditing.draftWall != null
-                || textEditing.draftText != null || fogDragging || groupSelection.marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
+                || textEditing.draftText != null || fogEditing.fogDragging || groupSelection.marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
                 || !state.getProject().getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
         if (!dynamic && key.equals(dmOverlayKey)) {
             return;
@@ -4515,22 +4503,11 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     boolean interactionInProgress() {
-        return tokenEditing.draggingToken || tokenEditing.resizingToken || tokenEditing.rotatingToken || draggingLayer || resizingLayer || draggingLight || fogDragging || overlayEditing.draggingOverlay || overlayEditing.resizingOverlay
+        return tokenEditing.draggingToken || tokenEditing.resizingToken || tokenEditing.rotatingToken || draggingLayer || resizingLayer || draggingLight || fogEditing.fogDragging || overlayEditing.draggingOverlay || overlayEditing.resizingOverlay
                 || textEditing.draggingText || textEditing.resizingTextHandle >= 0 || textEditing.draftText != null
                 || playerViewport.draggingPlayerViewport || panningDmCamera
                 || (wallEditing.draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
                 || overlayEditing.draftOverlay != null;
-    }
-
-    private void installRoomPreviewKeyFilter(Scene scene) {
-        scene.addEventFilter(javafx.scene.input.KeyEvent.ANY, event -> {
-            if (event.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED
-                    || event.getEventType() == javafx.scene.input.KeyEvent.KEY_RELEASED) {
-                roomHidePreview = event.getCode() == KeyCode.SHIFT
-                        ? event.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED
-                        : event.isShiftDown();
-            }
-        });
     }
 
     interface IoWork<T> {
@@ -4737,8 +4714,8 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void cancelActiveTool() {
         playerViewport.finishPlayerViewportDrag();
-        if (fogDragging) {
-            editorHistory.restoreFog(fogBeforeSnapshot);
+        if (fogEditing.fogDragging) {
+            editorHistory.restoreFog(fogEditing.fogBeforeSnapshot);
         }
         if (measureDraft != null) {
             cancelMeasureDraft();
@@ -4806,7 +4783,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (state.getActiveTool() != EditorTool.SELECT) {
             setMeasureMode(null);
         }
-        roomPreview = null;
+        fogEditing.roomPreview = null;
         geometryPreviewHover = false;
         if (state.getActiveTool() == EditorTool.TEXT || state.getActiveTool() == EditorTool.ROOM_LABEL) {
             if (!state.getProject().isTextLayerVisible()) {
@@ -4818,8 +4795,8 @@ public class DungeonMasterMapToolApplication extends Application {
         if (state.getActiveTool().isWallTool() && !renderer.isWallLayerVisible()) {
             wallEditing.setWallLayerVisible(true);
         }
-        fogDragging = false;
-        fogBeforeSnapshot = null;
+        fogEditing.fogDragging = false;
+        fogEditing.fogBeforeSnapshot = null;
         overlayEditing.draftOverlay = null;
         wallEditing.draftWall = null;
         toolButtons.forEach((key, button) -> button.setSelected(key == state.getActiveTool()));
@@ -4855,135 +4832,9 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private double brushRadiusWorld() {
-        return brushSize.get() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
-    }
-
-    private void paintBrushSegment(FogMask mask, double fromX, double fromY, double toX, double toY) {
-        double radius = brushRadiusWorld();
-        double length = distance(fromX, fromY, toX, toY);
-        double step = Math.max(mask.getCellSize(), radius / 2.0);
-        int steps = Math.max(1, (int) Math.ceil(length / step));
-        for (int i = 1; i <= steps; i++) {
-            double t = (double) i / steps;
-            mask.applyCircle(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, radius, state.getActiveTool().reveal());
-        }
-    }
-
-    private void fillFog(boolean reveal) {
-        FogMask mask = state.getProject().getFog().getMask();
-        if (mask == null) {
-            return;
-        }
-        FogMask.Snapshot before = mask.snapshot();
-        mask.applyRect(mask.getOriginX(), mask.getOriginY(), mask.getWidth(), mask.getHeight(), reveal);
-        FogMask.Snapshot after = mask.snapshot();
-        if (!before.sameBits(after)) {
-            editorHistory.record(reveal ? "Reveal all fog" : "Hide all fog", () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
-        }
-        status(reveal ? "Revealed the whole map." : "Covered the whole map with fog.");
-    }
-
-    private void setFogEnabled(boolean enabled) {
-        state.getProject().getFog().setEnabled(enabled);
-        syncControlsFromProject();
-    }
-
     private void setTimeOfDay(String presetName) {
         state.getProject().getLighting().setTimeOfDayPreset(presetName);
         syncControlsFromProject();
-    }
-
-    RoomFillService.Result roomAt(double worldX, double worldY) {
-        FogMask mask = state.getProject().getFog().getMask();
-        if (mask == null) {
-            return null;
-        }
-        long signature = RoomFillService.geometrySignature(mask, state.getProject().getWalls(), state.getProject().getInteractables());
-        if (roomBarrier == null || signature != roomBarrierSignature) {
-            roomBarrier = RoomFillService.buildBarrier(mask, state.getProject().getWalls(), state.getProject().getInteractables());
-            roomBarrierSignature = signature;
-            roomPreview = null;
-        }
-        int col = (int) Math.floor((worldX - mask.getOriginX()) / mask.getCellSize());
-        int row = (int) Math.floor((worldY - mask.getOriginY()) / mask.getCellSize());
-        if (col < 0 || row < 0 || col >= mask.getCols() || row >= mask.getRows()) {
-            return new RoomFillService.Result(new BitSet(), false);
-        }
-        int index = row * mask.getCols() + col;
-        if (roomPreview != null && !roomBarrier.get(index) && roomPreview.cells().get(index)) {
-            return roomPreview;
-        }
-        roomPreview = RoomFillService.fill(mask, roomBarrier, worldX, worldY);
-        return roomPreview;
-    }
-
-    private void revealRoomAt(double worldX, double worldY, boolean reveal) {
-        if (!state.getProject().getFog().isEnabled()) {
-            status("Fog is off. Turn fog on to edit it.");
-            return;
-        }
-        FogMask mask = state.getProject().getFog().getMask();
-        RoomFillService.Result room = mask == null ? null : roomAt(worldX, worldY);
-        if (room == null || room.isEmpty()) {
-            status("Click inside a room, not on a wall.");
-            return;
-        }
-        FogMask.Snapshot before = mask.snapshot();
-        mask.applyCells(room.cells().stream().toArray(), reveal);
-        FogMask.Snapshot after = mask.snapshot();
-        if (!before.sameBits(after)) {
-            editorHistory.record(reveal ? "Reveal room" : "Hide room", () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
-        }
-        String verb = reveal ? "Revealed" : "Covered";
-        status(room.leaked()
-                ? verb + " an area that is not closed off — check for gaps in the walls."
-                : verb + " the room.");
-    }
-
-    private void drawRoomPreview(GraphicsContext gc) {
-        FogMask mask = state.getProject().getFog().getMask();
-        boolean labelPreview = state.getActiveTool() == EditorTool.ROOM_LABEL;
-        if (!hoverInsideCanvas || (labelPreview && !geometryPreviewHover) || mask == null
-                || textEditing.editingTextId != null || pingArmed || laserToolActive
-                || panningDmCamera || (!labelPreview && !state.getProject().getFog().isEnabled())) {
-            return;
-        }
-        RoomFillService.Result room = roomAt(hoverWorldX, hoverWorldY);
-        if (room == null || room.isEmpty()) {
-            return;
-        }
-        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-        double w = dmFogCanvas.getWidth();
-        double h = dmFogCanvas.getHeight();
-        CanvasMapRenderer.WorldPoint topLeft = renderer.screenToWorld(0, 0, w, h, camera);
-        CanvasMapRenderer.WorldPoint bottomRight = renderer.screenToWorld(w, h, w, h, camera);
-        double cell = mask.getCellSize();
-        int cols = mask.getCols();
-        int minCol = Math.max(0, (int) Math.floor((Math.min(topLeft.x(), bottomRight.x()) - mask.getOriginX()) / cell));
-        int maxCol = Math.min(cols - 1, (int) Math.floor((Math.max(topLeft.x(), bottomRight.x()) - mask.getOriginX()) / cell));
-        int minRow = Math.max(0, (int) Math.floor((Math.min(topLeft.y(), bottomRight.y()) - mask.getOriginY()) / cell));
-        int maxRow = Math.min(mask.getRows() - 1, (int) Math.floor((Math.max(topLeft.y(), bottomRight.y()) - mask.getOriginY()) / cell));
-        gc.setFill(labelPreview ? Color.web("#429BFF", 0.3) : roomHidePreview ? Color.web("#FF8A7A", 0.3)
-                : room.leaked() ? Color.web("#FFB020", 0.35) : Color.web("#7CFFB2", 0.3));
-        BitSet cells = room.cells();
-        double cellScreen = cell * camera.getZoom();
-        for (int row = minRow; row <= maxRow; row++) {
-            double y = renderer.worldToScreenY(mask.getOriginY() + row * cell, h, camera);
-            int col = minCol;
-            while (col <= maxCol) {
-                if (!cells.get(row * cols + col)) {
-                    col++;
-                    continue;
-                }
-                int runStart = col;
-                while (col <= maxCol && cells.get(row * cols + col)) {
-                    col++;
-                }
-                double x = renderer.worldToScreenX(mask.getOriginX() + runStart * cell, w, camera);
-                gc.fillRect(x, y, (col - runStart) * cellScreen + 0.5, cellScreen + 0.5);
-            }
-        }
     }
 
     void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
@@ -5018,7 +4869,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         }
         if (state.getActiveTool() == EditorTool.ROOM_LABEL) {
-            drawRoomPreview(gc);
+            fogEditing.drawRoomPreview(gc);
             return;
         }
         if (state.getActiveTool() == EditorTool.WALL_ERASE) {
@@ -5037,7 +4888,7 @@ public class DungeonMasterMapToolApplication extends Application {
             double ww = dmFogCanvas.getWidth();
             double wh = dmFogCanvas.getHeight();
             double[] endpoint = state.getActiveTool() == EditorTool.WALL_DRAW
-                    ? wallEditing.snapWallPoint(hoverWorldX, hoverWorldY, roomHidePreview)
+                    ? wallEditing.snapWallPoint(hoverWorldX, hoverWorldY, fogEditing.roomHidePreview)
                     : new double[]{wallEditing.draftWall.getX2(), wallEditing.draftWall.getY2()};
             gc.setStroke(Color.web("#FFD24A"));
             gc.setLineWidth(3);
@@ -5055,7 +4906,7 @@ public class DungeonMasterMapToolApplication extends Application {
             DmProject.CameraState brushCamera = state.getProject().getViews().getDmCamera();
             double bcx = renderer.worldToScreenX(hoverWorldX, dmFogCanvas.getWidth(), brushCamera);
             double bcy = renderer.worldToScreenY(hoverWorldY, dmFogCanvas.getHeight(), brushCamera);
-            double br = brushRadiusWorld() * brushCamera.getZoom();
+            double br = fogEditing.brushRadiusWorld() * brushCamera.getZoom();
             gc.setStroke(Color.web("#FFFFFF", 0.9));
             gc.setLineWidth(1.5);
             gc.setLineDashes(6, 4);
@@ -5067,7 +4918,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         if (state.getActiveTool() == EditorTool.REVEAL_ROOM) {
-            drawRoomPreview(gc);
+            fogEditing.drawRoomPreview(gc);
             return;
         }
         DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
@@ -5078,11 +4929,11 @@ public class DungeonMasterMapToolApplication extends Application {
         gc.setLineWidth(1.5);
         gc.setLineDashes(6, 4);
         if (state.getActiveTool().rect()) {
-            if (fogDragging) {
-                double x1 = renderer.worldToScreenX(fogDragStartWorldX, w, camera);
-                double y1 = renderer.worldToScreenY(fogDragStartWorldY, h, camera);
-                double x2 = renderer.worldToScreenX(fogCurrentWorldX, w, camera);
-                double y2 = renderer.worldToScreenY(fogCurrentWorldY, h, camera);
+            if (fogEditing.fogDragging) {
+                double x1 = renderer.worldToScreenX(fogEditing.fogDragStartWorldX, w, camera);
+                double y1 = renderer.worldToScreenY(fogEditing.fogDragStartWorldY, h, camera);
+                double x2 = renderer.worldToScreenX(fogEditing.fogCurrentWorldX, w, camera);
+                double y2 = renderer.worldToScreenY(fogEditing.fogCurrentWorldY, h, camera);
                 gc.setFill(stroke.deriveColor(0, 1, 1, 0.15));
                 gc.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
                 gc.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
@@ -5090,7 +4941,7 @@ public class DungeonMasterMapToolApplication extends Application {
         } else if (hoverInsideCanvas) {
             double cx = renderer.worldToScreenX(hoverWorldX, w, camera);
             double cy = renderer.worldToScreenY(hoverWorldY, h, camera);
-            double r = brushRadiusWorld() * camera.getZoom();
+            double r = fogEditing.brushRadiusWorld() * camera.getZoom();
             gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
         }
         gc.setLineDashes((double[]) null);
@@ -5156,8 +5007,8 @@ public class DungeonMasterMapToolApplication extends Application {
         new FogService().ensureMask(state.getProject());
         mapSession.centerUnsetCameras(state.getProject());
         lightingEngine.reset();
-        roomBarrier = null;
-        roomPreview = null;
+        fogEditing.roomBarrier = null;
+        fogEditing.roomPreview = null;
         geometryPreviewHover = false;
         groupSelection.clearGroup();
         state.setSelectedLayer(null);
@@ -5171,7 +5022,7 @@ public class DungeonMasterMapToolApplication extends Application {
         textEditing.draftText = null;
         textEditing.draggingText = false;
         textEditing.resizingTextHandle = -1;
-        fogDragging = false;
+        fogEditing.fogDragging = false;
         editorHistory.clearStacks();
         editorHistory.bumpVersion();
         editorHistory.feedback().clear();
@@ -5599,4 +5450,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);
 
     final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
+
+    final FogEditing fogEditing = new FogEditing(this);
 }

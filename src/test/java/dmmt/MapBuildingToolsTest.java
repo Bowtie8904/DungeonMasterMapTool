@@ -514,18 +514,18 @@ class MapBuildingToolsTest {
                 f.click(point[0], point[1], MouseButton.PRIMARY, true);
             }
             assertEquals(4, f.project.getWalls().size());
-            assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 100.0, 100.0)).leaked());
+            assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(100.0, 100.0)).leaked());
             var engine = (dmmt.lighting.LightingEngine) get(f.app, "lightingEngine");
             FogMask mask = f.project.getFog().getMask();
             FogMask.Snapshot completed = mask.snapshot();
             f.api.execute("tools.undo", Map.of());
-            assertTrue(((RoomFillService.Result) invoke(f.app, "roomAt", 100.0, 100.0)).leaked());
+            assertTrue(((RoomFillService.Result) f.app.fogEditing.roomAt(100.0, 100.0)).leaked());
             engine.update(f.project);
             FogMask.Snapshot undone = mask.snapshot();
             f.api.execute("tools.redo", Map.of());
             engine.update(f.project);
             assertTrue(completed.sameBits(mask.snapshot()), "redo restores the segment's fog snapshot");
-            assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 100.0, 100.0)).leaked());
+            assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(100.0, 100.0)).leaked());
             f.api.execute("tools.undo", Map.of());
             engine.update(f.project);
             assertTrue(undone.sameBits(mask.snapshot()));
@@ -640,9 +640,9 @@ class MapBuildingToolsTest {
                 f.move(160, 103);
                 assertTrue(previewPixel(f, 150, 100).getOpacity() > 0, "hover previews the suggested portal");
                 assertEquals(0, previewPixel(f, 60, 100).getOpacity());
-                set(f.app, "roomHidePreview", true);
+                f.app.fogEditing.roomHidePreview = true;
                 assertEquals(0, previewPixel(f, 150, 100).getOpacity(), "Shift suppresses the suggestion");
-                set(f.app, "roomHidePreview", false);
+                f.app.fogEditing.roomHidePreview = false;
 
                 f.click(160, 103, MouseButton.PRIMARY, false);
                 DmProject.Interactable portal = f.project.getInteractables().getLast();
@@ -1014,12 +1014,12 @@ class MapBuildingToolsTest {
             javafx.scene.paint.Color blue = previewPixel(f, 100, 100);
             assertTrue(blue.getOpacity() > 0);
             assertTrue(blue.getBlue() > blue.getRed() && blue.getBlue() > blue.getGreen());
-            Object cached = get(f.app, "roomPreview");
-            Object barrier = get(f.app, "roomBarrier");
+            Object cached = f.app.fogEditing.roomPreview;
+            Object barrier = f.app.fogEditing.roomBarrier;
             f.move(80, 80);
             assertEquals(blue, previewPixel(f, 100, 100));
-            assertSame(cached, get(f.app, "roomPreview"));
-            assertSame(barrier, get(f.app, "roomBarrier"));
+            assertSame(cached, f.app.fogEditing.roomPreview);
+            assertSame(barrier, f.app.fogEditing.roomBarrier);
             javafx.event.Event.fireEvent(f.canvas, new javafx.scene.input.KeyEvent(
                     javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.SHIFT,
                     true, false, false, false));
@@ -1028,9 +1028,9 @@ class MapBuildingToolsTest {
             assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.project.getWalls().removeFirst();
             assertEquals(blue, previewPixel(f, 100, 100), "leaking regions remain blue, never amber or red");
-            assertNotSame(barrier, get(f.app, "roomBarrier"));
-            assertNotSame(cached, get(f.app, "roomPreview"));
-            assertTrue(((RoomFillService.Result) get(f.app, "roomPreview")).leaked());
+            assertNotSame(barrier, f.app.fogEditing.roomBarrier);
+            assertNotSame(cached, f.app.fogEditing.roomPreview);
+            assertTrue(((RoomFillService.Result) f.app.fogEditing.roomPreview).leaked());
         });
     }
 
@@ -1043,26 +1043,26 @@ class MapBuildingToolsTest {
             f.move(60, 60);
             assertTrue(previewPixel(f, 100, 100).getOpacity() > 0);
             f.canvas.getOnMouseExited().handle(f.mouse(MouseEvent.MOUSE_EXITED, 401, 60, MouseButton.NONE, false));
-            assertNull(get(f.app, "roomPreview"));
+            assertNull(f.app.fogEditing.roomPreview);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity());
             f.move(60, 60);
             previewPixel(f, 100, 100);
             f.api.execute("tools.select", Map.of());
-            assertNull(get(f.app, "roomPreview"));
+            assertNull(f.app.fogEditing.roomPreview);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity());
             f.api.execute("building.roomLabel", Map.of());
             assertEquals(0, previewPixel(f, 100, 100).getOpacity(), "rearming requires fresh hover");
             f.move(60, 60);
             f.press(60, 60, MouseButton.PRIMARY, false);
-            assertNull(get(f.app, "roomPreview"));
+            assertNull(f.app.fogEditing.roomPreview);
             f.move(60, 60);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity(), "editing suppresses hover");
             f.app.textEditing.commitTextEdit();
             f.move(60, 60);
             previewPixel(f, 100, 100);
             invoke(f.app, "switchProject", DmProject.builder().build(), null);
-            assertNull(get(f.app, "roomPreview"));
-            assertNull(get(f.app, "roomBarrier"));
+            assertNull(f.app.fogEditing.roomPreview);
+            assertNull(f.app.fogEditing.roomBarrier);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity());
         });
     }
@@ -1181,8 +1181,8 @@ class MapBuildingToolsTest {
                         .x1(30).y1(170).x2(30).y2(30).state("open").build();
                 DmProject.Interactable after = DmProject.Interactable.builder().id("after").x1(250).x2(260).build();
                 f.project.getInteractables().addAll(java.util.List.of(before, target, after));
-                assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked());
-                Object oldBarrier = get(f.app, "roomBarrier");
+                assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked());
+                Object oldBarrier = f.app.fogEditing.roomBarrier;
                 Stage stage = new Stage();
                 stage.setScene(f.canvas.getScene());
                 stage.show();
@@ -1197,19 +1197,19 @@ class MapBuildingToolsTest {
                     assertEquals(170, replacement.getY1());
                     assertEquals(30, replacement.getX2());
                     assertEquals(30, replacement.getY2());
-                    assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked(),
+                    assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked(),
                             "the replacement wall keeps the room closed");
-                    assertNotSame(oldBarrier, get(f.app, "roomBarrier"));
+                    assertNotSame(oldBarrier, f.app.fogEditing.roomBarrier);
                     f.api.execute("tools.undo", Map.of());
                     assertEquals(java.util.List.of(before, target, after), f.project.getInteractables());
                     assertEquals(3, f.project.getWalls().size());
                     assertEquals("open", target.getState());
-                    assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked());
+                    assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked());
                     f.api.execute("tools.redo", Map.of());
                     assertEquals(java.util.List.of(before, after), f.project.getInteractables());
                     assertEquals(4, f.project.getWalls().size());
                     f.app.wallEditing.eraseWallAt(30.0, 100.0, 1.0);
-                    assertTrue(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked(),
+                    assertTrue(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked(),
                             "erasing the replacement wall opens the room");
                 } finally {
                     stage.close();
@@ -1560,11 +1560,11 @@ class MapBuildingToolsTest {
                 double sy = (click[1] - 1000) * 0.1 + 150;
                 f.move(sx, sy);
                 previewPixel(f, 200, 150);
-                RoomFillService.Result outside = (RoomFillService.Result) get(f.app, "roomPreview");
+                RoomFillService.Result outside = (RoomFillService.Result) f.app.fogEditing.roomPreview;
                 assertTrue(outside.leaked(), "uses the exact Reveal room boundary definition");
                 f.move(sx + 1, sy + 1);
                 previewPixel(f, 200, 150);
-                assertSame(outside, get(f.app, "roomPreview"));
+                assertSame(outside, f.app.fogEditing.roomPreview);
                 f.press(sx, sy, MouseButton.PRIMARY, false);
                 DmProject.TextBox label = f.project.getTextBoxes().getLast();
                 dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;

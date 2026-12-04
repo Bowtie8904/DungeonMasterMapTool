@@ -398,7 +398,7 @@ final class RemoteWorkspaceCoordinator {
         app.tokenEditing.draggingToken = app.tokenEditing.resizingToken = app.tokenEditing.rotatingToken = false;
         app.draggingLayer = app.resizingLayer = app.draggingLight = false;
         app.overlayEditing.draggingOverlay = app.overlayEditing.resizingOverlay = app.textEditing.draggingText = false;
-        app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.panningDmCamera = app.fogDragging = false;
+        app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.panningDmCamera = app.fogEditing.fogDragging = false;
         app.canvasMouseDown = false;
         app.textEditing.resizingTextHandle = -1;
         app.wallEditing.draftWall = null;
@@ -477,8 +477,8 @@ final class RemoteWorkspaceCoordinator {
                 app.state.getGroupKeys().removeIf(key -> app.groupSelection.groupPosition(key) == null);
             }
             app.lightingEngine.updateReplica(app.state.getProject());
-            app.roomBarrier = null;
-            app.roomPreview = null;
+            app.fogEditing.roomBarrier = null;
+            app.fogEditing.roomPreview = null;
             app.renderer.invalidatePlayerLayerCaches();
             app.syncControlsFromProject();
             if (app.mapBrowser != null) app.mapBrowser.remoteContext(shown.contextId());
@@ -804,7 +804,7 @@ final class RemoteWorkspaceCoordinator {
         if (app.textEditing.editingTextId != null) {
             targets.add("textBoxes:" + app.textEditing.editingTextId);
         }
-        if (app.fogDragging) {
+        if (app.fogEditing.fogDragging) {
             targets.add("fog:geometry");
         }
         if (app.playerViewport.draggingPlayerViewport || (app.playerZoomSlider != null && app.playerZoomSlider.isValueChanging())) {
@@ -890,8 +890,8 @@ final class RemoteWorkspaceCoordinator {
         if (targets.stream().anyMatch(target -> target.startsWith("fog:") || target.startsWith("fogBits:"))) {
             app.lightingEngine.acceptCommittedState(app.state.getProject());
         }
-        app.roomBarrier = null;
-        app.roomPreview = null;
+        app.fogEditing.roomBarrier = null;
+        app.fogEditing.roomPreview = null;
         app.state.setSelectedLayer(app.state.getSelectedLayer() == null ? null : app.findLayerById(app.state.getSelectedLayer().getId()));
         app.state.setSelectedLight(app.state.getSelectedLight() == null ? null : app.lightEditing.findLightById(app.state.getSelectedLight().getId()));
         if (app.tokenEditing.findToken(app.state.getSelectedTokenId()) == null) {

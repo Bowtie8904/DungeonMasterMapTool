@@ -370,10 +370,10 @@ final class TextEditing {
         if (!app.state.getProject().isTextLayerVisible()) {
             setTextLayerVisible(true);
         }
-        RoomFillService.Result room = app.roomAt(worldX, worldY);
+        RoomFillService.Result room = app.fogEditing.roomAt(worldX, worldY);
         FogMask mask = app.state.getProject().getFog().getMask();
         double[] position = mask == null ? new double[]{worldX, worldY}
-                : RoomFillService.labelPosition(mask, app.roomBarrier, room, worldX, worldY);
+                : RoomFillService.labelPosition(mask, app.fogEditing.roomBarrier, room, worldX, worldY);
         DmProject.TextBox box = DmProject.TextBox.builder()
                 .id("text-" + UUID.randomUUID()).x(position[0]).y(position[1])
                 .roomLabel(true).playerVisible(false).autoSize(true)
@@ -417,7 +417,7 @@ final class TextEditing {
 
     void beginTextEdit(DmProject.TextBox box, boolean isNew) {
         commitTextEdit();
-        app.roomPreview = null;
+        app.fogEditing.roomPreview = null;
         app.geometryPreviewHover = false;
         editingTextId = box.getId();
         editingTextIsNew = isNew;
@@ -448,7 +448,7 @@ final class TextEditing {
         if (editingTextId == null) {
             return;
         }
-        app.roomPreview = null;
+        app.fogEditing.roomPreview = null;
         app.geometryPreviewHover = false;
         String id = editingTextId;
         boolean isNew = editingTextIsNew;

@@ -246,7 +246,7 @@ final class WallPortalEditing {
             return app.distance(draftWall.getX1(), draftWall.getY1(), draftWall.getX2(), draftWall.getY2()) < 2
                     ? pressedPortalSuggestion : null;
         }
-        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.roomHidePreview || app.textEditing.editingTextId != null
+        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.fogEditing.roomHidePreview || app.textEditing.editingTextId != null
                 || app.panningDmCamera || app.pingArmed || app.laserToolActive) {
             return null;
         }

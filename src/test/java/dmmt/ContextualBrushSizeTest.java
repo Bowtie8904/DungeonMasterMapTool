@@ -66,7 +66,7 @@ class ContextualBrushSizeTest {
                 assertEquals(2.6, f.size.get(), 1e-9);
                 assertEquals(2.6, f.fogSlider.getValue(), 1e-9);
                 assertEquals(2.6, f.effectSlider.getValue(), 1e-9);
-                assertEquals(130.0, (double) invoke(f.app, "brushRadiusWorld"), 1e-9);
+                assertEquals(130.0, (double) f.app.fogEditing.brushRadiusWorld(), 1e-9);
                 assertEquals("Brush: 2.6 tiles", f.label.getText());
                 assertTrue(f.label.isVisible());
                 f.scroll(-40, false, true);
@@ -112,10 +112,10 @@ class ContextualBrushSizeTest {
                 assertEquals(zoom, f.project.getViews().getDmCamera().getZoom());
             }
             f.tool("HIDE_BRUSH");
-            set(f.app, "fogDragging", true);
+            f.app.fogEditing.fogDragging = true;
             f.scroll(-40, false, true);
             assertEquals(3.25, f.size.get(), 1e-9);
-            set(f.app, "fogDragging", false);
+            f.app.fogEditing.fogDragging = false;
             for (String tool : new String[]{"AOE_BRUSH", "AOE_LINE"}) {
                 f.tool(tool);
                 f.app.overlayEditing.beginOverlayDraw(0.0, 0.0);
@@ -495,7 +495,7 @@ class ContextualBrushSizeTest {
                 FogMask.Snapshot before = mask.snapshot();
                 Color revealColor = Color.web(enclosed ? "#7CFFB2" : "#FFB020");
                 assertRoomPreviewColor(f, revealColor);
-                Object cachedRoom = get(f.app, "roomPreview");
+                Object cachedRoom = f.app.fogEditing.roomPreview;
                 // Scene filtering must still work when a sidebar control owns keyboard focus.
                 f.fogSlider.requestFocus();
                 for (int repeat = 0; repeat < 2; repeat++) {
@@ -506,7 +506,7 @@ class ContextualBrushSizeTest {
                 javafx.event.Event.fireEvent(f.fogSlider, new KeyEvent(KeyEvent.KEY_RELEASED,
                         "", "", KeyCode.SHIFT, false, false, false, false));
                 assertRoomPreviewColor(f, revealColor);
-                assertSame(cachedRoom, get(f.app, "roomPreview"));
+                assertSame(cachedRoom, f.app.fogEditing.roomPreview);
                 assertTrue(before.sameBits(mask.snapshot()));
                 assertTrue(f.app.editorHistory.undoEntries().isEmpty());
                 assertTrue(f.app.editorHistory.redoEntries().isEmpty());

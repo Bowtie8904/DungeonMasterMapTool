@@ -914,12 +914,12 @@ class RemoteEditorIntegrationTest {
                 var baseline = host.state();
                 var client = baseline.document().materialize(new DmProject.CameraState());
                 client.getLighting().getLights().getFirst().setX(700);
-                set(f.app, "fogDragging", true);
+                f.app.fogEditing.fogDragging = true;
                 assertEquals(RemoteWorkspaceAuthority.Status.BUSY, host.execute(RemoteWorkspaceAuthority.diff(
                         baseline, RemoteProjectDocument.capture(client), "Move while host paints fog")).status());
                 assertEquals(300, f.project.getLighting().getLights().getFirst().getX());
                 assertEquals(before, f.project.getFog().getMask().copyBits());
-                set(f.app, "fogDragging", false);
+                f.app.fogEditing.fogDragging = false;
                 baseline = host.state();
                 var result = host.execute(RemoteWorkspaceAuthority.diff(
                         baseline, RemoteProjectDocument.capture(client), "Move persistent light"));
