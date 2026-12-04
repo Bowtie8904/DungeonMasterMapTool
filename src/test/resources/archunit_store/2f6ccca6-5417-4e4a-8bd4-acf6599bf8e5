@@ -132,7 +132,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.remote.RemoteAudio.engineSeenInstance> has type <dmmt.audio.AudioEngine> in (RemoteAudio.java:0)\
     - Field <dmmt.remote.RemoteAudio.engines> has generic type <java.util.function.Supplier<dmmt.audio.AudioEngine>> with type argument depending on <dmmt.audio.AudioEngine> in (RemoteAudio.java:0)\
     - Field <dmmt.remote.RemoteAudio.libraries> has generic type <java.util.function.Supplier<dmmt.audio.AudioLibraryService>> with type argument depending on <dmmt.audio.AudioLibraryService> in (RemoteAudio.java:0)\
-    (183 further dependencies have been omitted...)
+    (185 further dependencies have been omitted...)
 Cycle detected: Slice audio -> \
                 Slice service -> \
                 Slice render -> \
@@ -236,7 +236,6 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -256,7 +255,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   5. Dependencies of Slice ui\
     - Class <dmmt.ui.AudioCutWindow$1> has generic superclass <javafx.scene.control.ListCell<dmmt.audio.WaveformPeaks$Range>> with type argument depending on <dmmt.audio.WaveformPeaks$Range> in (AudioCutWindow.java:0)\
     - Class <dmmt.ui.AudioCutWindow$2> has generic superclass <javafx.util.StringConverter<dmmt.audio.AudioCategory>> with type argument depending on <dmmt.audio.AudioCategory> in (AudioCutWindow.java:0)\
@@ -319,7 +319,6 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -339,7 +338,8 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   5. Dependencies of Slice ui\
     - Class <dmmt.ui.OnlinePlayPanel$1> has generic superclass <javafx.scene.control.TableCell<dmmt.online.CampaignStore$Summary, java.lang.String>> with type argument depending on <dmmt.online.CampaignStore$Summary> in (OnlinePlayPanel.java:0)\
     - Class <dmmt.ui.OnlinePlayPanel$2> has generic superclass <javafx.scene.control.TableCell<dmmt.online.Campaign$Player, java.lang.String>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
@@ -519,7 +519,6 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   3. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -539,7 +538,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   4. Dependencies of Slice ui\
     - Class <dmmt.ui.OnlinePlayPanel$1> has generic superclass <javafx.scene.control.TableCell<dmmt.online.CampaignStore$Summary, java.lang.String>> with type argument depending on <dmmt.online.CampaignStore$Summary> in (OnlinePlayPanel.java:0)\
     - Class <dmmt.ui.OnlinePlayPanel$2> has generic superclass <javafx.scene.control.TableCell<dmmt.online.Campaign$Player, java.lang.String>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
@@ -759,7 +759,6 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -779,7 +778,8 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   5. Dependencies of Slice ui\
     - Class <dmmt.ui.OnlinePlayPanel$1> has generic superclass <javafx.scene.control.TableCell<dmmt.online.CampaignStore$Summary, java.lang.String>> with type argument depending on <dmmt.online.CampaignStore$Summary> in (OnlinePlayPanel.java:0)\
     - Class <dmmt.ui.OnlinePlayPanel$2> has generic superclass <javafx.scene.control.TableCell<dmmt.online.Campaign$Player, java.lang.String>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
@@ -933,7 +933,6 @@ Cycle detected: Slice online -> \
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   3. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -953,7 +952,8 @@ Cycle detected: Slice online -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   4. Dependencies of Slice ui\
     - Class <dmmt.ui.OnlinePlayPanel$1> has generic superclass <javafx.scene.control.TableCell<dmmt.online.CampaignStore$Summary, java.lang.String>> with type argument depending on <dmmt.online.CampaignStore$Summary> in (OnlinePlayPanel.java:0)\
     - Class <dmmt.ui.OnlinePlayPanel$2> has generic superclass <javafx.scene.control.TableCell<dmmt.online.Campaign$Player, java.lang.String>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
@@ -1109,7 +1109,6 @@ Cycle detected: Slice online -> \
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -1129,7 +1128,8 @@ Cycle detected: Slice online -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   5. Dependencies of Slice ui\
     - Class <dmmt.ui.OnlinePlayPanel$1> has generic superclass <javafx.scene.control.TableCell<dmmt.online.CampaignStore$Summary, java.lang.String>> with type argument depending on <dmmt.online.CampaignStore$Summary> in (OnlinePlayPanel.java:0)\
     - Class <dmmt.ui.OnlinePlayPanel$2> has generic superclass <javafx.scene.control.TableCell<dmmt.online.Campaign$Player, java.lang.String>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
@@ -1202,7 +1202,6 @@ Cycle detected: Slice remote -> \
                 Slice ui -> \
                 Slice remote\
   1. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -1222,8 +1221,10 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   2. Dependencies of Slice ui\
+    - Class <dmmt.ui.AudioControls> implements interface <dmmt.remote.RemoteAudio$Controls> in (AudioControls.java:0)\
     - Class <dmmt.ui.RemoteDirectoryWindow$1> has generic superclass <javafx.scene.control.ListCell<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
     - Class <dmmt.ui.RemoteSessionPanel$2> has generic superclass <javafx.scene.control.ListCell<dmmt.remote.RemoteClientTrustStore$Entry>> with type argument depending on <dmmt.remote.RemoteClientTrustStore$Entry> in (RemoteSessionPanel.java:0)\
     - Class <dmmt.ui.RemoteSessionPanel$3> has generic superclass <javafx.util.StringConverter<dmmt.remote.RemoteDiscovery$Host>> with type argument depending on <dmmt.remote.RemoteDiscovery$Host> in (RemoteSessionPanel.java:0)\
@@ -1243,14 +1244,12 @@ Cycle detected: Slice remote -> \
     - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
-    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (462 further dependencies have been omitted...)
+    (463 further dependencies have been omitted...)
 Cycle detected: Slice remote -> \
                 Slice ui -> \
                 Slice render -> \
                 Slice remote\
   1. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -1270,7 +1269,8 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   2. Dependencies of Slice ui\
     - Method <dmmt.ui.ActorAvatar.draw(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean, java.lang.String)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (ActorAvatar.java:49)\
     - Method <dmmt.ui.ActorAvatar.draw(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean, java.lang.String)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (ActorAvatar.java:52)\
@@ -1294,7 +1294,6 @@ Cycle detected: Slice remote -> \
                 Slice render -> \
                 Slice remote\
   1. Dependencies of Slice remote\
-    - Constructor <dmmt.remote.RemoteAudio.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Supplier<dmmt.ui.AudioControls>> with type argument depending on <dmmt.ui.AudioControls> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLibrary.<init>(java.util.function.Supplier, dmmt.remote.RemoteAssetStore, java.nio.file.Path)> has generic parameter type <java.util.function.Supplier<dmmt.ui.RecentHandouts>> with type argument depending on <dmmt.ui.RecentHandouts> in (RemoteHandoutLibrary.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutLink.<init>(dmmt.remote.RemoteHandoutLink$Connection, dmmt.remote.RemoteAssetStore, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer, java.util.function.BiConsumer, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutLink.java:0)\
     - Constructor <dmmt.remote.RemoteHandoutSession.<init>(java.util.function.Supplier, java.util.function.Consumer, dmmt.remote.RemoteHandouts$Artwork, java.util.concurrent.Executor, java.util.concurrent.Executor, java.util.function.Consumer)> has generic parameter type <java.util.function.Consumer<dmmt.ui.HandoutWindow$Snapshot>> with type argument depending on <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
@@ -1314,7 +1313,8 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.remote.RemoteHandoutSession.publish(dmmt.ui.HandoutWindow$Snapshot, long)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandoutSession.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
-    (36 further dependencies have been omitted...)\
+    - Method <dmmt.remote.RemoteHandouts$Artwork.publish(dmmt.ui.HandoutWindow$Snapshot)> has parameter of type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
+    (32 further dependencies have been omitted...)\
   2. Dependencies of Slice ui\
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
     - Class <dmmt.ui.LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LibraryCell.java:0)\
