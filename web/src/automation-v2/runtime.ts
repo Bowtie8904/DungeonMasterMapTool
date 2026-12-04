@@ -14,10 +14,11 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type SpentUse, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isPassiveRollModifier, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
+import { eventScope, isPassiveRollModifier, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
 import { ruleText, stepText } from './required-texts';
+import { BEFORE_ROLL_DICE, CLAIM_STEPS, PASSIVE_CONTROL_STEPS, PASSIVE_ONLY_STEPS } from './step-sets';
 import { nestedStepLists, walkSteps } from './step-tree';
 
 /** Largest die count and die size a runtime roll accepts. */
@@ -547,12 +548,7 @@ export function cryptoDie(sides: number): number {
   }
 }
 
-const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver']);
-const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
-const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie', 'extraDie', 'helperDie']);
+const PASSIVE_STEPS: ReadonlySet<string> = new Set([...PASSIVE_ONLY_STEPS, ...PASSIVE_CONTROL_STEPS]);
 
 /** Runtime mirror of the validator's step-context rules, for defense against unvalidated input. */
 function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boolean): string | undefined {
@@ -572,7 +568,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   const passive = trigger.type === 'passive';
   // A rest choice and a downtime action declare how they change the rest with `restConfig`, which a run skips.
   // A death-move action (`move`) is a step of an action rule.
-  if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
+  if (PASSIVE_ONLY_STEPS.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
     && !(step.type === 'deathMove' && step.move !== undefined)) return `${step.type} requires a passive rule`;
   if (passive && !PASSIVE_STEPS.has(step.type)) return `${step.type} cannot run in a passive rule`;
   if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
@@ -2065,7 +2061,7 @@ class Execution {
         return this.templateResult(template, inner, base);
       }
       default:
-        if (PASSIVE_ONLY.has(step.type)) return undefined;
+        if (PASSIVE_ONLY_STEPS.has(step.type)) return undefined;
         return this.fail(frame, path, 'context', `${step.type} cannot run in a passive rule`);
     }
   }

@@ -5,6 +5,7 @@ import { templatePlaceholders } from '../core/util/text-template';
 import { validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
+import { AFTER_ROLL_DICE, BEFORE_ROLL_DICE, CLAIM_STEPS, PASSIVE_CONTROL_STEPS, PASSIVE_ONLY_STEPS, READ_ONLY_DECLARATION_STEPS } from './step-sets';
 import { nestedStepLists, walkStepPaths, walkSteps } from './step-tree';
 import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, COMPANION_TEXTS, CURRENT_TRACKS, DEATH_MOVE_TEXTS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type CompanionText, type DeathMoveText, type DefinitionKind,
   type Dice, type Effect, type FormStep, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
@@ -87,9 +88,7 @@ interface Context {
 }
 
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
-const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver', 'unarmoredBase', 'creation', 'ignoreWeaponBurden']);
+const PASSIVE_ONLY: ReadonlySet<string> = new Set([...PASSIVE_ONLY_STEPS, ...READ_ONLY_DECLARATION_STEPS]);
 /** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
 export const UNARMORED_CONTEXT = 'unarmoredBase must be directly in an unconditional passive rule of a domain card, not of an effect';
 /** Task RD5: the creation wizard, the build and the hands check read these declarations from a source without running the rule. */
@@ -163,11 +162,7 @@ export function isExpiryConsequence(step: Step): boolean {
   const ref = step.resource as Record<string, unknown>;
   return typeof ref.track === 'string' ? CONSEQUENCE_TRACKS.includes(ref.track) : typeof ref.resource === 'string';
 }
-const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
-/**
- * Steps a claim rule (task G3b2) may run: the claimant's sheet runs a rule of another character's source, so it changes only the
- * claimant's own tracks and effects, never the source's state, pools or the posted roll.
- */
+const PASSIVE_STEPS: ReadonlySet<string> = new Set([...PASSIVE_ONLY, ...PASSIVE_CONTROL_STEPS]);
 export const CLAIM_SOURCE_TRACKS: readonly string[] = ['hp', 'stress', 'armor', 'hope'];
 const isClaimSourceExpression = (value: unknown): boolean => typeof value === 'object' && value !== null
   && (value as { expr?: unknown }).expr === 'event.claim.source';
@@ -178,12 +173,6 @@ const isClaimSourceExpression = (value: unknown): boolean => typeof value === 'o
 export const isClaimSourceTarget = (step: { target?: unknown; resource?: unknown; operation?: unknown }): boolean =>
   isClaimSourceExpression(step.target) && typeof step.resource === 'object' && step.resource !== null && 'track' in step.resource
   && CLAIM_SOURCE_TRACKS.includes((step.resource as { track: string }).track) && (step.operation === 'mark' || step.operation === 'gain');
-export const CLAIM_STEPS = new Set<string>(['spend', 'change', 'applyEffect', 'removeEffect', 'report', 'roll', 'let', 'branch',
-  'forEach', 'call', 'require', 'requestAmount', 'choose']);
-/** `extraDie` is in neither set: before a roll it adds a die of `size`, after a roll (task G2e) the host rolls an extra Hope or Fear die. */
-const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie', 'helperDie']);
-const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll', 'repeat']);
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor',
   'markedHp', 'armorCost', 'markStress']);
 /**
