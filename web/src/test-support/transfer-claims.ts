@@ -1,5 +1,5 @@
 // Shared fixture builders of cross-actor transfers: the claim batches the claimant's sheet sends for the claim rule of the catalog
-// card Share the Burden. g3c-transfer.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
+// card Share the Burden. claim-transfers.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
 // which OnlineSessionServerTest replays through the real host.
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';

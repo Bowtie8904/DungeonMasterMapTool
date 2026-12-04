@@ -1,5 +1,5 @@
 // Help an Ally: the v1 help actions, v1 helpAllyDie overrides and v1 help roll options this file covered are retired (task M2);
-// v2 help is in k1-help-ally.test.ts. What remains is the core die arithmetic.
+// v2 help is in help-ally-effect.test.ts. What remains is the core die arithmetic.
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, dualityExpression } from './data';
 import { helpAllyDie } from './help-ally';
