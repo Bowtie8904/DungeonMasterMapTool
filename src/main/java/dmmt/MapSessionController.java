@@ -827,7 +827,7 @@ final class MapSessionController {
         }
         if (app.state.isIoBusy()) {
             app.status("Still working on the previous file operation.");
-            app.updateLevelSwitcher();
+            app.multiLevel.updateLevelSwitcher();
             return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host is finishing another file operation."));
         }
         boolean sameMultiLevel = multiLevel && app.state.getMultiLevelFile() != null
@@ -839,7 +839,7 @@ final class MapSessionController {
         if (adjacentPrefetch != null) {
             adjacentPrefetch.clear();
         }
-        app.levelPreviews.clear();
+        app.multiLevel.levelPreviews.clear();
         ImagePyramidStore.Viewport dmViewport = imageViewport(app.dmBaseCanvas);
         ImagePyramidStore.Viewport playerViewport = imageViewport(app.playerWindow.playerBaseCanvas);
         String loadingName = wanted != null ? wanted.getName() : MapBrowser.displayName(file);
@@ -895,7 +895,7 @@ final class MapSessionController {
             }
         }, ex -> {
             setMapLoading(false, null);
-            app.updateLevelSwitcher();
+            app.multiLevel.updateLevelSwitcher();
             scheduleAdjacentPrefetch();
             completion.completeExceptionally(ex);
         });
