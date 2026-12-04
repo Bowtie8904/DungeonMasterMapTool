@@ -74,7 +74,7 @@ final class PortraitStrip {
 
         Campaign.Player owner = campaign.player(actor.getOwnerId());
         Circle ownerDot = new Circle(4);
-        Color ownerColor = ownerColor(owner);
+        Color ownerColor = ActorAvatar.ownerColor(owner);
         boolean online = owner != null && dock.hosting && dock.onlinePlayers.contains(owner.getId());
         ownerDot.setFill(online ? ownerColor : Color.TRANSPARENT);
         ownerDot.setStroke(ownerColor);

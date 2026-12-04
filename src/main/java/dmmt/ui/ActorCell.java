@@ -262,7 +262,7 @@ final class ActorCell extends TreeCell<ActorItem> {
     }
 
     private void styleOwnerDot(Campaign.Player owner) {
-        Color color = ownerColor(owner);
+        Color color = ActorAvatar.ownerColor(owner);
         boolean online = owner != null && dock.hosting && dock.onlinePlayers.contains(owner.getId());
         ownerDot.setFill(online ? color : Color.TRANSPARENT);
         ownerDot.setStroke(color);

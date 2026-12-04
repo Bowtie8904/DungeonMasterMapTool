@@ -1,10 +1,8 @@
 package dmmt.ui;
 
-import dmmt.model.DmProject;
 import dmmt.online.ActorTokenResources;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
-import dmmt.render.TokenArt;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -15,7 +13,6 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -33,7 +30,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.stage.Window;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -78,9 +74,6 @@ public final class PartyDock extends StackPane {
     static final double STRIP_AVATAR = 36;
     static final double STRIP_RING = 46;
     private static final double PANEL_WIDTH = 318;
-    private static final Color RING = Color.web("#e8a33d");
-    private static final Color RING_IDLE = Color.web("#5b6270");
-    private static final Color SURFACE = Color.web("#1d2025");
 
     /** A node of the actor tree: a folder ({@code actor == null}) or an actor. */
     record ActorItem(String folder, Campaign.Actor actor) {
@@ -829,49 +822,12 @@ public final class PartyDock extends StackPane {
 
     // ---------------------------------------------------------------- menus and actions
 
-    static Color ownerColor(Campaign.Player owner) {
-        if (owner != null && owner.getColor() != null) {
-            try {
-                return Color.web(owner.getColor());
-            } catch (IllegalArgumentException ignored) {
-                // Keep a neutral owner indicator for malformed colours.
-            }
-        }
-        return Color.web("#6b7280");
-    }
-
+    /** Draws an actor's portrait with its artwork from the campaign store (see {@link ActorAvatar#draw}). */
     void drawAvatar(Canvas canvas, Campaign.Actor actor, boolean placed) {
         Campaign current = campaigns.get();
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        double size = canvas.getWidth();
-        gc.clearRect(0, 0, size, size);
-        DmProject.TokenDefinition definition = DmProject.TokenDefinition.builder()
-                .id("actor:" + actor.getId()).name(actor.getName()).build();
-        if (actor.getArtwork() != null && current != null) {
-            definition.setImage(controller.store().artworkPath(current.getId(), actor.getArtwork()).toUri().toString());
-        }
-        if (actor.getTokenArtwork() != null) {
-            definition.setBorder(false);
-            definition.setColor(actor.getTokenArtwork().getColor());
-        }
-        try {
-            TokenArt.draw(gc, definition, size / 2, size / 2, size - 8);
-        } catch (RuntimeException ex) {
-            definition.setImage(null);
-            TokenArt.draw(gc, definition, size / 2, size / 2, size - 8);
-        }
-        gc.setLineWidth(2);
-        gc.setStroke(placed ? RING : RING_IDLE);
-        gc.setLineDashes(placed ? new double[0] : new double[]{3.5, 2.5});
-        gc.strokeOval(2, 2, size - 4, size - 4);
-        gc.setLineDashes(new double[0]);
-        if (placed) {
-            gc.setFill(RING);
-            gc.fillOval(size - 12, size - 12, 10, 10);
-            gc.setStroke(SURFACE);
-            gc.setLineWidth(1.5);
-            gc.strokeOval(size - 12, size - 12, 10, 10);
-        }
+        String artwork = actor.getArtwork() != null && current != null
+                ? controller.store().artworkPath(current.getId(), actor.getArtwork()).toUri().toString() : null;
+        ActorAvatar.draw(canvas, actor, placed, artwork);
     }
 
     void persist() {
