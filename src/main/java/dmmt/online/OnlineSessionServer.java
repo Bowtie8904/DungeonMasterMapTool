@@ -178,11 +178,139 @@ public final class OnlineSessionServer {
     private static final int MAX_FOG_BYTES = 4 * 1024 * 1024;
     private static final int MAX_CHAT_CHARS = 1000;
 
+    // ---- instance state; each mutable field names the lock or threading rule that guards it ----
+
     private final Config config;
     private final CampaignStore store;
+    private final CampaignNotes notes;
+    private final AssetRegistry assets;
+    private final Host host;
+    private final LoginRateLimiter limiter;
+    // Thread-safe (its own monitor).
     private final HostCatalog hostCatalog = new HostCatalog();
+    // Per request thread: the HTTP or WebSocket handler that set it.
     private final ThreadLocal<SheetOperation> sheetOperation = new ThreadLocal<>();
+    // Volatile: written at the end of each sheet operation, read by tests and diagnostics.
     private volatile SheetDiagnostics lastSheetDiagnostics = new SheetDiagnostics(0, 0, 0);
+    private final Object handoutsLock = new Object();
+    // Guarded by handoutsLock.
+    private CampaignHandouts handouts;
+    /**
+     * The hosting session's texts, read once when hosting starts (TextCatalog.current while it hosts, GET /api/texts).
+     * Volatile: set when hosting starts.
+     */
+    private volatile TextCatalog texts;
+    private final SecureRandom secureRandom = new SecureRandom();
+    private final String dmCompendiumToken = UUID.randomUUID() + "-" + UUID.randomUUID();
+    // Written under this when hosting starts; some reads (onMessage, outbox) are unsynchronized, which looks unintended
+    // (unclear; a candidate for volatile).
+    private String sessionId = UUID.randomUUID().toString();
+    // Used under this (roll handlers); java.util.Random is thread-safe anyway.
+    private final Random diceRandom = new Random();
+    // Concurrent map; compound updates happen under this.
+    private final Map<String, String> sessions = new ConcurrentHashMap<>();
+    // Concurrent map; compound updates happen under this.
+    private final Map<String, Client> clients = new ConcurrentHashMap<>();
+    // Guarded by this.
+    private final ChatActionReports chatActions = new ChatActionReports();
+    // Guarded by this (handleLogin, onConnect, onDisconnect, kick, stop).
+    private final Map<String, LoginClaim> loginClaims = new HashMap<>();
+    // Concurrent set.
+    private final Set<String> sessionRolls = ConcurrentHashMap.newKeySet();
+    // Guarded by this (onRoll and completeRoll, which onRoll calls).
+    private final Map<String, ObjectNode> invisibilityRolls = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, ObjectNode> eldest) {
+            return size() > 512;
+        }
+    };
+    /** How long an unconnected login keeps its player reserved; volatile, tests shorten it instead of waiting the full time. */
+    volatile long loginReservationMillis = LOGIN_RESERVATION_MILLIS;
+    // Volatile: replaced under this (setCampaign), read anywhere.
+    private volatile Campaign campaign;
+    // Volatile: written under this, read anywhere.
+    private volatile boolean paused;
+    // Volatile: the last audio state, written under this, read on connect.
+    private volatile String audioJson;
+    // Written under this and the lifecycle lock (start, stop); isRunning() and port() read it without a lock.
+    private Javalin app;
+    /** Serializes {@link #start()} and {@link #stop()}; taken before the server's own monitor. */
+    private final Object lifecycle = new Object();
+    // Guarded by this.
+    private final Map<String, MapChannel> channels = new LinkedHashMap<>();
+    /**
+     * Explicit player map assignments; players without one (or whose map is not published) use {@link #defaultMapKey}.
+     * Guarded by this.
+     */
+    private final Map<String, String> playerMapKeys = new HashMap<>();
+    // Guarded by this.
+    private String defaultMapKey;
+    /** The DM's open map; DM measurement edits target its channel. Guarded by this. */
+    private String dmMapKey;
+    /**
+     * Highest sequence number handed out so far; new channels continue above it. Guarded by this (publish, and publishDelta,
+     * which publish and patchAllMaps call).
+     */
+    private long seqHigh;
+    // Guarded by this (nextChatId is called from synchronized handlers).
+    private long chatId;
+    // Guarded by this (access-ordered LinkedHashMap, so even reads mutate it).
+    private final Map<String, JsonNode> sharedCards = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, JsonNode> eldest) {
+            return size() > 512;
+        }
+    };
+    // Concurrent map.
+    private final Map<String, OnlineOutbox> outboxes = new ConcurrentHashMap<>();
+    // Guarded by this.
+    private final Map<String, Long> publishedRosterPing = new HashMap<>();
+    // Volatile: created when hosting starts, shut down by stop().
+    private volatile ExecutorService sendExecutor;
+    // Concurrent map; grants are created and revoked under this.
+    private final Map<String, DmSheetGrant> dmSheetGrants = new ConcurrentHashMap<>();
+    /**
+     * The DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
+     * dropped on stop; only loopback connections that present it are accepted. Its connections are kept apart from
+     * {@link #clients}: they are no player, so they never count for the roster, {@code maxPlayers} or login claims.
+     * Volatile: set when hosting starts, cleared by stop().
+     */
+    private volatile String dmChatToken;
+    // Concurrent map.
+    private final Map<String, DmChatClient> dmChatClients = new ConcurrentHashMap<>();
+    // Written under this and the lifecycle lock (start, stop).
+    private ScheduledExecutorService pinger;
+    // Guarded by this (pingClients).
+    private long pingCounter;
+    /**
+     * Removals already told about, by actor and feature (a sheet is hydrated many times before its next save drops the row).
+     * Concurrent set.
+     */
+    private final Set<String> reportedRemovals = ConcurrentHashMap.newKeySet();
+    // Thread-safe; limits concurrent Demiplane imports.
+    private final Semaphore demiplaneDownloads = new Semaphore(2);
+    /**
+     * The host-linked copies of the campaign's party members by actor ID, kept in memory while clients are connected
+     * (built from the store when the first client joins) and updated from each saved sheet.
+     * Guarded by this (sheetChanged and the linked-actor helpers it and onConnect call).
+     */
+    private final Map<String, ObjectNode> linkedCopies = new LinkedHashMap<>();
+    // Guarded by this, with linkedCopies.
+    private String linkedCampaignId;
+    /**
+     * The party members whose sheet holds a source with a {@code restoreUse} step (they see every copy's spent uses).
+     * Guarded by this, with linkedCopies.
+     */
+    private final Set<String> linkedRestorers = new HashSet<>();
+    // Guarded by this (handleAutomationBatch).
+    private final Set<String> appliedAutomationBatches = Collections.newSetFromMap(new LinkedHashMap<>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) { return size() > APPLIED_BATCH_MEMORY; }
+    });
+    /**
+     * The effect consequence lines normalizeDeathChanges added to its reports (bounded by clearing when large). Guarded by
+     * this (the synchronized sheet handlers that normalize death changes).
+     */
+    private final Set<String> effectReportLines = new HashSet<>();
 
     record SheetDiagnostics(int hydrations, int hydrationCacheHits, int normalizations) { }
 
@@ -222,36 +350,11 @@ public final class OnlineSessionServer {
         if (operation.catalogs == null) operation.catalogs = hostCatalog.snapshot(host.compendiumDirectory());
         return operation.catalogs;
     }
-    private final CampaignNotes notes;
-    private final Object handoutsLock = new Object();
-    private CampaignHandouts handouts;
-    private final AssetRegistry assets;
-    private final Host host;
-    private final LoginRateLimiter limiter;
-    /** The hosting session's texts, read once when hosting starts (TextCatalog.current while it hosts, GET /api/texts). */
-    private volatile TextCatalog texts;
-    private final SecureRandom secureRandom = new SecureRandom();
-    private final String dmCompendiumToken = UUID.randomUUID() + "-" + UUID.randomUUID();
-    private String sessionId = UUID.randomUUID().toString();
-    private final Random diceRandom = new Random();
-    private final Map<String, String> sessions = new ConcurrentHashMap<>();
-    private final Map<String, Client> clients = new ConcurrentHashMap<>();
-    private final ChatActionReports chatActions = new ChatActionReports();
-    private final Map<String, LoginClaim> loginClaims = new HashMap<>();
-    private final Set<String> sessionRolls = ConcurrentHashMap.newKeySet();
-    private final Map<String, ObjectNode> invisibilityRolls = new LinkedHashMap<>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, ObjectNode> eldest) {
-            return size() > 512;
-        }
-    };
 
     private record LoginClaim(String token, long expiresAt) {
     }
 
     static final long LOGIN_RESERVATION_MILLIS = 30_000;
-    /** How long an unconnected login keeps its player reserved; tests shorten it instead of waiting the full time. */
-    volatile long loginReservationMillis = LOGIN_RESERVATION_MILLIS;
 
     /** Published state of one map; players assigned to the same map share its sequence, delta log and measurements. */
     private static final class MapChannel {
@@ -269,32 +372,8 @@ public final class OnlineSessionServer {
         }
     }
 
-    private volatile Campaign campaign;
-    private volatile boolean paused;
-    private volatile String audioJson;
-    private Javalin app;
-    /** Serializes {@link #start()} and {@link #stop()}; taken before the server's own monitor. */
-    private final Object lifecycle = new Object();
-    private final Map<String, MapChannel> channels = new LinkedHashMap<>();
-    /** Explicit player map assignments; players without one (or whose map is not published) use {@link #defaultMapKey}. */
-    private final Map<String, String> playerMapKeys = new HashMap<>();
-    private String defaultMapKey;
-    /** The DM's open map; DM measurement edits target its channel. */
-    private String dmMapKey;
-    /** Highest sequence number handed out so far; new channels continue above it. */
-    private long seqHigh;
-    private long chatId;
-    private final Map<String, JsonNode> sharedCards = new LinkedHashMap<>(64, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, JsonNode> eldest) {
-            return size() > 512;
-        }
-    };
     private static final int OUTBOX_MAX_MESSAGES = 512;
     private static final long OUTBOX_MAX_BYTES = 8L * 1024 * 1024;
-    private final Map<String, OnlineOutbox> outboxes = new ConcurrentHashMap<>();
-    private final Map<String, Long> publishedRosterPing = new HashMap<>();
-    private volatile ExecutorService sendExecutor;
     private static final class Client {
         final WsContext ctx;
         final String playerId;
@@ -315,7 +394,6 @@ public final class OnlineSessionServer {
     }
 
     private record DmSheetGrant(String actorId, String ownerId) { }
-    private final Map<String, DmSheetGrant> dmSheetGrants = new ConcurrentHashMap<>();
 
     public synchronized String dmSheetUrl(String actorId) {
         Campaign.Actor actor = campaign == null ? null : campaign.actor(actorId);
@@ -343,14 +421,7 @@ public final class OnlineSessionServer {
                 && campaign.player(grant.ownerId()) != null ? grant : null;
     }
 
-    /**
-     * The DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
-     * dropped on stop; only loopback connections that present it are accepted. Its connections are kept apart from
-     * {@link #clients}: they are no player, so they never count for the roster, {@code maxPlayers} or login claims.
-     */
-    private volatile String dmChatToken;
     private record DmChatClient(WsContext ctx, String token) { }
-    private final Map<String, DmChatClient> dmChatClients = new ConcurrentHashMap<>();
     static final int DM_CHAT_HISTORY = 200;
 
     /** A local-only capability for the DM's embedded chat page; never include this URL in invite links or snapshots. */
@@ -381,8 +452,6 @@ public final class OnlineSessionServer {
     }
 
     static final long PING_INTERVAL_SECONDS = 3;
-    private ScheduledExecutorService pinger;
-    private long pingCounter;
 
     public OnlineSessionServer(Config config, Campaign campaign, CampaignStore store, AssetRegistry assets, Host host) {
         this.config = config;
@@ -808,9 +877,6 @@ public final class OnlineSessionServer {
         assignMissingInstanceIds(sheet);
         return removed;
     }
-
-    /** Removals already told about, by actor and feature (a sheet is hydrated many times before its next save drops the row). */
-    private final Set<String> reportedRemovals = ConcurrentHashMap.newKeySet();
 
     /**
      * A character lost learned features the GM removed from their catalog entries: logged once, and the player who owns the
@@ -2023,7 +2089,6 @@ public final class OnlineSessionServer {
     }
 
     static final int MAX_SHEET_BYTES = 1024 * 1024;
-    private final Semaphore demiplaneDownloads = new Semaphore(2);
 
     private void handleDemiplaneImport(Context ctx) {
         ctx.header("Cache-Control", "no-store");
@@ -2277,13 +2342,6 @@ public final class OnlineSessionServer {
         broadcastLinkedActor(actor, saved);
     }
 
-    /**
-     * The host-linked copies of the campaign's party members by actor ID, kept in memory while clients are connected
-     * (built from the store when the first client joins) and updated from each saved sheet.
-     */
-    private final Map<String, ObjectNode> linkedCopies = new LinkedHashMap<>();
-    private String linkedCampaignId;
-
     private boolean linkedMember(Campaign.Actor actor) {
         return !actor.isDisabled() && actor.getOwnerId() != null && campaign.player(actor.getOwnerId()) != null;
     }
@@ -2311,9 +2369,6 @@ public final class OnlineSessionServer {
             return null;
         }
     }
-
-    /** The party members whose sheet holds a source with a {@code restoreUse} step (they see every copy's spent uses). */
-    private final Set<String> linkedRestorers = new HashSet<>();
 
     /**
      * Whether a sheet holds a source that declares a {@code restoreUse} step: in its own automation, or in the catalog
@@ -2774,9 +2829,6 @@ public final class OnlineSessionServer {
 
     /** Most request IDs of applied automation batches the server remembers (per campaign and character), oldest dropped first. */
     static final int APPLIED_BATCH_MEMORY = 1000;
-    private final Set<String> appliedAutomationBatches = Collections.newSetFromMap(new LinkedHashMap<>() {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) { return size() > APPLIED_BATCH_MEMORY; }
-    });
 
     /** An "ACTION USED" chat message of an automation batch, in the sheet's report format. */
     private ObjectNode actionMessage(String playerId, String sender, String actorId, String title, String actorName,
@@ -5207,9 +5259,6 @@ public final class OnlineSessionServer {
         if (!effectsOnly) message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
         return message;
     }
-
-    /** The effect consequence lines normalizeDeathChanges added to its reports (bounded by clearing when large). */
-    private final Set<String> effectReportLines = new HashSet<>();
 
     private void persistFeatureSheets(Map<String, ObjectNode> changedSheets, ObjectNode message, boolean newMessage) throws IOException {
         persistFeatureSheets(changedSheets, message, newMessage, null);
