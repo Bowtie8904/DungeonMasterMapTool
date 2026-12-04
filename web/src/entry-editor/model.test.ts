@@ -1,10 +1,11 @@
 // Task CE4: the editor model (pointer edits that keep untouched parts as they were, behaviours and steps with prefilled texts) and
 // the checks (validator diagnostics mapped to the behaviour and step, in words, with fixes).
 import { describe, expect, it } from 'vitest';
-import { entryChecks, hostChecks, stepChain, validateEntry } from './checks';
+import { duplicateProblem, entryChecks, hostChecks, stepChain, validateEntry } from './checks';
 import {
-  addRule, addStep, automationSources, duplicateRule, EntryModel, getAt, removeAt, renameRule, setAt, textNamesFor, textsNaming,
+  addRule, addStep, automationSources, duplicateRule, EntryModel, freshIds, getAt, removeAt, renameRule, setAt, textNamesFor, textsNaming,
 } from './model';
+import { catalogFiles } from './test-catalog';
 
 const card = () => ({
   id: 'test-card', name: 'Test Card', cardType: 'Ability', domain: 'Bone', level: 1, recall: 0, text: 'Spend Hope.',
@@ -42,7 +43,7 @@ describe('editor model', () => {
     model.discard();
     expect(model.entry).toEqual(card());
     model.set('/level', 2);
-    model.saved('rev2');
+    model.saved(model.toSave(), 'rev2');
     expect(model.revision).toBe('rev2');
     expect(model.dirty()).toBe(false);
   });
@@ -84,6 +85,57 @@ describe('editor model', () => {
     renameRule(model, '/automation/rules/0', 'Bone Trick', true);
     expect(model.get('/automation/rules/0/label')).toBe('Bone Trick');
     expect(model.get('/automation/rules/0/steps/1/text')).toBe('Bone Trick helps.');
+  });
+
+  it('duplicates every maintained behaviour into an entry the validator accepts, with its own internal names', () => {
+    const failed: string[] = [];
+    const blocked: string[] = [];
+    let count = 0;
+    for (const file of catalogFiles()) {
+      const sources = automationSources(file.entry);
+      for (const source of sources) {
+        const automation = getAt(file.entry, source.pointer) as { rules?: unknown[] } | undefined;
+        (automation?.rules ?? []).forEach((_, i) => {
+          const model = new EntryModel(file.category, String(file.entry.id), 'rev', file.entry);
+          const pointer = `${source.pointer}/rules/${i}`;
+          count++;
+          if (duplicateProblem(model, pointer)) { blocked.push(`${file.category}/${file.stem} ${pointer}`); return; }
+          const copy = duplicateRule(model, pointer)!;
+          const problems = validateEntry(file.category, model.entry);
+          if (problems.length) failed.push(`${file.category}/${file.stem} ${copy}: ${problems[0].path} ${problems[0].message}`);
+        });
+      }
+    }
+    expect(count).toBeGreaterThan(1500);
+    expect(failed).toEqual([]);
+    console.log(`CE4 duplicate: ${count - blocked.length} of ${count} maintained behaviours can be copied; ${blocked.length} set up something an entry has once`);
+    expect(blocked.length).toBeLessThan(count / 10);
+  }, 120_000);
+
+  it('gives a copied behaviour fresh declarations and makes its own references follow', () => {
+    const model = new EntryModel('domain-cards', 'test-card', 'rev', { id: 'test-card', name: 'Test Card', automation: { rules: [
+      { id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'counter', id: 'uses', max: 1, per: 'longRest' },
+        { type: 'resource', id: 'charges', label: 'Charges', initial: 0 }] },
+    ] } });
+    const copy = duplicateRule(model, '/automation/rules/0')!;
+    expect(model.get(`${copy}/steps/0/id`)).toBe('uses-2');
+    expect(model.get(`${copy}/steps/1/id`)).toBe('charges-2');
+    expect(model.get('/automation/rules/0/steps/0/id')).toBe('uses');
+    const inner = { id: 'r', label: 'X', trigger: { type: 'action' }, texts: { button: 'X', reportTitle: 'X' },
+      steps: [{ type: 'counter', id: 'n' }, { type: 'use', counter: 'n' }, { type: 'spend', resource: { resource: 'p' }, amount: { expr: 'resources.p + 1' } }] };
+    const fake = structuredClone(inner) as Record<string, unknown>;
+    freshIds(fake, new Set(['n']));
+    expect(fake.steps).toEqual([{ type: 'counter', id: 'n-2' }, { type: 'use', counter: 'n-2' }, inner.steps[2]]);
+  });
+
+  it('renames only player texts, never formulas, internal names or result names', () => {
+    const rule = { id: 'Bolt', label: 'Bolt', trigger: { type: 'action' }, texts: { button: 'Bolt', reportTitle: 'Bolt!' }, steps: [
+      { type: 'choose', prompt: 'Bolt how?', as: 'Bolt', options: [{ id: 'Bolt', label: 'Bolt' }] },
+      { type: 'branch', condition: 'contains(results.Bolt, "Bolt")', then: [{ type: 'report', text: 'Bolt hits.' }] },
+      { type: 'require', when: { expr: 'hasEffect("Bolt")' }, unavailable: 'No Bolt.' },
+    ] };
+    expect(textsNaming(rule, 'Bolt', '')).toEqual(['/texts/button', '/texts/reportTitle', '/steps/0/prompt', '/steps/0/options/0/label',
+      '/steps/1/then/0/text', '/steps/2/unavailable']);
   });
 
   it('lists the automations of an entry and of its features', () => {

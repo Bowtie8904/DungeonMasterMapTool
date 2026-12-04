@@ -11,11 +11,11 @@ import {
   type FormulaNames, type FormulaPlace, type Namer, type NumberPattern, type Quantity,
 } from './expressions';
 import { NUMBER_KINDS } from './expression-words';
-import { DURATION_OPTIONS, PERIOD_OPTIONS, SHAPES, TRACK_OPTIONS, VALUE_WORDS } from './descriptors';
+import { DURATION_OPTIONS, PERIOD_OPTIONS, SHAPES, STARTER_TEXTS, TRACK_OPTIONS, TRIGGERS, VALUE_WORDS } from './descriptors';
 import { EDITOR_WORDS, words } from './editor-words';
 import { placementProblem, type StepPlace } from './contexts';
 import { childPointer, type EntryModel, type Json } from './model';
-import type { SummaryNames } from './summary';
+import { rollTarget, type SummaryNames } from './summary';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
 import { button, el, focusKey, row, select } from './ui';
 
@@ -188,7 +188,7 @@ export function numberControl(ctx: FieldContext, pointer: string, field: Pick<Fi
   const extra = (field.options ?? []).find(option => option.value === value);
   const formula = value === undefined || extra ? undefined : parseNumber(value);
   const kind = value === undefined ? 'unset' : extra ? `option:${String(extra.value)}`
-    : formula!.pattern.kind === 'custom' && formula!.original !== undefined ? 'custom' : formula!.pattern.kind;
+    : formula!.pattern.kind === 'custom' && formula!.original !== undefined ? 'custom' : formula!.pattern.kind === 'pick' ? 'based' : formula!.pattern.kind;
   const options = [
     ...value === undefined ? [{ value: 'unset', label: EDITOR_WORDS.notSet }] : [],
     { value: 'fixed', label: NUMBER_KINDS.fixed.name },
@@ -232,11 +232,17 @@ export function numberControl(ctx: FieldContext, pointer: string, field: Pick<Fi
     box.append(input);
     return box;
   }
+  const form = formula!.form === 'plain' ? 'expr' as const : formula!.form;
+  if (pattern.kind === 'pick' && pickEditable(pattern)) {
+    box.append(pickSelect(ctx, pointer, field, pattern.name, form), pickRows(ctx, pointer, field, pattern, form));
+    return box;
+  }
   const simple = simpleBased(pattern);
   if (simple) {
     const offered = offeredAt(ctx.place).filter(quantity => !NAMED.has(quantity.kind));
     const list = offered.some(quantity => quantityKey(quantity) === quantityKey(simple.of)) ? offered : [simple.of, ...offered];
-    const quantity = focusKey(select(list.map(item => ({ value: quantityKey(item), label: quantityLabel(item, ctx.names) })),
+    const picks = pickChoices(ctx);
+    const quantity = focusKey(select([...list.map(item => ({ value: quantityKey(item), label: quantityLabel(item, ctx.names) })), ...picks],
       quantityKey(simple.of), `${field.name}: ${NUMBER_KINDS.based.name}`), `${pointer}#of`);
     const times = el('input', { type: 'number', class: 'ee-number ee-small', value: String(simple.times) });
     times.setAttribute('aria-label', `${field.name}: ${EDITOR_WORDS.timesLabel}`);
@@ -258,7 +264,16 @@ export function numberControl(ctx: FieldContext, pointer: string, field: Pick<Fi
       const kept = quantityKey(of) === quantityKey(simple.of) ? simple.of : of;
       ctx.model.set(pointer, buildNumber({ pattern: basedPattern({ of: kept, times: timesValue, plus: plusValue }), form: formula!.form === 'plain' ? 'expr' : formula!.form }));
     };
-    quantity.addEventListener('change', write);
+    quantity.addEventListener('change', () => {
+      // "The option picked…": one number per option of that earlier step, each the number so far.
+      if (quantity.value.startsWith('pick:')) {
+        const name = quantity.value.slice('pick:'.length);
+        const ids = Object.keys(ctx.names.choices[name] ?? {});
+        const value = basedPattern(simple);
+        ctx.model.set(pointer, buildNumber({ pattern: { kind: 'pick', name, fallback: ids[0], otherwise: value,
+          cases: ids.slice(0, -1).map(option => ({ option, value })) }, form }), true);
+      } else write();
+    });
     times.addEventListener('input', write);
     plus.addEventListener('input', write);
     box.append(quantity, el('span', { class: 'ee-op' }, EDITOR_WORDS.times), times, el('span', { class: 'ee-op' }, EDITOR_WORDS.plus), plus);
@@ -266,6 +281,72 @@ export function numberControl(ctx: FieldContext, pointer: string, field: Pick<Fi
   }
   const text = describeNumber(pattern, formulaNames(ctx.names), namer(ctx.names)) ?? formulaWords(formulaText(value) ?? '', ctx.names);
   box.append(customChip(ctx, pointer, field.name, text));
+  return box;
+}
+
+// ------------------------------------------------------------------------------------------------------- the option picked
+
+type PickPattern = Extract<NumberPattern, { kind: 'pick' }>;
+const plainValue = (value: NumberPattern) => value.kind === 'fixed' && !value.wrap || value.kind === 'based' && !value.wrap && !value.steps.length;
+const pickEditable = (pattern: PickPattern) => !pattern.wrap && [...pattern.cases.map(item => item.value), pattern.otherwise].every(plainValue);
+
+/** "The option picked (Finesse, Agility)" entries for the earlier picks of this behaviour (two or more options each). */
+function pickChoices(ctx: FieldContext): Array<{ value: string; label: string }> {
+  return Object.entries(ctx.names.choices).filter(([name, options]) => Object.hasOwn(ctx.place.results ?? {}, name) && Object.keys(options).length > 1)
+    .map(([name, options]) => ({ value: `pick:${name}`, label: words(EDITOR_WORDS.pickedQuantity, { options: Object.values(options).join(', ') }) }));
+}
+
+/** The "based on…" dropdown of a pick: the pick itself, or any quantity (which replaces the pick). */
+function pickSelect(ctx: FieldContext, pointer: string, field: Pick<FieldDescriptor, 'name'>, name: string, form: 'text' | 'expr'): HTMLElement {
+  const offered = offeredAt(ctx.place).filter(quantity => !NAMED.has(quantity.kind));
+  const picks = pickChoices(ctx);
+  const own = `pick:${name}`;
+  if (!picks.some(item => item.value === own)) picks.unshift({ value: own, label: words(EDITOR_WORDS.pickedQuantity, { options: Object.values(ctx.names.choices[name] ?? {}).join(', ') || name }) });
+  const control = focusKey(select([...picks, ...offered.map(item => ({ value: quantityKey(item), label: quantityLabel(item, ctx.names) }))], own,
+    `${field.name}: ${NUMBER_KINDS.based.name}`), `${pointer}#of`);
+  control.addEventListener('change', () => {
+    const quantity = offered.find(item => quantityKey(item) === control.value);
+    if (quantity) ctx.model.set(pointer, buildNumber({ pattern: basedPattern({ of: quantity, times: 1, plus: 0 }), form }), true);
+  });
+  return control;
+}
+
+/** One row per option: "If “Finesse” is picked: [your Finesse]", and "Otherwise". */
+function pickRows(ctx: FieldContext, pointer: string, field: Pick<FieldDescriptor, 'name'>, pattern: PickPattern, form: 'text' | 'expr'): HTMLElement {
+  const box = el('div', { class: 'ee-pick-rows' });
+  const offered = offeredAt(ctx.place).filter(quantity => !NAMED.has(quantity.kind));
+  let current = pattern;
+  const labels = ctx.names.choices[pattern.name] ?? {};
+  const write = (next: PickPattern, structural: boolean) => { current = next; ctx.model.set(pointer, buildNumber({ pattern: next, form }), structural); };
+  const valueControl = (value: NumberPattern, label: string, key: string, set: (value: NumberPattern) => PickPattern): HTMLElement => {
+    const of = value.kind === 'based' ? value.of : undefined;
+    const list = of && !offered.some(item => quantityKey(item) === quantityKey(of)) ? [of, ...offered] : offered;
+    const kind = focusKey(select([{ value: 'fixed', label: NUMBER_KINDS.fixed.name }, ...list.map(item => ({ value: quantityKey(item), label: quantityLabel(item, ctx.names) }))],
+      of ? quantityKey(of) : 'fixed', `${field.name}: ${label}`), `${pointer}#${key}`);
+    kind.addEventListener('change', () => {
+      const quantity = list.find(item => quantityKey(item) === kind.value);
+      write(set(quantity ? { kind: 'based', of: quantity, steps: [] } : { kind: 'fixed', value: 1 }), true);
+    });
+    const parts: HTMLElement[] = [kind];
+    if (value.kind === 'fixed') {
+      const input = focusKey(el('input', { type: 'number', class: 'ee-number ee-small', value: String(value.value) }), `${pointer}#${key}-n`);
+      input.setAttribute('aria-label', `${field.name}: ${label}`);
+      input.step = 'any';
+      input.addEventListener('input', () => {
+        const n = Number(input.value);
+        const ok = input.value.trim() !== '' && Number.isFinite(n);
+        input.classList.toggle('invalid', !ok);
+        if (ok) write(set({ kind: 'fixed', value: n }), false);
+      });
+      parts.push(input);
+    }
+    return row(label, el('div', { class: 'ee-inline' }, ...parts));
+  };
+  pattern.cases.forEach((item, i) => {
+    const label = words(EDITOR_WORDS.pickedCase, { option: `“${labels[item.option] ?? item.option}”` });
+    box.append(valueControl(item.value, label, `case${i}`, value => ({ ...current, cases: current.cases.map((entry, j) => j === i ? { ...entry, value } : entry) })));
+  });
+  box.append(valueControl(pattern.otherwise, EDITOR_WORDS.pickedOtherwise, 'otherwise', value => ({ ...current, otherwise: value })));
   return box;
 }
 
@@ -336,13 +417,23 @@ export function choiceControl(ctx: FieldContext, pointer: string, field: FieldDe
     return { value: key(option.value), label: option.label, ...problem && { disabled: option.value !== value, title: problem } };
   });
   if (value === undefined) list.unshift({ value: 'unset', label: EDITOR_WORDS.notSet });
-  else if (!options.some(option => option.value === value)) list.push({ value: key(value), label: `${EDITOR_WORDS.custom}: ${String(value)}` });
+  else if (!options.some(option => option.value === value)) {
+    // A value the dropdown does not offer: in words in the normal view (a particular feature's roll), as written in expert view.
+    const words = typeof value === 'string' && value.startsWith('source:') ? rollTarget(value) : VALUE_WORDS.custom;
+    list.push({ value: key(value), label: ctx.expert ? `${EDITOR_WORDS.custom}: ${String(value)}` : words.charAt(0).toUpperCase() + words.slice(1) });
+  }
   const control = focusKey(select(list, value === undefined ? 'unset' : key(value), field.name), pointer);
   control.addEventListener('change', () => {
     const option = options.find(item => key(item.value) === control.value);
     if (option) ctx.model.set(pointer, option.value, true);
   });
-  return control;
+  const known = value === undefined || options.some(option => option.value === value);
+  if (!ctx.expert || typeof value === 'number' || typeof value === 'boolean' || known && field !== TRIGGERS.roll.fields.on) return control;
+  // Expert view: any value as written (a particular feature's roll, "source:<name>").
+  const input = focusKey(el('input', { type: 'text', class: 'ee-formula', value: value ?? '' }), `${pointer}#text`);
+  input.setAttribute('aria-label', `${field.name} (${EDITOR_WORDS.expertFormula})`);
+  input.addEventListener('change', () => { if (input.value.trim()) ctx.model.set(pointer, input.value.trim(), true); });
+  return el('div', { class: 'ee-inline' }, control, input);
 }
 
 /** An on/off switch; off removes a `true`-only flag (or keeps an explicit `false` the entry had). */
@@ -453,7 +544,7 @@ function optionsControl(ctx: FieldContext, pointer: string, field: FieldDescript
     const taken = new Set(items.filter(isObject).map(item => String(item.id)));
     let n = items.length + 1;
     while (taken.has(`option-${n}`)) n++;
-    ctx.model.insert(pointer, { id: `option-${n}`, label: words(EDITOR_WORDS.optionLabel, { n }) });
+    ctx.model.insert(pointer, { id: `option-${n}`, label: words(STARTER_TEXTS.option, { n }) });
   }));
   return box;
 }

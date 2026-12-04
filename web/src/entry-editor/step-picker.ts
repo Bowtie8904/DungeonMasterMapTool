@@ -37,6 +37,8 @@ export interface PickerOptions {
   /** The step the new one goes after (1-based), or undefined for the end. */
   after?: number;
   pick(type: string): void;
+  /** What the catalog example does with the step, in words ("Dark Whispers: Spend 1 Stress."), when it can be looked up. */
+  example?(type: string): Promise<string | undefined>;
 }
 
 /** Opens the picker as an in-app dialog. */
@@ -62,7 +64,13 @@ export function openStepPicker(options: PickerOptions): HTMLDialogElement {
     details.append(el('h4', {}, step.name), el('p', {}, step.help));
     const fieldNames = Object.values(descriptor.fields).filter(field => !field.advanced).map(field => field.name);
     if (fieldNames.length) details.append(el('p', { class: 'ee-muted' }, `${EDITOR_WORDS.pickerFields} ${fieldNames.join(', ')}`));
-    if (descriptor.example) details.append(el('p', { class: 'ee-muted' }, words(EDITOR_WORDS.pickerExample, { name: titleOf(descriptor.example.entry) })));
+    if (descriptor.example) {
+      const line = el('p', { class: 'ee-muted ee-example' }, words(EDITOR_WORDS.pickerExample, { name: titleOf(descriptor.example.entry) }));
+      details.append(line);
+      void options.example?.(step.type).then(text => {
+        if (text && chosen === step) line.textContent = words(EDITOR_WORDS.pickerExample, { name: text });
+      }).catch(() => undefined);
+    }
     if (step.reason) details.append(el('p', { class: 'ee-reason' }, step.reason));
     const add = button(EDITOR_WORDS.pickerAdd, () => { dialog.close(); options.pick(step.type); }, { class: 'primary', disabled: !!step.reason });
     details.append(add);

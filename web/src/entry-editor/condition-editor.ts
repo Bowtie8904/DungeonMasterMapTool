@@ -80,7 +80,10 @@ function notSelect(ctx: FieldContext, row: Row, label: string, change: (row: Row
 }
 
 /** The controls of one row; `change` writes the edited row. */
-function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row) => void): HTMLElement[] {
+/** `change(row, typing)`: typing in a field writes without drawing the screen again, so the field keeps its focus and caret. */
+type Change = (row: Row, typing?: boolean) => void;
+
+function rowControls(ctx: FieldContext, row: Row, at: string, change: Change): HTMLElement[] {
   const label = (part: string) => `${EDITOR_WORDS.onlyIf}: ${part}`;
   switch (row.kind) {
     case 'outcome': {
@@ -89,11 +92,13 @@ function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row)
       control.addEventListener('change', () => change({ kind: 'outcome', outcome: control.value as RollOutcome, ...row.wrap && { wrap: row.wrap } }));
       const parts: HTMLElement[] = [el('span', {}, CONDITION_ROW_WORDS.roll), control];
       if (row.outcome === 'totalAtLeast') {
-        const total = el('input', { type: 'number', class: 'ee-number ee-small', value: String(row.total ?? 0) });
+        const total = focusKey(el('input', { type: 'number', class: 'ee-number ee-small', value: String(row.total ?? 0) }), `${at}#total`);
         total.setAttribute('aria-label', label(CONDITION_ROW_WORDS.total));
         total.addEventListener('input', () => {
           const n = Number(total.value);
-          if (Number.isInteger(n) && n >= 0) change({ ...row, total: n });
+          const ok = total.value.trim() !== '' && Number.isInteger(n) && n >= 0;
+          total.classList.toggle('invalid', !ok);
+          if (ok) change({ ...row, total: n }, true);
         });
         parts.push(el('span', {}, CONDITION_ROW_WORDS.total), total);
       }
@@ -133,7 +138,7 @@ function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row)
       } else {
         const input = el('input', { type: 'text', value: row.name });
         input.setAttribute('aria-label', label(EDITOR_WORDS.conditionName));
-        input.addEventListener('change', () => change({ ...row, name: input.value }));
+        input.addEventListener('input', () => change({ ...row, name: input.value }, true));
         name = input;
       }
       focusKey(name, `${at}#name`);
@@ -172,7 +177,7 @@ function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row)
         const picked = list.find(item => quantityKey(item) === of.value) ?? simple.of;
         const left = quantityKey(picked) === quantityKey(simple.of) && row.left.kind === 'based' ? row.left : { kind: 'based' as const, of: picked, steps: [] };
         const right = row.right.kind === 'fixed' && row.right.value === n ? row.right : { kind: 'fixed' as const, value: n };
-        change({ kind: 'compare', left, operator: operator.value as Operator, right });
+        change({ kind: 'compare', left, operator: operator.value as Operator, right }, true);
       };
       of.addEventListener('change', write);
       operator.addEventListener('change', write);
@@ -193,7 +198,7 @@ function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row)
       } else {
         const input = el('input', { type: 'text', value: row.value });
         input.setAttribute('aria-label', label(name));
-        input.addEventListener('change', () => change({ ...row, value: input.value }));
+        input.addEventListener('input', () => change({ ...row, value: input.value }, true));
         value = input;
       }
       return [el('span', {}, name), is, focusKey(value, `${at}#value`)];
@@ -206,12 +211,12 @@ function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row)
       control.addEventListener('change', () => change({ ...row, value: control.value }));
       return [el('span', {}, CONDITION_ROW_WORDS.picked), notSelect(ctx, row, label(EDITOR_WORDS.conditionIsNot), change), control];
     }
-    default: return [chip(ctx, row, change)];
+    default: return [chip(ctx, row, change, at)];
   }
 }
 
 /** A row no dropdowns can show: its words (or "a custom formula"), and its formula in expert view. */
-function chip(ctx: FieldContext, row: Row, change?: (row: Row) => void): HTMLElement {
+function chip(ctx: FieldContext, row: Row, change?: Change, at?: string): HTMLElement {
   const box = el('div', { class: 'ee-custom' });
   const text = row.kind === 'custom' ? formulaWords(row.expr, ctx.names)
     : rowWords(ctx, row) ?? (row.kind === 'all' || row.kind === 'any' ? words(EDITOR_WORDS.conditionGroup, { words: '…' }) : CONDITION_KINDS.custom.name);
@@ -219,12 +224,13 @@ function chip(ctx: FieldContext, row: Row, change?: (row: Row) => void): HTMLEle
   if (row.kind === 'custom' && change) {
     if (ctx.expert) {
       const input = el('input', { type: 'text', class: 'ee-formula', value: row.expr });
+      if (at) focusKey(input, `${at}#formula`);
       input.setAttribute('aria-label', `${EDITOR_WORDS.onlyIf}: ${EDITOR_WORDS.expertFormula}`);
       input.spellcheck = false;
-      input.addEventListener('change', () => {
+      input.addEventListener('input', () => {
         const ok = readableFormula(input.value.trim());
         input.classList.toggle('invalid', !ok);
-        if (ok) change({ kind: 'custom', expr: input.value.trim(), ...row.wrap && { wrap: row.wrap } });
+        if (ok) change({ kind: 'custom', expr: input.value.trim(), ...row.wrap && { wrap: row.wrap } }, true);
       });
       box.append(input);
     } else box.append(button(EDITOR_WORDS.openInExpert, () => ctx.setExpert(true), { class: 'link' }));
@@ -273,7 +279,8 @@ export function conditionEditor(ctx: FieldContext, pointer: string, label: strin
     const list = el('ul', { class: 'ee-condition-rows' });
     rows.forEach((row, i) => {
       const at = `${pointer}#row${i}`;
-      const change = (next: Row) => { const copy = [...rows]; copy[i] = next; write(copy, true); };
+      // The rows follow each edit, so a typed value and a later dropdown change both keep the other.
+      const change: Change = (next, typing) => { rows[i] = next; write([...rows], !typing); };
       const item = el('li', { class: 'ee-condition-row' }, ...rowControls(ctx, row, at, change),
         button(EDITOR_WORDS.removeCondition, () => write(rows.filter((_, j) => j !== i), true), { class: 'link', ariaLabel: `${EDITOR_WORDS.removeCondition}: ${capitalize(rowWords(ctx, row) ?? CONDITION_KINDS[row.kind].name)}` }));
       list.append(item);

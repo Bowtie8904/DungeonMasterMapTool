@@ -6,13 +6,14 @@
 import { isObject } from '../automation-v2/diagnostics';
 import type { Rule, Trigger, ValueType } from '../automation-v2/schema';
 import { placeOf, ruleContext } from './contexts';
+import { duplicateProblem } from './checks';
 import { conditionEditor } from './condition-editor';
 import { SHAPES, STEPS, TRIGGERS } from './descriptors';
 import { BEHAVIOUR_KINDS, EDITOR_WORDS, PLACEHOLDER_OTHER, PLACEHOLDER_WORDS, words } from './editor-words';
 import { fieldRows, textControl, type FieldContext } from './field-controls';
 import {
   addRule, addStep, automationSources, childPointer, duplicateRule, knownStep, nestedTextNames, renameRule, ruleOfStep, splitPointer,
-  stepType, textsNaming, type AutomationSource, type EntryModel,
+  stepType, textsNaming, type AutomationSource, type EntryModel, type OpenSet,
 } from './model';
 import { requiredTextFields, type RequiredTextField } from './player-texts';
 import { openStepPicker } from './step-picker';
@@ -25,14 +26,16 @@ export interface AutomationEnv {
   model: EntryModel;
   expert: boolean;
   setExpert(on: boolean): void;
-  /** Steps whose settings are open, by pointer. */
-  expanded: Set<string>;
+  /** Steps whose settings are open. */
+  expanded: OpenSet;
   /** The automation picked in the source dropdown. */
   source: string;
   setSource(pointer: string): void;
   /** Called on every change to refresh live parts (summaries); cleared on each draw. */
   live: Array<() => void>;
   refresh(): void;
+  /** The step picker's example in words (see `PickerOptions.example`). */
+  example?(type: string): Promise<string | undefined>;
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -93,7 +96,7 @@ function stepList(env: AutomationEnv, ctx: FieldContext, automationPointer: stri
     if (!isObject(value) || !isObject(value.trigger)) return;
     const where = placeOf(value as unknown as Rule, nested, model.category as never);
     openStepPicker({
-      behaviour, where, ...steps.length && { after: steps.length },
+      behaviour, where, ...steps.length && { after: steps.length }, ...env.example && { example: env.example },
       pick: type => {
         const pointer = addStep(model, listPointer, undefined, type, nestedTextNames(model, automationPointer));
         env.expanded.add(pointer);
@@ -122,12 +125,7 @@ function stepCard(env: AutomationEnv, ctx: FieldContext, rulePointer: string, li
   env.live.push(drawSummary);
   const name = knownStep(type) ? STEPS[type!].name : EDITOR_WORDS.custom;
   const label = `${words(EDITOR_WORDS.stepNumber, { n: index + 1 })}, ${name}`;
-  const move = (to: number) => {
-    const wasOpen = env.expanded.has(pointer);
-    env.expanded.delete(pointer);
-    if (wasOpen) env.expanded.add(childPointer(listPointer, to));
-    model.move(listPointer, index, to);
-  };
+  const move = (to: number) => model.move(listPointer, index, to);
   const head = el('div', { class: 'ee-step-head' },
     el('span', { class: 'ee-step-number' }, String(index + 1)), summary,
     focusKey(button('↑', () => move(index - 1), { ariaLabel: `${EDITOR_WORDS.moveUp}: ${label}`, disabled: index === 0, class: 'icon' }), `${pointer}#up`),
@@ -202,6 +200,14 @@ function textsSection(env: AutomationEnv, ctx: FieldContext, automationPointer: 
 const RULE_MORE: FieldTable = Object.fromEntries(Object.entries(SHAPES.rule.fields)
   .filter(([key]) => !['trigger', 'condition', 'label', 'texts', 'steps'].includes(key)));
 
+/** Duplicate, greyed out with the reason when the copy would not be valid (`duplicateProblem`). */
+function duplicateButton(model: EntryModel, pointer: string, label: string): HTMLElement {
+  const problem = duplicateProblem(model, pointer);
+  const item = button(EDITOR_WORDS.duplicate, () => { if (!duplicateProblem(model, pointer)) duplicateRule(model, pointer); },
+    { ariaLabel: `${EDITOR_WORDS.duplicate}: ${label}${problem ? `. ${problem}` : ''}`, disabled: !!problem, ...problem && { title: problem } });
+  return item;
+}
+
 function ruleCard(env: AutomationEnv, automationPointer: string, index: number, count: number): HTMLElement {
   const model = env.model;
   const listPointer = childPointer(automationPointer, 'rules');
@@ -253,7 +259,7 @@ function ruleCard(env: AutomationEnv, automationPointer: string, index: number, 
   const header = el('header', { class: 'ee-rule-head' }, kind, name,
     focusKey(button('↑', () => model.move(listPointer, index, index - 1), { class: 'icon', ariaLabel: `${EDITOR_WORDS.moveUp}: ${label}`, disabled: index === 0 }), `${pointer}#up`),
     focusKey(button('↓', () => model.move(listPointer, index, index + 1), { class: 'icon', ariaLabel: `${EDITOR_WORDS.moveDown}: ${label}`, disabled: index === count - 1 }), `${pointer}#down`),
-    button(EDITOR_WORDS.duplicate, () => { duplicateRule(model, pointer); }, { ariaLabel: `${EDITOR_WORDS.duplicate}: ${label}` }),
+    duplicateButton(model, pointer, label),
     button(EDITOR_WORDS.delete, () => model.remove(pointer), { class: 'danger', ariaLabel: `${EDITOR_WORDS.delete}: ${label}` }));
   card.append(header, offer);
 

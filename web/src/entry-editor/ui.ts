@@ -14,6 +14,14 @@ export function button(text: string, onClick: () => unknown, props: { class?: st
   return item;
 }
 
+/**
+ * An arrow key, also in JavaFX's WebView, which leaves `KeyboardEvent.key` empty (the key codes, as `isKey` in chat.ts does for
+ * Enter and Escape).
+ */
+export function isArrow(event: KeyboardEvent, key: 'ArrowLeft' | 'ArrowRight'): boolean {
+  return event.key === key || !event.key && event.keyCode === (key === 'ArrowLeft' ? 37 : 39);
+}
+
 /** A labelled field row: the label, the control and a help line. */
 export function row(label: string, control: HTMLElement, help?: string, extra: { class?: string } = {}): HTMLElement {
   const box = el('div', { class: `ee-field${extra.class ? ` ${extra.class}` : ''}` });

@@ -8,7 +8,7 @@ import type { Rule } from '../automation-v2/schema';
 import { validateCatalog } from '../automation-v2/validate';
 import { SHAPES, STEPS } from './descriptors';
 import { CHECK_PLACES, CHECK_WORDS, EDITOR_WORDS, words } from './editor-words';
-import { automationSources, childPointer, getAt, pointerKeys, sourceOf, splitPointer, type Json } from './model';
+import { automationSources, childPointer, duplicateRule, EntryModel, getAt, pointerKeys, sourceOf, splitPointer, type Json } from './model';
 import { requiredTextFields } from './player-texts';
 import type { TextNames } from '../automation-v2/required-texts';
 import type { FieldDescriptor } from './types';
@@ -189,6 +189,18 @@ export function stepChain(pointer: string): string[] {
     }
   }
   return chain;
+}
+
+/**
+ * Why a behaviour cannot be duplicated, or undefined when it can: the copy (with its own internal names, `freshIds`) is checked by
+ * the validator. A behaviour that sets up something an entry has only once (a companion, a death move, a creation step, a binding
+ * of a shared pool, a form) cannot be copied; an entry that already has problems is not judged by them.
+ */
+export function duplicateProblem(model: EntryModel, rulePointer: string): string | undefined {
+  if (validateEntry(model.category, model.entry).length) return undefined;
+  const trial = new EntryModel(model.category, model.id, model.revision, model.entry);
+  if (!duplicateRule(trial, rulePointer)) return undefined;
+  return validateEntry(trial.category, trial.entry).length ? EDITOR_WORDS.duplicateBlocked : undefined;
 }
 
 export { splitPointer };

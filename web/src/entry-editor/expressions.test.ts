@@ -54,6 +54,30 @@ const kindsIn = (pattern: ConditionPattern | NumberPattern, into: Set<string>): 
   return into;
 };
 
+describe('CE4 the value of the option picked', () => {
+  const cruel = 'coalesce(first(results.trait), "Finesse") == "Finesse" ? actor.stats.traits.Finesse : (actor.stats.traits.Agility)';
+
+  it('reads the converter\'s pick-by-option formula, builds it back exactly and words it by the options\' labels', () => {
+    const parsed = parseNumber({ expr: cruel });
+    expect(parsed.pattern).toMatchObject({ kind: 'pick', name: 'trait', fallback: 'Finesse', cases: [{ option: 'Finesse' }],
+      otherwise: { kind: 'based', of: { kind: 'trait', trait: 'Agility' } } });
+    expect(buildNumber(parsed)).toEqual({ expr: cruel });
+    expect(describeNumber(parsed.pattern, { choices: { trait: { Finesse: 'Finesse', Agility: 'Agility' } } }, namer))
+      .toBe('your Finesse if “Finesse” is picked, otherwise your Agility');
+    const sizes = 'coalesce(first(results.dieSize), "4") == "4" ? 4 : (coalesce(first(results.dieSize), "4") == "6" ? 6 : (20))';
+    expect(parseNumber(sizes).pattern).toMatchObject({ kind: 'pick', cases: [{ option: '4', value: { kind: 'fixed', value: 4 } }, { option: '6' }] });
+    for (const other of [cruel.replace(' : (', ' : '), cruel.replace(' ? ', '  ? '), `${cruel} + 1`,
+      'coalesce(first(results.a), "x") == "x" ? 1 : (coalesce(first(results.b), "x") == "y" ? 2 : (3))'])
+      expect(parseNumber(other).pattern.kind).not.toBe('pick');
+  });
+
+  it('takes the maintained pick formulas from custom', () => {
+    const picks = maintainedFormulas().filter(item => parseNumber(item.value).pattern.kind === 'pick');
+    console.log(`CE4 pick pattern: ${picks.length} maintained formulas (${[...new Set(picks.map(item => item.where))].join(', ')})`);
+    expect(picks.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('CE2 formula patterns over the maintained catalogs', () => {
   const formulas = maintainedFormulas();
 

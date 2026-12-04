@@ -7,7 +7,8 @@ import { isObject } from '../automation-v2/diagnostics';
 import { catalogTextNames, type TextNames } from '../automation-v2/required-texts';
 import type { Rule, Step, Trigger } from '../automation-v2/schema';
 import { fillRuleTexts } from '../automation-v2/required-texts';
-import { STEPS } from './descriptors';
+import { SHAPES, STEPS } from './descriptors';
+import type { FieldDescriptor, FieldTable } from './types';
 import { newRule, newStep } from './player-texts';
 import { randomId } from '../random-id';
 
@@ -177,15 +178,34 @@ export class EntryModel {
     this.changed(true);
   }
 
-  /** After a successful save: the saved entry becomes the loaded one, at the file's new revision. */
-  saved(revision: string): void {
+  /**
+   * After a successful save: the entry that was sent becomes the loaded one, at the file's new revision. Edits made while the save
+   * was on its way stay unsaved.
+   */
+  saved(sent: Record<string, unknown>, revision: string): void {
     this.revision = revision;
-    this.loaded = clone(this.entry);
+    this.loaded = clone(sent);
     this.changed(false);
   }
 
   /** The entry to save: the working copy, exactly. */
   toSave(): Record<string, unknown> { return clone(this.entry); }
+}
+
+/** The steps whose settings are open: which ones are open travels with the step itself, so moving or removing steps keeps it right. */
+export interface OpenSet { has(pointer: string): boolean; add(pointer: string): unknown; delete(pointer: string): unknown }
+
+export class OpenSteps implements OpenSet {
+  private open = new WeakSet<object>();
+  constructor(private readonly model: () => EntryModel | undefined) {}
+  private item(pointer: string): object | undefined {
+    const value = this.model()?.get(pointer);
+    return isObject(value) ? value : undefined;
+  }
+  has(pointer: string): boolean { const item = this.item(pointer); return !!item && this.open.has(item); }
+  add(pointer: string): void { const item = this.item(pointer); if (item) this.open.add(item); }
+  delete(pointer: string): void { const item = this.item(pointer); if (item) this.open.delete(item); }
+  clear(): void { this.open = new WeakSet(); }
 }
 
 // ------------------------------------------------------------------------------------------------------------ automation
@@ -267,37 +287,126 @@ export function addRule(model: EntryModel, automationPointer: string, type: Trig
   return childPointer(childPointer(automationPointer, 'rules'), index);
 }
 
-/** A copy of a behaviour right after it, with a fresh id. */
+/** Steps that declare something under an internal name other parts refer to. */
+const DECLARATIONS = new Set(['counter', 'resource', 'state', 'bindPool']);
+/** The field references that name a declaration of the same kind, by the descriptors' `ref`. */
+const DECLARED_REFS: Readonly<Record<string, string>> = { counter: 'counter', resource: 'resource', bindPool: 'resource', state: 'state' };
+
+/** Visits every step of a list (nested lists and table rows), not those of a nested automation (an effect's: a source of its own). */
+function eachStep(value: Json, visit: (step: Record<string, unknown>) => void): void {
+  if (Array.isArray(value)) value.forEach(item => eachStep(item, visit));
+  else if (isObject(value)) {
+    if (typeof value.type === 'string') visit(value);
+    for (const [key, child] of Object.entries(value)) if (key !== 'automation') eachStep(child, visit);
+  }
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A formula text with a resource's or saved value's name replaced (`resources.x`, `resources["x"]`, `state.x`). */
+function renameInFormula(text: string, root: 'resources' | 'state', from: string, to: string): string {
+  const dotted = new RegExp(`\\b${root}\\.${escapeRegExp(from)}(?![A-Za-z0-9_])`, 'g');
+  const bracket = new RegExp(`\\b${root}\\[\\s*${escapeRegExp(JSON.stringify(from))}\\s*\\]`, 'g');
+  const dottedTo = /^[A-Za-z_][A-Za-z0-9_]*$/.test(to) ? `${root}.${to}` : `${root}[${JSON.stringify(to)}]`;
+  return text.replace(dotted, dottedTo).replace(bracket, `${root}[${JSON.stringify(to)}]`);
+}
+
+/**
+ * Gives a copied behaviour its own internal names: the behaviour itself and every use, resource, saved value and pool binding it
+ * declares get fresh names not used in the entry, and the references inside the copy follow them (a "Use up a use" step, a
+ * resource picker, a formula reading the resource or saved value). References to things the copy does not declare keep pointing
+ * at the original's. An automation nested in the copy (an effect's "While it lasts") is a source of its own: its names cannot
+ * clash with the entry's (the validator accepts the same names in two effects), so it is copied as it is.
+ */
+export function freshIds(copy: Record<string, unknown>, taken: Set<string>): void {
+  const renamed: Record<string, Map<string, string>> = { counter: new Map(), resource: new Map(), state: new Map(), rule: new Map() };
+  const rename = (kind: string, old: string): string => {
+    const next = uniqueId(old, taken);
+    taken.add(next);
+    renamed[kind].set(old, next);
+    return next;
+  };
+  const oldRule = typeof copy.id === 'string' ? copy.id : undefined;
+  copy.id = randomId();
+  if (oldRule) renamed.rule.set(oldRule, copy.id as string);
+  eachStep(copy.steps, step => {
+    if (DECLARATIONS.has(step.type as string) && typeof step.id === 'string') step.id = rename(DECLARED_REFS[step.type as string], step.id);
+  });
+  // References inside the copy follow the new names.
+  const follow = (value: Json, fields?: Readonly<Record<string, { kind: string; ref?: string; fields?: unknown }>>): void => {
+    if (Array.isArray(value)) { value.forEach(item => follow(item, fields)); return; }
+    if (!isObject(value)) return;
+    const table = typeof value.type === 'string' && Object.hasOwn(STEPS, value.type) ? STEPS[value.type].fields : fields;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'automation') continue;
+      const field = table && Object.hasOwn(table, key) ? table[key] : undefined;
+      const map = field?.ref ? renamed[field.ref] : undefined;
+      if (typeof child === 'string' && map && key !== 'id' && map.has(child)) value[key] = map.get(child);
+      else if (Array.isArray(child) && map) value[key] = child.map(item => typeof item === 'string' && map.has(item) ? map.get(item) : item);
+      else if (key === 'resource' && typeof child === 'string' && renamed.resource.has(child) && isObject(value) && Object.keys(value).length === 1)
+        value[key] = renamed.resource.get(child);
+      else if (key === 'expr' && typeof child === 'string') {
+        let text = child;
+        for (const [from, to] of renamed.resource) text = renameInFormula(text, 'resources', from, to);
+        for (const [from, to] of renamed.state) text = renameInFormula(text, 'state', from, to);
+        value[key] = text;
+      } else follow(child, field?.fields as typeof fields);
+    }
+  };
+  follow(copy.steps);
+  for (const key of ['followUp']) if (typeof copy[key] === 'string' && renamed.rule.has(copy[key] as string)) copy[key] = renamed.rule.get(copy[key] as string);
+  if (isObject(copy.condition)) follow(copy.condition);
+  if (isObject(copy.invite) && Array.isArray(copy.invite.rules))
+    copy.invite.rules = copy.invite.rules.map(id => typeof id === 'string' && renamed.rule.has(id) ? renamed.rule.get(id) : id);
+}
+
+/** A copy of a behaviour right after it, with its own internal names (`freshIds`). */
 export function duplicateRule(model: EntryModel, rulePointer: string): string | undefined {
   const rule = model.get(rulePointer);
   const [listPointer, key] = splitPointer(rulePointer);
   if (!isObject(rule)) return undefined;
   const copy = clone(rule);
-  copy.id = randomId();
+  freshIds(copy, usedIds(model.entry));
   const index = model.insert(listPointer, copy, Number(key) + 1);
   return childPointer(listPointer, index);
 }
 
-/** The texts of a behaviour (and its steps) that contain `name`, by pointer. */
+/**
+ * The player-visible texts of a behaviour (and of its steps) that contain `name`, by pointer: its "What players see" texts, its
+ * description and the steps' text fields (by the descriptors), never formulas, internal names or result names.
+ */
 export function textsNaming(rule: Json, name: string, at = ''): string[] {
-  if (!name.trim()) return [];
+  if (!name.trim() || !isObject(rule)) return [];
   const found: string[] = [];
-  const visit = (value: Json, pointer: string, key: string): void => {
-    if (typeof value === 'string') {
-      if (key !== 'id' && key !== 'type' && key !== 'label' && value.includes(name)) found.push(pointer);
-    } else if (Array.isArray(value)) value.forEach((item, i) => visit(item, childPointer(pointer, i), String(i)));
-    else if (isObject(value)) {
-      for (const [child, item] of Object.entries(value)) {
-        if (child === 'condition' || child === 'trigger' || child === 'automation' || child === 'expr') continue;
-        visit(item, childPointer(pointer, child), child);
+  const check = (value: Json, pointer: string) => { if (typeof value === 'string' && value.includes(name)) found.push(pointer); };
+  const fieldsOf = (field: FieldDescriptor): FieldTable | undefined => field.fields ?? (field.shape ? SHAPES[field.shape].fields : undefined);
+  const visitFields = (value: Json, pointer: string, fields: FieldTable): void => {
+    if (!isObject(value)) return;
+    for (const [key, field] of Object.entries(fields)) {
+      if (!Object.hasOwn(value, key)) continue;
+      const child = value[key];
+      const at = childPointer(pointer, key);
+      // Texts, and short player-visible names (a question, an option's label), not the names that identify an effect or a group.
+      if (field.kind === 'text' || field.kind === 'name' && !field.ref && !field.advanced && key !== 'key') check(child, at);
+      else if (field.kind === 'list' && field.item === 'text' && Array.isArray(child)) child.forEach((item, i) => check(item, childPointer(at, i)));
+      else if (field.kind === 'steps') visitSteps(child, at);
+      else if (field.kind === 'automation') continue;
+      else if (fieldsOf(field)) {
+        if (Array.isArray(child)) child.forEach((item, i) => visitFields(item, childPointer(at, i), fieldsOf(field)!));
+        else visitFields(child, at, fieldsOf(field)!);
       }
     }
   };
-  if (isObject(rule)) {
-    if (rule.texts !== undefined) visit(rule.texts, `${at}/texts`, 'texts');
-    if (rule.description !== undefined) visit(rule.description, `${at}/description`, 'description');
-    if (rule.steps !== undefined) visit(rule.steps, `${at}/steps`, 'steps');
-  }
+  const visitSteps = (value: Json, pointer: string): void => {
+    if (!Array.isArray(value)) return;
+    value.forEach((step, i) => {
+      if (isObject(step) && typeof step.type === 'string' && Object.hasOwn(STEPS, step.type))
+        visitFields(step, childPointer(pointer, i), STEPS[step.type].fields);
+    });
+  };
+  visitFields(rule.texts, `${at}/texts`, SHAPES.texts.fields);
+  check(rule.description, `${at}/description`);
+  visitSteps(rule.steps, `${at}/steps`);
   return found;
 }
 

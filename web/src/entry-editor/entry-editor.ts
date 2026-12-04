@@ -12,15 +12,35 @@ import { CATEGORY_KIND, EDITOR_WORDS, words } from './editor-words';
 import {
   listCategories, listEntries, loadEntry, saveAsNew, saveEntry, type CategoryItem, type EditorHttp, type EntryItem,
 } from './host-api';
-import { automationSources, EntryModel, textNamesFor, type ModelChange } from './model';
-import { ask, button, el, focusKey, row, select } from './ui';
+import { automationSources, EntryModel, OpenSteps, textNamesFor, type ModelChange } from './model';
+import { ask, button, el, focusKey, isArrow, row, select } from './ui';
 import { isKey } from '../chat';
+import { STEPS } from './descriptors';
+import { summarizeSteps, summaryNames } from './summary';
 
 type Tab = 'basics' | 'automation' | 'test' | 'json';
 
 /** Every element below `root` with a dataset value (works in the browser and in the tests' fake DOM). */
 function findByData(root: HTMLElement, key: 'focus' | 'pointer', value: string): HTMLElement | undefined {
   return [...root.querySelectorAll('*')].find(node => (node as HTMLElement).dataset?.[key] === value) as HTMLElement | undefined;
+}
+
+/** "Centaur: Add 1 to the roll.": an entry's name and the summary of its first step of a type (in its own automation's names). */
+export function exampleWords(entry: Record<string, unknown>, type: string): string | undefined {
+  let found: { step: unknown; automation: unknown } | undefined;
+  const visit = (value: unknown, automation: unknown): void => {
+    if (found) return;
+    if (Array.isArray(value)) value.forEach(item => visit(item, automation));
+    else if (isObject(value)) {
+      if (value.type === type && automation !== undefined) { found = { step: value, automation }; return; }
+      for (const [key, child] of Object.entries(value)) visit(child, key === 'automation' ? child : automation);
+    }
+  };
+  visit(entry, undefined);
+  if (!found) return undefined;
+  const line = summarizeSteps([found.step], { names: summaryNames(found.automation) })[0]?.text;
+  const name = typeof entry.name === 'string' ? entry.name : '';
+  return line ? `${name}: ${line}` : undefined;
 }
 
 export class EntryEditor {
@@ -34,7 +54,9 @@ export class EntryEditor {
   private unsubscribe?: () => void;
   private tab: Tab = 'basics';
   private expert = false;
-  private expanded = new Set<string>();
+  private expanded = new OpenSteps(() => this.model);
+  /** JSON typed in the expert view and not applied yet: unsaved work, kept across redraws. */
+  private jsonDraft?: string;
   private source = '/automation';
   private live: Array<() => void> = [];
   private checks: Check[] = [];
@@ -69,8 +91,18 @@ export class EntryEditor {
 
   /** Whether leaving the current entry is fine (no changes, or the GM agreed to drop them). */
   async mayLeave(): Promise<boolean> {
-    if (!this.model?.dirty()) return true;
+    if (!this.unsaved()) return true;
     return ask(EDITOR_WORDS.leaveTitle, words(EDITOR_WORDS.leaveText, { name: this.entryName() }), EDITOR_WORDS.leaveYes, EDITOR_WORDS.stay);
+  }
+
+  /** Unsaved work: changes to the entry, or JSON typed in the expert view and not applied. */
+  unsaved(): boolean { return !!this.model?.dirty() || this.jsonDraft !== undefined; }
+
+  /** Drops every unsaved change (the GM agreed to leave without saving). */
+  dropChanges(): void {
+    this.jsonDraft = undefined;
+    if (this.model?.dirty()) this.model.discard();
+    else this.drawMain();
   }
 
   private entryName(): string {
@@ -108,7 +140,7 @@ export class EntryEditor {
         const name = active && typeof entry.name === 'string' ? entry.name : item.name;
         const pick = button(name, () => { void this.openEntry(this.category, item.id); }, { class: `ee-entry${active ? ' active' : ''}` });
         pick.append(el('small', { class: 'ee-muted' }, metaLine(this.category, entry)));
-        if (active && this.model?.dirty()) pick.append(el('span', { class: 'ee-unsaved-mark' }, EDITOR_WORDS.unsavedMark));
+        if (active && this.unsaved()) pick.append(el('span', { class: 'ee-unsaved-mark' }, EDITOR_WORDS.unsavedMark));
         if (active) pick.setAttribute('aria-current', 'true');
         focusKey(pick, `list#${item.id}`);
         items.append(el('li', {}, pick));
@@ -128,6 +160,7 @@ export class EntryEditor {
     this.model = undefined;
     this.checks = [];
     this.hostProblems = [];
+    this.jsonDraft = undefined;
     this.expanded.clear();
     this.drawMain();
   }
@@ -153,6 +186,7 @@ export class EntryEditor {
     this.category = model.category;
     this.expanded.clear();
     this.hostProblems = [];
+    this.jsonDraft = undefined;
     this.source = automationSources(model.entry)[0]?.pointer ?? '/automation';
     this.unsubscribe = model.onChange(change => this.changed(change));
     this.runChecks();
@@ -218,8 +252,8 @@ export class EntryEditor {
     const count = behaviourCount(model.entry);
     const tabs: Array<[Tab, string]> = [['basics', EDITOR_WORDS.tabBasics],
       ['automation', `${EDITOR_WORDS.tabAutomation} · ${count === 1 ? EDITOR_WORDS.behaviourCountOne : words(EDITOR_WORDS.behaviourCount, { count })}`],
-      ['test', EDITOR_WORDS.tabTest], ...this.expert ? [['json', EDITOR_WORDS.tabJson] as [Tab, string]] : []];
-    if (this.tab === 'json' && !this.expert) this.tab = 'basics';
+      ['test', EDITOR_WORDS.tabTest], ...this.expert || this.jsonDraft !== undefined ? [['json', EDITOR_WORDS.tabJson] as [Tab, string]] : []];
+    if (this.tab === 'json' && !this.expert && this.jsonDraft === undefined) this.tab = 'basics';
     const tabBar = el('div', { class: 'ee-tabs', role: 'tablist' });
     tabBar.setAttribute('aria-label', EDITOR_WORDS.title);
     for (const [id, label] of tabs) {
@@ -228,9 +262,9 @@ export class EntryEditor {
       tab.setAttribute('aria-selected', String(id === this.tab));
       tab.dataset.tab = id;
       tab.addEventListener('keydown', event => {
-        const key = (event as KeyboardEvent).key;
         const index = tabs.findIndex(([item]) => item === this.tab);
-        const next = key === 'ArrowRight' ? tabs[(index + 1) % tabs.length] : key === 'ArrowLeft' ? tabs[(index + tabs.length - 1) % tabs.length] : undefined;
+        const next = isArrow(event as KeyboardEvent, 'ArrowRight') ? tabs[(index + 1) % tabs.length]
+          : isArrow(event as KeyboardEvent, 'ArrowLeft') ? tabs[(index + tabs.length - 1) % tabs.length] : undefined;
         if (next) { this.tab = next[0]; this.drawMain(); findByData(this.element, 'focus', `tab#${next[0]}`)?.focus(); }
       });
       tabBar.append(tab);
@@ -241,6 +275,7 @@ export class EntryEditor {
       case 'automation': content.append(automationTab({
         model, expert: this.expert, setExpert: on => this.setExpert(on), expanded: this.expanded, source: this.source,
         setSource: pointer => { this.source = pointer; this.drawMain(); }, live: this.live, refresh: () => this.drawMain(),
+        example: type => this.example(type),
       })); break;
       case 'test': content.append(el('p', { class: 'ee-muted ee-placeholder' }, EDITOR_WORDS.testPlaceholder)); break;
       case 'json': content.append(this.jsonTab(model)); break;
@@ -257,13 +292,15 @@ export class EntryEditor {
     const header = this.header;
     const model = this.model;
     if (!header || !model) return;
-    const dirty = model.dirty();
+    const dirty = this.unsaved();
     const errors = this.errors().length > 0;
+    const draft = this.jsonDraft !== undefined;
     header.badge.hidden = !dirty;
     header.discard.disabled = !dirty || this.saving;
-    header.save.disabled = !dirty || errors || this.saving;
-    header.saveAs.disabled = errors || this.saving;
-    header.blocked.hidden = !errors;
+    header.save.disabled = !model.dirty() || errors || draft || this.saving;
+    header.saveAs.disabled = errors || draft || this.saving;
+    header.blocked.hidden = !errors && !draft;
+    header.blocked.textContent = draft ? EDITOR_WORDS.jsonPending : EDITOR_WORDS.saveBlocked;
   }
 
   private drawChecks(): void {
@@ -302,6 +339,21 @@ export class EntryEditor {
     node?.focus();
   }
 
+  private examples = new Map<string, Promise<string | undefined>>();
+
+  /** What the step picker's catalog example does with a step: the example entry's name and that step's summary. */
+  example(type: string): Promise<string | undefined> {
+    const descriptor = Object.hasOwn(STEPS, type) ? STEPS[type] : undefined;
+    if (!descriptor?.example) return Promise.resolve(undefined);
+    let pending = this.examples.get(type);
+    if (!pending) {
+      const { category, entry: id } = descriptor.example;
+      pending = loadEntry(this.http, category, id).then(loaded => exampleWords(loaded.entry, type)).catch(() => undefined);
+      this.examples.set(type, pending);
+    }
+    return pending;
+  }
+
   setExpert(on: boolean): void {
     if (this.expert === on) return;
     this.expert = on;
@@ -309,9 +361,16 @@ export class EntryEditor {
   }
 
   private jsonTab(model: EntryModel): HTMLElement {
-    const area = focusKey(el('textarea', { class: 'ee-json', rows: 28, value: JSON.stringify(model.entry, null, 1) }), 'json#text');
+    const current = () => JSON.stringify(model.entry, null, 1);
+    const area = focusKey(el('textarea', { class: 'ee-json', rows: 28, value: this.jsonDraft ?? current() }), 'json#text');
     area.setAttribute('aria-label', EDITOR_WORDS.tabJson);
     area.spellcheck = false;
+    // Typed JSON is unsaved work until it is applied or reset: it survives redraws and counts for the unsaved badge.
+    area.addEventListener('input', () => {
+      const before = this.jsonDraft !== undefined;
+      this.jsonDraft = area.value === current() ? undefined : area.value;
+      if (before !== (this.jsonDraft !== undefined)) { this.updateHeader(); this.drawEntryMark(); }
+    });
     const problems = el('div', { class: 'ee-json-problems', role: 'alert' });
     const apply = button(EDITOR_WORDS.jsonApply, () => {
       problems.replaceChildren();
@@ -330,35 +389,46 @@ export class EntryEditor {
           el('ul', {}, ...diagnostics.slice(0, 10).map(item => el('li', {}, words(EDITOR_WORDS.technical, { message: item.message, path: item.path || '/' })))));
         return;
       }
+      this.jsonDraft = undefined;
       model.replace(parsed);
       this.status.textContent = EDITOR_WORDS.jsonApplied;
     }, { class: 'primary' });
-    const revert = button(EDITOR_WORDS.jsonRevert, () => { area.value = JSON.stringify(model.entry, null, 1); problems.replaceChildren(); });
+    const revert = button(EDITOR_WORDS.jsonRevert, () => {
+      area.value = current();
+      problems.replaceChildren();
+      this.jsonDraft = undefined;
+      this.drawMain();
+    });
     return el('div', { class: 'ee-json-tab' }, el('p', { class: 'ee-help' }, EDITOR_WORDS.jsonHelp), area, problems, el('div', { class: 'acts' }, revert, apply));
   }
 
   // ---------------------------------------------------------------------------------------------------------- saving
 
   async discard(): Promise<void> {
-    const model = this.model;
-    if (!model?.dirty()) return;
+    if (!this.model || !this.unsaved()) return;
     if (!await ask(EDITOR_WORDS.discardTitle, words(EDITOR_WORDS.discardText, { name: this.entryName() }), EDITOR_WORDS.discardYes, EDITOR_WORDS.cancel)) return;
-    model.discard();
+    this.dropChanges();
   }
 
   /** Save: overwrites the entry from the revision it was opened at. */
   async save(): Promise<void> {
     const model = this.model;
     if (!model || this.saving || !model.dirty() || this.errors().length) return;
+    if (this.jsonDraft !== undefined) { this.status.textContent = EDITOR_WORDS.jsonPending; return; }
     this.saving = true;
     this.updateHeader();
     this.status.textContent = EDITOR_WORDS.saving;
     const entry = model.toSave();
     const result = await saveEntry(this.http, model.category, model.id, model.revision, entry);
     this.saving = false;
+    // The GM may have opened another entry meanwhile: an answer about the previous one changes nothing on screen.
+    if (this.model !== model) {
+      if (result.status === 'saved') model.saved(entry, result.revision);
+      return;
+    }
     switch (result.status) {
       case 'saved':
-        model.saved(result.revision);
+        model.saved(entry, result.revision);
         this.status.textContent = EDITOR_WORDS.saved;
         void this.refreshList();
         break;
@@ -437,10 +507,13 @@ export class EntryEditor {
     const kind = CATEGORY_KIND[this.category] ?? this.category;
     if (result.status === 'conflict') return words(EDITOR_WORDS.nameTaken, { kind });
     if (result.status === 'invalid' || result.status === 'failed') return words(EDITOR_WORDS.failed, { message: result.message });
-    this.model?.discard();
+    // The changes now live in the new entry; the original stays as it was.
+    if (this.model) this.dropChanges();
     await this.refreshList();
-    await this.openEntry(this.category, result.id, true);
-    this.status.textContent = words(EDITOR_WORDS.savedAs, { name });
+    const opened = await this.openEntry(this.category, result.id, true);
+    // When the new entry cannot be opened, the load failure stays on screen (it was saved all the same).
+    this.status.textContent = opened ? words(EDITOR_WORDS.savedAs, { name })
+      : `${words(EDITOR_WORDS.savedAs, { name })} ${this.status.textContent ?? ''}`.trim();
     return undefined;
   }
 

@@ -56,12 +56,18 @@ export type BasedStep = Wrapped & { valueWrap?: number } & (
   | { op: 'atLeast' | 'atMost'; value: number; before?: true }
 );
 
-export type NumberKind = 'fixed' | 'based' | 'choice' | 'custom';
+export type NumberKind = 'fixed' | 'based' | 'choice' | 'pick' | 'custom';
 export type NumberPattern = Wrapped & (
   | { kind: 'fixed'; value: number }
   | { kind: 'based'; of: Quantity; steps: BasedStep[] }
   /** `when ? then : otherwise`, such as a number by level. */
   | { kind: 'choice'; when: ConditionPattern; then: NumberPattern; otherwise: NumberPattern }
+  /**
+   * The value of the option the player picked in an earlier "Ask the player to pick" step (`results.<name>`): one number per
+   * option, the last option's as `otherwise`. Written as the converter writes it:
+   * `coalesce(first(results.x), "A") == "A" ? <a> : (coalesce(first(results.x), "A") == "B" ? <b> : (<c>))`.
+   */
+  | { kind: 'pick'; name: string; fallback: string; cases: Array<{ option: string; value: NumberPattern }>; otherwise: NumberPattern }
   | { kind: 'custom'; expr: string }
 );
 
@@ -411,10 +417,76 @@ export function parseNumber(value: NumberValue | string | unknown): Formula<Numb
     if (typeof value === 'number' && Number.isFinite(value)) return { pattern: { kind: 'fixed', value }, form };
     return { pattern: { kind: 'custom', expr: '' }, form, original: value };
   }
+  const pick = pickOf(text);
+  if (pick) return { pattern: pick, form };
   const syntax = syntaxOf(text);
   const pattern = syntax ? numberOf(syntax) : undefined;
   if (pattern && pattern.kind !== 'custom' && printFormula(numberPrintable(pattern)) === text) return { pattern, form };
   return { pattern: { kind: 'custom', expr: text }, form };
+}
+
+// ------------------------------------------------------------------------------------------------- the option picked
+
+const PICK_HEAD = /^coalesce\(first\(results\.([A-Za-z_][A-Za-z0-9_]*)\), ("(?:[^"\\]|\\.)*")\) == ("(?:[^"\\]|\\.)*") \? /;
+const PICK_ELSE = ' : (';
+
+/** The first index of `part` in `text` outside parentheses and strings, or -1. */
+function topLevelIndex(text: string, part: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '"') { for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === '\\') i++; continue; }
+    if (depth === 0 && text.startsWith(part, i)) return i;
+    if (char === '(') depth++;
+    else if (char === ')') depth--;
+  }
+  return -1;
+}
+
+/** A fixed number or a "based on…" number written exactly as `text`: the values a pick may choose between. */
+function pickValue(text: string): NumberPattern | undefined {
+  const parsed = parseNumber(text).pattern;
+  return (parsed.kind === 'fixed' || parsed.kind === 'based') && numberText(parsed) === text ? parsed : undefined;
+}
+
+/** The text of a pick pattern, as the converter writes it. */
+export function pickText(pattern: Extract<NumberPattern, { kind: 'pick' }>): string {
+  const head = (option: string) => `coalesce(first(results.${pattern.name}), ${JSON.stringify(pattern.fallback)}) == ${JSON.stringify(option)}`;
+  let tail = numberText(pattern.otherwise);
+  for (let i = pattern.cases.length - 1; i >= 0; i--) tail = `${head(pattern.cases[i].option)} ? ${numberText(pattern.cases[i].value)}${PICK_ELSE}${tail})`;
+  return tail;
+}
+
+/** The pick pattern of a formula, when it is exactly one (two or more options, each a fixed or "based on…" number). */
+function pickOf(text: string): Extract<NumberPattern, { kind: 'pick' }> | undefined {
+  const cases: Array<{ option: string; value: NumberPattern }> = [];
+  let name: string | undefined;
+  let fallback: string | undefined;
+  let rest = text;
+  for (let match = PICK_HEAD.exec(rest); match; match = PICK_HEAD.exec(rest)) {
+    if (name !== undefined && (match[1] !== name || match[2] !== fallback)) return undefined;
+    name = match[1];
+    fallback = match[2];
+    const after = rest.slice(match[0].length);
+    const at = topLevelIndex(after, PICK_ELSE);
+    if (at < 0) return undefined;
+    const value = pickValue(after.slice(0, at));
+    const tail = after.slice(at + PICK_ELSE.length);
+    if (!value || !tail.endsWith(')')) return undefined;
+    let option: unknown;
+    try { option = JSON.parse(match[3]); } catch { return undefined; }
+    if (typeof option !== 'string') return undefined;
+    cases.push({ option, value });
+    rest = tail.slice(0, -1);
+  }
+  if (!cases.length || name === undefined || fallback === undefined) return undefined;
+  const otherwise = pickValue(rest);
+  if (!otherwise) return undefined;
+  let fallbackText: unknown;
+  try { fallbackText = JSON.parse(fallback); } catch { return undefined; }
+  if (typeof fallbackText !== 'string') return undefined;
+  const pattern = { kind: 'pick' as const, name, fallback: fallbackText, cases, otherwise };
+  return pickText(pattern) === text ? pattern : undefined;
 }
 
 // ----------------------------------------------------------------------------------------------------------- building
@@ -484,6 +556,7 @@ function numberPrintable(pattern: NumberPattern): Printable {
     case 'based': return withWrap(basedPrintable(pattern.of, pattern.steps), pattern.wrap);
     case 'choice': return { kind: 'conditional', condition: conditionPrintable(pattern.when), yes: numberPrintable(pattern.then),
       no: numberPrintable(pattern.otherwise), ...pattern.wrap && { wrap: pattern.wrap } };
+    case 'pick': return customPrintable(pickText(pattern), pattern.wrap);
     case 'custom': return customPrintable(pattern.expr, pattern.wrap);
   }
 }
@@ -621,6 +694,16 @@ export function describeNumber(pattern: NumberPattern, names: FormulaNames, name
       const then = describeNumber(pattern.then, names, namer);
       const otherwise = describeNumber(pattern.otherwise, names, namer);
       return when && then && otherwise ? fill(FORMULA_WORDS.choice, { then, when, otherwise }) : undefined;
+    }
+    case 'pick': {
+      const option = (id: string) => quote(names.choices?.[pattern.name]?.[id] ?? id);
+      const parts = pattern.cases.map(item => {
+        const value = describeNumber(item.value, names, namer);
+        return value === undefined ? undefined : fill(FORMULA_WORDS.pickCase, { value, option: option(item.option) });
+      });
+      const otherwise = describeNumber(pattern.otherwise, names, namer);
+      if (otherwise === undefined || parts.some(part => part === undefined)) return undefined;
+      return fill(FORMULA_WORDS.pick, { cases: parts.join(FORMULA_WORDS.listJoin), otherwise });
     }
     case 'custom': return undefined;
   }

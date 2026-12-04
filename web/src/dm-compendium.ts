@@ -58,6 +58,7 @@ export function startDmCompendium(root: HTMLElement): void {
   toggle.addEventListener('click', async () => {
     if (editor?.element.isConnected) {
       if (!await editor.mayLeave()) return;
+      editor.dropChanges();
       editor.element.remove();
       body.append(panel.element);
       toggle.textContent = EDITOR_WORDS.open;
