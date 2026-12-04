@@ -6,7 +6,6 @@ import { stopAtObstacle } from '../movement';
 import { LIGHT_FALLOFF_STOPS, lightActive, lightFalloff, lightMapScaleFor, rasterLightTint, rasterShapeGlow, TintEnvironment, TintScratch } from '../lighting';
 import { Door, GameState, IndoorData, Measurement, Overlay, TextBoxState, Token } from '../protocol';
 import { DrawMode, DrawingStyle, MapTool, drawingBounds, drawingHit, drawingId, measurementBounds, measurementHit, measurementLabel, measurementPath, ownsDrawing, resizeDrawing, translateDrawing } from '../tools';
-import { chooseLevel, PyramidInfo, tileUrl, visibleTiles } from '../pyramid';
 import {
   blockingSegments,
   cellsInPolygons,
@@ -21,6 +20,9 @@ import { conditionIconId, conditionIconUrl } from '../conditions';
 import { drawTokenResources, type TokenResources } from '../token-resources';
 import { isAnyKey, isKey, keyOf } from '../keys';
 import { Camera, Viewport } from './camera';
+import { cssColor, parseCssColor, shade, withAlpha, withAlphaValue } from './colors';
+import { ImageCache } from './image-cache';
+import { MapImageLayer } from './layers/map-images';
 
 const AMBIENT_SIGHT_TILES = 40;
 const MIN_FRAME_MS = 33;
@@ -116,9 +118,6 @@ export class MapView {
   private fxMask: HTMLCanvasElement = document.createElement('canvas');
   private sceneCache: HTMLCanvasElement | null = null;
   private sceneCacheValid = false;
-  private mapImageCache: HTMLCanvasElement | null = null;
-  private mapImageCacheImages: GameState['images'] | null = null;
-  private mapImageCacheKey = '';
   private brushMask = document.createElement('canvas');
   private brushBorder = document.createElement('canvas');
   private brushBorderKey = '';
@@ -142,9 +141,11 @@ export class MapView {
   private tintScratch: TintScratch = { size: 0, total: new Float32Array(0), red: new Float32Array(0), green: new Float32Array(0), blue: new Float32Array(0) };
   private tintKey = '';
   private tintTime = 0;
-  private images = new Map<string, HTMLImageElement>();
-  private tiles = new Map<string, HTMLImageElement>();
-  private static readonly MAX_TILES = 128;
+  private readonly images = new ImageCache(() => {
+    this.mapImages.invalidate();
+    this.dirty = true;
+  });
+  private readonly mapImages: MapImageLayer;
   private lightPolys = new Map<string, Polygon>();
   private sights: Array<{ token: Token; sight: Polygon }> = [];
   private fogVisibilityAreas: FogVisibilityArea[] = [];
@@ -155,6 +156,7 @@ export class MapView {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.viewport = new Viewport(canvas);
+    this.mapImages = new MapImageLayer(this.viewport, this.images);
     this.ctx = canvas.getContext('2d')!;
     canvas.style.touchAction = 'none';
     canvas.tabIndex = 0;
@@ -225,13 +227,11 @@ export class MapView {
     this.cancelPingHold();
     this.destroyed = true;
     this.resizeObserver.disconnect();
-    this.images.clear(); this.tiles.clear(); this.maskCache.clear(); this.glowCache.clear();
+    this.images.clear(); this.maskCache.clear(); this.glowCache.clear();
     if (this.sceneCache) this.sceneCache.width = this.sceneCache.height = 1;
-    if (this.mapImageCache) this.mapImageCache.width = this.mapImageCache.height = 1;
     this.sceneCache = null;
-    this.mapImageCache = null;
     this.sceneCacheValid = false;
-    this.mapImageCacheImages = null;
+    this.mapImages.destroy();
   }
 
   /** Call after walls/doors/lights/tokens/lighting/fog changes. */
@@ -437,13 +437,8 @@ export class MapView {
       this.sceneCache.width = this.canvas.width;
       this.sceneCache.height = this.canvas.height;
     }
-    if (this.mapImageCache) {
-      this.mapImageCache.width = this.canvas.width;
-      this.mapImageCache.height = this.canvas.height;
-    }
+    this.mapImages.resize(this.canvas.width, this.canvas.height);
     this.sceneCacheValid = false;
-    this.mapImageCacheImages = null;
-    this.mapImageCacheKey = '';
     if (this.fitted && this.state && this.cam.scale === 1) this.viewport.fit(this.state.images);
     this.dirty = true;
   }
@@ -853,81 +848,6 @@ export class MapView {
     this.invalidate();
   }
 
-  private getImage(url: string): HTMLImageElement {
-    let img = this.images.get(url);
-    if (!img) {
-      img = new Image();
-      img.onload = () => {
-        this.mapImageCacheImages = null;
-        this.dirty = true;
-      };
-      img.src = url;
-      this.images.set(url, img);
-    }
-    return img;
-  }
-
-  /** Pyramid tiles live in a small LRU so panning a huge map does not keep every decoded tile alive. */
-  private getTile(url: string): HTMLImageElement {
-    let img = this.tiles.get(url);
-    if (img) {
-      this.tiles.delete(url);
-      this.tiles.set(url, img);
-      return img;
-    }
-    img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      this.mapImageCacheImages = null;
-      this.dirty = true;
-    };
-    img.src = url;
-    this.tiles.set(url, img);
-    while (this.tiles.size > MapView.MAX_TILES) {
-      const oldest = this.tiles.keys().next().value as string;
-      const evicted = this.tiles.get(oldest);
-      this.tiles.delete(oldest);
-      if (evicted) evicted.src = '';
-    }
-    return img;
-  }
-
-  /** Draws the overview, then the full-detail tiles of the level matching the current zoom over it. */
-  private drawPyramid(ctx: CanvasRenderingContext2D, p: PyramidInfo, fallbackUrl: string, dw: number, dh: number): void {
-    const base = this.getImage(tileUrl(p, p.levels, 0, 0));
-    if (base.complete && base.naturalWidth > 0) {
-      ctx.drawImage(base, -dw / 2, -dh / 2, dw, dh);
-    } else {
-      const fallback = this.images.get(fallbackUrl);
-      if (fallback && fallback.complete && fallback.naturalWidth > 0) ctx.drawImage(fallback, -dw / 2, -dh / 2, dw, dh);
-    }
-    const m = ctx.getTransform();
-    const sx = dw / p.width;
-    const sy = dh / p.height;
-    const level = chooseLevel(p, Math.hypot(m.a, m.b) * sx);
-    if (level >= p.levels) return;
-    const inv = m.inverse();
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (const [cx, cy] of [[0, 0], [this.canvas.width, 0], [0, this.canvas.height], [this.canvas.width, this.canvas.height]]) {
-      const pt = inv.transformPoint(new DOMPoint(cx, cy));
-      const ix = (pt.x + dw / 2) / sx;
-      const iy = (pt.y + dh / 2) / sy;
-      x0 = Math.min(x0, ix);
-      y0 = Math.min(y0, iy);
-      x1 = Math.max(x1, ix);
-      y1 = Math.max(y1, iy);
-    }
-    for (const t of visibleTiles(p, level, x0, y0, x1, y1)) {
-      const img = this.getTile(tileUrl(p, level, t.tx, t.ty));
-      if (img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, -dw / 2 + t.x * sx, -dh / 2 + t.y * sy, t.w * sx, t.h * sy);
-      }
-    }
-  }
-
   private fogGridOf(s: GameState): Grid | null {
     const g = s.fogGrid ?? s.dmFog;
     return g ? { originX: g.originX, originY: g.originY, cellSize: g.cellSize, cols: g.cols, rows: g.rows } : null;
@@ -1097,61 +1017,6 @@ export class MapView {
     ctx.closePath();
   }
 
-  private drawMapImages(ctx: CanvasRenderingContext2D, s: GameState): void {
-    if (s.images.length === 0) {
-      this.viewport.world(ctx);
-      return;
-    }
-    const width = this.canvas.width;
-    const height = this.canvas.height;
-    if (width > 3840 || height > 2160) {
-      this.renderMapImages(ctx, s);
-      return;
-    }
-    const key = `${width}|${height}|${this.cam.x}|${this.cam.y}|${this.cam.scale}|${this.dpr}`;
-    if (!this.mapImageCache) this.mapImageCache = document.createElement('canvas');
-    const cache = this.mapImageCache;
-    if (cache.width !== width) cache.width = width;
-    if (cache.height !== height) cache.height = height;
-    if (this.mapImageCacheImages !== s.images || this.mapImageCacheKey !== key) {
-      const cacheCtx = cache.getContext('2d');
-      if (!cacheCtx) {
-        this.renderMapImages(ctx, s);
-        return;
-      }
-      cacheCtx.setTransform(1, 0, 0, 1, 0, 0);
-      cacheCtx.clearRect(0, 0, width, height);
-      this.renderMapImages(cacheCtx, s);
-      this.mapImageCacheImages = s.images;
-      this.mapImageCacheKey = key;
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(cache, 0, 0);
-    this.viewport.world(ctx);
-  }
-
-  private renderMapImages(ctx: CanvasRenderingContext2D, s: GameState): void {
-    this.viewport.world(ctx);
-    const layers = [...s.images].sort((a, b) => a.zIndex - b.zIndex);
-    for (const im of layers) {
-      ctx.save();
-      ctx.translate(im.x + im.width / 2, im.y + im.height / 2);
-      ctx.rotate(((im.rotationDeg || 0) * Math.PI) / 180);
-      const sideways = Math.round((im.rotationDeg || 0) / 90) % 2 !== 0;
-      const dw = sideways ? im.height : im.width;
-      const dh = sideways ? im.width : im.height;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      if (im.pyramid) {
-        this.drawPyramid(ctx, im.pyramid, im.url, dw, dh);
-      } else {
-        const img = this.getImage(im.url);
-        if (img.complete && img.naturalWidth > 0) ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
-      }
-      ctx.restore();
-    }
-  }
-
   private draw(s: GameState, useSceneCache = false, cacheScene = false): void {
     applyWeatherConfig(s.weather);
     this.updateShown(s);
@@ -1167,7 +1032,7 @@ export class MapView {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b0d10';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    this.drawMapImages(ctx, s);
+    this.mapImages.draw(ctx, s);
 
     this.textureActive = this.animatedTextures && (s.overlays ?? []).some((o) => o.tile && (o.layers ?? []).some((l) => l[0] !== 0 || l[1] !== 0 || l[4] > 0));
     if (s.view?.showGrid === true) this.drawGrid(ctx, ppc, s.view?.gridOpacity ?? 0.08);
@@ -1538,7 +1403,7 @@ export class MapView {
         ctx.fillStyle = shade(color, 0.49);
         ctx.fillRect(-r, -r, diameter, diameter);
       }
-      const img = t.image ? this.getImage(t.image) : null;
+      const img = t.image ? this.images.image(t.image) : null;
       if (img && img.complete && img.naturalWidth > 0) {
         // The token image is already the stored crop; the desktop draws it whole into the token box.
         ctx.drawImage(img, -r, -r, diameter, diameter);
@@ -1585,7 +1450,7 @@ export class MapView {
       conditions.slice(0, 5).forEach((condition, index) => {
         const x = pos.x + r - badge / 2;
         const y = pos.y - r + badge / 2 + index * badge * 0.9;
-        const image = this.getImage(conditionIconUrl(conditionIconId(condition.type, condition.iconId)));
+        const image = this.images.image(conditionIconUrl(conditionIconId(condition.type, condition.iconId)));
         if (image.complete && image.naturalWidth > 0) {
           ctx.drawImage(image, x - badge / 2, y - badge / 2, badge, badge);
         }
@@ -1650,7 +1515,7 @@ export class MapView {
 
   /** The scrolling, pulsing texture layers of a shape (the real generated tile from the host). */
   private paintLayers(c: CanvasRenderingContext2D, o: Overlay, ppc: number): void {
-    const img = this.getImage(o.tile!);
+    const img = this.images.image(o.tile!);
     if (!img.complete || img.naturalWidth === 0) return;
     const seconds = this.animatedTextures ? this.serverNow() / 1000 : 0;
     const base = Math.max(0.05, Math.min(1, o.alpha));
@@ -2262,40 +2127,4 @@ export class MapView {
     ctx.fill('evenodd');
     ctx.restore();
   }
-}
-
-export function withAlpha(color: string, alpha: number): string {
-  const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color.trim());
-  if (!m) return `rgba(255,255,255,${alpha})`;
-  const n = parseInt(m[1], 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, alpha))})`;
-}
-
-/** Alpha (0..1) of a #RRGGBB or #RRGGBBAA colour; unreadable values count as transparent. */
-function withAlphaValue(hex: string | undefined): number {
-  const m = hex ? /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex.trim()) : null;
-  if (!m) return 0;
-  return m[2] ? parseInt(m[2], 16) / 255 : 1;
-}
-
-function parseCssColor(hex: string): [number, number, number] {
-  const m = /^#?([0-9a-f]{6})/i.exec(hex.trim());
-  const n = m ? parseInt(m[1], 16) : 0xffffff;
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function cssColor(hex: string): string {
-  const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex.trim());
-  if (!m) return 'rgba(0,0,0,0)';
-  const n = parseInt(m[1], 16);
-  const a = m[2] ? parseInt(m[2], 16) / 255 : 1;
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
-
-/** Multiplies the RGB channels of a #rrggbb colour (JavaFX darker/brighter use 0.7 / 1/0.7). */
-function shade(hex: string, factor: number): string {
-  const m = /^#?([0-9a-f]{6})/i.exec(hex);
-  const n = m ? parseInt(m[1], 16) : 0x5599cc;
-  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v * factor)));
-  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
 }
