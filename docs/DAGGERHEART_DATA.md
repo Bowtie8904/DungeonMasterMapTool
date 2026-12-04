@@ -641,6 +641,10 @@ new entry with the same data behaves the same:
 - **Card borrowing.** A domain card whose automation has a `borrowCard` step (an action rule's step) is a borrowing card, as
   Copycat is. Only such a card keeps a borrowed card, and it is never offered as a card to borrow. The step's `maxLevel` caps the
   cards offered.
+- **Tokens kept on a card** (`emptiesOffLoadout: true` on a `resource` step that shares a `pool`). The host empties the pool when
+  no card in the character's loadout declares it any more: the card was vaulted, or removed while another character's effect
+  still binds the pool. A borrowed copy's pool empties once the card is no longer borrowed. Every effect bound to the emptied
+  pool ends. Invisibility uses it for its tokens.
 
 ## Saved automation state
 

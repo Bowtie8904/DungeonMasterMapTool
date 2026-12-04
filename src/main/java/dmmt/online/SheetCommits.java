@@ -181,8 +181,8 @@ final class SheetCommits extends SessionService {
                         : normalizationOriginal(originals, actor.getId()).deepCopy());
         warriors.forEach((id, sheet) -> before.putIfAbsent(id, sheet.deepCopy()));
         synchronizeCopycats(warriors, originals);
-        InvisibilityEffects.synchronize(warriors, sourcePoolLocator());
-        // The pass above zeroes a vaulted Invisibility card's pool (ending its effects); the holders' mirrors follow at once.
+        OffLoadoutPools.synchronize(warriors, sourcePoolLocator(), this::catalogCard);
+        // The pass above empties a vaulted card's pool (ending its effects); the holders' mirrors follow at once.
         LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         for (var entry : warriors.entrySet()) restoreDisabledSourceEffects(entry.getValue(), before.get(entry.getKey()));
         warriors.forEach((id, sheet) -> {
@@ -295,6 +295,16 @@ final class SheetCommits extends SessionService {
      * Where an applying character's pool is kept for the source that applied an effect, read from that character's sheet as
      * it is now (each sheet folded once per call).
      */
+    /** The catalog's domain card of that name, or null; a catalog that cannot be read never fails the save. */
+    private JsonNode catalogCard(String name) {
+        try {
+            return sheets().catalogDomainCard(name);
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not read the domain card " + name + " from the catalog", e);
+            return null;
+        }
+    }
+
     private LinkedGrants.SourcePools sourcePoolLocator() {
         Map<ObjectNode, PassiveStatFold> folds = new IdentityHashMap<>();
         Set<String> disabled = CharacterSheetRules.disabledActors(campaign());

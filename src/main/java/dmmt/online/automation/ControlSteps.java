@@ -64,6 +64,9 @@ final class ControlSteps {
             if (!present(step, "pool")) throw reject(at + "/while", "resource", "A resource with a while condition must share a pool");
             v.value(step.get("while"), at + "/while", context, BOOLEAN);
         }
+        // The host empties the character pool, the only place such a resource is stored.
+        if (present(step, "emptiesOffLoadout") && !present(step, "pool"))
+            throw reject(at + "/emptiesOffLoadout", "resource", "A resource that empties off the loadout must share a pool");
     }
 
     private static ValueType require(Checker v, JsonNode step, String at, Context context, StepPlace place) {
