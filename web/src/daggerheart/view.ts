@@ -2,7 +2,7 @@
 // sheet live in ./sheet (see docs/ARCHITECTURE.md, "Browser client"); this module creates the sheet's SheetCtx, connects
 // it to the host's options and bus, and rebuilds the page on every render.
 import { el } from '../core/dom';
-import { rollLocal, syncDerived, withDerivedValues, activeFeatures, isTransformationEffect, transformationLabel, StatSource, derivedStats, statBreakdown, traitTotal, setManualStat, effectFeatures, ActiveEffect, isManualOverride, removeManualOverride } from './engine';
+import { rollLocal, syncDerived, withDerivedValues, activeFeatures, isTransformationEffect, transformationLabel, StatSource, derivedStats, statBreakdown, traitTotal, setManualStat, ActiveEffect, effectFeatures, isManualOverride, removeManualOverride } from './engine';
 import { syncPairedEquipment } from './compendium';
 import { assignInstanceIds, hasUnassignedV2Row } from './automation-state';
 import { resolveBonded, companionRules, companionHopeTraining } from './companion';
@@ -38,15 +38,15 @@ import { equipPage, weaponSlot } from './sheet/pages/equipment';
 import { lootPage, itemActions } from './sheet/pages/loot';
 import { charPage, characterFeatureCard } from './sheet/pages/character';
 import { companionPage } from './sheet/pages/companion';
+import { beastformPage } from './sheet/pages/beastform';
 import { quickAccessEntries } from './quick-access';
 import { quickEntry } from './sheet/quick-entry';
 import { signed } from '../core/util/format';
 import { iconButton } from '../icons';
 import { refreshActions, actionRow } from './sheet/automation-rows';
-import { isAutomation, type Automation } from '../automation-v2/schema';
-import { share } from './sheet/sharing';
 import { randomId } from '../random-id';
 import { dmEffectModifierTags, dmEffectUses } from './dm-effects';
+import { isAutomation, type Automation } from '../automation-v2/schema';
 import { isVitalityEffect, removeVitality } from './vitality';
 import { isPermanentEffect, removePermanentEffect } from './permanent-effect';
 import { rich } from './rich';
@@ -704,22 +704,6 @@ export function bgPage(ctx: SheetCtx): HTMLElement {
     ),
     el('div', {}, card('Background questions', el('span', { class: 'muted' }, 'From the class guide'), qa(c.backgroundQuestions, 'Question')), card('Connections', el('span', { class: 'muted' }, 'Relationships with other PCs'), qa(c.connections, 'Connection question'))),
   );
-}
-
-export function beastformPage(ctx: SheetCtx): HTMLElement {
-  const { c } = ctx;
-  const form = c.effects.find(isTransformationEffect)!;
-  const drop = el('button', { type: 'button', class: 'small' }, `Drop ${transformationLabel(c)!}`);
-  drop.addEventListener('click', () => { c.effects = c.effects.filter(e => e !== form); ctx.render(); });
-  // A v2 form's features are nested sources of the effect; others are keyed by name.
-  const rows = effectFeatures(form).map((f, i) => {
-    const node = featureCard(f);
-    const actions = actionRow(ctx, isAutomation(f.automation) ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);
-    if (actions) node.append(actions);
-    // Posted as the sheet stores it (the host finds an effect's features on the sheet), without the displayed source.
-    return share(ctx, node, { category: 'feature', item: form.features![i] });
-  });
-  return card(form.name, drop, ...(form.weapon ? [weaponSlot(ctx, form.weapon)] : []), ...rows);
 }
 
 export function effectsPage(ctx: SheetCtx): HTMLElement {
