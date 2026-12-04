@@ -1,6 +1,6 @@
 // The entry editor's screens in the DM compendium (docs/CATALOG_EDITOR.md "Screens", mockup Main.html): the entry list
 // (category, search, "+ New entry"), the header (unsaved changes, Discard, Save as new…, Save, expert view), the tabs Basics,
-// Automation, Test it and, in expert view, JSON, and the checks. Saving goes through the CE3 endpoints: Save overwrites the
+// Automation, Test it and, in expert view, JSON, and the checks. Saving goes through the host's entry endpoints: Save overwrites the
 // entry from the revision it was opened at (409: someone else changed it, offer to reload), Save as new asks for a new, unique name.
 // The editor only ever sends the working entry as a whole, and only when the checks find no error.
 

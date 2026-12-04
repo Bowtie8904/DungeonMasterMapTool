@@ -11,7 +11,7 @@ import { walkSteps } from '../step-tree';
 export const MAX_DICE = 1000;
 export const MAX_SIDES = 1000;
 
-/** A source instance whose v2 automation runs. `key` is its `automationState` record key. */
+/** A source instance whose automation runs. `key` is its `automationState` record key. */
 export interface RuntimeSource {
   key: string;
   kind: SourceKind;
@@ -63,7 +63,7 @@ export interface WorkflowState {
   pools?: Record<string, number>;
 }
 
-export const CANCELLED: unique symbol = Symbol('automation-v2.cancelled');
+export const CANCELLED: unique symbol = Symbol('automation.cancelled');
 export type Answer<T> = T | typeof CANCELLED | Promise<T | typeof CANCELLED>;
 
 export interface ChoiceRequest { prompt: string; options: { id: string; label: string }[]; min: number; max: number; binding?: string }
@@ -204,7 +204,7 @@ export interface RuntimeContext {
   state: WorkflowState;
   /** Optional pre-payment snapshot for the current before-roll modifier, while spends still use staged state. */
   rollSnapshot?: WorkflowState;
-  /** Other v2 sources by key, needed to read resources through explicit cross-source handles. */
+  /** Other sources by key, needed to read resources through explicit cross-source handles. */
   sources?: Readonly<Record<string, RuntimeSource>>;
   templates?: readonly Template[];
   handlers?: Readonly<Record<string, RegisteredHandler>>;
@@ -333,8 +333,8 @@ export function declarationsOf(automation: Automation): Declared {
 }
 
 /**
- * The `counterMax` steps of a v2 automation, directly in its unconditional passive rules (a host-read marker, so the
- * host's `SourceAutomation.V2.counterMaxima` reads the same steps).
+ * The `counterMax` steps of an automation, directly in its unconditional passive rules (a host-read marker, so the
+ * host's `SourceAutomation.V2.counterMaximum` reads the same steps).
  */
 export function counterMaxima(automation: Automation): Extract<Step, { type: 'counterMax' }>[] {
   // Also read from unvalidated sheet copies, so malformed rules are skipped, not trusted.
@@ -360,7 +360,7 @@ export function counterOverride(ctx: Pick<RuntimeContext, 'sources'>, source: Ru
   return max;
 }
 
-/** The `entityPool` declarations of a v2 automation, directly in its unconditional passive rules. */
+/** The `entityPool` declarations of an automation, directly in its unconditional passive rules. */
 export function entityPoolSteps(automation: Automation): Extract<Step, { type: 'entityPool' }>[] {
   return automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
     .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: 'entityPool' }> => step.type === 'entityPool'));

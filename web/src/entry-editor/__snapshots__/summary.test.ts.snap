@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`CE1 plain-words summary > summarizes ancestries/aetheris 1`] = `
+exports[`plain-words summary > summarizes ancestries/aetheris 1`] = `
 "Always:
   1. Has 1 use, refilled every long rest.
 
@@ -20,7 +20,7 @@ When you are about to take damage, you may choose to:
   3. Incoming damage: lower the severity by 1."
 `;
 
-exports[`CE1 plain-words summary > summarizes ancestries/clank 1`] = `
+exports[`plain-words summary > summarizes ancestries/clank 1`] = `
 "Always:
   1. At creation: 1 Experience bonus.
 
@@ -28,7 +28,7 @@ Always:
   1. Rest: long rest moves in a short rest."
 `;
 
-exports[`CE1 plain-words summary > summarizes ancestries/firbolg 1`] = `
+exports[`plain-words summary > summarizes ancestries/firbolg 1`] = `
 "When you use it:
   1. Ask for a damage roll of 1d12 (physical).
   2. Spend 1 Stress.
@@ -46,12 +46,12 @@ When you use it:
     - Tell the table: "No Stress marked.""
 `;
 
-exports[`CE1 plain-words summary > summarizes armor/reservoir-plate 1`] = `
+exports[`plain-words summary > summarizes armor/reservoir-plate 1`] = `
 "When Armor Slots of this armor are cleared, only if the Armor Slots asked to clear is more than the Armor Slots cleared:
   1. Gain 1 Hope."
 `;
 
-exports[`CE1 plain-words summary > summarizes classes/brawler-martial-artist-foundation 1`] = `
+exports[`plain-words summary > summarizes classes/brawler-martial-artist-foundation 1`] = `
 "Always:
   1. Use points shared with other entries (read and change).
 
@@ -366,7 +366,7 @@ When you use it:
     - Tell the table: "Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)""
 `;
 
-exports[`CE1 plain-words summary > summarizes classes/druid 1`] = `
+exports[`plain-words summary > summarizes classes/druid 1`] = `
 "When you use it:
   1. Spend 3 Hope.
   2. Transform (Beastform).
@@ -401,7 +401,7 @@ When you use it:
   1. Transform (Beastform)."
 `;
 
-exports[`CE1 plain-words summary > summarizes communities/duneborne 1`] = `
+exports[`plain-words summary > summarizes communities/duneborne 1`] = `
 "Always:
   1. Has 1 use, refilled every rest.
 
@@ -410,7 +410,7 @@ When a rest report is posted, you may choose to:
   2. Reroll a rest die and keep the higher result."
 `;
 
-exports[`CE1 plain-words summary > summarizes consumables/boomberry 1`] = `
+exports[`plain-words summary > summarizes consumables/boomberry 1`] = `
 "When you use it:
   1. Roll 1d12 on a table:
     - On 1: “The berries explode: mark 2 HP and 2 Stress.”
@@ -420,7 +420,7 @@ exports[`CE1 plain-words summary > summarizes consumables/boomberry 1`] = `
   2. Use up 1 of this item."
 `;
 
-exports[`CE1 plain-words summary > summarizes domain-cards/deathrun 1`] = `
+exports[`plain-words summary > summarizes domain-cards/deathrun 1`] = `
 "When you use it:
   1. Only continue if you do not hold “Deathrun” (otherwise: "Effect is already active").
   2. Spend 3 Hope.
@@ -475,7 +475,7 @@ Before you make an attack roll, only if you hold “Deathrun” and both the rol
   1. Add 0 to the roll."
 `;
 
-exports[`CE1 plain-words summary > summarizes domain-cards/vitality 1`] = `
+exports[`plain-words summary > summarizes domain-cards/vitality 1`] = `
 "When you use it:
   1. Only continue if the formula “count(state.vitalityBenefits) == 0 && !hasEffect("Vitality")” (otherwise: "Vitality has already been used permanently.").
   2. Ask the player to pick 2 of “One Hit Point slot”, “One Stress slot” or “+2 bonus to your damage thresholds” ("Choose exactly two distinct benefits.").
@@ -501,7 +501,7 @@ Always:
   1. Keep track of the saved value (starts empty)."
 `;
 
-exports[`CE1 plain-words summary > summarizes domain-cards/wild-surge 1`] = `
+exports[`plain-words summary > summarizes domain-cards/wild-surge 1`] = `
 "Always:
   1. Has 1 use, refilled every long rest.
 
@@ -530,12 +530,12 @@ When you use it:
         - Set the shared pool to 0."
 `;
 
-exports[`CE1 plain-words summary > summarizes items/airblade-charm 1`] = `
+exports[`plain-words summary > summarizes items/airblade-charm 1`] = `
 "Always:
   1. Attaches to a weapon."
 `;
 
-exports[`CE1 plain-words summary > summarizes weapons/torch 1`] = `
+exports[`plain-words summary > summarizes weapons/torch 1`] = `
 "Always:
   1. The token sheds light (a torch)."
 `;

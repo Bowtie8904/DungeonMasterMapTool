@@ -13,7 +13,7 @@ import type { ChatMessage, RollMessage, RollSource } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import { rollSourceFor } from './roll-source';
 import { actionButtonText, type RollActionSection, type RollContext } from './engine';
-import type { RollRequest, SheetBus, V2ChatAction } from './sheet/sheet-bus';
+import type { RollRequest, SheetBus, ChatRollAction } from './sheet/sheet-bus';
 import { DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces';
 import type { Actor } from '../protocol';
 
@@ -39,7 +39,7 @@ export interface RollButtonHost {
  * The tag of a plain chat roll a rule posted (`requestChatRoll` without damage or spent resource), which the card-named roll
  * contexts below never claim: Invigoration's Hope dice carry a `featureAction:` tag for its own trigger.
  */
-export const V2_PLAIN_ROLL_TAG = 'v2plain';
+export const PLAIN_ROLL_TAG = 'v2plain';
 
 /** Context of a finished duality or damage roll. */
 export function rollContext(m: RollMessage): RollContext | null {
@@ -49,7 +49,7 @@ export function rollContext(m: RollMessage): RollContext | null {
   if (m.kind !== 'duality' && m.source?.split(',').includes('damage')) {
     return { source: m.source, hope: 0, fear: 0, total: m.total, weapon: m.weapon, kind: 'damage', resourceOnes, dice: m.rolls as number[], deathrun: m.deathrun, damageSource: m.rollSource?.name };
   }
-  if (m.kind !== 'duality' && !m.source?.split(',').includes(V2_PLAIN_ROLL_TAG) && (m.source?.includes('featureAction:card:Redirect:use')
+  if (m.kind !== 'duality' && !m.source?.split(',').includes(PLAIN_ROLL_TAG) && (m.source?.includes('featureAction:card:Redirect:use')
       || m.source?.split(',').some(tag => tag === 'card:Invigoration' || tag.endsWith('/Invigoration'))
       || m.source?.split(',').some(tag => tag.startsWith('featureAction:') && tag.includes('Invigoration:'))))
     return { source: m.source, hope: 0, fear: 0, total: m.total, kind: 'damage', dice: m.rolls as number[] };
@@ -65,20 +65,20 @@ function newRef(): string {
 }
 
 /** Attack-linked damage changes carried by source tags (Versatile profile, Devastating d20). */
-export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string; effect?: string } } | undefined {
+export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; damageDie?: number; weaponRule?: { source: string; rule: string; effect?: string } } | undefined {
   const tags = m.source?.split(',') ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
   const die = Number(tags.find(tag => /^damageDie:\d+$/.test(tag))?.split(':')[1] ?? 0);
-  const parsed = parseV2WeaponTag(tags);
+  const parsed = parseWeaponRuleTag(tags);
   const effectTag = tags.find(tag => tag.startsWith('v2weaponEffect:'));
   let effect: string | undefined;
   try { effect = effectTag ? decodeURIComponent(effectTag.slice('v2weaponEffect:'.length)) : undefined; } catch { effect = undefined; }
-  const v2Weapon = parsed && { ...parsed, ...effect && { effect } };
-  return profile || die || v2Weapon ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}), ...v2Weapon && { v2Weapon } } : undefined;
+  const weaponRule = parsed && { ...parsed, ...effect && { effect } };
+  return profile || die || weaponRule ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}), ...weaponRule && { weaponRule } } : undefined;
 }
 
-/** The roll tag naming the v2 damage rule (`requestRoll.weapon`) a requested attack carries as its weapon, by source instance key. */
-export function v2WeaponTag(source: string, rule: string): string {
+/** The roll tag naming the damage rule (`requestRoll.weapon`) a requested attack carries as its weapon, by source instance key. */
+export function weaponRuleTag(source: string, rule: string): string {
   return `v2weapon:${source}:${rule}`;
 }
 
@@ -86,11 +86,11 @@ export function v2WeaponTag(source: string, rule: string): string {
  * The roll tag naming the effect (by key) whose rule is the attack's weapon (`requestRoll.weaponEffect`): the effect the
  * requesting rule applies, whose applied instance the chat Damage button runs. The key is URI-encoded, as tags are comma-separated.
  */
-export function v2WeaponEffectTag(effect: string): string {
+export function weaponEffectTag(effect: string): string {
   return `v2weaponEffect:${encodeURIComponent(effect)}`;
 }
 
-function parseV2WeaponTag(tags: readonly string[]): { source: string; rule: string } | undefined {
+function parseWeaponRuleTag(tags: readonly string[]): { source: string; rule: string } | undefined {
   const tag = tags.find(item => item.startsWith('v2weapon:'));
   const body = tag?.slice('v2weapon:'.length) ?? '';
   const split = body.lastIndexOf(':');
@@ -104,7 +104,7 @@ function parseV2WeaponTag(tags: readonly string[]): { source: string; rule: stri
 export interface RerollSpec { title: string; source: string; die: 'hope' | 'duality'; advantage?: boolean; disadvantage?: boolean;
   advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie }
 
-/** The repeat of a posted roll described by `spec` (automation v2 `dualityDice repeat`). */
+/** The repeat of a posted roll described by `spec` (automation `dualityDice repeat`). */
 export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: RollRequest): RollRequest | null {
   const label = `${m.label ?? 'Roll'} - ${spec.title}`.slice(0, 80);
   const base = { ref: newRef(), actorId: m.actorId, weapon: m.weapon, rollSource: m.rollSource ?? original?.rollSource };
@@ -163,11 +163,11 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
         if (!sheet) continue;
         for (const benefit of claims.options) {
           if (benefit.sourceOnly && actorId !== m.actorId) continue;
-          // A v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
+          // An automation option is a claim rule of the inviting character's source, which this sheet runs for its character.
           const v2 = benefit.source !== undefined && benefit.rule !== undefined;
           // Any other option is one the host builds itself with plain steps (Forager's choice of consumable): it is
-          // claimed by its ID and the host applies it (claimActionBenefit). No catalog source offers such an option any more.
-          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id)
+          // claimed by its ID and the host applies it (claimActionBenefit). No catalog source offers such an option.
+          const claim = v2 ? await sheet.bus.chatClaim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id)
             : hostOption(sheet, actorId, m, benefit.id);
           if (!claim) continue;
           // A claim option's button text is its required texts.chatButton (claim rules; the host's own options set it).
@@ -249,7 +249,7 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     // source rule is not offered.
     if (action.source === undefined || action.rule === undefined) return;
     const sheet = await host.sheet(m.actorId!);
-    const followUp = await sheet?.bus.v2FollowUp?.(action.source, action.rule);
+    const followUp = await sheet?.bus.chatFollowUp?.(action.source, action.rule);
     if (!followUp) return;
     const button = el('button', { type: 'button', class: 'small primary' }, followUp.text);
     button.disabled = !!followUp.blocker;
@@ -275,10 +275,10 @@ function restButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
     for (const actorId of host.isActorActive?.(m.actorId!) === false ? [] : host.actorIds?.() ?? []) {
       const sheet = await host.sheet(actorId);
       if (!sheet) continue;
-      // A v2 source's rest.reported rule offers each die of the report for a reroll, while it is usable.
+      // A source's rest.reported rule offers each die of the report for a reroll, while it is usable.
       for (const [index, die] of m.restDice!.entries()) {
         if (die.used) continue;
-        for (const reroll of await sheet.bus.v2RestRerolls?.({ id: m.id, ts: m.ts }, { index, expression: die.expression, value: die.value }) ?? []) {
+        for (const reroll of await sheet.bus.restRerolls?.({ id: m.id, ts: m.ts }, { index, expression: die.expression, value: die.value }) ?? []) {
           if (reroll.blocker) continue;
           const resource = die.resource === 'hp' ? 'HP' : die.resource === 'stress' ? 'Stress' : die.resource === 'armor' ? 'Armor' : undefined;
           const button = el('button', { type: 'button', class: 'small' }, `${reroll.name}: reroll ${resource ?? `die ${index + 1}`} ${die.expression}`);
@@ -361,9 +361,9 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
       if (id === m.actorId) continue;
       const sheet = await host.sheet(id);
       if (!sheet) continue;
-      // The v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`). Each is used
+      // The automation actions offered on an ally's damage (trigger `offer: "allyDamage"`). Each is used
       // at most once per damage report (and character), like the one claim of a roll's reaction.
-      for (const reaction of await sheet.bus.v2AllyDamageReactions?.() ?? []) {
+      for (const reaction of await sheet.bus.allyDamageReactions?.() ?? []) {
         const used = `${m.id}:${m.ts}:${id}:${reaction.key}`;
         const button = el('button', { type: 'button', class: 'small' }, reaction.text);
         button.disabled = !!reaction.blocker || usedAllyReactions.has(used);
@@ -413,7 +413,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
   const box = el('div', { class: 'roll-actions' });
   let claiming = false;
 
-  const paint = (sheets: Array<{ actorId: string; sheet: RollButtonSheet }>, v2: readonly V2ChatAction[] = []) => {
+  const paint = (sheets: Array<{ actorId: string; sheet: RollButtonSheet }>, v2: readonly ChatRollAction[] = []) => {
     const sections: Record<RollActionSection, HTMLElement[]> = { result: [], feature: [], other: [] };
     const buttons = sections.result;
     const rolledActor = actorId ? sheets.find((entry) => entry.actorId === actorId) : undefined;
@@ -422,9 +422,9 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       && (critical || (ctx.outcome ?? (ctx.hope > ctx.fear ? 'hope' : 'fear')) === 'hope');
     if (rolledActor && withHope && m.fromId === host.playerId && m.rewardClaimed === false) {
       const { character: c, save } = rolledActor.sheet;
-      // V2 roll reward bonuses join the same claim; the host reads their amounts from the named rules.
+      // Automation roll reward bonuses join the same claim; the host reads their amounts from the named rules.
       let bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };
-      try { bonus = rolledActor.sheet.bus.v2RollReward?.(m as RollMessage) ?? bonus; }
+      try { bonus = rolledActor.sheet.bus.chatRollReward?.(m as RollMessage) ?? bonus; }
       catch (error) { reportRewardProblem(host, `sheet:${rolledActor.actorId}`, (error as Error).message); }
       for (const problem of bonus.problems ?? []) reportRewardProblem(host, `${rolledActor.actorId}:${problem.source}`, problem.message);
       const hope = 1 + bonus.hope;
@@ -493,9 +493,9 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       return sheet ? { actorId: id, sheet } : undefined;
     }));
     const sheets = values.filter((value): value is { actorId: string; sheet: RollButtonSheet } => !!value);
-    // Automation v2 after-roll triggers: each sheet this client controls offers its rules for the roll; the sheet selects them by
+    // Automation after-roll triggers: each sheet this client controls offers its rules for the roll; the sheet selects them by
     // audience (self on its own roll, ally on another character's roll, any on both).
-    const v2 = (await Promise.all(sheets.map(entry => entry.sheet.bus.v2RollActions?.(m, host.playerId).catch((error: Error) => {
+    const v2 = (await Promise.all(sheets.map(entry => entry.sheet.bus.rollActions?.(m, host.playerId).catch((error: Error) => {
       host.toast(sharedText('rollButtons.triggersUnavailable', { problem: error.message }));
       return [];
     }) ?? []))).flat();

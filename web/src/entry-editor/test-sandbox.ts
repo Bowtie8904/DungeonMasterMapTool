@@ -15,7 +15,7 @@ import { applyTestingBuild } from '../daggerheart/testing';
 import { ancestryFeatureChoices, classEntries, findClass, subclassesOf, type RulesData } from '../daggerheart/rules';
 import { canCastDomain, catalogFormSteps, domainCastBlocker } from '../daggerheart/druid';
 import { deathActionBlocker } from '../daggerheart/death';
-import { requestedRollTrait, sourceLabels, v2OptionTag } from '../daggerheart/sheet/automation-context';
+import { requestedRollTrait, sourceLabels, rollOptionTag } from '../daggerheart/sheet/automation-context';
 import { sheetActor, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { isObject } from '../core/util/json';
 import {
@@ -335,7 +335,10 @@ export class TestDice {
 
 // ------------------------------------------------------------------------------------------------------------ context
 
-/** The runtime context of the sample, as the sheet builds it (v2-sheet.ts), starting from what earlier test runs left. */
+/**
+ * The runtime context of the sample, as the sheet builds it (sheet/automation-context.ts), starting from what earlier test runs
+ * left.
+ */
 export function sandboxContext(box: Sandbox, interactions?: Interactions, dice?: TestDice): RuntimeContext {
   const c = box.character;
   // The sample's party: its ally, connected, so "pick an ally" steps have someone to pick (the real sheet's linked party members).
@@ -344,7 +347,7 @@ export function sandboxContext(box: Sandbox, interactions?: Interactions, dice?:
   const base = sheetContext(c, { sources: box.sources, fear: { value: box.settings.fear, max: 12 }, interactions, actors: ally, party,
     ...dice && { rollDie: (sides: number) => dice.roll(sides) }, createId: randomId, ancestries: box.catalogs.data.ancestries });
   return { ...base, ...box.state && { state: clone(box.state) },
-    optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
+    optionTag: (source, optionId) => rollOptionTag(c, source, optionId),
     // Forms come from the loaded class catalog (the sheet asks the host for it).
     catalogForms: group => catalogFormSteps(box.catalogs.files.classes, group),
     rollAvailability: request => {

@@ -1,4 +1,4 @@
-// Automation v2 roll-event producer (backlog task D1). The roll owner describes the roll it makes; this module
+// Automation roll-event producer. The roll owner describes the roll it makes; this module
 // turns that into the documented `event.roll` value. Contract: docs/AUTOMATION_V2_SCHEMA.md, "Expressions".
 
 import { checkRollContext, checkRollData, type RollContextData, type RollData, type RollDie } from './evaluate';

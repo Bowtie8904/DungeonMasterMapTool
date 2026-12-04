@@ -54,7 +54,7 @@ export interface Weapon {
   profile?: string;
   /** Transient: attack-linked replacement damage die size (Devastating); never saved. */
   dieOverride?: number;
-  /** Transient: extra damage dice of a feature weapon the sheet builds for a v2 `requestDamage` (`generated: "feature"`); never saved. */
+  /** Transient: extra damage dice of a feature weapon the sheet builds for a `requestDamage` (`generated: "feature"`); never saved. */
   featureExtraDice?: number;
 }
 
@@ -255,7 +255,7 @@ export interface CharacterSheet {
   /** Active buffs and debuffs (Effects tab) */
   effects: ActiveEffect[];
   /** Limited-use counters keyed by source (features, cards, items) */
-  /** Saved use counters by source key; a v2 source's declared counters are seeded from them (automation-state.ts). */
+  /** Saved use counters by source key; an automation source's declared counters are seeded from them (automation-state.ts). */
   usage: Record<string, { used: number; per: Reset }>;
   /** Current custom spendable pools. Definitions live on active automation sources. */
   resources?: Record<string, number>;
@@ -332,9 +332,9 @@ export const TRAIT_ACTIONS: Record<TraitName, string> = {
 export const TRAIT_ORDER: TraitName[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
 
 /**
- * `Weapon.generated` of the active weapon a source grants while no other weapon is active (v1 `unarmedWeapon`, v2
- * `generatedWeapon`). The saved value predates F4, when only one feature granted such a weapon; it marks any
- * source-granted weapon and is kept so saved sheets and older clients read it unchanged.
+ * `Weapon.generated` of the active weapon a source grants while no other weapon is active (automation
+ * `generatedWeapon`). Whatever its name, the value marks any source-granted weapon; saved sheets and older clients read it
+ * unchanged.
  */
 export const SOURCE_WEAPON = 'brawler';
 

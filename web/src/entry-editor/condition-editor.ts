@@ -1,7 +1,7 @@
 // "Only if…" as plain rows (docs/CATALOG_EDITOR.md, mockup Conditions.html): "All of these are true" / "Any of these is
-// true", one row per condition (the roll succeeded, you hold an effect, your level is at least 5…) built from the CE2 patterns, and
+// true", one row per condition (the roll succeeded, you hold an effect, your level is at least 5…) built from the formula patterns, and
 // a custom formula chip for what no pattern matches, read out in words where possible and editable in expert view. A row the GM did
-// not touch keeps its exact pattern, so the condition is rebuilt character for character (CE2's round-trip guarantee).
+// not touch keeps its exact pattern, so the condition is rebuilt character for character (the patterns' round-trip guarantee).
 
 import { button, el } from '../core/dom';
 import { isObject } from '../core/util/json';

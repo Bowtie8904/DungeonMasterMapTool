@@ -215,11 +215,11 @@ export interface ActionBenefitOption { id: string; label: string; source?: strin
 /** The damage a spell damage button of a chat report rolls (`actionDamage`). */
 export interface SpellDamageSpec { dice: string; fixed?: boolean; extraDice?: number; type?: 'physical' | 'magic'; count?: 'spellcast' }
 
-/** The source of v2 claim rules a chat report offers: its name, kind, category and the offered claim rules. */
+/** The source of claim rules a chat report offers: its name, kind, category and the offered claim rules. */
 export interface ActionBenefitSource { name: string; kind: string; category: string; automation: { rules: unknown[] } }
 
 /**
- * The inviting character of a v2 report: its Online Play character ID, name and core tracks when the report was posted.
+ * The inviting character of a report: its Online Play character ID, name and core tracks when the report was posted.
  * A claim rule reads them as `event.claim.source`; the host applies a claim's change of the character to its live sheet.
  */
 export interface ActionBenefitSourceActor { id: string; name: string;
@@ -243,20 +243,20 @@ export interface ChatMessage {
   actorId?: string;
   restDice?: import('./daggerheart/rest').RestDie[];
   actionBenefits?: { options: ActionBenefitOption[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean;
-    /** The v2 claim rules the v2 options name, by source instance key (the inviting character's source). */
+    /** The claim rules the options name, by source instance key (the inviting character's source). */
     sources?: Record<string, ActionBenefitSource>;
-    /** The inviting character of a v2 report, which a claim rule reads as `event.claim.source`. */
+    /** The inviting character of a report, which a claim rule reads as `event.claim.source`. */
     sourceActor?: ActionBenefitSourceActor };
   actionDamage?: { label: string; damage: SpellDamageSpec };
-  /** `source` and `rule`: a v2 follow-up, the source instance key and chat action rule its button runs. */
+  /** `source` and `rule`: an automation follow-up, the source instance key and chat action rule its button runs. */
   actionFollowUp?: { name: string; id: string; label: string; source?: string; rule?: string };
-  /** Client-trusted v2 roll operations committed in the same automation batch as this action. */
+  /** Client-trusted roll operations committed in the same automation batch as this action. */
   automationRolls?: Array<Record<string, unknown>>;
   rollSource?: RollSource;
   /** Host announcement from the DM's End scene / New session buttons. */
   system?: 'sceneEnd' | 'newSession';
   /**
-   * The action report records a death move (the chat shows the "Death move" banner). Hosts before TX2a did not set it;
+   * The action report records a death move (the chat shows the "Death move" banner). Older hosts did not set it;
    * their death-move titles start with "Death move - ".
    */
   deathMoveReport?: true;
@@ -284,7 +284,7 @@ export interface RollContribution {
   rollSource?: RollSource;
   notes?: Array<{ label: string; impact: string }>;
   /**
-   * The `option:` roll tag of the roll option this contribution comes from (automation v2); the host keeps it on the
+   * The `option:` roll tag of the roll option this contribution comes from; the host keeps it on the
    * breakdown entry, so after-roll rules can tell which option rolled which die (`event.roll.dice[].option`).
    */
   option?: string;
@@ -297,8 +297,8 @@ export interface RollContribution {
   /**
    * On every contribution of a damage roll a doubling option doubled (`outgoingDamage multiplier: 2`, the option rule's
    * explicit doubling flag): the doubling entry's breakdown label (the rule's `texts.doubled`) and the applied labels of the
-   * doubling options (their own contributions and notes). The host resolves such a roll as one doubled roll; it no longer
-   * recognizes doubling features by their labels. (A posted breakdown entry's `doubling: true` is the host's own flag.)
+   * doubling options (their own contributions and notes). The host resolves such a roll as one doubled roll; it does not
+   * recognize doubling features by their labels. (A posted breakdown entry's `doubling: true` is the host's own flag.)
    */
   doublingOption?: { label: string; options: string[] };
   /** The contribution of a combo option: the Combo Dice's breakdown label (`texts.combo`), rolled in its place. */
@@ -354,16 +354,16 @@ export interface RollMessage {
     /**
      * The texts of the character's alternative recovery (Won't Stay Dead), from its death-move declaration: the chat
      * button and badge `title`, the recovery dialog's `confirm` button and `description` (a template of `{before}` and `{after}`,
-     * the permanent HP). Rolls posted before TX3c lack it (stored chat history keeps the old wording).
+     * the permanent HP). Rolls in stored chat history may lack it (they keep the old wording).
      */
     undyingTexts?: { title: string; confirm: string; description: string } };
   /**
-   * Feature actions already applied to this roll, keyed by actor and action id. Automation v2 after-roll rules add their
-   * per-roll claims here as `<actor>:v2:<source>:<rule>` and `<actor>:v2:[<source>:]group:<group>` (G2b).
+   * Feature actions already applied to this roll, keyed by actor and action id. Automation after-roll rules add their
+   * per-roll claims here as `<actor>:v2:<source>:<rule>` and `<actor>:v2:[<source>:]group:<group>`.
    */
   featureUses?: string[];
   /**
-   * The roller's sheet-derived identity of the roll, derived by the host when the roll is posted (automation v2, G2b): the
+   * The roller's sheet-derived identity of the roll, derived by the host when the roll is posted: the
    * weapon (`slot` and `source` only for an own weapon on a roll without spell damage) and the active domain card. Other
    * characters' sheets read it to evaluate ally and any after-roll triggers.
    */
@@ -449,7 +449,7 @@ export interface Hello {
 export interface HandoutFile { id: string; name: string; folder: string; ext: string; size: number }
 
 /**
- * The host-linked copy of an active party member's sheet (identity, level, core tracks, effects), which v2 workflows
+ * The host-linked copy of an active party member's sheet (identity, level, core tracks, effects), which workflows
  * stage another character's changes from. `lockedHp` is the HP the character's effects lock.
  */
 export interface LinkedActor {

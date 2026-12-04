@@ -18,7 +18,7 @@ import { tag } from '../widgets';
 import { deleteCardButton, favoriteButton, share } from '../sharing';
 import { quickDescription, quickEntry } from '../quick-entry';
 import { applyReadOnlyControls } from '../edit-controls';
-import { actionRow, spellcastDifficulty, v2HidesProse } from '../automation-rows';
+import { actionRow, spellcastDifficulty, hidesProseControls } from '../automation-rows';
 import { textMatches } from '../search';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
@@ -27,10 +27,10 @@ const CARD_DRAG = 'application/x-dmmt-domain-card';
 export function spellBlock(ctx: SheetCtx, d: DomainCard, s: Spell, loadout: boolean, cardKey = `card:${d.name}`, quick = false, introduction = ''): HTMLElement {
   const { c } = ctx;
   const acts = el('div', { class: 'act' });
-  if (d.spellcast && !v2HidesProse(ctx, d.automation) && !v2HidesProse(ctx, s.automation)
+  if (d.spellcast && !hidesProseControls(ctx, d.automation) && !hidesProseControls(ctx, s.automation)
     && asksSpellcastRoll(`${introduction}\n\n${s.text}`)) {
     const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
-    const spent = spellcastCounterBlocker(c, s.automation); // A v2 card's Spellcast counter
+    const spent = spellcastCounterBlocker(c, s.automation); // A card's automation Spellcast counter
     sp.disabled = !loadout || !canCastDomain(c) || !!spent;
     if (spent) sp.title = spent;
     sp.addEventListener('click', () => ctx.rolls.duality(sharedText('sheet.cards.spellcastRoll', { trait: d.spellcast!, name: s.name }).slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(ctx, s.automation)));
@@ -52,7 +52,7 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
   const paragraphs = spells ? d.text.split(/\n\s*\n/) : [];
   const firstSpell = paragraphs.findIndex(paragraph => spells?.some(spell => paragraph.includes(spell.name)));
   const introduction = spells ? (firstSpell < 0 ? d.text : paragraphs.slice(0, firstSpell).join('\n\n')).trim() : '';
-  if (!spells && d.spellcast && !v2HidesProse(ctx, d.automation)
+  if (!spells && d.spellcast && !hidesProseControls(ctx, d.automation)
     && asksSpellcastRoll(d.text)) {
     const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
     const spent = spellcastCounterBlocker(c, d.automation);
@@ -61,8 +61,8 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
     sp.addEventListener('click', () => ctx.rolls.duality(sharedText('sheet.cards.spellcastRoll', { trait: d.spellcast!, name: d.name }).slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(ctx, d.automation)));
     acts.append(sp);
   }
-  // A v2 grimoire's own rules (Tempest's three casts, with the prose Spellcast buttons of its spells hidden) render on
-  // the card; a grimoire without v2 automation keeps only its spells' controls.
+  // A grimoire's own rules (Tempest's three casts, with the prose Spellcast buttons of its spells hidden) render on
+  // the card; a grimoire without automation keeps only its spells' controls.
   if (loadout && (!spells || isAutomation(d.automation))) {
     const actions = actionRow(ctx, cardKey, d.automation, d.name);
     if (actions) acts.append(actions);

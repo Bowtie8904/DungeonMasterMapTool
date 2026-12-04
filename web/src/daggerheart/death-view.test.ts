@@ -105,7 +105,7 @@ describe('death-move dialogs', () => {
     const load = vi.fn().mockResolvedValue({
       options: [{ move: 'risk', label: 'Risk It All' }, { move: 'spectral', label: 'Spectral Form', disabled: 'Blocked for this trigger',
         description: 'Become spectral.' }],
-      // Task TX3c: the bonuses' field labels and the Mask's confirmation come from their declarations, sent by the host.
+      // The bonuses' field labels and the Mask's confirmation come from their declarations, sent by the host.
       bonuses: [{ key: 'blessed', label: 'Blessed', kind: 'hopeSpend', moves: ['risk'], field: 'Optional Hope spend (Blessed)' },
         { key: 'mask', label: 'Mask', kind: 'mask', moves: ['risk'], bonus: 1, field: 'Spend one Mask token (+1 Hope)',
           confirm: 'I confirm I am wearing the mask', confirmMissing: 'Confirm you are wearing the mask before spending a token.' }], undying: true,
@@ -185,7 +185,7 @@ describe('death-move dialogs', () => {
     expect(box.text).toContain('Already resolved');
   });
 
-  it('words the alternative recovery by the texts its source declares, sent with the roll (task TX3c)', async () => {
+  it('words the alternative recovery by the texts its source declares, sent with the roll', async () => {
     const r = root();
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;
@@ -200,7 +200,7 @@ describe('death-move dialogs', () => {
     expect(submit).toHaveBeenCalledWith({ undying: true });
   });
 
-  it('shows a source move\'s description from the host\'s options (task TX3c)', async () => {
+  it('shows a source move\'s description from the host\'s options', async () => {
     const r = root();
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;

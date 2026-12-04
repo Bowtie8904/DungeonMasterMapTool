@@ -684,7 +684,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
       const built = buildCharacter(data, ch, c);
       for (const k of Object.keys(c)) delete (c as unknown as Record<string, unknown>)[k];
       Object.assign(c, built);
-      // The new sheet replaces the old one whole (no previous state survives): give its rows IDs so v2 sources fold.
+      // The new sheet replaces the old one whole (no previous state survives): give its rows IDs so automation sources fold.
       syncAutomationState(c);
       syncDerived(c);
       onDone();

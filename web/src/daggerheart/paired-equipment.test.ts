@@ -5,7 +5,7 @@ import { addToSheet, fetchCompendiumCategory, fetchCompendiumIndex, invalidateCo
 import { emptyCharacter } from './data';
 import { updateCharacterAutomation } from './persist';
 
-// The maintained catalogs: the Torch item and the Torch weapon, whose automation is a v2 block (the tokenLight rule).
+// The maintained catalogs: the Torch item and the Torch weapon, whose automation is a rules block (the tokenLight rule).
 const files: CompendiumFile[] = ['items', 'weapons'].map(category => JSON.parse(liveCatalogText(category)));
 const torch = files[1].entries.find(entry => entry.id === 'torch')!;
 const sync = (c: ReturnType<typeof emptyCharacter>, previous?: ReturnType<typeof emptyCharacter>) => syncPairedEquipment(c, previous, files);
@@ -103,7 +103,7 @@ describe('paired torches', () => {
   });
 });
 
-// Pairing carries the v2 automation of the Torch catalog weapon (the tokenLight rule), never the old light keys.
+// Pairing carries the automation of the Torch catalog weapon (the tokenLight rule), never the old light keys.
 describe('paired torches with a v2 catalog weapon', () => {
   const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/paired-torch-v2.json', import.meta.url), 'utf8'));
   const v2Files = (): CompendiumFile[] => {

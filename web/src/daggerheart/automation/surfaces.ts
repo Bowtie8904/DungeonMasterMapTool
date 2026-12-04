@@ -1,4 +1,4 @@
-// Automation v2 sheet surfaces. Read models of a source's v2 rules for the generic widgets:
+// Automation sheet surfaces. Read models of a source's rules for the generic widgets:
 // sheet actions with costs, limits and blockers, declared resources and counters, roll options and triggers,
 // and action reports. Everything is derived from rule and step data through the runtime, never from feature
 // names or IDs. Runs stage their result and hand it to an injected commit callback; nothing here applies state.
@@ -43,7 +43,7 @@ export interface ResourceView {
   max?: number;
   /** Highest value it may hold now: its maximum minus what the rest of its group holds, when it declares a groupMax. */
   room?: number;
-  /** Shared header group of grouped resources: they render as v1's circular slot widget (`resourceGroupField`). */
+  /** Shared header group of grouped resources: they render as the circular slot widget (`resourceGroupField`). */
   group?: string;
   /** The group's total limit (`groupMax`), for the widget's "group: total / limit" tooltip. */
   groupMax?: number;
@@ -292,16 +292,14 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
   return views;
 }
 
-/** Source kinds whose resources v1 showed on their own card, never in the sheet header. */
+/** Source kinds whose resources show on their own card, never in the sheet header. */
 const CARD_PLACED = new Set<RuntimeSource['kind']>(['card', 'spell', 'borrowed']);
 const cardPlaced = (source: RuntimeSource) => CARD_PLACED.has(source.kind) || source.inventory;
 
 /**
- * The resources of the sheet header, in source order: v1's header placement (its `resourceDefinitions` minus `cardResourceIds`
- * and witch-linked effects). A resource shows there unless it is `cardOnly`, its source is inactive, its source is a domain card
- * (a loadout or borrowed card or a spell) or an inventory item, or it shares a pool such a source declares (v1 hid a card's
- * resource ID everywhere): those show on their card. A binding of another character's pool (`bindPool {actor: "source"}`, v1's
- * witch-linked resources) shows on its effect. Class, subclass, heritage, equipment and effect resources keep the header.
+ * The resources of the sheet header, in source order. A resource shows there unless it is `cardOnly`, its source is inactive, its source is a domain card
+ * (a loadout or borrowed card or a spell) or an inventory item, or it shares a pool such a source declares: those
+ * show on their card. A binding of another character's pool (`bindPool {actor: "source"}`) shows on its effect. Class, subclass, heritage, equipment and effect resources keep the header.
  */
 export function headerResources<T extends { source: RuntimeSource; resources: readonly ResourceView[] }>(rows: readonly T[]):
   Array<{ source: RuntimeSource; resource: ResourceView }> {
@@ -323,12 +321,12 @@ export function headerResources<T extends { source: RuntimeSource; resources: re
 export const ADJUST_RULE = 'manual-resource-adjust';
 
 /**
- * Manual adjustment of a declared source resource (the v2 counterpart of the sheet's v1 resource input): a run that sets
- * the resource to `value`, clamped like the v1 input to 0 and `resourceRoom`. Resolves undefined when the clamped value
+ * Manual adjustment of a declared source resource (the sheet's resource input): a run that sets the resource to `value`,
+ * clamped to 0 and `resourceRoom`. Resolves undefined when the clamped value
  * equals the current one, and an error message when the run fails.
  */
 export async function resourceAdjustment(ctx: RuntimeContext, source: RuntimeSource, id: string, value: number,
-  labels: SurfaceLabels): Promise<V2CommitRun | string | undefined> {
+  labels: SurfaceLabels): Promise<CommitRun | string | undefined> {
   const step = declarations(source.automation).resources.find(item => item.id === id);
   if (!step) return `${source.name} has no resource "${id}".`;
   if (!Number.isFinite(value)) return `${step.label}: enter a whole number.`;
@@ -510,7 +508,7 @@ function unpayableText(ctx: RuntimeContext, pool: PoolId, amount?: number): stri
 }
 
 /**
- * Why a rule cannot run now, in v1 wording. Exhausted top-level counters come first, then a dry run with
+ * Why a rule cannot run now. Exhausted top-level counters come first, then a dry run with
  * every interaction cancelled reports the first unpayable spend, exhausted counter or missing item.
  */
 export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<string | undefined> {
@@ -523,17 +521,17 @@ const NOTHING_TO_EDIT: unique symbol = Symbol('nothing to edit');
 
 /**
  * {@link ruleBlocker}, but a dry run that stops at a `selectDice` or posted-roll `editDice` with no die to pick or edit (code
- * `nodice`) gives {@link NOTHING_TO_EDIT}: v1 leaves such a dice trigger off the chat card (`damageDiceBelow`, `rerollResourceDice`).
+ * `nodice`) gives {@link NOTHING_TO_EDIT}: such a dice trigger stays off the chat card (`damageDiceBelow`, `rerollResourceDice`).
  */
 async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<string | typeof NOTHING_TO_EDIT | undefined> {
-  // `require` steps at the start of a rule are its availability checks. v1 reports these (a short amount resource, a missing
-  // Spellcast trait, rest-only timing) before the uses and cost shortfalls below, so they are read first.
+  // `require` steps at the start of a rule are its availability checks. They (a short amount resource, a missing Spellcast
+  // trait, rest-only timing) are reported before the uses and cost shortfalls below, so they are read first.
   for (const step of rule.steps) {
     if (step.type !== 'require') break;
     if (await probe(ctx, source, step.when, { trigger: rule.trigger, event }) === false)
       return formatText(step.unavailable, { source: source.name });
   }
-  // V1 reports a death-move action's death-state checks before its uses.
+  // A death-move action's death-state checks are reported before its uses.
   for (const step of rule.steps) {
     if (step.type !== 'deathMove' || step.move === undefined) continue;
     const blocker = ctx.deathMoveAvailability?.(step.move);
@@ -546,7 +544,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
       origin: { source: source.key, action: step.action } });
     if (blocker) return blocker;
   }
-  // V1 reports a full Entity limit before the uses and the cost.
+  // A full Entity limit is reported before the uses and the cost.
   for (const step of rule.steps) {
     if (step.type !== 'summonEntities') continue;
     const blocker = summonUnavailable(ctx, source, step);
@@ -622,7 +620,7 @@ async function actionView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) }, counters: [...new Set(counters)] };
 }
 
-/** The sheet row of one v2 source: resources, actions and limited-use counters laid out */
+/** The sheet row of one source: resources, actions and limited-use counters laid out */
 export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, labels: SurfaceLabels): Promise<SourceView> {
   const resources = await resourceViews(ctx, source);
   const declared = declarations(source.automation).counters;
@@ -663,7 +661,7 @@ function diceText(json: JsonValue | undefined): string | undefined {
   const count = number(json.count), sides = number(json.sides), bonus = number(json.bonus);
   if (count === undefined || sides === undefined) return undefined;
   if (count === 0) return bonus ? signed(bonus) : undefined;
-  // Subtracted dice (a penalty die) are a negative dice term, as v1's `-1d6`; a bonus keeps its own sign.
+  // Subtracted dice (a penalty die) are a negative dice term, as `-1d6`; a bonus keeps its own sign.
   return signedDice(`${json.subtract === true ? '-' : ''}${count}d${sides}${bonus ? signed(bonus) : ''}`);
 }
 
@@ -745,7 +743,7 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const counter = counterStep && await counterView(ctx, source, counterStep);
   const availability = condition.ok ? await ruleAvailability(ctx, source, rule, event)
     : sharedText('blocked.unavailableCondition', { problem: condition.diagnostic.message });
-  // A rule with no die to pick or edit on this roll is not offered, as v1 hides such dice triggers.
+  // A rule with no die to pick or edit on this roll is not offered.
   if (availability === NOTHING_TO_EDIT) return undefined;
   const blocker = availability;
   const activation = trigger.activation;
@@ -842,7 +840,7 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
       if (phase === 'before' && !DUALITY_KINDS.has(roll.kind) && rule.steps.length
         && rule.steps.every(step => DUALITY_ONLY.has(step.type))) continue;
       const view = await rollRuleView(ctx, source, rule, { roll }, labels(source), initial);
-      // v1 leaves an after-roll trigger with no uses left off the chat card; before-roll rows stay, disabled, with the reason.
+      // An after-roll trigger with no uses left stays off the chat card; before-roll rows stay, disabled, with the reason.
       if (view && phase === 'after' && view.counter && view.counter.left <= 0) continue;
       if (view) views.push(hidden ? { ...view, hidden } : view);
     }
@@ -850,7 +848,7 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
 }
 
 /**
- * v1-style "ACTION USED" lines for a completed run: leading spends merge into one "spent..." line, then
+ * "ACTION USED" lines for a completed run: leading spends merge into one "spent..." line, then
  * one line per visible change, then report texts. `texts.report` replaces the generated effect lines.
  */
 export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed,
@@ -894,10 +892,10 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     const line = operationLine(ctx, op, effectNames, prefix, modeEffects, entityName);
     if (line) lines.push(line);
   });
-  // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
+  // A sheet action that changed nothing visible is reported as "used"; an action roll posts its own roll card instead.
   const reported = applyReportLines(rule.texts, lines, vars, costLine !== undefined);
   return {
-    // Every reporting rule sets its own title (an entry-level `texts.reportTitle` is no longer read); a rule of a kind
+    // Every reporting rule sets its own title (an entry-level `texts.reportTitle` is not read); a rule of a kind
     // that posts no titled report (a before-roll option, an event rule other than rest.reported) has none.
     title: rule.texts?.reportTitle !== undefined || requiredRuleTexts(rule).includes('reportTitle')
       ? formatText(ruleText(rule, 'reportTitle'), vars) : '',
@@ -930,7 +928,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       if (op.type === 'spend') return who(sharedText('report.spend', vars));
       if (op.operation === 'set') return who(sharedText('report.set', { resource: poolLabel(ctx, pool), amount: number(op.after) ?? 0 }));
       if (!('track' in pool)) return who(sharedText(op.operation === 'gain' ? 'report.gain' : 'report.spend', vars));
-      // v1's wording for the ownerless core tracks: scars are gained or healed, permanent HP slots are lost.
+      // The wording for the ownerless core tracks: scars are gained or healed, permanent HP slots are lost.
       if (pool.track === 'scars') return who(sharedPlural(op.operation === 'clear' ? 'report.scars.heal' : 'report.scars.gain', amount, { amount }));
       if (pool.track === 'permanentHp') return who(sharedPlural('report.permanentHp.lose', amount, { amount }));
       return who(sharedText(op.operation === 'clear' ? 'report.clear' : op.operation === 'gain' ? 'report.gain' : 'report.mark', vars));
@@ -954,7 +952,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       return prefix(String(op.holder), sharedText(op.reason === 'mode changed' ? 'report.effect.left' : 'report.effect.ended',
         { effect: effectNames.get(String(op.key)) ?? String(op.key) }));
     case 'setMode': return sharedText('report.mode.entered', { effect: effectNames.get(`id:${String(op.effect)}`) ?? String(op.mode) });
-    // V1's summon line, and the generic entity changes.
+    // The summon line, and the generic entity changes.
     case 'summonEntities': {
       const count = number(op.count) ?? 0;
       return sharedText('report.summoned', { count, name: count === 1 ? String(op.name) : pluralName(String(op.name)), label: String(op.label) });
@@ -1010,11 +1008,11 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     // The character's ancestry replaced, keeping one of its features.
     case 'replaceAncestry': return sharedText('report.ancestry', { ancestry: String(op.ancestry), feature: String(op.feature) });
     // A rest report's die rerolled: the host, which knows the resting character and what the kept value
-    // cleared, adds v1's report lines.
+    // cleared, adds the report lines.
     case 'rerollRestDie': return undefined;
-    // V1 Invigoration's restore line.
+    // Invigoration's restore line.
     case 'restoreUse': return sharedText('report.restoreUse', { actor: String(op.actorName), name: String(op.name) });
-    // V1's refreshUses line.
+    // The refreshUses line.
     case 'refreshUses': {
       const refreshed = number(op.refreshed) ?? 0;
       return sharedPlural('report.refreshUses', refreshed, { count: refreshed, through: String(op.through) });
@@ -1027,7 +1025,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
 }
 
 /** One staged run of a commit request. */
-export interface V2CommitRun {
+export interface CommitRun {
   source: RuntimeSource;
   /** Rule ID that produced the result. */
   rule: string;
@@ -1074,19 +1072,19 @@ export function isPostedRollChange(op: Operation): boolean {
  * Staged, completed runs handed to the owner for committing together. Each run starts from the previous run's
  * staged state. The callback decides how to apply them and applies all or nothing.
  */
-export interface V2CommitRequest {
+export interface CommitRequest {
   /** Workflow actor ID of the acting character. */
   actor: string;
   sources: readonly RuntimeSource[];
   /** What is being applied, for messages. */
   label: string;
-  runs: V2CommitRun[];
+  runs: CommitRun[];
   /**
    * The chat reports that record this request, in order (the sheet's "ACTION USED" cards). An adapter that records its
    * commit in the chat (the host batch) posts exactly these, atomically with the commit; an empty list posts nothing.
    * Undefined leaves the record to the adapter's default.
    */
-  reports?: V2Report[];
+  reports?: ActionReport[];
   /**
    * What an earlier commit of the same interaction already applied (a requested roll's paid prefix and posted roll), so a
    * failure of this one reports that rather than "Nothing was applied".
@@ -1105,7 +1103,7 @@ export interface V2CommitRequest {
 }
 
 /** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */
-export interface V2Report { title: string; lines: string[]; rollSource?: RollSource;
+export interface ActionReport { title: string; lines: string[]; rollSource?: RollSource;
   /**
    * The rule's chat follow-up (`Rule.followUp`) and the source instance of the run that produced this report, which the
    * host resolves against that run and attaches to the posted report as `actionFollowUp`.
@@ -1113,17 +1111,17 @@ export interface V2Report { title: string; lines: string[]; rollSource?: RollSou
   followUp?: { rule: string; source: string };
   /**
    * The rule that invites claims (`Rule.invite`) and the source instance of the run that produced this report: the host
-   * resolves it against that run and attaches the claims to the posted report as v1's `actionBenefits`. `maxClaims` is the
+   * resolves it against that run and attaches the claims to the posted report as its `actionBenefits`. `maxClaims` is the
    * run's value of an expression-valued `invite.maxClaims` (the run result's `inviteMaxClaims`).
    */
   invite?: { rule: string; source: string; maxClaims?: number } }
 
 /** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
-export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;
+export type SheetCommit = (request: CommitRequest) => Promise<boolean>;
 
 /** A commit run of a completed result: folded operations move from the result to `folded`. */
 export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed, labels: SurfaceLabels,
-  options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): V2CommitRun {
+  options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): CommitRun {
   // After a roll, changes of the posted roll are state changes the host applies; everything else of the pipeline is folded.
   const folded = (op: Operation) => FOLDED_OPERATIONS.has(op.type) && !(options.phase === 'after' && isPostedRollChange(op));
   return {
@@ -1144,10 +1142,10 @@ export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
  * and state writes as its own source's; the first run carries the whole run's report and the others none.
  */
 export function commitRuns(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule, result: Completed,
-  labels: SurfaceLabels, options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): V2CommitRun[] {
+  labels: SurfaceLabels, options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): CommitRun[] {
   const whole = commitRun(ctx, source, rule, result, labels, options);
   if (!result.segments) return [whole];
-  const runs: V2CommitRun[] = [];
+  const runs: CommitRun[] = [];
   let before = ctx.state;
   let start = 0;
   for (const segment of result.segments) {
@@ -1164,8 +1162,8 @@ export function commitRuns(ctx: RuntimeContext, sources: readonly RuntimeSource[
 }
 
 export type RunOutcome =
-  | { status: 'applied'; request: V2CommitRequest }
-  | { status: 'notApplied'; request: V2CommitRequest }
+  | { status: 'applied'; request: CommitRequest }
+  | { status: 'notApplied'; request: CommitRequest }
   | { status: 'cancelled' }
   | { status: 'skipped'; message: string }
   | { status: 'failed'; message: string }
@@ -1179,10 +1177,10 @@ export type RunOutcome =
  * roll operations, or nothing at all) is applied without calling `commit`.
  */
 export async function runAndCommit(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule,
-  labels: SurfaceLabels, commit: V2Commit, options: { event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef;
+  labels: SurfaceLabels, commit: SheetCommit, options: { event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef;
     confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined;
-    /** The request's chat reports (`V2CommitRequest.reports`), derived from its run. */
-    reports?: (run: V2CommitRun) => V2Report[] } = {}): Promise<RunOutcome> {
+    /** The request's chat reports (`CommitRequest.reports`), derived from its run. */
+    reports?: (run: CommitRun) => ActionReport[] } = {}): Promise<RunOutcome> {
   const label = ruleText(rule, 'label');
   const blockerBefore = await ruleBlocker(ctx, source, rule, options.event);
   if (blockerBefore) return { status: 'blocked', message: blockerBefore };
@@ -1206,7 +1204,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   const blocker = options.check?.(result);
   if (blocker) return { status: 'blocked', message: blocker };
   const runs = commitRuns(ctx, sources, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll });
-  const request: V2CommitRequest = { actor: ctx.actor, sources, label, runs,
+  const request: CommitRequest = { actor: ctx.actor, sources, label, runs,
     ...options.reports && { reports: options.reports(runs[0]) } };
   if (!needsCommit(request)) return { status: 'applied', request };
   return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
@@ -1216,7 +1214,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
  * True when a request has state changes to apply, or an after-roll run whose per-roll claim the host must record; before-roll
  * runs that only fold into a roll need no commit.
  */
-export function needsCommit(request: V2CommitRequest): boolean {
+export function needsCommit(request: CommitRequest): boolean {
   // A claim is recorded by the host, and an invitation attached by it, even when the run changed nothing.
   return request.runs.some(run => run.result.operations.length > 0 || run.roll !== undefined) || request.claim !== undefined
     || !!request.reports?.some(report => report.invite !== undefined);
@@ -1236,8 +1234,8 @@ export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, o
 }
 
 /**
- * V1's "Dice resource" note naming the pool a contribution's dice belong to (`rollModifier.diceResource`). The host keeps
- * it on the breakdown entry, where after-roll rules read it as `event.roll.dice[].resource` and v1's readers find it too. Task
+ * The "Dice resource" note naming the pool a contribution's dice belong to (`rollModifier.diceResource`). The host keeps
+ * it on the breakdown entry, where after-roll rules read it as `event.roll.dice[].resource` and the host's readers find it too.
  * A machine marker (protocol, also matched by the host's WarriorAutomation), not a configurable text.
  */
 export const DICE_RESOURCE_NOTE = 'Dice resource';
@@ -1304,7 +1302,7 @@ export interface OutgoingDamageSetting {
   matchingDice?: boolean;
   /** `proficiency` applies only while the damage roll is a critical hit ; the roll owner filters it. */
   critical?: boolean;
-  /** The option rerolls damage dice below a value its staged run evaluates (`V2RollStage.rerollBelow`). */
+  /** The option rerolls damage dice below a value its staged run evaluates (`RollStage.rerollBelow`). */
   rerollBelow?: boolean;
   /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
   maximize?: number;
@@ -1382,7 +1380,7 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
       case 'rollDifficulty': if (duality && typeof op.value === 'number') fold.difficulty = op.value; break;
       case 'rollTrait': if (typeof op.trait === 'string') fold.trait ??= op.trait; break;
       case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
-      // The roll owner reads these from the selected rows (`V2RollPanel.outgoing`); the staged run only has to accept them.
+      // The roll owner reads these from the selected rows (`RollPanel.outgoing`); the staged run only has to accept them.
       case 'outgoingDamage': break;
       case 'adjustDamage': case 'damageGate': problem = adjustDamageBlocker(label); break;
       case 'rollOutcome': problem = cannotApply(label, 'outcome before the roll'); break;
@@ -1426,8 +1424,7 @@ const DAMAGE_POOL_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficien
 
 /**
  * True when an active passive `damageRules` step offers the physical/magic damage type choice (`typeChoice`): a
- * weapon's own rules only for that weapon's damage (`weapon` is its source key), any other source's for every weapon, like
- * v1 `damageTypeChoice` on a weapon or an active effect.
+ * weapon's own rules only for that weapon's damage (`weapon` is its source key), any other source's for every weapon.
  */
 export async function passiveDamageTypeChoice(ctx: RuntimeContext, sources: readonly RuntimeSource[], weapon?: string): Promise<boolean> {
   const { operations } = await collectPassive(ctx, sources.filter(source => source.kind !== 'weapon' || source.key === weapon));

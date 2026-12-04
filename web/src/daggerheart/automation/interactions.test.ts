@@ -6,7 +6,7 @@ import { COMMIT_UNAVAILABLE, dialogInteractions, ROLL_REQUEST_UNAVAILABLE, unava
 import { CANCELLED } from '../../automation/runtime';
 import type { Automation } from '../../automation/schema';
 import { withTexts } from '../../test-support/automation-texts';
-import { runAndCommit, type V2CommitRequest } from './surfaces';
+import { runAndCommit, type CommitRequest } from './surfaces';
 import { type FakeElement, installFakeDom, openDialog, settle } from '../../test-support/fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -111,7 +111,7 @@ describe('runtime prompts through dialogs', () => {
     const { c, sources, source, rule } = setup();
     const before = structuredClone(c);
     const ctx = sheetContext(c, { sources, interactions: dialogInteractions({ title: 'Rally' }) });
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const commit = vi.fn(async (_request: CommitRequest) => true);
     const outcome = runAndCommit(ctx, sources, source, rule, { actor: c.name }, commit);
     await answer(body, 'Rally', dialog => {
       expect(dialog.querySelector('legend')!.text()).toBe('Pick a boon');

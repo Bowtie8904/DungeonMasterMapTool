@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
@@ -38,10 +38,10 @@ function attack(extra: Partial<RollMessage> = {}): RollMessage {
       { label: 'Agility', expression: '2', rolls: [], total: 2 }], ...extra } as RollMessage;
 }
 
-function render(c: CharacterSheet, commit = vi.fn(async (_request: V2CommitRequest) => true)) {
+function render(c: CharacterSheet, commit = vi.fn(async (_request: CommitRequest) => true)) {
   const bus = new SheetBus();
   const rolls: RollRequest[] = [];
-  const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: commit,
+  const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: commit,
     actorId: 'hero' }) as unknown as FakeElement;
   return { bus, rolls, commit, root };
 }
@@ -57,7 +57,7 @@ describe('Glancing Blow from a failed attack\'s chat card', () => {
       const c = fighter();
       const ui = render(c);
       await settle();
-      const actions = await ui.bus.v2RollActions!(attack(toId ? { toId } : {}));
+      const actions = await ui.bus.rollActions!(attack(toId ? { toId } : {}));
       expect(actions).toHaveLength(1);
       const button = (actions[0].element as unknown as FakeElement).buttons()[0];
       expect(button.text()).toBe('Glancing Blow (1 Stress)');
@@ -84,7 +84,7 @@ describe('Glancing Blow from a failed attack\'s chat card', () => {
     installFakeDom();
     const ui = render(fighter());
     await settle();
-    expect(await ui.bus.v2RollActions!(attack({ rolls: [9, 3], total: 16 }))).toEqual([]);
+    expect(await ui.bus.rollActions!(attack({ rolls: [9, 3], total: 16 }))).toEqual([]);
   });
 
   it('closes the damage dialog without paying when the card left the loadout while it was open', async () => {
@@ -92,7 +92,7 @@ describe('Glancing Blow from a failed attack\'s chat card', () => {
     const c = fighter();
     const ui = render(c);
     await settle();
-    const [action] = await ui.bus.v2RollActions!(attack());
+    const [action] = await ui.bus.rollActions!(attack());
     const clicked = (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
     c.loadout = [];

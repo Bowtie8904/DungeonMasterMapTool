@@ -3,7 +3,7 @@ import { el } from '../../core/dom';
 import { sharedText } from '../text-catalog';
 import { isTransformationEffect, transformationLabel } from '../engine';
 import { companionRules } from '../companion';
-import { dicePoolEffectKeys, isPoolDie } from '../dice-pool-v2';
+import { dicePoolEffectKeys, isPoolDie } from '../dice-pool-views';
 import { type Page, type SheetCtx } from './context';
 import { equipPage } from './pages/equipment';
 import { lootPage } from './pages/loot';

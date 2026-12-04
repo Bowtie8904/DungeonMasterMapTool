@@ -6,29 +6,29 @@ export type DeathMove = 'blaze' | 'avoid' | 'risk' | 'spectral' | 'egg' | 'battl
 
 export interface DeathMoveExtras { blessedHope?: number; mask?: boolean; wearingMask?: boolean }
 export interface DeathOptions {
-  /** A source move's `description` is its declaration's (task TX3c); the core moves' are shared texts. */
+  /** A source move's `description` is its declaration's; the core moves' are shared texts. */
   options: Array<{ move: string; label: string; key?: string; disabled?: string; description?: string }>;
   /**
-   * Task TX3c: a Hope-spend or Mask bonus's dialog `field` label, and the Mask's `confirm` box and `confirmMissing` refusal, from
+   * A Hope-spend or Mask bonus's dialog `field` label, and the Mask's `confirm` box and `confirmMissing` refusal, from
    * its declaration.
    */
   bonuses: Array<{ key: string; label: string; kind: 'hopeBonus' | 'hopeSpend' | 'mask'; moves: string[]; bonus?: number; disabled?: string;
     field?: string; confirm?: string; confirmMissing?: string }>;
   undying: boolean;
-  /** Task RD4: sources the host left out of the death moves (it cannot use their automation), shown as notes. */
+  /** Sources the host left out of the death moves (it cannot use their automation), shown as notes. */
   problems?: string[];
 }
 
 /**
- * Task TX3c: the Won't Stay Dead texts of a Risk It All roll: the ones its source declares, which the host sends with the roll
- * (`deathResult.undyingTexts`, its title and confirm button formatted, its description a template). A roll posted before TX3c
- * (stored chat history) has none and keeps the wording it was posted with.
+ * The Won't Stay Dead texts of a Risk It All roll: the ones its source declares, which the host sends with the roll
+ * (`deathResult.undyingTexts`, its title and confirm button formatted, its description a template). A roll in stored chat
+ * history may carry none and keeps the wording it was posted with.
  */
 export function undyingTexts(roll: RollMessage): { title: string; confirm: string; description: string } {
   return roll.deathResult?.undyingTexts ?? LEGACY_UNDYING_TEXTS;
 }
 
-/** The pre-TX3c Won't Stay Dead texts, read only for rolls in stored chat history that carry none (`undyingTexts`). */
+/** The Won't Stay Dead texts read only for rolls in stored chat history that carry none (`undyingTexts`). */
 const LEGACY_UNDYING_TEXTS = {
   title: "Won't Stay Dead",
   confirm: "Confirm Won't Stay Dead",
@@ -53,8 +53,8 @@ export function canMakeDeathMove(c: CharacterSheet): boolean {
 }
 
 /**
- * Why a death-move action's button cannot open the death-move dialog now (v1 `actionBlocker`'s death-move checks; task RD4 reads it for
- * a v2 `deathMove {move}` action).
+ * Why a death-move action's button cannot open the death-move dialog now (read for a
+ * `deathMove {move}` action).
  */
 export function deathActionBlocker(c: CharacterSheet): string | undefined {
   if (c.hp.slots > 0 && (c.permanentHp ?? 0) >= c.hp.slots) return sharedText('death.blocked.crossed');

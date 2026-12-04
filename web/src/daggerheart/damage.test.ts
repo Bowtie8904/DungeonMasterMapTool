@@ -4,8 +4,7 @@ import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, severityOf, type DamageInput } from './damage';
 import { formatDamageReport, parseDamageReport } from './damage-summary';
 
-// The v1 mitigation, v1 effect and v1 card-action cases of this file were retired with the v1 engine (task M2); v2
-// mitigation is covered by the l1..l3-mitigation tests.
+// Automation mitigation is covered by the mitigation-*.test.ts and effect-mitigation.test.ts suites.
 
 const fixed = (...faces: number[]) => { let i = 0; return () => faces[i++ % faces.length]; };
 

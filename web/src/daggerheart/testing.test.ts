@@ -122,7 +122,7 @@ describe('DM-marked testing characters', () => {
     }));
     applyTestingBuild(data, c, b);
     expect(multiclassesOf(c)).toHaveLength(classEntries(data).length - 1);
-    // The host's OnlineSessionServer.MAX_SHEET_BYTES (1 MiB since the final v2 conversions; real level-10 sheets are 60-120 KB).
+    // The host's OnlineSessionServer.MAX_SHEET_BYTES (1 MiB; real level-10 sheets are 60-120 KB).
     expect(Buffer.byteLength(JSON.stringify(c), 'utf8')).toBeLessThan(1024 * 1024);
     expect(c.loadout.length).toBeGreaterThan(5);
   });
@@ -153,7 +153,7 @@ describe('DM-marked testing characters', () => {
     expect(c.vault).toEqual([]);
   });
 
-  // v1 resource pools were retired: a rebuild now starts the v2 shared pools afresh.
+  // A rebuild removes obsolete resource pools and starts the shared pools afresh.
   it('removes obsolete pools, usage and source effects', () => {
     const d = structuredClone(data);
     const cls = classEntries(d)[0];

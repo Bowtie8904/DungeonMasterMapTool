@@ -10,7 +10,7 @@ const isWeapon = (gear: Gear): gear is Weapon => 'slot' in gear;
 
 /**
  * The attachment an item carries: the `attach` step of the item's passive rule, whose `automation` is the block its gear gains.
- * An item whose automation is not a v2 block attaches nothing.
+ * An item whose automation is not a rules block attaches nothing.
  */
 export function attachmentDef(item: InventoryItem): AttachmentDef | undefined {
   if (item.custom) return undefined;

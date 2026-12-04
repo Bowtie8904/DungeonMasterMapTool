@@ -1,16 +1,16 @@
 // Shared fixture builders of cross-actor transfers: the claim batches the claimant's sheet sends for the claim rule of the catalog
-// card Share the Burden. g3c-transfer.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
+// card Share the Burden. claim-transfers.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
 // which OnlineSessionServerTest replays through the real host.
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
 import { buildRequestBatch } from '../daggerheart/automation/batch';
 import type { Automation as V2Automation } from '../automation/schema';
-import type { V2CommitRequest } from '../daggerheart/automation/surfaces';
+import type { CommitRequest } from '../daggerheart/automation/surfaces';
 import { installFakeDom } from './fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import { v2Claim } from '../daggerheart/sheet/sheet-actions';
+import { claimButton } from '../daggerheart/sheet/sheet-actions';
 import { liveCatalog } from './catalog-fixtures';
 
 export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3c-transfer.json', import.meta.url));
@@ -70,8 +70,8 @@ export async function claimBatch(item: TransferCase, edit?: (automation: V2Autom
   let ids = 0;
   const uuid = vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(() => `claim-${item.name}-${ids++}` as `${string}-${string}-${string}-${string}-${string}`);
   try {
-    const commit = vi.fn(async (_request: V2CommitRequest) => true);
-    const claim = (await v2Claim(c, { commit, commitReports: true,
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const claim = (await claimButton(c, { commit, commitReports: true,
       interactions: () => ({ requestAmount: async () => item.amount }) }, { id: 41, ts: 410, claims: message.actionBenefits! }, option))!;
     const outcome = await claim.run();
     if (!outcome.claimed) throw new Error(outcome.message ?? 'The claim was not applied');

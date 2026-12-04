@@ -33,7 +33,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('Beastform picker', () => {
   const setup = (level: number, evolution = false) => {
-    // The picker of a v2 `transform` step (v1's Beastform picker is retired) over the served Druid class's forms.
+    // The picker of a `transform` step over the served Druid class's forms.
     const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
     const c = emptyCharacter('Druid');
     c.level = level;

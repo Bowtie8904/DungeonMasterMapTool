@@ -1,8 +1,8 @@
-// A v2 action's requested roll with the Beastform trait (the trait of the active form's weapon, as a Druid's form attacks use it),
+// An automation action's requested roll with the Beastform trait (the trait of the active form's weapon, as a Druid's form attacks use it),
 // and the notice the sheet shows when its automatic after-roll triggers cannot be applied.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Automation, Rule } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { withTexts } from '../test-support/automation-texts';
 import type { RollMessage } from '../protocol';
@@ -20,11 +20,11 @@ function hero(rules: Rule[], setup: (c: CharacterSheet) => void = () => {}): Cha
   return c;
 }
 
-function render(c: CharacterSheet, commit = vi.fn(async (_request: V2CommitRequest) => true)) {
+function render(c: CharacterSheet, commit = vi.fn(async (_request: CommitRequest) => true)) {
   const bus = new SheetBus();
   const rolls: RollRequest[] = [];
   const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onLog: () => {},
-    onV2Commit: commit, actorId: 'hero' }) as unknown as FakeElement;
+    onCommit: commit, actorId: 'hero' }) as unknown as FakeElement;
   return { bus, rolls, commit, root };
 }
 
@@ -65,13 +65,13 @@ describe('automatic after-roll triggers', () => {
 
   it('tells the player when the host cannot apply them', async () => {
     const { body } = installFakeDom();
-    const commit = vi.fn(async (_request: V2CommitRequest): Promise<boolean> => { throw new Error('Host connection lost'); });
+    const commit = vi.fn(async (_request: CommitRequest): Promise<boolean> => { throw new Error('Host connection lost'); });
     const ui = render(hero([blessing]), commit);
     await settle();
     const request: RollRequest = { label: 'Agility', expression: '2d12', kind: 'duality', source: 'action,trait:Agility', ref: 'roll-1' };
     ui.bus.recordSent('roll-1', { request, input: { tags: ['action', 'trait:Agility'] } });
     const id = 7700;
-    ui.bus.v2RollPosted!({ id, ts: id * 10, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Agility', expression: '2d12', rolls: [8, 4], total: 12,
+    ui.bus.rollPosted!({ id, ts: id * 10, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Agility', expression: '2d12', rolls: [8, 4], total: 12,
       source: 'action,trait:Agility', ref: 'roll-1', actorId: 'hero',
       breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [8], total: 8 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }] } as RollMessage);
     await settle();

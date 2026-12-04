@@ -1,4 +1,4 @@
-// Task TX2a: machine markers are separate from shown text, and display data never changes a rule's classification.
+// Machine markers are separate from shown text, and display data never changes a rule's classification.
 import { describe, expect, it } from 'vitest';
 import { isPassiveRollModifier } from './runtime';
 import type { Rule } from './schema';
@@ -9,7 +9,7 @@ import { DAMAGE_REPORT_MARKER } from '../daggerheart/damage-summary';
 
 const DISPLAY = { label: 'Rally', description: 'Adds the die.', texts: { applied: 'Rally', name: 'Rally', option: 'Add the die' } } as const;
 
-describe('classification without display data (task TX2a)', () => {
+describe('classification without display data', () => {
   const modifier: Rule = { id: 'bonus', trigger: { type: 'roll', phase: 'before', on: 'action', activation: 'automatic' },
     steps: [{ type: 'rollModifier', value: 1 }] };
   const reward: Rule = { id: 'reward', trigger: { type: 'roll', phase: 'after', on: 'attack', activation: 'automatic' },
@@ -29,7 +29,7 @@ describe('classification without display data (task TX2a)', () => {
   });
 });
 
-describe('chat report markers (task TX2a)', () => {
+describe('chat report markers', () => {
   it('report messages start with their protocol markers', () => {
     expect(formatActionReport({ title: 'Rally', character: 'Mira', lines: ['used'] }).split('\n')[0]).toBe(ACTION_REPORT_MARKER);
     expect(formatRestReport({ kind: 'long', subtitle: 'Mira', lines: [] }).split('\n')[0]).toBe(REST_REPORT_MARKERS.long);

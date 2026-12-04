@@ -10,7 +10,7 @@ import type { SheetRollInput } from '../sheet-roll-event';
 export interface RollRequest {
   helpAdvantage?: boolean;
   /**
-   * The contributions of the v2 helpers' dice (and the help effects' other contributions) and the help effects' source keys.
+   * The contributions of the helpers' dice (and the help effects' other contributions) and the help effects' source keys.
    * The host keeps only the highest of the roll's single advantage dice among them and its own "Advantage" die, and records the help on
    * the roll (`RollMessage.helpAlly`).
    */
@@ -20,7 +20,7 @@ export interface RollRequest {
   deathrun?: { effectId: string; count: number };
   deathrunRemove?: number;
   weaponDamage?: { proficiency: number; proficiencyBonus: number; maximizeDie?: number; multiplier: number; options: Array<{ key: string; id: string }>;
-    /** The selected v2 options' source instance keys and rule IDs, whose outgoingDamage settings the host reads. */
+    /** The selected options' source instance keys and rule IDs, whose outgoingDamage settings the host reads. */
     v2Options?: Array<{ source: string; rule: string }> };
   damageRules?: { comboDie?: number; maximumOnes?: boolean; rerollBelow?: number; matchingDice?: boolean;
     /** The labels of the host's maximum-ones and reroll-below breakdown notes (the sources that set them). */
@@ -32,7 +32,7 @@ export interface RollRequest {
   difficulty?: number;
   contributions?: RollContribution[];
   rollSource?: RollSource;
-  /** A line the host shows on the roll's card under the source's name; `{result}` becomes the total (automation v2). */
+  /** A line the host shows on the roll's card under the source's name; `{result}` becomes the total (automation). */
   consequence?: string;
   /** Chat recipient (a player ID or `dm`); absent posts to everyone. */
   toId?: string;
@@ -46,7 +46,7 @@ export interface RollRequest {
 /** A host update of a roll in chat. */
 export type RollUpdate = Extract<ServerMessage, { type: 'rollUpdate' }>;
 
-/** A half-Proficiency weapon damage roll for an action (a v2 `requestDamage {halfProficiency}`). */
+/** A half-Proficiency weapon damage roll for an action (a `requestDamage {halfProficiency}`). */
 export interface WeaponDamageAction {
   submit: (request: RollRequest) => Promise<boolean>;
 }
@@ -57,16 +57,16 @@ export interface SentSheetRoll {
   input: SheetRollInput;
 }
 
-/** A v2 chat follow-up button of a report: its text, why it is disabled, and the run its click starts. */
-export interface V2FollowUp { text: string; blocker?: string; rollSource?: RollSource; run(): Promise<string> }
+/** A chat follow-up button of a report: its text, why it is disabled, and the run its click starts. */
+export interface FollowUpButton { text: string; blocker?: string; rollSource?: RollSource; run(): Promise<string> }
 
 /** A chat report that offers benefits: its message identity and its `actionBenefits`. */
-export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']>;
+export interface ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']>;
   /** The source of the inviting report, which the claim's own report names in chat. */
   rollSource?: RollSource }
 
-/** A v2 claim button of a chat report: why it is disabled, and the claim its click runs. */
-export interface V2Claim { blocker?: string;
+/** A claim button of a chat report: why it is disabled, and the claim its click runs. */
+export interface ClaimButton { blocker?: string;
   /**
    * Runs and commits the claim; `claimed` once the host recorded it, else a message to show (none when the player cancelled).
    * `open` (`trigger.opens`) starts the action the claim opens on the sheet once it holds the claimed effect, and
@@ -75,21 +75,21 @@ export interface V2Claim { blocker?: string;
   run(): Promise<{ claimed: boolean; message?: string; open?: () => Promise<string> }> }
 
 /** A die of a posted rest report (`ChatMessage.restDice`), by its position on the report. */
-export interface V2RestDie { index: number; expression: string; value: number }
+export interface RestReportDie { index: number; expression: string; value: number }
 
 /** A `rest.reported` rule of the sheet offered on a rest report's die, with what blocks it now. */
-export interface V2RestReroll { source: string; rule: string; name: string; blocker?: string;
+export interface RestReroll { source: string; rule: string; name: string; blocker?: string;
   /** Runs and commits the reroll; resolves "" once applied (or cancelled), else the message to show. */
   run(): Promise<string> }
 
 /** An after-roll control for a roll's chat card, in its section. */
-export interface V2ChatAction {
+export interface ChatRollAction {
   section: RollRuleView['section'];
   element: HTMLElement;
 }
 
-/** The attack a weapon damage roll belongs to: the weapon profile, a changed damage die and the v2 rule that made the attack. */
-export interface DamageAttack { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string; effect?: string } }
+/** The attack a weapon damage roll belongs to: the weapon profile, a changed damage die and the rule that made the attack. */
+export interface DamageAttack { profile?: string; damageDie?: number; weaponRule?: { source: string; rule: string; effect?: string } }
 
 /** Lets other parts of the page (chat cards, the compendium, shortcuts) reach an open sheet and have it refresh. */
 export class SheetBus {
@@ -120,7 +120,7 @@ export class SheetBus {
   /** Delivers a live roll message from the host, or null when the connection closed. */
   deliverRoll(m: RollMessage | null): void {
     [...this.rollWatchers].forEach(listener => listener(m));
-    if (m) this.v2RollPosted?.(m);
+    if (m) this.rollPosted?.(m);
   }
   private rollUpdateWatchers = new Set<(update: RollUpdate) => void>();
   /** Calls `listener` with each host update of a roll in chat. Returns an unsubscribe. */
@@ -132,18 +132,18 @@ export class SheetBus {
   deliverRollUpdate(update: RollUpdate): void {
     [...this.rollUpdateWatchers].forEach(listener => listener(update));
   }
-  /** Automation v2 after-roll controls for this sheet's own roll in chat; set by the rendered sheet. */
-  v2RollActions?: (m: RollMessage, viewerPlayer?: string) => Promise<V2ChatAction[]>;
-  /** A v2 chat follow-up button of a report; set by the rendered sheet. */
-  v2FollowUp?: (source: string, rule: string) => Promise<V2FollowUp | undefined>;
-  /** V2 actions this sheet offers on another character's incoming-damage report; set by the rendered sheet. */
-  v2AllyDamageReactions?: () => Promise<Array<V2FollowUp & { key: string }>>;
-  /** Automation v2 roll reward bonuses of this sheet for its own roll in chat; set by the rendered sheet. */
-  v2RollReward?: (m: RollMessage) => RollRewardBonus;
-  /** A v2 claim of a chat report's benefit for this sheet's character; set by the rendered sheet. */
-  v2Claim?: (message: V2ClaimMessage, option: string) => Promise<V2Claim | undefined>;
-  /** This sheet's v2 rerolls (`rest.reported` rules) of a die of a posted rest report; set by the rendered sheet. */
-  v2RestRerolls?: (message: { id: string | number; ts: number }, die: V2RestDie) => Promise<V2RestReroll[]>;
-  /** Runs automatic v2 after-roll triggers once this sheet's own roll is posted; set by the rendered sheet. */
-  v2RollPosted?: (m: RollMessage) => void;
+  /** Automation after-roll controls for this sheet's own roll in chat; set by the rendered sheet. */
+  rollActions?: (m: RollMessage, viewerPlayer?: string) => Promise<ChatRollAction[]>;
+  /** A chat follow-up button of a report; set by the rendered sheet. */
+  chatFollowUp?: (source: string, rule: string) => Promise<FollowUpButton | undefined>;
+  /** Actions this sheet offers on another character's incoming-damage report; set by the rendered sheet. */
+  allyDamageReactions?: () => Promise<Array<FollowUpButton & { key: string }>>;
+  /** Automation roll reward bonuses of this sheet for its own roll in chat; set by the rendered sheet. */
+  chatRollReward?: (m: RollMessage) => RollRewardBonus;
+  /** A claim of a chat report's benefit for this sheet's character; set by the rendered sheet. */
+  chatClaim?: (message: ClaimMessage, option: string) => Promise<ClaimButton | undefined>;
+  /** This sheet's rerolls (`rest.reported` rules) of a die of a posted rest report; set by the rendered sheet. */
+  restRerolls?: (message: { id: string | number; ts: number }, die: RestReportDie) => Promise<RestReroll[]>;
+  /** Runs automatic after-roll triggers once this sheet's own roll is posted; set by the rendered sheet. */
+  rollPosted?: (m: RollMessage) => void;
 }

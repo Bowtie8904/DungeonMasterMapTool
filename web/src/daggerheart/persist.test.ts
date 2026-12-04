@@ -172,7 +172,7 @@ describe('chat inventory synchronization', () => {
     expect(c.inventoryRevision).toBe(1);
     expect(onError).not.toHaveBeenCalled();
   });
-  it('runs the watch listener after the flush resolved, from the merged base after a conflict (task G3h)', async () => {
+  it('runs the watch listener after the flush resolved, from the merged base after a conflict', async () => {
     vi.stubGlobal('window', globalThis);
     vi.stubGlobal('document', { addEventListener: vi.fn(), dispatchEvent: vi.fn() });
     vi.stubGlobal('CustomEvent', class { constructor(public type: string, public options: unknown) {} });

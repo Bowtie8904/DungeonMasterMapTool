@@ -232,7 +232,7 @@ The version-1 request is a closed JSON object:
 `expected` is the exact persisted source record read before the workflow, or `null` when the record
 was absent. Every source written by an operation must be included.
 
-**One batch per sheet commit request (task F1).** `buildRequestBatch` turns a whole `V2CommitRequest` (several
+**One batch per sheet commit request (task F1).** `buildRequestBatch` turns a whole `CommitRequest` (several
 chained runs, for example the selected roll options of one roll) into one batch, so the runs commit all or
 nothing: the first run's source and rule identify the workflow, every touched source is expected as it was
 before the first run, and operations keep run order. Runs that do not chain (a run's `before` is not the
@@ -279,7 +279,7 @@ name its key carries only directly under a domain card row (`<card>/spell:<name>
 when the catalog indexes that card's spell, exactly as the host reads such spells from the catalog. Writes to a declared source rely on that
 check. Without `reports` the host posts its default
 single message. The sheet sends its own report lines (the same text it would log), so with `hostCommit` it
-does not log them a second time (`SheetViewOptions.v2CommitReports`). `operations` preserves runtime
+does not log them a second time (`SheetViewOptions.commitPostsReports`). `operations` preserves runtime
 order; supported entries are `spend`, `change`, `changeFear`, `startCountdown`, `borrowCard` (task J3) and recorded permanent `grant` (task I5), `use` (plus its `per` reset period),
 `consumeItem`, `setState`, `applyEffect`, `removeEffect`, `createEntity`, `updateEntity`,
 `removeEntity`, `setMode`, `clearMode`, `report`, and the roll/report operations `roll`, `chatRoll`,
@@ -373,7 +373,7 @@ dice: the host keeps only the highest (`HelpAllyRules.refreshPool`), stores the 
 
 **Wire.** The G1 request gains an optional `roll: {id, ts, rolls, total}`: the posted roll (its chat message `id` and
 `ts`) with the faces and total the run read. It is required exactly when the operations contain a posted-roll change.
-`V2CommitRun.roll` carries it, plus `dice`, the position of each `event.roll.dice` entry among the message's faces,
+`CommitRun.roll` carries it, plus `dice`, the position of each `event.roll.dice` entry among the message's faces,
 which `buildBatch` uses to turn `editDice` indexes into face positions (the `roll` it sends has no `dice`). The host:
 
 - finds the roll among this session's rolls and requires it to be visible to the acting character's player and made by an
@@ -652,7 +652,7 @@ a roll modifier or roll option whose `dice` start with a minus (`-1d6`, `-d6`; v
 **Differences from v1.** A v1 DM option was rolled by the host (`hostOptions`), which checked the option's contribution; a v2 one
 is part of the player's ordinary roll and its use and costs commit after the send (no host round trip before the roll). Roll
 expiry runs in the holder's browser after the roll is visible (v1's host spent it while posting the roll), like every automatic
-after-roll rule: it runs only while the rolling sheet's view is open (`SheetBus.v2RollPosted`), so a roll whose sheet view was
+after-roll rule: it runs only while the rolling sheet's view is open (`SheetBus.rollPosted`), so a roll whose sheet view was
 closed before the host broadcast it spends nothing. A transactional roll (one with v1 host-owned options) is broadcast before the
 host answers, so the sheet records the roll before sending it (`sendRoll`) and its automatic triggers still run. Moving roll
 expiry to the host would need host-run after-roll rules, which no v2 primitive provides. The roll that spends the last use no longer removes the effect in the same message: the
@@ -663,13 +663,13 @@ lifecycle removes it when the spend commits.
 **`Rule.followUp`.** An action or after-roll rule with a chat report may name another action rule of the same source that is
 offered in the chat (`trigger.visibility` `chat` or `both`; validation codes `context` for a before-roll, passive or event rule
 and for a rule with `presentation.noReport`, `reference` for an unknown rule, the rule itself or a sheet-only action). The sheet
-adds `followUp: {rule, source}` to the run's report (`V2Report`, the batch's `reports[]`), `source` being the instance key of the
+adds `followUp: {rule, source}` to the run's report (`ActionReport`, the batch's `reports[]`), `source` being the instance key of the
 run that produced the report. The host resolves it against that run: a run of the batch from that source whose rule (read
 through its source's v2 automation, `SourceAutomation`) declares that `followUp`, and the named rule is a chat action of the same
 source; otherwise it rejects the batch (400). Two instances whose rules declare the same follow-up each get their own source. It attaches the result to that report's chat
 message as v1's `actionFollowUp: {name, id, label}` (the source's name, the rule ID, the rule's label) plus `source` (the
 instance key) and `rule`. The chat card shows a v2 follow-up's button with the rule's `texts.chatButton` (else its label),
-disabled with the rule's blocker, and a click runs the rule on the sheet (`v2FollowUp`, `bus.v2FollowUp`); a follow-up without
+disabled with the rule's blocker, and a click runs the rule on the sheet (`followUpButton`, `bus.chatFollowUp`); a follow-up without
 `source`/`rule` is v1's. Additive: an older host rejects the report field, an older client ignores the two new fields (and finds
 no v1 action of that ID). v1 `followUpAction` converts to it (the follow-up must be a chatOnly action roll, as v1's host
 requires); v1 `chatDamage` converts to a generated chat action rule `<rule>-chat-damage` (`label` "Damage", `texts.roll`
@@ -699,7 +699,7 @@ A repeat keeps each contribution's `option` (`rerollRequestFor`), so the expend 
 **Automatic rule order.** When automatic after-roll rules of a roll change its dice or outcome (`dualityDice` other than
 `repeat`, `editDice` of the event roll, `rollOutcome`), the sheet commits every rule that changes the posted roll first (with
 their flat modifiers, one batch per roll reference as G2a requires), waits for the host's update of the roll
-(`V2SheetOptions.rollUpdated`, fed by the client's `rollUpdate` messages through `SheetBus.deliverRollUpdate`; at most 15 s), and
+(`AutomationSheetOptions.rollUpdated`, fed by the client's `rollUpdate` messages through `SheetBus.deliverRollUpdate`; at most 15 s), and
 then runs the other automatic rules on the changed roll, as v1's host applies its roll changes before anything reads the outcome.
 The wait comes after the roll is in chat. Without dice or outcome changes, every automatic rule commits together as before.
 
@@ -741,7 +741,7 @@ rules of any source (not only the source of the option, unlike `optionTag`) find
 `rollContext` and the host's `WarriorAutomation`) read the same note. Validation code `context` outside a before-roll rule or without
 `dice`. Roll data sent to the host may carry `dice[].resource`.
 
-**`outgoingDamage.rerollBelow`.** A number value evaluated when the option is staged (`V2RollStage.rerollBelow`, the largest over the
+**`outgoingDamage.rerollBelow`.** A number value evaluated when the option is staged (`RollStage.rerollBelow`, the largest over the
 staged options). The roll dialog sends a weapon damage roll with `damageRules.rerollBelow` set to the largest of that and v1's
 selected `rerollBelow`/`rerollBelowProficiency` values, as v1 does; the host already rerolls every damage die below it once while it
 rolls, so no host change and no extra round trip before the roll. A host without damage-die rerolls blocks the roll with v1's
@@ -805,7 +805,7 @@ rule runs on exactly one side:
   with `removeEffect.fromSource: true` only those the running source applied (their `sourceKey`). Problems are logged and keep that
   rule from running.
 - *Browser-run* (every other watch rule): after each saved local change, the sheet's synchronizer (`SheetSave.onSaved`, wired by
-  `v2HostSheetOptions` as `v2WatchSaves`) hands the sheet the change started from to `v2WatchRules` (sheet/sheet-actions.ts), which takes the
+  `hostSheetOptions` as `watchSaves`) hands the sheet the change started from to `runWatchRules` (sheet/sheet-actions.ts), which takes the
   transitions from `watchRuns(before, after)` (lifecycle.ts) and runs each rule without interactions on the current sheet, committed
   through the G1 batch as its own request with its report. A read-only sheet, or one without a commit path, runs none. After a
   merged save conflict the change starts from the host's sheet it was merged onto, so an edge is not crossed twice.
@@ -963,7 +963,7 @@ reports of that source of the same character (v1 `Automation.actionBenefits`). A
 of the inviting character (G3c, below) (code `context`, checked again by the runtime). So a claim never writes the source's
 counters, state, pools or the posted roll.
 
-**Invitation.** The sheet adds `invite: {rule, source}` to the inviting run's report (`V2Report`, the batch's `reports[]`): the rule
+**Invitation.** The sheet adds `invite: {rule, source}` to the inviting run's report (`ActionReport`, the batch's `reports[]`): the rule
 that invites and the run's source instance key. The host resolves it against that run through the source's v2 automation (P4) and
 rejects a report whose run rule declares no invitation (400). It attaches v1's `actionBenefits` wire shape to that report's chat
 message with v1's eligibility (`attachActionBenefits`): `options: [{id, label, texts?, exclusiveClaim?, sourceOnly?, steps: [],
@@ -978,7 +978,7 @@ inviting source's tag. v1's host path offers a v2 feature's `invitedBy` claim ru
 read through `SourceAutomation`), so a v2 Maestro works with a v1 Rally. A report with an invitation is committed even without
 operations (`needsCommit`, `commitBatch`).
 
-**Claim.** A v2 option's button runs `bus.v2Claim(message, option)` on the claimant's sheet (`v2Claim` in `sheet/sheet-actions.ts`): it
+**Claim.** A v2 option's button runs `bus.chatClaim(message, option)` on the claimant's sheet (`claimButton` in `sheet/sheet-actions.ts`): it
 validates the report's source automation, runs the claim rule with the claimant as actor (the foreign source is an inactive source
 of the run; its blocker disables the button like v1's `actionBlocker`), titles the report with the rule's label (or
 `texts.reportTitle`) and commits with `claim: {message: {id, ts}, benefit}`. The batch's `source` and `rule` are the option's, its
@@ -998,7 +998,7 @@ claim request refuses a v2 option.
 gold or a source resource; code `context` otherwise, in the TS and Java validators and the shared conformance fixtures).
 `event.claim.source` exists only in a claim rule and is the actor handle of the character that posted the report. The host
 attaches `sourceActor: {id, name, tracks: {hp, stress, armor, hope}}` to the report's `actionBenefits` (the character's core tracks as
-the report was posted, from the sheet after the batch), and the claimant's sheet (`v2Claim`) stages the inviting character from
+the report was posted, from the sheet after the batch), and the claimant's sheet (`claimButton`) stages the inviting character from
 it (every other stat of that snapshot reads 0), so no host round trip is needed to claim. In the batch the inviting character's
 operations carry the staged `before`/`after`, but the host applies them to the character's live sheet (the report's snapshot goes
 stale as the character plays): `before` is not compared and `after` is recomputed; Hope is capped by its track as v1's `gainTrack`;
@@ -1039,7 +1039,7 @@ the definition, `AutomationBatch.validateEffect`, an ID) and refuses an `applyEf
 still held (409, stale), as for `replaceKey`; a host watch rule's `applyEffect` removes the group first (`EffectLifecycle.removeGroup`).
 v1's `addEffect` also replaces a stored v2 instance of its group, since the instance carries `group`. v1's host applies an effect step
 of a host-run action without its group, so the converter rejects a grouped effect there (`v1-host-stacking`). Parity: the shared
-fixture `effect-group-parity.json` (`i3-effect-group-element.test.ts` against v1's engine, `EffectGroupParityTest` on the host).
+fixture `effect-group-parity.json` (`effect-groups-and-element-choice.test.ts` against v1's engine, `EffectGroupParityTest` on the host).
 
 **Element choice (v1 `Automation.elementChoice`).** v1 asks for the element at creation (`creationProblems`, `buildCharacter`, the
 Mancer's "Choose your element" step; it saves the sheet's `element`) and lets a sheet without a choice set it once on the feature
@@ -1068,7 +1068,7 @@ Task H1 migrates Deathrun (the backlog's "multi-target dice" handler) with **pri
 one damage roll is dealt to successive targets, losing a die each time, so the reusable part is "post a roll in chat
 again without some of its dice". No code is selected by a feature name, the handler registry stays empty, and another
 feature reuses it with its own JSON (a different `count`, dice filter, label or consequence; the reuse fixture is
-"Chain Lightning" in `h1-multi-target-dice.test.ts` and `OnlineSessionServerTest`).
+"Chain Lightning" in `multi-target-dice.test.ts` and `OnlineSessionServerTest`).
 
 **`repostRoll {where, count, prompt, label?, consequence?, unavailable?, as?}`.** Only in an after-roll rule's own steps
 (validation code `context` before a roll, in an action or other rule, and in a template called after a roll; the
@@ -1220,7 +1220,7 @@ Reach is already active"). After the cost and uses the action applies the manual
 same line (`explicitReport`: "spent 1 Favor" and the line). Only a cost of exactly 1 Favor converts (v1 reports "Spent 1 Favor."
 whatever the cost); `steps`, `report`, `endEffect`, `toggleEffect`, `costConditions` and the other action paths are rejected beside it.
 
-**Parity.** `i7-tags-weapons.test.ts` compares the v2 runtime with v1's druid.ts and `actionBlocker` and pins
+**Parity.** `effect-tags-and-weapon-expressions.test.ts` compares the v2 runtime with v1's druid.ts and `actionBlocker` and pins
 `i7-parity.json` (converter output and v1's real results). `I7HostTest` runs the host watch rules, the lifecycle, the batch and
 `linkLegacyChannelBenefits` on it; `OnlineSessionServerTest.menacingReachV1HostMatchesTheI7Fixture` runs v1's real host on its
 Menacing Reach cases (the effect text, or the refusal). No rule runs before a visible roll: watch rules run on saved changes only.
@@ -1239,7 +1239,7 @@ Menacing Reach cases (the effect text, or the refusal). No rule runs before a vi
 `druid-warden-of-the-elements-specialization`, each aura feature's `channelBenefit` names its element beside `"element": "aura"`:
 "Elemental Aura: Fire" `"auraElement": "Fire"`, "Elemental Aura: Earth" `"auraElement": "Earth"`, "Elemental Aura: Water"
 `"auraElement": "Water"`, "Elemental Aura: Air" `"auraElement": "Air"`. v1 ignores the field (engine.ts's `Automation.channelBenefit`
-declares it optional; `i7-tags-weapons.test.ts` shows `activateAura` unchanged). The four features convert; the entry stays held by K4.
+declares it optional; `effect-tags-and-weapon-expressions.test.ts` shows `activateAura` unchanged). The four features convert; the entry stays held by K4.
 
 ### Entities (J0)
 
@@ -1306,8 +1306,8 @@ only v1-defined group members (N2's transitional note).
 **Pilot pattern for J1-J5.** Model an entity the character holds as a counted pool when only its number matters, otherwise as an
 individual entity with declared stats; react to it with rules of the source that owns it (an event rule, as `entities.summoned`),
 and let a step that touches several sources' state split its run into parts rather than widening one source's write access.
-Reuse fixture: "Beast Caller" in `j0-entities.test.ts` (two local resources in a group, its own names, limit, unavailable text and
-a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's `summonCircles`, `summonLimits`, `summonProblem`,
+Reuse fixture: "Beast Caller" in `summoned-entities.test.ts` (two local resources in a group, its own names, limit, unavailable text and
+a conditional `entities.summoned` rule). Parity: `summoned-entities.test.ts` runs v1's `summonCircles`, `summonLimits`, `summonProblem`,
 `actionBlocker` and `summonEntities` on the same Summoner sheets; `AutomationBatchJ0Test` replays the pinned batches
 (`j0-summon-batches.json`) on the host and checks v1's resulting circles, Stress and extra Hope dice.
 
@@ -1325,7 +1325,7 @@ they become two optional fields of `Automation.presentation` (JSON Schema, both 
 
 `feature-groups.ts` (`grantedFeatures`, `groupFeatures`) reads either form (v1 keys on the automation, or the v2 `presentation` of a
 block with `rules`), so a converted feature groups and hydrates exactly as before; a stored v1 copy keeps working. The host never
-reads either field. Parity: `k4-feature-grants.test.ts` compares v1 and v2 grouping and on-load hydration for every maintained source.
+reads either field. Parity: `feature-grants.test.ts` compares v1 and v2 grouping and on-load hydration for every maintained source.
 
 **Party downtime.** `Automation.partyDowntime` and `EffectDef.partyDowntimeGrant` converted after RD1 (see [J5 and party downtime](#j5-and-party-downtime)): the grant is a host-applied `Effect.linked {to: party}` (K2 `LinkedGrants`) whose effect carries the downtime action; `synchronizeDowntime` retires with v1 (M).
 The Troubadour songs run on the host as v2 (`OnlineSessionServerTest.v2SongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerLikeV1`, `interruptedV2SongClaimRecoversTheSheetAndMarkerBeforeRetrying`: invitation, one claim per player, Virtuoso's second use, recovery of an interrupted claim); v1's host-run song tests are `V1_ENGINE_TESTS`. The Slayer
@@ -1383,7 +1383,7 @@ vaults the original card." under the title "Copycat" (v1 posted one line "Spent 
 disables a card the character cannot afford, as before).
 
 **Reuse fixture and parity.** A different source with another name, prompt, maximum and cost ("Mimic": Stress equal to the card's level)
-in `j3-card-borrowing.test.ts`. Parity: the browser test runs v1's cost (`copycatCost`), blocker (`actionBlocker`) and
+in `card-borrowing.test.ts`. Parity: the browser test runs v1's cost (`copycatCost`), blocker (`actionBlocker`) and
 once-per-long-rest limit beside the converted entry and pins the batch it builds in `j3-copycat-batch.json`; the host applies that fixture
 (`OnlineSessionServerTest`: `aV2CopycatBorrowsThroughTheBatchLikeV1...`, which also refuses a forged lender, card, level and source, and ends
 the card on the lender's vaulting with its v2 state keys) and runs v1's host action borrowing a live v2 Flight through `/api/copycat`
@@ -1446,9 +1446,9 @@ as nothing records the benefits, the card stays vaulted and its action is availa
 `SpecialCardActions`) were retired in task M.
 
 **Pilot pattern.** A workflow that moves a card is one `moveCard` step with the primitives around it, not a handler. Reuse fixtures in
-`j4-card-vaulting.test.ts`: "Stone Pact" (a class feature vaults a chosen card and clears Stress equal to its level), "Mirror Gate" (a card of another
+`card-vaulting.test.ts`: "Stone Pact" (a class feature vaults a chosen card and clears Stress equal to its level), "Mirror Gate" (a card of another
 domain swaps with a vault card), "Mirror Ward" (a roll trigger vaults its card for good) and "Primal Boon" (chosen effects as `choose` + `branch` +
-`applyEffect`, one choice). Parity: `j4-card-vaulting.test.ts` runs v1's `channelRawPower` and `chooseActionEffects` and the v2 runtime on the same
+`applyEffect`, one choice). Parity: `card-vaulting.test.ts` runs v1's `channelRawPower` and `chooseActionEffects` and the v2 runtime on the same
 sheets; `AutomationBatchJ4Test` replays the pinned batches (`j4-card-batches.json`) on the host and compares Vitality with v1's
 `SpecialCardActions`. The Counterspell scenario applies its card move without the posted roll the real batch names.
 
@@ -1556,7 +1556,7 @@ kept by `restoreDisabledSourceEffects`, as v1's. v1 `witchGrant: "circle"|"moonb
 effect v1's `WitchEffects.linked` builds in code (Circle of Power benefits: +2 thresholds, +2 Evasion and an attack option +2 on
 by default, until rest; Moonbeam benefits: a Spellcast option +1 on by default, until scene), with the grant's duration forced
 to v1's (`rest`, `scene`) and circle's `tokenResource` required to be v1's fixed pool `circle-of-power`. Parity: the shared
-fixture `k2-linked-grants.json` (`k2-linked-grants.test.ts` compares the recipient's derived values and roll option rows with
+fixture `k2-linked-grants.json` (`linked-grants.test.ts` compares the recipient's derived values and roll option rows with
 v1's linked effect through the v1 engine; `LinkedGrantsTest` checks the fixture's v1 effects against `WitchEffects` and the
 v2 copies' totals against them through `BrowserStatRules`). `WitchEffects` ignores v2 grants and `LinkedGrants` v1 markers.
 
@@ -1631,10 +1631,10 @@ succeed and fail the Reaction Roll), and one report line per result with the fac
 of the trigger (v1's host ignores them) and `hostOwned` missing (`v1-ambiguous`). `splendorAction` joins `SEND_ROLL_PREEMPTED_BY`
 (carried item D2-c1). Differences from v1: the report reads "spent N Hope" and "That many targets make a Reaction Roll (14)."
 instead of v1's one line "Spent N Hope: that many targets make a Reaction Roll (14).", and the dice are rolled by the sheet, like
-every v2 roll, not by the host. Parity: `k3-splendor.test.ts` (availability against `availableRollTriggers` plus the host's Spellcast
+every v2 roll, not by the host. Parity: `stunning-sunlight.test.ts` (availability against `availableRollTriggers` plus the host's Spellcast
 check, the amount bounds, and a restatement of `resolveSplendorAction`); the pinned batches `k3-sunlight-batches.json` are replayed
 by `AutomationBatchK3Test` and `OnlineSessionServerTest.splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture` runs v1's real host
-on the same Hope. A Copycat-borrowed Stunning Sunlight (roll tag `card:Copycat/Stunning Sunlight`, which v1's host accepted) still offers and runs the rule (`k3-splendor.test.ts`). No v1 on-load migration reads the entry.
+on the same Hope. A Copycat-borrowed Stunning Sunlight (roll tag `card:Copycat/Stunning Sunlight`, which v1's host accepted) still offers and runs the rule (`stunning-sunlight.test.ts`). No v1 on-load migration reads the entry.
 
 **Not converted.** Of the nine entries that use the K3 fields, Stunning Sunlight converts and eight stay v1: six carry a `splendorAction` (Healing Hands, Second Wind, Salvation Beam, Invigoration, Zone of Protection, Resurrection; code `v1-splendor`, owner K, checked before any other field of the source), and two are held by another K3 field (Conjured Steeds, `benefitsPerAmount`; Reassurance, `otherPlayerOnly`). Blockers:
 - `healingHands`, `secondWind`, `salvation`, `invigoration` (and so `excludeSourceActor` of a target action): each writes the
@@ -1668,11 +1668,11 @@ Heavenly Aid, Enchanted Aid, Epic Poetry, Eloquent, Runic Adrenaline and Tactici
 - `helpAlly {die, spellcastOnly?}` (`die` one of 4, 6, 8, 10, 12, 20, 100): the rule is a way to Help an Ally. Directly in an action
   rule, at most once (code `context`, TS and Java validators and the shared conformance fixtures). Its run emits `{type: "helpAlly",
   source, die, spellcastOnly?}`. The sheet runs such a rule only from the core Help an Ally dialog (its button opens the dialog with the
-  rule selected, `V2SheetOptions.helpAlly`, as v1's help action button does; `v2RunAction` refuses it): the dialog lists the active
-  sources' help rules beside v1's help actions (`v2HelpChoices`, with their cost and blocker) and commits the chosen rule
-  (`v2HelpAlly`) with the ally's Online Play ID added to the operation (`ally`) and no report (`reports: []`).
+  rule selected, `AutomationSheetOptions.helpAlly`, as v1's help action button does; `runSourceAction` refuses it): the dialog lists the active
+  sources' help rules beside v1's help actions (`helpChoices`, with their cost and blocker) and commits the chosen rule
+  (`runHelpAlly`) with the ally's Online Play ID added to the operation (`ally`) and no report (`reports: []`).
 - `helpDie {die}`: a passive declaration; while its rule applies (its condition holds, its source is active), help this character
-  gives uses at least that die. The dialog (`v2HelpDie`) and the host (`PassiveStatFold.activePassiveOperations`) read it beside v1's
+  gives uses at least that die. The dialog (`largestHelpDie`) and the host (`PassiveStatFold.activePassiveOperations`) read it beside v1's
   `helpAllyDie` overrides.
 - `helpExperiences` and `helpEvasion {amount, counter}`: host-read markers, directly in an unconditional passive rule (code `context`).
   `helpExperiences` offers the ally the helper's Experiences. `helpEvasion` names a counter of its source with a literal maximum (codes
@@ -1725,9 +1725,9 @@ joining (after `hello`) and after every change of a sheet (`sheetChanged`, so ev
 clients are connected (built from the store when the first client joins, then updated from each saved sheet, the batch's or feature action's own
 sheet where the caller has it), builds and enqueues every set under the server lock (so a joining client's set and a later change's set stay in
 order), and queues it under one outbox key (`sendLatest`), so a newer set replaces one still queued and a burst of saves queues one message per
-connection. No host request precedes an action or a roll. The sheet keeps the copies (`v2-host.ts` `applyLinkedActors`) and turns the party members' copies into actor snapshots
+connection. No host request precedes an action or a roll. The sheet keeps the copies (`online-sheet-options.ts` `applyLinkedActors`) and turns the party members' copies into actor snapshots
 (`linkedActorSnapshot` in dispatch.ts; derived stats and traits read 0, as a claim's inviting character) that every run of the sheet's context holds
-in `state.actors` (`V2SheetOptions.actors`, `SheetViewOptions.v2Actors`), each with its member's `connected`. Additive: an older client ignores the
+in `state.actors` (`AutomationSheetOptions.actors`, `SheetViewOptions.partyActors`), each with its member's `connected`. Additive: an older client ignores the
 message; `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
 
 **Expressions.** The actor shape gains `effectKeys` (`array<string>`, at most 1000): the keys of the effects the actor holds, as the snapshot lists
@@ -1753,7 +1753,7 @@ amount above an ally's recoverable HP (locked HP, which expressions do not read)
 it. The Healing Hands lock is an ordinary v2 effect: not restored by `SplendorActions.preserveSave` against a sheet edit (user decision: no
 anti-cheat; the K1 help effect is the precedent). A refusal of a stale copy answers 409 where v1 answered 400.
 
-**Parity.** `k7-host-linked-actors.test.ts` runs each converted entry on a v2 sheet with linked party members and compares the result with a
+**Parity.** `host-linked-actors.test.ts` runs each converted entry on a v2 sheet with linked party members and compares the result with a
 restatement of v1's host (`applyFeatureSteps`, `resolveFeatureTargets`, `resolveSplendorAction`), and pins the batches in
 `k7-host-linked-batches.json`; `AutomationBatchK7Test` replays them on the host on the start sheets (every character's tracks, effects and the
 Summoner's circles as v1's host left them), refuses a stale copy (409) and a target missing from the batch (403), and checks
@@ -1776,7 +1776,7 @@ are rewritten in the maintained catalogs.
 **Extensions** (each in `schema.ts`, the JSON Schema, both validators where a constraint applies, and the shared conformance fixtures):
 - *Roll audience `otherPlayer`* (v1 `otherPlayerOnly`): an after-roll rule for a roll that another player posted. The sheet decides it from the
   message's `fromId` and the viewing player (`RollMeta.otherPlayer`, set by `postedRoll` for another character's roll; `rollbuttons.ts` passes its
-  player to `v2RollActions`); the host from the roll's `fromId` and the acting character's owner (`AutomationBatch.PostedRoll.otherPlayer`, 403 "This
+  player to `rollActions`); the host from the roll's `fromId` and the acting character's owner (`AutomationBatch.PostedRoll.otherPlayer`, 403 "This
   feature only applies to another player's roll."). v1 `otherPlayerOnly` beside audience `ally` or `any` converts to it; beside `self` it is rejected.
 - *`selectTargets {all: true}`*: every candidate without a prompt (v1 `party`: every character of a connected player; `allActors`: every character
   with a saved sheet; both include the acting character). Fewer than `min` fail as for a prompt; more than `max` fail the run (`choice`).
@@ -1825,7 +1825,7 @@ sweep of `replaceSourceEverywhere` on other characters before the host's next co
 - Shield Aura (its anyActor target and exclusiveSource convert): its effect's mitigation option `endEffectIfNoHp` (owner L).
 - Invigoration keeps `v1-splendor` (cross-actor use restore and host-rolled Hope dice).
 
-**Parity.** `k8-host-linked-workflows.test.ts` runs each converted entry on a v2 sheet with host-linked party copies and NPC tokens and compares it
+**Parity.** `host-linked-workflows.test.ts` runs each converted entry on a v2 sheet with host-linked party copies and NPC tokens and compares it
 with a restatement of v1 (`resolveFeatureTargets`, `applyFeatureSteps`'s die, `rollbuttons.ts`'s otherPlayerOnly gate, `resolveSplendorAction`),
 and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchK8Test` replays them on the host, checks the sweep against v1's
 `removeSevereEffectsFromSource` predicate, the stale-save guard of a permanently vaulted card and the replaced-removal rule. The v1 host tests of
@@ -1888,10 +1888,10 @@ host rolls as a plain roll by the   card's name (a `roll` or `requestChatRoll` s
 - `splendorAction: "zone"` (Zone of Protection): its `requiresSourceEffect` would convert, but the allies' mitigation reads the
 caster's   host-kept Protection value (`protectionZone`, task L) and the entry also has `resetValue` (RD3).
 - `overflowHope` (Reservoir Plate): the `armor.cleared {requested, cleared}` event (K5's proposal) must be produced by every Armor
-clear   path; the browser paths live in `damage.ts`, `mitigation-v2.ts` (task L3) and `rest.ts` (task RD1), so it converts with
+clear   path; the browser paths live in `damage.ts`, `damage-mitigation.ts` (task L3) and `rest.ts` (task RD1), so it converts with
 them.
 
-**Parity.** `k9-witch-linked.test.ts` checks the converted entries, runs Conjured Steeds' limit for each amount against v1's
+**Parity.** `witch-linked-sources.test.ts` checks the converted entries, runs Conjured Steeds' limit for each amount against v1's
 `ArcanaSageRules` formula, and runs both lunar actions for every face against v1's `runActionDetailed` (the applied phase, its counter and
 the report line; a held v1 phase is advanced through `effectState`). `K9HostTest` compares Last Light Engine's watch rule with v1's
 `ArmorFeatureRules.normalize` over every armor slot, Hope and Armor state, the report's claim limit, `LinkedGrants` with v1's
@@ -1943,7 +1943,7 @@ refusing the save. The Invisibility token is spent by the batch the recipient's 
 roll, user decision); v1 spent it in the roll's transaction. v1's roll transaction leaves a v2 option's `spend-token` tag alone
 (`InvisibilityEffects.spendSelected`). A self-cast Invisibility in Online Play reads the caster's own mirror like any recipient.
 
-**Parity.** `z1-witch-linked.test.ts` runs each converted entry against v1: the talisman action (amounts, pool, grant, report, blocker), the
+**Parity.** `witch-items-and-linked-pools.test.ts` runs each converted entry against v1: the talisman action (amounts, pool, grant, report, blocker), the
 Lifeblood cast and recast, the holder's mitigations on v2 copies with mirrors beside v1's linked effects with `talisman-tokens` mirrors
 (`computeDamage`/`applyDamage`: HP marked, costs, the pool after, Rune Ward's 8), the sprites' attack option and the Invisibility cast and token
 spend, and pins the batches in `z1-witch-linked.json`. `Z1HostTest` replays them on the host with `normalizeDeathChanges`' passes: the item
@@ -1994,9 +1994,9 @@ so. Neither is silently dropped.
 
 **Interface.**
 
-- Browser: `web/src/daggerheart/mitigation-v2.ts` (`v2Scope`, `v2SourceMitigations`, `v2Option`, `v2Costs`, `v2Uses`,
-  `v2Blocker`, `spendV2Use`, `v2PoolLabel`) feeds `AvailableMitigation.v2`; `computeDamage` re-reads a v2 option against the
-  damage (`v2Option`) and its costs against `markedHp` (`v2Costs`), `damageBlocker` counts v2 uses per counter, `applyDamage` spends
+- Browser: `web/src/daggerheart/damage-mitigation.ts` (`mitigationScope`, `sourceMitigations`, `mitigationOption`, `mitigationCosts`, `mitigationUses`,
+  `mitigationRuleBlocker`, `spendMitigationUse`, `mitigationPoolLabel`) feeds `AvailableMitigation.v2`; `computeDamage` re-reads a v2 option against the
+  damage (`mitigationOption`) and its costs against `markedHp` (`mitigationCosts`), `damageBlocker` counts v2 uses per counter, `applyDamage` spends
   them in the source's saved state (`automationState`), and `mitigationCostText` names v2-only pools by their declared label. The
   runtime's synchronous `ruleValue` and `counterUses` (runtime/) evaluate a rule value and read a counter for such
   declaration readers. The applied damage is saved like any other local sheet change (v1's path): no batch, no host round trip.
@@ -2008,7 +2008,7 @@ so. Neither is silently dropped.
   with "This mitigation uses a value the host cannot apply."). v2 uses are not counted on the host (the saved sheet carries the
   source's counter, as v1's sheet carries `usage`; cheating is out of scope).
 
-**Parity.** `l1-mitigation.test.ts` resolves every converting field and every converting catalog option through v1's real
+**Parity.** `mitigation-framework.test.ts` resolves every converting field and every converting catalog option through v1's real
 `computeDamage`/`applyDamage` and through its converted rule over randomized damage, sheets and selections (arithmetic, thresholds,
 Armor Slot use, costs, uses, blockers, order, report); `damage-view.test.ts` compares the dialog's rows and applied report;
 `OnlineSessionServerTest.boneValorIncomingDamageReadsV2MitigationRulesLikeTheirV1Options` the host path.
@@ -2044,8 +2044,8 @@ the HP that stage counts (v1 `count: "hp"`: the final severity for `hp`, the cap
 bonus is not read (a visible problem). `as` binds the dice the resolution counted (a roll value; no dice when it rolled none) for
 the consequences (no converted v1 field uses it yet; `storeRoll` will).
 
-**Consequences**, applied by `applyDamage` after the damage where v1 applied the option's `effect` (`applyV2Consequences` in
-`mitigation-v2.ts`), in step order; each later step sees the sheet as the earlier ones left it. `event.damage` is then the resolved
+**Consequences**, applied by `applyDamage` after the damage where v1 applied the option's `effect` (`applyMitigationConsequences` in
+`damage-mitigation.ts`), in step order; each later step sees the sheet as the earlier ones left it. `event.damage` is then the resolved
 damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` v1's `@hp`, and `type`.
 
 | Step | Applied as |
@@ -2083,7 +2083,7 @@ host evaluator and the evaluation conformance fixtures.
 Protection only), so `MitigationRules.legacyOption` ignores the new steps and returns the same option shape;
 `MitigationRulesTest` pins that. The browser's applied sheet, effects included, is what the host stores, as for v1.
 
-**Parity.** `l2a-mitigation.test.ts` resolves every converting field and every converting catalog option through v1's
+**Parity.** `mitigation-stored-rolls-and-effects.test.ts` resolves every converting field and every converting catalog option through v1's
 `computeDamage`/`applyDamage` and through the converted rule over randomized damage, sheets, held effects, dice and selections:
 arithmetic, the dice kept and shown, blockers, costs, applied, stored and ended effects (name, kind, duration, text, source, stored
 value), pools, derived stats and the report.
@@ -2092,7 +2092,7 @@ value), pools, derived stats and the report.
 where v1 removed every effect of the name. This is required, not only consistent with G3e: the damage is saved as a player sheet
 save, which the host refuses when it removes a DM-managed effect (`DmEffectProtection`, K6: "Only the DM can remove this effect."),
 so v1's removal made the whole damage save fail; a permanent effect is removed only in sheet edit mode (I5).
-`l2a-mitigation.test.ts` pins it. A follow-up of several dice rolls one die at a time (same distribution). The applied effect is a
+`mitigation-stored-rolls-and-effects.test.ts` pins it. A follow-up of several dice rolls one die at a time (same distribution). The applied effect is a
 v2 instance (`key`, `sourceKey`, `params`). Ordering: the consequences run as one block where v1 applied the option's `effect`, in
 step order, which the converter emits in v1's field order (effect, stored damage, ended effect, follow-up); v1's per-option use
 count and item consumption, which fall between them in v1, add no report line, so the report and sheet are the same. The L2b
@@ -2219,12 +2219,12 @@ without the `marksHp` gate (the host clears Stress only when HP is marked).
 
 A companion's attack is a weapon of a posted roll (`event.roll.weaponName`/`weaponRange`) only while the companion is available, as
 v1's `criticalMeleeBonus` reads it, so Pummeljoy's critical Melee reward on a companion attack matches v1
-(`l2b-companion-melee.test.ts`: available Melee, unavailable and out of range). The host does not re-check a v2 claim's condition.
+(`companion-melee-reward.test.ts`: available Melee, unavailable and out of range). The host does not re-check a v2 claim's condition.
 
-**Parity.** `l2b-mitigation.test.ts` resolves every converting field (in combinations v1 resolves in different stages, with random
+**Parity.** `mitigation-option-fields.test.ts` resolves every converting field (in combinations v1 resolves in different stages, with random
 pools, quantities, recovery choices, items and loadouts) and every converting catalog option through v1's `computeDamage`/`applyDamage`
 and through the converted rule: the arithmetic, dice, blockers, costs, pools, Hope, Stress, items and the report must match;
-`damage-view-l2b.test.ts` compares the dialog (quantity, recovery, host commit, posted roll); `MitigationRulesTest` and
+`damage-view-quantity-recovery.test.ts` compares the dialog (quantity, recovery, host commit, posted roll); `MitigationRulesTest` and
 `OnlineSessionServerTest.boneValorIncomingDamageReadsV2L2bFieldsLikeTheirV1Options` the host.
 
 **Differences from v1.** None in resolution or report. The v1 `/api/roll-reward` claim tests of Pummeljoy (now v2 through the
@@ -2271,7 +2271,7 @@ domain card. Its condition is v1's gate: `event.damage.markedHp >= max(1, minHp)
 gains `armorMarked`: the Armor Slots the damage and its costs marked (v1's `armor`); the browser's effect lifecycle event carries
 it too. A `damage.after` rule is valid only in a domain card (code `context`, "A damage.after rule runs only from a domain card"),
 since the damage resolution applies the rules of active loadout cards: `applyDamage` runs them where v1 applied the rewards (after
-the costs, before the options' consequences, in card order; `applyV2DamageRules` in `mitigation-v2.ts`) with the consequence
+the costs, before the options' consequences, in card order; `applyDamageRules` in `damage-mitigation.ts`) with the consequence
 executor, whose Armor clear now applies the equipped v1 armor's Overflowing (`overflowHope`, as every v1 Armor clear) and reports
 its line after the rule's lines. A rule that cannot be applied changes nothing and adds a report line naming the problem. On the
 host, the incoming-damage path (`resolveBoneValorDamage`, which recomputes Hope) evaluates a v2 card's `damage.after` conditions
@@ -2285,7 +2285,7 @@ one per source (code `context`/`duplicate`/`bounds`). Without equipped armor, th
 the base Armor Score (`score` plus the trait) and the base thresholds of the character's tier, read by the browser's `derivedStat`
 and `statBreakdown` and the host's `BrowserStatRules`, as v1 read `automation.unarmoredBase`.
 
-**Parity.** `l2c-mitigation.test.ts` resolves every effect with mitigation of the released entries (held as the v1 instance and as
+**Parity.** `effect-mitigation.test.ts` resolves every effect with mitigation of the released entries (held as the v1 instance and as
 the v2 instance the host batch builds) through v1's `computeDamage`/`applyDamage` over randomized damage, sheets and selections,
 several hits in a row (options, blockers, arithmetic, kept and ended effects, report, sheet); Blood-Touched and Valor-Touched with
 random loadouts, Armor Slot costs and Overflowing armor; Bare Bones' derived stats and breakdown with and without armor.
@@ -2348,7 +2348,7 @@ it only for a rule that reads it, on the sheet before the damage is applied).
 | `storeHalvedDamage: EffectDef` | a `branch` on a positive total (`max(0, floor(amount) - ceil(floor(amount) / 2)) + effectParam(<name>, "stored", 0)`) around v1's line "<name>: stored {amount} damage ({total} total) for the next damage roll with {source}." (read before the replacing effect is applied) and `applyEffect` with binding `stored` = the total; the text gets " Stored: {stored} damage.". Only beside `halve` (`v1-unsupported` otherwise). |
 | `endEffectIfNoHp: name` | a `branch` on `event.damage.markedHp == 0 && event.damage.markedHpWithout > 0` around `removeEffect` of that key. |
 
-`v2Blocker` no longer names mitigation, so the DM dialog creates such an effect as v2. A preset spends no DM use (v1's damage
+`mitigationRuleBlocker` no longer names mitigation, so the DM dialog creates such an effect as v2. A preset spends no DM use (v1's damage
 resolution never did).
 
 **Differences from v1.** A stored effect is a v2 instance whose stored value is its saved binding `stored` (v1 overwrote the
@@ -2367,7 +2367,7 @@ otherwise match v1.
 - `protectionZone` (L2b): no generic zone mechanism fell out of L3; it stays with Zone of Protection's K blockers.
 - An attachment's mitigation (`v1-attached-mitigation`) stays open as before.
 
-**Parity.** `l3-mitigation.test.ts` resolves every converting field (randomized damage, sheets, held effects, dice and selections,
+**Parity.** `mitigation-stored-damage.test.ts` resolves every converting field (randomized damage, sheets, held effects, dice and selections,
 four hits in a row so stored values accumulate) and Sparkleweave, Claws of Yifang and Shield Aura's held effect through v1's
 `computeDamage`/`applyDamage` and through the converted rules: arithmetic, dice, blockers, costs, report, stored values, texts,
 kept and ended effects, and that the stored instance is a runnable v2 source; the stored Capacitor value is offered on the next
@@ -2399,10 +2399,10 @@ reusable primitives only; nothing names a feature.
   catalog, so validation cannot tell an effect's rules from a source's; the runtime (and the damage resolution) refuse it outside an
   effect (code `context`), the rest executor refuses it, and the host's watch rules never apply it (`isHostWatch`).
 - `presentation.dicePools [{label, effect, face}]` (JSON Schema only; `face` a binding name): the pool's display. The sheet
-  (`dice-pool-v2.ts`, view.ts) shows, in the header vital box and on the feature's quick-access card, the held effects of key
+  (`dice-pool-views.ts`, view.ts) shows, in the header vital box and on the feature's quick-access card, the held effects of key
   `effect` in effect order with their saved binding `face` and, as each die's controls, the die effect's own sheet action rules
   (`texts.button` text, the description as title, the label as accessible name, disabled with the rule's blocker), run and
-  committed through `v2RunAction`; "No dice rolled" without dice. The dice are drawn at once from the sheet (controls disabled until their
+  committed through `runSourceAction`; "No dice rolled" without dice. The dice are drawn at once from the sheet (controls disabled until their
 blockers are read), so a re-render never shows an empty box; the blockers fill only a box that is still current. Effects of such a key are left out of the effects list, its tab count
   and the effects panel, and so is every v1 `dicePool` die, as v1 hid them (one rule, `isPoolDie`, for all three). This replaces L3's proposed `Effect.presentation.pool`: the source names the pool, the dice need no new
   effect field and the host's effect validation is unchanged.
@@ -2416,7 +2416,7 @@ the converted die's saved binding, `poolDieFace`) and leaves v1's `pool-<id>` mi
 use as any counter; a new session ends the dice by their duration and resets the use. `MitigationRules.legacyOption` reads a die's
 option as v1's (the reduction and the die's end are the browser's damage resolution, as for every v1 option).
 
-**Parity.** `z3-dice-pool.test.ts`: the live entry equals the converter's output; rolling (spellcast -1..4, with and without Devout,
+**Parity.** `prayer-dice-pool.test.ts`: the live entry equals the converter's output; rolling (spellcast -1..4, with and without Devout,
 random faces, earlier dice replaced) gives v1's report lines and dice (names, faces, order, duration) and the once-per-session
 blocker; the dice are runnable v2 sources with typed bindings; another character's roll offers each die's trigger with v1's label and
 the click commits `removeEffect` of that die and `rollModifier` of its face (another die of the same face stays); the pool display
@@ -2463,7 +2463,7 @@ I8, after K4: the Seraph and Warlock entries now convert in the coverage count).
 
 Task RD1 runs v2 rest choices (v1 `Automation.rest`, `RestBenefit`) and downtime actions (v1 `timing: "downtime"`, `ActionDef.downtime`)
 in the rest dialog. The rest resolution stays code-owned (`daggerheart/rest.ts`): it reads each rule's `restConfig` as a declaration
-and runs the rule's other steps on the rest's copy of the sheet (`daggerheart/rest-v2.ts`) at the point of the rest that its event or
+and runs the rule's other steps on the rest's copy of the sheet (`daggerheart/rest-rules.ts`) at the point of the rest that its event or
 downtime timing names. The rest is then saved like a v1 rest (a sheet save, or the host's rest request when the host has a part in it),
 so no host round trip comes before the rest's dice. No handler and no feature name is involved.
 
@@ -2529,7 +2529,7 @@ Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party down
 their owners: Shapeshifter (converted by I6, `ancestryChoice`), Clank (converted by RD5, `creation`), Duneborne (`restReroll`, a
 named RD3 blocker), and the benefits that needed RD2's fields: Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper
 Locket and Soothing Speech converted in RD2 ([Rest gating and targets (RD2)](#rest-gating-and-targets-rd2)); Recovery, Safe Haven
-and Armorer keep named blockers there. Browser parity: `rd1-rest.test.ts` (each live entry and the rest order against its v1
+and Armorer keep named blockers there. Browser parity: `downtime-actions.test.ts` (each live entry and the rest order against its v1
 original, the K4 effect hook, the conversion); host:
 `OnlineSessionServerTest.v2RecipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap`, the live Forager test and
 `BoneValorRulesTest.v2LongMovesInShortAllowsOneLongRestMoveLikeV1`. Coverage floor 928/994 (912 before RD1, after K8).
@@ -2542,7 +2542,7 @@ Hopekeeper Locket (`minHope`) and Soothing Speech (a `RestMoveModifier`). Armore
 
 **Gates.** A rest benefit's `requiresEffect`, `excludesEffect`, `requiresFeature`, `excludesFeature`, `requiresResource`, `resourceEmpty`,
 `minimumHope`, `requiresZeroHope` and `loadoutDomain` are leading `require` steps in v1's `actionBlocker` order, ahead of the benefit's uses,
-costs and steps. The rest dialog hides a choice whose `require` fails (`v2RestBlocker`), as v1 hides a benefit its blocker blocks. Unlike a
+costs and steps. The rest dialog hides a choice whose `require` fails (`restRuleBlocker`), as v1 hides a benefit its blocker blocks. Unlike a
 sheet action, `requiresFeature` reads `hasFeature` (v1's blocker), not the sheet button's own feature list, and nothing is a rule
 condition (a rest choice's condition skips silently; it never hides). `usesSource: false` drops the source's use, as v1's blocker and
 `runAction` do. `keepItem` is a documented no-op (only the sheet button reads it; a benefit on a consumable converts with no automatic
@@ -2551,7 +2551,7 @@ consumption, v1's rest consumes only through `consumeItem`). `weaponRange` and `
 **`consumeItem`** is a trailing `consumeItem {amount: 1}` step after the benefit's own steps (v1 consumes after `execute`), on `rest.started`
 (extra-move), `rest.move` and `rest.completed` benefits; v1 never consumes for a `noRecovery` or `reroll` benefit, which reject. Only an item
 or consumable source converts it. A move benefit that reports nothing (a `bonus` or an item alone: v1 runs `execute` only for a benefit with
-steps or a cost) adds no line (`runV2RestRule` `quiet`, used for `rest.move` choices).
+steps or a cost) adds no line (`runRestRule` `quiet`, used for `rest.move` choices).
 
 **`minHope`** (v1: a benefit applied after the moves is skipped with "<source>: requires N Hope; skipped." while the Hope as the rest started
 is lower) is a `branch` on `event.rest.start.hope >= N` around the benefit's steps (its costs and item included) whose else reports
@@ -2588,10 +2588,10 @@ reports the skip (the cost is not checked while the minimum is unmet). (3) A sec
 a single moss) fails the rest with "None left" where v1 said "no item left to consume"; nothing changes in either. (4) The report of a
 choice that mixes with v1 sources follows v1's source order, as RD1.
 
-**Parity.** `rd2-rest.test.ts` compares each live entry with its v1 original (the dialog's moves, switches and slots, the report lines and
+**Parity.** `rest-benefits.test.ts` compares each live entry with its v1 original (the dialog's moves, switches and slots, the report lines and
 the sheet after the same picks and dice, switches on and off, short and long), each gate in the state that meets it and the state that
 does not on hand-built sources, and the placement of `consumeItem`, `minHope` and the modifiers; the shared helpers moved to
-`rest-parity-support.ts` (also used by `rd1-rest.test.ts`). `rest.test.ts` keeps its v1 rest tests on the pre-R3 originals
+`rest-parity-support.ts` (also used by `downtime-actions.test.ts`). `rest.test.ts` keeps its v1 rest tests on the pre-R3 originals
 (`v1CatalogText`) beside their live v2 form. Host: `OnlineSessionServerTest.restsOfTheRd2EntriesAreCommittedLikeTheirV1Originals` sends the
 same committed rest for the v1 original and the live entry and expects the same status and stored tracks and inventory counts, and a
 refusal of a Hope gain no picked move grants for both. No v1 test is pinned: no v1 endpoint is driven by these entries, whose rest runs in the
@@ -2608,7 +2608,7 @@ primitives. No handler and no feature name is involved. Floor **955/994** (944 b
 | Form | Contract |
 |---|---|
 | `deathMove {kind, moves?, bonus?, counter?}` | A death-move declaration, directly in an unconditional passive rule, at most one per source (codes `context`, `duplicate`). `kind` is v1's (`hopeBonus`, `hopeSpend`, `mask`, `undying`, `spectral`, `egg`, `battleHardened`, `unbreakable`, `lifeWard`); `lifeWard` is declared only by an effect, every other kind only by a source (code `context`). `counter` names a counter of the same source with a literal maximum (codes `reference`, `value`) whose use the host spends when the option is used; a `hopeBonus`, `undying` or `lifeWard` declaration has none (code `value`). The host's death resolution reads it where it reads v1's `automation.deathMove`: `OnlineSessionServer.deathSources` (the catalog copy when a compendium folder is set, else the row's stored copy; Copycat's borrowed card too) builds the same `DeathMoves.Source` from it (`DeathMoves.source`), so the options, bonuses, alternatives, rolls and recovery are v1's. A v2 copy the host cannot validate refuses the death move with the validation problem. |
-| `deathMove {move}` | A death-move action, directly in an action rule of timing `action` (code `context`), without the declaration fields (code `value`). Its button opens the core death-move dialog with `move` chosen (`V2SheetOptions.deathMove`, as v1's `routeDeathAction`); the run itself never executes it (the runtime fails it with code `interaction`). The button's availability is v1's: `RuntimeContext.deathMoveAvailability` (the sheet's `deathActionBlocker`: every HP permanently marked, or not every HP marked or a Risk It All recovery pending) before the uses, then a `use {deferred: true}` of the source's limit (blocked while it is spent, spending nothing). |
+| `deathMove {move}` | A death-move action, directly in an action rule of timing `action` (code `context`), without the declaration fields (code `value`). Its button opens the core death-move dialog with `move` chosen (`AutomationSheetOptions.deathMove`, as v1's `routeDeathAction`); the run itself never executes it (the runtime fails it with code `interaction`). The button's availability is v1's: `RuntimeContext.deathMoveAvailability` (the sheet's `deathActionBlocker`: every HP permanently marked, or not every HP marked or a Risk It All recovery pending) before the uses, then a `use {deferred: true}` of the source's limit (blocked while it is spent, spending nothing). |
 
 **Uses.** A v1 death-move source with `uses` (Blessed, Battle-Hardened) declares counter `source` and names it in its declaration.
 `DeathMoves` checks and spends it in the source's saved automation state (`automationState.sources[<instance>].counters.source`), where
@@ -2641,7 +2641,7 @@ attachment, `uses` beside a kind whose use v1's host never spends, and a Life Wa
 
 **Entries.** 11 entries run live: Hallowed Heroplate (Blessed), Battle-Hardened, Unbreakable, Life Ward, Cathartoid Egg, Doomsday
 Potion, Phoenix Feather, Reliquary of the Sightless Saint, Mask of the Dance Master, the Order of the Ghost Slayer mastery (Spectral
-Form) and Reanimated (Won't Stay Dead). Browser parity: `rd4-death.test.ts` (Doomsday against `rollDoomsday` with the same dice, the
+Form) and Reanimated (Won't Stay Dead). Browser parity: `death-moves.test.ts` (Doomsday against `rollDoomsday` with the same dice, the
 death-move buttons, blockers and dialog move on the rendered sheet against v1's, the declarations against v1's metadata, the Mask
 confirmation, Life Ward's targets and ward, the conversion's rejections) and the batches it pins in `rd4-death-batches.json`, replayed
 by `AutomationBatchRD4Test`. Host: `DeathMovesRD4Test` (every move with the same dice against the v1 originals, uses, a use spent while
@@ -2675,7 +2675,7 @@ rest, its costs are not refreshed by it and its HP cost does not count as the re
 moves left them). With `additional` the move has a slot of its own; together they are v1's `downtime.additional` brew.
 
 **Rest questions.** A downtime action rule's top-level `choose` steps (explicit `options` only) are asked by the rest dialog before the
-rest (`v2RestQuestions`; `RestPick.choices` holds the chosen option IDs by the step's `as`) and bind `results.<as>` as the runtime's
+rest (`restQuestions`; `RestPick.choices` holds the chosen option IDs by the step's `as`) and bind `results.<as>` as the runtime's
 `choose` does. An option is offered while its `condition` holds, and the answer must be `min` to `max` (capped by the options offered)
 distinct available IDs, else the rest fails with `<source>: <prompt>: choose <min>-<max> distinct available options` and changes
 nothing. While the moves are listed an unanswered `choose` stops the check, so it never hides a move. A rest choice (a rule on a rest
@@ -2702,7 +2702,7 @@ no action of its own. Its rules are two host-applied watch rules (K5's conventio
 `party-downtime-revoke` (exit) removes the grant (`fromSource`). K2's `LinkedGrants` gives every party sheet the linked effect,
 the holder's own included, so each member (the owner too) takes the move once from the rest dialog (RD1 lists the downtime actions
 of active v2 effects; the label is `<name>: <button>` as in v1), and drops the copies with the grant. `partyDowntimeGrant` in a
-definition is `v1-unsupported` (the host-written copy). Parity: `j5-mutagens.test.ts` and `k4-party-downtime.test.ts` against the
+definition is `v1-unsupported` (the host-written copy). Parity: `mutagens.test.ts` and `party-downtime.test.ts` against the
 v1 originals (the rest, its order, the host copy), `AutomationBatchJ5Test`,
 `OnlineSessionServerTest.aV2MutagensBrewKeepsItsLockedHpLikeV1UntilEitherRest` and `K4HostTest` (grant, copies, removal, v1's
 `synchronizeDowntime` leaving a v2 sheet alone; it was retired with v1 in task M).
@@ -2772,7 +2772,7 @@ A v2 chat benefit or claim rule has no step that adds an inventory item and the 
 cannot convert. Proposed extension: a step `giveItem {item}` plus a batch operation `addItem` that the host applies to the claimant's
 inventory (the consumable's catalog entry, the claim-limit rules of any chat benefit), with the carry-cap check of the forage.
 
-**Tests.** Browser: `rd5-creation.test.ts` (conversion and rejections, the validator contexts, every class against every
+**Tests.** Browser: `creation-and-stances.test.ts` (conversion and rejections, the validator contexts, every class against every
 creation-granting ancestry built from v1 and from the live catalogs, the subclass foundations and the Warrior, the stances read from v1
 and v2, creation and level-up validation and results, the v2 state, the known-stance list) and the Demiplane parity and alias tests in
 `demiplane.test.ts`. Host: the shared conformance fixtures `RD5: ...` (`CatalogSourcesConformanceTest`). No v1 test is pinned: no v1
@@ -2811,7 +2811,7 @@ empty when not served; at most 64) are bounded string collections for `choose.op
 in both validators, `evaluate.ts` and `SheetQueries.characterOf`. Conformance fixtures: the `I6: ...` cases of validation-conformance.json
 and the `character.ancestry`, `character.ancestryFeature`, `ancestries` and `ancestryFeatures` cases of evaluation-conformance.json.
 
-**Rest choices.** The rest dialog asks a v2 downtime move's choices with J5's questions (`v2RestQuestions`, `RestPick.choices` by each
+**Rest choices.** The rest dialog asks a v2 downtime move's choices with J5's questions (`restQuestions`, `RestPick.choices` by each
 step's `as`), which now read a `choose` as the runtime reads it (`ruleChoice` in runtime/): explicit options or `optionsFrom`, each
 question read with the answers before it, so Change Shape asks the features of the ancestry its first answer chose. The questions of a
 later move are read on the sheet as the earlier moves of the rest leave it (Only Skin Deep after Change Shape). A move that reads the
@@ -2828,7 +2828,7 @@ which the host's save check refuses for a character that is not a testing charac
 DM-marked testing character."). A downtime move in the rest is still checked that way (the rest request), as in v1, but the refusal is
 shown in the rest dialog and nothing changes.
 
-**Parity.** `i6-ancestry-choice.test.ts` runs v1's real code (`replaceAncestry`, `resolveRest` with v1's `ancestry` pick, `sheetActions`,
+**Parity.** `ancestry-replacement.test.ts` runs v1's real code (`replaceAncestry`, `resolveRest` with v1's `ancestry` pick, `sheetActions`,
 `availableMoves`) and the v2 runtime and rest on the same Shapeshifters (single and mixed ancestries, HP, Stress and Evasion grants, a lost
 feature's effect, Only Skin Deep after Change Shape in one rest) and compares the options offered, the report lines, the batch operations
 and the sheets. The batches are pinned with the sheet v1's `replaceAncestry` leaves in `i6-ancestry-batches.json`, which
@@ -2887,11 +2887,11 @@ Book of Vagras (`automaticRestUse`).
 **The Slayer mastery is live (J5 follow-up).** The foundation's pool is v2 now, so the `HOLD_BACK_RULES` rule that held Martial
 Preparation (`partyDowntime`: a shared move that falls back from a pool another source defines) is removed, and so is the
 `fallbackEffect` clause of the rest hold (the converted fallback is a plain `branch` that the rest dialog runs, as
-`k4-party-downtime.test.ts` compares with v1). The catalog entry `warrior-call-of-the-slayer-mastery` is rewritten as v2.
+`party-downtime.test.ts` compares with v1). The catalog entry `warrior-call-of-the-slayer-mastery` is rewritten as v2.
 
 **Group room.** A period reset clamps each pool to its own maximum and then the group room once over every reset value, in v1's resource order
 (`PassiveStatFold.clampGroupRoom`, as the browser's `sharedPoolInitials` does after `periodResourceResets`): two pools of one group reset to 2
-from 5 and 0 both hold 2 (`HostPeriodResetsTest`, `rd3-resets.test.ts`). The resets are evaluated before the event rules; when one cannot be
+from 5 and 0 both hold 2 (`HostPeriodResetsTest`, `rest-uses-and-resets.test.ts`). The resets are evaluated before the event rules; when one cannot be
 evaluated the event rules are skipped for that character (no Hope gain that the next reset would repeat), a change that moves nothing prints no
 line, and only a local resource whose value changes is saved.
 
@@ -2918,7 +2918,7 @@ line, and only a local resource whose value changes is saved.
 **Host tests of the live v2 entries** (the counterparts of the six `V1_ENGINE_TESTS` pins): `v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly`, `v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly`, `v2FaneGainsATokenOncePerCriticalSpellcastRoll` and `v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice` (Teleport, Pass Through, Runic Lock), through real batches on v2 sheets.
 
 **Tests.** Browser: `rest-resets.test.ts` (the new pools in the shared fixture, `resetValue`/`minimumReset` parity with v1 over rests, the
-session/sessionHope conversion, the rejection cases), `rd3-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and
+session/sessionHope conversion, the rejection cases), `rest-uses-and-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and
 reaction rolls, the blocked button and its refresh by a long rest, grimoire spells, the rejections). Host: `OnlineSessionServerTest.
 sceneEndAndNewSessionMatchTheSharedPeriodResetFixture` (v1 and v2 sheets of the shared fixture, both left with the same session pools and Hope),
 `HostPeriodResetsTest` (the event producer, the period resets, the visible refusals). The shared fixture `period-resets.json` now also carries
@@ -2935,9 +2935,9 @@ after Z1): the five entries are released and rewritten as v2 in the maintained c
 
 **Cross-actor rest operations.** A rest rule (a rule on a rest event or a downtime action) may act on other characters with the
 runtime's own steps: `selectTargets` (`all`, or one prompted step per rule, which the rest dialog asks while the choice is on:
-`v2RestTargetQuestion`, answered by `RestOptions.targets` keyed by the choice ID), a `forEach` over the chosen targets and, in it,
+`restTargetQuestion`, answered by `RestOptions.targets` keyed by the choice ID), a `forEach` over the chosen targets and, in it,
 `change` of a core track (`hp`, `stress`, `armor`, `hope`; the healing floor of the target's copy kept) and `applyEffect` with
-`target: locals.<item>`. The rest run (`rest-v2.ts`) stages them on copies of the other characters' host-linked snapshots (K7's
+`target: locals.<item>`. The rest run (`rest-rules.ts`) stages them on copies of the other characters' host-linked snapshots (K7's
 `linkedActors`, passed as `RestContext.actors`; the resting character is never a target: `includeSelf` and a target filter fail the rest
 visibly) and records them as the runtime records them (`change {resource: {resource: {actor, track}}, requested, amount, before, after}`,
 `applyEffect {holder, id, source, effect, params}` with the `removeEffect`s its stacking makes on that copy). `RestResult.allies` lists them
@@ -2954,7 +2954,7 @@ character's own Armor clears and fixed the host's rest check for them; see [Z5: 
 
 **Pre-rest cast (`restConfig.cast`).** A `rest.started` choice may name an action rule (action timing) of its own source (code
 `reference` otherwise; `context` on another rule kind; TS and Java validators, JSON Schema, conformance fixtures `Z2: ...`). While the
-choice is on, the rest dialog runs that rule and commits it as the sheet's button does (`RestDialogV2.cast`, `v2RunAction`), then
+choice is on, the rest dialog runs that rule and commits it as the sheet's button does (`RestDialogAutomation.cast`, `runSourceAction`), then
 resolves the rest on the refreshed sheet; the choice must no longer be offered then (v1: the effect it excludes is held), else the dialog
 stops with "<source> was not granted. Reopen downtime after the sheet refreshes.". `resolveRest` refuses a rest whose selected choices
 still include one ("Cast the selected <source> before resolving downtime.", v1's message). The cast is an ordinary batch, so its effect,
@@ -2962,13 +2962,13 @@ costs and report (with its invitation) are the action's; no host round trip prec
 
 **Effects with rest declarations.** v1 reads an effect's `rest` as a source's `Automation.rest`; the converter now converts it into the
 effect's automation the same way (a passive `restConfig` for `extraMoves`/`longMovesInShort`, choices, modifiers), which the rest dialog
-(`v2RestPassives`) and the host's rest check (`BoneValorRules.longMovesInShort` of the effect's automation) already read.
+(`passiveRestRules`) and the host's rest check (`BoneValorRules.longMovesInShort` of the effect's automation) already read.
 `consumeLongRestMove` is a documented no-op on an effect that lasts until `rest` (the rest that takes the long move ends it anyway);
 on any other duration it rejects (`v1-ambiguous`).
 
 **Rest report reroll.** The event `rest.reported` (scope `event.rest.kind` and `event.rest.die {index, expression, value}`; optional
 only, code `trigger`) is offered on each unused die of a public short-rest report (`ChatMessage.restDice`), for every character of the
-viewing player whose active v2 source has such a rule and can use it (`v2RestRerolls`, `rollbuttons.ts`), labelled as v1's button. Its
+viewing player whose active v2 source has such a rule and can use it (`restRerollButtons`, `rollbuttons.ts`), labelled as v1's button. Its
 step `rerollRestDie {keep: "higher"}` (only in a `rest.reported` rule, code `context`) rolls the die's dice text on the sheet and emits
 `{type: "rerollRestDie", source, die, expression, previous, rolled, kept}`; the sheet adds the report (`message {id, ts}`) and commits it
 through the batch. `AutomationBatch` accepts it only from a run of a `rest.reported` rule of that source that declares the step (403),
@@ -3006,10 +3006,10 @@ ally choice is a v2 target question (one select) where v1 listed the campaign's 
 sheet holds (v1 also counted `usage` entries of sources no longer on it; the host clears those entries either way). The Oasis report's
 action lines are v1's, posted with the batch's report.
 
-**Tests.** Browser: `z2-rest.test.ts` (Armorer against v1's host repair in short and long rests, the gates and sheetless actors; Recovery's
+**Tests.** Browser: `cross-actor-rest.test.ts` (Armorer against v1's host repair in short and long rests, the gates and sheetless actors; Recovery's
 switch, target question, operations and the ally's long move in a short rest against v1's effect; Safe Haven's switch, slots, refusal
 before the cast, the cast's operations and the extra move against v1's effect; the tea's refresh against v1's `runAction` and the counters
-it keeps; Oasis's rule and operations), `rd1-rest.test.ts`/`rd2-rest.test.ts` (converter rejections), conformance fixtures `Z2: ...`.
+it keeps; Oasis's rule and operations), `downtime-actions.test.ts`/`rest-benefits.test.ts` (converter rejections), conformance fixtures `Z2: ...`.
 Host: `OnlineSessionServerTest.boneValorRestPaysRecoveryOnceRepairsNamedAlliesAndRejectsDuplicateCommit` (now the live v2 cards: the
 ally's armor and effect, the stale copy 409, the undeclared 403, the self 400, the duplicate commit), `liveV2OasisRerollsAnAlliesRestDieThroughTheBatchAndRefusesARerolledOrStaleDie`,
 `liveV2SafeHavenCastCommitsThroughTheBatchAndItsEffectGivesTheRestAnExtraMove` and `liveV2CockerelClawTeaRefreshesTheOtherSourcesRestUsesThroughTheBatch`.
@@ -3704,7 +3704,7 @@ host or DM Link path does.
 `dispatch.ts` is the minimum sheet dispatch: `sheetSources` enumerates v2 sources in sheet order
 after `syncAutomationState`, validating each block. Rows without an instance ID, invalid blocks and an
 unreadable or newer saved state are reported as problems, never skipped silently; v1 sources are
-ignored and stay on `engine.ts`. `sheetContext`, `v2Actions` and `runSheetRule` build a runtime
+ignored and stay on `engine.ts`. `sheetContext`, `sheetActions` and `runSheetRule` build a runtime
 context from the sheet and run a rule without modifying it; Fear and other actors must be supplied by
 the caller.
 
@@ -3946,7 +3946,7 @@ without a label the host adds no note.
 Task D1's shared sheet surfaces are data-driven: they do not branch on feature, card or rule names.
 `surfaces.ts` builds source/action/resource/counter read models and before/after roll views;
 `widgets.ts` renders the rows, option controls, reports, inline status and themed choice/amount dialogs.
-`view.ts` delegates v2 sources to `v2SourceRow`, adds v2 options to the roll dialog and displays v2
+`view.ts` delegates v2 sources to `automationSourceRow`, adds v2 options to the roll dialog and displays v2
 resources in the header (adjustable by hand once a commit callback exists, see below). `ResourceView.group` is respected and `cardOnly` resources are
 omitted from the header. The header follows v1's placement (`headerResources`): resources of active class, subclass, heritage,
 equipment and effect sources show there; those of a domain card (loadout or borrowed card, or a spell) or an inventory item or
@@ -3995,8 +3995,8 @@ report names a mode change instead of the effect it applied or removed for it: `
 source's `setMode` definitions when an earlier run applied it). Item use (`consumeItem`) adds no report line, as v1
 logs none when an action uses up a consumable.
 
-**Commit boundary and folded operations.** `SheetViewOptions.onV2Commit` receives the actual
-`V2CommitRequest { actor, sources, label, runs[] }`. Each run carries `source`, `rule`, `label`,
+**Commit boundary and folded operations.** `SheetViewOptions.onCommit` receives the actual
+`CommitRequest { actor, sources, label, runs[] }`. Each run carries `source`, `rule`, `label`,
 optional `event`/`phase`, `before`, completed `result`, `folded` operations, and a report. A selected
 roll-option stage runs rules in order on chained state and sends all runs in one callback; each run's
 state-changing operations remain in `result`, while classified roll-pipeline operations are in
@@ -4007,7 +4007,7 @@ The default callback only shows a notice, returns `false` and applies nothing. O
 request's optional `reports` are its chat records (the "ACTION USED" cards the sheet would log); an adapter
 that posts them with the commit sets `commitReports`, and the sheet then logs a report only for a run applied
 without the callback. Roll-option stages, table options and resource adjustments carry no report, as in v1.
-`SheetViewOptions.v2Party` supplies the party to `sheetContext` (`party`) for `selectTargets`.
+`SheetViewOptions.partyMembers` supplies the party to `sheetContext` (`party`) for `selectTargets`.
 
 Before a roll, `rollModifier` contributions and `rollDifficulty` plus supported `dualityDice` changes
 are folded into the outgoing roll (difficulty and Duality changes apply to action/reaction rolls).
@@ -4015,7 +4015,7 @@ Passive `damageRules` feed the outgoing damage request. `rollOutcome` before a r
 from a selected option, and `adjustDamage`/`damageGate` (validation keeps both in `damage.before` rules) are blocked; unsupported roll operations are not silently
 applied. Staging is local (the selected options run on the sheet's state, asking only the player), and nothing
 host-bound comes before the dice (task F1b): the roll is sent first, as v1 sends it, with the staged roll changes
-folded in, and the stage commits afterwards (`V2CommitRequest.rollSent`). A send that fails commits nothing, and the
+folded in, and the stage commits afterwards (`CommitRequest.rollSent`). A send that fails commits nothing, and the
 dialog stays open to retry (the retry stages again, replaying the same dice). Inside a requested roll (and in the damage
 dialog of a `requestDamage` step) the options are previewed and staged from the requesting run's staged
 state and join it through `NestedRuns` instead of committing separately; joining is local, so it happens right after the
@@ -4135,10 +4135,10 @@ Spectral Mist.
 **`trigger.opens` (v1 `ChatBenefit.featureAction`).** A claim trigger may carry `opens: {effect, feature, rule}`: `effect` is the key of
 an effect the claim rule's own `applyEffect` applies, `feature` the index in that effect's `features` (0-31) and `rule` an action rule
 of that feature's automation that is offered on the sheet (`visibility` not `chat`); the validators (TS `opens`, Java `opens`, shared
-conformance fixtures `G3x: ...`) reject any other reference with code `reference`. Once the claim was applied (`V2Claim.run` resolves
+conformance fixtures `G3x: ...`) reject any other reference with code `reference`. Once the claim was applied (`ClaimButton.run` resolves
 `claimed` with an `open` callback), the card's button handler starts it without holding up the card: the claimant's sheet takes its
 newest instance of that effect, the nested source `effect:<id>/feature:<index>`, and runs the rule as its row's button does
-(`v2RunAction`), so its action roll, costs and `endEffect` are the feature's own. A sheet that does not hold the effect yet (the
+(`runSourceAction`), so its action roll, costs and `endEffect` are the feature's own. A sheet that does not hold the effect yet (the
 host's answer is still on its way) shows "<effect> is ready. Open its effect on your sheet to use its action." (v1 said "Cannonball is
 prepared... to make the throw"; the wording is generic). The host does nothing with `opens`: it validates and stores the claim rule
 with the report, as for any claim rule. v1 finds the feature by name among all active features of the sheet; v2 only in the effect the
@@ -4153,7 +4153,7 @@ separation: v1's host removes, before a claim applies an effect, the claimant's 
 and an empty source key (the same caster's earlier claim only), the source's own host-run action removes by its own key (`replaceSource`),
 and a browser action or trigger replaces by name (`replaceKey`). So the three stackings need no new primitive: the claim keeps
 `replaceSource`, the own host-run action `replaceSource` with its own key, the browser trigger `replaceKey` (which also removes a
-claimed effect of that name, as `addEffect` does). Tests: `g3x-claims.test.ts` (conversion, runtime operations against v1's
+claimed effect of that name, as `addEffect` does). Tests: `claim-rows.test.ts` (conversion, runtime operations against v1's
 `addEffect`) and `AutomationBatchG3xTest` (host path: the claim stays beside the claimant's own cast, replaces only the same caster's
 claim, another caster's stays; a skipped removal is a 409). Accepted difference: v1's `addEffect` removes only the first same-named
 effect, v2's `replaceKey` every one of that key.
@@ -4190,7 +4190,7 @@ in the maintained catalogs.
   batch on the target's Hope reads the value before the host's gain (409), as for any host-applied change.
 - *Action trigger `offer: "allyDamage"`*: the action is also offered on another character's incoming-damage chat report (the chat
   card's `incomingReactionButtons`, after v1's reactions), titled by its chat button text, disabled by its blocker, and run as from its
-  row (`v2AllyDamageReactions`, `bus.v2AllyDamageReactions`). This is the explicit identity mapping of v1's `incomingDamage` roll-trigger
+  row (`allyDamageReactionButtons`, `bus.allyDamageReactions`). This is the explicit identity mapping of v1's `incomingDamage` roll-trigger
   selector, which is not a roll tag. Each action is used at most once per damage report and character: its button is disabled once
   started (a run that throws before anything is posted re-enables it). The memory is the client's (this session), since the report is
   a chat message without a host claim; v1 kept no limit at all.
@@ -4229,7 +4229,7 @@ paid in one request. A v2 attachment cannot join a v1 gear block (refused visibl
   effect binds the caster's Protection pool, its `damage.before` rule reduces by it and advances it, and its `while` ends it above 6.
   No second mechanism is to be built; Zone converts on Z1's binding once that merges.
 
-**Parity.** `z4-remaining.test.ts` compares each entry with its archived v1 original: Overflowing over every code-owned clear (400
+**Parity.** `armor-clear-reaction-and-attachment-rules.test.ts` compares each entry with its archived v1 original: Overflowing over every code-owned clear (400
 random clears, rest repair, v1 actions, Valor-Touched damage rewards) and the runtime's clear (staged Hope and line), Valorstone's
 attach blocker and its Resilient option over 200 random damages, Hideous Retribution's conversion rules, and Unleash Chaos's cast
 (amount, spend, tags, blocker) and damage (count per recorded tokens, refusal, failed cast). `domain-card-view.test.ts` and
@@ -4259,7 +4259,7 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
   player and to players of a character holding a source with a `restoreUse` step (`linkedActorsMessage(player)`,
   `holdsRestoreUse`: its own automation or a domain card's catalog automation); every other player's copy leaves them out. Only
   the changed character's copy is rebuilt on a change, as before. The sheet's own uses are read from its own copy
-  (`v2SelfUses` -> `V2SheetOptions.selfUses` -> `sheetContext({selfUses})`); `ActorSnapshot.spentUses` is not readable by
+  (`selfSpentUses` -> `AutomationSheetOptions.selfUses` -> `sheetContext({selfUses})`); `ActorSnapshot.spentUses` is not readable by
   expressions. The batch (`AutomationBatch`, operation `restoreUse`) loads the holder's saved sheet (`automationBatchTargetIds`; 403
   for a disabled or sheetless character), accepts the operation only from a rule of the run's source that declares the step (403),
   never in a claim (400), and refuses it when the live sheet no longer shows the listed uses spent (409, "That limited feature use
@@ -4278,7 +4278,7 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
 
 **Rest repair and `armor.cleared` (carried item Z2/Z4).** The resting character's own Armor clears in a rest (the dialog's Repair
 move, a rest rule's `change clear` of Armor) already ran the equipped v2 armor's `armor.cleared` rules in the browser
-(`armorOverflowHope` in rest.ts and rest-v2.ts, as Z4 said; Z2's note that only v1's `overflowHope` ran there was wrong), once per
+(`armorOverflowHope` in rest.ts and rest-rules.ts, as Z4 said; Z2's note that only v1's `overflowHope` ran there was wrong), once per
 clear. The host's rest request, which a rest with host work commits, does not run them again for the resting character (it trusts
 the rest's sheet, as for v1's), but its rest check (`BoneValorRules.restGrantsHope`) bounded the Hope a rest may gain by Prepare
 unless the armor held v1's `overflowHope`, so such a rest was refused ("The selected downtime moves do not grant that much Hope.")
@@ -4293,7 +4293,7 @@ Invigoration lists only characters with a host-linked copy (the caster's own use
 without the features' text; offline it has nothing to restore (v1 required the host too). Its restore report line follows the v2
 runtime ("Ally: restored one use of Second Wind" for v1's "Ally: restored one use of Second Wind."), titled by the trigger's label.
 
-**Parity.** `z5-last-entries.test.ts` compares both entries with their archived v1 originals: the conversion and the plain-roll
+**Parity.** `zone-of-protection-and-invigoration.test.ts` compares both entries with their archived v1 originals: the conversion and the plain-roll
 rule's rejections, the zone's cast (use, steps, marker, line, invitation and batch), the claimed zone's damage over four amounts
 and all six values against v1's host-made zone effect (HP marked, severity, v1's host line, one step spent per use) and its end
 after the sixth, Invigoration's Hope roll (amount, Hope paid, plain d6 dice, v1's card lines, the trigger's tag and face gate),

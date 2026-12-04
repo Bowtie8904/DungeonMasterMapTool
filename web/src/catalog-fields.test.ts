@@ -13,7 +13,7 @@ describe('compendium copies', () => {
     expect(variantNameProblem(potion, 'Red Lemonade')).toBe('');
     expect(createVariant(base, 'Red Lemonade', [...potion, variant]).id).toBe('red-lemonade-2');
     expect(base.name).toBe('Bolster Potion');
-    // Since R3 the maintained potion is a v2 source: its effect is applied by an `applyEffect` step, keyed by its name.
+    // The maintained potion is an automation source: its effect is applied by an `applyEffect` step, keyed by its name.
     const effectOf = (entry: CatalogObject) => (((entry.automation as CatalogObject).rules as CatalogObject[])[0].steps as CatalogObject[])
       .find(step => step.type === 'applyEffect')!.effect as CatalogObject;
     const baseEffect = effectOf(base);

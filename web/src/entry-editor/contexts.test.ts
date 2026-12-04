@@ -133,7 +133,7 @@ function verdict(type: string, context: RuleContext, how: { nested?: boolean; co
 const topLevelIn = (placement: Placement, context: RuleContext) =>
   placement.topLevel === true || Array.isArray(placement.topLevel) && placement.topLevel.includes(context);
 
-describe('CE1 step placements agree with the validator', () => {
+describe('step placements agree with the validator', () => {
   const placements = new Map<string, Map<RuleContext, Sample[]>>();
 
   it.each(Object.keys(STEPS))('%s: allowed in exactly the rule kinds the validator accepts', type => {
@@ -177,7 +177,7 @@ describe('CE1 step placements agree with the validator', () => {
   });
 });
 
-describe('CE1 step picker availability', () => {
+describe('step picker availability', () => {
   it('names the rule kind of every trigger', () => {
     expect(ruleContext({ type: 'action', timing: 'rest' })).toBe('downtime');
     expect(ruleContext({ type: 'roll', phase: 'after', on: 'any', activation: 'optional' })).toBe('rollAfter');

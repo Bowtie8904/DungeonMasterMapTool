@@ -61,7 +61,7 @@ it('recomputes a host-backed damage result against a refreshed sheet using the o
   c.resources = {};
   c.effects = [];
   c.stress.on = 2; c.stress.slots = 6;
-  // A host-settled v2 option (it clears Stress through the host commit).
+  // A host-settled automation option (it clears Stress through the host commit).
   c.features = [{ source: 'Test', name: 'Rise', text: '', automation: fixture('Rise') }];
   expect(syncAutomationState(c)).toBeUndefined();
   const commit = vi.fn(async (
@@ -148,7 +148,7 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
   } finally { vi.restoreAllMocks(); }
 });
 
-it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way (task L1)', async () => {
+it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const dialog = (automation: unknown) => {

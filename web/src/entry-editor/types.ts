@@ -1,4 +1,4 @@
-// Task CE1: the shapes of the entry editor's descriptors (docs/CATALOG_EDITOR.md, "Step descriptions"). The words themselves live
+// The shapes of the entry editor's descriptors (docs/CATALOG_EDITOR.md, "Step descriptions"). The words themselves live
 // in descriptors.ts; this module only says what a descriptor holds.
 
 import type { Category, TriggerEvent } from '../automation/schema';
@@ -76,7 +76,7 @@ export interface FieldDescriptor {
   /** Where the field may be set when that is narrower than its step's placement. */
   placement?: Placement;
   /**
-   * Task CE7: a `formula` field that names a character (`one`: you, the picked character, each picked character) or a list of
+   * A `formula` field that names a character (`one`: you, the picked character, each picked character) or a list of
    * them (`list`: the characters picked in an earlier step), edited with a plain dropdown in the normal view.
    */
   character?: 'one' | 'list';
@@ -105,12 +105,12 @@ export interface StepDescriptor {
   /**
    * The "In plain words" sentence: `{field}` is the field's value in words, `[ … ]` is left out when a field inside it is not
    * set, `{field|choice}` picks a phrase by the field's value from `phrases`, `{+field}` writes a number with its sign and
-   * `{-field}` without it. Task CE7: `{amount*noun}` is an amount with its noun in the right number: "1 Armor Slot", "2 Armor
+   * `{-field}` without it. `{amount*noun}` is an amount with its noun in the right number: "1 Armor Slot", "2 Armor
    * Slots", "Stress equal to your level"; the noun is the step's resource field (`{amount*resource}`) or a `NOUNS` key.
    */
   summary: string;
   /**
-   * Task CE7: other sentences for particular settings, tried in order before `summary`: "That character gains 3 Hope" when the
+   * Other sentences for particular settings, tried in order before `summary`: "That character gains 3 Hope" when the
    * step names another character, "Set Hope to 3" for a set. The first variant that matches and can be filled is used.
    */
   variants?: readonly SummaryVariant[];
@@ -123,7 +123,7 @@ export interface StepDescriptor {
 }
 
 /**
- * Task CE7: a summary sentence for particular settings (`StepDescriptor.variants`): used when every field of `when` is set (a
+ * A summary sentence for particular settings (`StepDescriptor.variants`): used when every field of `when` is set (a
  * character field naming "you" counts as not set) and, with `is`, the first one's value is one of them; `formula` asks for a
  * calculated value, `negative` for a number below 0.
  */

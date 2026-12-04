@@ -1,4 +1,4 @@
-// A new behaviour shows its required texts (TX2b) and its steps' (TX3b) filled in, prefilled by the generators' own
+// A new behaviour shows its required texts and its steps' filled in, prefilled by the generators' own
 // rules, and a maintained behaviour shows its own texts.
 import { describe, expect, it } from 'vitest';
 import type { Rule, Step } from '../automation/schema';
@@ -8,7 +8,7 @@ import { catalogFiles, rulesOf } from '../test-support/entry-catalog';
 
 const names = { source: 'Blazing Shield' };
 
-describe('CE1 required texts for new behaviours', () => {
+describe('required texts for new behaviours', () => {
   it('prefills an action\'s label, button and report title from its name', () => {
     const rule = newRule('action', names, [newStep('spend', names)]);
     expect(rule.id).toMatch(/^[A-Za-z0-9_-]+$/);

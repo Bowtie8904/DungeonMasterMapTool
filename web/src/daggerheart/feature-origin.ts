@@ -1,5 +1,5 @@
-// Task TX4: where a class or heritage feature row comes from, as data (`Feature.origin`, mirrored by FeatureOrigins.java). The row's
-// shown `source` text is never read to decide anything: `legacyFeatureOrigin` reads it only for rows stored before task TX4, when a
+// Where a class or heritage feature row comes from, as data (`Feature.origin`, mirrored by FeatureOrigins.java). The row's
+// shown `source` text is never read to decide anything: `legacyFeatureOrigin` reads it only for stored rows without an origin, when a
 // sheet is loaded (`normalizeSheet`, the host's sheet hydration) and by the data migration (`npm run automation:migrate-data`).
 
 export type SubclassStage = 'foundation' | 'specialization' | 'mastery';
@@ -22,7 +22,7 @@ export interface FeatureOrigin {
 const STAGES = 'foundation|specialization|mastery';
 
 /**
- * Legacy read (stored sheets from before task TX4 only): the origin a row's `source` text named in the wording the app wrote then, or
+ * Legacy read (stored rows without an `origin` only): the origin a row's `source` text named in the wording the app wrote then, or
  * undefined for any other source (a hand-written one).
  */
 export function legacyFeatureOrigin(source: unknown): FeatureOrigin | undefined {
@@ -45,7 +45,7 @@ export function legacyFeatureOrigin(source: unknown): FeatureOrigin | undefined 
 }
 
 /**
- * The origin of a row: its `origin`, or for a row stored before task TX4 (none yet; a load gives it one) the one its stored source
+ * The origin of a row: its `origin`, or for a stored row without one (a load gives it one) the one its stored source
  * text names (legacy read).
  */
 export function featureOrigin(row: { origin?: FeatureOrigin; source?: unknown }): FeatureOrigin | undefined {

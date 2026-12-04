@@ -14,7 +14,7 @@ import { companionAvailable } from '../../companion';
 import { inline, rich } from '../../rich';
 import { formatActionReport } from '../../action-summary';
 import { actorAutomationAvailable } from '../../copycat';
-import { v2SetState } from '../sheet-actions';
+import { setSourceState } from '../sheet-actions';
 import { generatedWeaponTraitChoice } from '../../generated-weapon';
 import type { Automation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
@@ -53,10 +53,10 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
   unequip.hidden = !!w.generated;
   unequip.addEventListener('click', () => { c.activeWeapons.splice(c.activeWeapons.indexOf(w), 1); c.carriedWeapons.push(w); ctx.render(); });
   const actions = actionRow(ctx, `weapon:${w.name}`, w.automation, w.feature?.name ?? w.name);
-  // The host's Unloaded effect of a reloading weapon (a v2 instance): its Reload action sits beside the attack.
+  // The host's Unloaded effect of a reloading weapon (an automation effect instance): its Reload action sits beside the attack.
   const unloaded = c.effects.find(e => e.unloadedWeapon === w.name && actorAutomationAvailable(e.sourceActorId));
   const reload = unloaded ? actionRow(ctx, `effect:${unloaded.id}`, (unloaded as { automation?: Automation }).automation, unloaded.name) : null;
-  // A source-granted weapon's trait choice: the granting v2 source's declared state.
+  // A source-granted weapon's trait choice: the granting source's declared state.
   const choice = isSourceWeapon(w) ? generatedWeaponTraitChoice(c) : undefined;
   const traitChoice = choice ? el('select', { ariaLabel: `${w.name} trait` }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name))) : undefined;
   if (traitChoice && choice) {
@@ -64,7 +64,7 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
     traitChoice.disabled = opts.readOnly?.() === true;
     traitChoice.addEventListener('change', () => {
       traitChoice.disabled = true;
-      void v2SetState(c, ctx.v2, choice.automation, choice.state, traitChoice.value).then(async message => {
+      void setSourceState(c, ctx.v2, choice.automation, choice.state, traitChoice.value).then(async message => {
         if (message) await noticeDialog(message, `${w.name} trait`);
         ctx.render();
       }, async (error: Error) => { await noticeDialog(error.message, `${w.name} trait`); ctx.render(); });

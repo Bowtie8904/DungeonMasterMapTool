@@ -1,5 +1,5 @@
-// Generic automation v2 widgets. They render surface read models from surfaces.ts with the
-// same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
+// Generic automation widgets. They render surface read models from surfaces.ts with the
+// same structure, classes and wording as the other sheet controls, and never look at feature names or IDs.
 
 import { el, openDialog, type DialogOptions } from '../../core/dom';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
@@ -20,7 +20,7 @@ export function usageCounter(view: CounterView): HTMLElement {
 export type ResourceAdjust = (resource: ResourceView, value: number) => Promise<void>;
 
 /**
- * A declared source resource with its current value. With `adjust` the player can set it by hand, like a v1 resource input;
+ * A declared source resource with its current value. With `adjust` the player can set it by hand, like a resource input;
  * otherwise it is read-only.
  */
 export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTMLElement {
@@ -28,7 +28,7 @@ export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTML
 }
 
 /**
- * Grouped resources (`resource.group`), shaped like v1's `resourceGroupControls`: one circular slot per resource (its label
+ * Grouped resources (`resource.group`), shaped like `resourceGroupControls`: one circular slot per resource (its label
  * visually hidden, read by assistive technology) in a `dh-resource-group` whose tooltip is "group: total / groupMax".
  */
 export function resourceGroupField(views: readonly ResourceView[], adjust?: ResourceAdjust): HTMLElement {
@@ -43,7 +43,7 @@ export function resourceGroupField(views: readonly ResourceView[], adjust?: Reso
 
 /**
  * The fields of a source's resources in declaration order: an ungrouped one as `resourceField`, each group once, where its
- * first member is, as `resourceGroupField` (`wrapGroup` frames it, as v1's card row "group [circles]").
+ * first member is, as `resourceGroupField` (`wrapGroup` frames it, as the card row "group [circles]").
  */
 export function resourceFields(views: readonly ResourceView[], adjust?: ResourceAdjust,
   wrapGroup: (group: string, widget: HTMLElement) => HTMLElement = (_group, widget) => widget): HTMLElement[] {
@@ -56,7 +56,7 @@ export function resourceFields(views: readonly ResourceView[], adjust?: Resource
   });
 }
 
-/** v1's card row of a resource group: the group name and its circles. */
+/** The card row of a resource group: the group name and its circles. */
 const groupRow = (group: string, widget: HTMLElement) => el('div', { class: 'row' }, group, widget);
 
 function resourceInput(view: ResourceView, adjust?: ResourceAdjust): HTMLInputElement {
@@ -64,7 +64,7 @@ function resourceInput(view: ResourceView, adjust?: ResourceAdjust): HTMLInputEl
   if (view.shown !== undefined) adjust = undefined;
   const input = el('input', { type: 'number', min: '0', step: '1', value: String(view.shown ?? view.value), ariaLabel: view.label,
     ...!adjust && { readOnly: true, title: resourceReadOnly() } });
-  // Like the v1 input, the maximum is the room the resource's group leaves it.
+  // The maximum is the room the resource's group leaves it.
   const max = view.room ?? view.max;
   if (max !== undefined) input.max = String(max);
   if (adjust) input.addEventListener('change', async () => {
@@ -97,21 +97,21 @@ export function entityField(view: EntityView): HTMLElement {
 }
 
 /**
- * An editable number state, shaped like v1's card number fields: the label and a whole-number input. A blank
+ * An editable number state, shaped like the card number fields: the label and a whole-number input. A blank
  * value clears an optional state; anything else that is not a whole number shows an error and changes nothing.
  * `edit` commits the change and returns an error message when it failed.
  */
 export function stateField(view: StateFieldView, edit: (view: StateFieldView, value: number | string | undefined) => Promise<string | undefined>): HTMLElement[] {
-  // A set-once field that holds a value shows it read-only, as v1's "Element: Fire" line.
+  // A set-once field that holds a value shows it read-only, as the "Element: Fire" line.
   if (view.once && view.value !== undefined) return [el('p', { class: 'muted state-field' }, sharedText('widgets.stateField.once', { label: view.label, value: view.value }))];
   if (view.options) {
-    // A choice field (an enum state), shaped like v1's element select: a blank prompt, then the values.
+    // A choice field (an enum state), shaped like the element select: a blank prompt, then the values.
     const select = el('select', { class: 'state-field-input', ariaLabel: view.label },
       el('option', { value: '' }, sharedText('widgets.stateField.choose', { label: view.label.toLowerCase() })), ...view.options.map(option => el('option', { value: option }, option)));
     select.value = typeof view.value === 'string' ? view.value : '';
     const error = el('span', { class: 'error', role: 'alert' });
     select.addEventListener('change', async () => {
-      // The blank prompt changes nothing, as v1's select.
+      // The blank prompt changes nothing.
       if (!select.value) return;
       error.textContent = '';
       error.textContent = await edit(view, select.value) ?? '';
@@ -152,8 +152,8 @@ export function actionButton(view: ActionView, run: (view: ActionView) => Promis
 }
 
 /**
- * Fills `row` (by default a new `div.row.actions`) with one v2 source: resources, free actions, limited-action
- * groups and trailing counters, in v1 order. Returns null when the source has nothing to show on the sheet.
+ * Fills `row` (by default a new `div.row.actions`) with one source: resources, free actions, limited-action
+ * groups and trailing counters, in that order. Returns null when the source has nothing to show on the sheet.
  * `part` `actions` omits the resources (a `resourceLayout: 'card'` source) and `resources` shows only them.
  */
 export function sourceRow(view: SourceView, label: string, run: (view: ActionView) => Promise<void>,
@@ -176,7 +176,7 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
     row.append(el('span', { class: 'row actions', ariaLabel: sharedText('widgets.limitedActionsAria', { label }) },
       ...group.actions.map(action => actionButton(action, run)), usageCounter(group.counter)));
   row.append(...layout.trailing.map(usageCounter));
-  // Editable state fields follow the actions, where v1 places its card number fields.
+  // Editable state fields follow the actions, where the card number fields sit.
   for (const field of fields) row.append(...stateField(field, editState!));
   return row;
 }
@@ -343,8 +343,8 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
 }
 
 /**
- * V1's summon dialog for a `summonEntities` step: one whole-number input per entity pool ("<entity> - <pool> (N held)"),
- * the running total against the per-summon and group limits, and v1's problems. Resolves the entities per pool ID, or undefined
+ * The summon dialog for a `summonEntities` step: one whole-number input per entity pool ("<entity> - <pool> (N held)"),
+ * the running total against the per-summon and group limits, and the problems. Resolves the entities per pool ID, or undefined
  * when cancelled.
  */
 export function summonDialog(request: SummonRequest): Promise<Record<string, number> | undefined> {
@@ -387,7 +387,7 @@ export function summonDialog(request: SummonRequest): Promise<Record<string, num
 
 export interface AmountRequestView { title: string; prompt: string; min: number; max: number; submit?: string }
 
-/** Themed whole-number dialog with the v1 amount wording. Resolves the amount, or undefined when cancelled. */
+/** Themed whole-number dialog with the amount wording. Resolves the amount, or undefined when cancelled. */
 export function amountDialog(request: AmountRequestView): Promise<number | undefined> {
   const input = el('input', { type: 'number', min: String(request.min), max: String(request.max), step: '1',
     value: String(request.min), ariaLabel: request.prompt });

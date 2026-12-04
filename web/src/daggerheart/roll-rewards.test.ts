@@ -1,9 +1,9 @@
-// What a posted roll's reward claim offers from v2 sources on the rendered sheet, with live class features: an extra reward on a
+// What a posted roll's reward claim offers from automation sources on the rendered sheet, with live class features: an extra reward on a
 // critical melee attack (Pummeljoy) and a reward taken instead of Hope (the Warlock's Favor).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
@@ -26,8 +26,8 @@ function hero(features: Feature[], setup: (c: CharacterSheet) => void = () => {}
 
 function render(c: CharacterSheet, fear = { value: 0 }) {
   const bus = new SheetBus();
-  const commit = vi.fn(async (_request: V2CommitRequest) => true);
-  renderSheetView({ character: c, bus, onRoll: () => true, onLog: () => {}, onV2Commit: commit, actorId: 'hero', gmFear: () => fear.value });
+  const commit = vi.fn(async (_request: CommitRequest) => true);
+  renderSheetView({ character: c, bus, onRoll: () => true, onLog: () => {}, onCommit: commit, actorId: 'hero', gmFear: () => fear.value });
   return { bus, commit };
 }
 
@@ -52,16 +52,16 @@ describe('extra roll rewards', () => {
     const ui = render(juggernaut());
     await settle();
     const critical = roll(8, 8, { label: 'Maul', source: 'attack,action,trait:Strength', weapon: 'Maul' });
-    expect(ui.bus.v2RollReward!(critical)).toMatchObject({ hope: 1, stress: 1, rules: [expect.anything()] });
+    expect(ui.bus.chatRollReward!(critical)).toMatchObject({ hope: 1, stress: 1, rules: [expect.anything()] });
     const ordinary = roll(9, 4, { label: 'Maul', source: 'attack,action,trait:Strength', weapon: 'Maul' });
-    expect(ui.bus.v2RollReward!(ordinary)).toMatchObject({ hope: 0, stress: 0, rules: [] });
+    expect(ui.bus.chatRollReward!(ordinary)).toMatchObject({ hope: 0, stress: 0, rules: [] });
   });
 });
 
 describe('rewards taken instead of Hope', () => {
   const warlock = () => hero([feature('warlock', 'Favor')], c => { c.resources = { favor: 1 }; });
   const buttons = async (bus: SheetBus, m: RollMessage) =>
-    (await bus.v2RollActions!(m)).map(action => (action.element as unknown as FakeElement).buttons()[0]);
+    (await bus.rollActions!(m)).map(action => (action.element as unknown as FakeElement).buttons()[0]);
 
   it('Favor: offered while the Hope reward is unclaimed, and commits the reward taken instead', async () => {
     const { body } = installFakeDom();

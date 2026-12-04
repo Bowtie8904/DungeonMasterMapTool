@@ -19,7 +19,7 @@ export interface PostedRoll {
   /** After-roll `event.roll`. */
   roll: RollData;
   meta: RollMeta;
-  /** The message identity, faces and total that host-applied changes of this roll name (`V2CommitRun.roll`). */
+  /** The message identity, faces and total that host-applied changes of this roll name (`CommitRun.roll`). */
   ref: PostedRollRef;
   /** The roll message, which a repeat of the roll posts again. */
   message: RollMessage;

@@ -1,13 +1,13 @@
 // Readers of the declarations character creation, level-up, the Demiplane import and the hands check read from a source's
 // automation (the `creation` and `ignoreWeaponBurden` steps of an unconditional passive rule, and the stance declaration
-// below). They never run a rule. Automation that is not a v2 block declares nothing.
+// below). They never run a rule. Automation that is not a rules block declares nothing.
 import { isAutomation, type Automation as V2Automation, type Effect, type Step } from '../automation/schema';
 
 type Creation = Omit<Extract<Step, { type: 'creation' }>, 'type'>;
 /** A martial stance a source declares: its name, the tier it needs, the effect it applies and whether it asks a Damage bonus trait. */
 export interface Stance { name: string; tier: number; effect: Effect; chooseTrait?: boolean }
 
-/** The steps of a v2 automation's unconditional passive rules of the given type (declarations the sheet reads). */
+/** The steps of an automation's unconditional passive rules of the given type (declarations the sheet reads). */
 function declarations<T extends Step['type']>(automation: V2Automation, type: T): Extract<Step, { type: T }>[] {
   return automation.rules.flatMap(rule => {
     if (!rule || rule.trigger?.type !== 'passive' || rule.condition !== undefined || !Array.isArray(rule.steps)) return [];
@@ -15,7 +15,7 @@ function declarations<T extends Step['type']>(automation: V2Automation, type: T)
   });
 }
 
-/** What a source grants at character creation: the v2 `creation` step. */
+/** What a source grants at character creation: the `creation` step. */
 export function creationGrant(automation: unknown): Creation | undefined {
   if (!isAutomation(automation)) return undefined;
   const step = declarations(automation, 'creation')[0];
@@ -24,7 +24,7 @@ export function creationGrant(automation: unknown): Creation | undefined {
   return grant;
 }
 
-/** Whether a source makes weapon burden irrelevant: the v2 `ignoreWeaponBurden` step. */
+/** Whether a source makes weapon burden irrelevant: the `ignoreWeaponBurden` step. */
 export function ignoresBurden(automation: unknown): boolean {
   if (!isAutomation(automation)) return false;
   return declarations(automation, 'ignoreWeaponBurden').length > 0;
@@ -32,7 +32,7 @@ export function ignoresBurden(automation: unknown): boolean {
 
 const TIER = /actor\.tier\s*>=\s*(\d+)/;
 const warned = new WeakSet<object>();
-/** A stance declaration that does not have the converter's shape is reported once, never silently read differently. */
+/** A stance declaration that does not have the expected shape is reported once, never silently read differently. */
 function unrecognized(automation: object, message: string): void {
   if (warned.has(automation)) return;
   warned.add(automation);
@@ -40,7 +40,7 @@ function unrecognized(automation: object, message: string): void {
 }
 
 /**
- * The martial stances a source declares (v1 `Automation.stances` as the converter writes them): the passive state `knownStances` declares the list the sheet keeps; the stances are the options of the source's `choose` step `as: "stance"`
+ * The martial stances a source declares: the passive state `knownStances` declares the list the sheet keeps; the stances are the options of the source's `choose` step `as: "stance"`
  * (in order; the tier is the `actor.tier >= N` of the option's condition, tier 1 without one), each with the `setMode` step of
  * group `stance` whose mode is the option ID (the stance effect), and a Damage bonus trait choice (`choose` as `trait`) in the
  * branch that shifts into it makes the stance `chooseTrait`. A source without the declaration has no stances.

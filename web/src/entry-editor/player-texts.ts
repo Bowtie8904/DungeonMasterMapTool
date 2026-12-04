@@ -1,8 +1,7 @@
 // The required player-visible texts of a behaviour and of its steps, shown filled in and prefilled for a
 // new behaviour (docs/CATALOG_EDITOR.md, principle 7). Which texts are required and what they are prefilled with are not decided
-// here: `requiredRuleTexts`/`requiredStepTexts` (validate.ts) say which, and the generators' own fill helpers
-// (`fillRuleTexts`/`fillStepTexts`, automation/required-texts.ts) write the values, so the editor prefills exactly what the
-// converter and the data migration write.
+// here: `requiredRuleTexts`/`requiredStepTexts` (validate.ts) say which, and the shared fill helpers
+// (`fillRuleTexts`/`fillStepTexts`, automation/required-texts.ts) write the values.
 
 import { isObject, pointer } from '../core/util/json';
 import { fillRuleTexts, fillStepTexts, type TextNames } from '../automation/required-texts';

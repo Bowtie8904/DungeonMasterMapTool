@@ -5,7 +5,7 @@ import type { SourceKind, SourceState } from '../../automation/state';
 import type { RollSource } from '../../protocol';
 import type { JsonValue } from '../../automation/evaluate';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation/runtime';
-import { isPostedRollChange, type PostedRollRef, type V2Commit, type V2CommitRequest } from './surfaces';
+import { isPostedRollChange, type PostedRollRef, type SheetCommit, type CommitRequest } from './surfaces';
 
 export interface AutomationBatch {
   version: 1;
@@ -65,7 +65,7 @@ export interface BatchOptions {
   sources?: readonly RuntimeSource[];
   rule: string;
   label?: string;
-  /** The roll in chat of an after-roll run (`V2CommitRun.roll`); required when the result changes that roll. */
+  /** The roll in chat of an after-roll run (`CommitRun.roll`); required when the result changes that roll. */
   roll?: PostedRollRef;
 }
 
@@ -196,7 +196,7 @@ const clip = (text: string, max: number) => text.length > max ? text.slice(0, ma
  * The request's reports as batch action messages. A report is titled by its rule's `texts.reportTitle` (required on
  * every kind that posts one, `requiredRuleTexts`); a report without a title is an error, never titled by the bare rule label.
  */
-function batchReports(reports: NonNullable<V2CommitRequest['reports']>): BatchReport[] {
+function batchReports(reports: NonNullable<CommitRequest['reports']>): BatchReport[] {
   if (reports.length > MAX_BATCH_REPORTS) throw new Error(`A commit can post at most ${MAX_BATCH_REPORTS} action reports.`);
   return reports.map(report => {
     const lines = report.lines.length > MAX_REPORT_LINES ? [...report.lines.slice(0, MAX_REPORT_LINES - 1), '...'] : report.lines;
@@ -215,7 +215,7 @@ function batchReports(reports: NonNullable<V2CommitRequest['reports']>): BatchRe
  * staged state. The first run's source and rule identify the workflow, every touched source is expected as it was before the
  * first run, and the operations keep run order. The request's reports become the batch's action messages.
  */
-export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Record<string, string>>): AutomationBatch {
+export function buildRequestBatch(request: CommitRequest, actors: Readonly<Record<string, string>>): AutomationBatch {
   const [first, ...rest] = request.runs;
   if (!first) throw new Error('A commit request needs at least one run.');
   let previous = first;
@@ -273,13 +273,13 @@ export interface HostCommitOptions {
 }
 
 /**
- * The sheet's commit callback (`V2Commit`) backed by the host: each request becomes one atomic host batch, which also posts
+ * The sheet's commit callback (`SheetCommit`) backed by the host: each request becomes one atomic host batch, which also posts
  * the request's reports. Resolves false, after telling the player, when nothing was applied: an invalid request or a host
  * rejection (stale state included). When the host's answer is lost (a network error or an unreadable response), the batch
  * may have been applied: the sheet is reloaded and the player may resend the same batch, which the host de-duplicates by its
  * request ID; if they do not, this resolves false with a message that the outcome is unknown, never "nothing was applied".
  */
-export function hostCommit(options: HostCommitOptions): V2Commit {
+export function hostCommit(options: HostCommitOptions): SheetCommit {
   return async request => {
     // A later part of an interaction whose earlier part already applied says so instead of claiming nothing was applied.
     const nothing = request.partial ? `Nothing more was applied, but ${request.partial}` : 'Nothing was applied.';

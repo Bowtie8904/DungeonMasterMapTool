@@ -1,4 +1,4 @@
-// Task CE1: where a step may appear (the step picker's disabled steps and their reasons), read from the descriptors' placements.
+// Where a step may appear (the step picker's disabled steps and their reasons), read from the descriptors' placements.
 // The placements mirror the validator's context rules; contexts.test.ts runs the validator on maintained steps in every rule kind
 // to keep them in step.
 

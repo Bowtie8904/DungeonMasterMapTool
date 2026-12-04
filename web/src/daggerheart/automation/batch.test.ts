@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SourceState } from '../../automation/state';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation/runtime';
 import { buildBatch, buildRequestBatch, commitBatch, hostCommit, type AutomationBatch } from './batch';
-import type { V2CommitRequest, V2CommitRun } from './surfaces';
+import type { CommitRequest, CommitRun } from './surfaces';
 
 const source: RuntimeSource = {
   key: 'feature-123', kind: 'feature', id: 'rally', name: 'Rally', category: 'classes',
@@ -91,13 +91,13 @@ describe('automation batch contract', () => {
   });
 });
 
-describe('one atomic batch per commit request (F1)', () => {
+describe('one atomic batch per commit request', () => {
   const ward: RuntimeSource = { key: 'feature-456', kind: 'feature', id: 'ward', name: 'Ward', category: 'classes', automation: { rules: [] } };
   const hope = (from: number, to: number) => ({ type: 'spend', resource: { resource: { actor: 'self', track: 'hope' } },
     amount: from - to, before: from, after: to });
   const state = (hopeValue: number, sources: WorkflowState['sources'] = {}): WorkflowState => ({ ...structuredClone(before), sources,
     actors: { self: { tracks: { hope: { current: hopeValue, max: 6 } } } as never } });
-  const run = (src: RuntimeSource, rule: string, from: WorkflowState, to: WorkflowState, operations: Operation[]): V2CommitRun => ({
+  const run = (src: RuntimeSource, rule: string, from: WorkflowState, to: WorkflowState, operations: Operation[]): CommitRun => ({
     source: src, rule, label: src.name, before: from, folded: [], report: { title: src.name, lines: [] },
     result: { status: 'completed', state: to, operations, reports: [], results: {} },
   });
@@ -105,7 +105,7 @@ describe('one atomic batch per commit request (F1)', () => {
     const s0 = state(5);
     const s1 = state(4, { [source.key]: { source: { kind: 'feature', name: 'Rally' }, resources: { charge: 1 } } as SourceState });
     const s2 = { ...structuredClone(s1), actors: state(3).actors };
-    const request: V2CommitRequest = { actor: 'self', sources: [source, ward], label: 'Rally, Ward', runs: [
+    const request: CommitRequest = { actor: 'self', sources: [source, ward], label: 'Rally, Ward', runs: [
       run(source, 'option-rally', s0, s1, [hope(5, 4), { type: 'change', resource: { resource: { actor: 'self', source: source.key, resource: 'charge' } },
         operation: 'set', requested: 1, amount: 1, before: 0, after: 1 }]),
       run(ward, 'option-ward', s1, s2, [hope(4, 3), { type: 'applyEffect', holder: 'self', id: 'e-1', source: ward.key,
@@ -123,7 +123,7 @@ describe('one atomic batch per commit request (F1)', () => {
     expect(buildRequestBatch(chained(), { self: 'hero' }).reports).toBeUndefined();
   });
 
-  it('posts no report without its rule\'s report title: an untitled report is refused, never titled by the rule label (task TX2c)', () => {
+  it('posts no report without its rule\'s report title: an untitled report is refused, never titled by the rule label', () => {
     expect(() => buildRequestBatch({ ...chained(), reports: [{ title: ' ', lines: ['spent 1 Hope'] }] }, { self: 'hero' }))
       .toThrow('An action report needs its rule\'s report title (texts.reportTitle); this one has none.');
   });
@@ -233,7 +233,7 @@ describe('one atomic batch per commit request (F1)', () => {
     expect(buildRequestBatch(chained(), { self: 'hero' }).requestId).not.toBe(buildRequestBatch(chained(), { self: 'hero' }).requestId);
   });
 
-  it('says the roll was sent when the cost batch of a roll already in chat is rejected or its answer lost (F1b)', async () => {
+  it('says the roll was sent when the cost batch of a roll already in chat is rejected or its answer lost', async () => {
     const notify = vi.fn();
     const refresh = vi.fn(async () => {});
     let reply = () => new Response(JSON.stringify({ error: 'The resource changed while this workflow was running. Reopen the action and try again.' }), { status: 409 });

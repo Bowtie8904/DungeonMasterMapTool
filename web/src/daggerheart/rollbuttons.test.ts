@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-// The v1 post-roll chat flows (roll triggers, chat benefits, follow-ups, rest rerolls) were retired (task M2); the v2 chat
-// actions and the core reward, death-move, damage and reroll buttons remain.
+// Chat roll buttons: the automation chat actions and the core reward, death-move, damage and reroll buttons.
 import { rerollRequestFor, rollButtons, rollContext, type RollButtonHost } from './rollbuttons';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { ChatMessage, RollMessage } from '../protocol';
@@ -130,38 +129,38 @@ describe('automation v2 chat-card triggers', () => {
     const c = character('Bob', undefined);
     const bus = new SheetBus();
     const control = new FakeElement('span');
-    const v2RollActions = vi.fn(async () => [{ section: 'feature' as const, element: control as unknown as HTMLElement }]);
-    bus.v2RollActions = v2RollActions;
+    const rollActions = vi.fn(async () => [{ section: 'feature' as const, element: control as unknown as HTMLElement }]);
+    bus.rollActions = rollActions;
     const { host } = hostFor({ 'actor-b': c });
     host.sheet = async (id: string) => id === 'actor-b'
       ? { character: c, bus, save: Object.assign(() => undefined, { flush: async () => undefined }) } : undefined;
 
     const own = rollButtons(original, { ...host, playerId: 'player-b' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
-    // Task K8: the viewing player decides the otherPlayer audience.
-    expect(v2RollActions).toHaveBeenCalledWith(original, 'player-b');
+    // The viewing player decides the otherPlayer audience.
+    expect(rollActions).toHaveBeenCalledWith(original, 'player-b');
     const group = own.queryAll('div').find(node => node.className === 'roll-action-group feature')!;
     expect(group.children).toContain(control);
     expect(own.hidden).toBe(false);
 
-    // Another player's client asks its own sheets too: their ally and any rules react to this roll (G2b); the sheet selects
+    // Another player's client asks its own sheets too: their ally and any rules react to this roll; the sheet selects
     // its rules by audience, so a sheet without such rules returns none.
-    v2RollActions.mockClear();
-    v2RollActions.mockResolvedValueOnce([]);
+    rollActions.mockClear();
+    rollActions.mockResolvedValueOnce([]);
     const other = rollButtons(original, { ...host, playerId: 'player-a' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(v2RollActions).toHaveBeenCalledWith(original, 'player-a');
+    expect(rollActions).toHaveBeenCalledWith(original, 'player-a');
     expect(other.queryAll('span')).not.toContain(control);
     // A client without sheets asks nothing.
-    v2RollActions.mockClear();
+    rollActions.mockClear();
     rollButtons(original, { ...host, playerId: 'player-c', actorIds: () => [], sheet: async () => undefined });
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(v2RollActions).not.toHaveBeenCalled();
+    expect(rollActions).not.toHaveBeenCalled();
   });
 });
 
 describe('cross-player roll buttons', () => {
-  it('task Z4: offers a v2 sheet\'s allyDamage actions on allied incoming-damage reports, disabled by their blocker', async () => {
+  it('offers a v2 sheet\'s allyDamage actions on allied incoming-damage reports, disabled by their blocker', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Caster', undefined);
     const run = vi.fn(async () => '');
@@ -169,7 +168,7 @@ describe('cross-player roll buttons', () => {
       { key: 'card-2/action-react', text: 'Other reaction', blocker: 'No Spellcast trait is available', run }]);
     const { host } = hostFor({});
     const supported = { ...host, actorIds: () => ['caster'], sheet: async () => ({
-      character: c, bus: { v2AllyDamageReactions: reactions } as unknown as SheetBus, save: () => {},
+      character: c, bus: { allyDamageReactions: reactions } as unknown as SheetBus, save: () => {},
     }) };
     const message: ChatMessage = { id: 1, ts: 1, fromId: 'ally-player', from: 'Ally', actorId: 'ally', text: 'Damage taken.', incomingDamage: true };
     const ally = rollButtons(message, supported) as unknown as FakeElement;
@@ -242,11 +241,11 @@ describe('cross-player roll buttons', () => {
     expect(damage).toHaveBeenCalledWith('Dagger', false, 9, 1, undefined, undefined, 'fear');
   });
 
-  it('reports a v2 roll reward bonus that cannot be evaluated once per source, not on every repaint (task F4)', async () => {
+  it('reports a v2 roll reward bonus that cannot be evaluated once per source, not on every repaint', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const bus = new SheetBus();
-    bus.v2RollReward = () => ({ hope: 0, stress: 0, rules: [], problems: [{ source: 'feat-f4', message: 'Crushing Joy: broken' }] });
+    bus.chatRollReward = () => ({ hope: 0, stress: 0, rules: [], problems: [{ source: 'feat-f4', message: 'Crushing Joy: broken' }] });
     const { host } = hostFor({ 'actor-b': c });
     const toast = vi.fn();
     const supported: RollButtonHost = { ...host, playerId: 'player-b', toast,
@@ -478,7 +477,7 @@ describe('cross-player roll buttons', () => {
     const { host } = hostFor({ forager: c });
     host.sheet = async () => ({ character: c, bus: new SheetBus(), save: Object.assign(() => undefined, { flush: async () => undefined, action }) });
     const message: ChatMessage = { id: 2, ts: 7, fromId: 'player', from: 'Player', actorId: 'forager', text: 'LONG REST\nForager: 1d6 = 6.',
-      // Task TX2b: the host's own option carries its button and report title, as a claim rule does.
+      // The host's own option carries its button and report title, as a claim rule does.
       actionBenefits: { options: [{ id: 'foraged-rune', label: 'Forager: Arcane Rune', sourceOnly: true, exclusiveClaim: true,
         texts: { chatButton: 'Forager: Arcane Rune', reportTitle: 'Forager: Arcane Rune' },
         steps: [{ op: 'inventory', itemId: 'foraged-rune' }] }], actorIds: ['forager'], claimedBy: [], sessionId: 'session', allowSourceOwner: true } };

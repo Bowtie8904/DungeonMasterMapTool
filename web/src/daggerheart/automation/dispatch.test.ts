@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../data';
-import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
+import { runSheetRule, sheetActor, sheetContext, sheetSources, sheetActions } from './dispatch';
 import type { Automation } from '../../automation/schema';
 import { withTexts } from '../../test-support/automation-texts';
 
@@ -48,7 +48,7 @@ describe('v2 sheet dispatch', () => {
       ['Surge', 'classes', key(c, 'Surge')], ['Glow', 'domain-cards', key(c, 'Glow')]]);
     expect(problems).toEqual([{ source: key(c, 'Broken'), name: 'Broken',
       message: 'Invalid v2 automation: /rules/0/label: User-invoked rules require a label' }]);
-    expect(v2Actions(c).actions.map(({ source, rule }) => `${source.name}:${rule.id}`)).toEqual(['Surge:surge', 'Glow:glow']);
+    expect(sheetActions(c).actions.map(({ source, rule }) => `${source.name}:${rule.id}`)).toEqual(['Surge:surge', 'Glow:glow']);
   });
 
   it('runs a v2 action against a staged copy and never mutates the sheet', async () => {
@@ -64,7 +64,7 @@ describe('v2 sheet dispatch', () => {
     const ctx = sheetContext(c, { sources: sheetSources(c).sources });
     expect(ctx.state.sources[key(c, 'Surge')]?.resources?.charge ?? 0).toBe(0);
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: result.state.sources };
-    expect(v2Actions(c).actions.map(({ rule }) => rule.id)).toContain('loaded');
+    expect(sheetActions(c).actions.map(({ rule }) => rule.id)).toContain('loaded');
   });
 
   it('fails runs of invalid, unknown, or unsynced sources with actionable diagnostics', async () => {

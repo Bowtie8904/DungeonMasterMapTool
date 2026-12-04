@@ -1,4 +1,4 @@
-// Task TX3b: the generators' defaults for missing required texts are identical in the browser and the host (the host's
+// The generators' defaults for missing required texts are identical in the browser and the host (the host's
 // RequiredTextDefaultsTest reads the same fixture), and a bound effect names its source by placeholder.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const option = (field: 'doubled' | 'combo'): Rule => ({ id: 'option', label: 'Op
   trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' },
   steps: [{ type: 'rollModifier', value: 0 }, field === 'doubled' ? { type: 'outgoingDamage', multiplier: 2 } : { type: 'outgoingDamage', combo: true }] });
 
-describe('TX3b required text defaults (shared with the host)', () => {
+describe('required text defaults (shared with the host)', () => {
   it.each(fixture.steps.map(item => [item.name, item] as const))('fills %s', (_name, item) => {
     const step = structuredClone(item.step);
     expect(defaultStepText(step, { source: item.source })).toBe(item.expected);

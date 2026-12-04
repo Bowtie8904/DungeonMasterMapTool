@@ -184,7 +184,7 @@ export async function repostRollStep(ex: Execution, frame: Frame, step: Extract<
 
 /**
  * Rolls the rest report's die (`event.rest.die`, a dice text `NdS` with an optional `+N` or `-N`) again
- * and keeps the higher total. The sheet rolls it, as every v2 die; the host applies the kept value to the stored report and the
+ * and keeps the higher total. The sheet rolls it, as every die; the host applies the kept value to the stored report and the
  * track the die cleared when the run commits, and refuses a die already rerolled or no longer showing `previous` (409).
  */
 export async function rerollRestDieStep(ex: Execution, frame: Frame, _step: Extract<Step, { type: 'rerollRestDie' }>, path: string): Promise<undefined> {

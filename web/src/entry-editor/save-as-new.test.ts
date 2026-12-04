@@ -1,4 +1,4 @@
-// "Save as new…" on a copy of a real maintained entry, in every category, against a host that behaves like CE3's create
+// "Save as new…" on a copy of a real maintained entry, in every category, against a host that behaves like the host's create
 // endpoint (name required and unique ignoring case, id from the name with `-2` on a clash, the validator on the result): the name
 // must be refused while it is taken, the new entry must get its own id and validate, and the original must stay untouched.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

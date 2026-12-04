@@ -6,7 +6,7 @@ import type { CharacterSheet } from './daggerheart/data';
 import type { ActiveEffect } from './daggerheart/engine';
 import { isManualOverride } from './daggerheart/engine';
 import { isVitalityEffect } from './daggerheart/vitality';
-import { dicePoolEffectKeys, isPoolDie } from './daggerheart/dice-pool-v2';
+import { dicePoolEffectKeys, isPoolDie } from './daggerheart/dice-pool-views';
 
 export interface EffectGroup {
   actorId: string;

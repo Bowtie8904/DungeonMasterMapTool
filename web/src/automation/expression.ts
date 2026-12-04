@@ -52,7 +52,7 @@ function tokenize(text: string): Token[] {
   return tokens;
 }
 
-/** Parses data, never JavaScript. Evaluation belongs to the workflow-runtime task. */
+/** Parses data, never JavaScript. Evaluation is in evaluate.ts. */
 export function parseExpression(text: string): ExpressionNode {
   const tokens = tokenize(text);
   let index = 0;
@@ -156,7 +156,8 @@ const SHAPES: Readonly<Record<string, ValueType>> = {
     tracks: { object: { hp: markedTrack, stress: markedTrack, armor: markedTrack,
       hope: { object: { current: 'number', max: 'number' } }, scars: markedTrack, permanentHp: markedTrack,
       gold: { object: { current: 'number' } }, companionStress: markedTrack } },
-    // Task K7: the keys of the effects the actor holds (a v1 effect's name), so a rule can test another character's effects.
+    // The keys of the effects the actor holds (an effect without automation by its name), so a rule can test another character's
+    // effects.
     effectKeys: { array: 'string', maxItems: 1000 },
   } },
   roll: ROLL_RESULT,
@@ -208,7 +209,7 @@ export function typeName(type: ValueType): string {
   return 'object';
 }
 
-/** Task I6: bounds of the ancestry catalog collections (`ancestries()`, `ancestryFeatures(name)`). */
+/** Bounds of the ancestry catalog collections (`ancestries()`, `ancestryFeatures(name)`). */
 export const MAX_ANCESTRIES = 1000;
 export const MAX_ANCESTRY_FEATURES = 64;
 
@@ -295,17 +296,17 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         return 'string';
       }
       if (node.name === 'ancestries') {
-        // Task I6: the names of the served ancestry catalog's entries, in catalog order.
+        // The names of the served ancestry catalog's entries, in catalog order.
         arity(0);
         return { array: 'string', maxItems: MAX_ANCESTRIES };
       }
       if (node.name === 'ancestryFeatures') {
-        // Task I6: the features of an ancestry a character may keep (a mixed "A / B": A's first and B's second), by name.
+        // The features of an ancestry a character may keep (a mixed "A / B": A's first and B's second), by name.
         arity(1); check(node.args[0], 'string');
         return { array: 'string', maxItems: MAX_ANCESTRY_FEATURES };
       }
       if (node.name === 'optionTag') {
-        // The `option:` roll tag of one of the source's own before-roll options, by its option ID (task G2e).
+        // The `option:` roll tag of one of the source's own before-roll options, by its option ID.
         arity(1);
         if (!/^[A-Za-z0-9_-]{1,128}$/.test(literal(0))) return error('optionTag requires a literal option ID');
         return 'string';
@@ -317,30 +318,30 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         return 'number';
       }
       if (node.name === 'weaponName' || node.name === 'weaponRange') {
-        // Task I7: the name or range text of the active weapon in the slot, absent while the slot is empty.
+        // The name or range text of the active weapon in the slot, absent while the slot is empty.
         arity(1);
         const slot = literal(0);
         if (!['primary', 'secondary'].includes(slot)) return error(`${node.name} requires "primary" or "secondary", not "${slot}"`);
         return { optional: 'string' };
       }
       if (node.name === 'hasEffectTag') {
-        // Task I7: whether the actor holds an effect carrying the tag (Effect.tags).
+        // Whether the actor holds an effect carrying the tag (Effect.tags).
         arity(1); check(node.args[0], 'string');
         return 'boolean';
       }
       if (node.name === 'effectState') {
-        // Task K9: the number state of the first effect of the key the actor holds, absent without one.
+        // The number state of the first effect of the key the actor holds, absent without one.
         arity(2); check(node.args[0], 'string');
         if (!/^[A-Za-z0-9_-]{1,128}$/.test(literal(1))) return error('effectState requires a literal state ID');
         return { optional: 'number' };
       }
       if (node.name === 'companionAvailable') {
-        // Task J2: whether the character's companion can act (declared, created, available, an unmarked Stress slot).
+        // Whether the character's companion can act (declared, created, available, an unmarked Stress slot).
         arity(0);
         return 'boolean';
       }
       if (node.name === 'companionTraining') {
-        // Task J2: how many times the companion was trained in the option with this ID.
+        // How many times the companion was trained in the option with this ID.
         arity(1); check(node.args[0], 'string');
         return 'number';
       }
@@ -398,7 +399,7 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         return 'number';
       }
       if (node.name === 'highest') {
-        // Task Z3: the `n` largest numbers of the array, largest first (equal numbers keep their order); all of them when n is larger.
+        // The `n` largest numbers of the array, largest first (equal numbers keep their order); all of them when n is larger.
         arity(2);
         const items = array(0);
         if (items.maxItems > 0 && !isAssignable(items.array, 'number')) return error('highest requires an array of number values');
@@ -425,13 +426,13 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         return type.optional;
       }
       if (node.name === 'rollRecord') {
-        // Task Z4: a number a requested roll carries by name (`requestRoll.record`), 0 when the roll carries none.
+        // A number a requested roll carries by name (`requestRoll.record`), 0 when the roll carries none.
         arity(2); check(node.args[0], 'roll');
         if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(literal(1))) return error('rollRecord requires a literal record name');
         return 'number';
       }
       if (node.name === 'effectParam') {
-        // Task L3: a saved binding (`params`) of the first held effect with the key, or the default of the same scalar type.
+        // A saved binding (`params`) of the first held effect with the key, or the default of the same scalar type.
         arity(3); check(node.args[0], 'string');
         if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(literal(1))) return error('effectParam requires a literal parameter name');
         const type = scalarOf(typeOf(node.args[2]));

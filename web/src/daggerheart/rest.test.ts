@@ -16,7 +16,7 @@ function rules(category: string, name: string): Automation {
   if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);
   return structuredClone(source.automation);
 }
-/** A hand-written v2 source (a fresh copy). */
+/** A hand-written automation source (a fresh copy). */
 const fixture = (name: keyof typeof FIXTURES) => structuredClone(FIXTURES[name]) as unknown as Automation;
 const feature = (name: string, category = 'ancestries') => ({ source: 'test', name, text: '', automation: rules(category, name) });
 
@@ -74,7 +74,7 @@ describe('daggerheart rests', () => {
     expect(c.hp.on).toBe(3);
   });
 
-  // The live v2 entries.
+  // The live entries.
   it('applies configured move modifiers and only consumes a benefit when its move is chosen (v2)', () => {
     const c = mockCharacter();
     c.hp.on = 4; c.stress.on = 4;
@@ -108,7 +108,7 @@ describe('daggerheart rests', () => {
     expect(c.inventory.find((i) => i.name === 'Potion of Stability')!.qty).toBe(0);
   });
 
-  // The live card is v2 (a rest.started choice whose restConfig cast names its action); it refuses an uncast rest.
+  // The live card has rules (a rest.started choice whose restConfig cast names its action); it refuses an uncast rest.
   it('requires host casting before a Safe Haven downtime checkbox can be resolved (v2)', () => {
     const c = mockCharacter();
     c.hope.on = 2;

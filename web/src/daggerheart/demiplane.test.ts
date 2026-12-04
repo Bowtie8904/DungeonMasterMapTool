@@ -438,7 +438,7 @@ describe('Demiplane reconstruction', () => {
     expect(c.className).toBe('Brawler');
     expect(c.traits.map(t => t.mod)).toEqual([1, 1, 0, 2, 0, -1]);
     expect(c.knownStances).toEqual(['Quick', 'Favored']);
-    // The Martial Artist stances are a v2 declaration in the live catalog (v1's import of the originals: rd5-v1-oracle.json).
+    // The Martial Artist stances are a rules declaration in the live catalog (the recorded originals: rd5-v1-oracle.json).
     expect(c.features.some(f => f.automation && Object.hasOwn(f.automation, 'rules') && stanceCatalog(f.automation).length)).toBe(true);
     expect(c.mancer?.done).toBe(true);
     source.engines.find(e => e.key === 'Quick')!.args.name = 'Unknown form';

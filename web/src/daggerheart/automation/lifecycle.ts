@@ -1,6 +1,6 @@
-// Effect lifecycle: runs the end conditions and `while` conditions of v2 effects held by a character sheet,
+// Effect lifecycle: runs the end conditions and `while` conditions of effects held by a character sheet,
 // and zeroes resources whose `while` condition is false. The Java host mirrors it in dmmt.online.automation.EffectLifecycle.
-// Contract: docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle (G3a)".
+// Contract: docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle".
 
 import type { CharacterSheet } from '../data';
 import { isObject } from '../../core/util/json';
@@ -33,7 +33,7 @@ export interface LifecycleResult {
   reports: string[];
 }
 
-/** A stored effect instance with v2 lifecycle data (v1 instances carry no `key`). */
+/** A stored effect instance with lifecycle data (an older stored instance carries no `key` and is skipped). */
 interface StoredEffect {
   id: string;
   key?: unknown;
@@ -52,7 +52,7 @@ function v2Effects(c: CharacterSheet): StoredEffect[] {
   return (c.effects as unknown as StoredEffect[]).filter(effect => isObject(effect) && typeof effect.key === 'string');
 }
 
-/** True when the sheet holds anything the lifecycle settles: a v2 effect with `while`, or a v2 resource with `while`. */
+/** True when the sheet holds anything the lifecycle settles: an effect with `while`, or a resource with `while`. */
 function settles(c: CharacterSheet, sources: readonly RuntimeSource[]): boolean {
   return v2Effects(c).some(effect => effect.while !== undefined) || sources.some(source => whileResources(source).length > 0);
 }
@@ -67,7 +67,7 @@ function whileResources(source: RuntimeSource): Extract<Step, { type: 'resource'
       step.type === 'resource' && step.while !== undefined && step.pool !== undefined));
 }
 
-/** The runtime source an effect's conditions are evaluated in: its own v2 automation, or an empty one with its params. */
+/** The runtime source an effect's conditions are evaluated in: its own automation, or an empty one with its params. */
 function effectSource(effect: StoredEffect, sources: readonly RuntimeSource[]): RuntimeSource {
   const key = `effect:${effect.id}`;
   const found = sources.find(source => source.key === key);
@@ -105,7 +105,7 @@ function remove(c: CharacterSheet, effect: StoredEffect, result: LifecycleResult
 const TRACK_FIELDS = { hp: 'hp', stress: 'stress', armor: 'armorTrack', hope: 'hope' } as const;
 
 /**
- * The consequences of an expiring v2 effect: each `effect.expired` rule of its own automation whose condition holds (read
+ * The consequences of an expiring effect: each `effect.expired` rule of its own automation whose condition holds (read
  * in the effect's scope, with `event.effect {key, kind, cause}`) applies its steps to the sheet in place, as the host's
  * `EffectLifecycle` does: a `change` of hp, stress or armor marks (`mark`, `clear`, `set`, capped by the slots), of Hope (`gain`,
  * `clear`, `set`, capped by the slots), or of a shared pool the effect declares or binds (`set`, `gain`, `clear`, `mark`; never
@@ -155,9 +155,8 @@ function expire(c: CharacterSheet, effect: StoredEffect, cause: 'duration' | 'li
 }
 
 /**
- * The effects a rest ends by their duration (`until` among `expiring`): every v2 effect's `effect.expired` consequences
- * with cause "duration", before the rest removes it (v1's `applyRest` marked Wild Surge's Stress there). Changes the sheet in
- * place; the caller removes the effects. Returns the consequences' report lines.
+ * The effects a rest ends by their duration (`until` among `expiring`): every effect's `effect.expired` consequences
+ * with cause "duration", before the rest removes it (Wild Surge marks its Stress there). Changes the sheet in place; the caller removes the effects. Returns the consequences' report lines.
  */
 export function expireForRest(c: CharacterSheet, expiring: readonly string[], keep?: ReadonlySet<string>): string[] {
   const result: LifecycleResult = { ended: [], zeroed: [], problems: [], reports: [] };
@@ -172,8 +171,8 @@ export function expireForRest(c: CharacterSheet, expiring: readonly string[], ke
 }
 
 /**
- * Runs the holder's end conditions for one event: every v2 effect with an end condition on `event.event` (holder ends; `actor:
- * "source"` ends are task K's) whose `when` holds and whose `unlessOption` the producing roll did not select counts the event;
+ * Runs the holder's end conditions for one event: every effect with an end condition on `event.event` (holder ends; `actor:
+ * "source"` ends are not run here) whose `when` holds and whose `unlessOption` the producing roll did not select counts the event;
  * on its `count`-th counted event (default 1) the effect ends. Counts below `count` are kept on the effect instance as
  * `endProgress` (by end condition index). DM-managed effects never end here. The sheet is changed in place; callers save it
  * as they save the rest of the change that produced the event. Effects whose conditions cannot be evaluated stay and are
@@ -214,7 +213,7 @@ export function endEffects(c: CharacterSheet, input: LifecycleEvent): LifecycleR
 
 /**
  * Settles state-based lifetimes after any change of the holder: an effect whose `while` is false ends (repeated until no
- * more end, since an ended effect can end another that requires it), then every pool shared by an active v2 source whose
+ * more end, since an ended effect can end another that requires it), then every pool shared by an active source whose
  * resource declares a false `while` is set to 0. Changes the sheet in place.
  */
 export function settleEffects(c: CharacterSheet): LifecycleResult {
@@ -272,11 +271,11 @@ export function applyLiteralTrackChange(c: CharacterSheet, step: Extract<Step, {
 }
 
 /**
- * The equipped armor's `armor.cleared` rules for one Armor clear of the holder (v1 `overflowHope`, which every v1 Armor clear
- * applied: damage rewards, rest repair, actions). `requested` is the number of slots the clear asked for and `cleared` the number it
+ * The equipped armor's `armor.cleared` rules for one Armor clear of the holder (every Armor clear
+ * applies them: damage rewards, rest repair, actions). `requested` is the number of slots the clear asked for and `cleared` the number it
  * cleared. Each rule whose condition holds (read with `event.armor {requested, cleared}`) applies its literal track changes to the
- * sheet in place; the report line names the armor's feature, else the armor, as v1 named it. A rule whose condition cannot be
- * evaluated changes nothing and adds a line naming the problem. The v2 runtime (`Execution.change`) and the host
+ * sheet in place; the report line names the armor's feature, else the armor. A rule whose condition cannot be
+ * evaluated changes nothing and adds a line naming the problem. The runtime (`Execution.change`) and the host
  * (`OnlineSessionServer.armorOverflowHope`) apply the same rules on their own Armor clears.
  */
 export function armorCleared(c: CharacterSheet, requested: number, cleared: number): string[] {
@@ -308,7 +307,7 @@ const pendingReports = new WeakMap<CharacterSheet, string[]>();
 
 /**
  * The report lines of consequences the browser's own settling applied (`syncEffectDependencies`), which have no
- * damage, rest or roll report to join: the sheet view takes them and posts them to the chat, as v1 posted Wild Surge's line.
+ * damage, rest or roll report to join: the sheet view takes them and posts them to the chat (Wild Surge's line, for one).
  */
 export function queueLifecycleReports(c: CharacterSheet, lines: readonly string[]): void {
   if (lines.length) pendingReports.set(c, [...pendingReports.get(c) ?? [], ...lines]);
@@ -386,12 +385,12 @@ export interface WatchRun { source: RuntimeSource; rule: Rule }
  * their edge between the sheet as it was (`before`) and as it is (`after`), in sheet and rule order (sources of `after`, then
  * sources only `before` held), with the same edge rule as the host (`watchTransitions`; a source absent from a state reads its
  * condition as false there). Conditions that cannot be evaluated keep their rule from running and are reported. The caller runs
- * each rule on the current sheet and commits it through the G1 batch (`v2WatchRules` in v2-sheet.ts).
+ * each rule on the current sheet and commits it through the host batch (`runWatchRules` in sheet/sheet-actions.ts).
  */
 export function watchRuns(before: CharacterSheet, after: CharacterSheet): { runs: WatchRun[]; problems: SourceProblem[] } {
   if (!holdsBrowserWatch(before) && !holdsBrowserWatch(after)) return { runs: [], problems: [] };
   // Only the watched state crosses an edge: `before` is read with the current definitions of the sources both states hold, so
-  // a catalog refresh that switches a source between v1 and v2 is no edge (and unchanged sources reuse their validation).
+  // a catalog refresh that switches a source between automation without and with `rules` is no edge (and unchanged sources reuse their validation).
   before = withCurrentDefinitions(before, after);
   const browserWatches = (c: CharacterSheet) => {
     const { sources } = sheetSources(c);

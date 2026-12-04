@@ -14,7 +14,7 @@ export function beastformPage(ctx: SheetCtx): HTMLElement {
   const form = c.effects.find(isTransformationEffect)!;
   const drop = el('button', { type: 'button', class: 'small' }, sharedText('sheet.beastform.drop', { form: transformationLabel(c)! }));
   drop.addEventListener('click', () => { c.effects = c.effects.filter(e => e !== form); ctx.render(); });
-  // A v2 form's features are nested sources of the effect; others are keyed by name.
+  // A form's features are nested sources of the effect; others are keyed by name.
   const rows = effectFeatures(form).map((f, i) => {
     const node = featureCard(f);
     const actions = actionRow(ctx, isAutomation(f.automation) ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);

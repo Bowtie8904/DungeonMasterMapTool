@@ -54,7 +54,7 @@ export function armorBadges(a: Armor): HTMLElement {
 
 /**
  * Whether a feature's automation offers its own actions, which replace the plain Hope "Use" button: an action rule, which the
- * feature's v2 row renders.
+ * feature's row renders.
  */
 export function offersActions(automation: Automation | undefined): boolean {
   if (!isAutomation(automation)) return false;
@@ -63,7 +63,7 @@ export function offersActions(automation: Automation | undefined): boolean {
 }
 
 /**
- * The Use button of a Hope feature without a v2 action (it only spends its Hope): the feature's own `texts.button`, else the
+ * The Use button of a Hope feature without an automation action (it only spends its Hope): the feature's own `texts.button`, else the
  * generic word.
  */
 export function hopeUseText(f: Feature): string {

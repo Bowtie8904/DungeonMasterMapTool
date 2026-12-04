@@ -1,11 +1,11 @@
-// Rolls and stat sources the rendered sheet offers for v2 sources: a v2 card's Spellcast roll with its Spellcast Difficulty, the
+// Rolls and stat sources the rendered sheet offers for automation sources: a card's Spellcast roll with its Spellcast Difficulty, the
 // reaction roll a chat prompt opens, spell damage counted by the Spellcast trait, a resource roll paid in gold, and the stat source
-// tooltip with a passive v2 modifier the sheet cannot fold.
+// tooltip with a passive modifier the sheet cannot fold.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from './automation/dispatch';
 import type { Automation } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { withTexts } from '../test-support/automation-texts';
 import type { RollMessage } from '../protocol';
@@ -34,9 +34,9 @@ function hero(setup: (c: CharacterSheet) => void = () => {}): CharacterSheet {
 function render(c: CharacterSheet) {
   const bus = new SheetBus();
   const rolls: RollRequest[] = [];
-  const commit = vi.fn(async (_request: V2CommitRequest) => true);
+  const commit = vi.fn(async (_request: CommitRequest) => true);
   const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onLog: () => {},
-    onV2Commit: commit, actorId: 'hero' }) as unknown as FakeElement;
+    onCommit: commit, actorId: 'hero' }) as unknown as FakeElement;
   return { bus, rolls, commit, root };
 }
 
@@ -92,7 +92,7 @@ describe('spell damage counted by the Spellcast trait', () => {
       expression: '1d12+1d12+3', rolls: [9, 4], total: 16, actorId: 'hero',
       source: 'action,spellcast,trait:Instinct,featureAction:card:Midnight Spirit:attack',
       breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [9], total: 9 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }] } as RollMessage;
-    const actions = await ui.bus.v2RollActions!(attack);
+    const actions = await ui.bus.rollActions!(attack);
     const button = actions.map(action => (action.element as unknown as FakeElement).buttons()[0]).find(item => item.text().startsWith('Midnight Spirit damage'))!;
     const clicked = button.click();
     await settle();

@@ -9,10 +9,10 @@ export type Trait = typeof TRAITS[number];
 /**
  * Core character tracks. `scars` (crossed-out Hope slots, at most the Hope total) and `permanentHp` (permanently marked
  * HP, at most the HP slots) are ownerless character pools modelled as core tracks ; they stay first-class sheet
- * fields. `gold` (the character's coins; task N2) is an ownerless core pool like Hope, but without a maximum. See
+ * fields. `gold` (the character's coins) is an ownerless core pool like Hope, but without a maximum. See
  * "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md. `companionStress` is the Stress track of the
  * character's companion (the sheet's `companion.stress`), present while an active source declares a companion and the
- * companion exists; see "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
+ * companion exists; see "Companion lifecycle" in docs/AUTOMATION_V2_SCHEMA.md.
  */
 export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp' | 'gold' | 'companionStress';
 export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp', 'gold', 'companionStress'] as const;
@@ -79,8 +79,7 @@ export type Trigger =
   | { type: 'passive' }
   | { type: 'action'; timing?: 'action' | 'downtime' | 'rest'; visibility?: 'sheet' | 'chat' | 'both';
       /**
-       * Also offer the action on another character's incoming-damage chat report (`allyDamage`, v1 roll triggers on the
-       * `incomingDamage` selector), where it runs as from its row.
+       * Also offer the action on another character's incoming-damage chat report (`allyDamage`), where it runs as from its row.
        */
       offer?: 'allyDamage' }
   | { type: 'roll'; phase: 'before' | 'after'; on: RollTarget;
@@ -92,7 +91,7 @@ export type Trigger =
       scope?: 'any' | 'sourceWeapon' | 'primaryWeapon' | 'secondaryWeapon' | 'anyWeapon';
       defaultOn?: boolean; section?: 'result' | 'feature' | 'other';
       /**
-       * After-roll claims (G2b). A rule is applied at most once per roll by each character unless `repeatable`; a rule in a
+       * After-roll claims. A rule is applied at most once per roll by each character unless `repeatable`; a rule in a
        * `group` also claims that group, so no rule of the group applies to that roll again. `groupScope: 'actor'` shares the
        * group across every source of the character (default `source`: the rules of this source).
        */
@@ -100,15 +99,15 @@ export type Trigger =
   | { type: 'event'; event: TriggerEvent; activation?: Activation; defaultOn?: boolean }
   /**
    * `given`: the edge counts only when this also holds on both sheet states, before and after the change (a source
-   * absent from a state fails it), so the rule reacts to `condition` alone while `given` stays true (v1 `sameArmor`: the same
-   * armor equipped before and after).
+   * absent from a state fails it), so the rule reacts to `condition` alone while `given` stays true (such as the
+   * same armor equipped before and after).
    */
   | { type: 'watch'; condition: Expression; edge: 'enter' | 'exit'; given?: Expression }
   /**
    * A chat claim: another character claims it from the chat report of a rule that invites it
    * (`Rule.invite`), and the claimant's sheet runs it for the claimant. `exclusive`: the first claim of the report closes every
    * other one; `sourceOnly`: only the character whose rule posted the report may claim it.
-   * `invitedBy` (an exact source tag such as `feat:Rally`, v1 `Automation.actionBenefits`) also offers the rule on the reports of
+   * `invitedBy` (an exact source tag such as `feat:Rally`) also offers the rule on the reports of
    * that other source of the same character. `opens`: once the claim is applied the
    * claimant's sheet opens an action rule of a feature the claim's own `applyEffect` granted.
    */
@@ -164,11 +163,11 @@ export interface Rule {
   texts?: Texts;
   presentation?: RulePresentation;
   /**
-   * The ID of a chat-visible action rule of the same source that the rule's chat report offers as a button (task G2e, v1
-   * `followUpAction` and `chatDamage`): the host attaches it to the report as `actionFollowUp`, and the button runs that rule.
+   * The ID of a chat-visible action rule of the same source that the rule's chat report offers as a button: the
+   * host attaches it to the report as `actionFollowUp`, and the button runs that rule.
    */
   followUp?: string;
-  /** Claims the rule's chat report offers to other characters: the host attaches them as v1's `actionBenefits`. */
+  /** Claims the rule's chat report offers to other characters: the host attaches them as `actionBenefits`. */
   invite?: Invite;
   steps: Step[];
 }
@@ -181,7 +180,7 @@ export interface Dice {
 
 /**
  * The dice of a `rollModifier`. `subtract` subtracts the dice from the roll instead of adding them (a penalty die
- * such as v1's `-1d6`); a `bonus` keeps its own sign, as v1's `-1d6+2` does. Only a before-roll rule subtracts dice.
+ * such as `-1d6`); a `bonus` keeps its own sign, as in `-1d6+2`. Only a before-roll rule subtracts dice.
  */
 export interface RollModifierDice extends Dice {
   subtract?: true;
@@ -265,15 +264,15 @@ export interface Effect {
   onlineCondition?: EffectTokenCondition;
   automation?: Automation;
   /**
-   * Task K2, a linked grant: while the holder carries this effect, the host gives each recipient the `effect` once (v1
-   * `witchGrant`). `to: "party"` is every saved player character of the campaign that is not disabled, the holder included.
+   * A linked grant: while the holder carries this effect, the host gives each recipient the `effect` once.
+   * `to: "party"` is every saved player character of the campaign that is not disabled, the holder included.
    * A recipient's copy names the holder as `sourceActorId`, lasts by its own duration and ends with this effect; a recipient
    * that removed it is not given it again. The linked effect cannot grant another. See the schema reference, "Linked grants
-   * and source ends (K2)".
+   * and source ends".
    */
   linked?: EffectLink;
   /**
-   * Task TX3c, a party grant (the Elemental Aura: Earth bonus, v1's host-built `DruidEffects` grant): while the holder carries this
+   * A party grant (the Elemental Aura: Earth bonus): while the holder carries this
    * effect, the host gives every party character (the holder included) one copy of `effect` per holder, which they cannot remove
    * (the effects list shows `dismiss` as the reason); it ends with this effect. Unlike `linked`, a copy is given again whenever it
    * is missing and names this effect's source, not its source instance. The granted effect cannot grant another.
@@ -359,8 +358,8 @@ export interface LinkedItem {
 export const DAMAGE_ADJUSTMENTS = ['reduce', 'halve', 'double', 'negate', 'thresholds', 'severity', 'hp',
   'replaceHp', 'armorSlots', 'anyArmorSlots', 'armorSeverity', 'saveArmor', 'blockArmor', 'markedHp', 'armorCost', 'markStress'] as const;
 /**
- * When a mitigation applies, checked by the code-owned damage resolution at its stage (v1 `MitigationWhen` and the
- * stage-dependent `MitigationOption` gates). See "Incoming damage and mitigation (L1)" in the schema reference.
+ * When a mitigation applies, checked by the code-owned damage resolution at its stage. See "Incoming damage and mitigation" in
+ * the schema reference.
  */
 export const DAMAGE_GATES = ['severity', 'armorMarked', 'lastArmor', 'lastHp', 'markingHp', 'minMarkedHp', 'avoidsAll',
   'finalSevere', 'noArmorSlot', 'marksHp', 'preserveOnHp', 'preserveOnDamage'] as const;
@@ -414,7 +413,7 @@ export type RestTable = { dice: Dice; outcomes: string[]; repeat?: Dice };
  * A companion training option. `choose` asks for a companion Experience (+1) or an attack step (damage die or range);
  * `stat` with `value` raises companion Stress slots or Evasion when trained, or (`hope`) gives the owner `value` extra Hope
  * slots while trained; `armored` lets an owner Armor Slot replace companion Stress; `rescue` is the last-HP rescue (roll a d6
- * per unmarked companion Stress slot, any 6 clears the last HP). `automation` is the option's own v2 source, active while
+ * per unmarked companion Stress slot, any 6 clears the last HP). `automation` is the option's own source, active while
  * trained (source kind `training`).
  */
 export interface CompanionOptionDef {
@@ -440,7 +439,7 @@ export type Step =
        */
       emptiesOffLoadout?: true }
   /**
-   * Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. Task Z1:
+   * Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`.
    * `actor: "source"` binds, in a held effect instance that names its applier (`sourceActorId`), the pool of that character:
    * the holder reads and spends a host-kept mirror of it (`sourcePoolKey`), which the host keeps equal to that character's pool
    * while that character still holds the source that applied the effect (else 0) and whose spends it applies to that pool. Such a pool can only
@@ -460,13 +459,13 @@ export type Step =
   /**
    * This source's entities named `name` are counted in its resource `resource` (a local resource, or a pool it shares
    * or binds with write access), which a `summonEntities` step of any active source adds to. A declaration: directly in an
-   * unconditional passive rule. See "Entities (J0)" in the schema reference.
+   * unconditional passive rule. See "Entities" in the schema reference.
    */
   | { type: 'entityPool'; resource: string; name: string }
   /**
    * The source gives the character a companion (the sheet's `companion` record) with these base statistics, damage
    * die and range ladders and training options; the code-owned companion lifecycle reads it. A declaration: directly in an
-   * unconditional passive rule, at most one per source. See "Companion lifecycle (J2)" in the schema reference.
+   * unconditional passive rule, at most one per source. See "Companion lifecycle" in the schema reference.
    */
   | { type: 'companion'; evasion: number; stress: number; maxStress: number; damage: string; range: string;
       dice: string[]; ranges: string[]; options: CompanionOptionDef[];
@@ -500,22 +499,22 @@ export type Step =
       /** The confirmation asked before the companion takes the damage. */
       confirm?: string }
   /**
-   * A transformation form of the form family `group` that this source makes available to the character (v1
-   * `BeastformDef`). An `evolved` form takes the statistics and features of an ordinary form of at most `maxTier` the player picks,
+   * A transformation form of the form family `group` that this source makes available to the character. An
+   * `evolved` form takes the statistics and features of an ordinary form of at most `maxTier` the player picks,
    * plus its bonuses; a `hybrid` form combines `count` ordinary forms of at most `maxTier`, choosing `advantages` of their
    * advantages and `features` of their features, for `stress` more Stress. A declaration: directly in an unconditional passive rule.
-   * See "Transformations (J1)" in the schema reference.
+   * See "Transformations" in the schema reference.
    */
   | FormStep
   /**
-   * While this source is active, a `transform` of `group` into one of `forms` does not pay its waivable Stress (v1
-   * `beastformFree`, Puddleduck's Fins). A declaration: directly in an unconditional passive rule.
+   * While this source is active, a `transform` of `group` into one of `forms` does not pay its waivable Stress (such as
+   * Puddleduck's Fins). A declaration: directly in an unconditional passive rule.
    */
   | { type: 'formWaiver'; group: string; forms: string[] }
   /**
    * The player picks a form of `group` (one the active sources declare, or with `catalog` one the served class catalog
-   * declares; `form` fixes it) and the run applies the composed form effect, named `<label>: <form>` (v1 `beastform`, `evolution`
-   * and `assumeBeastform` actions). `stress` is paid after the choice unless a `formWaiver` covers the form; a hybrid form adds its
+   * declares; `form` fixes it) and the run applies the composed form effect, named `<label>: <form>`.
+   * `stress` is paid after the choice unless a `formWaiver` covers the form; a hybrid form adds its
    * own Stress. `evolution` also raises a trait the player picks by 1 while the form lasts. Action rules only.
    */
   | { type: 'transform'; group: string; label: string; evolution?: true; form?: string; catalog?: true; stress?: number;
@@ -523,7 +522,7 @@ export type Step =
   | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
       /**
        * A clearable number state: it may hold no value; it reads as an optional number. initial is then optional.
-       * String and enum states may be optional too (a choice not made yet, v1 `elementChoice`).
+       * String and enum states may be optional too (a choice not made yet, such as an element choice).
        */
       optional?: true;
       /** Derived (never saved) upper bound of a number state, shown beside its value. */
@@ -565,13 +564,13 @@ export type Step =
        * after the commit.
        */
       host?: true;
-      /** The v1 action ID: the posted roll is also tagged `featureAction:<source key>:<action>`, as v1's host tags it. */
+      /** The source action ID: the posted roll is also tagged `featureAction:<source key>:<action>`. */
       action?: string }
   | { type: 'require'; when: BooleanValue; unavailable: string }
   | { type: 'requestDamage'; dice?: Dice; damageType?: 'physical' | 'magic'; fixed?: boolean; extraDice?: number; spellcastCount?: boolean;
       /** The dialog opens as a critical hit when this is true. */
       critical?: BooleanValue;
-      /** A spell's damage: tagged `spelldamage` and titled by the rule's label, as v1's chat-card feature damage. */
+      /** A spell's damage: tagged `spelldamage` and titled by the rule's label. */
       spell?: boolean;
       /** `event`: the damage of the weapon of the roll the after-roll rule reacts to, instead of `dice`. */
       weapon?: 'event';
@@ -605,7 +604,7 @@ export type Step =
   | { type: 'rollTrait'; trait: Value }
   | { type: 'rollModifier'; value?: NumberValue; dice?: RollModifierDice;
       /**
-       * The ID of a pool whose dice these are. The roll owner marks the contribution with v1's
+       * The ID of a pool whose dice these are. The roll owner marks the contribution with the
        * "Dice resource" note, and after-roll rules of any source read its dice as `event.roll.dice[].resource`.
        */
       diceResource?: string }
@@ -633,8 +632,8 @@ export type Step =
   | { type: 'rollReward'; hope?: number; stress?: number; instead?: true }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   /**
-   * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus`, `reroll` and `extraDie` (task
-   * G2e: an extra Hope or Fear die, the higher one is kept) to the posted roll; `repeat` makes the roll owner post the roll again as a
+   * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus`, `reroll` and `extraDie` (an
+   * extra Hope or Fear die, the higher one is kept) to the posted roll; `repeat` makes the roll owner post the roll again as a
    * new roll (`die: 'hope'` only a new Hope die). `helperDie` is a helper's advantage die of `size`: the roll
    * counts as an advantage roll, the die is rolled beside the roller's own advantage die (when the roller also has advantage of their
    * own), and only the highest advantage die counts; when the roll has no advantage (cancelled by disadvantage) no die is rolled.
@@ -652,7 +651,7 @@ export type Step =
    * After a roll, the player picks `count` of the event roll's kept dice that `where` selects, and
    * the host posts the roll again as a new roll without them (no new faces; `label` replaces the roll's label, `consequence` is
    * its feature line under the source's name). At least one selected die must remain. `as` binds the number of selected dice
-   * that remain in the new roll. See "Multi-target dice (H1)" in the schema reference.
+   * that remain in the new roll. See "Multi-target dice" in the schema reference.
    */
   | { type: 'repostRoll'; where: BooleanValue; count: number; prompt: string; label?: string; consequence?: string;
       unavailable?: string; as?: string }
@@ -677,8 +676,8 @@ export type Step =
    * The dice the code-owned damage resolution rolls for the mitigation of a `damage.before` rule.
    * Without `success` their total reduces the damage, beside the damage reductions. With `success` each die at or above it is
    * a hit: the rule's `severity`, `hp`/`markedHp` and `saveArmor` adjustments are multiplied by the hits (`each`), or by 1 when
-   * any die hits. `dice.count` sees `event.damage.markedHp` as the HP the damage marks at the stage that reads it (v1 `count:
-   * "hp"`). `as` binds the dice the resolution counted (a roll value) for the rule's consequence steps.
+   * any die hits. `dice.count` sees `event.damage.markedHp` as the HP the damage marks at the stage that reads it.
+   * `as` binds the dice the resolution counted (a roll value) for the rule's consequence steps.
    */
   | { type: 'damageDice'; dice: Dice; success?: number; each?: boolean; as?: string;
       /** The dialog shows no faces and the host rolls the dice when the damage commits. */
@@ -733,8 +732,8 @@ export type Step =
       min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
       inline?: { default?: string | Expression; ariaLabel?: string } }
   /**
-   * `from`: `connectedParty` (characters of connected players), `allActors` (every active character with a sheet) or `anyActor` (task
-   * K8: every active actor, NPC tokens and characters without a sheet included, which are known by identity only: `sheetless`).
+   * `from`: `connectedParty` (characters of connected players), `allActors` (every active character with a sheet) or `anyActor`
+   * (every active actor, NPC tokens and characters without a sheet included, which are known by identity only: `sheetless`).
    */
   | { type: 'selectTargets'; prompt: string; from: 'connectedParty' | 'allActors' | 'anyActor'; includeSelf: boolean;
       min: NumberValue; max: NumberValue; maxLimit?: number; filter?: BooleanValue;
@@ -775,14 +774,14 @@ export type Step =
    * The rule is a way to Help an Ally. The sheet runs it from its core Help an Ally dialog, which
    * picks the ally; the commit names that ally, and the host gives the ally a one-use help effect whose before-roll option adds a
    * `helperDie` of at least `die` (raised by the helper's active `helpDie` declarations) to their next action roll (`spellcastOnly`:
-   * their next Spellcast action roll). Directly in an action rule, at most one per rule. See "Help an Ally (K1)" in the schema reference.
+   * their next Spellcast action roll). Directly in an action rule, at most one per rule. See "Help an Ally" in the schema reference.
    */
   | { type: 'helpAlly'; die: HelpDie; spellcastOnly?: true }
   /** While the passive rule applies, help this character gives uses at least a d`die` advantage die. */
   | { type: 'helpDie'; die: HelpDie }
   /**
-   * Help this character gives also offers the ally each of the helper's Experiences, for 1 Hope of the ally (v1
-   * `helpAllyExperience`). A host-read marker: directly in an unconditional passive rule.
+   * Help this character gives also offers the ally each of the helper's Experiences, for 1 Hope of the ally. A host-read marker:
+   * directly in an unconditional passive rule.
    */
   | { type: 'helpExperiences' }
   /**
@@ -821,14 +820,14 @@ export type Step =
    * Replaces the acting character's ancestry with `ancestry` (a served ancestry name, or the character's own
    * `character.ancestry`, which may be a mixed "A / B") keeping only its feature `feature` (one of `ancestryFeatures(ancestry)`).
    * Core-owned: the heritage rows, the HP, Stress and Evasion creation grants and the effects of features the character loses
-   * change as v1's `replaceAncestry` (rules.ts) changes them; the host applies it with the run's commit. Action rules only.
+   * change as `replaceAncestry` (rules.ts) changes them; the host applies it with the run's commit. Action rules only.
    */
   | { type: 'replaceAncestry'; ancestry: string | Expression; feature: string | Expression }
   /**
    * Refreshes the limited uses of the acting character as if it had taken a rest: every
-   * spent use whose reset period is `shortRest` or `rest` (`through: "long"`: also `longRest`) is cleared, on every source (v2
-   * counters and the legacy `usage` map) except the running source itself. The host applies it with the run's commit. In an action
-   * rule or a rest choice (which the rest dialog runs on the rest's copy of the sheet).
+   * spent use whose reset period is `shortRest` or `rest` (`through: "long"`: also `longRest`) is cleared, on every source
+   * (automation counters and the legacy `usage` map) except the running source itself. The host applies it with the run's commit.
+   * In an action rule or a rest choice (which the rest dialog runs on the rest's copy of the sheet).
    */
   | { type: 'refreshUses'; through: 'short' | 'long' }
   /**
@@ -840,14 +839,14 @@ export type Step =
   | { type: 'rerollRestDie'; keep: 'higher' }
   /**
    * The player picks one spent limited use of the acting character or of another
-   * character with a host-linked copy (`ActorSnapshot.spentUses`: a v1 `usage` entry or a v2 counter whose period is a rest, scene or
-   * session) and that use is restored. It emits `{type: "restoreUse", source, holder, key, used, name}`; the host lowers that use by
+   * character with a host-linked copy (`ActorSnapshot.spentUses`: a legacy `usage` entry or a counter whose period is a rest, scene
+   * or session) and that use is restored. It emits `{type: "restoreUse", source, holder, key, used, name}`; the host lowers that use by
    * one on the holder's live sheet in the run's commit, only from a rule that declares the step (403), and refuses a use that is no
    * longer spent as listed (409). In an action or after-roll rule.
    */
   | { type: 'restoreUse'; prompt: string };
 
-/** A spent limited use of a character as its host-linked copy lists it (`restoreUse`; v1 Invigoration's listing). */
+/** A spent limited use of a character as its host-linked copy lists it (`restoreUse`). */
 export interface SpentUse { key: string; name: string; text?: string; used: number; max: number; per: string }
 
 /** The reset periods a `refreshUses` step clears. */
@@ -895,7 +894,7 @@ export interface AutomationPresentation {
   /**
    * Editable number fields of declared number states on the source row ; blank clears an optional state. An
    * enum state is a choice field (a select of its values); `once` (optional states only) shows the field read-only once it holds
-   * a value, as v1's set-once choices.
+   * a value (a set-once choice).
    */
   stateFields?: { state: string; label: string; once?: true }[];
   /**

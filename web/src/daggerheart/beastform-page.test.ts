@@ -11,7 +11,7 @@ import { buildRequestBatch } from './automation/batch';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { runRule, type Operation, type RuntimeContext } from '../automation/runtime';
 import type { Effect } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { catalogFormSteps } from './druid';
 import type { CompendiumFile } from './compendium';
@@ -26,7 +26,7 @@ import type { Automation } from '../automation/schema';
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/beastform-page-batches.json', import.meta.url));
 
 type Entry = { id: string; features?: Array<{ name: string; automation?: Automation }> };
-/** The class catalog as it is served (the released v2 Druid). */
+/** The class catalog as it is served (the released Druid). */
 const catalog = JSON.parse(liveCatalogText('classes')) as { entries: Entry[] };
 const beastform = () => catalog.entries.find(entry => entry.id === 'druid')!.features!.find(f => f.name === 'Beastform')!;
 
@@ -68,11 +68,11 @@ async function page(c: CharacterSheet) {
   const bus = new SheetBus();
   const rolls: RollRequest[] = [];
   const shared: SharedEntry[] = [];
-  const commits: V2CommitRequest[] = [];
+  const commits: CommitRequest[] = [];
   const logs: string[] = [];
   const root = renderSheetView({ character: c, bus, actorId: 'ACTOR', onRoll: request => { rolls.push(request); return true; },
     onShare: entry => { shared.push(entry); }, onLog: text => { logs.push(text); },
-    onV2Commit: async request => { commits.push(request); return true; }, v2CommitReports: true }) as unknown as FakeElement;
+    onCommit: async request => { commits.push(request); return true; }, commitPostsReports: true }) as unknown as FakeElement;
   await settle();
   await root.buttons().find(button => button.text().startsWith('Beastform'))!.click();
   await settle();

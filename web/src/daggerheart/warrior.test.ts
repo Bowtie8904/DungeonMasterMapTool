@@ -22,7 +22,6 @@ function warrior(subclass = 'slayer') {
   return c;
 }
 
-// The v1 Warrior roll options, triggers, dice resources and downtime grants were retired.
 describe('Warrior automation', () => {
   it('ignores burden in equipment and creation, but not for other classes', () => {
     const c = warrior();

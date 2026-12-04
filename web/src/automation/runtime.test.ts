@@ -328,7 +328,7 @@ describe('v2 runtime: interactions', () => {
       .toMatchObject({ code: 'value', message: 'Requested roll: total must be a finite number' });
   });
 
-  it('lets runs made inside a requested roll start from the staged state and join the run (F1)', async () => {
+  it('lets runs made inside a requested roll start from the staged state and join the run', async () => {
     const src = source({ rules: [action([{ type: 'spend', resource: { track: 'hope' }, amount: 1 },
       { type: 'requestRoll', trait: 'Agility', as: 'r' }, { type: 'spend', resource: { track: 'hope' }, amount: 1 }])] });
     const roll = { kind: 'action', tags: [], weapon: false, magic: false, total: 14, hasDuality: true, hope: 8, fear: 4,
@@ -353,7 +353,7 @@ describe('v2 runtime: interactions', () => {
     expect(lost.operations.filter(op => op.type === 'spend')).toHaveLength(2);
   });
 
-  it('runs requestRoll only in action rules, also when a template reaches it from a roll rule (F1)', async () => {
+  it('runs requestRoll only in action rules, also when a template reaches it from a roll rule', async () => {
     const templates: Template[] = [{ id: 'ask', parameters: {}, steps: [{ type: 'requestRoll', trait: 'Agility', as: 'r' }] }];
     const requestRoll = () => { throw new Error('must not be asked'); };
     for (const trigger of [{ type: 'roll', phase: 'before', on: 'action', activation: 'optional' },

@@ -33,13 +33,13 @@ const byName = (c: CharacterSheet, name: string): [string, SourceState] =>
 const id = (rows: Array<{ name: string; instanceId?: string }>, name: string, nth = 0) =>
   rows.filter(row => row.name === name)[nth].instanceId!;
 
-/** A v2 source declaring the given counters, resources and state slots. */
+/** An automation source declaring the given counters, resources and state slots. */
 const declares = (slots: { counters?: string[]; resources?: string[]; state?: string[] }) => auto({ rules: [{ id: 'slots',
   trigger: { type: 'passive' }, steps: [...(slots.counters ?? []).map(id => ({ type: 'counter', id, max: 1, per: 'rest' })),
     ...(slots.resources ?? []).map(id => ({ type: 'resource', id })), ...(slots.state ?? []).map(id => ({ type: 'state', id }))] }] });
 
 /**
- * A saved sheet whose v2 sources declare the slots the sheet's own fields seed (`usage`, `resources`, the known stances, the unarmed
+ * A saved sheet whose automation sources declare the slots the sheet's own fields seed (`usage`, `resources`, the known stances, the unarmed
  * trait, the element, Vitality's benefits, a card's banish difficulty, an effect's counter): a migrated sheet keeps them there.
  */
 function legacySheet(): CharacterSheet {
@@ -596,7 +596,7 @@ describe('state source limit', () => {
     expect(JSON.stringify(c.automationState)).toBe(json);
     expect(normalizeSheet(JSON.parse(JSON.stringify(c)), 'Hero').automationState).toEqual(before);
 
-    // A removed source's saved v2 record is retained (it is not a mirror), so the record goes too.
+    // A removed source's saved automation record is retained (it is not a mirror), so the record goes too.
     c.effects.splice(1, 1);
     delete sources(c)['effect:tick-1'];
     expect(syncAutomationState(c)).toBeUndefined();

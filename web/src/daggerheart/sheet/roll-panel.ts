@@ -1,4 +1,4 @@
-// The v2 roll options of a roll dialog: the rows of a roll's before-roll rules, their preview, costs and blockers, and
+// The roll options of a roll dialog: the rows of a roll's before-roll rules, their preview, costs and blockers, and
 // staging and committing the selected options once the roll was sent.
 import { walkSteps } from '../../automation/step-tree';
 import { confirmDialog, noticeDialog } from '../../dialogs';
@@ -8,7 +8,7 @@ import { sheetSources } from '../automation/dispatch';
 import type { JsonValue } from '../../automation/evaluate';
 import { unavailableCommit } from '../automation/interactions';
 import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type Interactions, type NestedRuns, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
-import { commitRun, emptyBeforeRollFold, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, rollModifierParts, rollModifierValues, outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollVotes, ruleCost, ruleRollTitle, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView, type RollVotes, type SurfaceLabels, type V2CommitRequest, type V2CommitRun } from '../automation/surfaces';
+import { commitRun, emptyBeforeRollFold, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, rollModifierParts, rollModifierValues, outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollVotes, ruleCost, ruleRollTitle, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView, type RollVotes, type SurfaceLabels, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { type Rule, type Step } from '../../automation/schema';
 import { NESTED_OPTION_TABLE } from '../../automation/validate';
 import { inlineMessage, rollOptionRow } from '../automation/widgets';
@@ -18,9 +18,9 @@ import { sourceInstances } from '../automation-state';
 import type { CharacterSheet } from '../data';
 import { rollOptionSourceIndex, type ExperienceCost, type ExtraDamagePool } from '../engine';
 import { sheetRollEvent, type SheetRollInput } from '../sheet-roll-event';
-import { interactionsFor, runtimeContext, sourceLabels, contributionOptionTag, v2RollSource, type V2SheetOptions } from './automation-context';
+import { interactionsFor, runtimeContext, sourceLabels, contributionOptionTag, automationRollSource, type AutomationSheetOptions } from './automation-context';
 
-export interface V2RollPanel {
+export interface RollPanel {
   /** Option rows, appended to the roll dialog's option fieldset. */
   element: HTMLElement;
   /** Settles once the rows are rendered. */
@@ -30,20 +30,20 @@ export interface V2RollPanel {
   /** Advantage suggestion of the selected options and the hidden rules that apply. */
   votes(): RollVotes;
   blocker(groups?: readonly string[]): string | undefined;
-  preview(): { value: number; dice: string[]; parts: RollContribution[]; records: V2ModifierPart[] };
+  preview(): { value: number; dice: string[]; parts: RollContribution[]; records: ModifierPart[] };
   costs(): CostPart[];
   offersExperience(): boolean;
-  experiences(): V2ExperienceReplacement[];
-  refunds(): V2ExperienceRefund[];
+  experiences(): ExperienceReplacement[];
+  refunds(): ExperienceRefund[];
   /** The trait the selected options make the roll use instead of its own (`rollTrait`); the first selected option wins. */
   rollTrait(): { trait: string; rank: number } | undefined;
   /** `outgoingDamage` settings of the selected options: applied to a damage roll, or carried from an attack to its damage. */
   outgoing(): OutgoingDamageSetting[];
   /** Refills the Damage die controls of options that maximize a die with the dice of the damage expression being built. */
   refreshMaximizable(dice: ReadonlyArray<{ index: number; sides: number }>): void;
-  /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
+  /** Extra damage pools of passive `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
-  /** True when an active passive v2 `damageRules typeChoice` offers the physical/magic damage type choice. */
+  /** True when an active passive `damageRules typeChoice` offers the physical/magic damage type choice. */
   damageTypeChoice(): boolean;
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
   onToggle(listener: (advantage: boolean) => void): void;
@@ -56,7 +56,7 @@ export interface V2RollPanel {
    * staged state, and folds their roll changes. Commits nothing. Resolves `""` when the player cancelled,
    * otherwise the error to show. Once a stage was committed it resolves that stage again without running.
    */
-  stage(): Promise<V2RollStage | string>;
+  stage(): Promise<RollStage | string>;
   /**
    * Commits every run of a stage in one request, and only when it has state changes. Resolves null once applied, `""`
    * when the commit callback did not apply it (and told the player), and otherwise the problem to show; a failed or
@@ -66,7 +66,7 @@ export interface V2RollPanel {
    * The roll owner calls it only after the roll was sent: nothing host-bound comes
    * before the roll, so a commit the host rejects leaves the roll in chat, unpaid.
    */
-  commit(stage: V2RollStage): Promise<string | null>;
+  commit(stage: RollStage): Promise<string | null>;
   /**
    * Holds the automatic after-roll triggers of the roll about to be sent until `until` settles. The roll owner calls it right
    * before the send, with the stage's commit to come, so the triggers start from the committed sheet.
@@ -80,24 +80,24 @@ export interface V2RollPanel {
    * send and a retry never rolls again. A declined or failed commit can be retried with the same result. Resolves once
    * settled; problems are shown to the player, since the roll is already in chat.
    */
-  afterSend(stage: V2RollStage): Promise<void>;
+  afterSend(stage: RollStage): Promise<void>;
 }
 
-export interface V2ExperienceReplacement extends ExperienceCost { source: string; rule: string }
-export interface V2ExperienceRefund { source: RuntimeSource; dice: string; min: number }
-export interface V2ModifierPart { source: RuntimeSource; rule: string; contribution: RollContribution; dice: string[] }
-export interface V2SelectedOption { source: RuntimeSource; rule: string; optionId: string; ownUses: boolean }
+export interface ExperienceReplacement extends ExperienceCost { source: string; rule: string }
+export interface ExperienceRefund { source: RuntimeSource; dice: string; min: number }
+export interface ModifierPart { source: RuntimeSource; rule: string; contribution: RollContribution; dice: string[] }
+export interface SelectedOption { source: RuntimeSource; rule: string; optionId: string; ownUses: boolean }
 
 /** Staged before-roll runs and the roll changes they fold into the outgoing roll. */
-export interface V2RollStage {
+export interface RollStage {
   /** Difficulty, advantage and Duality-die changes of every run. */
   fold: BeforeRollFold;
   /** Roll modifier contributions in run order, with their chat roll sources. */
   parts: RollContribution[];
   /** Concrete modifier values for the combined roll expression. */
-  modifier: { value: number; merged: V2ModifierPart[]; separate: RollContribution[] };
-  experiences: V2ExperienceReplacement[];
-  options: V2SelectedOption[];
+  modifier: { value: number; merged: ModifierPart[]; separate: RollContribution[] };
+  experiences: ExperienceReplacement[];
+  options: SelectedOption[];
   /** Linked damage of the staged options (`outgoingDamage.linkedDamage`), carried by a duality roll as its `linkedDamage:N` tag. */
   linkedDamage?: number;
   /**
@@ -113,9 +113,9 @@ export interface V2RollStage {
   /** The shown name of the option whose `rerollBelow` is the largest, which labels the host's reroll note. */
   rerollBelowLabel?: string;
   /** One run per applied rule, before the send. */
-  request: V2CommitRequest;
+  request: CommitRequest;
   /** Selected options that roll a table: run after a successful send (`afterSend`), in selection order. */
-  postSend: V2PostSendOption[];
+  postSend: PostSendOption[];
   /** The pre-payment roll snapshot the options' modifiers read. */
   rollSnapshot: WorkflowState;
 }
@@ -124,7 +124,7 @@ export interface V2RollStage {
  * A selected option that runs after the send, with the inline answers it was staged with. `split`: only its steps from the
  * table onward run after the send (the steps before were committed with the stage), seeing `results` that those bound.
  */
-export interface V2PostSendOption { source: string; rule: string; text: string; amount?: { binding: string; value: number }; choices: [string, string][];
+export interface PostSendOption { source: string; rule: string; text: string; amount?: { binding: string; value: number }; choices: [string, string][];
   split?: boolean; results?: Record<string, JsonValue> }
 
 /** Options that roll a table run (from the table onward) after the send, so a table is rolled only once the roll was sent. */
@@ -155,16 +155,16 @@ export function addRollParts(request: { expression: string; contributions?: Roll
 }
 
 /**
- * v2 roll options for a roll about to be made, or undefined when the sheet has no v2 sources. `nested` is the workflow that
+ * Roll options for a roll about to be made, or undefined when the sheet has no automation sources. `nested` is the workflow that
  * requested the roll: options are previewed and staged from its staged state and join it instead of committing separately.
  */
-export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: SheetRollInput, nested?: NestedRuns): V2RollPanel | undefined {
+export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, input: SheetRollInput, nested?: NestedRuns): RollPanel | undefined {
   if (!sheetSources(c).sources.length) return undefined;
   /**
    * A context on the state the options start from: the requesting workflow's staged state while it waits for this roll, otherwise
    * the sheet's (a damage dialog's workflow commits before the roll is posted, so its post-send options start from the sheet).
    */
-  const context = (sheet: CharacterSheet, options: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) => {
+  const context = (sheet: CharacterSheet, options: AutomationSheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) => {
     const ctx = runtimeContext(sheet, options, sources, interactions);
     if (nested?.pending()) ctx.state = nested.state();
     return ctx;
@@ -178,9 +178,9 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
   const listeners: ((advantage: boolean) => void)[] = [];
   let pools: ExtraDamagePool[] = [];
   let typeChoice = false;
-  let refunds: V2ExperienceRefund[] = [];
+  let refunds: ExperienceRefund[] = [];
   let resourceValues = new Map<string, number>();
-  let committed: V2RollStage | undefined;
+  let committed: RollStage | undefined;
   let joined = false;
   /**
    * Dice rolled by staged option runs, per row and in roll order. A table is rolled
@@ -278,7 +278,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       passiveDamageTypeChoice(context(c, opts, all), all, input.weapon?.instanceId)])
       .then(([found, choice]) => {
         pools = found.map(({ source, pool }) => {
-          const rollSource = v2RollSource(c, source);
+          const rollSource = automationRollSource(c, source);
           return { ...pool, ...rollSource && { rollSource } };
         });
         typeChoice = choice;
@@ -356,7 +356,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
    * drew for it first, so a re-stage, a retried send or the post-send run never gets a new result. Resolves the error to show,
    * or "" when the player cancelled.
    */
-  const runOption = async (sources: readonly RuntimeSource[], option: V2PostSendOption, state: WorkflowState | undefined,
+  const runOption = async (sources: readonly RuntimeSource[], option: PostSendOption, state: WorkflowState | undefined,
     rollSnapshot: WorkflowState, part: 'all' | 'prefix' | 'suffix' = 'all'): Promise<string | { source: RuntimeSource; rule: Rule;
       labels: SurfaceLabels; ctx: RuntimeContext; result: Extract<Awaited<ReturnType<typeof runRule>>, { status: 'completed' }> }> => {
     const source = sources.find(item => item.key === option.source);
@@ -370,7 +370,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     const ranSource: RuntimeSource = ranRule === rule ? source
       : { ...source, automation: { ...source.automation, rules: source.automation.rules.map(item => item === rule ? ranRule : item) } };
     const labels = sourceLabels(c, source);
-    const ctx = context(c, opts, sources, interactionsFor(opts, option.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
+    const ctx = context(c, opts, sources, interactionsFor(opts, option.text, ruleRollTitle(source, rule, labels), automationRollSource(c, source)));
     ctx.rollSnapshot = rollSnapshot;
     const key = `${source.key}\n${rule.id}\n${part}`;
     const faces = stagedDice.get(key) ?? [];
@@ -408,7 +408,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     count: () => element.children.length,
     votes: () => rollVotes(selected().map(row => row.view.rule)),
     blocker,
-    preview: () => selected().reduce<{ value: number; dice: string[]; parts: RollContribution[]; records: V2ModifierPart[] }>((result, row) => {
+    preview: () => selected().reduce<{ value: number; dice: string[]; parts: RollContribution[]; records: ModifierPart[] }>((result, row) => {
       const value = row.preview?.value ?? row.view.preview?.value ?? row.view.value ?? 0;
       const dice = row.preview?.dice ?? row.view.preview?.dice ?? row.view.dice;
       result.value += value;
@@ -462,11 +462,11 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       const sources = sheetSources(c).sources;
       if (committed) return committed;
       const fold = emptyBeforeRollFold();
-      const runs: V2CommitRun[] = [];
+      const runs: CommitRun[] = [];
       const parts: RollContribution[] = [];
-      const modifier = { value: 0, merged: [] as V2ModifierPart[], separate: [] as RollContribution[] };
-      const experiences: V2ExperienceReplacement[] = [];
-      const options: V2SelectedOption[] = [];
+      const modifier = { value: 0, merged: [] as ModifierPart[], separate: [] as RollContribution[] };
+      const experiences: ExperienceReplacement[] = [];
+      const options: SelectedOption[] = [];
       let linkedDamage: number | undefined;
       let linkedDamageSource: string | undefined;
       let rerollBelow: number | undefined;
@@ -475,9 +475,9 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       if (selectionProblem) return selectionProblem;
       let state: WorkflowState | undefined;
       const rollSnapshot = context(c, opts, sources).state;
-      const postSend: V2PostSendOption[] = [];
+      const postSend: PostSendOption[] = [];
       for (const { view, amount, choices } of selected()) {
-        const option: V2PostSendOption = { source: view.source.key, rule: view.rule.id, text: view.text,
+        const option: PostSendOption = { source: view.source.key, rule: view.rule.id, text: view.text,
           ...view.amount && amount && { amount: { binding: view.amount.binding, value: amount.valueAsNumber } },
           choices: [...choices ?? []].map(([binding, select]) => [binding, select.value]) };
         const current = sources.find(item => item.key === option.source)?.automation.rules.find(item => item.id === option.rule);
@@ -525,7 +525,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         if (afterSend) postSend.push({ ...option, split });
         if (!afterSend || split)
           runs.push(commitRun(ctx, source, rule, staged, labels, { label: view.text, event: { roll: event.roll }, phase: 'before' }));
-        const rollSource = v2RollSource(c, source);
+        const rollSource = automationRollSource(c, source);
         // The option's own roll tag on its contribution, which the host keeps on the breakdown entry (RollDie.option).
         const optionTag = contributionOptionTag(c, source, rule.presentation?.optionId);
         // A combo or matching-dice option always sends exactly one marked contribution of its own, where the host puts its
@@ -584,7 +584,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       const title = stage.postSend.map(option => option.text).join(', ');
       for (;;) {
         const sources = sheetSources(c).sources;
-        const runs: V2CommitRun[] = [];
+        const runs: CommitRun[] = [];
         let state: WorkflowState | undefined;
         for (const option of stage.postSend) {
           const ran = await runOption(sources, option, state, stage.rollSnapshot, option.split ? 'suffix' : 'all');
@@ -595,7 +595,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           runs.push(commitRun(ran.ctx, ran.source, ran.rule, ran.result, ran.labels, { label: option.text, event: { roll: event.roll }, phase: 'before' }));
           state = ran.result.state;
         }
-        const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: title, runs, reports: [] };
+        const request: CommitRequest = { actor: context(c, opts, sources).actor, sources, label: title, runs, reports: [] };
         if (!needsCommit(request)) return;
         // Inside a requested roll the workflow still waits for the roll, so the options join it; once it went on they commit
         // on their own, after the send.

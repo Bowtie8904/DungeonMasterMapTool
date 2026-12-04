@@ -1,9 +1,9 @@
-// Controls of a v2 source's sheet row, with live catalog entries where one exists: the Unstoppable Die counter of an active effect
+// Controls of an automation source's sheet row, with live catalog entries where one exists: the Unstoppable Die counter of an active effect
 // (Guardian), the editable Banish difficulty (Banish), and an action that asks for confirmation first.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { withTexts } from '../test-support/automation-texts';
 import { syncAutomationState } from './automation-state';
@@ -26,8 +26,8 @@ function hero(setup: (c: CharacterSheet) => void): CharacterSheet {
 }
 
 function render(c: CharacterSheet) {
-  const commit = vi.fn(async (_request: V2CommitRequest) => true);
-  const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onLog: () => {}, onV2Commit: commit }) as unknown as FakeElement;
+  const commit = vi.fn(async (_request: CommitRequest) => true);
+  const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onLog: () => {}, onCommit: commit }) as unknown as FakeElement;
   return { root, commit };
 }
 

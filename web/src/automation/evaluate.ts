@@ -14,10 +14,10 @@ export class EvaluationError extends Error {
 }
 
 /**
- * One die of a roll. `option` (task G2e) is the `option:` roll tag of the roll option whose contribution rolled the die (the roll
- * owner writes it into the posted roll's breakdown entry), `""` for every other die. `resource` (task I4b) is the pool whose dice
- * a contribution rolled (`rollModifier.diceResource`, v1's "Dice resource" note on the breakdown entry), `""` otherwise. Expressions
- * also read `index`, the die's position in its roll's `dice` (task I4b, `selectDice`); it is not part of the roll data.
+ * One die of a roll. `option` is the `option:` roll tag of the roll option whose contribution rolled the die (the roll
+ * owner writes it into the posted roll's breakdown entry), `""` for every other die. `resource` is the pool whose dice
+ * a contribution rolled (`rollModifier.diceResource`, the "Dice resource" note on the breakdown entry), `""` otherwise.
+ * Expressions also read `index`, the die's position in its roll's `dice` (`selectDice`); it is not part of the roll data.
  */
 export interface RollDie { face: number; sides: number; kept: boolean; source: string; pool: string; option?: string; resource?: string }
 /**
@@ -47,7 +47,7 @@ export class ActorRef { constructor(readonly id: string) { Object.freeze(this); 
 export class EntityRef { constructor(readonly source: string, readonly id: string) { Object.freeze(this); } }
 /** `holder` is an actor ID or `entity:<source key>/<entity ID>`. */
 export class EffectRef { constructor(readonly holder: string, readonly id: string, readonly key: string) { Object.freeze(this); } }
-/** A core track, a source-local resource, or a shared pool by its pool key (task N1, see `resolvePool`). */
+/** A core track, a source-local resource, or a shared pool by its pool key (see `resolvePool`). */
 export type ResourceTarget = { track: Track } | { source: string; resource: string } | { pool: string };
 export class ResourceHandle {
   constructor(readonly actor: string, readonly target: Readonly<ResourceTarget>) { Object.freeze(this); }
@@ -82,37 +82,37 @@ export interface ActorSnapshot {
     severeThreshold: number; traits: Record<Trait, number> };
   /**
    * `scars` (marked = scars, max = the Hope total before scars) and `permanentHp` (marked = permanently marked HP,
-   * max = the HP slots) are the ownerless core pools; a snapshot without them fails any read of them. `gold` (task N2,
-   * the character's coins; `current` only, gold has no maximum) is an ownerless core pool too. `companionStress` (task J2:
-   * marked = the companion's marked Stress, max = its Stress slots) is present only while the character has a companion.
+   * max = the HP slots) are the ownerless core pools; a snapshot without them fails any read of them. `gold` (the
+   * character's coins; `current` only, gold has no maximum) is an ownerless core pool too. `companionStress`
+   * (marked = the companion's marked Stress, max = its Stress slots) is present only while the character has a companion.
    */
   tracks: { hp: MarkedTrack; stress: MarkedTrack; armor: MarkedTrack; hope: { current: number; max: number };
     scars?: MarkedTrack; permanentHp?: MarkedTrack; gold?: { current: number }; companionStress?: MarkedTrack };
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
   effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean;
-    /** The effect's named group (task I3, `Effect.group`; v1 `EffectDef.group`). */ group?: string;
+    /** The effect's named group (`Effect.group`). */ group?: string;
     /**
-     * The effect's tags (task I7): `effectTags` of the held instance (stored `tags`, or the v1 channel derivation), or the
+     * The effect's tags: `effectTags` of the held instance (its stored `tags`), or the
      * definition's `tags` for an effect applied in the run.
      */ tags?: readonly string[];
-    /** Task L3: the instance's saved bindings (`params`, scalars only), which `effectParam` reads. */
+    /** The instance's saved bindings (`params`, scalars only), which `effectParam` reads. */
     params?: Readonly<Record<string, number | string | boolean>> }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
   /**
-   * Task Z5: the character's spent limited uses as the host lists them in its host-linked copy (`restoreUse`); not readable by
+   * The character's spent limited uses as the host lists them in its host-linked copy (`restoreUse`); not readable by
    * expressions.
    */
   spentUses?: readonly import('./schema').SpentUse[];
   /**
-   * Task K8: an active actor the sheet knows by identity only (an NPC token, or a character without a saved sheet), offered by
+   * An active actor the sheet knows by identity only (an NPC token, or a character without a saved sheet), offered by
    * `selectTargets from: "anyActor"` alone. Effects can be applied to it; reading its level, stats or tracks, or changing a track,
    * fails (`reference`). Its other fields are placeholders.
    */
   sheetless?: true;
 }
 
-/** Task K8: an identity-only actor snapshot (`sheetless`). */
+/** An identity-only actor snapshot (`sheetless`). */
 export function sheetlessActor(id: string, name: string): ActorSnapshot {
   const traits = Object.fromEntries(TRAITS.map(trait => [trait, 0])) as Record<Trait, number>;
   const none = { marked: 0, max: 0 };
@@ -121,7 +121,7 @@ export function sheetlessActor(id: string, name: string): ActorSnapshot {
     tracks: { hp: none, stress: none, armor: none, hope: { current: 0, max: 0 } }, effects: [] };
 }
 
-/** Task J4: a domain card of the sheet as `moveCard` reads it. `permanent`: permanently vaulted. */
+/** A domain card of the sheet as `moveCard` reads it. `permanent`: permanently vaulted. */
 export interface CardView { name: string; level: number; domain: string; permanent: boolean; own: boolean }
 export interface CardZones { loadout: CardView[]; vault: CardView[]; fixed: boolean }
 
@@ -140,59 +140,58 @@ export interface CharacterQueries {
   loadoutCount(domain: string): number;
   cardCount(domain: string): number;
   /**
-   * Task G3h: whether an active source defines the character pool `id` (a key of the sheet's resources map): a v1 resource
-   * definition (v1 `resourceDefinitions`) or a v2 shared pool. Hope, Stress, HP and armor are tracks, never pools. Optional for
+   * Whether an active source defines the character pool `id` (a key of the sheet's resources map): a shared
+   * pool. Hope, Stress, HP and armor are tracks, never pools. Optional for
    * callers that build queries by hand; `hasPool` then fails with `reference`.
    */
   hasPool?(id: string): boolean;
   /**
-   * Task I7: whether the actor holds an effect carrying the tag (`Effect.tags`; a v1 effect of group `channel` carries
-   * `channel` and `channel:<element>`, see `effectTags` in dispatch.ts). Optional like `hasPool`.
+   * Whether the actor holds an effect carrying the tag (`Effect.tags`, see `effectTags`). Optional like `hasPool`.
    */
   hasEffectTag?(tag: string): boolean;
   /**
-   * Task K9: the number state `state` of the first effect of the key (a v1 effect by its name) the actor holds: its saved value, else
-   * its declared literal initial value; a v1 effect's `counter.value` for `counter`. Undefined without such an effect or number
-   * state. Optional like `hasPool`.
+   * The number state `state` of the first effect of the key (an effect without automation by its name) the actor holds: its saved
+   * value, else its declared literal initial value; for an effect without automation, its `counter.value` as `counter`. Undefined
+   * without such an effect or number state. Optional like `hasPool`.
    */
   effectState?(key: string, state: string): number | undefined;
   /**
-   * Task J4: the character's domain cards, for `moveCard`: the active loadout and the vault in order, each card's `own` flag marking
+   * The character's domain cards, for `moveCard`: the active loadout and the vault in order, each card's `own` flag marking
    * the loadout card the given source lives on (a card source, or the row a borrowed source was borrowed on). `fixed` is a testing
    * character's fixed loadout. Optional like `hasPool`.
    */
   cards?(source: { key: string; kind: string; name: string }): CardZones;
-  /** Task I7: the name of the active weapon in the slot (as `weaponDie` finds it), or undefined when the slot is empty. */
+  /** The name of the active weapon in the slot (as `weaponDie` finds it), or undefined when the slot is empty. */
   weaponName?(slot: 'primary' | 'secondary'): string | undefined;
-  /** Task I7: the range text of the active weapon in the slot, as saved, or undefined when the slot is empty. */
+  /** The range text of the active weapon in the slot, as saved, or undefined when the slot is empty. */
   weaponRange?(slot: 'primary' | 'secondary'): string | undefined;
   /**
-   * Task J2: whether the character's companion can act: an active source declares a companion, the companion exists, it is not
-   * unavailable and it has an unmarked Stress slot (v1 `companionAvailable`). Optional like `hasPool`.
+   * Whether the character's companion can act: an active source declares a companion, the companion exists, it is not
+   * unavailable and it has an unmarked Stress slot. Optional like `hasPool`.
    */
   companionAvailable?(): boolean;
   /**
-   * Task J2: how many times the companion was trained in the option `id` (its saved training picks of that ID), or 0 while no
-   * active source declares a companion (v1 `hasCompanionTraining` is this above 0). Optional like `hasPool`.
+   * How many times the companion was trained in the option `id` (its saved training picks of that ID), or 0 while no
+   * active source declares a companion. Optional like `hasPool`.
    */
   companionTraining?(id: string): number;
   /**
-   * Task L3: the saved binding (`params`) `name` of the first held effect with the key, or undefined when none is held or it has no
+   * The saved binding (`params`) `name` of the first held effect with the key, or undefined when none is held or it has no
    * scalar value of that name. Optional like `hasPool`.
    */
   effectParam?(key: string, name: string): number | string | boolean | undefined;
-  /** Task I6: the names of the served ancestry catalog's entries, in catalog order. Optional like `hasPool`. */
+  /** The names of the served ancestry catalog's entries, in catalog order. Optional like `hasPool`. */
   ancestries?(): readonly string[];
   /**
-   * Task I6: the names of the features of `ancestry` a character may keep, as v1's `ancestryFeatureChoices` lists them (a mixed
+   * The names of the features of `ancestry` a character may keep (a mixed
    * "A / B": A's first and B's second feature); empty for an ancestry the catalog does not serve. Optional like `hasPool`.
    */
   ancestryFeatures?(ancestry: string): readonly string[];
 }
 
 /**
- * Task I7: the tags a held effect carries (`hasEffectTag`): a v2 instance's stored `tags` only. Task M2: a v1 instance carries none
- * (its name-derived channel tags are retired); SheetQueries.effectTags on the host reads them the same way. The sheet queries, the
+ * The tags a held effect carries (`hasEffectTag`): an instance's stored `tags` only; an instance without
+ * automation carries none. SheetQueries.effectTags on the host reads them the same way. The sheet queries, the
  * actor snapshot (dispatch.ts) and the runtime all read tags through this function.
  */
 export function effectTags(effect: object): string[] {
@@ -210,7 +209,7 @@ export interface EvalEnv {
   resource(id: string): ResourceHandle;
   /**
    * The `option:` roll tag the roll owner writes for the running source's before-roll option with this `presentation.optionId`
-   * (task G2e, `optionTag`), or undefined when the source has no tag here.
+   * (`optionTag`), or undefined when the source has no tag here.
    */
   optionTag?(optionId: string): string | undefined;
 }
@@ -266,7 +265,7 @@ function lazyFields(fields: Record<string, () => RuntimeValue>): RuntimeRecord {
 
 export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
   if (actor.sheetless) {
-    // Task K8: only the identity of an actor without a character sheet is known.
+    // Only the identity of an actor without a character sheet is known.
     const missing = (): never => { throw new EvaluationError('reference', `${actor.name} has no character sheet`); };
     return lazyFields({ id: () => actor.id, name: () => actor.name, level: missing, tier: missing, hasSpellcast: missing, base: missing,
       stats: missing, tracks: missing, effectKeys: () => Object.freeze(actor.effects.map(effect => effect.key)) });
@@ -525,7 +524,7 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
         }
         case 'cardCount': arity(1); return env.queries.cardCount(string(args[0]));
         case 'effectParam': {
-          // Task L3: the saved binding `name` of the first held effect with the key, or the default when no held effect of that
+          // The saved binding `name` of the first held effect with the key, or the default when no held effect of that
           // key has a value of the default's type under that name.
           arity(3);
           const key = string(args[0]);
@@ -537,7 +536,7 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           return typeof held === typeof fallback ? held as number | string | boolean : fallback;
         }
         case 'rollRecord': {
-          // Task Z4: the number a requested roll carries under `name` (its `v2record:<name>:<n>` source tag), 0 without one.
+          // The number a requested roll carries under `name` (its `v2record:<name>:<n>` source tag), 0 without one.
           arity(2);
           const roll = value(args[0]);
           if (!(roll instanceof RollRef)) return fail('type', 'rollRecord requires a roll', args[0]);
@@ -585,7 +584,7 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           return node.name === 'minOf' ? Math.min(...items) : Math.max(...items);
         }
         case 'highest': {
-          // Task Z3: the `n` largest numbers, largest first; a stable sort keeps equal numbers in their order.
+          // The `n` largest numbers, largest first; a stable sort keeps equal numbers in their order.
           arity(2);
           const items = elements<number>(array(args[0]), 'number', args[0]);
           const count = number(args[1]);

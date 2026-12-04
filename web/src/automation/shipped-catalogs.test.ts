@@ -1,9 +1,9 @@
-// The guard that replaced `npm run automation:rewrite-catalogs -- --check`. The maintained catalog files are the source of truth
-// (user decision 2026-12-04): the DM edits them in the catalog editor, which saves straight into them, and nothing regenerates them.
+// The maintained catalog files are the source of truth: the DM edits them in the catalog editor, which saves straight into them,
+// and nothing regenerates them.
 // Every shipped file must therefore, as it is:
 // - validate (the whole category with the strict loader, each entry with the check the editor runs before it saves, and the
 //   browser's live loader with no problem; the host side is ShippedCatalogFilesTest.java);
-// - be v2 only: a version-2 envelope whose every explicit automation source is a v2 `rules` block (no v1 automation left);
+// - be version 2 only: a version-2 envelope whose every explicit automation source is a `rules` block (no version-1 automation);
 // - be in the host's write format (the catalog PUT, modelled by test-support/entry-file-format.ts and pinned against the host's own
 //   writer by ShippedCatalogFilesTest.java), so the editor's save never produces a diff beyond the edited entry.
 import { readFileSync } from 'node:fs';
@@ -42,7 +42,7 @@ describe('the shipped catalog files (the source of truth)', () => {
       const v1 = catalog.entries.flatMap((entry, i) => sourcesOf(entry, `/entries/${i}`))
         .filter(([, automation]) => !isObject(automation) || !Object.hasOwn(automation, 'rules')).map(([path]) => path);
       expect(v1, `${category}: v1 automation sources`).toEqual([]);
-      // The strict loader throws on a source without rules and on any invalid v2 source.
+      // The strict loader throws on a source without rules and on any invalid source.
       expect(() => loadCatalogSources(catalog), category).not.toThrow();
       const loaded = loadCompendiumFile(structuredClone(catalog) as never, category);
       expect(loaded.problems, category).toEqual([]);

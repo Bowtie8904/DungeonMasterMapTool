@@ -198,8 +198,8 @@ export function defaultRuleText(rule: Rule, field: RequiredText, names: TextName
   // A bound name or label is shown filled: repeat it as its placeholder (equal templates fill equally).
   const sourceText = names.bound || anonymous ? '{source}' : literal(names.source);
   if (field === 'name') return sourceText;
-  // The host labelled a doubled damage roll's doubling entry with the doubling feature's name (v1 matched it by that
-  // name), and the Combo Dice it rolled for a combo option with a fixed label.
+  // The host labelled a doubled damage roll's doubling entry with the doubling feature's name, and the Combo
+  // Dice it rolled for a combo option with a fixed label.
   if (field === 'doubled') return sourceText;
   if (field === 'combo') return DEFAULT_COMBO_LABEL;
   if (field === 'applied' && isPassiveRollModifier(rule)) return names.passive !== undefined ? literal(names.passive) : sourceText;

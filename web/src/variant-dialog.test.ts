@@ -75,7 +75,7 @@ async function open(post: (data: CatalogObject) => unknown) {
   return { calls, saved, name, status, dialog, submit };
 }
 
-describe('Customize copy (task CE3: Save as new)', () => {
+describe('Customize copy (Save as new)', () => {
   it('saves the copy through the Save as new endpoint with its name and closes', async () => {
     const view = await open(() => ({ id: 'torch-custom', file: 'items/torch-custom.json', revision: 'r2' }));
     expect(view.name.value).toBe('Torch (custom)');

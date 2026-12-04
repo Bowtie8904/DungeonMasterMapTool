@@ -11,7 +11,7 @@ import { sheetSources } from '../daggerheart/automation/dispatch';
 
 export const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'weapons'];
 export const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);
-export const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+export const hasRules = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 export type Slot = 'heritage' | 'feature' | 'card' | 'armor' | 'weapon' | 'item' | 'consumable';
 export interface Pick { slot: Slot; category: string; id: string; feature?: string }
@@ -51,11 +51,26 @@ export function sheet(picks: Pick[], setup: (c: CharacterSheet) => void = () => 
   return c;
 }
 
+/**
+ * The rest dialog as the rest snapshots pin it: each slot lists the moves other than the core moves an empty sheet offers, then
+ * how many core moves it keeps; the passive benefits come with their default state.
+ */
+export function restView(c: CharacterSheet, kind: RestKind): { slots: string[]; passives: Array<[string, boolean]> } {
+  const core = new Set(restSlots(sheet([]), kind).flatMap(slot => slot.moves.map(move => move.label)));
+  return {
+    slots: restSlots(c, kind).map(slot => {
+      const own = slot.moves.filter(move => !core.has(move.label)).map(move => move.label);
+      return `${slot.label}: ${[...own, `${slot.moves.length - own.length} core moves`].join(' | ')}`;
+    }),
+    passives: restPassives(c, kind).map(item => [item.label, item.defaultOn]),
+  };
+}
+
 /** Rolls a fixed cycle of faces, whatever the dice expression. */
 export const dice = (...faces: number[]) => { let i = 0; return () => faces[i++ % faces.length]; };
 
 /**
- * The limited uses a sheet holds, by usage key: the sheet's `usage` and the v2 counters of its automation state (each mapped onto
+ * The limited uses a sheet holds, by usage key: the sheet's `usage` and the counters of its automation state (each mapped onto
  * the source's usage key, `<source key>:<counter>`), so both read as one list.
  */
 export function uses(c: CharacterSheet): Record<string, number> {
@@ -71,7 +86,7 @@ export function uses(c: CharacterSheet): Record<string, number> {
   return out;
 }
 
-/** The v2 local resources (not shared pools) of the sheet's sources, by source name. */
+/** The local resources (not shared pools) of the sheet's sources, by source name. */
 export function localResources(c: CharacterSheet): Record<string, Record<string, number>> {
   const out: Record<string, Record<string, number>> = {};
   for (const source of sheetSources(c).sources) {

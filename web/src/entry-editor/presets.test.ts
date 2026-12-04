@@ -65,7 +65,7 @@ function places(category: Category): Place[] {
   return [top(files[0]), ...bare && bare !== files[0] ? [top(bare)] : [], nestedPlace(withNested)];
 }
 
-describe('CE7 presets', () => {
+describe('presets', () => {
   it('builds a valid behaviour with prefilled texts wherever a preset is offered, and offered only where it validates', () => {
     const offered: Record<string, string[]> = {};
     let built = 0;
@@ -142,7 +142,7 @@ describe('CE7 presets', () => {
   });
 });
 
-describe('CE7 Whose: character formulas', () => {
+describe('Whose: character formulas', () => {
   it('reads and builds back every maintained target and "For each" list exactly; anything else stays custom and untouched', () => {
     const counts = { you: 0, picked: 0, each: 0, custom: 0, lists: 0, listsPicked: 0, listsCustom: 0 };
     const problems: string[] = [];
@@ -221,7 +221,7 @@ async function choose(node: FakeElement, value: string): Promise<void> { node.va
 const optionLabels = (node: FakeElement) => node.all().filter(item => item.tag === 'option').map(item => item.text());
 const inMoreSettings = (node: FakeElement) => { for (let at: FakeElement | null = node; at; at = at.parent) if (at.tag === 'details') return true; return false; };
 
-describe('CE7 screens', () => {
+describe('screens', () => {
   let dom: FakeDom;
   beforeEach(() => { dom = installFakeDom(); });
   afterEach(() => { vi.unstubAllGlobals(); });

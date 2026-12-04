@@ -8,7 +8,7 @@ import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/da
 import { autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
+import { applyLinkedActors, hostSheetOptions, type LinkedActors } from './daggerheart/online-sheet-options';
 import { postCard } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
 import { currentSession } from './core/session';
@@ -96,7 +96,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       if ((event as CustomEvent<string>).detail === actorId) bus.notify(false);
     });
     const view = renderSheetView({
-      ...v2HostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId), linkedActors),
+      ...hostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId), linkedActors),
       cardPreferences,
       character: sheet,
       gmFear: () => store.state?.fear ?? 0,

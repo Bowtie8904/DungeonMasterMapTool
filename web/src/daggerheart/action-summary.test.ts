@@ -20,7 +20,7 @@ describe('action report', () => {
   ])('titles reports with the feature provenance (the filled default of task TX3a) for %s / %s', (source, name, action, expected) => {
     const c = emptyCharacter('Hero');
     c.className = 'Warrior';
-    // Task TX4: the provenance is the row's origin (a stored row's is read from its source text when it loads); a reworded source
+    // The provenance is the row's origin (a stored row's is read from its source text when it loads); a reworded source
     // text with the same origin titles the report the same.
     const origin = legacyFeatureOrigin(source);
     for (const field of ['features', 'heritage'] as const) for (const shown of [source, `${source} (reworded)`]) {

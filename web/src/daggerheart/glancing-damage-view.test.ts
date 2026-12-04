@@ -31,8 +31,7 @@ class Element {
 
 afterEach(() => vi.unstubAllGlobals());
 
-// Glancing Blow's weapon damage at half live Proficiency. The v1 roll-option costs, the pending v1 Glancing Blow action and v1
-// prepared damage modifiers this file also covered are retired (task M2).
+// Glancing Blow's weapon damage at half live Proficiency.
 function setup(submit: (request: RollRequest) => Promise<boolean>) {
   const c = emptyCharacter('Fighter');
   c.proficiency.on = 5;

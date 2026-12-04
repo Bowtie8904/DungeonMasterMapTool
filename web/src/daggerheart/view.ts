@@ -5,13 +5,13 @@ import { awaitsRetainedAncestryFeature } from './ancestry-swap';
 import { el } from '../core/dom';
 import { rollLocal, syncDerived, withDerivedValues } from './engine';
 import { syncPairedEquipment } from './compendium';
-import { assignInstanceIds, hasUnassignedV2Row } from './automation-state';
+import { assignInstanceIds, hasUnassignedSourceRow } from './automation-state';
 import { resolveBonded } from './companion';
 import { sharedText } from './text-catalog';
 import { formatActionReport } from './action-summary';
 import { takeLifecycleReports } from './automation/lifecycle';
-import { v2AllyDamageReactions, v2Claim, v2FollowUp, v2RestRerolls, v2WatchRules } from './sheet/sheet-actions';
-import type { V2SheetOptions } from './sheet/automation-context';
+import { allyDamageReactionButtons, claimButton, followUpButton, restRerollButtons, runWatchRules } from './sheet/sheet-actions';
+import type { AutomationSheetOptions } from './sheet/automation-context';
 import { initialViewState, sheetReady, type SheetCtx } from './sheet/context';
 import { SheetLayout, sizeBackgroundArea } from './sheet/layout';
 import { SheetRolls } from './sheet/rolls';
@@ -25,7 +25,7 @@ import { quickAccess } from './sheet/quick-access-panel';
 import { updateCardPage } from './sheet/pages/cards';
 
 export { SheetBus, type RollRequest, type RollUpdate, type WeaponDamageAction } from './sheet/sheet-bus';
-export { openRollDialog, type DamageDialogHooks, type RollDialogOptions, type V2Pending } from './sheet/roll-dialog';
+export { openRollDialog, type DamageDialogHooks, type RollDialogOptions, type PendingAction } from './sheet/roll-dialog';
 export type { SheetViewOptions } from './sheet/options';
 export { pips } from './sheet/widgets';
 
@@ -35,15 +35,15 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   blockReadOnlyInput(root, opts);
   const layout = new SheetLayout(root, () => opts.visible?.() !== false);
   layout.listen();
-  const v2: V2SheetOptions = {
+  const v2: AutomationSheetOptions = {
     onLog: (text, rollSource) => opts.onLog?.(text, rollSource),
     gmFear: () => opts.gmFear?.() ?? 0,
     readOnly: () => opts.readOnly?.() === true,
-    ...opts.onV2Commit && { commit: opts.onV2Commit },
-    ...opts.v2CommitReports && { commitReports: true },
-    ...opts.v2Party && { party: opts.v2Party },
-    ...opts.v2Actors && { actors: opts.v2Actors },
-    ...opts.v2SelfUses && { selfUses: opts.v2SelfUses },
+    ...opts.onCommit && { commit: opts.onCommit },
+    ...opts.commitPostsReports && { commitReports: true },
+    ...opts.partyMembers && { party: opts.partyMembers },
+    ...opts.partyActors && { actors: opts.partyActors },
+    ...opts.selfSpentUses && { selfUses: opts.selfSpentUses },
     rollBlocker: () => c.pendingDeathRoll ? sharedText('sheet.blocked.pendingRisk') : undefined,
     ...opts.actorId && { actorId: opts.actorId },
   };
@@ -63,11 +63,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       else renderPage(ctx, ready, readOnly, save);
     },
   };
-  // A v2 help rule's button opens the core Help an Ally dialog with it selected.
+  // A help rule's button opens the core Help an Ally dialog with it selected.
   v2.helpAlly = choice => { void ctx.dialogs.help(choice).catch((e: Error) => opts.onLog?.(sharedText('sheet.error.helpAlly', { problem: e.message }))); };
-  // A v2 death-move action opens the core death-move dialog with its move chosen.
+  // A death-move action opens the core death-move dialog with its move chosen.
   v2.deathMove = move => ctx.dialogs.death(move);
-  opts.v2WatchSaves?.(previous => { void v2WatchRules(c, v2, previous).catch(error => console.warn('Watch rules:', error)); });
+  opts.watchSaves?.(previous => { void runWatchRules(c, v2, previous).catch(error => console.warn('Watch rules:', error)); });
   ctx.rolls.connect();
   if (opts.bus) connectBus(ctx, opts.bus);
   for (const ev of ['click', 'input', 'change']) root.addEventListener(ev, event => {
@@ -104,7 +104,7 @@ function blockReadOnlyInput(root: HTMLElement, opts: SheetViewOptions): void {
   }
 }
 
-/** The bus hooks that are not rolls: damage from a minimised sheet, the chat's v2 follow-ups, claims and rerolls, and refreshes. */
+/** The bus hooks that are not rolls: damage from a minimised sheet, the chat's follow-ups, claims and rerolls, and refreshes. */
 function connectBus(ctx: SheetCtx, bus: NonNullable<SheetViewOptions['bus']>): void {
   const { c, v2 } = ctx;
   bus.takeDamage = () => {
@@ -125,10 +125,10 @@ function connectBus(ctx: SheetCtx, bus: NonNullable<SheetViewOptions['bus']>): v
       ctx.render(save);
     });
   });
-  bus.v2FollowUp = (source, rule) => v2FollowUp(c, v2, source, rule);
-  bus.v2AllyDamageReactions = () => v2AllyDamageReactions(c, v2);
-  bus.v2Claim = (message, option) => v2Claim(c, v2, message, option);
-  bus.v2RestRerolls = (message, die) => v2RestRerolls(c, v2, message, die);
+  bus.chatFollowUp = (source, rule) => followUpButton(c, v2, source, rule);
+  bus.allyDamageReactions = () => allyDamageReactionButtons(c, v2);
+  bus.chatClaim = (message, option) => claimButton(c, v2, message, option);
+  bus.restRerolls = (message, die) => restRerollButtons(c, v2, message, die);
 }
 
 /**
@@ -150,7 +150,7 @@ function prepareRender(ctx: SheetCtx, previousEquipment: Parameters<typeof syncP
   const next = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
   // A row just added from the compendium folds into derived values only with an instance ID; the autosave's state sync would
   // give it one only after this render.
-  if (hasUnassignedV2Row(c)) assignInstanceIds(c);
+  if (hasUnassignedSourceRow(c)) assignInstanceIds(c);
   syncDerived(c);
   return next;
 }

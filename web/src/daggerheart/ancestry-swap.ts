@@ -1,4 +1,4 @@
-// Transformations that swap the character's ancestry (Shapeshifter). Such a transformation is recognised by its data, a v2
+// Transformations that swap the character's ancestry (Shapeshifter). Such a transformation is recognised by its data, a
 // `replaceAncestry` step in one of its features, never by its name; it keeps one ancestry feature of the player's choice.
 import type { Automation } from '../automation/schema';
 import { featureOrigin, type FeatureOrigin } from './feature-origin';
@@ -10,7 +10,7 @@ interface TransformedSheet {
   heritage: Array<{ source?: string; origin?: FeatureOrigin; automation?: Automation }>;
 }
 
-/** Whether a source's automation replaces the character's ancestry keeping one feature: a v2 `replaceAncestry` step. */
+/** Whether a source's automation replaces the character's ancestry keeping one feature: a `replaceAncestry` step. */
 export function replacesAncestry(automation: Automation | undefined): boolean {
   const v2 = (automation as { rules?: unknown } | undefined)?.rules;
   return Array.isArray(v2) && JSON.stringify(v2).includes('"type":"replaceAncestry"');

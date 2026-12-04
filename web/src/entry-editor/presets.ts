@@ -1,4 +1,4 @@
-// Task CE7 (user, 2026-12-04): "+ Add a behaviour" › "Start from a common pattern". Each preset adds one behaviour with its steps
+// "+ Add a behaviour" › "Start from a common pattern". Each preset adds one behaviour with its steps
 // already in place, built from the steps' own defaults and with the required player texts prefilled (`addRule`/`addStep`, so the
 // texts become explicit values the GM sees), in the shape the maintained catalog uses for it. A preset is offered only where the
 // behaviour it builds would be valid: it is built on a copy of the entry and checked by the real validator (as Duplicate is).

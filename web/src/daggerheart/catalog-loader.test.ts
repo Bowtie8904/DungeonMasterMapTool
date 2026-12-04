@@ -81,7 +81,7 @@ describe('live compendium loader', () => {
   });
 
   it('keeps the host\'s lenient version-1 envelope checks: only explicit v2 sources are validated', () => {
-    // Malformed v1 parts, a missing or legacy version, envelope templates and entries outside the v2 schema load as before.
+    // Malformed version-1 parts, a missing or legacy version, envelope templates and entries outside the version-2 schema still load.
     const input = { category: 'classes', templates: [{ junk: true }], entries: [
       'not an entry', { name: '' }, { id: 'odd id!', name: 'Odd', features: 'none', automation: { modifiers: 'v1 data stays opaque' } },
       { id: 'ok', name: 'Ok', features: [7, { name: 'Ward', automation: v2() }] },

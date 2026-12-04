@@ -1,4 +1,4 @@
-// Task CE2: every word the editor shows for formula patterns (expressions.ts), in one place so wording changes and searches find
+// Every word the editor shows for formula patterns (expressions.ts), in one place so wording changes and searches find
 // them: the names and help of the pattern kinds, the plain names of the quantities a number can be based on, the event fields,
 // the roll results and the phrases of the "In plain words" summary. `{x}` placeholders are filled by expressions.ts.
 
@@ -220,7 +220,7 @@ export const EQUIPMENT_WORDS: Readonly<Record<string, { one: string; any: string
 export const SLOT_WORDS: Readonly<Record<string, string>> = { primary: 'primary', secondary: 'secondary' };
 
 /**
- * Task CE7: the "Whose" dropdown of a field that names a character (whose track changes, who gets or loses an effect) and the
+ * The "Whose" dropdown of a field that names a character (whose track changes, who gets or loses an effect) and the
  * "List" of a "For each…" over picked characters, plus their words in the "In plain words" summary. `{n}`: the number of the
  * "Ask the player to pick characters" step.
  */

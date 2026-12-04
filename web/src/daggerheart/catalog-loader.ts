@@ -1,5 +1,5 @@
 // Live browser catalog loader. Every compendium category the sheet, the Mancer and the compendium read goes through
-// `loadCompendiumFile`: a source with `rules` is validated and runs in the v2 runtime (dispatch.ts, the surfaces and the
+// `loadCompendiumFile`: a source with `rules` is validated and runs in the automation runtime (dispatch.ts, the surfaces and the
 // commit path). Automation without `rules` runs nowhere: it stays verbatim in the served file (no data is dropped), is
 // reported in `problems` with the `v1-source` diagnostic, and the sheet reports it on the row that copies it.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md "Live catalog loading".
@@ -12,9 +12,9 @@ import type { CompendiumFile } from './compendium';
 
 /**
  * How one explicit automation source was routed:
- * - `v2`: a v2 block, validated, runs in the v2 runtime;
+ * - `v2`: a block with `rules`, validated, runs in the automation runtime;
  * - `v1`: automation without `rules`, kept verbatim; it runs nowhere and is reported in `problems`;
- * - `invalid`: a v2 block that fails validation; it stays in the file, where the sheet's v2 dispatch reports it on that
+ * - `invalid`: a block with `rules` that fails validation; it stays in the file, where the sheet's dispatch reports it on that
  * source and refuses to run it (see `problems`).
  */
 export interface SourceRoute extends SourceReport {
@@ -87,7 +87,7 @@ const problem = (error: CatalogValidationError, source?: Located): CatalogProble
 
 /**
  * Loads one compendium category file; it never throws for invalid automation. A version-2 envelope is validated in full; any
- * other envelope has been checked by the host. In either, explicit v2 sources are validated each at its own position (catalog
+ * other envelope has been checked by the host. In either, explicit sources with `rules` are validated each at its own position (catalog
  * templates only in a version-2 envelope), as on the host (`CatalogSources.validateV2Sources`). A source that fails validation
  * is reported in `problems` with the category, entry and JSON Pointer of the served file and runs nowhere (see `SourceRoute`),
  * while every other source loads; problems of the version-2 envelope itself are reported without failing its sources. The
@@ -150,7 +150,7 @@ export function loadCompendiumFile(input: unknown, category: string): Compendium
     }
   }
   for (const source of pending) Object.assign(routes[located.indexOf(source)], { status: 'v2', route: 'v2' });
-  // Problems in document order, after the envelope's own: invalid v2 blocks, then automation without rules.
+  // Problems in document order, after the envelope's own: invalid rule blocks, then automation without rules.
   for (const source of located) {
     const route = routes[located.indexOf(source)];
     const failure = failures.get(source);

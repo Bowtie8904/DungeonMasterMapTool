@@ -1,4 +1,4 @@
-// The host's Unloaded effect of a reloading weapon is a v2 effect instance (OnlineSessionServer.unloadedEffect). The
+// The host's Unloaded effect of a reloading weapon is an effect instance (OnlineSessionServer.unloadedEffect). The
 // weapon row offers its Reload action beside Attack and Damage, the attack stays blocked while it is
 // held, and the Reload batch (1 Stress, the effect removed) is pinned in `unloaded-effect.json`, which
 // `ReloadingUnloadedEffectTest` compares with the host's effect and applies on the host.
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildRequestBatch } from './automation/batch';
 import { sheetSources } from './automation/dispatch';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
@@ -40,10 +40,10 @@ describe('the Unloaded effect of a reloading weapon', () => {
   it('offers Reload beside the weapon\'s attack; it marks a Stress and ends the effect', async () => {
     const c = gunner();
     installFakeDom();
-    const commits: V2CommitRequest[] = [];
+    const commits: CommitRequest[] = [];
     const logs: string[] = [];
     const root = renderSheetView({ character: c, bus: new SheetBus(), actorId: 'gunner', onRoll: () => true, onLog: text => { logs.push(text); },
-      onV2Commit: async request => { commits.push(request); return true; }, v2CommitReports: true }) as unknown as FakeElement;
+      onCommit: async request => { commits.push(request); return true; }, commitPostsReports: true }) as unknown as FakeElement;
     await settle();
     await root.buttons('Equipment')[0].click();
     await settle();

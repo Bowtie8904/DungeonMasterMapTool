@@ -10,14 +10,14 @@ import { rich } from '../../rich';
 import { openTestingEditor } from '../../testing-view';
 import { iconButton } from '../../../icons';
 import { favoriteKey } from '../../quick-access';
-import { v2SourceRow } from '../sheet-actions';
+import { automationSourceRow } from '../sheet-actions';
 import type { SheetCtx } from '../context';
 import { featureCard, hopeUseText, offersActions } from '../widgets';
 import { favoriteButton, share } from '../sharing';
 import { quickEntry } from '../quick-entry';
 import { applyReadOnlyControls } from '../edit-controls';
 import { actionRow } from '../automation-rows';
-import { v2DicePoolBoxes } from '../dice-pools';
+import { dicePoolBoxes } from '../dice-pools';
 import { textMatches } from '../search';
 import { cardViewSwitch } from './cards';
 
@@ -39,10 +39,10 @@ export function characterFeatureCard(ctx: SheetCtx, f: Feature, children: Featur
   const actions = actionRow(ctx, `feat:${f.name}`, f.automation, f.name);
   if (actions) node.append(actions);
   if (quick && isAutomation(f.automation) && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
-    const resources = v2SourceRow(c, ctx.v2, { automation: f.automation, label: f.name, part: 'resources', onAdjusted: () => ctx.render(false) });
+    const resources = automationSourceRow(c, ctx.v2, { automation: f.automation, label: f.name, part: 'resources', onAdjusted: () => ctx.render(false) });
     if (resources) node.append(resources.element);
   }
-  if (quick) node.append(...v2DicePoolBoxes(ctx, f.automation).map(pool => pool.box));
+  if (quick) node.append(...dicePoolBoxes(ctx, f.automation).map(pool => pool.box));
   for (const child of children) {
     if (quick) {
       node.append(characterFeatureCard(ctx, child, [], true));

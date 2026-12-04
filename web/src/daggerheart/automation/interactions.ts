@@ -1,10 +1,10 @@
-// Automation v2 interaction providers backed by the generic widgets. Cancelling a dialog
+// Automation interaction providers backed by the generic widgets. Cancelling a dialog
 // returns CANCELLED, which cancels the whole run without staging anything.
 
 import { noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
 import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from '../../automation/runtime';
-import type { CostPart, V2Commit } from './surfaces';
+import type { CostPart, SheetCommit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
 import { formDialog } from '../druid-view';
 import { composeForm } from '../../automation/transform';
@@ -14,7 +14,7 @@ export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules 
 export const COMMIT_UNAVAILABLE = 'Applying automation v2 results is not available yet. Nothing was applied or spent.';
 
 /**
- * A requested roll's {@link NestedRuns} with the sheet's commit hooks. The roll is sent first, as v1 sends it, and nothing
+ * A requested roll's {@link NestedRuns} with the sheet's commit hooks. The roll is sent first, and nothing
  * host-bound comes before it: the roll owner calls `posted` once the roll was sent and the dialog's options joined, and the
  * requesting run then commits its staged prefix (its operations so far, joined options included) in the background, while
  * it goes on with the roll's result. The rest of the run commits after that prefix, in order.
@@ -86,7 +86,7 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
       request.min, request.max),
     selectDice: async request => await diceSelectionDialog({ title: options.title, ...request }) ?? CANCELLED,
     requestAmount: async request => await amountDialog({ title: options.title, ...request }) ?? CANCELLED,
-    // V1's summon dialog, titled by the action.
+    // The summon dialog, titled by the action.
     summonEntities: async request => await summonDialog(request) ?? CANCELLED,
     // The sheet's card picker (Copycat's dialog).
     borrowCard: async request => {
@@ -96,7 +96,7 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
       }
       return await options.performBorrow(request, options.title) ?? CANCELLED;
     },
-    // V1's Beastform dialog; a choice the step would refuse keeps it open with v1's message.
+    // The Beastform dialog; a choice the step would refuse keeps it open with the step's message.
     transform: async request => await formDialog(request, choice => {
       composeForm(request.forms, choice, { group: '', label: request.label, tier: request.tier, evolution: request.evolution });
     }) ?? CANCELLED,
@@ -129,7 +129,7 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
  * Default commit callback until host commits are connected: shows what would have been applied and applies nothing.
  * Resolves false so callers never treat the result as applied.
  */
-export const unavailableCommit: V2Commit = async request => {
+export const unavailableCommit: SheetCommit = async request => {
   await noticeDialog(el('div', {}, el('p', {}, COMMIT_UNAVAILABLE), ...request.runs.map(run => reportView(run.report))), request.label);
   return false;
 };

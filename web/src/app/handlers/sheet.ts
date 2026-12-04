@@ -1,4 +1,4 @@
-import { applyLinkedActors, type LinkedActors } from '../../daggerheart/v2-host';
+import { applyLinkedActors, type LinkedActors } from '../../daggerheart/online-sheet-options';
 import type { SheetHandle } from '../sheet-host';
 import type { MessageHandlerGroup } from '../message-router';
 

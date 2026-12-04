@@ -1,17 +1,17 @@
-// Damage and follow-up rules a roll in chat runs on the rendered sheet, with live catalog entries: an attack a v2 action requests
+// Damage and follow-up rules a roll in chat runs on the rendered sheet, with live catalog entries: an attack an automation action requests
 // names its damage rule (Ribbet's Long Tongue) or the damage rule of the effect it applies (Dragonbloom Tea), and the chat Damage
 // button runs exactly that rule; a chat-only follow-up action (Thought Delver) is offered from the report of the action before it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from './automation/dispatch';
 import type { Automation } from '../automation/schema';
-import type { V2CommitRequest } from './automation/surfaces';
+import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { attackDamageContext } from './rollbuttons';
-import { v2DamageRule, v2FollowUp } from './sheet/sheet-actions';
+import { weaponDamageRule, followUpButton } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Feature = { name: string; text: string; automation?: Automation };
@@ -36,7 +36,7 @@ const longTongue = (c: CharacterSheet) => {
 
 /** Commit stub that writes the staged sheet state back, as the host's batch does. */
 function applyingCommit(c: CharacterSheet) {
-  return vi.fn(async (request: V2CommitRequest) => {
+  return vi.fn(async (request: CommitRequest) => {
     const state = request.runs.at(-1)!.result.state;
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: structuredClone(state.sources) };
     return true;
@@ -47,8 +47,8 @@ function render(c: CharacterSheet, commit = applyingCommit(c)) {
   const bus = new SheetBus();
   const rolls: RollRequest[] = [];
   const logs: string[] = [];
-  const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: commit,
-    onLog: text => logs.push(text), v2CommitReports: true }) as unknown as FakeElement;
+  const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: commit,
+    onLog: text => logs.push(text), commitPostsReports: true }) as unknown as FakeElement;
   return { bus, rolls, commit, root, logs };
 }
 
@@ -84,7 +84,7 @@ describe('attack damage of a v2 feature weapon', () => {
     await settle();
 
     const context = attackDamageContext({ source: ui.rolls[0].source });
-    expect(context).toEqual({ v2Weapon: { source: key, rule: 'action-damage' } });
+    expect(context).toEqual({ weaponRule: { source: key, rule: 'action-damage' } });
     expect(ui.bus.damage!('Long Tongue', false, 4, 0, undefined, undefined, 'hope', context)).toBe(true);
     await settle();
     await backdrop(body)!.buttons('Roll to chat')[0].click();
@@ -99,9 +99,9 @@ describe('attack damage of a v2 feature weapon', () => {
     const ui = render(c);
     await settle();
     const key = sheetSources(c).sources[0].key;
-    expect(v2DamageRule(c, 'Long Tongue')).toEqual({ sourceKey: key, ruleId: 'action-damage' });
-    expect(v2DamageRule(c, 'Long Tongue', { source: key, rule: 'action-use' })).toBeUndefined();
-    expect(v2DamageRule(c, 'Long Tongue', { source: 'missing', rule: 'action-damage' })).toBeUndefined();
+    expect(weaponDamageRule(c, 'Long Tongue')).toEqual({ sourceKey: key, ruleId: 'action-damage' });
+    expect(weaponDamageRule(c, 'Long Tongue', { source: key, rule: 'action-use' })).toBeUndefined();
+    expect(weaponDamageRule(c, 'Long Tongue', { source: 'missing', rule: 'action-damage' })).toBeUndefined();
     expect(ui.bus.damage!('Nothing Here', false)).toBe(false);
   });
 });
@@ -128,9 +128,9 @@ describe('attack damage of an effect the action applies', () => {
     expect(tags).toContain(`v2weaponEffect:${encodeURIComponent('Dragonbloom Breath: damage')}`);
     const context = attackDamageContext({ source: ui.rolls[0].source })!;
     const teaKey = sheetSources(c).sources[0].key;
-    expect(context.v2Weapon).toEqual({ source: teaKey, rule: 'action-damage', effect: 'Dragonbloom Breath: damage' });
+    expect(context.weaponRule).toEqual({ source: teaKey, rule: 'action-damage', effect: 'Dragonbloom Breath: damage' });
     // Before the action applied its effect there is no damage to roll.
-    expect(v2DamageRule(c, 'Dragonbloom Tea', context.v2Weapon)).toBeUndefined();
+    expect(weaponDamageRule(c, 'Dragonbloom Tea', context.weaponRule)).toBeUndefined();
 
     ui.bus.deliverRoll(posted(ui.rolls[0]));
     await settle();
@@ -141,7 +141,7 @@ describe('attack damage of an effect the action applies', () => {
     c.effects.push({ ...definition, id: applied.id, until: duration, source: 'Dragonbloom Tea', sourceKey: applied.source } as never);
     expect(syncAutomationState(c)).toBeUndefined();
     const effectKey = sheetSources(c).sources.find(source => source.kind === 'effect')!.key;
-    expect(v2DamageRule(c, 'Dragonbloom Tea', context.v2Weapon)).toEqual({ sourceKey: effectKey, ruleId: 'action-damage' });
+    expect(weaponDamageRule(c, 'Dragonbloom Tea', context.weaponRule)).toEqual({ sourceKey: effectKey, ruleId: 'action-damage' });
 
     expect(ui.bus.damage!('Dragonbloom Tea', false, 4, 0, undefined, undefined, 'hope', context)).toBe(true);
     await settle();
@@ -169,13 +169,13 @@ describe('chat-only follow-up actions', () => {
       const ui = render(c);
       await settle();
       const key = sheetSources(c).sources[0].key;
-      const followUp = (await ui.bus.v2FollowUp!(key, 'action-delve'))!;
+      const followUp = (await ui.bus.chatFollowUp!(key, 'action-delve'))!;
       expect(followUp.text).toBe('Thought Delver: deeper thoughts Spellcast');
       expect(followUp.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
       expect(followUp.rollSource?.name).toBe('Thought Delver');
       // The sheet action itself is not a chat follow-up.
-      expect(await v2FollowUp(c, {}, key, 'action-use')).toBeUndefined();
-      expect(await v2FollowUp(c, {}, 'missing', 'action-delve')).toBeUndefined();
+      expect(await followUpButton(c, {}, key, 'action-use')).toBeUndefined();
+      expect(await followUpButton(c, {}, 'missing', 'action-delve')).toBeUndefined();
     }
   });
 
@@ -185,7 +185,7 @@ describe('chat-only follow-up actions', () => {
     const ui = render(c);
     await settle();
     const key = sheetSources(c).sources[0].key;
-    const followUp = (await ui.bus.v2FollowUp!(key, 'action-delve'))!;
+    const followUp = (await ui.bus.chatFollowUp!(key, 'action-delve'))!;
     const running = followUp.run();
     await settle();
     await backdrop(body)!.buttons('Roll to chat')[0].click();
@@ -196,7 +196,7 @@ describe('chat-only follow-up actions', () => {
     await settle();
     expect(await running).toBe('');
 
-    expect((await v2FollowUp(c, { readOnly: () => true }, key, 'action-delve'))!.blocker).toBe('This sheet is read-only.');
+    expect((await followUpButton(c, { readOnly: () => true }, key, 'action-delve'))!.blocker).toBe('This sheet is read-only.');
   });
 });
 

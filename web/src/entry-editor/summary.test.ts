@@ -36,7 +36,7 @@ function idsAndLabels(file: CatalogFile): { ids: Set<string>; labels: Set<string
 
 const flatten = (lines: SummaryLine[]): SummaryLine[] => lines.flatMap(line => [line, ...flatten(line.children ?? [])]);
 
-describe('CE1 plain-words summary', () => {
+describe('plain-words summary', () => {
   it('summarizes every maintained behaviour without throwing, JSON or undefined', () => {
     const problems: string[] = [];
     let rules = 0;

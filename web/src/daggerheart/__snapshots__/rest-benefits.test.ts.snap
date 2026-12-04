@@ -1,0 +1,1534 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`rest move modifiers convert to automatic rest.move rules > keeps the other rest-move benefits of v1's order: modifier, then the move's own benefits 1`] = `
+{
+  "lines": [
+    "Clear Stress: clears 2 Stress (1d4+3 = 2)",
+    "Charm: Rest move benefit: gained 1 Hope",
+    "Charm: B: cleared 1 HP",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 2,
+    "hp": 2,
+    "inventory": [],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 2,
+    "uses": {},
+  },
+}
+`;
+
+exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action 1`] = `
+{
+  "dice": [],
+  "lines": [
+    "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope): spent 1 Hope, gained 1 Imbued",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 5,
+    "hp": 4,
+    "inventory": [
+      [
+        "Hopekeeper Locket",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {
+      "hopekeeper_locket": 1,
+    },
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action 2`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 6,
+    "hp": 4,
+    "inventory": [
+      [
+        "Hopekeeper Locket",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {
+      "hopekeeper_locket": 0,
+    },
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action 3`] = `
+{
+  "dice": [],
+  "lines": [
+    "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope): requires 6 Hope; skipped.",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 4,
+    "hp": 4,
+    "inventory": [
+      [
+        "Hopekeeper Locket",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {
+      "hopekeeper_locket": 0,
+    },
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action 4`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 4,
+    "hp": 4,
+    "inventory": [
+      [
+        "Hopekeeper Locket",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {
+      "hopekeeper_locket": 0,
+    },
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action 5`] = `
+{
+  "dice": [],
+  "lines": [
+    "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope): requires 6 Hope; skipped.",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 1,
+    "hp": 4,
+    "inventory": [
+      [
+        "Hopekeeper Locket",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {
+      "hopekeeper_locket": 0,
+    },
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action 6`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 1,
+    "hp": 4,
+    "inventory": [
+      [
+        "Hopekeeper Locket",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {
+      "hopekeeper_locket": 0,
+    },
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action 7`] = `
+{
+  "dice": [],
+  "lines": [
+    "Prepare (alone): gains 1 Hope",
+    "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope): requires 6 Hope; skipped.",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 6,
+    "hp": 4,
+    "inventory": [
+      [
+        "Hopekeeper Locket",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {
+      "hopekeeper_locket": 0,
+    },
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Hopekeeper Locket: imbue the locket (1 Hope, requires 6 Hope)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and clears 2 HP only for Tend to Wounds on an ally in a short rest 1`] = `
+{
+  "dice": [
+    {
+      "expression": "1d4+3",
+      "line": 0,
+      "value": 2,
+    },
+  ],
+  "lines": [
+    "Tend to Wounds on an ally: clears 3 HP (1d4+3 = 2, +1 Soothing Speech)",
+    "Soothing Speech: Rest move benefit: cleared 2 HP",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 2,
+    "inventory": [],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and clears 2 HP only for Tend to Wounds on an ally in a short rest 2`] = `
+{
+  "dice": [
+    {
+      "cleared": 2,
+      "expression": "1d4+3",
+      "line": 0,
+      "recovery": 2,
+      "resource": "hp",
+      "value": 2,
+    },
+  ],
+  "lines": [
+    "Tend to Wounds on self: clears 2 HP (1d4+3 = 2)",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 2,
+    "inventory": [],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and clears 2 HP only for Tend to Wounds on an ally in a short rest 3`] = `
+{
+  "dice": [
+    {
+      "cleared": 2,
+      "expression": "1d4+3",
+      "line": 0,
+      "recovery": 3,
+      "resource": "stress",
+      "value": 2,
+    },
+    {
+      "expression": "1d4+3",
+      "line": 1,
+      "value": 2,
+    },
+  ],
+  "lines": [
+    "Clear Stress: clears 2 Stress (1d4+3 = 2)",
+    "Tend to Wounds on an ally: clears 3 HP (1d4+3 = 2, +1 Soothing Speech)",
+    "Soothing Speech: Rest move benefit: cleared 2 HP",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 2,
+    "inventory": [],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 3,
+    "uses": {},
+  },
+  "view": {
+    "passives": [],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and clears 2 HP only for Tend to Wounds on an ally in a short rest 4`] = `
+{
+  "dice": [
+    {
+      "cleared": 2,
+      "expression": "1d4+3",
+      "line": 0,
+      "recovery": 3,
+      "resource": "stress",
+      "value": 2,
+    },
+  ],
+  "lines": [
+    "Clear Stress: clears 2 Stress (1d4+3 = 2)",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 3,
+    "uses": {},
+  },
+  "view": {
+    "passives": [],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and clears 2 HP only for Tend to Wounds on an ally in a short rest 5`] = `
+{
+  "dice": [],
+  "lines": [
+    "Tend to All Wounds on an ally",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and clears 2 HP only for Tend to Wounds on an ally in a short rest 6`] = `
+{
+  "dice": [
+    {
+      "expression": "1d4+3",
+      "line": 0,
+      "value": 3,
+    },
+  ],
+  "lines": [
+    "Tend to Wounds on an ally: clears 4 HP (1d4+3 = 3, +1 Soothing Speech)",
+    "Soothing Speech: Rest move benefit: cleared 2 HP",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 2,
+    "inventory": [],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Pipeweed adds its bonus to Clear Stress and uses up the pipeweed only with that move, with no line of its own 1`] = `
+{
+  "dice": [
+    {
+      "cleared": 4,
+      "expression": "1d4+3",
+      "line": 0,
+      "recovery": 1,
+      "resource": "stress",
+      "value": 3,
+    },
+  ],
+  "lines": [
+    "Clear Stress: clears 4 Stress (1d4+3 = 3, +1 Pipeweed)",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Pipeweed",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 1,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Pipeweed: Clear Stress clears 1 more Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Pipeweed adds its bonus to Clear Stress and uses up the pipeweed only with that move, with no line of its own 2`] = `
+{
+  "dice": [
+    {
+      "cleared": 3,
+      "expression": "1d4+3",
+      "line": 0,
+      "recovery": 1,
+      "resource": "hp",
+      "value": 3,
+    },
+  ],
+  "lines": [
+    "Tend to Wounds on self: clears 3 HP (1d4+3 = 3)",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 1,
+    "inventory": [
+      [
+        "Pipeweed",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Pipeweed: Clear Stress clears 1 more Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Pipeweed adds its bonus to Clear Stress and uses up the pipeweed only with that move, with no line of its own 3`] = `
+{
+  "dice": [
+    {
+      "cleared": 3,
+      "expression": "1d4+3",
+      "line": 0,
+      "recovery": 2,
+      "resource": "stress",
+      "value": 3,
+    },
+    {
+      "cleared": 4,
+      "expression": "1d4+3",
+      "line": 1,
+      "recovery": 0,
+      "resource": "hp",
+      "value": 5,
+    },
+  ],
+  "lines": [
+    "Clear Stress: clears 3 Stress (1d4+3 = 3)",
+    "Tend to Wounds on self: clears 4 HP (1d4+3 = 5)",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 0,
+    "inventory": [
+      [
+        "Pipeweed",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 2,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Pipeweed: Clear Stress clears 1 more Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Potion of Stability adds a move slot and is used up, as v1's 1`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Potion of Stability",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Potion of Stability: drink for +1 downtime move (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Potion of Stability adds a move slot and is used up, as v1's 2`] = `
+{
+  "dice": [
+    {
+      "cleared": 3,
+      "expression": "1d4+3",
+      "line": 1,
+      "recovery": 1,
+      "resource": "hp",
+      "value": 3,
+    },
+    {
+      "cleared": 5,
+      "expression": "1d4+3",
+      "line": 2,
+      "recovery": 0,
+      "resource": "stress",
+      "value": 5,
+    },
+  ],
+  "lines": [
+    "Potion of Stability: drink for +1 downtime move (uses 1): used",
+    "Tend to Wounds on self: clears 3 HP (1d4+3 = 3)",
+    "Clear Stress: clears 5 Stress (1d4+3 = 5)",
+    "Prepare (alone): gains 1 Hope",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+    "Extra move (Potion of Stability)",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 4,
+    "hp": 1,
+    "inventory": [
+      [
+        "Potion of Stability",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 0,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Potion of Stability: drink for +1 downtime move (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Potion of Stability adds a move slot and is used up, as v1's 3`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Potion of Stability",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Potion of Stability: drink for +1 downtime move (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Potion of Stability adds a move slot and is used up, as v1's 4`] = `
+{
+  "dice": [],
+  "lines": [
+    "Potion of Stability: drink for +1 downtime move (uses 1): used",
+    "Tend to All Wounds: clears 4 HP",
+    "Clear All Stress: clears 5 Stress",
+    "Prepare (alone): gains 1 Hope",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+    "Extra move (Potion of Stability)",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 4,
+    "hp": 0,
+    "inventory": [
+      [
+        "Potion of Stability",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 0,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Potion of Stability: drink for +1 downtime move (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sleeping Sap clears all Stress in a long rest only and is used up 1`] = `
+{
+  "dice": [],
+  "lines": [
+    "Sleeping Sap: drink: clear all Stress on waking (uses 1): cleared 5 Stress",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Sleeping Sap",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 0,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sleeping Sap: drink: clear all Stress on waking (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sleeping Sap clears all Stress in a long rest only and is used up 2`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Sleeping Sap",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sleeping Sap: drink: clear all Stress on waking (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sleeping Sap clears all Stress in a long rest only and is used up 3`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Sleeping Sap",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 1`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Sweet Moss",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 2`] = `
+{
+  "dice": [
+    {
+      "cleared": 4,
+      "expression": "1d10",
+      "line": 0,
+      "recovery": 0,
+      "resource": "hp",
+      "value": 4,
+    },
+  ],
+  "lines": [
+    "Sweet Moss: consume: clear 1d10 HP (uses 1): cleared 4 HP",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 0,
+    "inventory": [
+      [
+        "Sweet Moss",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 3`] = `
+{
+  "dice": [
+    {
+      "cleared": 4,
+      "expression": "1d10",
+      "line": 0,
+      "recovery": 1,
+      "resource": "stress",
+      "value": 4,
+    },
+  ],
+  "lines": [
+    "Sweet Moss: consume: clear 1d10 Stress (uses 1): cleared 4 Stress",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Sweet Moss",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 1,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 4`] = `
+{
+  "dice": [
+    {
+      "cleared": 4,
+      "expression": "1d10",
+      "line": 0,
+      "recovery": 0,
+      "resource": "hp",
+      "value": 4,
+    },
+    {
+      "cleared": 5,
+      "expression": "1d10",
+      "line": 1,
+      "recovery": 0,
+      "resource": "stress",
+      "value": 7,
+    },
+  ],
+  "lines": [
+    "Sweet Moss: consume: clear 1d10 HP (uses 1): cleared 4 HP",
+    "Sweet Moss: consume: clear 1d10 Stress (uses 1): cleared 5 Stress",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 0,
+    "inventory": [
+      [
+        "Sweet Moss",
+        0,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": undefined,
+    "resources": {},
+    "shortRestsInRow": 1,
+    "stress": 0,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 5`] = `
+{
+  "dice": [],
+  "lines": [],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Sweet Moss",
+        2,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 6`] = `
+{
+  "dice": [
+    {
+      "cleared": 4,
+      "expression": "1d10",
+      "line": 0,
+      "recovery": 0,
+      "resource": "hp",
+      "value": 4,
+    },
+  ],
+  "lines": [
+    "Sweet Moss: consume: clear 1d10 HP (uses 1): cleared 4 HP",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 0,
+    "inventory": [
+      [
+        "Sweet Moss",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 5,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 7`] = `
+{
+  "dice": [
+    {
+      "cleared": 4,
+      "expression": "1d10",
+      "line": 0,
+      "recovery": 1,
+      "resource": "stress",
+      "value": 4,
+    },
+  ],
+  "lines": [
+    "Sweet Moss: consume: clear 1d10 Stress (uses 1): cleared 4 Stress",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 4,
+    "inventory": [
+      [
+        "Sweet Moss",
+        1,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 1,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
+
+exports[`the live consumable rest benefits match their v1 originals > Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch 8`] = `
+{
+  "dice": [
+    {
+      "cleared": 4,
+      "expression": "1d10",
+      "line": 0,
+      "recovery": 0,
+      "resource": "hp",
+      "value": 4,
+    },
+    {
+      "cleared": 5,
+      "expression": "1d10",
+      "line": 1,
+      "recovery": 0,
+      "resource": "stress",
+      "value": 7,
+    },
+  ],
+  "lines": [
+    "Sweet Moss: consume: clear 1d10 HP (uses 1): cleared 4 HP",
+    "Sweet Moss: consume: clear 1d10 Stress (uses 1): cleared 5 Stress",
+  ],
+  "slots": [
+    "Move 1",
+    "Move 2",
+  ],
+  "state": {
+    "armor": 0,
+    "effects": [],
+    "gold": 0,
+    "hope": 3,
+    "hp": 0,
+    "inventory": [
+      [
+        "Sweet Moss",
+        0,
+      ],
+    ],
+    "localResources": {},
+    "longRestRevision": 1,
+    "resources": {},
+    "shortRestsInRow": 0,
+    "stress": 0,
+    "uses": {},
+  },
+  "view": {
+    "passives": [
+      [
+        "Sweet Moss: consume: clear 1d10 HP (uses 1)",
+        false,
+      ],
+      [
+        "Sweet Moss: consume: clear 1d10 Stress (uses 1)",
+        false,
+      ],
+    ],
+    "slots": [
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+    ],
+  },
+}
+`;
