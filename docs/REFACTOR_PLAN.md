@@ -249,3 +249,41 @@ Do X1 first. It deletes the most code (roughly 10k production lines and 20–30k
   - Browser: `web/src/architecture.test.ts` with `architecture-baseline.json`, recording 3 cycles (the largest has 69 modules) and 47 `automation-v2 -> daggerheart` imports.
   - Test counts at the end of Phase 0: `mvn verify` 3,185 tests (0 failures, 2 skipped); `npm test` 264 files, 4,868 tests, all passing.
 - **0.5 Conventions.** Added as "Code conventions" in `docs/DEVELOPMENT.md`.
+
+### Build speed: done
+
+- **Slow IntelliJ build.** It came from javac's generic inference over the ~750-argument `Map.ofEntries` in `TextCatalog.KEYS`: 4–5 min per compile. An explicit type witness brings the full main compile to about 25 s. X3a (keys as data) removes the map entirely.
+- **Web build.** Maven calls `web/scripts/build-if-stale.mjs`, which skips `npm run build` when the hashed inputs are unchanged.
+- **Test JVMs.** Surefire runs 4 JVMs (`-Dtest.forks=1` for one).
+- **Snapshots.** `*.snap` is checked out with LF line endings.
+- **IDE settings.** The ones the owner has to change are in `docs/DEVELOPMENT.md`, "Build performance".
+
+### X1 (Java part, d) and J2: done
+
+- DM effects are built directly as v2. Equivalence with the old v1-shape conversion was checked on the fixture and on 200,000 random definitions before the old path was deleted.
+- Hydrate-time conversion, the catalog copy conversion endpoint (`POST /api/dm/catalog/{category}/convert`), the v1 field checks and the v1 tests are gone. Leftover v1 automation is refused with `SourceAutomation.legacyProblem`.
+- J2:
+  - Catch-alls log.
+  - `slf4j-jdk14` replaces `slf4j-nop`.
+  - `JsonMappers.MAPPER` is the shared mapper.
+  - `AtomicFiles` is used for every replace-by-temp-file write. It retries a move held by another process (Windows scanners).
+  - Inline fully-qualified names were replaced with imports.
+  - OnlineSessionServer's fields are documented with the lock that guards each.
+
+### J3 Split the App: first pass done
+
+- The App went from 14,127 to 1,641 lines.
+  - New in `dmmt.app`: `EditorHistory`, `EditorState`, `EditorTool`, `LocalApiRoutes` and `BackgroundRunner`.
+  - Twenty collaborators (controllers and editing classes) are package-private in the root package `dmmt`.
+- A second pass (strategies per tool, size limits, narrower Host interfaces) is in progress.
+
+### Decisions taken without the owner (review these)
+
+- **Root-package collaborators.** The App's collaborators that use `dmmt.ui` live in the root package `dmmt`, not in `dmmt.app`. `ArchitectureTest` allows only `dmmt` and `dmmt.ui..` to depend on `dmmt.ui`, and loosening an architecture rule was left to the owner.
+  - *Open question:* should the rule also allow `dmmt.app..`? If so, moving the classes is a mechanical package move.
+- **Damage tags.** Creating a DM effect still refuses two damage modifiers that differ only in their damage tag. This preserves behaviour, although v2 could apply both.
+- **Old sheet readers.** Legacy readers that are not v1 automation are kept:
+  - The v1 `usage` map: real data still has entries.
+  - `FeatureOrigins.fillLegacy`, `markLegacyVulnerable` and `PartyGrants.migrateStored`: no real data matches them. They are candidates for removal.
+- **Possible race.** `OnlineSessionServer.sessionId` is read without the server lock. It is flagged in a comment as a `volatile` candidate and left unchanged until J4.
+- **Known flake.** Tests sometimes fail with "Failed to delete temp directory … used by another process" (Windows Defender or indexer). A failing class passes when rerun alone. Defender exclusions for the repository and `~/.m2` would avoid this; that security trade-off is the owner's call.
