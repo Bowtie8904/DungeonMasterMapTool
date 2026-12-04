@@ -127,6 +127,10 @@ These rules apply to all new and changed code. Existing code is brought in line 
   `dmmt.model` depending on other packages are frozen at the violations recorded in `src/test/resources/archunit_store`;
   only new violations fail. When a change removes a violation, ArchUnit updates the store: commit it with the change.
   `model`, `service`, `lighting`, `log` and `online.automation` must not use JavaFX at all.
+  A stored cycle entry lists sample dependencies with class, member and line number, so a pure move or rename of a line that
+  takes part in a frozen cycle (for example a `JsonMappers.MAPPER` field) can fail the cycle rule although no dependency
+  changed. Either keep such lines where they are, or refreeze with `-Darchunit.freeze.refreeze=true` and check in the diff
+  that only names and line numbers changed, never the set of cycles or packages.
 - Browser client: `web/src/architecture.test.ts` compares the import cycles and the `automation-v2 -> daggerheart` imports
   with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
   change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
