@@ -2,9 +2,9 @@ import type { CharacterSheet, CompanionChoices, CompanionTraining, Feature, Rang
 import type { DiceRoll } from './engine';
 import { hpHealingFloor } from './death';
 import { featureOrigin } from './feature-origin';
-import type { Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
 import { companionText } from '../automation-v2/required-texts';
-import type { CompanionText, CompanionTexts } from '../automation-v2/schema';
+import { isAutomation, type CompanionText, type CompanionTexts } from '../automation-v2/schema';
 import { sharedJoin, sharedText } from './text-catalog';
 
 export interface CompanionOption {
@@ -35,9 +35,6 @@ export interface CompanionRules {
 
 type V2Companion = CompanionRules & { type: 'companion'; options: (CompanionOption & { armored?: true; rescue?: true })[] };
 
-const isV2Automation = (automation: unknown): automation is { rules: unknown } =>
-  typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
-
 /** The steps of a v2 automation's unconditional passive rules of the given type (declarations the sheet reads). */
 function declarations<T>(automation: { rules: unknown }, type: string): T[] {
   if (!Array.isArray(automation.rules)) return [];
@@ -50,12 +47,12 @@ function declarations<T>(automation: { rules: unknown }, type: string): T[] {
 
 /** The companion rules a v2 automation declares (its `companion` step), or undefined. */
 export function companionDeclaration(automation: unknown): V2Companion | undefined {
-  return isV2Automation(automation) ? declarations<V2Companion>(automation, 'companion')[0] : undefined;
+  return isAutomation(automation) ? declarations<V2Companion>(automation, 'companion')[0] : undefined;
 }
 
 /** The extra companion training picks a v2 automation grants (its `companionTraining` step). */
 export function companionTrainingCount(automation: unknown): number {
-  return isV2Automation(automation) ? declarations<{ count: number }>(automation, 'companionTraining')[0]?.count ?? 0 : 0;
+  return isAutomation(automation) ? declarations<{ count: number }>(automation, 'companionTraining')[0]?.count ?? 0 : 0;
 }
 
 /** What training an option gives beyond its own fields: extra owner Hope slots, the Armored and the last-HP rescue capabilities. */

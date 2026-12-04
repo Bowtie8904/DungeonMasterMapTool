@@ -2,7 +2,7 @@
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
 import type { CharacterSheet, InventoryItem } from './data';
-import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect } from './engine';
+import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect, type ModValue } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { notEnoughTrackText, trackCountText } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
@@ -11,11 +11,11 @@ import { armoredOptionName, markCompanionDamage, resolveBonded } from './compani
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from '../automation-v2/lifecycle';
 import { ruleText } from '../automation-v2/required-texts';
-import type { Automation, EffectDef, ModValue, Resource } from '../automation-v2/v1-types';
 import {
-  applyV2Consequences, applyV2DamageRules, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
+  applyV2Consequences, applyV2DamageRules, hasV2Consequences, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
   v2SourceMitigations, v2Uses, type AppliedDamage, type V2Mitigation, type V2Scope,
 } from './mitigation-v2';
+import { isAutomation, type Automation } from '../automation-v2/schema';
 
 export type DamageType = 'physical' | 'magic';
 /** 0 = none, 1 = Minor, 2 = Major, 3 = Severe, 4 = massive (twice the Severe threshold). */
@@ -39,7 +39,7 @@ export function severityText(r: Pick<DamageResult, 'negated' | 'incoming' | 'fin
     : sharedText('damage.severityChange', { from: severityLabel(r.incoming), to: severityLabel(r.final) });
 }
 
-export type MitigationCost = Partial<Record<Resource, ModValue>>;
+export type MitigationCost = Partial<Record<string, ModValue>>;
 
 export interface MitigationWhen {
   type?: DamageType;
@@ -112,13 +112,12 @@ export interface MitigationOption {
   /** Paid on apply; "@hp" means the HP the damage would mark. */
   cost?: MitigationCost;
   /** Own limit, or "source" to count against the source's `uses`. */
-  uses?: Automation['uses'] | 'source';
+  uses?: { max: number; per: 'shortRest' | 'longRest' | 'rest' | 'scene' | 'session' } | 'source';
   consumeItem?: boolean;
   /** The player picks how many times to apply it; cost and dice scale with the quantity. */
   quantity?: boolean;
   halve?: boolean;
   double?: boolean;
-  effect?: EffectDef;
   excludesEffect?: string;
   reduce?: ModValue;
   negate?: boolean;
@@ -134,13 +133,6 @@ export interface MitigationOption {
   roll?: MitigationRoll;
   /** Rolled on apply and posted with the summary, e.g. Shrug It Off's vault check. */
   followUp?: { dice: string; text: string };
-  /**
-   * Channeling: on apply, stores the damage removed by halving in this effect's `stored` damage option,
-   * adding to an existing effect of the same name.
-   */
-  storeHalvedDamage?: EffectDef;
-  /** Capacitor: on apply, stores this option's rolled reduction as the `stored` roll option value of this effect. */
-  storeRoll?: EffectDef;
   /** Lightning Scarab: on apply, adds the incoming damage to this custom resource pool. */
   storeDamage?: string;
   /** Hope gained on apply, capped at the Hope slots. */
@@ -239,11 +231,11 @@ export function availableMitigations(c: CharacterSheet): AvailableMitigation[] {
   let scope: V2Scope | undefined;
   const add = (key: string, source: string, a?: Automation, item?: InventoryItem) => {
     // Task L1: an automation v2 source's damage.before rules are its options, in rule order at the source's place.
-    if (isV2Automation(a)) {
+    if (isAutomation(a)) {
       scope ??= v2Scope(c);
       for (const v2 of v2SourceMitigations(scope, a, source)) {
         const option = v2Listing(scope, v2, source);
-        out.push({ id: `${key}/${option.id}`, key, source, automation: a as unknown as Automation, option, item, v2 });
+        out.push({ id: `${key}/${option.id}`, key, source, automation: a, option, item, v2 });
       }
       return;
     }
@@ -254,7 +246,7 @@ export function availableMitigations(c: CharacterSheet): AvailableMitigation[] {
   for (const f of [...activeFeatures(c), ...c.heritage]) add(`feat:${f.name}`, f.name, f.automation);
   for (const source of activeCardSources(c)) add(source.key, source.name, source.auto);
   for (const i of c.inventory.filter((x) => x.qty > 0)) add(`item:${i.name}`, i.name, i.automation, i);
-  for (const e of c.effects) add(`effect:${e.id}`, e.name, (e as { automation?: unknown }).automation as Automation | undefined);
+  for (const e of c.effects) add(`effect:${e.id}`, e.name, e.automation);
   return out;
 }
 
@@ -594,7 +586,7 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   // Task L2c: a v2 card's damage.after rules (v1 `conditionalDamageRewards`) apply here, in card order, as v1's rewards.
   const afterDamage = { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final, markedHp: hpMarked, type, armorMarked: armor };
   for (const card of activeCards(c))
-    if (isV2Automation(card.automation)) notes.push(...applyV2DamageRules(c, card.automation, card.name, afterDamage, roll));
+    if (isAutomation(card.automation)) notes.push(...applyV2DamageRules(c, card.automation, card.name, afterDamage, roll));
   for (const m of r.applied) {
     // Task J2: a v2 option names the trained Armored option and its own source instead of v1's fixed names.
     if (m.option.companionIntercept) notes.push(m.option.companionArmored

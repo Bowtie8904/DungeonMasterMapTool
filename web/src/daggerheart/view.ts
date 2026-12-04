@@ -21,7 +21,7 @@ import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
 import { rerollRequestFor, V2_PLAIN_ROLL_TAG, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
-import type { Step as V2Step } from '../automation-v2/schema';
+import { isAutomation, type Step as V2Step } from '../automation-v2/schema';
 import { attachmentDef, attachItem, attachTargets, detachItem } from './attachments';
 import { isVitalityEffect, removeVitality } from './vitality';
 import { isPermanentEffect, removePermanentEffect } from './permanent-effect';
@@ -48,7 +48,7 @@ import { pickCopycatCard } from './copycat-view';
 import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
-import { automationKind, storedV1EffectAutomation, UNCONVERTED_AUTOMATION, unconvertedAutomation } from '../automation-v2/catalog';
+import { UNSUPPORTED_AUTOMATION, unsupportedAutomation, unsupportedEffectAutomation } from '../automation-v2/catalog';
 import { sheetContext, sheetSources, spellcastCounterBlocker } from '../automation-v2/dispatch';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { effectCounterViews, headerResources, resourceViews } from '../automation-v2/surfaces';
@@ -61,7 +61,8 @@ import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2
   requestedRollTrait, requestedRollTags, v2AllyDamageReactions, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2RestRerolls, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { GENERATED_WEAPON_EFFECT, generatedWeaponEffectModifiers, generatedWeaponTraitChoice } from './generated-weapon';
 import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
-import type { ActionDef, Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
+import type { SpellDamageSpec } from '../protocol';
 import { isAnyKey, isKey } from '../keys';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
@@ -121,7 +122,7 @@ export class SheetBus {
   /** Opens the damage dialog for an equipped weapon; set by the rendered sheet. */
   damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string; effect?: string } }, linkedSource?: RollSource) => boolean;
   /** Opens the damage dialog for a spell; onSent runs once the roll was sent. */
-  spellDamage?: (label: string, spec: NonNullable<ActionDef['damage']>, critical: boolean, onSent: () => void, rollSource?: RollSource) => boolean;
+  spellDamage?: (label: string, spec: SpellDamageSpec, critical: boolean, onSent: () => void, rollSource?: RollSource) => boolean;
   subscribe(fn: (save?: boolean) => void): void { this.listeners.push(fn); }
   notify(save = true): void { this.listeners.forEach((fn) => fn(save)); }
   private rollWatchers = new Set<(m: RollMessage | null) => void>();
@@ -292,7 +293,7 @@ function armorBadges(a: Armor): HTMLElement {
  * feature's v2 row renders.
  */
 function offersActions(automation: Automation | undefined): boolean {
-  if (automationKind(automation) !== 'v2') return false;
+  if (!isAutomation(automation)) return false;
   const rules = (automation as { rules?: unknown }).rules;
   return Array.isArray(rules) && rules.some(rule => (rule as { trigger?: { type?: unknown } } | null)?.trigger?.type === 'action');
 }
@@ -732,7 +733,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     const dice = request.dice ?? { count: 0, sides: 2 };
     const { count, sides, bonus } = dice;
-    const spec: NonNullable<ActionDef['damage']> = { dice: `${count}d${sides}${bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : ''}`,
+    const spec: SpellDamageSpec = { dice: `${count}d${sides}${bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : ''}`,
       ...request.fixed !== undefined && { fixed: request.fixed }, ...request.extraDice !== undefined && { extraDice: request.extraDice },
       // A spell's damage is magic unless typed, as v1's chat-card feature damage (spellDamage).
       ...request.damageType !== undefined ? { type: request.damageType } : request.spell ? { type: 'magic' as const } : {},
@@ -1006,24 +1007,24 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   const v2HidesProse = (automation: unknown) => sheetSources(c).sources.some(source =>
     source.automation === automation && source.automation.presentation?.hideProseControls === true);
   // Task M5: only a v2 source's presentation names a Spellcast Difficulty; v1 automation runs nowhere.
-  const spellcastDifficulty = (automation: Automation | undefined) => automationKind(automation) === 'v2'
+  const spellcastDifficulty = (automation: Automation | undefined) => isAutomation(automation)
     ? sheetSources(c).sources.find(source => source.automation === automation)?.automation.presentation?.spellcastDifficulty
     : undefined;
   /** Re-evaluates rendered action buttons after a resource changes without re-rendering the sheet. */
   let actionRefreshers: Array<() => void> = [];
   const refreshActions = () => actionRefreshers.forEach((fn) => fn());
   /**
-   * The automation row of a source: a v2 source's actions, resources and state (D1 surfaces). Task M2: there is no v1 engine;
-   * a source whose automation is still v1 (it could not convert on load) offers nothing and says so on the sheet.
+   * The automation row of a source: its actions, resources and state (surfaces). A source whose automation is not a v2 block
+   * offers nothing and says so on the sheet.
    */
   function actionRow(_key: string, a: Automation | undefined, label: string): HTMLElement | null {
-    if (automationKind(a) === 'v2')
+    if (isAutomation(a))
       return v2SourceRow(c, v2Options, { automation: a, label, register: refresh => actionRefreshers.push(refresh), onAdjusted: () => render(false) })?.element ?? null;
-    return a !== undefined && unconvertedAutomation(a) ? el('div', { class: 'error' }, `${label}: ${UNCONVERTED_AUTOMATION}`) : null;
+    return a !== undefined && unsupportedAutomation(a) ? el('div', { class: 'error' }, `${label}: ${UNSUPPORTED_AUTOMATION}`) : null;
   }
 
   /** The weapon a damage request rolls with (a v2 damage rule's feature weapon, a spell's damage). */
-  function featureWeapon(label: string, spec: NonNullable<ActionDef['damage']>): Weapon {
+  function featureWeapon(label: string, spec: SpellDamageSpec): Weapon {
     const spellcast = c.traits.find(trait => trait.spellcast);
     const count = spellcast ? Math.max(0, Math.floor(traitTotal(c, spellcast.name))) : 0;
     const dice = (spec.count === 'spellcast'
@@ -1705,11 +1706,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           if (actions) node.append(actions);
           return node;
         }),
-        // A v2 effect carries its actions in its own automation. Task M2: a stored v1 effect's own `actions` no longer run.
-        ...(automationKind((e as { automation?: Automation }).automation) === 'v2' && actorAutomationAvailable(e.sourceActorId)
+        // An effect carries its actions in its own automation.
+        ...(isAutomation((e as { automation?: Automation }).automation) && actorAutomationAvailable(e.sourceActorId)
           ? [actionRow(`effect:${e.id}`, (e as { automation?: Automation }).automation, e.name)].flatMap(row => row ? [row] : []) : []),
-        // Task M5: any stored v1 effect automation (actions, modifiers, roll options, ...) shows the notice, since none of it runs.
-        ...(storedV1EffectAutomation(e) ? [el('div', { class: 'error' }, `${e.name}: ${UNCONVERTED_AUTOMATION}`)] : []),
+        // A stored effect in the version-1 format shows the notice, since none of its automation runs.
+        ...(unsupportedEffectAutomation(e) ? [el('div', { class: 'error' }, `${e.name}: ${UNSUPPORTED_AUTOMATION}`)] : []),
       );
     });
     const name = el('input', { placeholder: sharedText('effects.add.namePlaceholder') });
@@ -1759,7 +1760,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const node = quick ? quickEntry('feature', f, f.source, [rich(f.text)], useButton ? [useButton] : []) : featureCard(f, use);
     const actions = actionRow(`feat:${f.name}`, f.automation, f.name);
     if (actions) node.append(actions);
-    if (quick && automationKind(f.automation) === 'v2' && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
+    if (quick && isAutomation(f.automation) && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
       const resources = v2SourceRow(c, v2Options, { automation: f.automation, label: f.name, part: 'resources', onAdjusted: () => render(false) });
       if (resources) node.append(resources.element);
     }
@@ -1845,7 +1846,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     // A v2 form's features are nested sources of the effect (task J1); a v1 form's are keyed by name.
     const rows = effectFeatures(form).map((f, i) => {
       const node = featureCard(f);
-      const actions = actionRow(automationKind(f.automation) === 'v2' ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);
+      const actions = actionRow(isAutomation(f.automation) ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);
       if (actions) node.append(actions);
       // Posted as the sheet stores it (the host finds an effect's features on the sheet), without the displayed source.
       return share(node, { category: 'feature', item: form.features![i] });
@@ -2203,7 +2204,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     // A v2 grimoire's own rules (task R3: Tempest's three casts, converted from the card's v1 actions, with the prose Spellcast
     // buttons of its spells hidden) render on the card; a v1 grimoire keeps only its spells' controls, as before.
-    if (loadout && (!spells || automationKind(d.automation) === 'v2')) {
+    if (loadout && (!spells || isAutomation(d.automation))) {
       const actions = actionRow(cardKey, d.automation, d.name);
       if (actions) acts.append(actions);
     }
@@ -2838,7 +2839,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const pools = v2Pools();
       const weaponRules = weapon ? weaponDamageRules(c, weapon, pools) : undefined;
       const v2RuleSource = weaponRules ? pools.find(p => (p.onesAs || p.explode || p.onesBonus) && p.label.slice(0, 60) === weaponRules.label)?.rollSource : undefined;
-      const ruleEffect = weaponRules ? c.effects.find(effect => effect.name === weaponRules.label || effect.damage?.label === weaponRules.label) : undefined;
+      const ruleEffect = weaponRules ? c.effects.find(effect => effect.name === weaponRules.label) : undefined;
       const ruleSource = weaponRules ? v2RuleSource ?? rollSourceFor(c, `feat:${weaponRules.label}`)
         ?? rollSourceFor(c, ruleEffect ? `effect:${ruleEffect.id}` : `weapon:${weapon!.name}`) : undefined;
       const request: RollRequest = weapon ? {

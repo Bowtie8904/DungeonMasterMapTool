@@ -11,7 +11,6 @@ import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { noUsesLeftText } from '../daggerheart/texts';
-import { automationKind } from './catalog';
 import { CatalogValidationError, isObject } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
@@ -19,6 +18,7 @@ import { availableActions, collectPassiveRollModifiers, collectPassiveStats, cou
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
 import type { LinkedActor } from '../protocol';
+import { isAutomation } from '../automation-v2/schema';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
@@ -109,7 +109,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
   for (const field of ROW_FIELDS)
     rowsOf(c, field).forEach((row, i) => {
       if (typeof row.instanceId === 'string') rows.set(row.instanceId, row);
-      else if (automationKind(row.automation) === 'v2')
+      else if (isAutomation(row.automation))
         problems.push({ source: field === 'activeArmor' ? field : `${field}/${i}`, name: String(row.name ?? ''),
           message: 'This v2 source has no instance ID yet; sync the sheet automation state before running it' });
     });
@@ -118,7 +118,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
   const migration = new Map<string, string>();
   for (const problem of automationMigrationProblems(c)) if (!migration.has(problem.source)) migration.set(problem.source, problem.message);
   for (const instance of sourceInstances(c)) {
-    if (automationKind(instance.automation) !== 'v2') continue;
+    if (!isAutomation(instance.automation)) continue;
     const row = rows.get(instance.key);
     const category = categoryOf(instance, row);
     if (stateProblem) {
@@ -216,7 +216,6 @@ export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySe
   for (const [key, values] of result.resources) {
     const source = byKey.get(key)!;
     const record = saved.sources[key] ??= { source: { kind: source.kind, name: source.name.slice(0, MAX_STATE_STRING) } };
-    if (record.legacy) continue;
     const resources = record.resources ??= {};
     for (const [id, value] of values) resources[id] = value;
   }

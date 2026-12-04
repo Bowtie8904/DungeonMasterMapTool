@@ -11,22 +11,43 @@ import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowed
 import { applyPeriodResourceResets, materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
 import { armorCleared, expireForRest, queueLifecycleReports, settleEffects } from '../automation-v2/lifecycle';
 import { resetAutomationCounters, resetPeriods } from './automation-state';
-import type { Automation as V2Automation, Step as V2Step } from '../automation-v2/schema';
+import { isAutomation, type Step as V2Step } from '../automation-v2/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
 import { countText, damageRollLabel, formatText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
 import type { ActionTexts, TextVars } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
-import type { ModValue, EffectDef, ActionDef, RollOption, Automation, WeaponProfile } from '../automation-v2/v1-types';
+import type { Automation, Effect as V2Effect } from '../automation-v2/schema';
 
-/** `permanent` (task I5): a v2 effect only sheet edit mode removes, reversing its `permanentGrants` (permanent-effect.ts). */
+/** `permanent`: an effect only sheet edit mode removes, reversing its `permanentGrants` (permanent-effect.ts). */
 export type Until = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session' | 'permanent';
+
+/** A number, or a sheet value reference (`@key`, optionally signed) that `evalValue` reads. */
+export type ModValue = number | string;
+
+/** A weapon's alternate statistics (Versatile): a separate attack row. */
+export interface WeaponProfile {
+  label: string;
+  trait: TraitName;
+  range: string;
+  damage: string;
+  damageType?: 'phys' | 'magic';
+}
+
+/** The parts of an action, option or button that its texts' placeholders read (`actionTextVars`). */
+export interface ActionTextSource {
+  label?: string;
+  toggleEffect?: { name: string };
+  endEffect?: string;
+  selectedAmount?: number;
+  dice?: string;
+}
 
 /** `result`: outcome of the roll (primary), `feature`: effects of the feature that made the roll, `other`: other features reacting to it. */
 export type RollActionSection = 'result' | 'feature' | 'other';
 
-/** A transformation form: a v2 effect with `transformation` (task J1). */
+/** A transformation form: an effect with `transformation`. */
 export function isTransformationEffect(e: object): boolean {
   const transformation = (e as { transformation?: unknown }).transformation;
   return typeof transformation === 'object' && transformation !== null;
@@ -42,10 +63,7 @@ export function activeFeatures(c: CharacterSheet): Feature[] {
   return [...c.features, ...companionFeatures(c), ...c.effects.filter(e => actorAutomationAvailable(e.sourceActorId)).flatMap(e => effectFeatures(e))];
 }
 
-/**
- * The features an effect grants, each with a source: a v2 effect's features (`Effect.features`, task J1) name none, so they carry
- * the effect's name, as v1's form features carry their form's name.
- */
+/** The features an effect grants, each with a source: one without its own source carries the effect's name. */
 export function effectFeatures(e: Pick<ActiveEffect, 'name' | 'features'>): Feature[] {
   return (e.features ?? []).map(f => typeof f.source === 'string' ? f : { ...f, source: e.name });
 }
@@ -56,22 +74,49 @@ export function activeWeapons(c: CharacterSheet): Weapon[] {
 }
 
 /**
- * A transformation form ends at the last Hit Point (as the host's `DruidEffects.normalize`); every other dependency of a v2 effect
- * (its `while`, its resources' `while`) settles in the v2 effect lifecycle. v1 instance fields (`tokenResource`, `requiresEffect`,
- * `requiresCompanion`) are read by no live path since task M2c: saved v1 instances were converted by the data migration.
+ * A transformation form ends at the last Hit Point (as the host's `DruidEffects.normalize`); every other dependency of an effect
+ * (its `while`, its resources' `while`) settles in the effect lifecycle.
  */
 export function syncEffectDependencies(c: CharacterSheet): void {
   if (c.hp.slots > 0 && c.hp.on >= c.hp.slots) c.effects = c.effects.filter(e => !isTransformationEffect(e));
-  // Task G3a: v2 effects' `while` conditions and resources' `while` conditions settle here too (the v2 effect lifecycle).
+  // Effects' `while` conditions and resources' `while` conditions settle here too (the effect lifecycle).
   const settled = settleEffects(c);
   for (const problem of settled.problems) console.warn(`${problem.name}: ${problem.message}`);
-  // Task G3h: consequence lines (Wild Surge's "exceeded 6") are posted by the sheet view (takeLifecycleReports).
+  // Consequence lines (Wild Surge's "exceeded 6") are posted by the sheet view (takeLifecycleReports).
   queueLifecycleReports(c, settled.reports);
 }
 
-export interface ActiveEffect extends EffectDef {
+/**
+ * An effect instance on a sheet: the effect (its `key`, `stacking`, `automation`, ...) without `duration`, plus the
+ * instance fields the host and the runtime stamp on it. `weapon` and `features` are stored as the sheet uses them, and
+ * `lockedHp` holds the evaluated number.
+ */
+export interface ActiveEffect extends Partial<Omit<V2Effect, 'duration' | 'name' | 'kind' | 'weapon' | 'features' | 'lockedHp' | 'onlineCondition'>> {
+  name: string;
+  kind: 'buff' | 'debuff';
   id: string;
+  until?: Until;
   source?: string;
+  /** The actor that applied the effect (another character's effect follows that actor's automation availability). */
+  sourceActorId?: string;
+  /** The usage key of the source that applied the effect (`feat:<name>`, ...), which names its roll source. */
+  sourceKey?: string;
+  /** A DM-managed effect (host-stamped): protected from rules and from removal by the player. */
+  dmManaged?: boolean;
+  /** Manual stat changes recorded on the effect (the Manual override and edit-mode adjustments), reversed on removal. */
+  manualChanges?: Partial<Record<ManualStat, number>>;
+  /** The Vitality instance's marker (see vitality.ts). */
+  vitality?: boolean;
+  /** Host-written: the weapon this effect marks Unloaded (Reloading). */
+  unloadedWeapon?: string;
+  /** Host-written death-move state: the HP the character stays unconscious at, the Spectral form's HP. */
+  unconsciousHp?: number;
+  spectralHp?: number;
+  /** Host-read: the effect ends when a short rest takes a long-rest move. */
+  consumeLongRestMove?: boolean;
+  lockedHp?: number;
+  weapon?: Weapon;
+  features?: Feature[];
   /** Application-time bindings of a v2 effect (evaluated for the applying actor), read as `params`. */
   params?: Record<string, number | boolean | string>;
   hpMaintenance?: number;
@@ -114,7 +159,7 @@ export function loadoutDomainMatches(c: CharacterSheet, condition?: { domain: st
 /** Overflowing (task Z4): a v2 armor's `armor.cleared` rules, run on every Armor clear; their report lines, if any. */
 export function armorOverflowHope(c: CharacterSheet, requested: number, cleared: number): string | null {
   // Task Z4: a v2 armor's armor.cleared rules (the converted overflowHope), applied on the same Armor clears.
-  if (!isV2Automation(c.activeArmor?.automation)) return null;
+  if (!isAutomation(c.activeArmor?.automation)) return null;
   const lines = armorCleared(c, requested, cleared);
   return lines.length ? lines.join('\n') : null;
 }
@@ -191,11 +236,6 @@ function statTotal(c: CharacterSheet, ...stats: string[]): number {
  */
 const V2_STATS: Readonly<Record<string, readonly string[]>> = { hpSlots: ['hp'], stressSlots: ['stress'], armorScore: ['armorScore', 'armor'] };
 
-/** Whether a source's automation is a v2 block (an own `rules` property, as in automation-v2/catalog.ts). */
-function isV2Automation(automation: unknown): automation is V2Automation {
-  return typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
-}
-
 /** Memoized derived-value work for one sheet while it cannot change (see `withDerivedValues`). */
 interface DerivedScope { fold?: PassiveFoldSession }
 const derivedScopes = new WeakMap<CharacterSheet, DerivedScope>();
@@ -219,11 +259,11 @@ export function withDerivedValues<T>(c: CharacterSheet, fn: (scope: DerivedScope
  */
 function sourceStats(c: CharacterSheet, stats: readonly string[]): StatSource[] {
   const sources = namedSources(c);
-  const v2 = sources.flatMap(s => isV2Automation(s.auto) ? [s.auto] : []);
+  const v2 = sources.flatMap(s => isAutomation(s.auto) ? [s.auto] : []);
   const folded = v2.length ? withDerivedValues(c, scope => (scope.fold ??= passiveFoldSession(c))
     .values(v2, stats.flatMap(stat => V2_STATS[stat] ?? [stat]))) : undefined;
   return sources.map(s => {
-    const v2Value = isV2Automation(s.auto) ? folded?.get(s.auto) : undefined;
+    const v2Value = isAutomation(s.auto) ? folded?.get(s.auto) : undefined;
     return { label: s.name, value: v2Value?.value ?? 0, ...(v2Value?.problem ? { problem: v2Value.problem } : {}) };
   });
 }
@@ -287,7 +327,7 @@ export function unflooredProficiency(c: CharacterSheet): number {
  * allows weapon and loadout declarations such as `weaponProfile`, `weaponRestriction` and `unarmoredBase`).
  */
 function passiveDeclarations<T extends V2Step['type']>(automation: unknown, type: T): Array<Extract<V2Step, { type: T }>> {
-  if (!isV2Automation(automation)) return [];
+  if (!isAutomation(automation)) return [];
   return automation.rules.flatMap(rule => rule.trigger.type === 'passive' && rule.condition === undefined
     ? rule.steps.filter((step): step is Extract<V2Step, { type: T }> => step.type === type) : []);
 }
@@ -319,7 +359,7 @@ export interface StatSource {
 function namedSources(c: CharacterSheet): Array<{ key: string; name: string; auto?: unknown; effect?: ActiveEffect; weapon?: CharacterSheet['activeWeapons'][number] }> {
   const effectAutomation = (e: ActiveEffect) => {
     const automation = (e as { automation?: unknown }).automation;
-    return isV2Automation(automation) ? { auto: automation } : {};
+    return isAutomation(automation) ? { auto: automation } : {};
   };
   return [
     ...(c.activeArmor ? [{ key: `armor:${c.activeArmor.name}`, name: c.activeArmor.name, auto: c.activeArmor.automation }] : []),
@@ -529,13 +569,13 @@ export function rollBonus(c: CharacterSheet, targets: string[], weapon?: Charact
   };
   const sources = namedSources(c);
   // v2 passive roll modifiers of every active source, evaluated for this roll with the same fold session as stats.
-  const v2 = sources.flatMap(s => isV2Automation(s.auto) ? [s.auto] : []);
+  const v2 = sources.flatMap(s => isAutomation(s.auto) ? [s.auto] : []);
   const folded = v2.length ? withDerivedValues(c, () => {
     const roll = sheetRollEvent(c, { tags: event?.tags ?? targets, ...weapon && { weapon }, ...event?.rollSource && { rollSource: event.rollSource } });
     return passiveRollModifierValues(c, v2, roll.roll, roll.meta);
   }) : undefined;
   const takeV2 = (s: { name: string; key: string; auto?: unknown }) => {
-    const value = isV2Automation(s.auto) ? folded?.get(s.auto) : undefined;
+    const value = isAutomation(s.auto) ? folded?.get(s.auto) : undefined;
     if (value?.problem) (out.problems ??= []).push({ label: s.name, problem: value.problem });
     // Task TX2b: each passive roll modifier names its breakdown line (`texts.applied`).
     for (const term of value?.terms ?? []) add(term.label, term.value, term.dice, s.key);
@@ -612,7 +652,7 @@ export function featureRollOrigin(c: CharacterSheet, f: Feature): string {
 }
 
 /** Variables available to action texts. Undefined values leave their placeholder literal. */
-export function actionTextVars(parts: { actor?: string; source?: string; origin?: string; action?: Pick<ActionDef, 'label' | 'toggleEffect' | 'endEffect' | 'selectedAmount' | 'actionRoll'> & { dice?: string } }): TextVars {
+export function actionTextVars(parts: { actor?: string; source?: string; origin?: string; action?: ActionTextSource }): TextVars {
   const action = parts.action;
   return { actor: parts.actor, source: parts.source, origin: parts.origin, label: action?.label,
     amount: action?.selectedAmount, dice: action?.dice, effect: action?.toggleEffect?.name ?? action?.endEffect };
@@ -623,7 +663,7 @@ export function actionTextVars(parts: { actor?: string; source?: string; origin?
  * required (task TX2b).
  */
 export function optionRowParts(s: { source: string; origin?: string; option: { id?: string; label: string; texts?: ActionTexts } }): { name: string; text: string } {
-  const vars = actionTextVars({ source: s.source, origin: s.origin, action: s.option as Pick<ActionDef, 'label'> });
+  const vars = actionTextVars({ source: s.source, origin: s.origin, action: s.option });
   const { name, option } = s.option.texts ?? {};
   if (!name || !option) throw new Error(`Mitigation option "${s.option.id ?? s.option.label}" has no texts.${name ? 'option' : 'name'}`);
   return { name: formatText(name, vars), text: formatText(option, vars) };
@@ -636,7 +676,7 @@ export function actionButtonText(template: string, vars: TextVars, cost: string)
 }
 
 /** Disabled-button tooltip: the configured prefix followed by the specific blocker. */
-export function blockedTitle(action: ActionDef, blocker: string, vars: TextVars): string {
+export function blockedTitle(action: { texts?: ActionTexts }, blocker: string, vars: TextVars): string {
   return action.texts?.blocked ? sharedText('blocked.withPrefix', { prefix: formatText(action.texts.blocked, vars), reason: blocker }).trim() : blocker;
 }
 
@@ -695,8 +735,8 @@ export function signedDice(dice: string): string {
   return `${negative ? '-' : '+'}${unsigned.startsWith('d') ? `1${unsigned}` : unsigned}`;
 }
 
-/** A v2 roll option's Experience cost replacement (Adept: Stress instead of Hope, a multiplied modifier). */
-export type ExperienceCost = NonNullable<RollOption['experience']>;
+/** A roll option's Experience cost replacement (Adept: Stress instead of Hope, a multiplied modifier). */
+export interface ExperienceCost { resource: 'stress'; multiplier: number }
 
 /** Roll tag of a roll that used one of the character's own Experiences (not a companion's), read by `on: "experience"` triggers. */
 export const EXPERIENCE_ROLL_TAG = 'experience';
@@ -824,7 +864,7 @@ export function applyRest(c: CharacterSheet, kind: RestKind, keep?: ReadonlySet<
 /** Player-facing reason an exhausted limited-use ability is blocked (texts.ts). */
 export { noUsesLeftText } from './texts';
 
-export function costText(cost?: ActionDef['cost'], c?: CharacterSheet): string {
+export function costText(cost?: Partial<Record<string, ModValue>>, c?: CharacterSheet): string {
   if (!cost) return '';
   const parts: string[] = [];
   for (const [res, value] of Object.entries(cost)) {

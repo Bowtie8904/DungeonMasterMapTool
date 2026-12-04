@@ -2,10 +2,7 @@ import { CharacterSheet, TraitName } from './data';
 import type { CompendiumFile } from './compendium';
 import { isTransformationEffect, transformationLabel } from './engine';
 import { formSteps } from '../automation-v2/runtime';
-import type { Automation as V2Automation, FormStep } from '../automation-v2/schema';
-
-const isV2 = (automation: unknown): automation is V2Automation =>
-  typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+import { isAutomation, type FormStep } from '../automation-v2/schema';
 
 /** The player's choice of a transformation form (the form dialog's result, read by the v2 `transform` step). */
 export interface BeastformChoice {
@@ -24,7 +21,7 @@ export interface BeastformChoice {
 export function catalogFormSteps(classes: CompendiumFile, group: string): FormStep[] {
   return classes.entries.flatMap(e => (e.features ?? []).flatMap(f => {
     const automation = f.automation as unknown;
-    return isV2(automation) ? formSteps(automation, 'form').filter(step => step.group === group) : [];
+    return isAutomation(automation) ? formSteps(automation, 'form').filter(step => step.group === group) : [];
   }));
 }
 

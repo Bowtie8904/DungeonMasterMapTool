@@ -10,7 +10,6 @@ import { loadRulesData } from './rules';
 import { prepareBorrowedCard } from './copycat';
 import { syncBackgroundDetails } from './background';
 import { syncAutomationState } from './automation-state';
-import { convertStoredCopies } from './stored-copies';
 import { companionDeclaration } from './companion';
 import { stanceCatalog } from './creation-declarations';
 import { grantedFeatures } from './feature-groups';
@@ -20,7 +19,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   syncPairedEquipment(c, undefined, files);
   const entries = (category: string) => files.find((f) => f.category === category)?.entries ?? [];
   if (files.some(file => file.category === 'classes')) syncBackgroundDetails(entries('classes'), c);
-  const equipment = (category: string, items: Array<{ name: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
+  const equipment = (category: string, items: Array<{ name: string; automation?: import('../automation-v2/schema').Automation }>) => {
     for (const item of items) {
       const entry = entries(category).find((e) => e.name === item.name);
       if (entry && !('catalog' in item)) item.automation = entry.automation;
@@ -29,7 +28,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   // Class, heritage, transformation and domain card rules are shared content and follow the compendium on every load.
   // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. Task M2: v1 rest and
   // damage-mitigation metadata is no longer merged into v1 rows.
-  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
+  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation-v2/schema').Automation }>) => {
     for (const item of items) {
       if ('catalog' in item) continue;
       const entry = entries(category).find((e) => e.name === item.name);
@@ -76,7 +75,6 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
       }
       const witchChart = ['Commune', 'Lunar Phases'].includes(feature.name)
         && candidates.some(e => (e.id === 'witch' || e.parent === 'Witch') && e.features?.includes(feature));
-      if (stanceCatalog(feature.automation).length || feature.automation?.grantsFeatures || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
       if (stanceCatalog(feature.automation).length || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
       for (const name of grantedFeatures(feature.automation).names) {
         const granted = candidates.flatMap(e => e.features ?? []).find(item => item.name === name);
@@ -147,9 +145,6 @@ export async function refreshCharacterAutomation(c: CharacterSheet): Promise<voi
   const index = await fetchCompendiumIndex();
   const files = await Promise.all(index.map((entry) => fetchCompendiumCategory(entry.category)));
   updateCharacterAutomation(c, files);
-  // Task Q1: stored copies no catalog names (so the host reads them as stored) convert on load; the load's own save persists
-  // them before any host action or batch reads them (both flush first). Needs every category, so it runs only here.
-  convertStoredCopies(c, files);
 }
 
 export async function loadCharacter(actorId: string, actorName: string, onWarning?: (message: string) => void): Promise<CharacterSheet> {

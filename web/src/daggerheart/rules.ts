@@ -14,8 +14,9 @@ import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds, syncAutomationState } from './automation-state';
 import { featureOrigin, type FeatureOrigin } from './feature-origin';
-import { grantedWeaponName } from './generated-weapon';
-import type { Automation } from '../automation-v2/v1-types';
+import { grantedWeaponName } from './generated-weapon';
+
+import type { Automation } from '../automation-v2/schema';
 
 export interface RulesData {
   classes: CompendiumEntry[];

@@ -902,6 +902,14 @@ export interface AutomationPresentation {
   groupGrantedFeatures?: true;
 }
 
+/**
+ * Whether `automation` is an automation block: an object with an own `rules` property. Stored data may carry other shapes
+ * (automation without rules is not supported and never runs), so every reader of unvalidated sheet or catalog data checks this.
+ */
+export function isAutomation(automation: unknown): automation is Automation {
+  return typeof automation === 'object' && automation !== null && !Array.isArray(automation) && Object.hasOwn(automation, 'rules');
+}
+
 export interface Automation {
   rules: Rule[];
   notes?: string[];

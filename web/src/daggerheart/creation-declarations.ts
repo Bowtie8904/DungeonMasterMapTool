@@ -1,15 +1,11 @@
-// Task RD5: readers of the declarations character creation, level-up, the Demiplane import and the hands check read from a
-// source's v2 automation (the `creation` and `ignoreWeaponBurden` steps of an unconditional passive rule, and the stance
-// declaration below). They never run a rule. A v1 source runs nowhere (task M2) and declares nothing (task M2c).
-import type { Automation as V2Automation, Step } from '../automation-v2/schema';
-import type { EffectDef } from '../automation-v2/v1-types';
+// Readers of the declarations character creation, level-up, the Demiplane import and the hands check read from a source's
+// automation (the `creation` and `ignoreWeaponBurden` steps of an unconditional passive rule, and the stance declaration
+// below). They never run a rule. Automation that is not a v2 block declares nothing.
+import { isAutomation, type Automation as V2Automation, type Effect, type Step } from '../automation-v2/schema';
 
 type Creation = Omit<Extract<Step, { type: 'creation' }>, 'type'>;
 /** A martial stance a source declares: its name, the tier it needs, the effect it applies and whether it asks a Damage bonus trait. */
-export interface Stance { name: string; tier: number; effect: EffectDef; chooseTrait?: boolean }
-
-const isV2 = (automation: unknown): automation is V2Automation =>
-  typeof automation === 'object' && automation !== null && Array.isArray((automation as { rules?: unknown }).rules);
+export interface Stance { name: string; tier: number; effect: Effect; chooseTrait?: boolean }
 
 /** The steps of a v2 automation's unconditional passive rules of the given type (declarations the sheet reads). */
 function declarations<T extends Step['type']>(automation: V2Automation, type: T): Extract<Step, { type: T }>[] {
@@ -21,7 +17,7 @@ function declarations<T extends Step['type']>(automation: V2Automation, type: T)
 
 /** What a source grants at character creation: the v2 `creation` step. */
 export function creationGrant(automation: unknown): Creation | undefined {
-  if (!isV2(automation)) return undefined;
+  if (!isAutomation(automation)) return undefined;
   const step = declarations(automation, 'creation')[0];
   if (!step) return undefined;
   const { type: _type, ...grant } = step;
@@ -30,7 +26,7 @@ export function creationGrant(automation: unknown): Creation | undefined {
 
 /** Whether a source makes weapon burden irrelevant: the v2 `ignoreWeaponBurden` step. */
 export function ignoresBurden(automation: unknown): boolean {
-  if (!isV2(automation)) return false;
+  if (!isAutomation(automation)) return false;
   return declarations(automation, 'ignoreWeaponBurden').length > 0;
 }
 
@@ -50,7 +46,7 @@ function unrecognized(automation: object, message: string): void {
  * branch that shifts into it makes the stance `chooseTrait`. A source without the declaration has no stances.
  */
 export function stanceCatalog(automation: unknown): Stance[] {
-  if (!isV2(automation)) return [];
+  if (!isAutomation(automation)) return [];
   if (!declarations(automation, 'state').some(step => step.id === 'knownStances')) return [];
   const options: { id: string; tier: number }[] = [];
   const modes = new Map<string, { effect: Stance['effect']; chooseTrait: boolean }>();
@@ -70,7 +66,7 @@ export function stanceCatalog(automation: unknown): Stance[] {
           break;
         case 'setMode':
           if (step.group === 'stance' && !modes.has(step.mode))
-            modes.set(step.mode, { effect: step.effect as unknown as Stance['effect'], chooseTrait: here });
+            modes.set(step.mode, { effect: step.effect, chooseTrait: here });
           break;
         case 'branch': walk(step.then, here); walk(step.else ?? [], here); break;
         case 'forEach': walk(step.steps, here); break;

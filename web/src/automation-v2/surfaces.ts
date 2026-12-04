@@ -254,9 +254,9 @@ const resourceRead = async (ctx: RuntimeContext, source: RuntimeSource, id: stri
   number(await probe(ctx, source, { expr: `resources[${JSON.stringify(id)}]` }));
 
 /**
- * Highest value a declared resource may hold, like v1 `resourceGroupRoom`: the runtime's capacity rule (`resourceCapacity`,
- * task N2), so the sheet's inputs and manual adjustment use the one computation every change step uses. It counts v1-defined
- * resources (`RuntimeContext.legacyResources`) and each shared pool once. Throws when a limit cannot be read.
+ * Highest value a declared resource may hold: the runtime's capacity rule (`resourceCapacity`), so the sheet's inputs and
+ * manual adjustment use the one computation every change step uses. It counts each shared pool once. Throws when a limit
+ * cannot be read.
  */
 export async function resourceRoom(ctx: RuntimeContext, source: RuntimeSource, step: ResourceStep): Promise<number> {
   const room = resourceCapacity(ctx, source, step.id);

@@ -30,7 +30,7 @@ export interface V2RestRule { source: RuntimeSource; rule: Rule; config: RestCon
 
 export const restStart = (c: CharacterSheet): RestStart => ({ hp: c.hp.on, stress: c.stress.on, armor: c.armorTrack.on, hope: c.hope.on });
 
-/** The key a move or choice ID names its source by: the source's legacy key (`item:<name>`, ...) when it has one, as v1's IDs do. */
+/** The key a move or choice ID names its source by: the source's usage key (`item:<name>`, ...) when it has one. */
 export const restSourceKey = (source: RuntimeSource): string => source.legacyKey ?? source.key;
 
 const configOf = (rule: Rule): RestConfig => (rule.steps.find(step => step?.type === 'restConfig') as RestConfig | undefined) ?? { type: 'restConfig' };
@@ -327,11 +327,10 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
     } else c.resources = { ...c.resources, [target.key]: value };
     changed();
   };
-  /** The source's saved state record, created as the runtime creates it (`sourceRecord`); a legacy mirror cannot take v2 state. */
+  /** The source's saved state record, created as the runtime creates it (`sourceRecord`). */
   const record = () => {
     const saved = (c.automationState ??= { version: 1, sources: {} } as NonNullable<CharacterSheet['automationState']>) as { sources: Record<string, SourceState> };
     const found = saved.sources[source.key] ??= { source: { kind: source.kind, name: source.name } };
-    if (found.legacy) throw new Error(`${entry.source.name}: this source has a legacy state mirror; v2 state cannot be written to it`);
     return found;
   };
   const track = (name: string) => name === 'hp' ? c.hp : name === 'stress' ? c.stress : name === 'armor' ? c.armorTrack : name === 'hope' ? c.hope : undefined;
@@ -603,14 +602,13 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         changed();
         return;
       case 'refreshUses': {
-        // Task Z2: v1's runAction in the rest: the usage entries of the periods (but the source's own) and the other sources' v2
-        // counters of them are refreshed; the legacy mirrors follow the usage map at the next sync.
+        // The usage entries of the periods (but the source's own) and the other sources' counters of them are refreshed.
         const periods = new Set<string>(REFRESH_PERIODS[step.through]);
         const keys = Object.keys(c.usage ?? {}).filter(key => periods.has(c.usage[key].per) && key !== (source.legacyKey ?? source.key));
         for (const key of keys) delete c.usage[key];
         let refreshed = keys.length;
         for (const [key, saved] of Object.entries(c.automationState?.sources ?? {})) {
-          if (key === source.key || saved.legacy || !saved.counters) continue;
+          if (key === source.key || !saved.counters) continue;
           for (const [id, counter] of Object.entries(saved.counters)) {
             if (!periods.has(counter.per)) continue;
             if (counter.used > 0) refreshed++;

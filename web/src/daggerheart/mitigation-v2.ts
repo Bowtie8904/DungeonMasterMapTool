@@ -35,8 +35,6 @@ export function v2Scope(c: CharacterSheet): V2Scope {
   return { ctx: sheetContext(c, { sources }), sources, byAutomation: new Map(sources.map(source => [source.automation, source])) };
 }
 
-export const isV2Automation = (automation: unknown): automation is Automation =>
-  typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 const damageBefore = (rule: Rule) => rule.trigger.type === 'event' && rule.trigger.event === 'damage.before';
 

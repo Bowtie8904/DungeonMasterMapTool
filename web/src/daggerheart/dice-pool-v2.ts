@@ -2,8 +2,7 @@
 // effects of one key (the die effects a pool roll applies); each shows its saved binding `face`, and the die effect's own sheet
 // action rules are its controls (spend for Hope, remove), run and committed like any v2 action.
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { automationKind } from '../automation-v2/catalog';
-import type { Automation, Rule } from '../automation-v2/schema';
+import { isAutomation, type Automation, type Rule } from '../automation-v2/schema';
 import { isSheetAction, ruleBlocker } from '../automation-v2/surfaces';
 import { ruleText } from '../automation-v2/required-texts';
 import { sourceInstances } from './automation-state';
@@ -18,7 +17,7 @@ export interface PoolDie { effectId: string; sourceKey: string; face: number; ac
 export interface PoolView { label: string; dice: PoolDie[] }
 
 const presentationOf = (automation: unknown): DicePool[] =>
-  automationKind(automation) === 'v2' ? (automation as Automation).presentation?.dicePools ?? [] : [];
+  isAutomation(automation) ? automation.presentation?.dicePools ?? [] : [];
 
 /** The effect keys the sheet's v2 sources show as dice pools (their `presentation.dicePools`). */
 export function dicePoolEffectKeys(c: CharacterSheet): Set<string> {
