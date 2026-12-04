@@ -1,0 +1,40 @@
+/* Base: the colour variables, resets and shared primitives (buttons, inputs, icon buttons, helper classes).
+   Every page loads it first; main.ts imports the stylesheets in cascade order. */
+
+:root {
+  color-scheme: dark;
+  --bg: #0f1216;
+  --panel: #171b21;
+  --border: #2a313b;
+  --text: #e3e8ef;
+  --muted: #8b95a3;
+  --accent: #4fc3f7;
+  --accent-soft: #4fc3f71a;
+  --accent-border: #4fc3f780;
+}
+* { box-sizing: border-box; }
+.item-name { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: middle; }
+.item-name-text { min-width: 0; overflow-wrap: anywhere; }
+.item-artwork { display: block; width: 28px; height: 28px; flex: 0 0 28px; object-fit: contain; }
+.item-artwork-error { color: #ff8a80; }
+html, body, #app { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+button, select, input[type='text'], input[type='password'] {
+  background: #1f252d; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font: inherit;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: #1f6f93; border-color: #2c8fba; }
+button:disabled { opacity: 0.5; cursor: default; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.error { color: #ff8a80; min-height: 1.2em; }
+.error.small { font-size: 12px; }
+.center { height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.icon-button { width: 40px; height: 40px; padding: 9px; display: grid; place-items: center; flex-shrink: 0; }
+.icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+button[aria-pressed='true'] { background: #d3d9df; color: #14181e; border-color: #e3e8ef; }
+button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.row { display: flex; gap: 6px; }
+.row input[type='text'] { flex: 1; min-width: 0; }
+.check { color: var(--muted); }

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const styles = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
 const sheet = readFileSync(new URL('./daggerheart/sheet.css', import.meta.url), 'utf8');
+const styles = readFileSync(new URL('./styles/chat.css', import.meta.url), 'utf8') + sheet;
 const desktop = readFileSync(new URL('../../src/main/resources/dmmt/ui/dark.css', import.meta.url), 'utf8');
 
 function rule(css: string, selector: string): string {
