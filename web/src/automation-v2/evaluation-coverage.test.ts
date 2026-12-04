@@ -14,7 +14,7 @@ const readPackage = (folder: string) => readdirSync(new URL(folder, import.meta.
   .filter(name => name.endsWith('.ts') && !name.endsWith('.test.ts')).sort()
   .map(name => read(`${folder}${name.replaceAll('\\', '/')}`)).join('\n');
 const runtime = readPackage('./runtime/');
-const validator = read('./validate.ts');
+const validator = readPackage('./validate/');
 const fixture = readFixture();
 const inSubset = fixture.cases.filter(item => !item.host);
 

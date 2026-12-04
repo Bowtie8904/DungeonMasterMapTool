@@ -104,7 +104,7 @@
     "automation-v2/surfaces.ts -> daggerheart/engine.ts",
     "automation-v2/surfaces.ts -> daggerheart/text-catalog.ts",
     "automation-v2/surfaces.ts -> daggerheart/texts.ts",
-    "automation-v2/validate.ts -> daggerheart/texts.ts",
+    "automation-v2/validate/validator.ts -> daggerheart/texts.ts",
     "automation-v2/widgets.ts -> daggerheart/text-catalog.ts"
   ]
 }
