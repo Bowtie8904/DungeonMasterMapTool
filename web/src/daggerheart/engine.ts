@@ -449,8 +449,7 @@ export function isManualOverride(effect: ActiveEffect): boolean {
 let manualCounter = 0;
 
 /**
- * The sheet's Manual override, created on first use as a v2 effect instance, in the shape `convertV1EffectInstance`
- * gives a converted one: its Armor adjustment is a passive `modify`, its recorded edits stay in `manualChanges`.
+ * The sheet's Manual override, created on first use as an effect instance: its Armor adjustment is a passive `modify`, its recorded edits stay in `manualChanges`.
  */
 function manualOverride(c: CharacterSheet): ActiveEffect {
   const existing = c.effects.find(isManualOverride);

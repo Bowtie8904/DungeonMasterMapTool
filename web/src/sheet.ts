@@ -29,7 +29,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   let character: CharacterSheet | undefined;
   let changed: SheetSave | undefined;
   const connectedPlayers = new Set<string>();
-  // Host-linked copies of the party members' sheets, which v2 workflows act on.
+  // Host-linked copies of the party members' sheets, which workflows act on.
   const linkedActors: LinkedActors = new Map();
   const loadWarnings: string[] = [];
   let actorName = 'Character';

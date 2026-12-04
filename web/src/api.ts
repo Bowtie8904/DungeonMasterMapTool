@@ -265,7 +265,7 @@ export async function takeDeathMove(actorId: string, move: import('./daggerheart
 }
 
 /**
- * Claims a roll's reward. `bonuses` (task F4) names the automation v2 roll reward rules the sheet found applicable to the roll;
+ * Claims a roll's reward. `bonuses` names the automation roll reward rules the sheet found applicable to the roll;
  * the host adds their amounts from its own copy of each rule. An older host ignores the field.
  */
 export async function claimRollReward(actorId: string, roll: { id: number | string; ts: number }, reward?: 'removeFear' | 'favor' | 'slayer',
