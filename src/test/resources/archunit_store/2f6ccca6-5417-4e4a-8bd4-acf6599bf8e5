@@ -817,16 +817,16 @@ Cycle detected: Slice audio -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   7. Dependencies of Slice remote\
     - Class <dmmt.remote.RemoteAudio$Client> implements interface <dmmt.audio.AudioRemoteBackend> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteAudio$Catalog.<init>(long, int, java.util.List, java.util.List, java.util.List)> has generic parameter type <java.util.List<dmmt.audio.AudioCategory>> with type argument depending on <dmmt.audio.AudioCategory> in (RemoteAudio.java:0)\
@@ -929,16 +929,16 @@ Cycle detected: Slice audio -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   7. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -1548,16 +1548,16 @@ Cycle detected: Slice audio -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Class <dmmt.remote.RemoteAudio$Client> implements interface <dmmt.audio.AudioRemoteBackend> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteAudio$Catalog.<init>(long, int, java.util.List, java.util.List, java.util.List)> has generic parameter type <java.util.List<dmmt.audio.AudioCategory>> with type argument depending on <dmmt.audio.AudioCategory> in (RemoteAudio.java:0)\
@@ -1633,16 +1633,16 @@ Cycle detected: Slice audio -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -2232,16 +2232,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   6. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -3154,12 +3154,12 @@ Cycle detected: Slice lighting -> \
     (36 further dependencies have been omitted...)\
   4. Dependencies of Slice ui\
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
-    - Class <dmmt.ui.MapBrowser$1> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$2> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$3> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$4> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapBrowser$LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -3170,10 +3170,10 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.ProjectService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$2.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    (648 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
+    (670 further dependencies have been omitted...)\
   5. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
     - Constructor <dmmt.service.MultiLevelService$LoadedLevel.<init>(dmmt.model.MultiLevelManifest, dmmt.model.MultiLevelManifest$Level, java.nio.file.Path, dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (MultiLevelService.java:0)\
@@ -3542,16 +3542,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor)> has parameter of type <dmmt.model.DmProject$TokenShape> in (RemoteTokens.java:0)\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.model.DaggerheartAdversary)> has parameter of type <dmmt.model.DaggerheartAdversary> in (RemoteTokens.java:0)\
@@ -3607,16 +3607,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -3672,16 +3672,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -3743,16 +3743,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -3835,16 +3835,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Class <dmmt.remote.RemoteMaps$1> extends class <dmmt.service.MapLibraryService> in (RemoteMaps.java:0)\
     - Constructor <dmmt.remote.RemoteHostSession.<init>(dmmt.service.AppSettings)> has parameter of type <dmmt.service.AppSettings> in (RemoteHostSession.java:0)\
@@ -3912,12 +3912,12 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.render.OverlayPass.drawHiddenBadge(javafx.scene.canvas.GraphicsContext, double, double)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (OverlayPass.java:276)\
   3. Dependencies of Slice ui\
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
-    - Class <dmmt.ui.MapBrowser$1> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$2> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$3> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$4> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapBrowser$LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -3928,10 +3928,10 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.ProjectService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$2.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    (648 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
+    (670 further dependencies have been omitted...)\
   4. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
     - Constructor <dmmt.service.MultiLevelService$LoadedLevel.<init>(dmmt.model.MultiLevelManifest, dmmt.model.MultiLevelManifest$Level, java.nio.file.Path, dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (MultiLevelService.java:0)\
@@ -5083,16 +5083,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor)> has parameter of type <dmmt.model.DmProject$TokenShape> in (RemoteTokens.java:0)\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.model.DaggerheartAdversary)> has parameter of type <dmmt.model.DaggerheartAdversary> in (RemoteTokens.java:0)\
@@ -5173,16 +5173,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -5263,16 +5263,16 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -5919,16 +5919,16 @@ Cycle detected: Slice model -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor)> has parameter of type <dmmt.model.DmProject$TokenShape> in (RemoteTokens.java:0)\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.model.DaggerheartAdversary)> has parameter of type <dmmt.model.DaggerheartAdversary> in (RemoteTokens.java:0)\
@@ -5997,16 +5997,16 @@ Cycle detected: Slice model -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -6282,16 +6282,16 @@ Cycle detected: Slice online -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -6585,16 +6585,16 @@ Cycle detected: Slice online -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -6634,16 +6634,16 @@ Cycle detected: Slice remote -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)
 Cycle detected: Slice remote -> \
                 Slice service -> \
                 Slice render -> \
@@ -6731,16 +6731,16 @@ Cycle detected: Slice remote -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)
 Cycle detected: Slice remote -> \
                 Slice ui -> \
                 Slice remote\
@@ -6778,16 +6778,16 @@ Cycle detected: Slice remote -> \
     - Constructor <dmmt.ui.RemoteSessionPanel.<init>(dmmt.ui.RemoteSessionPanel$Actions, dmmt.remote.RemoteSessionStorage, java.util.concurrent.Executor, dmmt.remote.RemoteNetworkAccess)> has parameter of type <dmmt.remote.RemoteSessionStorage> in (RemoteSessionPanel.java:0)\
     - Constructor <dmmt.ui.TokenBrowser$EditContext.<init>(dmmt.remote.RemoteOperations$Connection, long, long)> has parameter of type <dmmt.remote.RemoteOperations$Connection> in (TokenBrowser.java:0)\
     - Field <dmmt.ui.AudioControls.remote> has type <dmmt.remote.RemoteAudio$Client> in (AudioControls.java:0)\
-    - Field <dmmt.ui.MapBrowser.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteCatalog> has generic type <java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteConnection> has type <dmmt.remote.RemoteOperations$Connection> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteLevels> has generic type <java.util.List<dmmt.remote.RemoteMaps$Level>> with type argument depending on <dmmt.remote.RemoteMaps$Level> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteListing> has type <dmmt.remote.RemoteMaps$Listing> in (MapBrowser.java:0)\
-    - Field <dmmt.ui.MapBrowser.remoteNodes> has generic type <java.util.Map<java.nio.file.Path, dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (MapBrowser.java:0)\
     - Field <dmmt.ui.RemoteDirectoryWindow.entries> has generic type <javafx.scene.control.ListView<dmmt.remote.RemoteDirectories$Entry>> with type argument depending on <dmmt.remote.RemoteDirectories$Entry> in (RemoteDirectoryWindow.java:0)\
-    (453 further dependencies have been omitted...)
+    - Field <dmmt.ui.RemoteDirectoryWindow.listing> has type <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.pending> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Listing> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteDirectoryWindow.query> has generic type <java.util.function.Function<dmmt.remote.RemoteDirectories$Query, java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories$Listing>>> with type argument depending on <dmmt.remote.RemoteDirectories$Query> in (RemoteDirectoryWindow.java:0)\
+    - Field <dmmt.ui.RemoteErrorDialogs.pending> has generic type <java.util.ArrayDeque<dmmt.remote.RemoteFailure>> with type argument depending on <dmmt.remote.RemoteFailure> in (RemoteErrorDialogs.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
+    - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
+    (456 further dependencies have been omitted...)
 Cycle detected: Slice remote -> \
                 Slice ui -> \
                 Slice render -> \
@@ -6860,12 +6860,12 @@ Cycle detected: Slice remote -> \
     (36 further dependencies have been omitted...)\
   2. Dependencies of Slice ui\
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
-    - Class <dmmt.ui.MapBrowser$1> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$2> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$3> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$4> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapBrowser$LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -6876,10 +6876,10 @@ Cycle detected: Slice remote -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.ProjectService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$2.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    (648 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
+    (670 further dependencies have been omitted...)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -6955,12 +6955,12 @@ Cycle detected: Slice render -> \
     - Method <dmmt.render.OverlayPass.drawHiddenBadge(javafx.scene.canvas.GraphicsContext, double, double)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (OverlayPass.java:276)\
   2. Dependencies of Slice ui\
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
-    - Class <dmmt.ui.MapBrowser$1> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$2> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$3> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Class <dmmt.ui.MapBrowser$4> extends class <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapBrowser$LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -6971,10 +6971,10 @@ Cycle detected: Slice render -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$1.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.ProjectService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser$2.<init>(dmmt.ui.MapBrowser, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (MapBrowser.java:0)\
-    (648 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
+    (670 further dependencies have been omitted...)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\

@@ -59,7 +59,7 @@ class MapBrowserApiTest {
     }
 
     private MenuItem copyItem(MapBrowser browser, Entry entry) {
-        return browser.buildMenu(entry).getItems().stream()
+        return browser.contextMenu.buildMenu(entry).getItems().stream()
                 .filter(item -> "Copy API URL".equals(item.getText())).findFirst().orElseThrow();
     }
 
@@ -67,13 +67,13 @@ class MapBrowserApiTest {
     void copiesMapAndMultilevelUrlsOnlyWhenHookIsInstalled() throws Exception {
         onFx(() -> {
             MapBrowser browser = browser();
-            assertTrue(browser.buildMenu(entry(".dmmap")).getItems().stream()
+            assertTrue(browser.contextMenu.buildMenu(entry(".dmmap")).getItems().stream()
                     .noneMatch(item -> "Copy API URL".equals(item.getText())));
             browser.setApiUrlProvider(file -> {
                 assertTrue(file.equals(entry(".dmmap").mapFile()) || file.equals(entry(".dmlevels").mapFile()));
                 return "http://127.0.0.1:8123/api/maps/" + file.getFileName();
             });
-            assertTrue(browser.buildMenu(entry(".dmmap")).getItems().stream()
+            assertTrue(browser.contextMenu.buildMenu(entry(".dmmap")).getItems().stream()
                     .noneMatch(item -> "Copy API URL".equals(item.getText())));
             browser.setApiUrlOptionsVisible(true);
             for (String extension : List.of(".dmmap", ".dmlevels")) {
@@ -85,7 +85,7 @@ class MapBrowserApiTest {
                         Clipboard.getSystemClipboard().getString());
             }
             browser.setApiUrlOptionsVisible(false);
-            assertTrue(browser.buildMenu(entry(".dmmap")).getItems().stream()
+            assertTrue(browser.contextMenu.buildMenu(entry(".dmmap")).getItems().stream()
                     .noneMatch(item -> "Copy API URL".equals(item.getText())));
         });
     }
