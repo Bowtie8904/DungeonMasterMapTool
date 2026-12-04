@@ -5,6 +5,7 @@ import { martialStances, setKnownStances } from './brawler';
 import { creationGrant } from './creation-declarations';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds, syncAutomationState } from './automation-state';
+import type { FeatureOrigin } from './feature-origin';
 import { tierOf } from './data';
 import {
   buildCharacter, classEntries, creationAllowances, emptyChoices, findClass, guideFor, MAX_LEVEL, RulesData,
@@ -59,23 +60,27 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   };
   const base = buildCharacter(d, choices, c);
   base.level = b.level;
-  const addEntry = (entry: CompendiumEntry | undefined, source: string) => {
+  // Task TX4: each row says where it comes from (`origin`); `source` is only shown.
+  const addEntry = (entry: CompendiumEntry | undefined, source: string, origin: FeatureOrigin) => {
     if (!entry) return;
-    if (entry.automation) base.features.push({ source, name: entry.name, text: entry.text ?? '', automation: entry.automation });
-    for (const f of entry.features ?? []) base.features.push({ source, name: f.name, text: f.text, automation: f.automation });
+    if (entry.automation) base.features.push({ source, origin, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+    for (const f of entry.features ?? []) base.features.push({ source, origin, name: f.name, text: f.text, automation: f.automation });
     if (!base.traits.some((t) => t.spellcast)) {
       const trait = base.traits.find((t) => t.name === entry.spellcastTrait);
       if (trait) trait.spellcast = true;
     }
   };
-  const addStages = (subclass: string, stage: TestingStage, source: string, start: number) => {
-    for (const s of STAGES.slice(start, STAGES.indexOf(stage) + 1)) addEntry(subclassCard(d, subclass, s), `${source} ${s} - ${shortSubclass(subclass)}`);
+  const addStages = (subclass: string, stage: TestingStage, source: string, start: number, multiclass?: string) => {
+    for (const s of STAGES.slice(start, STAGES.indexOf(stage) + 1)) addEntry(subclassCard(d, subclass, s), `${source} ${s} - ${shortSubclass(subclass)}`,
+      multiclass ? { kind: 'multiclass', name: multiclass, subclass: shortSubclass(subclass), stage: s }
+        : { kind: 'subclass', name: shortSubclass(subclass), stage: s });
   };
   addStages(b.subclass, b.stage, 'Subclass', 1);
   for (const m of b.multiclasses) {
     const cls = findClass(d, m.className)!;
-    addEntry({ ...cls, features: cls.features?.filter((f) => f.type !== 'hope') }, `Multiclass ${m.className} - class feature`);
-    addStages(m.subclass, m.stage, `Multiclass ${m.className}`, 0);
+    addEntry({ ...cls, features: cls.features?.filter((f) => f.type !== 'hope') }, `Multiclass ${m.className} - class feature`,
+      { kind: 'multiclass', name: m.className });
+    addStages(m.subclass, m.stage, `Multiclass ${m.className}`, 0, m.className);
     base.domains.push(m.domain);
     for (const entry of [cls, ...STAGES.slice(0, STAGES.indexOf(m.stage) + 1).map((s) => subclassCard(d, m.subclass, s))]) {
       base.domains.push(...(creationGrant(entry?.automation)?.domains ?? []), ...(entry?.features ?? []).flatMap((f) => creationGrant(f.automation)?.domains ?? []));

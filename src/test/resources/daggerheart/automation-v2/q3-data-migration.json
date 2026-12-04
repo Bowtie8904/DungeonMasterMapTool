@@ -2480,7 +2480,11 @@
       "featureId": "495320f1-c772-3261-a785-84d7ed40bf65",
       "values": {}
      },
-     "instanceId": "feat-1"
+     "instanceId": "feat-1",
+     "origin": {
+      "kind": "class",
+      "name": "Seraph"
+     }
     },
     {
      "source": "Class feature - Seraph",
@@ -2519,7 +2523,11 @@
       "featureId": "fa222342-27d7-315a-b834-e9480fcab62d",
       "values": {}
      },
-     "instanceId": "feat-2"
+     "instanceId": "feat-2",
+     "origin": {
+      "kind": "class",
+      "name": "Seraph"
+     }
     }
    ],
    "heritage": [],
@@ -2982,7 +2990,11 @@
       "featureId": "495320f1-c772-3261-a785-84d7ed40bf65",
       "values": {}
      },
-     "instanceId": "feat-1"
+     "instanceId": "feat-1",
+     "origin": {
+      "kind": "class",
+      "name": "Seraph"
+     }
     },
     {
      "source": "Class feature - Seraph",
@@ -3300,7 +3312,11 @@
       "featureId": "fa222342-27d7-315a-b834-e9480fcab62d",
       "values": {}
      },
-     "instanceId": "feat-2"
+     "instanceId": "feat-2",
+     "origin": {
+      "kind": "class",
+      "name": "Seraph"
+     }
     }
    ],
    "heritage": [],

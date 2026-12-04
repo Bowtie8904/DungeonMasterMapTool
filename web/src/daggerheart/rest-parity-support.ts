@@ -28,8 +28,8 @@ export function lookup(files: CompendiumFile[], pick: Pick): CompendiumEntry {
 
 export function place(c: CharacterSheet, pick: Pick, entry: CompendiumEntry): void {
   switch (pick.slot) {
-    case 'heritage': c.heritage.push({ source: `Ancestry - ${pick.id}`, name: entry.name, text: '', automation: entry.automation }); break;
-    case 'feature': c.features.push({ source: `Class feature - ${pick.id}`, name: entry.name, text: '', automation: entry.automation }); break;
+    case 'heritage': c.heritage.push({ source: `Ancestry - ${pick.id}`, origin: { kind: 'ancestry', name: pick.id }, name: entry.name, text: '', automation: entry.automation }); break;
+    case 'feature': c.features.push({ source: `Class feature - ${pick.id}`, origin: { kind: 'class', name: pick.id }, name: entry.name, text: '', automation: entry.automation }); break;
     case 'card': c.loadout.push(cardFrom(entry, c)); break;
     case 'armor': c.activeArmor = armorFrom(entry); break;
     case 'weapon': c.activeWeapons = [{ ...c.activeWeapons[0], name: entry.name, automation: entry.automation }]; break;

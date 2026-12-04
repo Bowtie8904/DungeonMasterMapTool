@@ -1,8 +1,10 @@
 import type { Automation } from '../automation-v2/v1-types';
+import { featureOrigin, type FeatureOrigin } from './feature-origin';
 
 type GroupableFeature = {
   name: string;
   source?: string;
+  origin?: FeatureOrigin;
   automation?: Automation;
 };
 
@@ -40,12 +42,14 @@ export function groupFeatures<T extends GroupableFeature>(features: T[]): Array<
 }
 
 export function characterFeatureGroups<T extends GroupableFeature & { hope?: boolean }>(features: T[], heritage: T[]): Array<{ feature: T; children: T[] }> {
+  // Task TX4: ordered by the rows' origins, never by their shown source text.
   const rank = (f: T) => {
-    if (f.hope || f.source?.startsWith('Hope feature')) return 0;
-    if (f.source?.startsWith('Subclass')) return 2;
-    if (f.source?.startsWith('Ancestry')) return 3;
-    if (f.source?.startsWith('Community')) return 4;
-    if (f.source?.startsWith('Transformation')) return 5;
+    const kind = featureOrigin(f)?.kind;
+    if (f.hope || kind === 'hope') return 0;
+    if (kind === 'subclass') return 2;
+    if (kind === 'ancestry') return 3;
+    if (kind === 'community') return 4;
+    if (kind === 'transformation') return 5;
     return 1;
   };
   return [...groupFeatures(features), ...groupFeatures(heritage)]

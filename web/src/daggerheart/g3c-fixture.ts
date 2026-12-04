@@ -56,10 +56,14 @@ export function report(source: string, item: TransferCase, name: string, automat
         hope: item.caster.hope } } } };
 }
 
-/** The claim batch the claimant's sheet sends for `item` (the host test fills in the message identity and the claimant). */
-export async function claimBatch(item: TransferCase): Promise<Record<string, unknown>> {
+/**
+ * The claim batch the claimant's sheet sends for `item` (the host test fills in the message identity and the claimant); `edit` changes the
+ * converted automation first (task TX4: a reworded report step).
+ */
+export async function claimBatch(item: TransferCase, edit?: (automation: V2Automation) => void): Promise<Record<string, unknown>> {
   installFakeDom();
   const { name, automation } = shareTheBurden();
+  edit?.(automation);
   const key = 'claim:caster:burden-v2';
   const option = automation.rules.find(rule => rule.trigger.type === 'claim')!.id;
   const message = report(key, item, name, automation);

@@ -166,7 +166,11 @@
       }
      ]
     },
-    "instanceId": "feat-1"
+    "instanceId": "feat-1",
+    "origin": {
+     "kind": "class",
+     "name": "warrior-call-of-the-brave-foundation"
+    }
    },
    {
     "source": "Class feature - assassin-poisoners-guild-foundation",
@@ -324,7 +328,11 @@
       }
      ]
     },
-    "instanceId": "feat-2"
+    "instanceId": "feat-2",
+    "origin": {
+     "kind": "class",
+     "name": "assassin-poisoners-guild-foundation"
+    }
    },
    {
     "source": "Class feature - vampire",
@@ -533,7 +541,11 @@
       }
      ]
     },
-    "instanceId": "feat-3"
+    "instanceId": "feat-3",
+    "origin": {
+     "kind": "class",
+     "name": "vampire"
+    }
    },
    {
     "source": "Class feature - warrior-call-of-the-slayer-foundation",
@@ -745,7 +757,11 @@
       "resourceLayout": "card"
      }
     },
-    "instanceId": "feat-4"
+    "instanceId": "feat-4",
+    "origin": {
+     "kind": "class",
+     "name": "warrior-call-of-the-slayer-foundation"
+    }
    }
   ],
   "heritage": [
@@ -820,7 +836,11 @@
       }
      ]
     },
-    "instanceId": "heritage-5"
+    "instanceId": "heritage-5",
+    "origin": {
+     "kind": "ancestry",
+     "name": "aetheris"
+    }
    },
    {
     "source": "Ancestry - aetheris",
@@ -876,7 +896,11 @@
       }
      ]
     },
-    "instanceId": "heritage-6"
+    "instanceId": "heritage-6",
+    "origin": {
+     "kind": "ancestry",
+     "name": "aetheris"
+    }
    },
    {
     "source": "Ancestry - faerie",
@@ -974,7 +998,11 @@
       }
      ]
     },
-    "instanceId": "heritage-7"
+    "instanceId": "heritage-7",
+    "origin": {
+     "kind": "ancestry",
+     "name": "faerie"
+    }
    },
    {
     "source": "Ancestry - goblin",
@@ -1017,7 +1045,11 @@
       }
      ]
     },
-    "instanceId": "heritage-8"
+    "instanceId": "heritage-8",
+    "origin": {
+     "kind": "ancestry",
+     "name": "goblin"
+    }
    },
    {
     "source": "Ancestry - seaborne",
@@ -1131,7 +1163,11 @@
       }
      ]
     },
-    "instanceId": "heritage-9"
+    "instanceId": "heritage-9",
+    "origin": {
+     "kind": "ancestry",
+     "name": "seaborne"
+    }
    }
   ],
   "activeWeapons": [],

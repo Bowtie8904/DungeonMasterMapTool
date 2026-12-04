@@ -529,6 +529,12 @@ interface Frame {
   depth: number;
   calls: readonly string[];
   extra?: Readonly<Record<string, RuntimeValue>>;
+  /**
+   * Task TX4: the bindings (`as`) of `change` steps on another character's track, by the index of the operation each emitted. A
+   * report step that states such a binding names it on its operation (`changes`), so the host can restate the line with the amount
+   * the live sheet applied.
+   */
+  changeOps?: Map<string, number>;
 }
 
 function child(frame: Frame, extra?: Record<string, RuntimeValue>): Frame {
@@ -1012,7 +1018,13 @@ class Execution {
     if (output === undefined) this.fail(frame, `${path}/as`, 'output', `${step.type} does not return a value`);
     if (frame.results.has(name)) this.fail(frame, `${path}/as`, 'duplicate', `Binding "results.${name}" already exists`);
     frame.results.set(name, output);
+    const changes = frame.changeOps ??= new Map();
+    if (step.type === 'change' && this.foreignChange === this.operations.length - 1) changes.set(name, this.foreignChange);
+    else changes.delete(name);
   }
+
+  /** Task TX4: the index of the last emitted `change` of another character's track (see `Frame.changeOps`). */
+  private foreignChange = -1;
 
   emit(operation: Operation): void {
     this.operations.push(operation);
@@ -1362,6 +1374,7 @@ class Execution {
     this.write(frame, handle, path, next, pool.source);
     const actual = Math.abs(next - pool.current);
     this.emit({ type: 'change', resource: toJson(handle), operation, requested: amount, amount: actual, before: pool.current, after: next });
+    if (track !== undefined && handle.actor !== this.ctx.actor) this.foreignChange = this.operations.length - 1;
     if (track === 'armor' && operation === 'clear' && handle.actor === this.ctx.actor) await this.armorCleared(amount, actual);
     return actual;
   }
@@ -2486,9 +2499,21 @@ class Execution {
   }
 
   private async report(frame: Frame, step: Extract<Step, { type: 'report' }>, path: string): Promise<undefined> {
-    const text = this.reportText(frame, step, path);
+    const filled: Record<string, string> = {};
+    const text = this.formatted(frame, step.text, step.values, path, 'text', [], filled);
     this.reports.push(text);
-    this.emit({ type: 'report', source: frame.source.key, text });
+    // Task TX4: a value that states a change of another character's track (`results.<binding>` of that change) names the change on
+    // the operation (`changes`: placeholder -> how many operations back), with the template and the values the text was filled
+    // from, so the host restates the line with the amount it applied instead of matching the shown text.
+    const changes: Record<string, number> = {};
+    for (const [key, value] of Object.entries(step.values ?? {})) {
+      const expr = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as { expr?: unknown }).expr : undefined;
+      const binding = typeof expr === 'string' ? /^\s*results\.([A-Za-z_][A-Za-z0-9_]*)\s*$/.exec(expr)?.[1] : undefined;
+      const at = binding === undefined || !frame.results.has(binding) ? undefined : frame.changeOps?.get(binding);
+      if (at !== undefined) changes[key] = this.operations.length - at;
+    }
+    this.emit({ type: 'report', source: frame.source.key, text,
+      ...Object.keys(changes).length && { template: step.text, values: filled, changes } });
     return undefined;
   }
 
@@ -2497,8 +2522,7 @@ class Execution {
    * name); `keep` names placeholders left for a later formatter (the host's `{result}`).
    */
   private formatted(frame: Frame, template: string, stepValues: Record<string, Value> | undefined, path: string,
-    textField = 'text', keep: readonly string[] = []): string {
-    const values: Record<string, string> = {};
+    textField = 'text', keep: readonly string[] = [], values: Record<string, string> = {}): string {
     for (const [key, value] of Object.entries(stepValues ?? {})) {
       const result = this.value(frame, value, `${path}/values/${key}`);
       const scalar = (item: RuntimeValue) => typeof item === 'number' || typeof item === 'string' || typeof item === 'boolean';

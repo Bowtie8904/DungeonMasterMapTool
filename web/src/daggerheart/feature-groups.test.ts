@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { characterFeatureGroups } from './feature-groups';
 import type { Feature } from './data';
+import { legacyFeatureOrigin } from './feature-origin';
+
+/** Task TX4: rows carry their origin; their source text is reworded to show it is not read. */
+const row = (source: string, name: string, extra: Partial<Feature> = {}): Feature =>
+  ({ source: `${source} (reworded)`, origin: legacyFeatureOrigin(source), name, text: '', ...extra });
 
 describe('character feature groups', () => {
   it('orders categories stably without changing saved arrays', () => {
     const features: Feature[] = [
-      { source: 'Subclass foundation - Test', name: 'Foundation', text: '' },
-      { source: 'Class feature - Test', name: 'Class one', text: '' },
-      { source: 'Hope feature - Test', name: 'Hope', text: '', hope: true },
-      { source: 'Class feature - Test', name: 'Class two', text: '' },
-      { source: 'Subclass mastery - Test', name: 'Mastery', text: '' },
+      row('Subclass foundation - Test', 'Foundation'),
+      row('Class feature - Test', 'Class one'),
+      row('Hope feature - Test', 'Hope', { hope: true }),
+      row('Class feature - Test', 'Class two'),
+      row('Subclass mastery - Test', 'Mastery'),
     ];
     const heritage: Feature[] = [
-      { source: 'Transformation - Test', name: 'Transformation', text: '' },
-      { source: 'Community - Test', name: 'Community', text: '' },
-      { source: 'Ancestry - Test', name: 'Ancestry', text: '' },
+      row('Transformation - Test', 'Transformation'),
+      row('Community - Test', 'Community'),
+      row('Ancestry - Test', 'Ancestry'),
     ];
     const saved = [...features, ...heritage];
     expect(characterFeatureGroups(features, heritage).map(g => g.feature.name))
@@ -23,13 +28,10 @@ describe('character feature groups', () => {
   });
 
   it('keeps explicitly granted features inside their parent', () => {
-    const parent: Feature = {
-      source: 'Subclass mastery - Test', name: 'Elements', text: '',
-      automation: { groupGrantedFeatures: true, grantsFeatures: ['Fire', 'Earth'] },
-    };
-    const fire: Feature = { source: parent.source, name: 'Fire', text: 'Fire rules' };
-    const earth: Feature = { source: parent.source, name: 'Earth', text: 'Earth rules' };
-    const other: Feature = { source: 'Class feature - Test', name: 'Fire', text: 'Different source' };
+    const parent: Feature = row('Subclass mastery - Test', 'Elements', { automation: { groupGrantedFeatures: true, grantsFeatures: ['Fire', 'Earth'] } });
+    const fire: Feature = { ...row('Subclass mastery - Test', 'Fire'), text: 'Fire rules' };
+    const earth: Feature = { ...row('Subclass mastery - Test', 'Earth'), text: 'Earth rules' };
+    const other: Feature = { ...row('Class feature - Test', 'Fire'), text: 'Different source' };
     expect(characterFeatureGroups([fire, parent, earth, other], []))
       .toEqual([{ feature: other, children: [] }, { feature: parent, children: [fire, earth] }]);
   });

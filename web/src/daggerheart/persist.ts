@@ -1,5 +1,6 @@
 // Loads and saves a character sheet on the host (one JSON file per actor).
 
+import { featureOrigin } from './feature-origin';
 import { acceptSheetVersion, getSheet, InventoryConflict, saveSheet, sheetVersion, useFeature, type CommittedSheetState, type FeatureRequest } from '../api';
 import { CharacterSheet, emptyCharacter, multiclassesOf, normalizeSheet } from './data';
 import { CompendiumFile, fetchCompendiumCategory, fetchCompendiumIndex, syncPairedEquipment } from './compendium';
@@ -53,16 +54,19 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   const classes = new Set([c.className, ...multiclassesOf(c).map((m) => m.className)]);
   const subclasses = new Set([c.subclass, ...multiclassesOf(c).map((m) => m.subclass.replace(/^[^:]+:\s*/, ''))]);
   // Old elemental cards had one "Fire" feature containing all four elements.
-  c.features = c.features.filter(f => !(f.name === 'Fire' && /Warden of the Elements/.test(f.source)));
+  // Task TX4: rows are matched to their entries by their origins, never by their shown source text.
+  c.features = c.features.filter(f => { const origin = featureOrigin(f);
+    return !(f.name === 'Fire' && (origin?.kind === 'subclass' ? origin.name : origin?.subclass) === 'Warden of the Elements'); });
   for (const f of [...c.features, ...c.heritage]) {
     if (f.catalog) continue;
-    const stage = /Subclass (foundation|specialization|mastery)/i.exec(f.source)?.[1]?.toLowerCase()
-      ?? (/^Multiclass .* foundation$/i.test(f.source) ? 'foundation' : undefined);
+    const origin = featureOrigin(f);
+    const stage = origin?.kind === 'subclass' || origin?.kind === 'multiclass' ? origin.stage : undefined;
+    const heritage = origin?.kind === 'ancestry' || origin?.kind === 'community' || origin?.kind === 'transformation' ? origin.name : undefined;
     const candidates = [
       ...entries('classes').filter((e) => stage
         ? e.kind === 'subclass' && e.stage === stage && classes.has(e.parent ?? '') && subclasses.has(e.name.replace(/^[^:]+:\s*/, ''))
         : e.kind === 'class' && classes.has(e.name)),
-      ...['ancestries', 'communities', 'transformations'].flatMap(entries).filter((e) => f.source.includes(e.name)),
+      ...['ancestries', 'communities', 'transformations'].flatMap(entries).filter((e) => heritage !== undefined && heritage === e.name),
     ];
     const feature = candidates.flatMap((e) => e.features ?? []).find((a) => a.name === f.name);
     if (feature) {
@@ -79,7 +83,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
         if (!granted) continue;
         const existing = c.features.find(item => item.name === name);
         if (existing) existing.text = granted.text;
-        else c.features.push({ ...structuredClone(granted), source: f.source });
+        else { const origin = featureOrigin(f); c.features.push({ ...structuredClone(granted), source: f.source, ...origin && { origin: structuredClone(origin) } }); }
       }
     } else {
       const entry = candidates.find((e) => e.name === f.name);

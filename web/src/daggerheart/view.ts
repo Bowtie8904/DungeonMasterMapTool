@@ -33,6 +33,7 @@ import { inline, rich } from './rich';
 import { MAX_LEVEL, shortSubclass } from './rules';
 import { openTestingEditor } from './testing-view';
 import { openRestDialog } from './rest-view';
+import { reportedRestDice } from './rest';
 import { addHelperDice, openHelpAlly, type HelpAllyRequest, type V2HelpChoice } from './help-ally';
 import { openDamageDialog } from './damage-view';
 import { canMakeDeathMove, hpHealingFloor, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
@@ -1228,7 +1229,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       ...([['Short rest', 'short', 'Short rest: refreshes short-rest abilities and ends effects lasting until a rest'], ['Long rest', 'long', 'Long rest: refreshes all rest abilities and ends effects lasting until a rest']] as const)
         .map(([label, kind, title]) => {
           const b = el('button', { class: 'small', type: 'button', title }, label);
-          b.addEventListener('click', () => openRestDialog(root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? result.dice : undefined); opts.onChange?.(); render(); },
+          b.addEventListener('click', () => openRestDialog(root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? reportedRestDice(result) : undefined); opts.onChange?.(); render(); },
             opts.onRest, {
               // Task Z2: the other characters' host-linked copies, and the action a rest choice casts before the rest (restConfig cast).
               ...opts.v2Actors && { actors: opts.v2Actors },

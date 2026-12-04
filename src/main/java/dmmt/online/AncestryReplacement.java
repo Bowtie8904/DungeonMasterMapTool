@@ -35,7 +35,8 @@ final class AncestryReplacement {
             int j = 0;
             for (JsonNode feature : entry.path("features")) {
                 if (names.length == 1 || i == j)
-                    out.add(row(SOURCE + names[i] + " (" + (j == 0 ? "first" : "second") + ")", feature));
+                    out.add(row(SOURCE + names[i] + " (" + (j == 0 ? "first" : "second") + ")",
+                            FeatureOrigins.origin("ancestry").put("name", names[i]).put("slot", j == 0 ? "first" : "second"), feature));
                 j++;
             }
         }
@@ -48,6 +49,8 @@ final class AncestryReplacement {
      * @throws IllegalArgumentException when the catalog does not offer that feature of that ancestry (v1's message)
      */
     static void apply(ObjectNode sheet, JsonNode entries, String ancestry, String feature) {
+        // Task TX4: the ancestry's rows are found by their origins (rows stored before get theirs from their source text).
+        FeatureOrigins.fillLegacy(sheet);
         List<ObjectNode> choices = featureChoices(entries, ancestry);
         List<ObjectNode> next = new ArrayList<>();
         for (ObjectNode choice : choices) if (feature.equals(choice.path("name").asText())) next.add(choice);
@@ -55,7 +58,7 @@ final class AncestryReplacement {
         ArrayNode heritage = sheet.withArray("heritage");
         List<JsonNode> old = new ArrayList<>();
         List<JsonNode> kept = new ArrayList<>();
-        for (JsonNode row : heritage) (row.path("source").asText("").startsWith(SOURCE) ? old : kept).add(row);
+        for (JsonNode row : heritage) ("ancestry".equals(FeatureOrigins.kind(row)) ? old : kept).add(row);
         carryInstanceIds(old, next);
         Set<String> nextNames = new HashSet<>();
         for (ObjectNode row : next) nextNames.add(row.path("name").asText());
@@ -97,9 +100,10 @@ final class AncestryReplacement {
     }
 
     /** {@code toFeature} of rules.ts: a heritage row of a catalog feature. */
-    private static ObjectNode row(String source, JsonNode feature) {
+    private static ObjectNode row(String source, ObjectNode origin, JsonNode feature) {
         ObjectNode row = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         row.put("source", source);
+        row.set("origin", origin);
         row.set("name", feature.path("name").deepCopy());
         row.set("text", feature.path("text").deepCopy());
         if ("hope".equals(feature.path("type").asText())) {

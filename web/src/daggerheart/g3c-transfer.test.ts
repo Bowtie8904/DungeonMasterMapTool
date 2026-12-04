@@ -105,6 +105,18 @@ describe('G3c Share the Burden on the claimant\'s sheet', () => {
     });
   }
 
+  it('names the reported gain on the report operation, whatever the report step\'s wording (task TX4)', async () => {
+    const reworded = '{to} +{hope} Hoffnung ({amount} Stress von {from})';
+    const batch = await claimBatch(CASES[1], automation => {
+      const step = automation.rules.find(rule => rule.id === 'action-use-claim-transfer')!.steps.find(item => item.type === 'report')!;
+      (step as { text: string }).text = reworded;
+    });
+    const report = (batch.operations as { type: string }[]).find(operation => operation.type === 'report');
+    // The gain change is the operation just before the report: the host restates the line from these, never from the text.
+    expect(report).toEqual({ type: 'report', source: 'claim:caster:burden-v2', text: 'Caster +1 Hoffnung (2 Stress von Ally)',
+      template: reworded, values: { to: 'Caster', hope: '1', amount: '2', from: 'Ally' }, changes: { hope: 1 } });
+  });
+
   it('matches the shared fixture', async () => {
     const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as Fixture;
     expect(fixture.cases.map(item => item.name)).toEqual(CASES.map(item => item.name));
