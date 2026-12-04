@@ -112,7 +112,7 @@ class LocalControlApiTest {
             assertEquals(.8, fixture.selected().getAlpha(), 1e-9);
             assertEquals(.3, fixture.other().getAlpha(), 1e-9);
             assertFalse(slider.isValueChanging());
-            assertNull(get(fixture.app(), "overlayStyleBefore"));
+            assertNull(fixture.app().overlayEditing.overlayStyleBefore);
             assertEquals(1, fixture.undoSize());
             fixture.api().execute("tools.undo", Map.of());
             assertEquals(.4, fixture.selected().getAlpha(), 1e-9);
@@ -227,9 +227,7 @@ class LocalControlApiTest {
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("other").color("#ABCDEF").alpha(.3).build());
             app.state.setSelectedOverlayId("selected");
-            Method sync = app.getClass().getDeclaredMethod("syncOverlayControls", DmProject.OverlayShape.class);
-            sync.setAccessible(true);
-            sync.invoke(app, project.getOverlays().getFirst());
+            app.overlayEditing.syncOverlayControls(project.getOverlays().getFirst());
             return new Fixture(app, project, (DmControlApi) get(app, "controlApi"));
         } finally {
             owner.close();

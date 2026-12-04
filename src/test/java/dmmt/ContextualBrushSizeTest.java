@@ -118,13 +118,13 @@ class ContextualBrushSizeTest {
             set(f.app, "fogDragging", false);
             for (String tool : new String[]{"AOE_BRUSH", "AOE_LINE"}) {
                 f.tool(tool);
-                invoke(f.app, "beginOverlayDraw", new Class<?>[]{double.class, double.class}, 0.0, 0.0);
-                DmProject.OverlayShape draft = (DmProject.OverlayShape) get(f.app, "draftOverlay");
+                f.app.overlayEditing.beginOverlayDraw(0.0, 0.0);
+                DmProject.OverlayShape draft = (DmProject.OverlayShape) f.app.overlayEditing.draftOverlay;
                 f.scroll(-40, false, true);
                 assertEquals(3.25, f.size.get(), 1e-9);
                 assertEquals(325, draft.getStrokeWidth(), 1e-9);
                 assertFalse(f.label.isVisible());
-                set(f.app, "draftOverlay", null);
+                f.app.overlayEditing.draftOverlay = null;
             }
         });
     }

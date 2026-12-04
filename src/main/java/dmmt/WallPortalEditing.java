@@ -479,7 +479,7 @@ final class WallPortalEditing {
 
     String hoveredInteractableId() {
         if (!app.hoverInsideCanvas || app.pingArmed || app.laserToolActive || app.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
-                || app.panningDmCamera || app.draggingLight || app.draggingLayer || app.draggingOverlay || app.resizingOverlay || app.draggingPlayerViewport || app.resizingLayer) {
+                || app.panningDmCamera || app.draggingLight || app.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.draggingPlayerViewport || app.resizingLayer) {
             return null;
         }
         DmProject.Interactable hovered = pickInteractableForClick(app.hoverWorldX, app.hoverWorldY);

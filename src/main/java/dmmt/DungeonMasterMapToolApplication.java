@@ -459,7 +459,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private boolean rightClickCancelCandidate;
     private double rightPressScreenX;
     private double rightPressScreenY;
-    private final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
+    final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
     private Label brushSizeLabel;
     private final PauseTransition brushSizeLabelTimeout = new PauseTransition(Duration.millis(900));
     private double brushLabelCursorX;
@@ -520,18 +520,10 @@ public class DungeonMasterMapToolApplication extends Application {
     double hoverWorldY;
     boolean syncingControls;
     ContextMenu activeLightMenu;
-    private String overlayColor = Tuning.EFFECT_DEFAULT_COLOR.get();
-    private double overlayAlpha = Tuning.EFFECT_DEFAULT_OPACITY.get();
-    private boolean overlayPlayerVisible = true;
-    private String overlayTexture = OverlayTextures.NONE;
-    private ComboBox<String> overlayTextureBox;
-    private boolean overlayBorder;
-    private ToggleButton overlayBorderToggle;
-    private boolean overlayEmitsLight;
-    private boolean overlayAboveTokens = true;
-    private ToggleButton overlayAboveToggle;
-    private ToggleButton overlayLightToggle;
-    private DmProject.OverlayShape draftOverlay;
+    ComboBox<String> overlayTextureBox;
+    ToggleButton overlayBorderToggle;
+    ToggleButton overlayAboveToggle;
+    ToggleButton overlayLightToggle;
     String measureMode;
     private dmmt.online.OnlineMeasurement measureDraft;
     private boolean measureDraftPublished;
@@ -543,17 +535,9 @@ public class DungeonMasterMapToolApplication extends Application {
     private double measurementStartX;
     private double measurementStartY;
     private String measurementMapKey;
-    private double overlayStartX;
-    private double overlayStartY;
-    boolean draggingOverlay;
-    boolean resizingOverlay;
-    private DmProject.OverlayShape overlayDragBefore;
-    private DmProject.OverlayShape overlayStyleBefore;
-    private double overlayLastX;
-    private double overlayLastY;
-    private ColorPicker overlayColorPicker;
-    private Slider overlayAlphaSlider;
-    private ToggleButton overlayPlayerToggle;
+    ColorPicker overlayColorPicker;
+    Slider overlayAlphaSlider;
+    ToggleButton overlayPlayerToggle;
     private static final String PREF_TEXT_FONT_SIZE = "text.fontSize";
     private static final String PREF_TEXT_COLOR = "text.textColor";
     private static final String PREF_TEXT_BACKGROUND = "text.backgroundColor";
@@ -1159,8 +1143,8 @@ public class DungeonMasterMapToolApplication extends Application {
                     removeToken(state.getSelectedTokenId());
                 } else if (findTextBox(state.getSelectedTextId()) != null) {
                     deleteSelectedText();
-                } else if (findOverlay(state.getSelectedOverlayId()) != null) {
-                    deleteSelectedOverlay();
+                } else if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
+                    overlayEditing.deleteSelectedOverlay();
                 } else if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
                     removeLight(state.getSelectedLight().getId());
                 } else if (state.getSelectedLayer() != null && !isImageLayerLocked()) {
@@ -1495,57 +1479,57 @@ public class DungeonMasterMapToolApplication extends Application {
         HBox ambientBrightnessRow = ambientBrightnessSlider();
 
         // Effects
-        overlayColorPicker = new ColorPicker(Color.web(overlayColor));
+        overlayColorPicker = new ColorPicker(Color.web(overlayEditing.overlayColor));
         Icons.tooltip(overlayColorPicker, "Effect color (also changes the selected effect)");
         overlayColorPicker.setOnAction(e -> {
             if (syncingControls) {
                 return;
             }
-            overlayColor = toHex(overlayColorPicker.getValue());
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+            overlayEditing.overlayColor = OverlayEditing.toHex(overlayColorPicker.getValue());
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
-                executeOverlayChange("Change effect color", selected.getId(), s -> s.setColor(overlayColor));
+                overlayEditing.executeOverlayChange("Change effect color", selected.getId(), s -> s.setColor(overlayEditing.overlayColor));
             }
         });
-        overlayAlphaSlider = new Slider(0.1, 1.0, overlayAlpha);
+        overlayAlphaSlider = new Slider(0.1, 1.0, overlayEditing.overlayAlpha);
         Icons.tooltip(overlayAlphaSlider, "Effect opacity");
         HBox.setHgrow(overlayAlphaSlider, Priority.ALWAYS);
         overlayAlphaSlider.setPrefWidth(80);
-        overlayAlphaSlider.setOnMousePressed(e -> overlayStyleBefore = cloneOverlayOrNull(findOverlay(state.getSelectedOverlayId())));
+        overlayAlphaSlider.setOnMousePressed(e -> overlayEditing.overlayStyleBefore = overlayEditing.cloneOverlayOrNull(overlayEditing.findOverlay(state.getSelectedOverlayId())));
         overlayAlphaSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (syncingControls) {
                 return;
             }
-            overlayAlpha = newValue.doubleValue();
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+            overlayEditing.overlayAlpha = newValue.doubleValue();
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
-                selected.setAlpha(overlayAlpha);
+                selected.setAlpha(overlayEditing.overlayAlpha);
             }
         });
         overlayAlphaSlider.setOnMouseReleased(e -> {
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
-            if (selected != null && overlayStyleBefore != null && overlayStyleBefore.getId().equals(selected.getId())
-                    && !same(overlayStyleBefore.getAlpha(), selected.getAlpha())) {
-                recordOverlayChange("Change effect opacity", selected.getId(), overlayStyleBefore, cloneOverlay(selected));
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
+            if (selected != null && overlayEditing.overlayStyleBefore != null && overlayEditing.overlayStyleBefore.getId().equals(selected.getId())
+                    && !same(overlayEditing.overlayStyleBefore.getAlpha(), selected.getAlpha())) {
+                overlayEditing.recordOverlayChange("Change effect opacity", selected.getId(), overlayEditing.overlayStyleBefore, overlayEditing.cloneOverlay(selected));
             }
-            overlayStyleBefore = null;
+            overlayEditing.overlayStyleBefore = null;
         });
         overlayPlayerToggle = Icons.toggle(MaterialDesignA.ACCOUNT_GROUP_OUTLINE,
                 "Players see this effect — turn off for DM-only markings");
-        overlayPlayerToggle.setSelected(overlayPlayerVisible);
+        overlayPlayerToggle.setSelected(overlayEditing.overlayPlayerVisible);
         overlayPlayerToggle.setOnAction(e -> {
             if (syncingControls) {
                 return;
             }
-            overlayPlayerVisible = overlayPlayerToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+            overlayEditing.overlayPlayerVisible = overlayPlayerToggle.isSelected();
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
-                executeOverlayChange("Change effect visibility", selected.getId(), s -> s.setPlayerVisible(overlayPlayerVisible));
+                overlayEditing.executeOverlayChange("Change effect visibility", selected.getId(), s -> s.setPlayerVisible(overlayEditing.overlayPlayerVisible));
             }
         });
         deleteEffectButton = Icons.button(MaterialDesignD.DELETE_OUTLINE, "Delete the selected effect (Del)",
-                this::deleteSelectedOverlay);
-        Button clearEffects = Icons.button(MaterialDesignD.DELETE_SWEEP_OUTLINE, "Remove all effects", this::clearOverlays);
+                overlayEditing::deleteSelectedOverlay);
+        Button clearEffects = Icons.button(MaterialDesignD.DELETE_SWEEP_OUTLINE, "Remove all effects", overlayEditing::clearOverlays);
         clearEffects.getStyleClass().add("danger");
         Region effectSpacer = new Region();
         HBox.setHgrow(effectSpacer, Priority.ALWAYS);
@@ -1554,7 +1538,7 @@ public class DungeonMasterMapToolApplication extends Application {
         HBox effectStyleRow = row(overlayColorPicker, overlayAlphaSlider, overlayPlayerToggle);
         overlayTextureBox = new ComboBox<>();
         overlayTextureBox.getItems().addAll(OverlayTextures.KINDS);
-        overlayTextureBox.setValue(overlayTexture);
+        overlayTextureBox.setValue(overlayEditing.overlayTexture);
         overlayTextureBox.setConverter(new javafx.util.StringConverter<>() {
             @Override
             public String toString(String kind) {
@@ -1573,32 +1557,32 @@ public class DungeonMasterMapToolApplication extends Application {
             if (syncingControls || overlayTextureBox.getValue() == null) {
                 return;
             }
-            overlayTexture = overlayTextureBox.getValue();
-            String textureColor = OverlayTextures.defaultColor(overlayTexture);
-            double textureAlpha = OverlayTextures.defaultAlpha(overlayTexture);
-            boolean textureLight = OverlayTextures.defaultEmitsLight(overlayTexture);
-            boolean textureAbove = OverlayTextures.defaultAboveTokens(overlayTexture);
+            overlayEditing.overlayTexture = overlayTextureBox.getValue();
+            String textureColor = OverlayTextures.defaultColor(overlayEditing.overlayTexture);
+            double textureAlpha = OverlayTextures.defaultAlpha(overlayEditing.overlayTexture);
+            boolean textureLight = OverlayTextures.defaultEmitsLight(overlayEditing.overlayTexture);
+            boolean textureAbove = OverlayTextures.defaultAboveTokens(overlayEditing.overlayTexture);
             syncingControls = true;
             try {
-                overlayEmitsLight = textureLight;
+                overlayEditing.overlayEmitsLight = textureLight;
                 overlayLightToggle.setSelected(textureLight);
-                overlayAboveTokens = textureAbove;
+                overlayEditing.overlayAboveTokens = textureAbove;
                 overlayAboveToggle.setSelected(textureAbove);
                 if (textureColor != null) {
-                    overlayColor = textureColor;
+                    overlayEditing.overlayColor = textureColor;
                     overlayColorPicker.setValue(Color.web(textureColor));
                 }
                 if (textureAlpha > 0) {
-                    overlayAlpha = textureAlpha;
+                    overlayEditing.overlayAlpha = textureAlpha;
                     overlayAlphaSlider.setValue(textureAlpha);
                 }
             } finally {
                 syncingControls = false;
             }
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
-                executeOverlayChange("Change effect texture", selected.getId(), s -> {
-                    s.setTexture(overlayTexture);
+                overlayEditing.executeOverlayChange("Change effect texture", selected.getId(), s -> {
+                    s.setTexture(overlayEditing.overlayTexture);
                     s.setEmitsLight(textureLight);
                     s.setAboveTokens(textureAbove);
                     if (textureColor != null) {
@@ -1612,41 +1596,41 @@ public class DungeonMasterMapToolApplication extends Application {
         });
         overlayBorderToggle = Icons.toggle(MaterialDesignS.SQUARE_OUTLINE,
                 "Border around textured effects (off by default) — also changes the selected effect");
-        overlayBorderToggle.setSelected(overlayBorder);
+        overlayBorderToggle.setSelected(overlayEditing.overlayBorder);
         overlayBorderToggle.setOnAction(e -> {
             if (syncingControls) {
                 return;
             }
-            overlayBorder = overlayBorderToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+            overlayEditing.overlayBorder = overlayBorderToggle.isSelected();
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
-                executeOverlayChange("Change effect border", selected.getId(), s -> s.setBorder(overlayBorder));
+                overlayEditing.executeOverlayChange("Change effect border", selected.getId(), s -> s.setBorder(overlayEditing.overlayBorder));
             }
         });
         overlayLightToggle = Icons.toggle(MaterialDesignL.LIGHTBULB_ON_OUTLINE,
                 "Effect emits light in its color (visible when the map is dark) — also changes the selected effect. Works for every texture; picking a texture applies its default from the settings file");
-        overlayLightToggle.setSelected(overlayEmitsLight);
+        overlayLightToggle.setSelected(overlayEditing.overlayEmitsLight);
         overlayLightToggle.setOnAction(e -> {
             if (syncingControls) {
                 return;
             }
-            overlayEmitsLight = overlayLightToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+            overlayEditing.overlayEmitsLight = overlayLightToggle.isSelected();
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
-                executeOverlayChange("Change effect light", selected.getId(), s -> s.setEmitsLight(overlayEmitsLight));
+                overlayEditing.executeOverlayChange("Change effect light", selected.getId(), s -> s.setEmitsLight(overlayEditing.overlayEmitsLight));
             }
         });
         overlayAboveToggle = Icons.toggle(MaterialDesignL.LAYERS_OUTLINE,
                 "Effect is drawn above tokens and is not affected by light (smoke, gas, fire); off = on the floor, below tokens, lit and darkened with the map — also changes the selected effect. Picking a texture applies its default");
-        overlayAboveToggle.setSelected(overlayAboveTokens);
+        overlayAboveToggle.setSelected(overlayEditing.overlayAboveTokens);
         overlayAboveToggle.setOnAction(e -> {
             if (syncingControls) {
                 return;
             }
-            overlayAboveTokens = overlayAboveToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+            overlayEditing.overlayAboveTokens = overlayAboveToggle.isSelected();
+            DmProject.OverlayShape selected = overlayEditing.findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
-                executeOverlayChange("Change effect layer", selected.getId(), s -> s.setAboveTokens(overlayAboveTokens));
+                overlayEditing.executeOverlayChange("Change effect layer", selected.getId(), s -> s.setAboveTokens(overlayEditing.overlayAboveTokens));
             }
         });
         effectAnimationsToggle = Icons.toggle(MaterialDesignP.PLAY_CIRCLE_OUTLINE,
@@ -1727,7 +1711,7 @@ public class DungeonMasterMapToolApplication extends Application {
         Icons.tooltip(textColorPicker, "Text color — applies to the selected text while typing, or to new text");
         textColorPicker.setOnAction(e -> {
             if (!syncingControls) {
-                applyTextColor(toHex(textColorPicker.getValue()));
+                applyTextColor(OverlayEditing.toHex(textColorPicker.getValue()));
             }
         });
         textBackgroundPicker = new ColorPicker(Color.web(DmProject.DEFAULT_TEXT_BACKGROUND));
@@ -3003,14 +2987,14 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         Cursor cursor;
-        if (panningDmCamera || draggingLight || draggingLayer || draggingOverlay || draggingText || draggingToken || draggingPlayerViewport
+        if (panningDmCamera || draggingLight || draggingLayer || overlayEditing.draggingOverlay || draggingText || draggingToken || draggingPlayerViewport
                 || draggingGroup) {
             cursor = Cursor.CLOSED_HAND;
         } else if (rotatingToken) {
             cursor = Cursor.CLOSED_HAND;
         } else if (resizingTextHandle >= 0) {
             cursor = textResizeCursor(resizingTextHandle);
-        } else if (resizingLayer || resizingOverlay || resizingToken) {
+        } else if (resizingLayer || overlayEditing.resizingOverlay || resizingToken) {
             cursor = Cursor.SE_RESIZE;
         } else if (pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT) {
             cursor = toolCursor();
@@ -3052,10 +3036,10 @@ public class DungeonMasterMapToolApplication extends Application {
                 return Cursor.OPEN_HAND;
             }
         }
-        if (isOnOverlayHandle(findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
+        if (overlayEditing.isOnOverlayHandle(overlayEditing.findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
             return Cursor.SE_RESIZE;
         }
-        if (pickOverlay(worldX, worldY, zoom) != null) {
+        if (overlayEditing.pickOverlay(worldX, worldY, zoom) != null) {
             return Cursor.OPEN_HAND;
         }
         DmProject.ImageLayer layer = isImageLayerLocked() ? null : pickTopmostLayer(worldX, worldY);
@@ -3386,7 +3370,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 onlineController.server().dmMeasurement(deleteHit, true);
             } else {
                 measureDraft = new dmmt.online.OnlineMeasurement("dm-" + java.util.UUID.randomUUID(), "dm", measureMode,
-                        point.x(), point.y(), point.x(), point.y(), toHex(measureColorPicker.getValue()));
+                        point.x(), point.y(), point.x(), point.y(), OverlayEditing.toHex(measureColorPicker.getValue()));
                 measureDraftPublished = false;
                 measureLastSend = 0;
                 measurementMapKey = onlineController.mapKey();
@@ -3544,7 +3528,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (event.isAltDown()) {
                 event.consume();
                 if (event.getDeltaY() == 0 || fogDragging
-                        || draftOverlay != null || pingArmed || playerWindow.laserActive || laserToolActive) {
+                        || overlayEditing.draftOverlay != null || pingArmed || playerWindow.laserActive || laserToolActive) {
                     return;
                 }
                 if (state.getActiveTool() == EditorTool.SELECT) {
@@ -3714,14 +3698,14 @@ public class DungeonMasterMapToolApplication extends Application {
                     showTextContextMenu(textBox, event.getScreenX(), event.getScreenY());
                     return;
                 }
-                DmProject.OverlayShape shape = rightClickCancelCandidate ? null : pickOverlay(world.x(), world.y(), camera.getZoom());
+                DmProject.OverlayShape shape = rightClickCancelCandidate ? null : overlayEditing.pickOverlay(world.x(), world.y(), camera.getZoom());
                 if (shape != null) {
                     state.setSelectedTokenId(null);
                     state.setSelectedOverlayId(shape.getId());
                     state.setSelectedLayer(null);
                     state.setSelectedLight(null);
-                    syncOverlayControls(shape);
-                    showOverlayContextMenu(shape, event.getScreenX(), event.getScreenY());
+                    overlayEditing.syncOverlayControls(shape);
+                    overlayEditing.showOverlayContextMenu(shape, event.getScreenX(), event.getScreenY());
                     return;
                 }
                 panningDmCamera = true;
@@ -3794,7 +3778,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (state.getActiveTool().isAoeTool()) {
-                beginOverlayDraw(world.x(), world.y());
+                overlayEditing.beginOverlayDraw(world.x(), world.y());
                 return;
             }
 
@@ -3918,25 +3902,25 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             state.setSelectedTextId(null);
 
-            DmProject.OverlayShape handleOverlay = findOverlay(state.getSelectedOverlayId());
-            if (isOnOverlayHandle(handleOverlay, world.x(), world.y(), camera.getZoom())) {
+            DmProject.OverlayShape handleOverlay = overlayEditing.findOverlay(state.getSelectedOverlayId());
+            if (overlayEditing.isOnOverlayHandle(handleOverlay, world.x(), world.y(), camera.getZoom())) {
                 state.setSelectedLayer(null);
                 state.setSelectedLight(null);
-                resizingOverlay = true;
-                overlayDragBefore = cloneOverlay(handleOverlay);
+                overlayEditing.resizingOverlay = true;
+                overlayEditing.overlayDragBefore = overlayEditing.cloneOverlay(handleOverlay);
                 return;
             }
 
-            DmProject.OverlayShape hitOverlay = pickOverlay(world.x(), world.y(), camera.getZoom());
+            DmProject.OverlayShape hitOverlay = overlayEditing.pickOverlay(world.x(), world.y(), camera.getZoom());
             if (hitOverlay != null) {
                 state.setSelectedOverlayId(hitOverlay.getId());
                 state.setSelectedLayer(null);
                 state.setSelectedLight(null);
-                draggingOverlay = true;
-                overlayDragBefore = cloneOverlay(hitOverlay);
-                overlayLastX = world.x();
-                overlayLastY = world.y();
-                syncOverlayControls(hitOverlay);
+                overlayEditing.draggingOverlay = true;
+                overlayEditing.overlayDragBefore = overlayEditing.cloneOverlay(hitOverlay);
+                overlayEditing.overlayLastX = world.x();
+                overlayEditing.overlayLastY = world.y();
+                overlayEditing.syncOverlayControls(hitOverlay);
                 return;
             }
             state.setSelectedOverlayId(null);
@@ -4059,8 +4043,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draftOverlay != null) {
-                updateOverlayDraw(world.x(), world.y());
+            if (overlayEditing.draftOverlay != null) {
+                overlayEditing.updateOverlayDraw(world.x(), world.y());
                 return;
             }
 
@@ -4101,20 +4085,20 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draggingOverlay) {
-                DmProject.OverlayShape moving = findOverlay(state.getSelectedOverlayId());
+            if (overlayEditing.draggingOverlay) {
+                DmProject.OverlayShape moving = overlayEditing.findOverlay(state.getSelectedOverlayId());
                 if (moving != null) {
-                    translateOverlay(moving, world.x() - overlayLastX, world.y() - overlayLastY);
+                    overlayEditing.translateOverlay(moving, world.x() - overlayEditing.overlayLastX, world.y() - overlayEditing.overlayLastY);
                 }
-                overlayLastX = world.x();
-                overlayLastY = world.y();
+                overlayEditing.overlayLastX = world.x();
+                overlayEditing.overlayLastY = world.y();
                 return;
             }
 
-            if (resizingOverlay) {
-                DmProject.OverlayShape resizing = findOverlay(state.getSelectedOverlayId());
-                if (resizing != null && overlayDragBefore != null) {
-                    resizeOverlay(resizing, overlayDragBefore, world.x(), world.y());
+            if (overlayEditing.resizingOverlay) {
+                DmProject.OverlayShape resizing = overlayEditing.findOverlay(state.getSelectedOverlayId());
+                if (resizing != null && overlayEditing.overlayDragBefore != null) {
+                    overlayEditing.resizeOverlay(resizing, overlayEditing.overlayDragBefore, world.x(), world.y());
                 }
                 return;
             }
@@ -4214,8 +4198,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draftOverlay != null) {
-                finishOverlayDraw();
+            if (overlayEditing.draftOverlay != null) {
+                overlayEditing.finishOverlayDraw();
                 return;
             }
 
@@ -4245,25 +4229,25 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draggingOverlay) {
-                DmProject.OverlayShape moved = findOverlay(state.getSelectedOverlayId());
-                if (moved != null && overlayDragBefore != null
-                        && (!same(moved.getX(), overlayDragBefore.getX()) || !same(moved.getY(), overlayDragBefore.getY())
-                        || !moved.getPoints().equals(overlayDragBefore.getPoints()))) {
-                    recordOverlayChange("Move effect", moved.getId(), overlayDragBefore, cloneOverlay(moved));
+            if (overlayEditing.draggingOverlay) {
+                DmProject.OverlayShape moved = overlayEditing.findOverlay(state.getSelectedOverlayId());
+                if (moved != null && overlayEditing.overlayDragBefore != null
+                        && (!same(moved.getX(), overlayEditing.overlayDragBefore.getX()) || !same(moved.getY(), overlayEditing.overlayDragBefore.getY())
+                        || !moved.getPoints().equals(overlayEditing.overlayDragBefore.getPoints()))) {
+                    overlayEditing.recordOverlayChange("Move effect", moved.getId(), overlayEditing.overlayDragBefore, overlayEditing.cloneOverlay(moved));
                 }
-                draggingOverlay = false;
-                overlayDragBefore = null;
+                overlayEditing.draggingOverlay = false;
+                overlayEditing.overlayDragBefore = null;
                 return;
             }
 
-            if (resizingOverlay) {
-                DmProject.OverlayShape resized = findOverlay(state.getSelectedOverlayId());
-                if (resized != null && overlayDragBefore != null && !overlayDragBefore.equals(resized)) {
-                    recordOverlayChange("Resize effect", resized.getId(), overlayDragBefore, cloneOverlay(resized));
+            if (overlayEditing.resizingOverlay) {
+                DmProject.OverlayShape resized = overlayEditing.findOverlay(state.getSelectedOverlayId());
+                if (resized != null && overlayEditing.overlayDragBefore != null && !overlayEditing.overlayDragBefore.equals(resized)) {
+                    overlayEditing.recordOverlayChange("Resize effect", resized.getId(), overlayEditing.overlayDragBefore, overlayEditing.cloneOverlay(resized));
                 }
-                resizingOverlay = false;
-                overlayDragBefore = null;
+                overlayEditing.resizingOverlay = false;
+                overlayEditing.overlayDragBefore = null;
                 return;
             }
 
@@ -4402,7 +4386,7 @@ public class DungeonMasterMapToolApplication extends Application {
         );
         FrameProfiler.lap("dm fog", section);
         long toolsStart = FrameProfiler.start();
-        updateEffectStyleControls();
+        overlayEditing.updateEffectStyleControls();
         updateSelectionControls();
         renderDmPointerOverlay();
         updateTextEditorPlacement();
@@ -4424,7 +4408,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 renderer.isWallLayerVisible(), hoveredPortal, viewport, state.getProject().getViews().getPlayerZoomStep(),
                 state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
                 java.util.Objects.hashCode(state.getSelectedLayer()), isImageLayerLocked(),
-                java.util.Objects.hashCode(findOverlay(state.getSelectedOverlayId())),
+                java.util.Objects.hashCode(overlayEditing.findOverlay(state.getSelectedOverlayId())),
                 java.util.Objects.hashCode(findTextBox(state.getSelectedTextId())), editingTextId, state.getProject().isTextLayerVisible(),
                 java.util.Objects.hashCode(findToken(state.getSelectedTokenId())), List.copyOf(state.getGroupKeys()),
                 state.getGroupKeys().isEmpty() ? 0 : java.util.Objects.hash(state.getProject().getImageLayers(), state.getProject().getTextBoxes(),
@@ -4444,7 +4428,7 @@ public class DungeonMasterMapToolApplication extends Application {
             onlineMeasurements = withDraft;
         }
         key = java.util.Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
-        boolean dynamic = state.getActiveTool() != EditorTool.SELECT || resizingToken || rotatingToken || draftOverlay != null || wallEditing.draftWall != null
+        boolean dynamic = state.getActiveTool() != EditorTool.SELECT || resizingToken || rotatingToken || overlayEditing.draftOverlay != null || wallEditing.draftWall != null
                 || draftText != null || fogDragging || marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
                 || !state.getProject().getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
         if (!dynamic && key.equals(dmOverlayKey)) {
@@ -4462,7 +4446,7 @@ public class DungeonMasterMapToolApplication extends Application {
         );
         playerWindow.drawLaser(fogGc, dmFogCanvas, state.getProject().getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
         drawSelectionHandle(fogGc);
-        drawOverlaySelection(fogGc);
+        overlayEditing.drawOverlaySelection(fogGc);
         drawTextSelection(fogGc);
         drawTokenSelection(fogGc);
         drawGroupSelection(fogGc);
@@ -4735,11 +4719,11 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     boolean interactionInProgress() {
-        return draggingToken || resizingToken || rotatingToken || draggingLayer || resizingLayer || draggingLight || fogDragging || draggingOverlay || resizingOverlay
+        return draggingToken || resizingToken || rotatingToken || draggingLayer || resizingLayer || draggingLight || fogDragging || overlayEditing.draggingOverlay || overlayEditing.resizingOverlay
                 || draggingText || resizingTextHandle >= 0 || draftText != null
                 || draggingPlayerViewport || panningDmCamera
                 || (wallEditing.draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
-                || draftOverlay != null;
+                || overlayEditing.draftOverlay != null;
     }
 
     private void installNudgeFocusListener(Scene scene) {
@@ -5276,7 +5260,7 @@ public class DungeonMasterMapToolApplication extends Application {
         state.setActiveTool(tool == null ? EditorTool.SELECT : tool);
         if (state.getActiveTool().isAoeTool()) {
             state.setSelectedOverlayId(null);
-            overlayColorPicker.setValue(Color.web(overlayColor));
+            overlayColorPicker.setValue(Color.web(overlayEditing.overlayColor));
         }
         if (state.getActiveTool() != EditorTool.SELECT) {
             setMeasureMode(null);
@@ -5295,7 +5279,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         fogDragging = false;
         fogBeforeSnapshot = null;
-        draftOverlay = null;
+        overlayEditing.draftOverlay = null;
         wallEditing.draftWall = null;
         toolButtons.forEach((key, button) -> button.setSelected(key == state.getActiveTool()));
         if (pingArmed) {
@@ -5461,32 +5445,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void drawOverlaySizeLabel(GraphicsContext gc) {
-        DmProject.OverlayShape shape = draftOverlay;
-        boolean circle = "circle".equals(shape.getType());
-        if (!circle && !"rect".equals(shape.getType())) {
-            return;
-        }
-        DmProject.CameraState cam = state.getProject().getViews().getDmCamera();
-        double w = dmFogCanvas.getWidth();
-        double h = dmFogCanvas.getHeight();
-        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
-        double cx;
-        double cy;
-        String text;
-        if (circle) {
-            cx = renderer.worldToScreenX(shape.getX(), w, cam);
-            cy = renderer.worldToScreenY(shape.getY(), h, cam);
-            text = formatTiles(shape.getRadius() / cell);
-        } else {
-            cx = renderer.worldToScreenX(shape.getX() + shape.getWidth() / 2.0, w, cam);
-            cy = renderer.worldToScreenY(shape.getY() + shape.getHeight() / 2.0, h, cam);
-            text = formatTiles(shape.getWidth() / cell) + " x " + formatTiles(shape.getHeight() / cell);
-        }
-        drawSizeLabel(gc, text, cx, cy);
-    }
-
-    private void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
+    void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
         javafx.scene.text.Text measure = new javafx.scene.text.Text(text);
         measure.setFont(javafx.scene.text.Font.font("System", javafx.scene.text.FontWeight.BOLD, 16));
         double tw = measure.getLayoutBounds().getWidth();
@@ -5502,7 +5461,7 @@ public class DungeonMasterMapToolApplication extends Application {
         gc.setTextBaseline(javafx.geometry.VPos.BASELINE);
     }
 
-    private static String formatTiles(double tiles) {
+    static String formatTiles(double tiles) {
         double rounded = Math.round(tiles * 10.0) / 10.0;
         return rounded == Math.floor(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded);
     }
@@ -5525,8 +5484,8 @@ public class DungeonMasterMapToolApplication extends Application {
             wallEditing.drawErasePreview(gc);
             return;
         }
-        if (draftOverlay != null) {
-            drawOverlaySizeLabel(gc);
+        if (overlayEditing.draftOverlay != null) {
+            overlayEditing.drawOverlaySizeLabel(gc);
         }
         WallPortalEditing.PortalSuggestion portalSuggestion = wallEditing.previewPortalSuggestion();
         if (portalSuggestion != null) {
@@ -6008,10 +5967,10 @@ public class DungeonMasterMapToolApplication extends Application {
         state.setSelectedLayer(null);
         state.setSelectedLight(null);
         state.setSelectedOverlayId(null);
-        draftOverlay = null;
+        overlayEditing.draftOverlay = null;
         wallEditing.draftWall = null;
-        draggingOverlay = false;
-        resizingOverlay = false;
+        overlayEditing.draggingOverlay = false;
+        overlayEditing.resizingOverlay = false;
         state.setSelectedTextId(null);
         draftText = null;
         draggingText = false;
@@ -6199,291 +6158,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Effects (AOE overlays) ----
 
-    private DmProject.OverlayShape findOverlay(String id) {
-        if (id == null) {
-            return null;
-        }
-        return state.getProject().getOverlays().stream().filter(o -> id.equals(o.getId())).findFirst().orElse(null);
-    }
-
-    private DmProject.OverlayShape cloneOverlay(DmProject.OverlayShape source) {
-        return DmProject.OverlayShape.builder()
-                .id(source.getId())
-                .ownerId(source.getOwnerId())
-                .ownerCampaignId(source.getOwnerCampaignId())
-                .type(source.getType())
-                .x(source.getX())
-                .y(source.getY())
-                .width(source.getWidth())
-                .height(source.getHeight())
-                .radius(source.getRadius())
-                .strokeWidth(source.getStrokeWidth())
-                .points(new java.util.ArrayList<>(source.getPoints()))
-                .color(source.getColor())
-                .alpha(source.getAlpha())
-                .playerVisible(source.isPlayerVisible())
-                .texture(source.getTexture())
-                .border(source.isBorder())
-                .emitsLight(source.isEmitsLight())
-                .aboveTokens(source.getAboveTokens())
-                .build();
-    }
-
-    private DmProject.OverlayShape cloneOverlayOrNull(DmProject.OverlayShape source) {
-        return source == null ? null : cloneOverlay(source);
-    }
-
-    /** Sets the overlay to the given state, inserting it if missing, or removes it when state is null. */
-    private void applyOverlayState(String id, DmProject.OverlayShape state) {
-        List<DmProject.OverlayShape> overlays = this.state.getProject().getOverlays();
-        int index = -1;
-        for (int i = 0; i < overlays.size(); i++) {
-            if (id.equals(overlays.get(i).getId())) {
-                index = i;
-                break;
-            }
-        }
-        if (state == null) {
-            if (index >= 0) {
-                overlays.remove(index);
-            }
-            if (id.equals(this.state.getSelectedOverlayId())) {
-                this.state.setSelectedOverlayId(null);
-            }
-            return;
-        }
-        DmProject.OverlayShape copy = cloneOverlay(state);
-        if (index >= 0) {
-            overlays.set(index, copy);
-        } else {
-            overlays.add(copy);
-        }
-    }
-
-    private void recordOverlayChange(String label, String id, DmProject.OverlayShape before, DmProject.OverlayShape after) {
-        DmProject.OverlayShape beforeCopy = cloneOverlayOrNull(before);
-        DmProject.OverlayShape afterCopy = cloneOverlayOrNull(after);
-        editorHistory.push(new EditorHistory.Action(
-                label,
-                () -> applyOverlayState(id, afterCopy),
-                () -> applyOverlayState(id, beforeCopy)
-        ));
-    }
-
-    private void executeOverlayChange(String label, String id, Consumer<DmProject.OverlayShape> mutator) {
-        DmProject.OverlayShape shape = findOverlay(id);
-        if (shape == null) {
-            return;
-        }
-        DmProject.OverlayShape before = cloneOverlay(shape);
-        mutator.accept(shape);
-        recordOverlayChange(label, id, before, cloneOverlay(shape));
-    }
-
-    private void beginOverlayDraw(double worldX, double worldY) {
-        double pixelsPerCell = state.getProject().getMap().getGrid().getPixelsPerCell();
-        String type = switch (state.getActiveTool()) {
-            case AOE_CIRCLE -> "circle";
-            case AOE_RECT -> "rect";
-            case AOE_PEN -> "pen";
-            case AOE_LINE -> "line";
-            default -> "brush";
-        };
-        boolean pen = "pen".equals(type) || "line".equals(type);
-        DmProject.OverlayShape shape = DmProject.OverlayShape.builder()
-                .id("overlay-" + UUID.randomUUID())
-                .type(type)
-                .x(worldX)
-                .y(worldY)
-                .strokeWidth("pen".equals(type) ? Tuning.PEN_WIDTH_CELLS.get() * pixelsPerCell : brushSize.get() * pixelsPerCell)
-                .color(overlayColor)
-                .alpha(overlayAlpha)
-                .playerVisible(overlayPlayerVisible)
-                .texture(pen ? OverlayTextures.NONE : overlayTexture)
-                .border(!pen && overlayBorder)
-                .emitsLight(!pen && overlayEmitsLight)
-                .aboveTokens(pen || overlayAboveTokens)
-                .build();
-        if (isStrokeOverlay(shape)) {
-            shape.getPoints().add(worldX);
-            shape.getPoints().add(worldY);
-            if ("line".equals(type)) {
-                shape.getPoints().add(worldX);
-                shape.getPoints().add(worldY);
-            }
-        }
-        overlayStartX = worldX;
-        overlayStartY = worldY;
-        state.setSelectedOverlayId(null);
-        state.getProject().getOverlays().add(shape);
-        draftOverlay = shape;
-    }
-
-    private void updateOverlayDraw(double worldX, double worldY) {
-        DmProject.OverlayShape shape = draftOverlay;
-        switch (shape.getType()) {
-            case "circle" -> shape.setRadius(distance(overlayStartX, overlayStartY, worldX, worldY));
-            case "rect" -> {
-                shape.setX(Math.min(overlayStartX, worldX));
-                shape.setY(Math.min(overlayStartY, worldY));
-                shape.setWidth(Math.abs(worldX - overlayStartX));
-                shape.setHeight(Math.abs(worldY - overlayStartY));
-            }
-            case "line" -> {
-                List<Double> points = shape.getPoints();
-                points.set(2, worldX);
-                points.set(3, worldY);
-            }
-            default -> {
-                List<Double> points = shape.getPoints();
-                double lastX = points.get(points.size() - 2);
-                double lastY = points.getLast();
-                if (distance(lastX, lastY, worldX, worldY) >= Math.max(2, shape.getStrokeWidth() / 8.0)) {
-                    points.add(worldX);
-                    points.add(worldY);
-                }
-            }
-        }
-    }
-
-    private void finishOverlayDraw() {
-        DmProject.OverlayShape shape = draftOverlay;
-        draftOverlay = null;
-        boolean tooSmall = switch (shape.getType()) {
-            case "circle" -> shape.getRadius() < 3;
-            case "rect" -> shape.getWidth() < 3 || shape.getHeight() < 3;
-            case "line" -> distance(shape.getPoints().get(0), shape.getPoints().get(1),
-                    shape.getPoints().get(2), shape.getPoints().get(3)) < 3;
-            default -> false;
-        };
-        if (tooSmall) {
-            state.getProject().getOverlays().removeIf(o -> o.getId().equals(shape.getId()));
-            return;
-        }
-        state.setSelectedOverlayId(shape.getId());
-        recordOverlayChange("Draw effect", shape.getId(), null, cloneOverlay(shape));
-    }
-
-    private DmProject.OverlayShape pickOverlay(double worldX, double worldY, double zoom) {
-        List<DmProject.OverlayShape> overlays = state.getProject().getOverlays();
-        double tolerance = Tuning.SHAPE_PICK_RADIUS.get() / Math.max(0.01, zoom);
-        for (int i = overlays.size() - 1; i >= 0; i--) {
-            DmProject.OverlayShape shape = overlays.get(i);
-            boolean hit = switch (shape.getType() == null ? "" : shape.getType()) {
-                case "circle" -> distance(worldX, worldY, shape.getX(), shape.getY()) <= shape.getRadius();
-                case "rect" -> worldX >= shape.getX() && worldX <= shape.getX() + shape.getWidth()
-                        && worldY >= shape.getY() && worldY <= shape.getY() + shape.getHeight();
-                case "brush", "pen", "line" -> brushHit(shape, worldX, worldY, shape.getStrokeWidth() / 2.0 + tolerance);
-                default -> false;
-            };
-            if (hit) {
-                return shape;
-            }
-        }
-        return null;
-    }
-
-    private boolean brushHit(DmProject.OverlayShape shape, double worldX, double worldY, double reach) {
-        List<Double> points = shape.getPoints();
-        int n = points.size() / 2;
-        if (n == 1) {
-            return distance(worldX, worldY, points.get(0), points.get(1)) <= reach;
-        }
-        for (int i = 0; i + 1 < n; i++) {
-            if (pointToSegmentDistance(worldX, worldY,
-                    points.get(2 * i), points.get(2 * i + 1), points.get(2 * i + 2), points.get(2 * i + 3)) <= reach) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isStrokeOverlay(DmProject.OverlayShape shape) {
-        return "brush".equals(shape.getType()) || "pen".equals(shape.getType()) || "line".equals(shape.getType());
-    }
-
-    /** Bounds {minX, minY, maxX, maxY} of the point path of a freehand/pen shape, without stroke padding. */
-    private static double[] pointBounds(DmProject.OverlayShape shape) {
-        List<Double> points = shape.getPoints();
-        double minX = Double.MAX_VALUE;
-        double minY = Double.MAX_VALUE;
-        double maxX = -Double.MAX_VALUE;
-        double maxY = -Double.MAX_VALUE;
-        for (int i = 0; i + 1 < points.size(); i += 2) {
-            minX = Math.min(minX, points.get(i));
-            maxX = Math.max(maxX, points.get(i));
-            minY = Math.min(minY, points.get(i + 1));
-            maxY = Math.max(maxY, points.get(i + 1));
-        }
-        return new double[]{minX, minY, maxX, maxY};
-    }
-
-    /** World position of the resize handle: bottom-right corner of the shape's bounds, or null if it has none. */
-    private static double[] overlayHandle(DmProject.OverlayShape shape) {
-        if (shape == null) {
-            return null;
-        }
-        if ("circle".equals(shape.getType())) {
-            return new double[]{shape.getX() + shape.getRadius(), shape.getY() + shape.getRadius()};
-        }
-        if ("rect".equals(shape.getType())) {
-            return new double[]{shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight()};
-        }
-        if (isStrokeOverlay(shape) && shape.getPoints().size() >= 2) {
-            double[] b = pointBounds(shape);
-            double pad = shape.getStrokeWidth() / 2.0;
-            return new double[]{b[2] + pad, b[3] + pad};
-        }
-        return null;
-    }
-
-    private boolean isOnOverlayHandle(DmProject.OverlayShape shape, double worldX, double worldY, double zoom) {
-        double[] handle = overlayHandle(shape);
-        return handle != null && distance(worldX, worldY, handle[0], handle[1]) < Tuning.SHAPE_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
-    }
-
-    /** Stretches the shape so that its bottom-right handle follows the mouse; always derived from the state before the drag. */
-    private void resizeOverlay(DmProject.OverlayShape shape, DmProject.OverlayShape before, double worldX, double worldY) {
-        double min = 8;
-        switch (before.getType() == null ? "" : before.getType()) {
-            case "circle" -> shape.setRadius(Math.max(min / 2, ((worldX - before.getX()) + (worldY - before.getY())) / 2.0));
-            case "rect" -> {
-                shape.setWidth(Math.max(min, worldX - before.getX()));
-                shape.setHeight(Math.max(min, worldY - before.getY()));
-            }
-            default -> {
-                List<Double> original = before.getPoints();
-                if (original.size() < 2) {
-                    return;
-                }
-                double[] b = pointBounds(before);
-                double stroke = before.getStrokeWidth();
-                double extentX = b[2] - b[0];
-                double extentY = b[3] - b[1];
-                double boxW = extentX + stroke;
-                double boxH = extentY + stroke;
-                double left = b[0] - stroke / 2.0;
-                double top = b[1] - stroke / 2.0;
-                double factorX = Math.max(min, worldX - left) / boxW;
-                double factorY = Math.max(min, worldY - top) / boxH;
-                // Freehand blobs scale as a whole (stroke included) so they do not turn into rings; pen lines keep their width.
-                double newStroke = "pen".equals(before.getType()) || "line".equals(before.getType()) ? stroke : stroke * (factorX + factorY) / 2.0;
-                double newExtentX = Math.max(0, boxW * factorX - newStroke);
-                double newExtentY = Math.max(0, boxH * factorY - newStroke);
-                double scaleX = extentX < 1 ? 1 : newExtentX / extentX;
-                double scaleY = extentY < 1 ? 1 : newExtentY / extentY;
-                double originX = left + newStroke / 2.0;
-                double originY = top + newStroke / 2.0;
-                shape.setStrokeWidth(newStroke);
-                List<Double> points = shape.getPoints();
-                for (int i = 0; i + 1 < original.size(); i += 2) {
-                    points.set(i, originX + (original.get(i) - b[0]) * scaleX);
-                    points.set(i + 1, originY + (original.get(i + 1) - b[1]) * scaleY);
-                }
-            }
-        }
-    }
-
     /** The texture, border and light controls do not apply to pen lines; light also needs a light-emitting texture. */
     /** Enables buttons that act on a selection only while such an element is selected. */
     private void updateSelectionControls() {
@@ -6493,7 +6167,7 @@ public class DungeonMasterMapToolApplication extends Application {
         boolean lightsSelected = !selectedLightIds().isEmpty();
         removeLightButton.setDisable(!lightsSelected);
         lightRevealButtons.forEach(button -> button.setDisable(!lightsSelected));
-        deleteEffectButton.setDisable(findOverlay(state.getSelectedOverlayId()) == null);
+        deleteEffectButton.setDisable(overlayEditing.findOverlay(state.getSelectedOverlayId()) == null);
         DmProject.TextBox text = findTextBox(state.getSelectedTextId());
         deleteTextButton.setDisable(text == null);
         textAutoSizeToggle.setDisable(text == null);
@@ -6511,147 +6185,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 syncingControls = false;
             }
         }
-    }
-
-    private void updateEffectStyleControls() {
-        if (overlayTextureBox == null) {
-            return;
-        }
-        DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
-        boolean pen = state.getActiveTool() == EditorTool.AOE_PEN || state.getActiveTool() == EditorTool.AOE_LINE
-                || selected != null && ("pen".equals(selected.getType()) || "line".equals(selected.getType()));
-        overlayTextureBox.setDisable(pen);
-        overlayBorderToggle.setDisable(pen);
-        overlayLightToggle.setDisable(pen);
-        overlayAboveToggle.setDisable(pen);
-    }
-
-    private void translateOverlay(DmProject.OverlayShape shape, double dx, double dy) {
-        shape.setX(shape.getX() + dx);
-        shape.setY(shape.getY() + dy);
-        List<Double> points = shape.getPoints();
-        for (int i = 0; i + 1 < points.size(); i += 2) {
-            points.set(i, points.get(i) + dx);
-            points.set(i + 1, points.get(i + 1) + dy);
-        }
-    }
-
-    private void deleteSelectedOverlay() {
-        DmProject.OverlayShape shape = findOverlay(state.getSelectedOverlayId());
-        if (shape == null) {
-            return;
-        }
-        DmProject.OverlayShape before = cloneOverlay(shape);
-        applyOverlayState(shape.getId(), null);
-        recordOverlayChange("Delete effect", before.getId(), before, null);
-        status("Deleted effect.");
-    }
-
-    private void clearOverlays() {
-        if (state.getProject().getOverlays().isEmpty()) {
-            return;
-        }
-        List<DmProject.OverlayShape> backup = new java.util.ArrayList<>();
-        for (DmProject.OverlayShape shape : state.getProject().getOverlays()) {
-            backup.add(cloneOverlay(shape));
-        }
-        editorHistory.execute(
-                "Clear effects",
-                () -> {
-                    state.getProject().getOverlays().clear();
-                    state.setSelectedOverlayId(null);
-                },
-                () -> {
-                    state.getProject().getOverlays().clear();
-                    for (DmProject.OverlayShape shape : backup) {
-                        state.getProject().getOverlays().add(cloneOverlay(shape));
-                    }
-                }
-        );
-        status("Cleared all effects.");
-    }
-
-    private void syncOverlayControls(DmProject.OverlayShape shape) {
-        syncingControls = true;
-        try {
-            overlayColorPicker.setValue(Color.web(shape.getColor()));
-            overlayAlphaSlider.setValue(shape.getAlpha());
-            overlayPlayerToggle.setSelected(shape.isPlayerVisible());
-            overlayTexture = OverlayTextures.normalize(shape.getTexture());
-            overlayTextureBox.setValue(overlayTexture);
-            overlayBorder = shape.isBorder();
-            overlayBorderToggle.setSelected(overlayBorder);
-            overlayEmitsLight = shape.isEmitsLight();
-            overlayLightToggle.setSelected(overlayEmitsLight);
-            overlayAboveTokens = OverlayTextures.isAboveTokens(shape);
-            overlayAboveToggle.setSelected(overlayAboveTokens);
-            overlayAlpha = shape.getAlpha();
-            overlayPlayerVisible = shape.isPlayerVisible();
-        } finally {
-            syncingControls = false;
-        }
-    }
-
-    private void drawOverlaySelection(GraphicsContext gc) {
-        DmProject.OverlayShape shape = findOverlay(state.getSelectedOverlayId());
-        if (shape == null) {
-            return;
-        }
-        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-        double w = dmFogCanvas.getWidth();
-        double h = dmFogCanvas.getHeight();
-        double zoom = camera.getZoom();
-        gc.setStroke(Color.YELLOW);
-        gc.setLineWidth(1.5);
-        gc.setLineDashes(8, 6);
-        switch (shape.getType()) {
-            case "circle" -> {
-                double cx = renderer.worldToScreenX(shape.getX(), w, camera);
-                double cy = renderer.worldToScreenY(shape.getY(), h, camera);
-                double r = shape.getRadius() * zoom;
-                gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
-            }
-            case "rect" -> gc.strokeRect(
-                    renderer.worldToScreenX(shape.getX(), w, camera),
-                    renderer.worldToScreenY(shape.getY(), h, camera),
-                    shape.getWidth() * zoom, shape.getHeight() * zoom);
-            default -> {
-                List<Double> points = shape.getPoints();
-                double minX = Double.MAX_VALUE;
-                double minY = Double.MAX_VALUE;
-                double maxX = -Double.MAX_VALUE;
-                double maxY = -Double.MAX_VALUE;
-                for (int i = 0; i + 1 < points.size(); i += 2) {
-                    minX = Math.min(minX, points.get(i));
-                    maxX = Math.max(maxX, points.get(i));
-                    minY = Math.min(minY, points.get(i + 1));
-                    maxY = Math.max(maxY, points.get(i + 1));
-                }
-                double pad = shape.getStrokeWidth() / 2.0;
-                gc.strokeRect(
-                        renderer.worldToScreenX(minX - pad, w, camera),
-                        renderer.worldToScreenY(minY - pad, h, camera),
-                        (maxX - minX + 2 * pad) * zoom, (maxY - minY + 2 * pad) * zoom);
-            }
-        }
-        gc.setLineDashes((double[]) null);
-        double[] handle = overlayHandle(shape);
-        if (handle != null) {
-            double hx = renderer.worldToScreenX(handle[0], w, camera);
-            double hy = renderer.worldToScreenY(handle[1], h, camera);
-            gc.setFill(Color.YELLOW);
-            gc.fillRect(hx - 5, hy - 5, 10, 10);
-            gc.setStroke(Color.BLACK);
-            gc.setLineWidth(1);
-            gc.strokeRect(hx - 5, hy - 5, 10, 10);
-        }
-    }
-
-    private static String toHex(Color color) {
-        return String.format(Locale.ROOT, "#%02X%02X%02X",
-                (int) Math.round(color.getRed() * 255),
-                (int) Math.round(color.getGreen() * 255),
-                (int) Math.round(color.getBlue() * 255));
     }
 
     // ---- Text boxes ----
@@ -7031,7 +6564,7 @@ public class DungeonMasterMapToolApplication extends Application {
         renderer.setEditingTextBoxId(box.getId());
         textEditor.setBoxColors(box.getBackgroundColor(), box.getBorderColor());
         int typingSize = isNew && box.isRoomLabel() ? Tuning.ROOM_LABEL_FONT_SIZE.get() : textSizeSpinner.getValue();
-        textEditor.show(box.getRuns(), typingSize, toHex(textColorPicker.getValue()));
+        textEditor.show(box.getRuns(), typingSize, OverlayEditing.toHex(textColorPicker.getValue()));
         if (box.isAutoSize()) {
             fitTextBox(box);
         }
@@ -7152,7 +6685,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (findTextBox(state.getSelectedTextId()) != null) {
                 keys.add(groupKey("text", state.getSelectedTextId()));
             }
-            if (findOverlay(state.getSelectedOverlayId()) != null) {
+            if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
                 keys.add(groupKey("overlay", state.getSelectedOverlayId()));
             }
         }
@@ -7189,7 +6722,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } else if (key.startsWith("text:")) {
                 content.texts.add(cloneText(findTextBox(id)));
             } else {
-                content.overlays.add(cloneOverlay(findOverlay(id)));
+                content.overlays.add(overlayEditing.cloneOverlay(overlayEditing.findOverlay(id)));
             }
             double[] bounds = groupBounds(key);
             if (bounds != null) {
@@ -7240,9 +6773,9 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         java.util.List<DmProject.OverlayShape> overlays = new java.util.ArrayList<>();
         for (DmProject.OverlayShape source : content.overlays) {
-            DmProject.OverlayShape copy = cloneOverlay(source);
+            DmProject.OverlayShape copy = overlayEditing.cloneOverlay(source);
             copy.setId("overlay-" + UUID.randomUUID());
-            translateOverlay(copy, dx, dy);
+            overlayEditing.translateOverlay(copy, dx, dy);
             overlays.add(copy);
         }
         java.util.List<DmProject.TextBox> texts = new java.util.ArrayList<>();
@@ -7293,14 +6826,14 @@ public class DungeonMasterMapToolApplication extends Application {
                     state.getProject().getLighting().getLights().add(cloneLight(light));
                 }
             }
-            overlays.forEach(shape -> applyOverlayState(shape.getId(), shape));
+            overlays.forEach(shape -> overlayEditing.applyOverlayState(shape.getId(), shape));
             texts.forEach(box -> applyTextState(box.getId(), box));
         };
         Runnable undo = () -> {
             tokens.forEach(token -> applyTokenState(token.getId(), null));
             lights.forEach(light -> state.getProject().getLighting().getLights()
                     .removeIf(l -> light.getId().equals(l.getId())));
-            overlays.forEach(shape -> applyOverlayState(shape.getId(), null));
+            overlays.forEach(shape -> overlayEditing.applyOverlayState(shape.getId(), null));
             texts.forEach(box -> applyTextState(box.getId(), null));
             pruneGroup();
         };
@@ -7463,7 +6996,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private DmProject.TextSettings currentTextSettings() {
         return DmProject.TextSettings.builder()
                 .fontSize(textSizeSpinner.getValue())
-                .textColor(toHex(textColorPicker.getValue()))
+                .textColor(OverlayEditing.toHex(textColorPicker.getValue()))
                 .backgroundColor(toRgba(textBackgroundPicker.getValue()))
                 .borderColor(toRgba(textBorderPicker.getValue()))
                 .build();
@@ -8085,7 +7618,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (findTextBox(state.getSelectedTextId()) != null) {
             state.getGroupKeys().add(groupKey("text", state.getSelectedTextId()));
         }
-        if (findOverlay(state.getSelectedOverlayId()) != null) {
+        if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
             state.getGroupKeys().add(groupKey("overlay", state.getSelectedOverlayId()));
         }
         if (state.getSelectedLayer() != null && !isImageLayerLocked() && findLayerById(state.getSelectedLayer().getId()) != null) {
@@ -8105,7 +7638,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (box != null) {
             return groupKey("text", box.getId());
         }
-        DmProject.OverlayShape overlay = pickOverlay(worldX, worldY, zoom);
+        DmProject.OverlayShape overlay = overlayEditing.pickOverlay(worldX, worldY, zoom);
         if (overlay != null) {
             return groupKey("overlay", overlay.getId());
         }
@@ -8120,7 +7653,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (text != null && pickTextHandle(text, worldX, worldY, zoom) >= 0) {
             return true;
         }
-        if (isOnOverlayHandle(findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
+        if (overlayEditing.isOnOverlayHandle(overlayEditing.findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
             return true;
         }
         return state.getSelectedLayer() != null && !isImageLayerLocked()
@@ -8193,7 +7726,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     : new double[]{box.getX(), box.getY()};
         }
         if (key.startsWith("overlay:")) {
-            DmProject.OverlayShape shape = findOverlay(id);
+            DmProject.OverlayShape shape = overlayEditing.findOverlay(id);
             return shape == null ? null : new double[]{shape.getX(), shape.getY()};
         }
         DmProject.ImageLayer layer = findLayerById(id);
@@ -8245,9 +7778,9 @@ public class DungeonMasterMapToolApplication extends Application {
                 box.setY(y);
             }
         } else if (key.startsWith("overlay:")) {
-            DmProject.OverlayShape shape = findOverlay(id);
+            DmProject.OverlayShape shape = overlayEditing.findOverlay(id);
             if (shape != null) {
-                translateOverlay(shape, x - shape.getX(), y - shape.getY());
+                overlayEditing.translateOverlay(shape, x - shape.getX(), y - shape.getY());
             }
         } else {
             DmProject.ImageLayer layer = findLayerById(id);
@@ -8392,7 +7925,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } else if (key.startsWith("text:")) {
                 backups.put(key, cloneText(findTextBox(id)));
             } else if (key.startsWith("overlay:")) {
-                backups.put(key, cloneOverlay(findOverlay(id)));
+                backups.put(key, overlayEditing.cloneOverlay(overlayEditing.findOverlay(id)));
             } else {
                 backups.put(key, cloneLayer(findLayerById(id)));
             }
@@ -8407,7 +7940,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 } else if (key.startsWith("text:")) {
                     applyTextState(id, null);
                 } else if (key.startsWith("overlay:")) {
-                    applyOverlayState(id, null);
+                    overlayEditing.applyOverlayState(id, null);
                 } else {
                     state.getProject().getImageLayers().removeIf(l -> id.equals(l.getId()));
                 }
@@ -8428,7 +7961,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 } else if (key.startsWith("text:")) {
                     applyTextState(id, (DmProject.TextBox) entry.getValue());
                 } else if (key.startsWith("overlay:")) {
-                    applyOverlayState(id, (DmProject.OverlayShape) entry.getValue());
+                    overlayEditing.applyOverlayState(id, (DmProject.OverlayShape) entry.getValue());
                 } else if (findLayerById(id) == null) {
                     state.getProject().getImageLayers().add(cloneLayer((DmProject.ImageLayer) entry.getValue()));
                 }
@@ -8460,7 +7993,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     : new double[]{box.getX(), box.getY(), box.getX() + box.getWidth(), box.getY() + box.getHeight()};
         }
         if (key.startsWith("overlay:")) {
-            DmProject.OverlayShape shape = findOverlay(id);
+            DmProject.OverlayShape shape = overlayEditing.findOverlay(id);
             if (shape == null) {
                 return null;
             }
@@ -8686,30 +8219,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private static String lightValue(double value) {
         return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value);
-    }
-
-    private void showOverlayContextMenu(DmProject.OverlayShape shape, double screenX, double screenY) {
-        String id = shape.getId();
-        ContextMenu menu = new ContextMenu();
-        CheckMenuItem visible = new CheckMenuItem("Visible to players");
-        visible.setSelected(shape.isPlayerVisible());
-        visible.setOnAction(e -> {
-            boolean value = visible.isSelected();
-            executeOverlayChange(value ? "Show effect to players" : "Hide effect from players", id, s -> s.setPlayerVisible(value));
-            DmProject.OverlayShape current = findOverlay(id);
-            if (current != null) {
-                syncOverlayControls(current);
-            }
-        });
-        menu.getItems().add(visible);
-        hideLightMenu();
-        activeLightMenu = menu;
-        menu.setOnHidden(e -> {
-            if (activeLightMenu == menu) {
-                activeLightMenu = null;
-            }
-        });
-        menu.show(dmCanvas, screenX, screenY);
     }
 
     void hideLightMenu() {
@@ -9372,9 +8881,9 @@ public class DungeonMasterMapToolApplication extends Application {
                 wallEditing.toggleInteractable(portal);
             }
             @Override public void applyOverlay(String id, DmProject.OverlayShape shape) {
-                DmProject.OverlayShape before = cloneOverlayOrNull(findOverlay(id));
-                applyOverlayState(id, shape);
-                recordOverlayChange("Player drawing", id, before, shape);
+                DmProject.OverlayShape before = overlayEditing.cloneOverlayOrNull(overlayEditing.findOverlay(id));
+                overlayEditing.applyOverlayState(id, shape);
+                overlayEditing.recordOverlayChange("Player drawing", id, before, shape);
                 renderDm();
                 playerWindow.renderPlayer();
             }
@@ -9425,9 +8934,9 @@ public class DungeonMasterMapToolApplication extends Application {
                     if (shape == null) {
                         if (index >= 0) overlays.remove(index);
                     } else if (index >= 0) {
-                        overlays.set(index, cloneOverlay(shape));
+                        overlays.set(index, overlayEditing.cloneOverlay(shape));
                     } else {
-                        overlays.add(cloneOverlay(shape));
+                        overlays.add(overlayEditing.cloneOverlay(shape));
                     }
                     playerStateChanged(target);
                 }
@@ -9561,9 +9070,9 @@ public class DungeonMasterMapToolApplication extends Application {
                 String id = campaign == null ? null : campaign.getId();
                 if (java.util.Objects.equals(colorCampaignId, id)) return;
                 colorCampaignId = id;
-                overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
+                overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
                 if (overlayColorPicker != null && state.getSelectedOverlayId() == null) {
-                    overlayColorPicker.setValue(Color.web(overlayColor));
+                    overlayColorPicker.setValue(Color.web(overlayEditing.overlayColor));
                 }
                 if (measureColorPicker != null) {
                     measureColorPicker.setValue(Color.web(campaign == null
@@ -10067,14 +9576,14 @@ public class DungeonMasterMapToolApplication extends Application {
         playerWindow.remoteLaserTrail.clear();
         draggingToken = resizingToken = rotatingToken = false;
         draggingLayer = resizingLayer = draggingLight = false;
-        draggingOverlay = resizingOverlay = draggingText = false;
+        overlayEditing.draggingOverlay = overlayEditing.resizingOverlay = draggingText = false;
         draggingGroup = draggingPlayerViewport = panningDmCamera = fogDragging = false;
         canvasMouseDown = false;
         resizingTextHandle = -1;
         wallEditing.draftWall = null;
-        draftOverlay = null;
+        overlayEditing.draftOverlay = null;
         draftText = null;
-        overlayStyleBefore = null;
+        overlayEditing.overlayStyleBefore = null;
         editingTextId = null;
         editingTextBefore = null;
         editingTextIsNew = false;
@@ -10146,7 +9655,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 state.setSelectedLight(state.getSelectedLight() == null ? null : findLightById(state.getSelectedLight().getId()));
                 if (findToken(state.getSelectedTokenId()) == null) state.setSelectedTokenId(null);
                 if (findTextBox(state.getSelectedTextId()) == null) state.setSelectedTextId(null);
-                if (findOverlay(state.getSelectedOverlayId()) == null) state.setSelectedOverlayId(null);
+                if (overlayEditing.findOverlay(state.getSelectedOverlayId()) == null) state.setSelectedOverlayId(null);
                 state.getGroupKeys().removeIf(key -> groupPosition(key) == null);
             }
             lightingEngine.updateReplica(state.getProject());
@@ -10906,7 +10415,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     boolean remoteWorkspaceGestureInProgress() {
         return interactionInProgress() || draggingGroup || nudgeStartPositions != null || editingTextId != null
-                || overlayStyleBefore != null
+                || overlayEditing.overlayStyleBefore != null
                 || java.util.stream.Stream.of(ambientBrightnessSlider, lightTintSlider, brightCoreSlider,
                         weatherIntensitySlider, lightningIntervalSlider, playerZoomSlider, overlayAlphaSlider)
                 .anyMatch(slider -> slider != null && slider.isValueChanging());
@@ -10929,7 +10438,7 @@ public class DungeonMasterMapToolApplication extends Application {
             targets.add("lights:" + state.getSelectedLight().getId());
             targets.add("fog:geometry");
         }
-        if ((draggingOverlay || resizingOverlay || overlayStyleBefore != null) && state.getSelectedOverlayId() != null) {
+        if ((overlayEditing.draggingOverlay || overlayEditing.resizingOverlay || overlayEditing.overlayStyleBefore != null) && state.getSelectedOverlayId() != null) {
             targets.add("overlays:" + state.getSelectedOverlayId());
             targets.add("fog:geometry");
         }
@@ -11032,7 +10541,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (findToken(this.state.getSelectedTokenId()) == null) {
             this.state.setSelectedTokenId(null);
         }
-        if (findOverlay(this.state.getSelectedOverlayId()) == null) {
+        if (overlayEditing.findOverlay(this.state.getSelectedOverlayId()) == null) {
             this.state.setSelectedOverlayId(null);
         }
         if (findTextBox(this.state.getSelectedTextId()) == null) {
@@ -11167,4 +10676,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final MultiLevelController multiLevel = new MultiLevelController(this);
 
     final WallPortalEditing wallEditing = new WallPortalEditing(this);
+
+    final OverlayEditing overlayEditing = new OverlayEditing(this);
 }
