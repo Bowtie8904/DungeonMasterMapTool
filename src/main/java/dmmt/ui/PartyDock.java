@@ -104,14 +104,13 @@ public final class PartyDock extends StackPane {
 
     // open: the panel
     final VBox panel = new VBox(6);
-    private final Button closeButton;
-    private final ToggleButton pinToggle;
-    private final Button addActor;
-    private final ToggleButton searchToggle;
-    private final ToggleButton disabledToggle;
+    private ToggleButton pinToggle;
+    private Button addActor;
+    private ToggleButton searchToggle;
+    private ToggleButton disabledToggle;
     private final FontIcon disabledIcon = Icons.icon(MaterialDesignE.EYE_OFF_OUTLINE);
     private final Label hiddenCount = new Label();
-    final Button more;
+    Button more;
     private final ToggleGroup tabs = new ToggleGroup();
     private final Label partyTabCount = new Label();
     private final Label mapTabCount = new Label();
@@ -153,7 +152,36 @@ public final class PartyDock extends StackPane {
         setPickOnBounds(false);
         setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 
-        // ---- strip
+        adversaryButton = Icons.button(MaterialDesignS.SWORD_CROSS, "Adversaries on this map", () -> openOn(mapTab));
+        buildStrip();
+        HBox header = buildHeader();
+        HBox tabBar = buildTabBar();
+        buildPartyPage();
+
+        VBox mapPage = adversaryPage.page;
+        mapPage.visibleProperty().bind(mapTab.selectedProperty());
+        bindManaged(mapPage);
+        VBox.setVgrow(mapPage, Priority.ALWAYS);
+        buildPanel(header, tabBar, mapPage);
+
+        getChildren().addAll(strip, panel);
+
+        open.addListener((obs, was, now) -> {
+            if (now) {
+                if (campaigns.get() == null && !mapAdversaries.isEmpty()) mapTab.setSelected(true);
+            } else {
+                searchToggle.setSelected(false);
+            }
+        });
+
+        mapPoll = new Timeline(new KeyFrame(Duration.seconds(1), e -> pollMap()));
+        mapPoll.setCycleCount(Timeline.INDEFINITE);
+        sceneProperty().addListener((obs, was, now) -> updatePolling());
+        refresh();
+    }
+
+    /** The closed state: the party button, the portraits and the map adversary button. */
+    private void buildStrip() {
         openToggle.getStyleClass().addAll("rail-toggle", "party-open-toggle");
         openToggle.setFocusTraversable(false);
         stripCount.getStyleClass().add("party-strip-badge");
@@ -182,7 +210,6 @@ public final class PartyDock extends StackPane {
         adversaryBadge.getStyleClass().add("party-strip-badge");
         adversaryBadge.setMouseTransparent(true);
         StackPane.setAlignment(adversaryBadge, Pos.TOP_RIGHT);
-        adversaryButton = Icons.button(MaterialDesignS.SWORD_CROSS, "Adversaries on this map", () -> openOn(mapTab));
         StackPane adversaryGraphic = new StackPane(Icons.icon(MaterialDesignS.SWORD_CROSS), adversaryBadge);
         adversaryGraphic.setMinSize(30, 30);
         adversaryButton.setGraphic(adversaryGraphic);
@@ -198,9 +225,10 @@ public final class PartyDock extends StackPane {
         strip.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         strip.visibleProperty().bind(open.not());
         bindManaged(strip);
+    }
 
-        // ---- panel header
-        closeButton = Icons.button(MaterialDesignA.ACCOUNT_GROUP, "Close the party list (G)", () -> open.set(false));
+    private HBox buildHeader() {
+        Button closeButton = Icons.button(MaterialDesignA.ACCOUNT_GROUP, "Close the party list (G)", () -> open.set(false));
         closeButton.getStyleClass().addAll("rail-toggle", "party-close");
         Label title = new Label("PARTY");
         title.getStyleClass().add("party-title");
@@ -237,8 +265,10 @@ public final class PartyDock extends StackPane {
         HBox header = new HBox(2, closeButton, title, spacer, addActor, searchToggle, disabledToggle, pinToggle, more);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("party-header");
+        return header;
+    }
 
-        // ---- tabs
+    private HBox buildTabBar() {
         partyTab.setToggleGroup(tabs);
         mapTab.setToggleGroup(tabs);
         partyTab.setSelected(true);
@@ -247,8 +277,11 @@ public final class PartyDock extends StackPane {
         });
         HBox tabBar = new HBox(2, partyTab, mapTab);
         tabBar.getStyleClass().add("party-tabs");
+        return tabBar;
+    }
 
-        // ---- party page
+    /** The party tab: search field, actor tree with its empty hint, and the warning about foreign actor tokens. */
+    private void buildPartyPage() {
         search.setPromptText("Search actors or owners");
         search.getStyleClass().add("online-search");
         search.managedProperty().bind(search.visibleProperty());
@@ -263,29 +296,7 @@ public final class PartyDock extends StackPane {
             }
         });
 
-        tree.setShowRoot(false);
-        tree.getStyleClass().add("party-tree");
-        tree.setMinHeight(0);
-        tree.setCellFactory(t -> new ActorCell(this));
-        tree.setContextMenu(ActorTreeMenu.menu(
-                OnlinePlayPanel.item("New actor…", MaterialDesignP.PLUS, () -> treeMenu.addActor("")),
-                OnlinePlayPanel.item("New testing character…", MaterialDesignP.PLUS, () -> treeMenu.addActor("", true)),
-                OnlinePlayPanel.item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> treeMenu.addFolder(""))));
-        tree.setOnKeyPressed(e -> {
-            TreeItem<ActorItem> selected = tree.getSelectionModel().getSelectedItem();
-            if (selected == null || selected.getValue() == null) return;
-            ActorItem item = selected.getValue();
-            if (e.getCode() == KeyCode.F2) {
-                if (item.actor() != null) treeMenu.renameActor(item.actor());
-                else treeMenu.renameFolder(item.folder());
-            } else if (e.getCode() == KeyCode.DELETE) {
-                if (item.actor() != null) treeMenu.removeActor(item.actor());
-                else treeMenu.deleteFolder(item.folder());
-            } else {
-                return;
-            }
-            e.consume();
-        });
+        configureTree();
 
         empty.getStyleClass().add("party-empty");
         emptyText.getStyleClass().add("online-hint");
@@ -320,13 +331,36 @@ public final class PartyDock extends StackPane {
         partyPage.visibleProperty().bind(partyTab.selectedProperty());
         bindManaged(partyPage);
         VBox.setVgrow(partyPage, Priority.ALWAYS);
+    }
 
-        // ---- adversary page
-        VBox mapPage = adversaryPage.page;
-        mapPage.visibleProperty().bind(mapTab.selectedProperty());
-        bindManaged(mapPage);
-        VBox.setVgrow(mapPage, Priority.ALWAYS);
+    /** The actor tree: its rows, the menu for empty space, and F2 to rename and Delete to remove the selected row. */
+    private void configureTree() {
+        tree.setShowRoot(false);
+        tree.getStyleClass().add("party-tree");
+        tree.setMinHeight(0);
+        tree.setCellFactory(t -> new ActorCell(this));
+        tree.setContextMenu(ActorTreeMenu.menu(
+                OnlinePlayPanel.item("New actor…", MaterialDesignP.PLUS, () -> treeMenu.addActor("")),
+                OnlinePlayPanel.item("New testing character…", MaterialDesignP.PLUS, () -> treeMenu.addActor("", true)),
+                OnlinePlayPanel.item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> treeMenu.addFolder(""))));
+        tree.setOnKeyPressed(e -> {
+            TreeItem<ActorItem> selected = tree.getSelectionModel().getSelectedItem();
+            if (selected == null || selected.getValue() == null) return;
+            ActorItem item = selected.getValue();
+            if (e.getCode() == KeyCode.F2) {
+                if (item.actor() != null) treeMenu.renameActor(item.actor());
+                else treeMenu.renameFolder(item.folder());
+            } else if (e.getCode() == KeyCode.DELETE) {
+                if (item.actor() != null) treeMenu.removeActor(item.actor());
+                else treeMenu.deleteFolder(item.folder());
+            } else {
+                return;
+            }
+            e.consume();
+        });
+    }
 
+    private void buildPanel(HBox header, HBox tabBar, VBox mapPage) {
         Label hint = new Label("1–9 locate · G toggle · Esc close · drag onto the map to place");
         hint.getStyleClass().add("party-hint");
         hint.setWrapText(true);
@@ -341,21 +375,6 @@ public final class PartyDock extends StackPane {
         bindManaged(panel);
         // Clicks inside the panel must not reach the map below it.
         panel.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_PRESSED, javafx.scene.input.MouseEvent::consume);
-
-        getChildren().addAll(strip, panel);
-
-        open.addListener((obs, was, now) -> {
-            if (now) {
-                if (campaigns.get() == null && !mapAdversaries.isEmpty()) mapTab.setSelected(true);
-            } else {
-                searchToggle.setSelected(false);
-            }
-        });
-
-        mapPoll = new Timeline(new KeyFrame(Duration.seconds(1), e -> pollMap()));
-        mapPoll.setCycleCount(Timeline.INDEFINITE);
-        sceneProperty().addListener((obs, was, now) -> updatePolling());
-        refresh();
     }
 
     private static ToggleButton tab(String text, Label count) {
