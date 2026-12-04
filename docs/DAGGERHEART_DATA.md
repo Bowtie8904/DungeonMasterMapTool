@@ -262,9 +262,11 @@ endpoints above. It does not have a format of its own.
   replaces: the same line break (CRLF or LF) and indentation unit, `"key": value`, one array item or key per line, `[]` and
   `{}` for empty containers, a final line break. An entry laid out by hand with short objects or arrays on one line is
   therefore re-laid out over more lines, with the same content and key order; every maintained file is already in this
-  layout (`shipped-catalogs.test.ts` and `ShippedCatalogFilesTest` keep it so). The host also drops the legacy
-  `_editorOriginal` snapshot when it saves (ten maintained weapon and armor entries still carry it). Every other maintained
-  entry is written back byte for byte; the tests
+  layout (`shipped-catalogs.test.ts` and `ShippedCatalogFilesTest` keep it so). The hidden `_editorOriginal` snapshot
+  (the entry's earlier version, which relinks sheets still using an old name or old values) is taken from the file, not
+  from the editor: a save keeps an existing snapshot as it is (ten maintained weapon and armor entries carry one), and a
+  save that renames an entry without one records the entry as it was before, so characters still carrying the old name
+  follow the rename. Every maintained entry is written back byte for byte; the tests
   `round-trip.test.ts` (load, draw every screen, save: deep-equal and key-order-equal), `round-trip-bytes.test.ts` (the
   host's write format applied to the saved entry equals the file) and `scripted-edits.test.ts` (an edit of each common step
   type changes only its own JSON Pointer and validates) pin this.
@@ -384,7 +386,8 @@ Optional sheet `catalog: {category, id, values, featureId?}` links retain the la
 Only unchanged catalog-owned values are replaced, preserving manual overrides. Legacy sheets match exact
 equipment/card names or learned feature names and sources. Custom inventory is excluded. Some maintained entries
 still carry internal fields written by the removed in-app editor: an `_editorOriginal` entry snapshot that refreshes
-legacy copies and resolves renames, and hidden `_catalogFeatureId` feature/spell identities. They are still honored;
+legacy copies and resolves renames (the entry editor's Save keeps it, and records one when it renames an entry that
+has none), and hidden `_catalogFeatureId` feature/spell identities. They are still honored;
 do not edit them by hand, and keep each `_catalogFeatureId` with its feature when moving it. A feature without one is
 identified by its entry ID, list position and name, so renaming or reordering it detaches learned copies on existing
 sheets; edit text and automation in place and add new features at the end of the list. Entry renames keep linked

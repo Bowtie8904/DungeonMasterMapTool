@@ -49,9 +49,12 @@ class CatalogEntrySaveTest {
         assertEquals("items/alchemy-jug.json", saved.file());
         String text = Files.readString(folder.resolve("alchemy-jug.json"));
         assertTrue(text.startsWith("{\r\n \"id\": \"alchemy-jug\",\r\n"), text);
-        assertEquals(edit, MAPPER.readTree(text));
+        // The rename records the entry as it was, so sheets still using the old name follow it (CatalogSheets).
+        ObjectNode written = edit.deepCopy();
+        written.set(CatalogFiles.EDITOR_ORIGINAL, opened.entry());
+        assertEquals(written, MAPPER.readTree(text));
         assertEquals(sha(folder.resolve("alchemy-jug.json")), saved.revision());
-        assertEquals(edit, saved.document().file().path("entries").get(0), "same place in the combined list");
+        assertEquals(written, saved.document().file().path("entries").get(0), "same place in the combined list");
         assertEquals(rope, Files.readString(folder.resolve("rope.json")), "other entries are untouched");
         assertEquals(header, Files.readString(folder.resolve("_category.json")), "the order is untouched");
         try (var files = Files.list(folder)) {
@@ -158,5 +161,106 @@ class CatalogEntrySaveTest {
         assertEquals("old-lantern", MAPPER.readTree(folder.resolve("Lantern.json").toFile()).path("id").asText());
         assertEquals(new String(Files.readAllBytes(folder.resolve("rope.json")), StandardCharsets.UTF_8),
                 "{\r\n \"id\": \"rope\",\r\n \"name\": \"Rope\",\r\n \"text\": \"Fifty feet.\"\r\n}\r\n");
+    }
+
+    /** Copies a maintained category folder into the temporary catalog folder. */
+    private void copyLive(String category) throws Exception {
+        Path target = Files.createDirectories(temp.resolve(category));
+        try (var files = Files.list(LiveCatalogs.LIVE.resolve(category))) {
+            for (Path file : files.toList()) Files.copy(file, target.resolve(file.getFileName()));
+        }
+    }
+
+    /**
+     * The maintained entries carrying the old editor's {@code _editorOriginal} snapshot keep it on every save: a save without
+     * edits (whether or not the request carries the hidden snapshot) writes nothing, and an edit keeps the snapshot as it was.
+     */
+    @Test
+    void overwriteKeepsTheEditorOriginalSnapshotAndANoEditSaveWritesNothing() throws Exception {
+        copyLive("weapons");
+        copyLive("armor");
+        int snapshots = 0;
+        for (String category : List.of("weapons", "armor")) {
+            for (JsonNode listed : CatalogFiles.read(temp, category).file().path("entries")) {
+                if (!listed.has(CatalogFiles.EDITOR_ORIGINAL)) continue;
+                snapshots++;
+                String id = listed.path("id").asText();
+                Path path = temp.resolve(category).resolve(id + ".json");
+                byte[] bytes = Files.readAllBytes(path);
+                CatalogFiles.Entry opened = CatalogFiles.readEntry(temp, category, id);
+                ObjectNode withoutSnapshot = opened.entry().deepCopy();
+                withoutSnapshot.remove(CatalogFiles.EDITOR_ORIGINAL);
+                for (ObjectNode request : List.of(opened.entry().deepCopy(), withoutSnapshot)) {
+                    CatalogFiles.Saved same = CatalogFiles.overwriteEntry(temp, category, id, opened.revision(), request);
+                    assertNull(same.backup(), id);
+                    assertEquals(opened.revision(), same.revision(), id);
+                    assertArrayEquals(bytes, Files.readAllBytes(path), id);
+                }
+            }
+        }
+        assertEquals(10, snapshots, "the maintained entries with a snapshot");
+        assertFalse(Files.exists(temp.resolve(CatalogFiles.BACKUP_FOLDER)), "no save wrote");
+
+        // An edit keeps the snapshot (it still names the earlier artwork), and a stale snapshot in the request is ignored.
+        CatalogFiles.Entry opened = CatalogFiles.readEntry(temp, "weapons", "longsword");
+        JsonNode snapshot = opened.entry().get(CatalogFiles.EDITOR_ORIGINAL);
+        ObjectNode edit = opened.entry().deepCopy().put("image", "/item-icons/lorc/broadsword.svg");
+        edit.putObject(CatalogFiles.EDITOR_ORIGINAL).put("name", "Stale");
+        CatalogFiles.overwriteEntry(temp, "weapons", "longsword", opened.revision(), edit);
+        JsonNode saved = CatalogFiles.readEntry(temp, "weapons", "longsword").entry();
+        assertEquals("/item-icons/lorc/broadsword.svg", saved.path("image").asText());
+        assertEquals(snapshot, saved.get(CatalogFiles.EDITOR_ORIGINAL));
+
+        // A legacy unlinked row with the earlier artwork still follows the catalog.
+        ObjectNode sheet = MAPPER.createObjectNode();
+        ObjectNode row = CatalogSheets.values(sheet, snapshot, "weapons");
+        sheet.putArray("activeWeapons").add(row);
+        CatalogSheets.refresh(sheet, List.of(CatalogFiles.read(temp, "weapons").file()));
+        assertEquals("/item-icons/lorc/broadsword.svg", row.path("image").asText());
+        assertEquals("longsword", row.path("catalog").path("id").asText());
+    }
+
+    /** A save that renames an entry records its earlier version, so sheets still using the old name follow the rename. */
+    @Test
+    void renamingSaveRecordsTheEarlierEntrySoRowsNamedAfterTheOldNameRelink() throws Exception {
+        copyLive("weapons");
+        CatalogFiles.Entry opened = CatalogFiles.readEntry(temp, "weapons", "broadsword");
+        assertFalse(opened.entry().has(CatalogFiles.EDITOR_ORIGINAL));
+        ObjectNode before = opened.entry().deepCopy();
+
+        // An edit that keeps the name adds no snapshot.
+        ObjectNode retexted = before.deepCopy();
+        ((ObjectNode) retexted.path("feature")).put("text", "+1 to attack rolls with this weapon");
+        CatalogFiles.overwriteEntry(temp, "weapons", "broadsword", opened.revision(), retexted);
+        CatalogFiles.Entry edited = CatalogFiles.readEntry(temp, "weapons", "broadsword");
+        assertFalse(edited.entry().has(CatalogFiles.EDITOR_ORIGINAL));
+
+        ObjectNode renamed = edited.entry().deepCopy().put("name", "Broad Blade");
+        ((ObjectNode) renamed.path("weapon").path("damage")).put("bonus", 1);
+        CatalogFiles.overwriteEntry(temp, "weapons", "broadsword", edited.revision(), renamed);
+        CatalogFiles.Entry saved = CatalogFiles.readEntry(temp, "weapons", "broadsword");
+        assertEquals("Broad Blade", saved.entry().path("name").asText());
+        assertEquals(edited.entry(), saved.entry().get(CatalogFiles.EDITOR_ORIGINAL), "the entry as it was before the rename");
+        String text = Files.readString(temp.resolve("weapons/broadsword.json"));
+        assertTrue(text.contains("\r\n \"_editorOriginal\": {\r\n  \"id\": \"broadsword\",\r\n"), text);
+
+        // A later save keeps the first snapshot, and one without edits writes nothing.
+        CatalogFiles.Saved same = CatalogFiles.overwriteEntry(temp, "weapons", "broadsword", saved.revision(), renamed);
+        assertNull(same.backup());
+        assertEquals(saved.revision(), same.revision());
+
+        // A sheet row (and a stored copy elsewhere) still named after the old name relinks to the renamed entry.
+        ObjectNode sheet = MAPPER.createObjectNode();
+        ObjectNode row = CatalogSheets.values(sheet, edited.entry(), "weapons");
+        sheet.putArray("activeWeapons").add(row);
+        ObjectNode carried = CatalogSheets.values(sheet, edited.entry(), "weapons");
+        sheet.putArray("carriedWeapons").add(carried);
+        CatalogSheets.refresh(sheet, List.of(CatalogFiles.read(temp, "weapons").file()));
+        for (JsonNode relinked : List.of(row, carried)) {
+            assertEquals("Broad Blade", relinked.path("name").asText());
+            assertEquals("1d8+1", relinked.path("damage").asText());
+            assertEquals("broadsword", relinked.path("catalog").path("id").asText());
+            assertEquals("weapons", relinked.path("catalog").path("category").asText());
+        }
     }
 }

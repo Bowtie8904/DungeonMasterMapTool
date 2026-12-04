@@ -32,12 +32,16 @@ export function styleOf(old: string): { indent: string; linefeed: string } {
 }
 
 /**
- * The file text the host writes when it overwrites `old` with `entry` (CatalogFiles.entryText). The host drops the legacy
- * `_editorOriginal` snapshot of the entry (`saved.remove("_editorOriginal")`) before it writes.
+ * The file text the host writes when it overwrites `old` with `entry` (CatalogFiles.overwriteEntry / entryText). The hidden
+ * `_editorOriginal` snapshot comes from the file, not the request (CatalogFiles.editorOriginal): the file's snapshot is kept as
+ * it is, and a save that renames an entry without one records the entry as the file held it. Either way it is the last key.
  */
 export function entryText(old: string, entry: unknown): string {
-  const { _editorOriginal: _dropped, ...rest } = entry as Record<string, unknown>;
-  return fileText(old, rest);
+  const { _editorOriginal: _ignored, ...rest } = entry as Record<string, unknown>;
+  const previous = JSON.parse(old) as Record<string, unknown>;
+  if ('_editorOriginal' in previous) return fileText(old, { ...rest, _editorOriginal: previous._editorOriginal });
+  if (JSON.stringify(previous.name) === JSON.stringify(rest.name)) return fileText(old, rest);
+  return fileText(old, { ...rest, _editorOriginal: previous });
 }
 
 /** `value` printed as the host prints an entry file in the style of `old` (CatalogFiles.entryText), every key kept. */

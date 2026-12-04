@@ -6029,7 +6029,9 @@ class OnlineSessionServerTest {
             assertEquals("torch", result.path("id").asText());
             assertEquals("items/torch.json", result.path("file").asText());
             String written = Files.readString(items.resolve("torch.json"));
-            assertEquals("{\r\n \"id\": \"torch\",\r\n \"name\": \"Bright torch\",\r\n \"text\": \"Brighter.\"\r\n}\r\n", written);
+            // The rename records the entry as it was (_editorOriginal), so sheets still using the old name follow it.
+            assertEquals("{\r\n \"id\": \"torch\",\r\n \"name\": \"Bright torch\",\r\n \"text\": \"Brighter.\",\r\n"
+                    + " \"_editorOriginal\": {\r\n  \"id\": \"torch\",\r\n  \"name\": \"Host torch\",\r\n  \"text\": \"Light.\"\r\n }\r\n}\r\n", written);
             assertEquals(CampaignStore.sha256(written.getBytes(java.nio.charset.StandardCharsets.UTF_8)), result.path("revision").asText());
             assertTrue(result.path("backup").asText().startsWith(".entry-backups/items/torch/"), saved.body());
             assertEquals(original, Files.readString(compendiumDir.resolve(result.path("backup").asText())), "the backup holds the replaced text");
