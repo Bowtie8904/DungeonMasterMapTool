@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { Automation } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { withTexts } from '../test-support/automation-texts';
 import { syncAutomationState } from './automation-state';

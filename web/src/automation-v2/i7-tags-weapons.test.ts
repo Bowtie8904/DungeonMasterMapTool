@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncResources, type ActiveEffect } from '../daggerheart/engine';
-import { sheetContext, sheetSources } from './dispatch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
-import { ruleBlocker } from './surfaces';
+import { ruleBlocker } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/i7-tags-weapons.json';
 
 /** A frozen feature automation (Elemental Incarnation, Elemental Aura's action, Favor, Menacing Reach, Probe). */

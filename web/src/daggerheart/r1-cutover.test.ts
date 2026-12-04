@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import V1_ERA from '../../../src/test/resources/daggerheart/automation-v2/v1-era-entries.json';
-import { hostCommit, type AutomationBatch } from '../automation-v2/batch';
+import { hostCommit, type AutomationBatch } from './automation/batch';
 import { UNSUPPORTED_SOURCE, unsupportedAutomation } from '../automation-v2/catalog';
-import { sheetSources, v2Actions } from '../automation-v2/dispatch';
+import { sheetSources, v2Actions } from './automation/dispatch';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { TRAITS, type Automation } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';

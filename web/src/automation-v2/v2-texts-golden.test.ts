@@ -7,11 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import { liveCatalogText, catalogFiles } from '../test-support/catalog-fixtures';
 import { emptyCharacter } from '../daggerheart/data';
-import { sheetContext } from './dispatch';
+import { sheetContext } from '../daggerheart/automation/dispatch';
 import type { RuntimeSource } from './runtime';
 import type { Automation, Rule } from './schema';
 import { rollEventContext, rollEventData } from './roll-event';
-import { costText, ruleChatButtonText, ruleCost, sourceView } from './surfaces';
+import { costText, ruleChatButtonText, ruleCost, sourceView } from '../daggerheart/automation/surfaces';
 import { installFakeDom } from '../test-support/fake-dom';
 import { isRollRewardRule } from './validate';
 

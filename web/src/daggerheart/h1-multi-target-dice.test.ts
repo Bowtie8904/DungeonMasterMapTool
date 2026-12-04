@@ -4,13 +4,13 @@
 // RepostedRollsTest and OnlineSessionServerTest.
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildBatch } from '../automation-v2/batch';
+import { buildBatch } from './automation/batch';
 import { loadCatalog } from '../automation-v2/catalog';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources } from './automation/dispatch';
 import { runRule, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { Automation as V2Automation, Effect, Rule, Step } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';

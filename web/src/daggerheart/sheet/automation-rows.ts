@@ -3,7 +3,7 @@
 import { el } from '../../core/dom';
 import { isAutomation } from '../../automation-v2/schema';
 import { UNSUPPORTED_AUTOMATION, unsupportedAutomation } from '../../automation-v2/catalog';
-import { sheetSources } from '../../automation-v2/dispatch';
+import { sheetSources } from '../automation/dispatch';
 import { v2SourceRow } from './sheet-actions';
 import type { Automation } from '../../automation-v2/schema';
 import type { SheetCtx } from './context';

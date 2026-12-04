@@ -9,12 +9,12 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { prepareBorrowedCard } from '../daggerheart/copycat';
-import { buildBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
-import { actionReport, rollTriggerViews, ruleBlocker } from './surfaces';
+import { actionReport, rollTriggerViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/k3-splendor.json';
 
 type Entry = { id: string; name: string; level: number; cardType: string; recall: number; text?: string };

@@ -4,14 +4,14 @@
 // docs/AUTOMATION_V2_SCHEMA.md.
 import { describe, expect, it, vi } from 'vitest';
 import { v2RestRerolls } from './v2-sheet';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
 import type { Automation } from '../automation-v2/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/z2-rest.json';
 import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots } from './rest';
 import { v2RestChoices, v2RestId, v2RestRule, v2RestTargetQuestion } from './rest-v2';
 import { syncAutomationState } from './automation-state';
 import { dice, liveFiles, lookup, optionsFor, picksFor, sheet, state, uses } from '../test-support/rest';
-import { linkedActorSnapshot, sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { linkedActorSnapshot, sheetContext, sheetSources } from './automation/dispatch';
 import { runRule } from '../automation-v2/runtime';
 import type { ActorSnapshot } from '../automation-v2/evaluate';
 import type { LinkedActor } from '../protocol';

@@ -7,11 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { clearBorrowedCard, copycatCost, prepareBorrowedCard } from '../daggerheart/copycat';
 import { mockCharacter, type CharacterSheet, type DomainCard } from '../daggerheart/data';
-import { buildBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { CANCELLED, runRule, type BorrowChoice, type Interactions, type RuntimeSource } from './runtime';
 import type { Automation, Rule } from './schema';
-import { actionReport, ruleBlocker } from './surfaces';
+import { actionReport, ruleBlocker } from '../daggerheart/automation/surfaces';
 import { validateCatalog } from './validate';
 import { withTexts } from '../test-support/automation-texts';
 

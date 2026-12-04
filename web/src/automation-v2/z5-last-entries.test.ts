@@ -11,14 +11,14 @@ import { availableMitigations, applyDamage, computeDamage } from '../daggerheart
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncEffectDependencies } from '../daggerheart/engine';
 import { rollContext, V2_PLAIN_ROLL_TAG } from '../daggerheart/rollbuttons';
-import { buildBatch } from './batch';
-import { linkedActorSnapshot, sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { linkedActorSnapshot, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, sourcePoolKey, type RuntimeSource } from './runtime';
 import type { Automation, Effect, SpentUse, Step } from './schema';
-import { actionReport, resourceViews } from './surfaces';
+import { actionReport, resourceViews } from '../daggerheart/automation/surfaces';
 import { FakeElement, installFakeDom } from '../test-support/fake-dom';
-import { resourceField } from './widgets';
+import { resourceField } from '../daggerheart/automation/widgets';
 
 const CASTER = 'pc-1';
 const ALLY = 'pc-2';

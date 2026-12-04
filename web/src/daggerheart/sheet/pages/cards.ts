@@ -12,7 +12,7 @@ import { iconButton } from '../../../icons';
 import { copiedCardAvailable } from '../../copycat';
 import type { DomainCardView } from '../../../api';
 import { favoriteKey } from '../../quick-access';
-import { spellcastCounterBlocker } from '../../../automation-v2/dispatch';
+import { spellcastCounterBlocker } from '../../automation/dispatch';
 import type { SheetCtx } from '../context';
 import { tag } from '../widgets';
 import { deleteCardButton, favoriteButton, share } from '../sharing';

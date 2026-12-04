@@ -4,10 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildRequestBatch, commitBatch } from '../automation-v2/batch';
-import { sheetSources } from '../automation-v2/dispatch';
+import { buildRequestBatch, commitBatch } from './automation/batch';
+import { sheetSources } from './automation/dispatch';
 import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';

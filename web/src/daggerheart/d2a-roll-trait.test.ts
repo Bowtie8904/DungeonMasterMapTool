@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { Automation } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';

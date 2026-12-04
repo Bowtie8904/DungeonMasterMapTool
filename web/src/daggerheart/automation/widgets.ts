@@ -1,12 +1,12 @@
 // Generic automation v2 widgets. They render surface read models from surfaces.ts with the
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
-import { el, openDialog, type DialogOptions } from '../core/dom';
+import { el, openDialog, type DialogOptions } from '../../core/dom';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
-import { summonProblem, type SummonRequest } from './runtime';
-import { signed } from '../core/util/format';
-import { literalText } from './required-texts';
-import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
+import { summonProblem, type SummonRequest } from '../../automation-v2/runtime';
+import { signed } from '../../core/util/format';
+import { literalText } from '../../automation-v2/required-texts';
+import { sharedPlural, sharedText } from '../text-catalog';
 
 /** The hover text of a resource the page cannot adjust. */
 export const resourceReadOnly = (): string => sharedText('widgets.resourceReadOnly');

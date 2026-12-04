@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
-import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../daggerheart/data';
+import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../automation-state';
+import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../data';
 import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
-import type { Automation } from './schema';
-import { withTexts } from '../test-support/automation-texts';
+import type { Automation } from '../../automation-v2/schema';
+import { withTexts } from '../../test-support/automation-texts';
 
 const feature = (name: string, automation: unknown): Feature =>
   ({ source: 'Class', name, text: '', automation: automation as Automation });

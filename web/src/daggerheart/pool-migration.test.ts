@@ -4,7 +4,7 @@
 // tracks (scars, permanentHp) that stay first-class sheet fields. Contract: docs/AUTOMATION_V2_SCHEMA.md,
 // "Shared and cross-source pools".
 import { describe, expect, it } from 'vitest';
-import { runSheetRule, sheetActor, sheetSources } from '../automation-v2/dispatch';
+import { runSheetRule, sheetActor, sheetSources } from './automation/dispatch';
 import type { RuntimeResult } from '../automation-v2/runtime';
 import { automationMigrationProblems, syncAutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';

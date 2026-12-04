@@ -9,7 +9,7 @@ import { resolveRest, restSlots, type RestPick } from './rest';
 import { v2RestQuestions, v2RestRule } from './rest-v2';
 import { syncAutomationState } from './automation-state';
 import { updateCharacterAutomation } from './persist';
-import { sheetSources } from '../automation-v2/dispatch';
+import { sheetSources } from './automation/dispatch';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { openRestDialog } from './rest-view';
 import type { Automation, Rule, Step } from '../automation-v2/schema';

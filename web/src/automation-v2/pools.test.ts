@@ -1,7 +1,7 @@
 // Shared and cross-source resource pools and the ownerless core tracks (scars, permanentHp) in the runtime.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Shared and cross-source pools".
 import { describe, expect, it } from 'vitest';
-import { buildBatch } from './batch';
+import { buildBatch } from '../daggerheart/automation/batch';
 import type { ActorSnapshot } from './evaluate';
 import { collectPassiveStats, resolvePool, runRule, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Step } from './schema';

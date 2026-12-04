@@ -10,13 +10,13 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature } from '../daggerheart/data';
 import { syncDerived } from '../daggerheart/engine';
-import { buildRequestBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildRequestBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { CANCELLED, runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { withTexts } from '../test-support/automation-texts';
-import { commitRuns, type V2CommitRequest } from './surfaces';
+import { commitRuns, type V2CommitRequest } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/j4-card-vaulting.json';
 
 /** The cards' automation, named as their rows show them. */

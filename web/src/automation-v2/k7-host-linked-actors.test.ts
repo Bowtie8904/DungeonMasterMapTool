@@ -12,13 +12,13 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
 import type { LinkedActor } from '../protocol';
-import { buildBatch } from './batch';
-import { linkedActorSnapshot, sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { linkedActorSnapshot, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import type { ActorSnapshot } from './evaluate';
-import { actionReport } from './surfaces';
+import { actionReport } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/k7-host-linked-actors.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;

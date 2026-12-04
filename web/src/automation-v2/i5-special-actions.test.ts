@@ -6,11 +6,11 @@ import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerhea
 import type { ActiveEffect } from '../daggerheart/engine';
 import { removePermanentEffect } from '../daggerheart/permanent-effect';
 import { migrateVitality, removeVitality } from '../daggerheart/vitality';
-import { buildBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
-import { actionReport } from './surfaces';
+import { actionReport } from '../daggerheart/automation/surfaces';
 import { withTexts } from '../test-support/automation-texts';
 
 type Entry = { id: string; name: string; automation?: Automation };

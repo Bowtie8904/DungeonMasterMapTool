@@ -2,12 +2,12 @@
 // and zeroes resources whose `while` condition is false. The Java host mirrors it in dmmt.online.automation.EffectLifecycle.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle (G3a)".
 
-import type { CharacterSheet } from '../daggerheart/data';
-import { isObject } from '../core/util/json';
+import type { CharacterSheet } from '../data';
+import { isObject } from '../../core/util/json';
 import { sheetContext, sheetSources, type SourceProblem } from './dispatch';
-import { literalTrackLine, poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from './runtime';
-import type { BooleanValue, EffectEnd, EndEvent, Rule, Step } from './schema';
-import { isLiteralTrackChange } from './validate';
+import { literalTrackLine, poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from '../../automation-v2/runtime';
+import type { BooleanValue, EffectEnd, EndEvent, Rule, Step } from '../../automation-v2/schema';
+import { isLiteralTrackChange } from '../../automation-v2/validate';
 
 /** One lifecycle event of the holder, with the data of its documented event scope (`eventScope` in validate.ts). */
 export interface LifecycleEvent {

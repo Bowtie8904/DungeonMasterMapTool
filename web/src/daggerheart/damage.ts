@@ -9,7 +9,7 @@ import { sharedJoin, sharedText } from './text-catalog';
 import { syncDeathState } from './death';
 import { armoredOptionName, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
-import { endEffects } from '../automation-v2/lifecycle';
+import { endEffects } from './automation/lifecycle';
 import { ruleText } from '../automation-v2/required-texts';
 import {
   applyV2Consequences, applyV2DamageRules, hasV2Consequences, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,

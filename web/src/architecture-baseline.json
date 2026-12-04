@@ -2,11 +2,11 @@
   "cycles": [
     [
       "api.ts",
-      "automation-v2/dispatch.ts",
-      "automation-v2/lifecycle.ts",
-      "automation-v2/surfaces.ts",
       "daggerheart/ancestry-catalog.ts",
       "daggerheart/automation-state.ts",
+      "daggerheart/automation/dispatch.ts",
+      "daggerheart/automation/lifecycle.ts",
+      "daggerheart/automation/surfaces.ts",
       "daggerheart/background.ts",
       "daggerheart/brawler.ts",
       "daggerheart/catalog-loader.ts",
@@ -53,20 +53,5 @@
       "entry-editor/expressions.ts"
     ]
   ],
-  "engineToDaggerheart": [
-    "automation-v2/dispatch.ts -> daggerheart/ancestry-catalog.ts",
-    "automation-v2/dispatch.ts -> daggerheart/automation-state.ts",
-    "automation-v2/dispatch.ts -> daggerheart/companion.ts",
-    "automation-v2/dispatch.ts -> daggerheart/copycat.ts",
-    "automation-v2/dispatch.ts -> daggerheart/data.ts",
-    "automation-v2/dispatch.ts -> daggerheart/engine.ts",
-    "automation-v2/dispatch.ts -> daggerheart/texts.ts",
-    "automation-v2/interactions.ts -> daggerheart/druid-view.ts",
-    "automation-v2/lifecycle.ts -> daggerheart/data.ts",
-    "automation-v2/surfaces.ts -> daggerheart/data.ts",
-    "automation-v2/surfaces.ts -> daggerheart/engine.ts",
-    "automation-v2/surfaces.ts -> daggerheart/text-catalog.ts",
-    "automation-v2/surfaces.ts -> daggerheart/texts.ts",
-    "automation-v2/widgets.ts -> daggerheart/text-catalog.ts"
-  ]
+  "engineToDaggerheart": []
 }

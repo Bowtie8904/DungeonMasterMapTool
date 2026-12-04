@@ -30,10 +30,10 @@ import {
   chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2OptionTag, v2RollSource,
   type PostedRoll,
 } from '../daggerheart/v2-sheet';
-import { sheetActor, sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetActor, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { isObject } from '../core/util/json';
 import type { JsonValue, RollContextData } from '../automation-v2/evaluate';
-import { dialogInteractions } from '../automation-v2/interactions';
+import { dialogInteractions } from '../daggerheart/automation/interactions';
 import {
   CANCELLED, counterUses, cryptoDie, poolDefinitionByKey, rollMatches, ruleCondition, runRule, sourcePoolLabel, type Interactions, type Operation,
   type RollMeta, type RuntimeContext, type RuntimeDiagnostic, type RuntimeSource, type WorkflowState,
@@ -42,7 +42,7 @@ import {
   commitRuns, declarations, emptyBeforeRollFold, foldBeforeRoll, isPostedRollChange, passiveDamagePools, rollModifierParts,
   rollOptionViews, rollTriggerViews, ruleBlocker, ruleRollTitle, sourceView, stepAt, type Completed, type RollRuleView,
   type SourceView,
-} from '../automation-v2/surfaces';
+} from '../daggerheart/automation/surfaces';
 import { ruleText } from '../automation-v2/required-texts';
 import { formatText } from '../core/util/text-template';
 import { signed } from '../core/util/format';

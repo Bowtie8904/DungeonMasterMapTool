@@ -12,7 +12,7 @@ import { hpHealingFloor } from './death';
 import { applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText } from './texts';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { hasUnassignedV2Row, syncAutomationState } from './automation-state';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources } from './automation/dispatch';
 import { ruleText } from '../automation-v2/required-texts';
 import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
   ruleValue, type Operation, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';

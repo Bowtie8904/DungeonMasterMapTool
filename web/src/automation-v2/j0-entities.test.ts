@@ -9,14 +9,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet, type Feature } from '../daggerheart/data';
 import { syncDerived } from '../daggerheart/engine';
-import { buildRequestBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildRequestBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { CANCELLED, runRule, summonPools, summonProblem, type RuntimeSource, type SummonRequest } from './runtime';
 import type { Automation, Rule } from './schema';
-import { actionReport, commitRuns, ruleBlocker, sourceView, type V2CommitRequest } from './surfaces';
+import { actionReport, commitRuns, ruleBlocker, sourceView, type V2CommitRequest } from '../daggerheart/automation/surfaces';
 import { validateCatalog } from './validate';
 import { withTexts } from '../test-support/automation-texts';
-import { entityField, sourceRow, summonDialog } from './widgets';
+import { entityField, sourceRow, summonDialog } from '../daggerheart/automation/widgets';
 import { installFakeDom, openDialog, type FakeElement } from '../test-support/fake-dom';
 import FEATURES from '../test-support/fixtures/automation/j0-entities.json';
 

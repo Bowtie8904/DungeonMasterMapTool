@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runRule } from '../automation-v2/runtime';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources } from './automation/dispatch';
 import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
 import { validateCatalog } from '../automation-v2/validate';
 import { installFakeDom } from '../test-support/fake-dom';

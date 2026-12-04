@@ -12,7 +12,7 @@ import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
 import { derivedStats, syncResources } from './engine';
-import { sheetSources } from '../automation-v2/dispatch';
+import { sheetSources } from './automation/dispatch';
 
 import FIXTURES from '../test-support/fixtures/daggerheart/l2b-mitigation.json';
 

@@ -4,11 +4,11 @@
 // rest-resets.test.ts and, at the host's new session, in OnlineSessionServerTest (the shared period-reset fixture).
 import { describe, expect, it } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources, spellcastCounterSpent } from './automation/dispatch';
 import { runRule, type Interactions } from '../automation-v2/runtime';
 import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
-import { applyPeriodResourceResets } from '../automation-v2/dispatch';
+import { applyPeriodResourceResets } from './automation/dispatch';
 import { applyRest, syncDerived } from './engine';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';

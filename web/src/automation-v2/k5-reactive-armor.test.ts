@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { isHostWatch, watchRuns, withCurrentDefinitions } from './lifecycle';
+import { isHostWatch, watchRuns, withCurrentDefinitions } from '../daggerheart/automation/lifecycle';
 import type { Automation } from './schema';
 
 type Entry = { id: string; name: string; feature?: { name: string }; automation?: Automation };

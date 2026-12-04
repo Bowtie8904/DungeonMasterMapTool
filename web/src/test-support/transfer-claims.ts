@@ -3,9 +3,9 @@
 // which OnlineSessionServerTest replays through the real host.
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
-import { buildRequestBatch } from '../automation-v2/batch';
+import { buildRequestBatch } from '../daggerheart/automation/batch';
 import type { Automation as V2Automation } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from '../daggerheart/automation/surfaces';
 import { installFakeDom } from './fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from '../daggerheart/automation-state';

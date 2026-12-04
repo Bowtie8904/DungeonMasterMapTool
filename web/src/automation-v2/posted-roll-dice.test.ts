@@ -7,7 +7,7 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { postedRoll } from '../daggerheart/v2-sheet';
 import type { RollMessage } from '../protocol';
-import { sheetContext, sheetSources } from './dispatch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { CANCELLED, runRule, type DiceRequest, type Interactions } from './runtime';
 import type { Automation, Rule } from './schema';
 import { withTexts } from '../test-support/automation-texts';

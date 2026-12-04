@@ -8,12 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncResources } from '../daggerheart/engine';
-import { buildBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
-import { actionReport, rollTriggerViews, ruleBlocker } from './surfaces';
+import { actionReport, rollTriggerViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/i2-warlock.json';
 
 const rule = (automation: Automation, id: string) => automation.rules.find(item => item.id === id)!;

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { sheetSources } from '../automation-v2/dispatch';
+import { sheetSources } from './automation/dispatch';
 import type { Automation as V2Automation, Effect, Rule } from '../automation-v2/schema';
 import { readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState } from './automation-state';
 import { normalizeSheet, emptyCharacter, type CharacterSheet } from './data';

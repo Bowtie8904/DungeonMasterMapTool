@@ -9,7 +9,7 @@ import { sharedText } from './text-catalog';
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources } from './automation/dispatch';
 import { ruleText, stepText } from '../automation-v2/required-texts';
 import { counterUses, fillBoundTexts, isSourcePoolKey, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport,
   ruleValue, sourcePoolLabel, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';

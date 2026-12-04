@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { currentSession, startSession } from '../core/session';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import { sheetContext } from './dispatch';
+import { sheetContext } from '../daggerheart/automation/dispatch';
 import { ABSENT, ActorRef, EntityRef, evaluate, evaluateValue, EvaluationError, isRecord, Optional, parse, record,
   ResourceHandle, type ActorSnapshot, type EvalEnv, type RuntimeValue } from './evaluate';
 import { readFixture, subsetViolation, type EvaluationCase, type Outcome } from '../test-support/evaluation-conformance';

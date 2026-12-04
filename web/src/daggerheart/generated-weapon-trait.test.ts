@@ -2,7 +2,7 @@
 // and committed as the granting source's declared v2 state.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { AUTOMATION_STATE_VERSION } from './automation-state';
 import type { CompendiumFile } from './compendium';

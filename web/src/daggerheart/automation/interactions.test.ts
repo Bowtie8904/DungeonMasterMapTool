@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { syncAutomationState } from '../daggerheart/automation-state';
-import { emptyCharacter, type Feature } from '../daggerheart/data';
+import { syncAutomationState } from '../automation-state';
+import { emptyCharacter, type Feature } from '../data';
 import { sheetContext, sheetSources } from './dispatch';
 import { COMMIT_UNAVAILABLE, dialogInteractions, ROLL_REQUEST_UNAVAILABLE, unavailableCommit } from './interactions';
-import { CANCELLED } from './runtime';
-import type { Automation } from './schema';
-import { withTexts } from '../test-support/automation-texts';
+import { CANCELLED } from '../../automation-v2/runtime';
+import type { Automation } from '../../automation-v2/schema';
+import { withTexts } from '../../test-support/automation-texts';
 import { runAndCommit, type V2CommitRequest } from './surfaces';
-import { type FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
+import { type FakeElement, installFakeDom, openDialog, settle } from '../../test-support/fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

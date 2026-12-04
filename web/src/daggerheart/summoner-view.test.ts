@@ -1,7 +1,7 @@
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ResourceView, SourceView } from '../automation-v2/surfaces';
-import { sourceRow } from '../automation-v2/widgets';
+import type { ResourceView, SourceView } from './automation/surfaces';
+import { sourceRow } from './automation/widgets';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived } from './engine';

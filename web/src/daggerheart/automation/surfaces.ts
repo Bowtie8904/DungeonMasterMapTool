@@ -4,22 +4,22 @@
 // names or IDs. Runs stage their result and hand it to an injected commit callback; nothing here applies state.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
-import { formatText, type TextVars } from '../core/util/text-template';
-import { signed } from '../core/util/format';
-import { TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
-import { noUsesLeftText, signedDice, type ExtraDamagePool } from '../daggerheart/engine';
-import { applyReportLines, notEnoughTrackText, periodText, trackCountText } from '../daggerheart/texts';
-import { sharedJoin, sharedPlural, sharedText } from '../daggerheart/text-catalog';
-import type { RollSource } from '../protocol';
-import type { JsonValue, RollContextData, RollData } from './evaluate';
+import { formatText, type TextVars } from '../../core/util/text-template';
+import { signed } from '../../core/util/format';
+import { TRAIT_ORDER, type AdvantageDie } from '../data';
+import { noUsesLeftText, signedDice, type ExtraDamagePool } from '../engine';
+import { applyReportLines, notEnoughTrackText, periodText, trackCountText } from '../texts';
+import { sharedJoin, sharedPlural, sharedText } from '../text-catalog';
+import type { RollSource } from '../../protocol';
+import type { JsonValue, RollContextData, RollData } from '../../automation-v2/evaluate';
 import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
-  type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
-import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
-import { walkSteps } from './step-tree';
-import { isRollRewardRule, requiredRuleTexts } from './validate';
-import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from './required-texts';
-import { pluralName, trackNoun } from './text-source';
+  type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation-v2/runtime';
+import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation-v2/schema';
+import { walkSteps } from '../../automation-v2/step-tree';
+import { isRollRewardRule, requiredRuleTexts } from '../../automation-v2/validate';
+import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from '../../automation-v2/required-texts';
+import { pluralName, trackNoun } from '../../automation-v2/text-source';
 
 type ResourceStep = Extract<Step, { type: 'resource' }>;
 type CounterStep = Extract<Step, { type: 'counter' }>;
@@ -1192,7 +1192,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   const amountFirst = first?.type === 'requestAmount' && !first.inline;
   if (!amountFirst && !await confirm()) return { status: 'cancelled' };
   let confirmed = !amountFirst;
-  const interactions = amountFirst ? { ...ctx.interactions, requestAmount: async (request: import('./runtime').AmountRequest) => {
+  const interactions = amountFirst ? { ...ctx.interactions, requestAmount: async (request: import('../../automation-v2/runtime').AmountRequest) => {
     const answer = await ctx.interactions?.requestAmount?.(request) ?? CANCELLED;
     if (answer === CANCELLED || confirmed || !Number.isInteger(answer) || answer < request.min || answer > request.max) return answer;
     confirmed = await confirm();

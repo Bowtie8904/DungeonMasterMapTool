@@ -13,13 +13,13 @@ import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
 import { postedRoll } from '../daggerheart/v2-sheet';
 import type { LinkedActor, RollMessage } from '../protocol';
-import { buildBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { actorRecord, sheetlessActor, type ActorSnapshot } from './evaluate';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
-import { actionReport, rollTriggerViews } from './surfaces';
+import { actionReport, rollTriggerViews } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/k8-host-linked-workflows.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;

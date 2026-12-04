@@ -5,8 +5,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { renderLogEntry, type LogEntry } from '../chat';
-import { sheetSources } from '../automation-v2/dispatch';
-import { isSheetAction } from '../automation-v2/surfaces';
+import { sheetSources } from '../daggerheart/automation/dispatch';
+import { isSheetAction } from '../daggerheart/automation/surfaces';
 import { installFakeDom, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { SITUATIONS, TEST_WORDS, type SituationId } from './editor-words';
 import { EntryEditor } from './entry-editor';

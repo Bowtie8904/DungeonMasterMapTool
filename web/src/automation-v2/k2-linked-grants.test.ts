@@ -8,10 +8,10 @@ import { derivedStats, syncDerived, type ActiveEffect } from '../daggerheart/eng
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { loadCatalogSources } from './catalog';
-import { sheetContext, sheetSources } from './dispatch';
-import { endEffects } from './lifecycle';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
+import { endEffects } from '../daggerheart/automation/lifecycle';
 import type { Automation, Effect, Step } from './schema';
-import { rollOptionViews } from './surfaces';
+import { rollOptionViews } from '../daggerheart/automation/surfaces';
 
 /** The automation of the first class feature of that name in the maintained catalog. */
 function feature(name: string): Automation {

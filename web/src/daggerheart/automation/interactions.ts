@@ -1,13 +1,13 @@
 // Automation v2 interaction providers backed by the generic widgets. Cancelling a dialog
 // returns CANCELLED, which cancels the whole run without staging anything.
 
-import { noticeDialog } from '../dialogs';
-import { el } from '../core/dom';
-import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from './runtime';
+import { noticeDialog } from '../../dialogs';
+import { el } from '../../core/dom';
+import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from '../../automation-v2/runtime';
 import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
-import { formDialog } from '../daggerheart/druid-view';
-import { composeForm } from './transform';
+import { formDialog } from '../druid-view';
+import { composeForm } from '../../automation-v2/transform';
 
 export const BORROW_UNAVAILABLE = 'Borrowing a card is not available on this sheet. Nothing was applied.';
 export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
@@ -50,26 +50,26 @@ export interface DialogInteractionOptions {
    * Makes a requested roll titled `title` and resolves its documented `event.roll` data, or undefined when the
    * player cancels. Without it, requested rolls show an in-app notice and cancel the run.
    */
-  performRoll?: (request: RollRequest, title: string, rollSource?: import('../protocol').RollSource, nested?: RollGate) => Promise<unknown>;
+  performRoll?: (request: RollRequest, title: string, rollSource?: import('../../protocol').RollSource, nested?: RollGate) => Promise<unknown>;
   /** Source of the rule requesting the roll. */
-  rollSource?: import('../protocol').RollSource;
+  rollSource?: import('../../protocol').RollSource;
   /** Display name of the source's sheet row (the feature, card, item or weapon), used in the chat roll's breakdown. */
   sourceLabel?: string;
   /**
    * Posts a plain roll to the chat for the roll owner and resolves whether it was sent. Without it, such rolls show an
    * in-app notice and cancel the run. The roller reports an unsent roll itself.
    */
-  performChatRoll?: (request: ChatRollRequest, rollSource?: import('../protocol').RollSource, sourceLabel?: string) => Promise<boolean>;
+  performChatRoll?: (request: ChatRollRequest, rollSource?: import('../../protocol').RollSource, sourceLabel?: string) => Promise<boolean>;
   /**
    * Opens the damage dialog of a damage request and resolves whether its roll was sent; `pending` gives the rule's current cost and blocker.
    * Without it, such requests show an in-app notice and cancel the run.
    */
-  performDamage?: (request: DamageRequest, rollSource: import('../protocol').RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
+  performDamage?: (request: DamageRequest, rollSource: import('../../protocol').RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
   /**
    * Lets the player choose the card a `borrowCard` step borrows (the sheet lists the other characters' eligible cards)
    * and resolves it, or undefined when the player cancels. Without it, such steps show an in-app notice and cancel the run.
    */
-  performBorrow?: (request: import('./runtime').BorrowRequest, title: string) => Promise<import('./runtime').BorrowChoice | undefined>;
+  performBorrow?: (request: import('../../automation-v2/runtime').BorrowRequest, title: string) => Promise<import('../../automation-v2/runtime').BorrowChoice | undefined>;
   /** Cost and blocker of the running rule, handed to `performDamage`. */
   pending?: DamagePending;
 }

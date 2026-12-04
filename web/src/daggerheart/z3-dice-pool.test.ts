@@ -6,10 +6,10 @@
 // session duration.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources } from './automation/dispatch';
 import { runRule, type Operation } from '../automation-v2/runtime';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { ruleBlocker } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
+import { ruleBlocker } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';

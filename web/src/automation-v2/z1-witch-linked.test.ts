@@ -15,12 +15,12 @@ import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerhea
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { syncEffectDependencies } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
-import { buildBatch } from './batch';
-import { sheetContext, sheetSources } from './dispatch';
+import { buildBatch } from '../daggerheart/automation/batch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { isSourcePoolKey, runRule, sourcePoolKey, sourcePoolLabel, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Step } from './schema';
-import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from './surfaces';
+import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/z1-witch-linked.json';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/z1-witch-linked.json', import.meta.url));

@@ -4,9 +4,9 @@
 
 import type { CommittedSheetState } from '../api';
 import { confirmDialog, noticeDialog } from '../dialogs';
-import { hostCommit } from '../automation-v2/batch';
+import { hostCommit } from './automation/batch';
 import type { PartyMember } from '../automation-v2/runtime';
-import { linkedActorSnapshot } from '../automation-v2/dispatch';
+import { linkedActorSnapshot } from './automation/dispatch';
 import { sheetlessActor } from '../automation-v2/evaluate';
 import type { Actor, LinkedActor, LinkedActorsMessage } from '../protocol';
 import type { SheetSave } from './persist';

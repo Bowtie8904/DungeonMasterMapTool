@@ -12,8 +12,8 @@ import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
 import { derivedStats, syncResources } from './engine';
 import { sheetRollEvent } from './sheet-roll-event';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { rollOptionViews } from '../automation-v2/surfaces';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { rollOptionViews } from './automation/surfaces';
 
 import FIXTURES from '../test-support/fixtures/daggerheart/l2a-mitigation.json';
 

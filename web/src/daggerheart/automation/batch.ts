@@ -1,10 +1,10 @@
-import { isObject, sameJson } from '../core/util/json';
-import { randomId } from '../random-id';
-import { acceptSheetVersion, ApiError, hostFetch } from '../api';
-import type { SourceKind, SourceState } from './state';
-import type { RollSource } from '../protocol';
-import type { JsonValue } from './evaluate';
-import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from './runtime';
+import { isObject, sameJson } from '../../core/util/json';
+import { randomId } from '../../random-id';
+import { acceptSheetVersion, ApiError, hostFetch } from '../../api';
+import type { SourceKind, SourceState } from '../../automation-v2/state';
+import type { RollSource } from '../../protocol';
+import type { JsonValue } from '../../automation-v2/evaluate';
+import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation-v2/runtime';
 import { isPostedRollChange, type PostedRollRef, type V2Commit, type V2CommitRequest } from './surfaces';
 
 export interface AutomationBatch {

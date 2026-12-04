@@ -3,25 +3,25 @@
 // through the fold session (`passiveFoldSession`).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
-import { isObject } from '../core/util/json';
-import { currentSession } from '../core/session';
+import { isObject } from '../../core/util/json';
+import { currentSession } from '../../core/session';
 import { AUTOMATION_STATE_VERSION, automationMigrationProblems, readAutomationState, sourceInstances,
-  type SourceInstance } from '../daggerheart/automation-state';
-import { activeCardSources } from '../daggerheart/copycat';
-import { companionAvailable, companionRules } from '../daggerheart/companion';
-import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/ancestry-catalog';
-import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { activeWeapons, automationSources, derivedStat, derivedStats, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
-import { noUsesLeftText } from '../daggerheart/texts';
-import { CatalogValidationError } from './diagnostics';
-import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
+  type SourceInstance } from '../automation-state';
+import { activeCardSources } from '../copycat';
+import { companionAvailable, companionRules } from '../companion';
+import { ancestryFeatureNames, type AncestryCatalogEntry } from '../ancestry-catalog';
+import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../data';
+import { activeWeapons, automationSources, derivedStat, derivedStats, hasFeature, traitTotal, withDerivedValues } from '../engine';
+import { noUsesLeftText } from '../texts';
+import { CatalogValidationError } from '../../automation-v2/diagnostics';
+import { effectTags, type ActorSnapshot, type RollContextData } from '../../automation-v2/evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
-  type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
-import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
-import { validateCatalog } from './validate';
-import type { LinkedActor } from '../protocol';
-import { isAutomation } from './schema';
-import { MAX_STATE_STRING } from './state';
+  type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation-v2/runtime';
+import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from '../../automation-v2/schema';
+import { validateCatalog } from '../../automation-v2/validate';
+import type { LinkedActor } from '../../protocol';
+import { isAutomation } from '../../automation-v2/schema';
+import { MAX_STATE_STRING } from '../../automation-v2/state';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
@@ -410,7 +410,7 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   /** The served ancestry catalog, for `ancestries()`, `ancestryFeatures()` and `replaceAncestry`. */
   ancestries?: readonly AncestryCatalogEntry[];
   /** The character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
-  selfUses?: readonly import('./schema').SpentUse[];
+  selfUses?: readonly import('../../automation-v2/schema').SpentUse[];
 } = {}): RuntimeContext {
   const actor = options.actor ?? 'self';
   return contextFor(c, sheetActor(c, actor), options);

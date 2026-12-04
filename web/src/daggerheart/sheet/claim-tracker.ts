@@ -1,7 +1,7 @@
 // The after-roll claims a sheet takes on rolls in chat. The claims live per connection in `SheetSession.rollClaims`;
 // ClaimTracker reads and changes them for one sheet's character.
 import { currentSession, type RollClaims } from '../../core/session';
-import type { RollRuleView } from '../../automation-v2/surfaces';
+import type { RollRuleView } from '../automation/surfaces';
 import type { PostedRoll } from './posted-roll';
 import type { V2ChatAction } from './sheet-bus';
 

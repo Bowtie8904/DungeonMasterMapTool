@@ -4,7 +4,7 @@
 // importing the sheet view.
 import type { AdvantageDie, TraitName } from '../data';
 import type { ChatMessage, RollContribution, RollMessage, RollSource, ServerMessage, SpellDamageSpec } from '../../protocol';
-import type { RollRewardBonus, RollRuleView } from '../../automation-v2/surfaces';
+import type { RollRewardBonus, RollRuleView } from '../automation/surfaces';
 import type { SheetRollInput } from '../sheet-roll-event';
 
 export interface RollRequest {

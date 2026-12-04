@@ -1,9 +1,9 @@
 // Runtime semantics of a chosen roll trait (the `rollTrait` step) and of the leading `require` blockers of a roll option.
 import { describe, expect, it } from 'vitest';
-import { sheetContext } from './dispatch';
+import { sheetContext } from '../daggerheart/automation/dispatch';
 import { emptyCharacter } from '../daggerheart/data';
 import { runRule, type RuntimeSource } from './runtime';
-import { emptyBeforeRollFold, foldBeforeRoll, ruleBlocker } from './surfaces';
+import { emptyBeforeRollFold, foldBeforeRoll, ruleBlocker } from '../daggerheart/automation/surfaces';
 import type { Automation, Rule, Step } from './schema';
 import { loadCatalogSources } from './catalog';
 import FIXTURES from '../test-support/fixtures/automation/d2a-conversion.json';

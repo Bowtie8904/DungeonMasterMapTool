@@ -9,8 +9,8 @@
 import { button, el } from '../core/dom';
 import { signed } from '../core/util/format';
 import { renderLogEntry, type LogEntry } from '../chat';
-import { rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
-import type { RollRuleView } from '../automation-v2/surfaces';
+import { rollOptionRow, rollTriggerButton, sourceRow } from '../daggerheart/automation/widgets';
+import type { RollRuleView } from '../daggerheart/automation/surfaces';
 import { derivedStats, traitTotal } from '../daggerheart/engine';
 import { TRAIT_ORDER } from '../daggerheart/data';
 import { classEntries } from '../daggerheart/rules';

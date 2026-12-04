@@ -10,12 +10,12 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import type { ActiveEffect } from '../daggerheart/engine';
 import { buildCharacter, creationProblems, emptyChoices, type RulesData } from '../daggerheart/rules';
-import { sheetContext, sheetSources } from './dispatch';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
-import { stateFieldEdit, stateFieldViews } from './surfaces';
+import { stateFieldEdit, stateFieldViews } from '../daggerheart/automation/surfaces';
 import { FakeElement, installFakeDom } from '../test-support/fake-dom';
-import { stateField } from './widgets';
+import { stateField } from '../daggerheart/automation/widgets';
 import FIXTURES from '../test-support/fixtures/automation/i3-effect-group-element.json';
 
 const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/effect-group-parity.json', import.meta.url));

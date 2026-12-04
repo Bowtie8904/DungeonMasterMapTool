@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ActorSnapshot, RollData } from './evaluate';
-import { rollEventContext, rollEventData } from './roll-event';
-import { evaluateExpression, runRule, type Operation, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
-import type { Automation, Category, Rule, Step } from './schema';
+import type { ActorSnapshot, RollData } from '../../automation-v2/evaluate';
+import { rollEventContext, rollEventData } from '../../automation-v2/roll-event';
+import { evaluateExpression, runRule, type Operation, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../../automation-v2/runtime';
+import type { Automation, Category, Rule, Step } from '../../automation-v2/schema';
 import {
   actionReport, applyAfterRoll, commitRun, emptyBeforeRollFold, foldAfterRoll, foldBeforeRoll, FOLDED_OPERATIONS,
   isPostedRollChange, needsCommit, passiveDamagePools, postedRollChange, resourceViews, rollOptionViews, rollTriggerViews, rollVotes, ruleRollTitle,
   probe, runAndCommit, type Completed, type V2CommitRequest,
 } from './surfaces';
-import { validateCatalog } from './validate';
-import { withTexts } from '../test-support/automation-texts';
+import { validateCatalog } from '../../automation-v2/validate';
+import { withTexts } from '../../test-support/automation-texts';
 
 const traits = { Agility: 2, Strength: 1, Finesse: 0, Instinct: 1, Presence: 0, Knowledge: 3 };
 const actor = (id: string): ActorSnapshot => ({

@@ -7,11 +7,11 @@ import { applyDamage, availableMitigations, computeDamage } from '../daggerheart
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
 import { syncEffectDependencies, syncResources, type ActiveEffect } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
-import { sheetContext, sheetSources } from './dispatch';
-import { endEffects, settleEffects } from './lifecycle';
+import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
+import { endEffects, settleEffects } from '../daggerheart/automation/lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
-import { rollOptionViews } from './surfaces';
+import { rollOptionViews } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/g3a-lifecycle.json';
 
 type Entry = { id: string; name: string; automation?: Automation; features?: Array<{ name: string; automation: Automation }> };

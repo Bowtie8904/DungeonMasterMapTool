@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { V2CommitRequest } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { DM_USES_STATE } from './dm-effects';
 import { emptyCharacter, type Weapon } from './data';

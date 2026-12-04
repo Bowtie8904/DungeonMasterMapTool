@@ -3,10 +3,10 @@
 // (`headerResources`).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources } from './automation/dispatch';
 import { sourcePoolKey } from '../automation-v2/runtime';
 import type { Automation, Category } from '../automation-v2/schema';
-import { headerResources, resourceViews } from '../automation-v2/surfaces';
+import { headerResources, resourceViews } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumFile } from './compendium';

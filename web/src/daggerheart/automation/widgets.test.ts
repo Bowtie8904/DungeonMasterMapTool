@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
-import { emptyCharacter, type Feature } from '../daggerheart/data';
+import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../automation-state';
+import { emptyCharacter, type Feature } from '../data';
 import { sheetContext, sheetSources } from './dispatch';
-import { rollEventContext, rollEventData } from './roll-event';
-import type { Automation, Reset } from './schema';
-import { withTexts } from '../test-support/automation-texts';
+import { rollEventContext, rollEventData } from '../../automation-v2/roll-event';
+import type { Automation, Reset } from '../../automation-v2/schema';
+import { withTexts } from '../../test-support/automation-texts';
 import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './surfaces';
-import { runRule } from './runtime';
-import { FakeElement, installFakeDom, openDialog } from '../test-support/fake-dom';
+import { runRule } from '../../automation-v2/runtime';
+import { FakeElement, installFakeDom, openDialog } from '../../test-support/fake-dom';
 import { amountDialog, inlineMessage, optionRowText, reportView, resourceReadOnly, rollOptionRow, rollTriggerButton,
   diceSelectionDialog, selectionDialog, sourceRow } from './widgets';
 
