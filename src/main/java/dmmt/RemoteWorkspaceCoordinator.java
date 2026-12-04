@@ -107,7 +107,7 @@ final class RemoteWorkspaceCoordinator {
             throw new IllegalStateException("Finish local file operations before entering remote control.");
         }
         app.groupSelection.finishNudge();
-        app.finishPlayerViewportDrag();
+        app.playerViewport.finishPlayerViewportDrag();
         app.textEditing.commitTextEdit();
         if (remoteWorkspaceGestureInProgress() || remoteModalShowing()) {
             throw new IllegalStateException("Finish the local edit and close its dialog before entering remote control.");
@@ -398,7 +398,7 @@ final class RemoteWorkspaceCoordinator {
         app.tokenEditing.draggingToken = app.tokenEditing.resizingToken = app.tokenEditing.rotatingToken = false;
         app.draggingLayer = app.resizingLayer = app.draggingLight = false;
         app.overlayEditing.draggingOverlay = app.overlayEditing.resizingOverlay = app.textEditing.draggingText = false;
-        app.groupSelection.draggingGroup = app.draggingPlayerViewport = app.panningDmCamera = app.fogDragging = false;
+        app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.panningDmCamera = app.fogDragging = false;
         app.canvasMouseDown = false;
         app.textEditing.resizingTextHandle = -1;
         app.wallEditing.draftWall = null;
@@ -573,7 +573,7 @@ final class RemoteWorkspaceCoordinator {
             throw new IllegalStateException("Only a standalone host can start an application-owned remote workspace.");
         }
         app.groupSelection.finishNudge();
-        app.finishPlayerViewportDrag();
+        app.playerViewport.finishPlayerViewportDrag();
         app.textEditing.commitTextEdit();
         if (remoteWorkspaceGestureInProgress()) {
             throw new IllegalStateException("Finish the current edit before starting remote hosting.");
@@ -616,7 +616,7 @@ final class RemoteWorkspaceCoordinator {
                         }
                     }
                     app.lastInputNanos = System.nanoTime();
-                }, () -> !app.stopping && !app.state.isIoBusy() && !remoteModalShowing() && !app.draggingPlayerViewport);
+                }, () -> !app.stopping && !app.state.isIoBusy() && !remoteModalShowing() && !app.playerViewport.draggingPlayerViewport);
         remoteWorkspaceHost.configurePlayer(app.remotePlayerHost);
         app.remoteHandoutHost = new RemoteHandoutSession(
                 () -> app.handoutWindow == null
@@ -807,7 +807,7 @@ final class RemoteWorkspaceCoordinator {
         if (app.fogDragging) {
             targets.add("fog:geometry");
         }
-        if (app.draggingPlayerViewport || (app.playerZoomSlider != null && app.playerZoomSlider.isValueChanging())) {
+        if (app.playerViewport.draggingPlayerViewport || (app.playerZoomSlider != null && app.playerZoomSlider.isValueChanging())) {
             targets.add("views:playerCamera");
             targets.add("views:playerZoomStep");
         }

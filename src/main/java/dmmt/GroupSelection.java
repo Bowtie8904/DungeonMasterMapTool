@@ -772,7 +772,7 @@ final class GroupSelection {
         scene.focusOwnerProperty().addListener((obs, oldOwner, owner) -> {
             if (owner != app.dmCanvas) {
                 finishNudge();
-                app.finishPlayerViewportDrag();
+                app.playerViewport.finishPlayerViewportDrag();
             }
         });
     }

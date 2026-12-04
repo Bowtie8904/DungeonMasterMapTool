@@ -855,8 +855,8 @@ class ContextualBrushSizeTest {
                     assertEquals(frozenCamera, frozen.getViews().getPlayerCamera());
                     assertTrue(f.app.editorHistory.undoEntries().isEmpty());
                     f.canvas.getOnMouseReleased().handle(mouse(f.canvas, MouseEvent.MOUSE_RELEASED, 400, 150, false));
-                    assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
-                    assertEquals(0L, get(f.app, "viewportScrollNanos"));
+                    assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
+                    assertEquals(0L, f.app.playerViewport.viewportScrollNanos);
                     assertEquals(1, f.app.editorHistory.undoEntries().size());
                     double finalPlayerX = f.project.getViews().getPlayerCamera().getX();
                     tickViewport(f, 20_000_000_000L);
@@ -878,8 +878,8 @@ class ContextualBrushSizeTest {
     void viewportScrollingIsDragOnlySuspendsAtControlsAndStopsOnCancellationFocusAndClosure() throws Exception {
         onFx(() -> {
             Fixture f = fixture();
-            set(f.app, "viewportDragSceneX", 400.0);
-            set(f.app, "viewportDragSceneY", 150.0);
+            f.app.playerViewport.viewportDragSceneX = 400.0;
+            f.app.playerViewport.viewportDragSceneY = 150.0;
             tickViewport(f, 1_000_000_000L);
             assertEquals(0, f.project.getViews().getDmCamera().getX());
             beginViewportDrag(f);
@@ -891,22 +891,22 @@ class ContextualBrushSizeTest {
             chip.resizeRelocate(120, 0, 100, 40);
             f.root.getChildren().add(chip);
             set(f.app, "toolChip", chip);
-            var area = (javafx.geometry.Rectangle2D) invoke(f.app, "playerViewportInteractionArea");
+            var area = (javafx.geometry.Rectangle2D) f.app.playerViewport.playerViewportInteractionArea();
             assertEquals(new javafx.geometry.Rectangle2D(0, 40, 300, 260), area);
-            set(f.app, "viewportDragSceneX", 290.0);
-            set(f.app, "viewportDragSceneY", 150.0);
+            f.app.playerViewport.viewportDragSceneX = 290.0;
+            f.app.playerViewport.viewportDragSceneY = 150.0;
             tickViewport(f, 1_000_000_000L);
             tickViewport(f, 2_000_000_000L);
             assertEquals(450, f.project.getViews().getDmCamera().getX(), 1e-9);
             for (double[] point : new double[][]{{310, 150}, {200, 150}}) {
-                set(f.app, "viewportDragSceneX", point[0]);
-                set(f.app, "viewportDragSceneY", point[1]);
+                f.app.playerViewport.viewportDragSceneX = point[0];
+                f.app.playerViewport.viewportDragSceneY = point[1];
                 tickViewport(f, 10_000_000_000L);
                 assertEquals(450, f.project.getViews().getDmCamera().getX(), 1e-9);
-                assertEquals(0L, get(f.app, "viewportScrollNanos"));
-                assertTrue((boolean) get(f.app, "draggingPlayerViewport"));
+                assertEquals(0L, f.app.playerViewport.viewportScrollNanos);
+                assertTrue((boolean) f.app.playerViewport.draggingPlayerViewport);
             }
-            set(f.app, "viewportDragSceneX", 290.0);
+            f.app.playerViewport.viewportDragSceneX = 290.0;
             tickViewport(f, 20_000_000_000L);
             assertEquals(450, f.project.getViews().getDmCamera().getX(), 1e-9);
             tickViewport(f, 21_000_000_000L);
@@ -914,25 +914,25 @@ class ContextualBrushSizeTest {
             Tuning.apply(key -> key.equals("player.viewportEdgeScroll.enabled") ? "false" : null);
             tickViewport(f, 22_000_000_000L);
             assertEquals(900, f.project.getViews().getDmCamera().getX(), 1e-9);
-            assertEquals(0L, get(f.app, "viewportScrollNanos"));
+            assertEquals(0L, f.app.playerViewport.viewportScrollNanos);
             Tuning.apply(key -> null);
             f.app.state.setIoBusy(true);
             tickViewport(f, 23_000_000_000L);
             assertEquals(900, f.project.getViews().getDmCamera().getX(), 1e-9);
             f.app.state.setIoBusy(false);
             invoke(f.app, "cancelActiveTool");
-            assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
+            assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
             assertEquals(1, f.app.editorHistory.undoEntries().size());
             f.canvas.requestFocus();
             beginViewportDrag(f);
             f.fogSlider.requestFocus();
-            assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
+            assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
             f.canvas.requestFocus();
             beginViewportDrag(f);
             f.app.playerWindow.closePlayerWindow();
-            assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
+            assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
             assertNull(f.app.playerWindow.playerStage);
-            assertEquals(0L, get(f.app, "viewportScrollNanos"));
+            assertEquals(0L, f.app.playerViewport.viewportScrollNanos);
         });
     }
 
@@ -961,8 +961,8 @@ class ContextualBrushSizeTest {
             tickViewport(f, 10_000_000_000L);
             assertEquals(beforeX, dm.getX());
             assertEquals(beforeY, dm.getY());
-            assertTrue((boolean) get(f.app, "draggingPlayerViewport"));
-            assertEquals(0L, get(f.app, "viewportScrollNanos"));
+            assertTrue((boolean) f.app.playerViewport.draggingPlayerViewport);
+            assertEquals(0L, f.app.playerViewport.viewportScrollNanos);
             overlay.setVisible(false);
             tickViewport(f, 20_000_000_000L);
             assertEquals(beforeX, dm.getX());
@@ -975,8 +975,8 @@ class ContextualBrushSizeTest {
             DmProject frozen = DmProject.builder().build();
             f.app.playerWindow.frozenPlayerProject = frozen;
             invoke(f.app, "switchProject", new Class<?>[]{DmProject.class, Path.class}, next, null);
-            assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
-            assertEquals(0L, get(f.app, "viewportScrollNanos"));
+            assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
+            assertEquals(0L, f.app.playerViewport.viewportScrollNanos);
             assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             tickViewport(f, 30_000_000_000L);
             assertEquals(50, next.getViews().getDmCamera().getX());
@@ -1000,12 +1000,12 @@ class ContextualBrushSizeTest {
                 var dm = f.project.getViews().getDmCamera();
                 assertEquals(600, Math.hypot(dm.getX() - beforeX, dm.getY() - beforeY), 1e-9);
                 assertViewportAnchor(f, point[0], point[1]);
-                assertTrue((boolean) get(f.app, "draggingPlayerViewport"));
+                assertTrue((boolean) f.app.playerViewport.draggingPlayerViewport);
                 now += 2_000_000_000L;
             }
             assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.canvas.getOnMouseReleased().handle(mouse(f.canvas, MouseEvent.MOUSE_RELEASED, 800, 600, false));
-            assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
+            assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
             assertEquals(1, f.app.editorHistory.undoEntries().size());
             var before = copy(f.project.getViews().getDmCamera());
             tickViewport(f, now);
@@ -1022,7 +1022,7 @@ class ContextualBrushSizeTest {
         double x = 180 - camera.getX() * camera.getZoom();
         double y = 150 - (50 + camera.getY()) * camera.getZoom() - 10;
         f.canvas.getOnMousePressed().handle(mouse(f.canvas, MouseEvent.MOUSE_PRESSED, x, y, true));
-        assertTrue((boolean) get(f.app, "draggingPlayerViewport"));
+        assertTrue((boolean) f.app.playerViewport.draggingPlayerViewport);
     }
 
     private static MouseEvent mouse(Canvas canvas, javafx.event.EventType<MouseEvent> type, double x, double y, boolean down) {
@@ -1031,15 +1031,15 @@ class ContextualBrushSizeTest {
     }
 
     private static void tickViewport(Fixture f, long now) throws Exception {
-        invoke(f.app, "updatePlayerViewportDrag", new Class<?>[]{long.class}, now);
+        f.app.playerViewport.updatePlayerViewportDrag(now);
     }
 
     private static void assertViewportAnchor(Fixture f, double x, double y) throws Exception {
-        var rect = (dmmt.render.CanvasMapRenderer.WorldRect) invoke(f.app, "getPlayerViewportRect");
+        var rect = (dmmt.render.CanvasMapRenderer.WorldRect) f.app.playerViewport.getPlayerViewportRect();
         var renderer = (dmmt.render.CanvasMapRenderer) get(f.app, "renderer");
         var camera = f.project.getViews().getDmCamera();
-        assertEquals(x, renderer.worldToScreenX(rect.x() + (double) get(f.app, "viewportDragOffsetX"), 400, camera), 1e-7);
-        assertEquals(y, renderer.worldToScreenY(rect.y() + (double) get(f.app, "viewportDragOffsetY"), 300, camera), 1e-7);
+        assertEquals(x, renderer.worldToScreenX(rect.x() + (double) f.app.playerViewport.viewportDragOffsetX, 400, camera), 1e-7);
+        assertEquals(y, renderer.worldToScreenY(rect.y() + (double) f.app.playerViewport.viewportDragOffsetY, 300, camera), 1e-7);
     }
 
     private void onFx(CheckedRunnable action) throws Exception {

@@ -69,7 +69,7 @@ final class RemoteSessionCoordinator {
             throw new IllegalStateException("Finish or stop the current workspace operation before connecting.");
         }
         app.groupSelection.finishNudge();
-        app.finishPlayerViewportDrag();
+        app.playerViewport.finishPlayerViewportDrag();
         app.textEditing.commitTextEdit();
         if (app.remoteWorkspace.remoteWorkspaceGestureInProgress()) {
             throw new IllegalStateException("Finish the local gesture before connecting.");

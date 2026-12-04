@@ -266,7 +266,7 @@ public class DungeonMasterMapToolApplication extends Application {
     ToggleButton laserToggle;
     ToggleButton wallLayerToggle;
     private ToggleButton imageLockToggle;
-    private HBox imageUnlockBanner;
+    HBox imageUnlockBanner;
     HBox onlinePausedBanner;
     dmmt.ui.FearOverlay fearOverlay;
     dmmt.ui.ConnectedPlayersOverlay connectedPlayersOverlay;
@@ -291,7 +291,7 @@ public class DungeonMasterMapToolApplication extends Application {
     ToggleButton playerWindowToggle;
     ToggleButton playerGridToggle;
     Slider gridOpacitySlider;
-    private HBox toolChip;
+    HBox toolChip;
     private FontIcon toolChipIcon;
     private Label toolChipLabel;
     private boolean rightClickCancelCandidate;
@@ -316,7 +316,7 @@ public class DungeonMasterMapToolApplication extends Application {
     dmmt.remote.RemoteHandoutLibrary remoteHandoutLibrary;
     private boolean snapLayersToGrid;
     StackPane mapCenter;
-    private Region dmControls;
+    Region dmControls;
     AudioControls audioControls;
     private final java.util.Map<String, ControlSection> dmSections = new java.util.LinkedHashMap<>();
     final ControlVisibility dmControlVisibility = new ControlVisibility();
@@ -421,24 +421,14 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean resizingLayer;
     boolean draggingLight;
     boolean panningDmCamera;
-    boolean draggingPlayerViewport;
     boolean pingArmed;
     boolean laserToolActive;
     private double dragOffsetX;
     private double dragOffsetY;
     private double lastMouseX;
     private double lastMouseY;
-    private double viewportDragOffsetX;
-    private double viewportDragOffsetY;
-    private double viewportDragSceneX;
-    private double viewportDragSceneY;
-    private long viewportScrollNanos;
-    private javafx.scene.control.Tooltip viewportTitleTooltip;
-    private boolean viewportTitleTooltipInstalled;
     private double startCameraX;
     private double startCameraY;
-    private double startPlayerCameraX;
-    private double startPlayerCameraY;
     private double startLightX;
     private double startLightY;
     private double startLayerX;
@@ -1006,7 +996,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (!focused) {
                 roomHidePreview = false;
                 groupSelection.finishNudge();
-                finishPlayerViewportDrag();
+                playerViewport.finishPlayerViewportDrag();
                 mapSession.autoSaveIfDirty();
             } else if (preferences.pollExternalChange()) {
                 // The reload already applied tuning values and texture settings edited by hand.
@@ -1029,9 +1019,9 @@ public class DungeonMasterMapToolApplication extends Application {
         AnimationTimer timer = new AnimationTimer() {
             @Override
             public void handle(long now) {
-                boolean viewportScrolling = playerViewportScrollVelocity().magnitude() > 0;
+                boolean viewportScrolling = playerViewport.playerViewportScrollVelocity().magnitude() > 0;
                 if (!viewportScrolling) {
-                    viewportScrollNanos = 0;
+                    playerViewport.viewportScrollNanos = 0;
                 }
                 // Frame rates are configurable: target while interacting, animation for moving effects, idle otherwise.
                 boolean fogFading = renderer.isFogAnimating() || playerWindow.playerRenderer.isFogAnimating();
@@ -1049,7 +1039,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 long section = FrameProfiler.start();
                 updateWorkspaceLighting();
                 playerWindow.applyPlayerScale();
-                updatePlayerViewportDrag(now);
+                playerViewport.updatePlayerViewportDrag(now);
                 remoteWorkspace.remoteFrameBoundary();
                 if (playerWindow.frozenPlayerProject != null) {
                     playerWindow.playerLightingEngine.update(playerWindow.frozenPlayerProject);
@@ -2793,7 +2783,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         Cursor cursor;
-        if (panningDmCamera || draggingLight || draggingLayer || overlayEditing.draggingOverlay || textEditing.draggingText || tokenEditing.draggingToken || draggingPlayerViewport
+        if (panningDmCamera || draggingLight || draggingLayer || overlayEditing.draggingOverlay || textEditing.draggingText || tokenEditing.draggingToken || playerViewport.draggingPlayerViewport
                 || groupSelection.draggingGroup) {
             cursor = Cursor.CLOSED_HAND;
         } else if (tokenEditing.rotatingToken) {
@@ -2814,10 +2804,10 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private Cursor selectHoverCursor(double worldX, double worldY) {
         double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
-        if (isOnPlayerViewportResetButton(worldX, worldY)) {
+        if (playerViewport.isOnPlayerViewportResetButton(worldX, worldY)) {
             return Cursor.HAND;
         }
-        if (isOnPlayerViewportTitleBar(worldX, worldY)) {
+        if (playerViewport.isOnPlayerViewportTitleBar(worldX, worldY)) {
             return Cursor.MOVE;
         }
         if (tokenEditing.onTokenRotationHandle(tokenEditing.findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return Cursor.HAND;
@@ -3123,7 +3113,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void installDmInteractions() {
-        viewportTitleTooltip = Icons.tooltip("Drag the Player view title bar to move the player viewport. "
+        playerViewport.viewportTitleTooltip = Icons.tooltip("Drag the Player view title bar to move the player viewport. "
                 + "Hold near a map edge to scroll across the map.");
         dmCanvas.setFocusTraversable(true);
         dmCanvas.setOnKeyPressed(groupSelection::handleNudgePressed);
@@ -3138,7 +3128,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.focusedProperty().addListener((obs, was, focused) -> {
             if (!focused) {
                 groupSelection.finishNudge();
-                finishPlayerViewportDrag();
+                playerViewport.finishPlayerViewportDrag();
             }
         });
         dmCanvas.sceneProperty().addListener((obs, oldScene, scene) -> {
@@ -3310,7 +3300,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (event.getDeltaY() != 0 && playerZoomSlider != null) {
                     double delta = Math.log(Tuning.PLAYER_ZOOM_WHEEL_FACTOR.get()) / Math.log(2);
                     double oldStep = playerZoomSlider.getValue();
-                    CanvasMapRenderer.WorldRect box = getPlayerViewportRect();
+                    CanvasMapRenderer.WorldRect box = playerViewport.getPlayerViewportRect();
                     CanvasMapRenderer.WorldPoint cursor = renderer.screenToWorld(
                             event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(),
                             state.getProject().getViews().getDmCamera());
@@ -3424,8 +3414,8 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.setOnMouseMoved(event -> {
             String previousPortal = wallEditing.hoveredInteractableId();
             updateHover(event.getX(), event.getY());
-            showViewportTitleTooltip(state.getActiveTool() == EditorTool.SELECT
-                    && isOnPlayerViewportTitleBar(hoverWorldX, hoverWorldY));
+            playerViewport.showViewportTitleTooltip(state.getActiveTool() == EditorTool.SELECT
+                    && playerViewport.isOnPlayerViewportTitleBar(hoverWorldX, hoverWorldY));
             brushLabelCursorX = event.getX();
             brushLabelCursorY = event.getY();
             positionBrushSizeLabel();
@@ -3437,7 +3427,7 @@ public class DungeonMasterMapToolApplication extends Application {
         });
         dmCanvas.setOnMouseExited(event -> {
             String previousPortal = wallEditing.hoveredInteractableId();
-            showViewportTitleTooltip(false);
+            playerViewport.showViewportTitleTooltip(false);
             hoverInsideCanvas = false;
             geometryPreviewHover = false;
             roomPreview = null;
@@ -3468,7 +3458,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
 
             if (event.getButton() == MouseButton.SECONDARY) {
-                finishPlayerViewportDrag();
+                playerViewport.finishPlayerViewportDrag();
                 rightClickCancelCandidate = pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT;
                 rightPressScreenX = event.getX();
                 rightPressScreenY = event.getY();
@@ -3613,21 +3603,21 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             // The viewport grab bar sits on top of everything else, like a window title bar.
-            if (isOnPlayerViewportResetButton(world.x(), world.y())) {
-                resetPlayerZoom();
+            if (playerViewport.isOnPlayerViewportResetButton(world.x(), world.y())) {
+                playerViewport.resetPlayerZoom();
                 return;
             }
-            if (isOnPlayerViewportTitleBar(world.x(), world.y())) {
-                CanvasMapRenderer.WorldRect playerRect = getPlayerViewportRect();
-                draggingPlayerViewport = true;
-                viewportDragSceneX = event.getSceneX();
-                viewportDragSceneY = event.getSceneY();
-                viewportScrollNanos = 0;
-                showViewportTitleTooltip(false);
-                viewportDragOffsetX = world.x() - playerRect.x();
-                viewportDragOffsetY = world.y() - playerRect.y();
-                startPlayerCameraX = state.getProject().getViews().getPlayerCamera().getX();
-                startPlayerCameraY = state.getProject().getViews().getPlayerCamera().getY();
+            if (playerViewport.isOnPlayerViewportTitleBar(world.x(), world.y())) {
+                CanvasMapRenderer.WorldRect playerRect = playerViewport.getPlayerViewportRect();
+                playerViewport.draggingPlayerViewport = true;
+                playerViewport.viewportDragSceneX = event.getSceneX();
+                playerViewport.viewportDragSceneY = event.getSceneY();
+                playerViewport.viewportScrollNanos = 0;
+                playerViewport.showViewportTitleTooltip(false);
+                playerViewport.viewportDragOffsetX = world.x() - playerRect.x();
+                playerViewport.viewportDragOffsetY = world.y() - playerRect.y();
+                playerViewport.startPlayerCameraX = state.getProject().getViews().getPlayerCamera().getX();
+                playerViewport.startPlayerCameraY = state.getProject().getViews().getPlayerCamera().getY();
                 return;
             }
 
@@ -3754,17 +3744,17 @@ public class DungeonMasterMapToolApplication extends Application {
         });
 
         dmCanvas.setOnMouseDragged(event -> {
-            if (draggingPlayerViewport) {
+            if (playerViewport.draggingPlayerViewport) {
                 if (!event.isPrimaryButtonDown()) {
-                    finishPlayerViewportDrag();
+                    playerViewport.finishPlayerViewportDrag();
                     return;
                 }
-                viewportDragSceneX = event.getSceneX();
-                viewportDragSceneY = event.getSceneY();
-                if (playerViewportScrollVelocity().magnitude() == 0) {
-                    viewportScrollNanos = 0;
+                playerViewport.viewportDragSceneX = event.getSceneX();
+                playerViewport.viewportDragSceneY = event.getSceneY();
+                if (playerViewport.playerViewportScrollVelocity().magnitude() == 0) {
+                    playerViewport.viewportScrollNanos = 0;
                 }
-                movePlayerViewportToCursor(event.getX(), event.getY());
+                playerViewport.movePlayerViewportToCursor(event.getX(), event.getY());
                 return;
             }
             updateHover(event.getX(), event.getY());
@@ -3932,7 +3922,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 updateHover(event.getX(), event.getY());
             }
             if (event.getButton() == MouseButton.PRIMARY) {
-                finishPlayerViewportDrag();
+                playerViewport.finishPlayerViewportDrag();
             }
             if (event.getButton() == MouseButton.MIDDLE) {
                 playerWindow.laserActive = false;
@@ -4112,7 +4102,7 @@ public class DungeonMasterMapToolApplication extends Application {
             resizingLayer = false;
             draggingLight = false;
             panningDmCamera = false;
-            draggingPlayerViewport = false;
+            playerViewport.draggingPlayerViewport = false;
             fogDragging = false;
             fogBeforeSnapshot = null;
         });
@@ -4205,7 +4195,7 @@ public class DungeonMasterMapToolApplication extends Application {
         long now = System.currentTimeMillis();
         state.getProject().getActivePings().removeIf(p -> now - p.getCreatedAtMillis() > p.getDurationMillis());
         String hoveredPortal = wallEditing.hoveredInteractableId();
-        CanvasMapRenderer.WorldRect viewport = getPlayerViewportRect();
+        CanvasMapRenderer.WorldRect viewport = playerViewport.getPlayerViewportRect();
         var camera = state.getProject().getViews().getDmCamera();
         // Store hashes, not mutable model objects, so in-place edits invalidate retained decorations.
         List<?> key = java.util.Arrays.asList(dmFogCanvas, state.getProject(), dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
@@ -4527,7 +4517,7 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean interactionInProgress() {
         return tokenEditing.draggingToken || tokenEditing.resizingToken || tokenEditing.rotatingToken || draggingLayer || resizingLayer || draggingLight || fogDragging || overlayEditing.draggingOverlay || overlayEditing.resizingOverlay
                 || textEditing.draggingText || textEditing.resizingTextHandle >= 0 || textEditing.draftText != null
-                || draggingPlayerViewport || panningDmCamera
+                || playerViewport.draggingPlayerViewport || panningDmCamera
                 || (wallEditing.draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
                 || overlayEditing.draftOverlay != null;
     }
@@ -4630,177 +4620,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 .orElse(null);
     }
 
-    private void showViewportTitleTooltip(boolean enabled) {
-        if (enabled == viewportTitleTooltipInstalled) {
-            return;
-        }
-        viewportTitleTooltipInstalled = enabled;
-        if (enabled) {
-            javafx.scene.control.Tooltip.install(dmCanvas, viewportTitleTooltip);
-        } else {
-            javafx.scene.control.Tooltip.uninstall(dmCanvas, viewportTitleTooltip);
-            viewportTitleTooltip.hide();
-        }
-    }
-
-    private Rectangle2D playerViewportInteractionArea() {
-        double right = dmCanvas.getWidth();
-        double top = 0;
-        if (dmControls != null && dmControls.isVisible()) {
-            var bounds = dmCanvas.sceneToLocal(dmControls.localToScene(dmControls.getBoundsInLocal()));
-            right = clamp(bounds.getMinX(), 0, right);
-        }
-        for (javafx.scene.Node overlay : new javafx.scene.Node[]{toolChip, imageUnlockBanner, onlinePausedBanner,
-                multiLevel.levelSwitcher}) {
-            if (overlay != null && overlay.isVisible()) {
-                var bounds = dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
-                if (bounds.getMinX() < right && bounds.getMaxX() > 0) {
-                    top = Math.max(top, bounds.getMaxY());
-                }
-            }
-        }
-        top = clamp(top, 0, dmCanvas.getHeight());
-        return new Rectangle2D(0, top, right, dmCanvas.getHeight() - top);
-    }
-
-    private javafx.geometry.Point2D playerViewportScrollVelocity() {
-        if (!draggingPlayerViewport || !playerWindow.playerOutputVisible() || state.getActiveTool() != EditorTool.SELECT
-                || !Tuning.PLAYER_VIEWPORT_EDGE_SCROLL.get() || state.isIoBusy()
-                || (primaryStage != null && !primaryStage.isFocused())) {
-            return javafx.geometry.Point2D.ZERO;
-        }
-        var cursor = dmCanvas.sceneToLocal(viewportDragSceneX, viewportDragSceneY);
-        if (dmControls != null && dmControls.isVisible()
-                && dmCanvas.sceneToLocal(dmControls.localToScene(dmControls.getBoundsInLocal())).contains(cursor)) {
-            return javafx.geometry.Point2D.ZERO;
-        }
-        // Mouse drags are captured by the canvas, so the event target does not identify overlays beneath the cursor.
-        if (mapCenter != null) {
-            for (javafx.scene.Node overlay : mapCenter.getChildren()) {
-                if (overlay == dmCanvas || overlay.isMouseTransparent() || !overlay.isVisible()) {
-                    continue;
-                }
-                var bounds = dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
-                if (bounds.contains(cursor)) {
-                    return javafx.geometry.Point2D.ZERO;
-                }
-            }
-        }
-        return dmmt.ui.ViewportEdgeScroll.velocity(playerViewportInteractionArea(), cursor.getX(), cursor.getY(),
-                Tuning.PLAYER_VIEWPORT_EDGE_ZONE.get(), Tuning.PLAYER_VIEWPORT_EDGE_SPEED.get());
-    }
-
-    private void updatePlayerViewportDrag(long now) {
-        if (!draggingPlayerViewport || !playerWindow.playerOutputVisible()) {
-            viewportScrollNanos = 0;
-            return;
-        }
-        var velocity = playerViewportScrollVelocity();
-        if (velocity.magnitude() > 0) {
-            if (viewportScrollNanos != 0) {
-                double seconds = (now - viewportScrollNanos) / 1_000_000_000.0;
-                var camera = state.getProject().getViews().getDmCamera();
-                camera.setX(camera.getX() + velocity.getX() * seconds / camera.getZoom());
-                camera.setY(camera.getY() + velocity.getY() * seconds / camera.getZoom());
-            }
-            viewportScrollNanos = now;
-        } else {
-            viewportScrollNanos = 0;
-        }
-        var cursor = dmCanvas.sceneToLocal(viewportDragSceneX, viewportDragSceneY);
-        movePlayerViewportToCursor(cursor.getX(), cursor.getY());
-    }
-
-    private void movePlayerViewportToCursor(double x, double y) {
-        var rect = getPlayerViewportRect();
-        if (rect == null) {
-            return;
-        }
-        updateHover(x, y);
-        var playerCamera = state.getProject().getViews().getPlayerCamera();
-        playerCamera.setX(hoverWorldX - viewportDragOffsetX + rect.width() / 2.0);
-        playerCamera.setY(hoverWorldY - viewportDragOffsetY + rect.height() / 2.0);
-    }
-
-    void finishPlayerViewportDrag() {
-        viewportScrollNanos = 0;
-        if (!draggingPlayerViewport) {
-            return;
-        }
-        draggingPlayerViewport = false;
-        var playerCamera = state.getProject().getViews().getPlayerCamera();
-        if (!same(startPlayerCameraX, playerCamera.getX()) || !same(startPlayerCameraY, playerCamera.getY())) {
-            double beforeX = startPlayerCameraX;
-            double beforeY = startPlayerCameraY;
-            double afterX = playerCamera.getX();
-            double afterY = playerCamera.getY();
-            editorHistory.execute("Move player viewport",
-                    () -> {
-                        playerCamera.setX(afterX);
-                        playerCamera.setY(afterY);
-                    },
-                    () -> {
-                        playerCamera.setX(beforeX);
-                        playerCamera.setY(beforeY);
-                    });
-        }
-    }
-
-    private CanvasMapRenderer.WorldRect getPlayerViewportRect() {
-        if (remoteWorkspace.remoteWorkspaceReplica != null) {
-            var output = playerWindow.remotePlayerOutput();
-            if (output == null || !output.visible()) return null;
-            var camera = state.getProject().getViews().getPlayerCamera();
-            double zoom = Math.max(camera.getZoom(), 0.01);
-            return new CanvasMapRenderer.WorldRect(camera.getX() - output.width() / zoom / 2,
-                    camera.getY() - output.height() / zoom / 2, output.width() / zoom, output.height() / zoom);
-        }
-        if (playerWindow.playerCanvas == null || playerWindow.playerStage == null) {
-            return null;
-        }
-        DmProject.CameraState playerCamera = state.getProject().getViews().getPlayerCamera();
-        double worldWidth = playerWindow.playerCanvas.getWidth() / Math.max(playerCamera.getZoom(), 0.01);
-        double worldHeight = playerWindow.playerCanvas.getHeight() / Math.max(playerCamera.getZoom(), 0.01);
-        return new CanvasMapRenderer.WorldRect(
-                playerCamera.getX() - worldWidth / 2.0,
-                playerCamera.getY() - worldHeight / 2.0,
-                worldWidth,
-                worldHeight
-        );
-    }
-
-    private boolean isOnPlayerViewportResetButton(double worldX, double worldY) {
-        CanvasMapRenderer.WorldRect rect = getPlayerViewportRect();
-        if (!playerWindow.playerOutputVisible() || rect == null || dmCanvas == null) {
-            return false;
-        }
-        DmProject.CameraState dmCamera = state.getProject().getViews().getDmCamera();
-        double w = dmCanvas.getWidth();
-        double h = dmCanvas.getHeight();
-        return renderer.isOnViewportResetButton(rect,
-                renderer.worldToScreenX(worldX, w, dmCamera), renderer.worldToScreenY(worldY, h, dmCamera),
-                w, h, dmCamera);
-    }
-
-    private void resetPlayerZoom() {
-        playerZoomSlider.setValue(0);
-        status("Player view zoom reset to normal (100%).");
-    }
-
-    /** True if the world point is on the player viewport's grab bar (only when the player window is open). */
-    private boolean isOnPlayerViewportTitleBar(double worldX, double worldY) {
-        CanvasMapRenderer.WorldRect rect = getPlayerViewportRect();
-        if (!playerWindow.playerOutputVisible() || rect == null || dmCanvas == null) {
-            return false;
-        }
-        DmProject.CameraState dmCamera = state.getProject().getViews().getDmCamera();
-        double w = dmCanvas.getWidth();
-        double h = dmCanvas.getHeight();
-        return renderer.isOnViewportTitleBar(rect,
-                renderer.worldToScreenX(worldX, w, dmCamera), renderer.worldToScreenY(worldY, h, dmCamera),
-                w, h, dmCamera);
-    }
-
     private void addPing(double worldX, double worldY) {
         if (remoteWorkspace.remoteWorkspaceReplica != null && (remotePlayerLink == null || !remotePlayerLink.ping(
                 remoteWorkspace.remoteDisplayedContext, worldX, worldY, Tuning.PING_DURATION_MS.get()))) {
@@ -4859,7 +4678,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 clamp(brushLabelCursorY + 20, 0, dmCanvas.getHeight() - height));
     }
 
-    private void updateHover(double screenX, double screenY) {
+    void updateHover(double screenX, double screenY) {
         CanvasMapRenderer.WorldPoint world = renderer.screenToWorld(
                 screenX, screenY, dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
         hoverInsideCanvas = true;
@@ -4917,7 +4736,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void cancelActiveTool() {
-        finishPlayerViewportDrag();
+        playerViewport.finishPlayerViewportDrag();
         if (fogDragging) {
             editorHistory.restoreFog(fogBeforeSnapshot);
         }
@@ -4968,7 +4787,7 @@ public class DungeonMasterMapToolApplication extends Application {
     void setActiveTool(EditorTool tool) {
         tokenEditing.finishTokenDrag();
         state.setSelectedTokenId(null);
-        finishPlayerViewportDrag();
+        playerViewport.finishPlayerViewportDrag();
         hideBrushSizeLabel();
         textEditing.commitTextEdit();
         groupSelection.clearGroup();
@@ -5314,7 +5133,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         multiLevel.levelPreviews.clear();
         groupSelection.finishNudge();
-        finishPlayerViewportDrag();
+        playerViewport.finishPlayerViewportDrag();
         textEditing.commitTextEdit();
         if (playerWindow.frozenPlayerProject == null) {
             playerWindow.capturePlayerTransition();
@@ -5708,7 +5527,7 @@ public class DungeonMasterMapToolApplication extends Application {
             wallEditing.draftWall = null;
         }
         groupSelection.finishNudge();
-        finishPlayerViewportDrag();
+        playerViewport.finishPlayerViewportDrag();
         textEditing.commitTextEdit();
     }
 
@@ -5778,4 +5597,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(this);
 
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);
+
+    final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
 }

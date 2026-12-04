@@ -128,7 +128,7 @@ final class PlayerWindowController {
         playerStage.getIcons().setAll(Icons.playerWindowIcons());
         playerStage.setScene(scene);
         playerStage.setOnHidden(event -> {
-            app.finishPlayerViewportDrag();
+            app.playerViewport.finishPlayerViewportDrag();
             playerTransition.cancel();
             playerTransition = null;
             playerStage = null;
@@ -165,11 +165,11 @@ final class PlayerWindowController {
 
     void closePlayerWindow() {
         if (app.remoteWorkspace.remoteWorkspaceReplica != null && !app.stopping) {
-            app.finishPlayerViewportDrag();
+            app.playerViewport.finishPlayerViewportDrag();
             controlRemotePlayer(RemotePlayerSession.Action.WINDOW, false, 0);
             return;
         }
-        app.finishPlayerViewportDrag();
+        app.playerViewport.finishPlayerViewportDrag();
         if (playerStage != null) {
             LOG.info("Closing player window.");
             playerStage.close();

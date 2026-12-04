@@ -487,7 +487,7 @@ class RemoteEditorIntegrationTest {
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
             assertTrue(f.replica.canEdit());
-            var rect = (dmmt.render.CanvasMapRenderer.WorldRect) invoke(f.client, "getPlayerViewportRect");
+            var rect = (dmmt.render.CanvasMapRenderer.WorldRect) f.client.playerViewport.getPlayerViewportRect();
             double zoom = (f.client.state.getProject()).getViews().getPlayerCamera().getZoom();
             assertEquals(1920 / zoom, rect.width());
             assertEquals(1080 / zoom, rect.height());
@@ -545,7 +545,7 @@ class RemoteEditorIntegrationTest {
             var f = fixture.get();
             try {
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-                assertNull(invoke(f.client, "getPlayerViewportRect"));
+                assertNull(f.client.playerViewport.getPlayerViewportRect());
                 f.connected.set(false);
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
                 assertTrue(((java.util.List<?>) f.client.playerWindow.remoteLaserTrail).isEmpty());
