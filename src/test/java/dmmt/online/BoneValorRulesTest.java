@@ -28,7 +28,7 @@ class BoneValorRulesTest {
 
     /** A v2 source's passive restConfig longMovesInShort allows one long-rest move in a short rest, as v1's rest field. */
     @Test
-    void v2LongMovesInShortAllowsOneLongRestMoveLikeV1() throws Exception {
+    void longMovesInShortAllowsOneLongRestMove() throws Exception {
         // A v1 rest.longMovesInShort is not read; the v2 restConfig is.
         assertFalse(BoneValorRules.longMovesInShort(JSON.readTree("{\"rest\":{\"longMovesInShort\":true}}")));
         for (String automation : List.of(

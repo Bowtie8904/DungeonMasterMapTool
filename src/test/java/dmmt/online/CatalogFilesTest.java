@@ -349,7 +349,7 @@ class CatalogFilesTest {
         assertEquals("Renamed", unlinked.path("features").get(0).path("name").asText());
     }
     @Test
-    void validatesV2SourcesWithFileEntryAndFieldDiagnostics() throws Exception {
+    void validatesAutomationSourcesWithFileEntryAndFieldDiagnostics() throws Exception {
         ObjectNode mixed = file("""
                 [{"id":"one","name":"One"},
                  {"id":"two","name":"Two","automation":{"rules":[{"id":"use","label":"Use","trigger":{"type":"action"},

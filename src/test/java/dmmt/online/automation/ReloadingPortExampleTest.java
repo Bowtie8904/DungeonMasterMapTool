@@ -104,7 +104,7 @@ class ReloadingPortExampleTest {
     }
 
     @Test
-    void aV2SourceIsReadAndAV1SourceFailsVisibly() {
+    void anAutomationSourceIsReadAndALegacySourceFailsVisibly() {
         JsonNode v1 = json("{\"reloading\":{\"dice\":\"1d6\",\"fail\":1}}");
         JsonNode v2 = v2("""
                 {"id":"reloading","trigger":{"type":"passive"},"steps":[
@@ -122,7 +122,7 @@ class ReloadingPortExampleTest {
     }
 
     @Test
-    void v2ExpressionsAndConditionsEvaluateOnTheHost() {
+    void expressionsAndConditionsEvaluateOnTheHost() {
         JsonNode v2 = v2("""
                 {"id":"reloading","trigger":{"type":"passive"},"condition":{"expr":"actor.level < 5"},"steps":[
                   {"type":"reloading","dice":{"count":1,"sides":{"expr":"4 + 2 * gm.fear"}},"fail":1}]}""");

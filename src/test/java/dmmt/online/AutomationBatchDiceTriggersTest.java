@@ -20,11 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * Host parity of the converted dice triggers of the maintained catalogs (read from dmmap-daggerheart, as the host reads them)
- * change a roll in chat exactly as v1's host paths do. Each case runs v1's own code ({@link OnlineSessionServer#editDamageDice}
- * for damageDice, damageDiceBelow and rerollAnyDie, {@link WarriorAutomation#rerollOnes} for rerollResourceDice) and the v2 batch on
- * an identical roll with an identically seeded die roller, and compares the edited roll. Only the report wording differs (v2's
- * generic "die" and "Roll total"), which is documented in the inventory.
+ * The dice triggers of the maintained catalogs (read from dmmap-daggerheart, as the host reads them) on a roll in chat: an
+ * {@code anyPool} edit (a die of any pool, a subtracted one included) is authorized only by a step that declares it.
  */
 class AutomationBatchDiceTriggersTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();

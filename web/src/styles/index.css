@@ -1,0 +1,9 @@
+/* All stylesheets of the browser client in cascade order: at equal specificity a later file wins over an earlier
+   one. Keep the order when adding a file; see docs/ARCHITECTURE.md, "Browser client". */
+@import './base.css';
+@import './map-ui.css';
+@import './app.css';
+@import './chat.css';
+@import './compendium.css';
+@import './entry-editor.css';
+@import '../daggerheart/sheet.css';

@@ -17,10 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The death-move sources the maintained catalogs ship as v2 (a passive {@code deathMove} declaration, the
- * source's use as its {@code counter}) resolve exactly as their archived v1 originals do ({@link V1Catalogs}): the death-move dialog's
- * options, every move with the same dice, the uses they spend (v1 {@code usage}, the v2 counter in the saved automation state) and the
- * sheet they leave. The ward a v2 Life Ward gives is a Life Ward to the death resolution ({@link DeathMoves#isLifeWard}).
+ * The death-move sources the maintained catalogs ship (a passive {@code deathMove} declaration, the source's use as its
+ * {@code counter}): the uses they spend (the counter in the saved automation state, or the {@code usage} map for a row without an
+ * instance ID), a source the host cannot validate, and the ward a Life Ward gives, which is a Life Ward to the death resolution
+ * ({@link DeathMoves#isLifeWard}).
  */
 class DeathMoveSourcesTest {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -63,7 +63,7 @@ class DeathMoveSourcesTest {
         return DeathMoveService.deathSources(sheet, (java.util.function.Function<String, JsonNode>) null);
     }
 
-    /** The sheet without the use records, which v1 keeps in {@code usage} and v2 in its saved automation state. */
+    /** The sheet without the use records, kept in {@code usage} or in the saved automation state. */
     private static JsonNode withoutUses(ObjectNode sheet) {
         ObjectNode copy = sheet.deepCopy();
         copy.remove("usage");
@@ -72,12 +72,6 @@ class DeathMoveSourcesTest {
             for (JsonNode row : copy.path(field)) ((ObjectNode) row).remove("automation");
         ((ObjectNode) copy.path("activeArmor")).remove("automation");
         return copy;
-    }
-
-    /** The uses spent by key: v1's usage, or the v2 counter of the source whose row holds that instance. */
-    private static int uses(ObjectNode sheet, String key, String instance) {
-        return sheet.path("usage").path(key).path("used").asInt(0)
-                + sheet.path("automationState").path("sources").path(instance).path("counters").path("source").path("used").asInt(0);
     }
 
     private static ObjectNode request(String move) {
@@ -98,70 +92,70 @@ class DeathMoveSourcesTest {
     }
 
     /**
-     * Hydrate, then save: a character saved while Battle-Hardened was v1 keeps its spent use in v1's usage (and the browser's legacy
-     * mirror). Once its row holds the v2 copy the host reads that use until the browser's next sync seeds the v2 record, and a use the
-     * host spends seeds the record as the browser would, so the next save keeps it.
+     * Hydrate, then save: a character whose spent Battle-Hardened use is in the {@code usage} map (and the browser's legacy
+     * mirror) keeps it: the host reads that use until the browser's next sync seeds the source's record, and a use the host spends
+     * seeds the record as the browser would, so the next save keeps it.
      */
     @Test
-    void aUseSpentWhileTheSourceWasV1StillCountsAfterItsRowBecomesV2() throws Exception {
-        ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
-        v2.putObject("usage").putObject("card:Battle-Hardened").put("used", 1).put("per", "longRest");
-        ObjectNode legacy = v2.putObject("automationState").put("version", 1).putObject("sources").putObject("card-1");
+    void aUseRecordedInTheUsageMapStillCountsForTheAutomatedRow() throws Exception {
+        ObjectNode hero = sheet(Path.of("dmmap-daggerheart"));
+        hero.putObject("usage").putObject("card:Battle-Hardened").put("used", 1).put("per", "longRest");
+        ObjectNode legacy = hero.putObject("automationState").put("version", 1).putObject("sources").putObject("card-1");
         legacy.putObject("source").put("kind", "card").put("name", "Battle-Hardened");
         legacy.put("legacy", true).putObject("counters").putObject("source").put("used", 1).put("per", "longRest");
-        assertEquals("No uses left until a long rest", take(v2, request("battleHardened"), 1).error());
-        v2.remove("usage");
-        assertEquals(null, take(v2, request("battleHardened"), 1).error());
-        JsonNode record = v2.path("automationState").path("sources").path("card-1");
+        assertEquals("No uses left until a long rest", take(hero, request("battleHardened"), 1).error());
+        hero.remove("usage");
+        assertEquals(null, take(hero, request("battleHardened"), 1).error());
+        JsonNode record = hero.path("automationState").path("sources").path("card-1");
         assertFalse(record.has("legacy"));
         assertEquals(1, record.path("counters").path("source").path("used").asInt());
         // The saved sheet (as the browser saves it back) still blocks a second use.
-        ObjectNode saved = (ObjectNode) JSON.readTree(v2.toString());
+        ObjectNode saved = (ObjectNode) JSON.readTree(hero.toString());
         ((ObjectNode) saved.path("hp")).put("on", 6);
         assertEquals("No uses left until a long rest", take(saved, request("battleHardened"), 2).error());
     }
 
-    /** A v2 copy the host cannot validate leaves out only that source, with a note; every other move stays available. */
+    /** A source copy the host cannot validate leaves out only that source, with a note; every other move stays available. */
     @Test
-    void aV2CopyTheHostCannotValidateIsLeftOutWithANoteAndNeverBlocksDeath() throws Exception {
-        ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
-        for (JsonNode rule : v2.path("loadout").path(0).path("automation").path("rules"))
+    void aCopyTheHostCannotValidateIsLeftOutWithANoteAndNeverBlocksDeath() throws Exception {
+        ObjectNode hero = sheet(Path.of("dmmap-daggerheart"));
+        for (JsonNode rule : hero.path("loadout").path(0).path("automation").path("rules"))
             for (JsonNode step : rule.path("steps"))
                 if ("deathMove".equals(step.path("type").asText()) && step.has("kind")) ((ObjectNode) step).put("kind", "lifeWard");
         List<String> problems = new java.util.ArrayList<>();
-        List<DeathMoves.Source> sources = DeathMoveService.deathSources(v2, null, problems);
+        List<DeathMoves.Source> sources = DeathMoveService.deathSources(hero, null, problems);
         assertEquals(8, sources.size());
         assertTrue(sources.stream().noneMatch(source -> source.name().equals("Battle-Hardened")));
         assertEquals(1, problems.size());
         assertTrue(problems.get(0).contains("Battle-Hardened"), problems.get(0));
         assertTrue(problems.get(0).contains("lifeWard death move is declared by an effect"), problems.get(0));
-        JsonNode options = DeathMoves.options(v2, sources, problems);
+        JsonNode options = DeathMoves.options(hero, sources, problems);
         assertEquals(problems.get(0), options.path("problems").path(0).asText());
-        assertEquals("This death move is not available on the character.", take(v2.deepCopy(), request("battleHardened"), 1).error());
-        assertEquals(null, take(v2, request("avoid"), 1).error());
+        assertEquals("This death move is not available on the character.", take(hero.deepCopy(), request("battleHardened"), 1).error());
+        assertEquals(null, take(hero, request("avoid"), 1).error());
     }
 
     /**
-     * A row saved before it had an instance ID (an old sheet whose row the host reads as the v2 catalog copy) keeps its use in
-     * v1's usage: Battle-Hardened and Blessed still work, once, and never block the other moves.
+     * A row saved before it had an instance ID (an old sheet whose row the host reads as the catalog copy) keeps its use in
+     * the {@code usage} map: Battle-Hardened and Blessed still work, once, and never block the other moves.
      */
     @Test
-    void aRowWithoutAnInstanceIdKeepsItsUseInV1Usage() throws Exception {
-        ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
-        for (JsonNode row : v2.path("loadout")) ((ObjectNode) row).remove("instanceId");
-        ((ObjectNode) v2.path("activeArmor")).remove("instanceId");
-        assertEquals(9, sources(v2).size());
-        assertEquals(null, take(v2, request("battleHardened"), 1).error());
-        assertEquals(1, v2.path("usage").path("card:Battle-Hardened").path("used").asInt());
-        assertFalse(v2.has("automationState"));
-        ((ObjectNode) v2.path("hp")).put("on", 6);
-        assertEquals("No uses left until a long rest", take(v2, request("battleHardened"), 2).error());
-        assertEquals(null, take(v2, request("risk").put("blessedHope", 1), 3).error());
-        assertEquals(1, v2.path("usage").path("armor:Hallowed Heroplate").path("used").asInt());
+    void aRowWithoutAnInstanceIdKeepsItsUseInTheUsageMap() throws Exception {
+        ObjectNode hero = sheet(Path.of("dmmap-daggerheart"));
+        for (JsonNode row : hero.path("loadout")) ((ObjectNode) row).remove("instanceId");
+        ((ObjectNode) hero.path("activeArmor")).remove("instanceId");
+        assertEquals(9, sources(hero).size());
+        assertEquals(null, take(hero, request("battleHardened"), 1).error());
+        assertEquals(1, hero.path("usage").path("card:Battle-Hardened").path("used").asInt());
+        assertFalse(hero.has("automationState"));
+        ((ObjectNode) hero.path("hp")).put("on", 6);
+        assertEquals("No uses left until a long rest", take(hero, request("battleHardened"), 2).error());
+        assertEquals(null, take(hero, request("risk").put("blessedHope", 1), 3).error());
+        assertEquals(1, hero.path("usage").path("armor:Hallowed Heroplate").path("used").asInt());
     }
 
     @Test
-    void aV2EffectDeclaringALifeWardIsALifeWard() throws Exception {
+    void anEffectDeclaringALifeWardIsALifeWard() throws Exception {
         JsonNode card = entry(Path.of("dmmap-daggerheart"), "domain-cards.json", "life-ward");
         JsonNode ward = null;
         for (JsonNode rule : card.path("automation").path("rules"))

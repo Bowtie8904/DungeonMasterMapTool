@@ -78,7 +78,7 @@ class AncestryReplacementTest {
     }
 
     @Test
-    void theHostLeavesTheSheetV1sReplaceAncestryLeaves() throws Exception {
+    void theHostLeavesTheSheetWithTheReplacedAncestry() throws Exception {
         JsonNode scenarios = scenarios();
         assertEquals(4, scenarios.size());
         for (JsonNode scenario : scenarios) {
@@ -148,7 +148,7 @@ class AncestryReplacementTest {
     }
 
     @Test
-    void aV2CreationDeclarationIsReversedAndApplied() throws Exception {
+    void aCreationDeclarationIsReversedAndApplied() throws Exception {
         ObjectNode v2 = (ObjectNode) MAPPER.readTree("{\"rules\":[{\"id\":\"creation\",\"trigger\":{\"type\":\"passive\"},"
                 + "\"steps\":[{\"type\":\"creation\",\"hp\":1,\"evasion\":2}]}]}");
         assertEquals(1, AncestryReplacement.grant(v2, "hp"));

@@ -48,12 +48,12 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     }
 
     /**
-     * V2 help rules help through the batch: the host gives the ally a v2 help effect with the die raised by the helper's v2
-     * declarations (Epic Poetry's d10) and the helper's Experiences (Tactician), gives the v2 Love Guard's Evasion once per scene by
-     * spending its counter, and posts v1's Help an Ally announcement instead of an action report.
+     * Help rules help through the batch: the host gives the ally a help effect with the die raised by the helper's declarations
+     * (Epic Poetry's d10) and the helper's Experiences (Tactician), gives Love Guard's Evasion once per scene by spending its
+     * counter, and posts the Help an Ally announcement instead of an action report.
      */
     @Test
-    void v2HelpRulesHelpThroughTheBatchWithTheirDieEvasionAndAnnouncement() throws Exception {
+    void helpRulesHelpThroughTheBatchWithTheirDieEvasionAndAnnouncement() throws Exception {
         for (String id : List.of("helper", "ally")) {
             campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
             ObjectNode sheet = sageArcanaSheet(id.equals("helper") ? new String[]{"Tactician"} : new String[]{});
@@ -127,11 +127,11 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The v2 Eloquent helps without Hope by spending its once-per-session use, and the v2 Enchanted Aid helps only a
-     * Spellcast action (its batch op and the host-built effect both carry spellcastOnly), as v1's help request did.
+     * Eloquent helps without Hope by spending its once-per-session use, and Enchanted Aid helps only a Spellcast action (its
+     * batch op and the host-built effect both carry spellcastOnly).
      */
     @Test
-    void v2EloquentHelpsFreeOncePerSessionAndEnchantedAidHelpsOnlySpellcasts() throws Exception {
+    void eloquentHelpsFreeOncePerSessionAndEnchantedAidHelpsOnlySpellcasts() throws Exception {
         helpParty("Eloquent", "Enchanted Aid");
         String cookie = cookie();
         ObjectNode eloquent = helpBatch("feature-0", "Eloquent", "feature", "action-help", 6, 3);
@@ -166,11 +166,10 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The v2 Enchanted Aid swaps an ally's Spellcast Duality dice once per long rest, independently of its help (which spends no
-     * use), as v1's swap did.
+     * Enchanted Aid swaps an ally's Spellcast Duality dice once per long rest, independently of its help (which spends no use).
      */
     @Test
-    void v2EnchantedAidSwapsAnAllysSpellcastDiceOncePerLongRestBesideItsHelp() throws Exception {
+    void enchantedAidSwapsAnAllysSpellcastDiceOncePerLongRestBesideItsHelp() throws Exception {
         helpParty("Enchanted Aid");
         String cookie = cookie();
         Inbox inbox = new Inbox();
@@ -232,7 +231,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
 
     /**
      * The ally's help option with a helper Experience commits after the send: the ally's Hope spend and the help effect's
-     * removal apply to the ally's host sheet in one batch, as v1's transactional roll paid and consumed them.
+     * removal apply to the ally's host sheet in one batch.
      */
     @Test
     void theAllysHelpOptionPaysTheExperienceHopeAndRemovesTheHelpOnTheHost() throws Exception {
@@ -258,11 +257,11 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     }
 
     /**
-     * A roll with a v2 help is sent first through the ordinary roll path (no host request before it): it carries the helper
-     * die, which the host pools with the roller's own advantage die (only the highest counts) and records as v1's roll did.
+     * A roll with a help is sent first through the ordinary roll path (no host request before it): it carries the helper
+     * die, which the host pools with the roller's own advantage die (only the highest counts) and records on the roll.
      */
     @Test
-    void aV2HelpRollIsSentFirstAndPoolsTheHelperDie() throws Exception {
+    void aHelpRollIsSentFirstAndPoolsTheHelperDie() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId(playerId()).build());
         ObjectNode sheet = sageArcanaSheet();
         sheet.putArray("effects").add(HelpAllyRules.v2Effect("help-1", "helper", "Helper", 8, false, List.of()));
@@ -292,11 +291,11 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The DM dialog creates a typed v2 instance; the host reads its uses through its use state, a plain roll of a
-     * v2 DM effect's option is not refused as a v1 host-rolled option, and its options are not host options.
+     * The DM dialog creates a typed effect instance; the host reads its uses through its use state, a plain roll of a
+     * DM effect's option is not refused as a legacy host-rolled option, and its options are not host options.
      */
     @Test
-    void dmEffectsAreCreatedAsV2InstancesWhoseOptionsCommitAfterTheRoll() throws Exception {
+    void dmEffectsAreCreatedAsInstancesWhoseOptionsCommitAfterTheRoll() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("blessed").name("Blessed").ownerId(playerId()).build());
         store.saveSheet(campaign.getId(), "blessed", sageArcanaSheet("Flight").toString());
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Rally Die").put("kind", "buff").put("until", "scene").put("uses", 2);
@@ -312,7 +311,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
         ObjectNode roll = body.putObject("transactionalRoll").put("ref", "v2-rally").put("kind", "duality")
                 .put("expression", "2d12+1d6").put("source", "action");
         roll.putArray("hostOptions").addObject().put("key", "effect:" + effect.path("id").asText()).put("id", "part-0");
-        assertEquals(400, featureHttp(cookie, body).statusCode(), "a v2 DM option is not a host-rolled v1 option");
+        assertEquals(400, featureHttp(cookie, body).statusCode(), "a DM effect option is not a legacy host-rolled option");
         Inbox inbox = new Inbox();
         WebSocket socket = connect(cookie, inbox);
         try {
@@ -325,8 +324,8 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     }
 
     /**
-     * The DM creates "-1d6 to attack rolls" again, as a v2 effect whose automatic before-roll rule subtracts the die. The
-     * player's attack roll carries it as v1 did (a negative dice term, contribution "0-1d6"), and the host rolls it as a subtracted
+     * The DM creates "-1d6 to attack rolls" again, as an effect whose automatic before-roll rule subtracts the die. The
+     * player's attack roll carries it (a negative dice term, contribution "0-1d6"), and the host rolls it as a subtracted
      * die: a negative face that lowers the total, like a disadvantage die.
      */
     @Test

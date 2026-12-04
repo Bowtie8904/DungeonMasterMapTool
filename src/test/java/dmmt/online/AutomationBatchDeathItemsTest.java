@@ -15,11 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The batches the v2 runtime builds for the Doomsday Potion (rolls, the scars core track, an HP clear held by the healing
+ * The batches the browser runtime builds for the Doomsday Potion (rolls, the scars core track, an HP clear held by the healing
  * floor, Stress, the Invincible effect and the potion used up) and for Life Ward (3 Hope and the ward effect, stacking
  * replaceSourceEverywhere), pinned by the browser test {@code rd4-death.test.ts} in {@code rd4-death-batches.json}, apply on the host
- * and leave the sheets as v1 did ({@code rollDoomsday}, then {@code syncDeathState}; v1's host Life Ward branch with
- * {@code removeLifeWards}). The host's death resolution reads the applied ward as a Life Ward.
+ * and leave the sheets as each scenario's {@code expected} says (the death state synchronized after the scars change). The host's
+ * death resolution reads the applied ward as a Life Ward.
  */
 class AutomationBatchDeathItemsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -45,7 +45,7 @@ class AutomationBatchDeathItemsTest {
     }
 
     @Test
-    void batchesLeaveTheSheetsAsV1Did() throws Exception {
+    void batchesLeaveTheSheetsAsExpected() throws Exception {
         JsonNode scenarios = scenarios();
         assertEquals(4, scenarios.size());
         for (JsonNode scenario : scenarios) {
@@ -60,7 +60,7 @@ class AutomationBatchDeathItemsTest {
                 if (expected.has("stress")) assertEquals(expected.path("stress").asInt(), sheet.path("stress").path("on").asInt(), at + " Stress");
                 if (expected.has("scars")) assertEquals(expected.path("scars").asInt(), sheet.path("scars").asInt(), at + " scars");
                 if (expected.has("hope")) assertEquals(expected.path("hope").asInt(), sheet.path("hope").path("on").asInt(), at + " Hope");
-                // The host's death-state follow-up after the scars change crosses out the Hope slots, as v1's syncDeathState.
+                // The host's death-state follow-up after the scars change crosses out the Hope slots.
                 if (expected.has("hopeSlots"))
                     assertEquals(expected.path("hopeSlots").asInt(), sheet.path("hope").path("slots").asInt(), at + " Hope slots");
                 if (expected.has("qty")) assertEquals(expected.path("qty").asInt(), sheet.path("inventory").path(0).path("qty").asInt(), at + " potions");

@@ -14,10 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The batches the v2 runtime builds for the converted Stunning Sunlight roll trigger, pinned by the browser test
- * {@code k3-splendor.test.ts} in {@code k3-sunlight-batches.json}, apply on the host and leave the sheet as v1's host did:
- * {@code OnlineSessionServer.resolveSplendorAction} pays the chosen Hope (the damage it rolls is only reported). The fixture's
- * {@code expected} is v1's result for the same amount, computed by the browser test from a restatement of that host code.
+ * The batches the browser runtime builds for the Stunning Sunlight roll trigger, pinned by the browser test
+ * {@code k3-splendor.test.ts} in {@code k3-sunlight-batches.json}, apply on the host and leave the sheet as each scenario's
+ * {@code expected} says: the chosen Hope is paid (the damage it rolls is only reported).
  */
 class AutomationBatchSplendorSunlightTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -38,7 +37,7 @@ class AutomationBatchSplendorSunlightTest {
     }
 
     @Test
-    void batchesOfTheV2RuntimeLeaveTheSheetAsV1sHostDid() throws Exception {
+    void batchesLeaveTheSheetAsExpected() throws Exception {
         JsonNode scenarios = TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile()));
         assertEquals(2, scenarios.size());
         for (int i = 0; i < scenarios.size(); i++) {

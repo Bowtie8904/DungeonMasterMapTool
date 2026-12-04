@@ -86,7 +86,7 @@ class DmCustomEffectInstancesTest {
 
     /** A saved player sheet that changes or drops a DM effect is refused (DmEffectProtection), except at its rest expiry. */
     @Test
-    void protectionAndRestExpiryCoverV2Instances() throws Exception {
+    void protectionAndRestExpiryCoverEffectInstances() throws Exception {
         ObjectNode before = sheet();
         ((ArrayNode) before.path("effects")).add(fixtureCase("Fortified").path("v2").deepCopy());
         ObjectNode edited = before.deepCopy();

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@code Effect.lockedHp}, the HP a rest-long effect keeps marked (Blood Hunter's Volatile Toxins). The browser evaluates
- * the field and the batch carries the whole number; the host stores it on the effect instance as v1 stored it, where it raises the
+ * the field and the batch carries the whole number; the host stores it on the effect instance, where it raises the
  * healing floor ({@code DeathMoves.hpHealingFloor}, which every clear of HP stops at) and is refused unless it is a whole number from
  * 1 to 1000 on an effect that lasts until rest.
  */
@@ -63,7 +63,7 @@ class AutomationBatchLockedHpTest {
         assertEquals(1, lock.path("lockedHp").asInt());
         assertEquals("rest", lock.path("until").asText());
         assertEquals("pc-1", lock.path("sourceActorId").asText());
-        // v1 stored the same field on its effect: the floor is the permanent HP plus the locked HP, never above the slots.
+        // The floor is the permanent HP plus the locked HP, never above the slots.
         assertEquals(2, DeathMoves.hpHealingFloor(sheet));
         sheet.withObject("/hp").put("on", 5);
         assertEquals(3, DeathMoves.clearHp(sheet, 100));

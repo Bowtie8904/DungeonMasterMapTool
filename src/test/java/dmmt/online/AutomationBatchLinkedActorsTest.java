@@ -17,12 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Host-linked actor data. The batches the v2 runtime builds for converted target actions, Close-Knit's transferHope, Aid of
+ * Host-linked actor data. The batches the browser runtime builds for target actions, Close-Knit's transferHope, Aid of
  * the Spirits' distributeHope, the Splendor healing kinds and the Summoner entries, pinned by the browser test {@code k7-host-linked-actors.test.ts} in
  * {@code k7-host-linked-batches.json}, apply on the host to the acting character's and the other characters' live sheets in one
- * batch and leave them as v1's host did ({@code OnlineSessionServer.handleFeature}, {@code resolveSplendorAction}). The fixture's
- * {@code expected} is v1's result, computed by the browser test from a restatement of that host code. A change staged from a stale
- * host-linked copy is refused (409).
+ * batch and leave them as each scenario's {@code expected} says. A change staged from a stale host-linked copy is refused (409).
  */
 class AutomationBatchLinkedActorsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -48,7 +46,7 @@ class AutomationBatchLinkedActorsTest {
     }
 
     @Test
-    void batchesChangeTheOtherCharactersLiveSheetsAsV1sHostDid() throws Exception {
+    void batchesChangeTheOtherCharactersLiveSheetsAsExpected() throws Exception {
         JsonNode scenarios = scenarios();
         assertEquals(13, scenarios.size());
         for (JsonNode scenario : scenarios) {
@@ -102,7 +100,7 @@ class AutomationBatchLinkedActorsTest {
         }
     }
 
-    /** Sparing Touch's two actions share one use per long rest (v1 devoutSparingTouchHasTwoSharedUses...): a second use is refused. */
+    /** Sparing Touch's two actions share one use per long rest: a second use is refused. */
     @Test
     void aSharedUseIsSpentOnceAndASecondUseIsRefused() throws Exception {
         JsonNode scenario = scenarios().get(4);

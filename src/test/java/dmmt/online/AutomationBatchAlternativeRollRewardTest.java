@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * An alternative roll reward ({@code rollReward {instead: true}}, v1's {@code hopeReward}) closes the posted roll's one reward
+ * An alternative roll reward ({@code rollReward {instead: true}}) closes the posted roll's one reward
  * claim in the batch's own transaction, under the checks of the standard claim ({@code OnlineSessionServer.handleRollReward}): the
  * roller's own duality roll with Hope, not critical, not a reaction and not claimed yet. The rule must be an optional after-roll rule of
  * the run's source with that step, and a failing batch leaves the roll as it was.
