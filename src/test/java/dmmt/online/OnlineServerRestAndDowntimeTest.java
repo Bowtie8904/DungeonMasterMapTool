@@ -23,7 +23,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     /**
      * The live Unleash Chaos is v2 (castTokens records the spent tokens on the cast roll, `requestRoll.record`). Its
      * session refill runs on the host as v1's did; the cast's token spend and the recorded roll commit through the batch
-     * (AutomationBatchZ4Test, z4-batches.json), and the damage reads the cast's own record in the browser (z4-remaining.test.ts). The
+     * (AutomationBatchArmorClearAndTokensTest, z4-batches.json), and the damage reads the cast's own record in the browser (z4-remaining.test.ts). The
      * v1 host path above is pinned to the v1 catalog.
      */
     @Test

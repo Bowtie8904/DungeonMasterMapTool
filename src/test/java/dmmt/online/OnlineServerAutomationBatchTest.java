@@ -245,7 +245,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     }
 
     /**
-     * G2d: the consequences of an after-roll rule (payment, item, Fear) commit with the change of the roll in chat in one
+     * The consequences of an after-roll rule (payment, item, Fear) commit with the change of the roll in chat in one
      * transaction, like the v1 host applies them with the trigger; a stale item or Fear changes nothing, roll included.
      */
     @Test
@@ -325,7 +325,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     }
 
     /**
-     * G2b end to end: the converted Endless Charisma and Support Tank (shared fixture, asserted against convert-v1.ts by
+     * End to end: the converted Endless Charisma and Support Tank (shared fixture, asserted against convert-v1.ts by
      * g2b-parity.test.ts) claim the roll in chat through the automation batch like v1's featureUses. The claims persist with the
      * roll and reach every client, a second rule of the claim group, a repeated or duplicate batch and a batch after a reconnect
      * are rejected unchanged, and an ally rule applies to another character's roll only. The roll carries its host-derived identity.

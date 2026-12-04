@@ -30,7 +30,7 @@ class LinkedGrantsTest {
         }
     }
 
-    /** A sheet the stat rules can read (as DmCustomEffectsV2Test's). */
+    /** A sheet the stat rules can read (as DmCustomEffectInstancesTest's). */
     private static ObjectNode sheet() {
         return Sheets.character().level(2).put("evasion", 10).track("hp", 0, 6, 12).track("stress", 0, 6, 12).build();
     }

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Task J3: the {@code borrowCard} batch operation. The batch checks its shape and its source and hands the borrowing to the caller
- * (which holds the campaign and the catalog); the host cases are in {@code OnlineSessionServerTest}.
+ * (which holds the campaign and the catalog); the host cases are in {@code OnlineServerFeaturesTest}.
  */
 class AutomationBatchBorrowCardTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();

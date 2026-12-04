@@ -214,7 +214,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     }
 
     /**
-     * A character last saved before RD4 (its Battle-Hardened and Hallowed Heroplate rows hold the v1 copies, without instance
+     * A character saved with v1 copies (its Battle-Hardened and Hallowed Heroplate rows hold the v1 copies, without instance
      * IDs) while the host's catalog holds the v2 copies: every death move still works, and the sources' uses still count once.
      */
     @Test

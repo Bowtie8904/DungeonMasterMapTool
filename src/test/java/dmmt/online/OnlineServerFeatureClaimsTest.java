@@ -332,7 +332,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     /**
-     * Released the Warlock class entry as v2: its Favor reward is the I8 alternative claim (rule hope-reward-favor), which gains
+     * The v2 Warlock class entry: its Favor reward is the alternative claim (rule hope-reward-favor), which gains
      * Favor at full Hope and closes the roll's one claim in the same host transaction (v1's /api/roll-reward "favor" finds no v1 source).
      */
     @Test
@@ -371,7 +371,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
             assertEquals(13, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("favor").asInt());
             // The v1 test's other outcomes: the host refuses the alternative on a roll with Fear, a critical and a reaction (the claim's
             // own checks). A missed difficulty is the rule's condition, which the roll card checks (the host does not re-check rule
-            // conditions, user decision): i8-parity.test.ts offers no Favor button there, as v1.
+            // conditions): i8-parity.test.ts offers no Favor button there, as v1.
             for (int i = 0; i < 3; i++) {
                 ObjectNode other = rewardRoll(5601 + i, i == 0 ? 2 : 10, i == 1 ? 10 : 3);
                 other.put("source", i == 2 ? "reaction" : "action");
@@ -454,7 +454,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         } finally { ws.abort(); }
     }
 
-    // ---- K4: the converted (v2) Troubadour songs over the real host path, against v1's song tests above ----
+    // ---- The converted (v2) Troubadour songs over the real host path, against v1's song tests above ----
 
     /** A v2 song claim batch the claimant's sheet sends for the claim rule {@code benefit} of the song source {@code key}. */
     private ObjectNode songClaim(JsonNode message, String caster, String key, String song, String benefit, String label,
@@ -600,7 +600,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         return dmMessages.stream().filter(m -> m.path("actionBenefits").isObject()).toList().getLast();
     }
 
-    // ---- G3c: Share the Burden. v1's claimActionBenefit moves the claimant's Stress to the caster and gains the caster's Hope; the
+    // ---- Share the Burden. v1's claimActionBenefit moves the claimant's Stress to the caster and gains the caster's Hope; the
     // v2 claim rule does the same through a claim batch that also changes the inviting character (g3c-transfer.json, produced and
     // checked by web/src/daggerheart/g3c-transfer.test.ts).
 
@@ -798,7 +798,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
      * The live Werewolf is v2, so Wolf Form's "mark Stress" roll trigger is its after-roll rule trigger-hope-stress, claimed
      * through the v2 batch. The host pays the Stress once per roll and rejects a duplicate, as v1. Its condition (Wolf Form held, a
      * Hope result or a critical) is checked by the browser that offers the chat button; by the user's decision the host does not
-     * re-check v2 after-roll conditions (see the R3 note), so the v1 test above keeps pinning the v1 host path.
+     * re-check v2 after-roll conditions, so the v1 test above keeps pinning the v1 host path.
      */
     @Test
     void liveV2WolfFormClaimsItsStressTriggerOncePerRoll() throws Exception {
@@ -842,7 +842,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
 
     /**
      * The converted Pummeljoy (a v2 roll reward bonus rule) gives the same single claim as the v1 test above. The client
-     * names the applicable rule; the host reads its amounts through the P4 accessor and rejects a name that is no reward rule.
+     * names the applicable rule; the host reads its amounts through the source accessor and rejects a name that is no reward rule.
      */
     @Test
     void convertedCriticalMeleeRewardJoinsTheSingleClaimLikeV1() throws Exception {

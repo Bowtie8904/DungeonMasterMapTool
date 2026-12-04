@@ -56,10 +56,10 @@ abstract class OnlineServerTestBase {
     final List<Double> rotations = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile Path compendiumDir;
 
-    /** The maintained catalogs as served (R3: converting entries are v2). */
+    /** The maintained catalogs as served. */
     static final Path LIVE = Path.of("dmmap-daggerheart");
 
-    /** The catalog folder the tests read (the live one; the pre-R3 v1 catalogs and their tests are gone). */
+    /** The catalog folder the tests read: the maintained one. */
     final Path catalogs = LIVE;
     String guardedCookie;
     volatile OnlineSessionServer.MoveResult drawingResult = OnlineSessionServer.MoveResult.accepted();
@@ -496,7 +496,7 @@ abstract class OnlineServerTestBase {
     }
 
     // The v1 Witch host grants (witchGrant markers, endOnMarkedHp) were retired with WitchEffects; their v2 forms are
-    // checked by LinkedGrantsTest, Z1HostTest and HostEffectLifecycleTest.
+    // checked by LinkedGrantsTest, WitchItemsAndLinkedPoolsTest and HostEffectLifecycleTest.
 
     ObjectNode warriorSheet(String subclass) throws Exception {
         ObjectNode sheet = communitySheet("Seaborne");
@@ -663,7 +663,7 @@ abstract class OnlineServerTestBase {
         return response.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
     }
 
-    // ---- G3b2: v2 chat claims over the real host path, against v1's claim path ----
+    // ---- v2 chat claims over the real host path, against v1's claim path ----
     // The claim batches are the ones the claimant's sheet sends for the converted claim rules (g3b2-claims.json, produced and
     // checked by web/src/daggerheart/g3b2-claims.test.ts); only the report's message identity and the claimant are filled in.
 

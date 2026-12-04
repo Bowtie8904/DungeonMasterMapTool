@@ -139,7 +139,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
 
     @Test
     void v2ChatRollConsequenceIsShownWithTheHostTotalLikeV1FeatureRolls() throws Exception {
-        // Automation v2 (G2c): a chat roll's consequence is the line v1's host-rolled feature roll showed under the source's name.
+        // A chat roll's consequence is the line v1's host-rolled feature roll showed under the source's name.
         store.saveSheet(campaign.getId(), "siphon", splendorActor("siphon", "Troublemaker").toString());
         String cookie = cookie();
         Inbox inbox = new Inbox();
@@ -378,7 +378,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     private static JsonNode z1Scenario(String name) throws Exception {
         for (JsonNode scenario : MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/z1-witch-linked.json").toFile()))
             if (name.equals(scenario.path("name").asText())) return scenario;
-        throw new AssertionError("No Z1 scenario " + name);
+        throw new AssertionError("No witch scenario " + name);
     }
 
     private JsonNode hydratedSheet(String cookie, String actor) throws Exception {
@@ -1083,7 +1083,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     }
 
     /**
-     * G2a end to end: the converted Nemesis (shared fixture, asserted against convert-v1.ts by g2a-entries-parity.test.ts) swaps a
+     * End to end: the converted Nemesis (shared fixture, asserted against convert-v1.ts by g2a-entries-parity.test.ts) swaps a
      * posted attack through the automation batch exactly as the v1 trigger does, persists and broadcasts the roll, rejects a stale
      * or repeated change, and is never read as v1 by the feature endpoint.
      */
@@ -1152,12 +1152,12 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
             ObjectNode other = (ObjectNode) request.deepCopy();
             ((ObjectNode) other.path("roll")).set("rolls", update.path("rolls").deepCopy());
             ((ObjectNode) other.path("operations").get(0)).put("operation", "reroll").put("die", "hope");
-            // G2b: the rule already claimed this roll, which the host checks before the operations (AutomationBatchPostedRollTest
+            // The rule already claimed this roll, which the host checks before the operations (AutomationBatchPostedRollTest
             // covers the rejection of a change the rule does not make).
             var claimed = automationBatchHttp(cookie, other);
             assertEquals(409, claimed.statusCode());
             assertTrue(claimed.body().contains("already used on that roll"), claimed.body());
-            // F1: a run without a report of its own (reports: []) still shows the host's lines about the roll it changed. G2b: the
+            // A run without a report of its own (reports: []) still shows the host's lines about the roll it changed. The
             // rule already claimed the first roll, so this runs on a fresh one.
             JsonNode fresh = null;
             for (int i = 0; i < 20 && fresh == null; i++) {
@@ -1246,7 +1246,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live v2 path of Beastbound's "Build on companion success" (the catalog entry is v2 since J2). The batch the
+     * The live v2 path of Beastbound's "Build on companion success" (the catalog entry is v2). The batch the
      * browser runtime builds for the after-roll rule (pinned by j2-companion-parity.test.ts) commits through the batch endpoint on
      * a posted companion command roll, persists the advantage effect, and a second claim of the same roll is refused.
      */
