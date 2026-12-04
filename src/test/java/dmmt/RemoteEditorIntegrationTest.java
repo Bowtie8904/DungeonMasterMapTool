@@ -333,8 +333,8 @@ class RemoteEditorIntegrationTest {
         var executor = new AtomicReference<java.util.concurrent.ThreadPoolExecutor>();
         onFx(() -> {
             var app = application("worker-opt-in.ini");
-            assertNull(get(app, "remoteSessionWorker"));
-            var worker = (java.util.concurrent.ThreadPoolExecutor) invoke(app, "remoteSessionWorker");
+            assertNull(app.remoteSession.remoteSessionWorker);
+            var worker = (java.util.concurrent.ThreadPoolExecutor) app.remoteSession.remoteSessionWorker();
             executor.set(worker);
             assertEquals(0, worker.getPoolSize(), "Even opening setup must not start preparation threads by itself.");
             assertTrue(worker.allowsCoreThreadTimeOut());
@@ -464,7 +464,7 @@ class RemoteEditorIntegrationTest {
                 invoke(f.client, "remoteReplicaFrameBoundary");
                 assertEquals(2, ((AppSettings) get(f.host.app, "preferences")).getDouble("player.tileInches", 0));
                 assertEquals(1, tile.getValue());
-                invoke(f.host.app, "remoteSessionLifecycleBoundary");
+                f.host.app.remoteSession.remoteSessionLifecycleBoundary();
                 assertEquals(2, tile.getValue());
             } finally {
                 set(f.client, "stopping", true);

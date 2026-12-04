@@ -204,7 +204,7 @@ final class LightEditing {
                     app.state.getProject().getMap().getGrid().getPixelsPerCell())));
             payload.set("after", mapper.valueToTree(settings));
             app.remoteOperationLink.command("actorLights", "update", payload).whenComplete((reply, failure) -> Platform.runLater(() -> {
-                if (failure != null) app.reportRemoteError(new IOException("Could not change character light.", failure));
+                if (failure != null) app.remoteSession.reportRemoteError(new IOException("Could not change character light.", failure));
                 else app.status(label + ".");
             }));
             return;

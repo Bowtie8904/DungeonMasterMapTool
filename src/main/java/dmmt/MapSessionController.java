@@ -223,9 +223,9 @@ final class MapSessionController {
         folder.setId("remote-save-folder");
         var browse = new Button("Browse host");
         browse.setOnAction(event -> dmmt.ui.RemoteDirectoryWindow.show(dialog.getDialogPane().getScene().getWindow(),
-                query -> app.remoteConnectionController == null
+                query -> app.remoteSession.remoteConnectionController == null
                         ? java.util.concurrent.CompletableFuture.failedFuture(new IOException("Host folder browsing is unavailable."))
-                        : app.remoteConnectionController.directories(query),
+                        : app.remoteSession.remoteConnectionController.directories(query),
                 selected -> { if (dialog.isShowing()) folder.setText(selected); }));
         dialog.getDialogPane().setContent(new VBox(10,
                 new Label("Name and destination in A's map library. Nothing is saved on this PC."),

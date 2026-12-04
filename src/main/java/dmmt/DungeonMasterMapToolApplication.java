@@ -205,7 +205,7 @@ public class DungeonMasterMapToolApplication extends Application {
     final EditorState state = new EditorState();
     private LocalApiServer localApiServer;
     private DmControlApi controlApi;
-    private RemoteWorkspaceHost remoteWorkspaceHost;
+    RemoteWorkspaceHost remoteWorkspaceHost;
     RemoteWorkspaceReplica remoteWorkspaceReplica;
     dmmt.remote.RemoteOperationLink remoteOperationLink;
     dmmt.remote.RemoteMaps remoteMapsHost;
@@ -221,14 +221,14 @@ public class DungeonMasterMapToolApplication extends Application {
     RemotePlayerLink remotePlayerLink;
     RemotePlayerSession remotePlayerHost;
     ToggleButton scaleTestToggle;
-    private LocalWorkspace retainedLocalWorkspace;
+    LocalWorkspace retainedLocalWorkspace;
     UUID remoteDisplayedContext;
     private boolean applyingReplica;
     String remoteEditLabel;
     private Button undoButton;
     private Button redoButton;
     private RemoteWorkspaceAuthority.History displayedRemoteHistory;
-    private ToggleButton sessionToggle;
+    ToggleButton sessionToggle;
     private ToggleButton onlineToggle;
     dmmt.ui.OnlinePlayPanel onlinePanel;
     private VBox leftColumn;
@@ -237,21 +237,15 @@ public class DungeonMasterMapToolApplication extends Application {
     final dmmt.online.ActorTokenResources.Reader actorResourceReader = new dmmt.online.ActorTokenResources.Reader();
     Map<String, dmmt.online.ActorTokenResources> actorResourceCache = Map.of();
     String actorResourceCampaignId;
-    private RemoteSessionPanel sessionPanel;
+    RemoteSessionPanel sessionPanel;
     private ScrollPane sessionScroll;
     private dmmt.ui.RemoteBusyDialog remoteBusyDialog;
     private dmmt.ui.RemoteTransferOverlay remoteTransferOverlay;
     private Runnable remoteMapBusyEnd;
     private long remoteMapBusyDeadline;
-    private boolean sessionWasActive;
-    private UUID displayedRemoteApproval;
-    private RemoteSessionStorage remoteSessionStorage;
-    private RemoteHostingController remoteHostingController;
-    RemoteConnectionController remoteConnectionController;
-    private java.util.concurrent.ExecutorService remoteSessionWorker;
-    private DmProject remoteTransitionProject;
-    private long remoteTransitionVersion;
-    private String remoteTransitionFingerprint;
+    DmProject remoteTransitionProject;
+    long remoteTransitionVersion;
+    String remoteTransitionFingerprint;
     private boolean remoteCommitPending;
     private boolean remoteCommitScheduled;
     private boolean applyingRemoteWorkspace;
@@ -317,7 +311,7 @@ public class DungeonMasterMapToolApplication extends Application {
     MapLibraryService mapLibrary;
     MapBrowser mapBrowser;
     private dmmt.ui.TokenBrowser tokenBrowser;
-    private ToggleButton sidebarToggle;
+    ToggleButton sidebarToggle;
     private VBox librarySidebar;
     private ToggleButton tokenBrowserToggle;
     private ToggleButton mapBrowserToggle;
@@ -461,7 +455,7 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean showScaleTestSquare;
     HandoutWindow handoutWindow;
     private HandoutWindow retainedLocalHandoutWindow;
-    private RemoteHandoutSession remoteHandoutHost;
+    RemoteHandoutSession remoteHandoutHost;
     RemoteHandoutLink remoteHandoutLink;
     RemoteSaveLink remoteSaveLink;
     boolean remoteSaveQueued;
@@ -1143,7 +1137,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 audioControls.shutdown();
             }
             playerWindow.closePlayerWindow();
-            stopRemoteSessions().whenComplete((unused, failure) -> Platform.runLater(() -> {
+            remoteSession.stopRemoteSessions().whenComplete((unused, failure) -> Platform.runLater(() -> {
                 if (failure != null) {
                     LOG.warn("Remote session cleanup failed while closing the application.", failure);
                 }
@@ -2146,14 +2140,14 @@ public class DungeonMasterMapToolApplication extends Application {
         if (sessionPanel != null) {
             sessionPanel.dispose();
         }
-        stopRemoteSessions();
+        remoteSession.stopRemoteSessions();
         if (onlineController != null) {
             onlineController.stop();
         }
         endRemoteReplica();
         endRemoteWorkspace();
-        if (remoteSessionWorker != null) {
-            remoteSessionWorker.shutdown();
+        if (remoteSession.remoteSessionWorker != null) {
+            remoteSession.remoteSessionWorker.shutdown();
         }
         mapSession.prefetchGeneration++;
         mapSession.cancelImageAdds();
@@ -2179,10 +2173,10 @@ public class DungeonMasterMapToolApplication extends Application {
             applyApiUrlOptionVisibility();
             applyLocalApiSettings();
             synchronizeAudioControls();
-        }, query -> remoteConnectionController == null
+        }, query -> remoteSession.remoteConnectionController == null
                 ? java.util.concurrent.CompletableFuture.failedFuture(
                         new java.io.IOException("No connected host is available for folder browsing."))
-                : remoteConnectionController.directories(query));
+                : remoteSession.remoteConnectionController.directories(query));
     }
 
     private void applyApiUrlOptionVisibility() {
@@ -2208,7 +2202,8 @@ public class DungeonMasterMapToolApplication extends Application {
         controlApi.replaceGroup("audio", audioControls.apiControls());
     }
 
-    /** Shows or hides the tabs of the DM controls according to the {@code ui.sections.hidden} setting. */    private void applySectionVisibility() {
+    /** Shows or hides the tabs of the DM controls according to the {@code ui.sections.hidden} setting. */
+    void applySectionVisibility() {
         dmControlVisibility.apply(preferences.hiddenControls());
         updateCountdownOverlay();
         updateSelectionControls();
@@ -2220,7 +2215,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (!visible) mapBrowserToggle.setSelected(true);
         }
         if (sessionToggle != null) {
-            boolean active = remoteSessionActive();
+            boolean active = remoteSession.remoteSessionActive();
             boolean visible = active || !hidden.contains("session") && !preferences.hiddenControls().contains("session.browser");
             sessionToggle.setVisible(visible);
             sessionToggle.setManaged(visible);
@@ -3022,17 +3017,17 @@ public class DungeonMasterMapToolApplication extends Application {
         sessionToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignL.LAN_CONNECT));
         sessionToggle.getProperties().put("remote.lifecycle", true);
         sessionPanel = new RemoteSessionPanel(new RemoteSessionPanel.Actions() {
-            @Override public RemoteHostingController host() { return remoteHostingController; }
-            @Override public RemoteConnectionController client() { return remoteConnectionController; }
+            @Override public RemoteHostingController host() { return remoteSession.remoteHostingController; }
+            @Override public RemoteConnectionController client() { return remoteSession.remoteConnectionController; }
             @Override public java.util.concurrent.CompletableFuture<RemoteHostingController.Details> start(
                     RemoteHostingController.Configuration configuration) {
-                return startRemoteHosting(configuration);
+                return remoteSession.startRemoteHosting(configuration);
             }
             @Override public void connect(RemoteConnectionController.Configuration configuration, String code) {
-                connectRemoteSession(configuration, code);
+                remoteSession.connectRemoteSession(configuration, code);
             }
-            @Override public void disconnect() { disconnectRemoteSession(); }
-        }, defaultRemoteSessionStorage(), remoteSessionWorker());
+            @Override public void disconnect() { remoteSession.disconnectRemoteSession(); }
+        }, remoteSession.defaultRemoteSessionStorage(), remoteSession.remoteSessionWorker());
         sessionScroll = new ScrollPane(sessionPanel);
         sessionScroll.setFitToWidth(true);
         sessionScroll.getStyleClass().add("session-scroll");
@@ -6227,216 +6222,6 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    java.util.concurrent.CompletableFuture<RemoteHostingController.Details> startRemoteHosting(
-            RemoteHostingController.Configuration configuration) {
-        if (stopping || retainedLocalWorkspace != null
-                || remoteConnectionController != null && remoteConnectionController.active()) {
-            throw new IllegalStateException("Return to the standalone workspace before hosting.");
-        }
-        remoteSessionStorage = configuration.storage();
-        if (remoteHostingController == null) {
-            remoteHostingController = new RemoteHostingController(preferences, new RemoteHostingController.Workspace() {
-                @Override
-                public dmmt.remote.RemoteWorkspaceEndpoint open(RemoteAssetStore store, Path cache,
-                                                                java.util.concurrent.Executor worker) {
-                    return beginRemoteWorkspace(store, cache, worker);
-                }
-                @Override public void close() { endRemoteWorkspace(); }
-            }, Platform::runLater, remoteSessionWorker());
-        }
-        LOG.info("Remote host: starting hosting session");
-        return remoteHostingController.start(configuration);
-    }
-
-    void connectRemoteSession(RemoteConnectionController.Configuration configuration, String pairingCode) {
-        java.util.Objects.requireNonNull(configuration, "configuration");
-        if (pairingCode == null) new dmmt.remote.RemoteProtocol.ControlRequest(configuration.clientName());
-        else new dmmt.remote.RemoteProtocol.Pair(pairingCode, configuration.clientName());
-        remoteSessionStorage = configuration.storage();
-        LOG.info("Remote connect requested as '{}' ({})", configuration.clientName(),
-                pairingCode == null ? "control request" : "pairing code");
-        if (stopping || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
-                || remoteHostingController != null && remoteHostingController.active()
-                || remoteConnectionController != null && remoteConnectionController.active()
-                || state.isIoBusy() || mapSession.imageAddTask != null || !mapSession.pendingImageAdds.isEmpty()) {
-            throw new IllegalStateException("Finish or stop the current workspace operation before connecting.");
-        }
-        groupSelection.finishNudge();
-        finishPlayerViewportDrag();
-        textEditing.commitTextEdit();
-        if (remoteWorkspaceGestureInProgress()) {
-            throw new IllegalStateException("Finish the local gesture before connecting.");
-        }
-        Runnable connect = () -> {
-            if (stopping || retainedLocalWorkspace != null || remoteWorkspaceHost != null
-                    || remoteHostingController != null && remoteHostingController.active()
-                    || remoteConnectionController != null && remoteConnectionController.active()
-                    || state.isIoBusy() || mapSession.imageAddTask != null || !mapSession.pendingImageAdds.isEmpty()
-                    || remoteWorkspaceGestureInProgress()) {
-                status("The local workspace is busy or its session role changed; remote connection was not started.");
-                return;
-            }
-            DmProject expectedLocal = state.getProject();
-            long expectedVersion = editorHistory.version();
-            String expectedFingerprint = mapSession.fingerprintOrNull(state.getProject());
-            if (expectedFingerprint == null) {
-                status("Could not capture the local workspace before connecting; no connection was started.");
-                return;
-            }
-            if (remoteConnectionController == null) {
-                remoteConnectionController = createRemoteConnectionController();
-            }
-            remoteTransitionProject = expectedLocal;
-            remoteTransitionVersion = expectedVersion;
-            remoteTransitionFingerprint = expectedFingerprint;
-            remoteConnectionController.connect(configuration, pairingCode).whenComplete((unused, failure) ->
-                    Platform.runLater(() -> {
-                        remoteTransitionProject = null;
-                        remoteTransitionFingerprint = null;
-                        if (failure != null && !stopping) {
-                            status(remoteConnectionController.status().message());
-                        }
-                    }));
-        };
-        if (state.getProjectFile() == null && mapSession.hasContent(state.getProject()) || mapSession.hasUnsavedChanges()) {
-            switch (Dialogs.askSaveChanges(primaryStage, "Save the local workspace before connecting?",
-                    "Remote control uses the host's workspace. Your local workspace is retained for Disconnect. "
-                            + "Save its current changes before connecting?")) {
-                case SAVE -> {
-                    if (state.getProjectFile() == null) mapSession.saveNewMap(connect);
-                    else mapSession.saveCurrentThen(connect);
-                }
-                case DISCARD -> connect.run();
-                case CANCEL -> { }
-            }
-        } else {
-            connect.run();
-        }
-    }
-
-    private RemoteConnectionController createRemoteConnectionController() {
-        return new RemoteConnectionController(new RemoteConnectionController.Workspace() {
-                    @Override
-                    public RemoteWorkspaceReplica open(RemoteWorkspaceReplica.Connection workspace,
-                                                       RemoteSettingsLink.Connection settings, RemoteAssetStore store,
-                                                       Path cache, java.util.concurrent.Executor worker) {
-                        if (state.getProject() != remoteTransitionProject || editorHistory.version() != remoteTransitionVersion
-                                || !java.util.Objects.equals(remoteTransitionFingerprint, mapSession.fingerprintOrNull(state.getProject()))) {
-                            throw new RemoteConnectionController.LocalWorkspaceChangedException();
-                        }
-                        return beginRemoteReplica(workspace, settings, store, cache, worker);
-                    }
-                    @Override public void close() { endRemoteReplica(); }
-                }, Platform::runLater, remoteSessionWorker());
-    }
-
-    private java.util.concurrent.ExecutorService remoteSessionWorker() {
-        if (remoteSessionWorker == null) {
-            var worker = new java.util.concurrent.ThreadPoolExecutor(2, 2, 1,
-                    java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
-                    Thread.ofPlatform().daemon().name("dmmt-remote-prepare-", 0).factory());
-            worker.allowCoreThreadTimeOut(true);
-            remoteSessionWorker = worker;
-        }
-        return remoteSessionWorker;
-    }
-
-    private RemoteSessionStorage defaultRemoteSessionStorage() {
-        if (remoteSessionStorage == null) {
-            long gibibyte = 1024L * 1024 * 1024;
-            remoteSessionStorage = new RemoteSessionStorage(
-                    preferences.getFile().toAbsolutePath().getParent().resolve("remote-session"),
-                    gibibyte, 16 * gibibyte, 2 * gibibyte);
-        }
-        return remoteSessionStorage;
-    }
-
-    private java.util.concurrent.CompletableFuture<Void> disconnectRemoteSession() {
-        if (remoteConnectionController != null && remoteConnectionController.active()) LOG.info("Remote: disconnecting from the host");
-        return remoteConnectionController != null && remoteConnectionController.active()
-                ? remoteConnectionController.disconnect()
-                : closeInternalReplica();
-    }
-
-    private java.util.concurrent.CompletableFuture<Void> closeInternalReplica() {
-        endRemoteReplica();
-        return java.util.concurrent.CompletableFuture.completedFuture(null);
-    }
-
-    private java.util.concurrent.CompletableFuture<Void> stopRemoteSessions() {
-        if (remoteHostingController != null && remoteHostingController.active()) LOG.info("Remote host: stopping hosting session");
-        var host = remoteHostingController == null ? java.util.concurrent.CompletableFuture.<Void>completedFuture(null)
-                : remoteHostingController.stop();
-        var client = disconnectRemoteSession();
-        return java.util.concurrent.CompletableFuture.allOf(host, client);
-    }
-
-    private void remoteSessionLifecycleBoundary() {
-        if (remoteWorkspaceHost != null && preferences.consumeAppliedChange()) refreshRemoteSettings();
-        if (remoteHandoutHost != null && handoutWindow != null && handoutWindow.isShowing()) handoutWindow.refreshRecents();
-        if (remoteConnectionController != null && remoteConnectionController.active()) {
-            remoteConnectionController.tick();
-            var failure = remoteConnectionController.workspaceFailure();
-            if (failure != null) remoteErrorDialogs().report(failure);
-        } else if (remoteHostingController != null && remoteHostingController.active()) {
-            var host = remoteHostingController.status();
-            var pending = host.access() == null ? null : host.access().pending();
-            if (pending != null && !pending.id().equals(displayedRemoteApproval) && primaryStage != null) {
-                displayedRemoteApproval = pending.id();
-                showRemoteApprovalDialog(pending, host.access().client());
-            } else if (pending == null && remoteApprovalDialog != null) {
-                remoteApprovalDialog.dismiss();
-                remoteApprovalDialog = null;
-            }
-        }
-        boolean active = remoteSessionActive();
-        if (active != sessionWasActive) {
-            sessionWasActive = active;
-            applySectionVisibility();
-            if (active) revealRemoteSessionTab();
-        }
-    }
-
-    private boolean remoteSessionActive() {
-        return remoteWorkspaceReplica != null || remoteWorkspaceHost != null
-                || remoteHostingController != null && remoteHostingController.active()
-                || remoteConnectionController != null && remoteConnectionController.active();
-    }
-
-    private dmmt.ui.RemoteApprovalDialog remoteApprovalDialog;
-
-    /** Shows a modal prompt for an incoming request; the Session tab buttons stay usable as an alternative. */
-    private void showRemoteApprovalDialog(dmmt.remote.RemoteSessionAccess.ApprovalRequest request,
-                                          dmmt.remote.RemoteSessionAccess.Client current) {
-        Platform.runLater(() -> {
-            if (remoteHostingController == null || !remoteHostingController.active()) return;
-            var access = remoteHostingController.status().access();
-            if (access == null || access.pending() == null || !access.pending().id().equals(request.id())) return;
-            if (remoteApprovalDialog != null) remoteApprovalDialog.dismiss();
-            if (primaryStage.isIconified()) primaryStage.setIconified(false);
-            primaryStage.toFront();
-            var client = request.client();
-            var dialog = new dmmt.ui.RemoteApprovalDialog(primaryStage, client.name(), client.address(),
-                    current == null ? null : current.name(), decision -> {
-                remoteApprovalDialog = null;
-                LOG.info("Remote access request from '{}' ({}): {}", client.name(), client.address(), decision);
-                if (remoteHostingController == null || !remoteHostingController.active()) return;
-                try {
-                    switch (decision) {
-                        case ALLOW_ONCE -> remoteHostingController.approve(request.id());
-                        case ALWAYS_ALLOW -> remoteHostingController.approveAlways(request.id());
-                        case BLOCK -> remoteHostingController.block(request.id());
-                        case DENY -> remoteHostingController.reject(request.id());
-                    }
-                } catch (IllegalStateException | dmmt.remote.RemoteSessionAccess.AccessException expired) {
-                    // The request expired or was cancelled while the prompt was open.
-                }
-            });
-            remoteApprovalDialog = dialog;
-            dialog.show();
-        });
-    }
-
     private void createOnlinePlay() {
         Path campaigns = AppSettings.resolveConfiguredFolder(preferences.getFile(), Tuning.ONLINE_CAMPAIGNS_DIR.get(),
                 "dmmap-campaigns");
@@ -6702,33 +6487,14 @@ public class DungeonMasterMapToolApplication extends Application {
         // The chat page gets messages and card stock over its own socket (docs/dm-chat/protocol.md).
     }
 
-    /** Brings the Session tab to the front, re-showing the sidebar if it was collapsed. */
-    private void revealRemoteSessionTab() {
-        if (sessionToggle == null) return;
-        if (sidebarToggle != null && !sidebarToggle.isSelected()) sidebarToggle.setSelected(true);
-        sessionToggle.setSelected(true);
-        sessionPanel.show();
-    }
-
-    private dmmt.ui.RemoteErrorDialogs remoteErrors;
-
-    private dmmt.ui.RemoteErrorDialogs remoteErrorDialogs() {
-        if (remoteErrors == null) remoteErrors = new dmmt.ui.RemoteErrorDialogs(primaryStage);
-        return remoteErrors;
-    }
-
-    void reportRemoteError(Throwable failure) {
-        remoteErrorDialogs().report(failure);
-    }
-
     private void remoteFrameBoundary() {
         if (remoteWorkspaceHost != null) remoteWorkspaceFrameBoundary();
         if (remoteWorkspaceReplica != null) remoteReplicaFrameBoundary();
         if (remoteWorkspaceHost != null || remoteWorkspaceReplica != null
-                || remoteHostingController != null && remoteHostingController.active()
-                || remoteConnectionController != null && remoteConnectionController.active()
-                || sessionWasActive) {
-            remoteSessionLifecycleBoundary();
+                || remoteSession.remoteHostingController != null && remoteSession.remoteHostingController.active()
+                || remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()
+                || remoteSession.sessionWasActive) {
+            remoteSession.remoteSessionLifecycleBoundary();
         }
     }
 
@@ -6796,16 +6562,16 @@ public class DungeonMasterMapToolApplication extends Application {
             remoteWorkspaceReplica = new RemoteWorkspaceReplica(settingsAwareConnection(connection), store, cache, () -> state.getProject(),
                     this::remoteWorkspaceGestureInProgress, this::cancelReplicaGesture,
                     this::displayRemoteReplica, this::status, Platform::runLater, workerExecutor);
-            remoteWorkspaceReplica.setErrorHandler(this::reportRemoteError);
+            remoteWorkspaceReplica.setErrorHandler(remoteSession::reportRemoteError);
             remoteOperationLink = new dmmt.remote.RemoteOperationLink(
                     () -> connection.connected() && remoteSettingsLink != null && remoteSettingsLink.usable(),
                     connection::operation, connection::transfer, store, cache.resolve("operations"),
                     workerExecutor, Platform::runLater);
-            remoteOperationLink.setErrorHandler(this::reportRemoteError);
+            remoteOperationLink.setErrorHandler(remoteSession::reportRemoteError);
             remoteOperationLink.setUploadObserver(this::beginRemoteUploadBusy);
-            remoteOperationLink.setProgressSource(() -> remoteConnectionController != null
-                    && remoteConnectionController.active()
-                    ? remoteConnectionController.transferProgress() : java.util.List.of());
+            remoteOperationLink.setProgressSource(() -> remoteSession.remoteConnectionController != null
+                    && remoteSession.remoteConnectionController.active()
+                    ? remoteSession.remoteConnectionController.transferProgress() : java.util.List.of());
             if (tokenBrowser != null) tokenBrowser.beginRemote(remoteOperationLink);
             if (audioControls == null) {
                 audioControls = AudioControls.remoteReplica(preferences, () -> primaryStage, remoteOperationLink);
@@ -6815,7 +6581,7 @@ public class DungeonMasterMapToolApplication extends Application {
             attachAudioControls();
             if (mapBrowser != null) {
                 mapBrowser.getProperties().put("remote.lifecycle", true);
-                mapBrowser.setRemoteErrorHandler(this::reportRemoteError);
+                mapBrowser.setRemoteErrorHandler(remoteSession::reportRemoteError);
                 mapBrowser.beginRemote(remoteLibraryConnection());
             }
             var player = connection.player();
@@ -6965,7 +6731,7 @@ public class DungeonMasterMapToolApplication extends Application {
         status("Returned to the local workspace. Local player output and audio remain stopped.");
     }
 
-    private void refreshRemoteSettings() {
+    void refreshRemoteSettings() {
         SettingsWindow.refresh(preferences);
         applySectionVisibility();
         playerWindow.applyPlayerGridSetting();
@@ -7273,9 +7039,9 @@ public class DungeonMasterMapToolApplication extends Application {
                     String domain, String action, com.fasterxml.jackson.databind.JsonNode payload) {
                 if (!connected()) return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Host is disconnected."));
                 if (!"maps".equals(domain)) return link.command(domain, action, payload);
-                if (remoteConnectionController != null && remoteConnectionController.workspaceFailure() != null) {
-                    var failure = remoteConnectionController.workspaceFailure();
-                    reportRemoteError(failure.exception());
+                if (remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.workspaceFailure() != null) {
+                    var failure = remoteSession.remoteConnectionController.workspaceFailure();
+                    remoteSession.reportRemoteError(failure.exception());
                     return java.util.concurrent.CompletableFuture.failedFuture(failure.exception());
                 }
                 if (payload == null || !payload.isObject())
@@ -7305,8 +7071,8 @@ public class DungeonMasterMapToolApplication extends Application {
                         : java.util.concurrent.CompletableFuture.failedFuture(new IOException("Remote workspace changed."));
             }
             @Override public java.util.List<dmmt.remote.RemoteSessionClient.TransferProgress> transferProgress() {
-                return remoteConnectionController != null && remoteConnectionController.active()
-                        ? remoteConnectionController.transferProgress() : java.util.List.of();
+                return remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()
+                        ? remoteSession.remoteConnectionController.transferProgress() : java.util.List.of();
             }
         };
     }
@@ -7499,16 +7265,16 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void updateRemoteBusyProgress() {
         if (remoteTransferOverlay != null) {
-            remoteTransferOverlay.update(remoteConnectionController != null && remoteConnectionController.active()
-                    ? remoteConnectionController.transferProgress() : java.util.List.of(),
+            remoteTransferOverlay.update(remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()
+                    ? remoteSession.remoteConnectionController.transferProgress() : java.util.List.of(),
                     sha -> remoteOperationLink == null ? null : remoteOperationLink.transferLabel(sha));
         }
         if (remoteBusyDialog == null || !remoteBusyDialog.busy()) return;
         if (remoteMapBusyDeadline != 0 && System.nanoTime() > remoteMapBusyDeadline) endRemoteMapBusy();
         long total = 0;
         long done = 0;
-        if (remoteConnectionController != null && remoteConnectionController.active()) {
-            for (var transfer : remoteConnectionController.transferProgress()) {
+        if (remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()) {
+            for (var transfer : remoteSession.remoteConnectionController.transferProgress()) {
                 total += transfer.totalBytes();
                 done += transfer.transferredBytes();
             }
@@ -8142,4 +7908,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final LightEditing lightEditing = new LightEditing(this);
 
     final GroupSelection groupSelection = new GroupSelection(this);
+
+    final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
 }
