@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { conformanceCases } from '../test-support/validation-conformance';
 
@@ -134,13 +134,15 @@ const covered = (fragments: string[]) => diagnostics.some(diagnostic => {
 });
 
 describe('conformance fixtures cover every validator diagnostic', () => {
-  const validate = source('./validate.ts');
+  const validate = readdirSync(new URL('./validate/', import.meta.url), { recursive: true, encoding: 'utf8' })
+    .filter(name => name.endsWith('.ts') && !name.endsWith('.test.ts')).sort()
+    .map(name => source(`./validate/${name.replaceAll('\\', '/')}`)).join('\n');
   // reject(path, code, message) in the validator, the catalog loader and assertJson.
   const rejects = [validate, source('./catalog.ts'), source('./diagnostics.ts').split('export function assertJson')[1]]
     .flatMap(text => calls(text, /(?<![.\w])reject\(/g))
     .filter(args => args.length === 3);
   // Messages passed through a parameter: bounds(step, path, context, limit, message).
-  const boundsMessages = calls(validate, /this\.bounds\(/g).map(args => args[4]);
+  const boundsMessages = calls(validate, /(?:this|v)\.bounds\(/g).map(args => args[4]);
   // validateTexts reports its first problem as the 'text' diagnostic message.
   const texts = source('../daggerheart/texts.ts').split('export function validateTexts')[1].split('\nexport function')[0];
   const textMessages = [...calls(texts, /problems\.push\(/g), ...calls(texts, /return \[/g)].map(args => args[0]);

@@ -1,5 +1,5 @@
-// Step and dice-operation types grouped by where a rule may use them, shared by the validator (validate.ts) and the runtime's
-// defensive mirror of its context rules (runtime.ts).
+// Step and dice-operation types grouped by where a rule may use them, shared by the validator (validate/) and the runtime's
+// defensive mirror of its context rules (runtime/execution.ts).
 
 /** Declarations and settings that belong in passive rules; a passive run skips them unevaluated. */
 export const PASSIVE_ONLY_STEPS: ReadonlySet<string> = new Set(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund',
