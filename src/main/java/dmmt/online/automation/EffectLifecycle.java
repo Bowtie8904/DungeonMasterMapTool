@@ -17,11 +17,11 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * The host's effect lifecycle (task G3a), mirroring {@code lifecycle.ts}: it runs the end conditions ({@code ends}) and
+ * The host's effect lifecycle, mirroring {@code lifecycle.ts}: it runs the end conditions ({@code ends}) and
  * {@code while} conditions of the v2 effects a saved sheet holds, and zeroes the shared pools of resources whose
  * {@code while} is false. Conditions are evaluated through {@link PassiveStatFold#lifecycleCondition}, in the effect's own
  * source scope. Callers produce the events and save the changed sheet in the same store transaction as the change that
- * produced them; see docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle (G3a)".
+ * produced them; see docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle".
  */
 public final class EffectLifecycle {
     private EffectLifecycle() { }
@@ -43,7 +43,7 @@ public final class EffectLifecycle {
     }
 
     /**
-     * The removed effects (as they were), the pool keys set to 0, conditions that could not be evaluated, and (task G3h) the report
+     * The removed effects (as they were), the pool keys set to 0, conditions that could not be evaluated, and the report
      * lines of the ended effects' {@code effect.expired} consequences.
      */
     public record Result(List<JsonNode> ended, List<String> zeroed, List<String> problems, List<String> reports) {
@@ -57,7 +57,7 @@ public final class EffectLifecycle {
     private static final Map<String, String> TRACK_FIELDS = Map.of("hp", "hp", "stress", "stress", "armor", "armorTrack", "hope", "hope");
 
     /**
-     * Task G3h ({@code expire} in lifecycle.ts): the consequences of an expiring v2 effect. Each {@code effect.expired} rule of its
+     * The consequences ({@code expire} in lifecycle.ts) of an expiring v2 effect. Each {@code effect.expired} rule of its
      * own automation whose condition holds (in the effect's scope, with {@code event.effect {key, kind, cause}}) applies its steps
      * to the sheet: a {@code change} of hp, stress or armor marks ({@code mark}, {@code clear}, {@code set}, capped by the slots),
      * of Hope ({@code gain}, {@code clear}, {@code set}), or of a shared pool the effect declares or binds ({@code set},
@@ -108,7 +108,7 @@ public final class EffectLifecycle {
     }
 
     /**
-     * A literal core track {@code change} of an expiry consequence or (task K9) a host-applied watch rule: {@code hp},
+     * A literal core track {@code change} of an expiry consequence or a host-applied watch rule: {@code hp},
      * {@code stress} or {@code armor} marks ({@code mark}, {@code clear}, {@code set}) or Hope ({@code gain}, {@code clear},
      * {@code set}), capped by the track's slots and never below 0; {@code "all"} is the track's slots.
      */
@@ -125,10 +125,10 @@ public final class EffectLifecycle {
     }
 
     /**
-     * A v2 effect instance (it has a {@code key}; v1 instances do not). A DM-managed one is included (task K6): its {@code ends}
-     * and {@code while} are the DM's own (a v2 DM effect ends when its last use is spent, as v1's host consumed it), and only
+     * A v2 effect instance (it has a {@code key}; v1 instances do not). A DM-managed one is included: its {@code ends}
+     * and {@code while} are the DM's own (a v2 DM effect ends when its last use is spent), and only
      * player rules are kept from removing it. The browser's lifecycle leaves DM-managed effects to the host, since a player's
-     * save cannot remove one. (G3h's watch rules still never remove a DM-managed effect: those are player rules.)
+     * save cannot remove one. (Watch rules never remove a DM-managed effect: those are player rules.)
      */
     private static boolean lifecycleEffect(JsonNode effect) {
         return effect.isObject() && effect.path("key").isTextual();
@@ -151,7 +151,7 @@ public final class EffectLifecycle {
     }
 
     /**
-     * Task K2: the end conditions on the applying actor ({@code actor: "source"}) for one event of {@code sourceActorId}: every
+     * The end conditions on the applying actor ({@code actor: "source"}) for one event of {@code sourceActorId}: every
      * v2 effect of the sheet whose {@code sourceActorId} is that actor counts it as {@link #end} counts a holder event. The
      * holder may be the applying actor itself. The producer is the applying actor's host damage notification
      * ({@code damage.after}, whose data carries {@code damage.severity} only).
@@ -254,12 +254,12 @@ public final class EffectLifecycle {
     }
 
     /**
-     * Task G3h, the host's watch rule producer ({@code watchTransitions} in runtime.ts): every host-applied watch rule
+     * The host's watch rule producer ({@code watchTransitions} in runtime.ts): every host-applied watch rule
      * ({@link SourceAutomation#isHostWatch}) whose trigger condition crossed its edge between {@code previous} (the stored sheet
      * before the change; null for a new sheet) and {@code sheet} runs, in sheet and rule order (sources of the changed sheet, then
      * sources only {@code previous} held): when its rule condition holds, its literal steps change {@code sheet} in place. A
      * source absent from a state reads its watch condition as false there; a rule condition is read on the current sheet, or on
-     * {@code previous} for a source that left the sheet. {@code applyEffect} stores the effect as a G1 batch stores it
+     * {@code previous} for a source that left the sheet. {@code applyEffect} stores the effect as an automation batch stores it
      * ({@code AutomationBatch.apply}: the definition without {@code duration}, plus {@code id}, {@code until}, {@code source},
      * {@code sourceActorId}, {@code sourceKey} and empty {@code params}), after removing what its {@code stacking} replaces;
      * {@code removeEffect} removes every effect of the holder with that key (a v1 effect by its name) that is not DM-managed, as
@@ -296,7 +296,7 @@ public final class EffectLifecycle {
             }
             boolean enter = "enter".equals(watch.rule().node().path("trigger").path("edge").asText());
             if (!(enter ? !was && is : was && !is)) continue;
-            // Task K9: the trigger's given must hold on both states (a source absent from one fails it).
+            // The trigger's given must hold on both states (a source absent from one fails it).
             if (watch.rule().node().path("trigger").has("given")) {
                 try {
                     if (!earlier.containsKey(id) || !current.containsKey(id)
@@ -330,7 +330,7 @@ public final class EffectLifecycle {
             "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
 
     /**
-     * Task G3h ({@code withCurrentDefinitions} in lifecycle.ts): a copy of {@code previous} whose rows (by {@code instanceId}) and
+     * A copy ({@code withCurrentDefinitions} in lifecycle.ts) of {@code previous} whose rows (by {@code instanceId}) and
      * effects (by {@code id}) that {@code current} also holds carry the current automation, so a watch condition compares the
      * two sheet states under one definition. Rows and effects only {@code previous} holds keep their own automation.
      */
@@ -343,7 +343,7 @@ public final class EffectLifecycle {
         for (JsonNode effect : current.path("effects"))
             if (effect.path("id").isTextual()) effects.put(effect.get("id").textValue(), effect.get("automation"));
         ObjectNode copy = previous.deepCopy();
-        // Task K5: a row the stored sheet holds without an instanceId (only the browser assigns them) is the same source as the
+        // A row the stored sheet holds without an instanceId (only the browser assigns them) is the same source as the
         // current row with an ID of the same catalog ID (or name): it takes that ID and definition, so its state is read rather
         // than lost and the first save after an upgrade does not read the source as absent before (every enter would fire).
         Set<String> previousIds = new HashSet<>();
@@ -404,7 +404,7 @@ public final class EffectLifecycle {
         if (!(sheet.get("effects") instanceof ArrayNode effects)) return;
         for (int i = effects.size() - 1; i >= 0; i--) {
             JsonNode effect = effects.get(i);
-            // Task I5: a permanent effect, like a DM-managed one, is removed only outside rules (sheet edit mode).
+            // A permanent effect, like a DM-managed one, is removed only outside rules (sheet edit mode).
             if (!effect.isObject() || effect.path("dmManaged").asBoolean(false) || "permanent".equals(effect.path("until").asText())
                     || !key.equals(effectKey(effect))) continue;
             if (sourceKey != null && !sourceKey.equals(effect.path("sourceKey").asText(null))) continue;
@@ -412,7 +412,7 @@ public final class EffectLifecycle {
         }
     }
 
-    /** Task I3: removes the holder's effects of the named {@code group} (v1 or v2) that are not DM-managed, as v1's addEffect. */
+    /** Removes the holder's effects of the named {@code group} (v1 or v2) that are not DM-managed. */
     public static void removeGroup(ObjectNode sheet, String group, List<JsonNode> removed) {
         if (!(sheet.get("effects") instanceof ArrayNode effects)) return;
         for (int i = effects.size() - 1; i >= 0; i--) {

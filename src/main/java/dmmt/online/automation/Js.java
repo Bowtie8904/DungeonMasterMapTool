@@ -76,7 +76,7 @@ public final class Js {
     }
 
     /**
-     * JavaScript {@code Number(x)} of a saved JSON value (task R2): undefined (absent) is NaN, null and false 0, true 1,
+     * JavaScript {@code Number(x)} of a saved JSON value: undefined (absent) is NaN, null and false 0, true 1,
      * strings parsed as {@code Number(string)} does, a one-element array by its element, anything else NaN.
      */
     public static double toNumber(JsonNode value) {

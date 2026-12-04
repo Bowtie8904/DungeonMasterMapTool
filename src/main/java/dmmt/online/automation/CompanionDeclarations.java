@@ -8,7 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  * companion.ts. A source declares the companion as a v2 {@code companion} step of an unconditional passive rule;
  * {@code companionTraining} likewise. A v2 option names its capabilities ({@code stat: "hope"}, {@code armored},
  * {@code rescue}). Automation fields {@code companion} and {@code companionTraining} outside v2 rules are never read. See
- * "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
+ * "Companion lifecycle" in docs/AUTOMATION_V2_SCHEMA.md.
  */
 public final class CompanionDeclarations {
     private CompanionDeclarations() { }

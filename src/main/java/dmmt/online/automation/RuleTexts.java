@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Task TX2b/TX3a (required-texts.ts on the browser): writes a host-built rule's missing required texts
- * ({@link AutomationValidator#requiredRuleTexts}) with exactly what the app showed for them before the texts became required, as
+ * Mirrors required-texts.ts on the browser: writes a host-built rule's missing required texts
+ * ({@link AutomationValidator#requiredRuleTexts}) with the app's standard wording for them, as
  * literal text, so the host's generated effects (DM effects, the Earth aura grant, the Unloaded reload) validate and no reader needs a
  * default. Only the defaults of effect rules (no origin, no entry-level report title) are needed here.
  */
@@ -18,7 +18,7 @@ public final class RuleTexts {
     private RuleTexts() {
     }
 
-    /** "<source> - <action>" without repeats, as v1 generated report titles and applied labels ({@code sourceActionLabel}). */
+    /** "<source> - <action>" without repeats, for report titles and applied labels (the browser's {@code sourceActionLabel}). */
     public static String sourceActionLabel(String origin, String source, String action) {
         List<String> parts = new ArrayList<>();
         for (String raw : new String[]{origin, source, action}) {
@@ -38,7 +38,7 @@ public final class RuleTexts {
     }
 
     /**
-     * Task TX3b: the source's name in a template field, as required-texts.ts writes it: a literal, or the {@code {source}} placeholder
+     * The source's name in a template field, as required-texts.ts writes it: a literal, or the {@code {source}} placeholder
      * for an unnamed source (the host builds no effects with bindings).
      */
     private static String sourceText(String source) {
@@ -60,7 +60,7 @@ public final class RuleTexts {
             case "name" -> literal(source);
             case "reportTitle" -> literal("claim".equals(rule.path("trigger").path("type").asText()) ? label : sourceActionLabel(null, source, label));
             case "applied" -> literal(SourceAutomation.isPassiveRollModifier(rule) ? source : sourceActionLabel(null, source, label));
-            // Task TX3b: the host's former doubling label (the feature's name) and Combo Dice label.
+            // The doubling label (the feature's name) and the Combo Dice label.
             case "doubled" -> sourceText(source);
             case "combo" -> "Combo Strike rolls";
             default -> throw new IllegalArgumentException("Unknown required text " + field);
@@ -95,8 +95,8 @@ public final class RuleTexts {
     }
 
     /**
-     * Task TX3b ({@code defaultStepText} in required-texts.ts): the pre-TX3b default of a step's required text
-     * ({@link AutomationValidator#requiredStepTexts}): the shared phrase it showed, the source's name for a damage rules label, the
+     * The default of a step's required text ({@code defaultStepText} in required-texts.ts,
+     * {@link AutomationValidator#requiredStepTexts}): the step's shared phrase, the source's name for a damage rules label, the
      * pool ID for a bound pool.
      */
     static String defaultStepText(JsonNode step, String source) {
