@@ -36,6 +36,7 @@ final class SessionContext {
     final DiceService dice;
     final SheetStore sheets;
     final SheetCommits commits;
+    final LinkedActorCopies linked;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -54,6 +55,7 @@ final class SessionContext {
         this.dice = new DiceService(this);
         this.sheets = new SheetStore(this);
         this.commits = new SheetCommits(this);
+        this.linked = new LinkedActorCopies(this);
     }
 
     Campaign campaign() {

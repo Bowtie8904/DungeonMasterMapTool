@@ -58,7 +58,7 @@ final class SheetCommits extends SessionService {
                 if (client.fullSheets && actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
                         && (client.dmActorId == null || client.dmActorId.equals(actorId)))
                     session.channels.sendTo(client.ctx, message);
-            server().broadcastLinkedActor(actor, saved);
+            linked().broadcastLinkedActor(actor, saved);
         }
     }
 
