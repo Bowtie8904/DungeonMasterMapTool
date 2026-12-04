@@ -138,11 +138,12 @@ public final class AppSettings {
     private static final Set<String> OBSOLETE_KEYS = Set.of("lightMenu.rangeTiles", "lightMenu.colors", "lightMenu.flicker",
             "lightMenu.brightness", "ui.controlsExpanded", "ui.section.tools.expanded", "ui.section.fog.expanded",
             "ui.section.lighting.expanded", "ui.section.effects.expanded", "ui.section.text.expanded",
-            "ui.section.building.expanded", "ui.section.player.expanded", "ui.section.performance.expanded");
+            "ui.section.building.expanded", "ui.section.player.expanded", "ui.section.performance.expanded",
+            "ui.party.collapsed", "ui.party.height", "ui.party.density");
 
     private static final Set<String> CLIENT_LOCAL_KEYS = Set.of("import.lastDirectory", "audio.lastDirectory",
-            "ui.chat.secretRoll", "ui.party.collapsed", "ui.party.showDisabled", "ui.party.height",
-            "ui.party.density", "ui.library.lastTab", "online.lastCampaign", "online.restoreLastCampaign");
+            "ui.chat.secretRoll", "ui.party.pinned", "ui.party.showDisabled", "ui.library.lastTab", "online.lastCampaign",
+            "online.restoreLastCampaign");
 
     private static final class SharedMetadata {
         private static final Map<String, Entry> ENTRIES = entries();
@@ -970,10 +971,8 @@ public final class AppSettings {
         sections.add(new Section(Tuning.WINDOW, List.of(
                 new Entry("ui.sidebarVisible", "true", "Show the sidebar (true/false)."),
                 new Entry("ui.chat.secretRoll", "false", "Last DM chat secret-roll toggle selection (true/false; local only)."),
-                new Entry("ui.party.collapsed", "false", "Collapse the Online Play party list in the sidebar to its header (true/false; local only)."),
+                new Entry("ui.party.pinned", "false", "Keep the Online Play party panel open while clicking the map (true/false; local only)."),
                 new Entry("ui.party.showDisabled", "false", "List disabled actors in the Online Play party list (true/false; local only)."),
-                new Entry("ui.party.height", "0", "Height in pixels of the Online Play party list; 0 fits it to its actors (managed by the app; local only)."),
-                new Entry("ui.party.density", "rows", "Party list layout density: rows or chips (managed by the app; local only)."),
                 new Entry("ui.library.lastTab", "maps", "Last selected library tab, maps or tokens (managed by the app; local only)."),
                 new Entry("online.lastCampaign", "", "Id of the last selected Online Play campaign (managed by the app; local only)."),
                 new Entry("online.restoreLastCampaign", "true", "Restore the last Online Play campaign at startup (managed by the app; local only)."),

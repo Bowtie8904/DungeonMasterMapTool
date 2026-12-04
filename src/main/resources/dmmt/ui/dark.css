@@ -1661,28 +1661,152 @@
     -fx-border-width: 0 1 0 0;
 }
 .party-dock {
-    -fx-background-color: -dm-surface;
-    -fx-border-color: transparent transparent -dm-border transparent;
-    -fx-border-width: 0 0 1 0;
+    -fx-background-color: transparent;
+}
+/* Same floating card as the DM controls rail on the right. */
+.party-strip, .party-panel {
+    -fx-background-color: rgba(26, 28, 33, 0.94);
+    -fx-background-radius: 12;
+    -fx-border-color: #30343c;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 18, 0, 0, 5);
+}
+.party-panel:pinned {
+    -fx-border-color: #e8a33d88;
+}
+.party-strip {
+    -fx-padding: 6 5;
+}
+.party-strip .rail-toggle, .party-panel .party-close {
+    -fx-min-width: 36;
+    -fx-min-height: 36;
+    -fx-pref-width: 36;
+    -fx-pref-height: 36;
+    -fx-max-width: 36;
+    -fx-max-height: 36;
+    -fx-padding: 2;
+}
+.party-strip .rail-toggle .ikonli-font-icon, .party-panel .party-close .ikonli-font-icon {
+    -fx-icon-size: 20px;
+}
+.party-panel .party-close {
+    -fx-background-color: #e8a33d2e;
+    -fx-background-radius: 7;
+}
+.party-panel .party-close .ikonli-font-icon {
+    -fx-icon-color: -dm-accent;
+}
+.party-strip-badge {
+    -fx-padding: 0 4;
+    -fx-background-color: -dm-surface-3;
+    -fx-background-radius: 8;
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+}
+.rail-toggle .party-strip-badge {
+    -fx-translate-x: 4;
+    -fx-translate-y: -4;
+}
+.party-strip-separator {
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+    -fx-min-width: 28;
+    -fx-pref-width: 28;
+    -fx-max-width: 28;
+    -fx-background-color: #30343c;
+}
+.party-strip-scroll, .party-strip-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.party-portrait {
+    -fx-cursor: hand;
+}
+.party-portrait-key {
+    -fx-min-width: 14;
+    -fx-min-height: 14;
+    -fx-alignment: center;
+    -fx-background-color: -dm-surface-2;
+    -fx-background-radius: 4;
+    -fx-border-color: #30343c;
+    -fx-border-radius: 4;
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+}
+.party-portrait-down {
+    -fx-padding: 0 3;
+    -fx-background-color: -dm-danger;
+    -fx-background-radius: 3;
+    -fx-text-fill: #1a1a1a;
+    -fx-font-size: 8px;
+    -fx-font-weight: bold;
+}
+.party-portrait-tooltip {
+    -fx-background-color: rgba(26, 28, 33, 0.97);
+    -fx-background-radius: 10;
+    -fx-border-color: #30343c;
+    -fx-border-radius: 10;
+    -fx-padding: 8 10;
+}
+.party-portrait-card {
+    -fx-min-width: 200;
+}
+.party-panel {
+    -fx-padding: 6 6 6 6;
 }
 .party-header {
-    -fx-padding: 5 7 5 6;
     -fx-alignment: center-left;
-    -fx-background-color: -dm-surface;
 }
-.party-collapse {
-    -fx-padding: 3 2;
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
+.party-title {
     -fx-text-fill: -dm-muted;
     -fx-font-size: 10px;
     -fx-font-weight: bold;
+    -fx-padding: 0 0 0 4;
 }
-.party-collapse:hover {
+.party-tabs {
+    -fx-padding: 2;
+    -fx-background-color: -dm-bg;
+    -fx-background-radius: 7;
+}
+.party-tab {
+    -fx-padding: 4 0;
+    -fx-background-color: transparent;
+    -fx-background-radius: 5;
+    -fx-border-color: transparent;
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.party-tab .label {
+    -fx-text-fill: -dm-muted;
+    -fx-font-weight: bold;
+}
+.party-tab:selected {
+    -fx-background-color: -dm-surface-3;
+}
+.party-tab:selected .label {
     -fx-text-fill: -dm-text;
 }
-.party-collapse .ikonli-font-icon {
-    -fx-icon-size: 13px;
+.party-tab .party-tab-count {
+    -fx-padding: 0 5;
+    -fx-background-color: -dm-surface-2;
+    -fx-background-radius: 6;
+    -fx-font-size: 10px;
+}
+.party-tab:selected .party-tab-count {
+    -fx-background-color: -dm-accent;
+    -fx-text-fill: #1b1405;
+}
+.party-hint {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 10px;
+    -fx-padding: 4 4 0 4;
+    -fx-border-color: #30343c transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
 }
 .party-badge {
     -fx-padding: 1 5;
@@ -1822,75 +1946,8 @@
     -fx-border-color: transparent;
     -fx-text-fill: -dm-accent;
 }
-.party-grip {
-    -fx-min-height: 8px;
-    -fx-pref-height: 8px;
-    -fx-max-height: 8px;
-    -fx-background-color: #191c21;
-    -fx-border-color: -dm-border transparent transparent transparent;
-    -fx-border-width: 1 0 0 0;
-    -fx-alignment: center;
-}
-.party-grip:hover {
-    -fx-background-color: #22262c;
-}
-.party-grip-handle {
-    -fx-min-width: 34px;
-    -fx-pref-width: 34px;
-    -fx-max-width: 34px;
-    -fx-min-height: 3px;
-    -fx-pref-height: 3px;
-    -fx-max-height: 3px;
-    -fx-background-color: #626a77;
-    -fx-background-radius: 2;
-}
-.party-dock-chips .party-header {
-    -fx-padding: 5 7 5 6;
-}
-.party-chip-scroll {
-    -fx-background-color: transparent;
-    -fx-background: transparent;
-    -fx-padding: 0;
-}
-.party-chip-scroll > .viewport {
-    -fx-background-color: transparent;
-}
-.party-chips {
-    -fx-padding: 4 5 6 5;
-    -fx-alignment: top-left;
-}
-.party-chip {
-    -fx-padding: 3 2;
-    -fx-background-color: -dm-surface-2;
-    -fx-background-radius: 7;
-    -fx-border-color: -dm-border;
-    -fx-border-radius: 7;
-    -fx-alignment: top-center;
-}
-.party-chip:hover {
-    -fx-background-color: -dm-surface-3;
-    -fx-border-color: -dm-accent;
-}
-.party-chip-name {
-    -fx-text-fill: -dm-text;
-    -fx-font-size: 10px;
-    -fx-font-weight: bold;
-    -fx-alignment: center;
-    -fx-text-alignment: center;
-}
-.party-chip-avatar {
-    -fx-alignment: center;
-}
 .party-map-adversaries {
-    -fx-padding: 5 8 7 8;
-    -fx-background-color: -dm-surface;
-    -fx-border-color: -dm-border transparent transparent transparent;
-    -fx-border-width: 1 0 0 0;
-}
-.party-map-heading {
-    -fx-text-fill: -dm-muted;
-    -fx-font-size: 9px;
-    -fx-font-weight: bold;
+    -fx-padding: 0 2 2 2;
 }
 .party-map-adversary-scroll {
     -fx-background-color: transparent;
@@ -1901,7 +1958,7 @@
     -fx-background-color: transparent;
 }
 .party-map-adversary-row {
-    -fx-padding: 3 6;
+    -fx-padding: 5 8;
     -fx-background-color: -dm-surface-2;
     -fx-background-radius: 4;
     -fx-border-color: transparent;
@@ -1913,9 +1970,13 @@
 }
 .party-map-adversary-name {
     -fx-text-fill: -dm-text;
-    -fx-font-size: 10px;
+    -fx-font-size: 11px;
 }
 .party-map-adversary-hp {
     -fx-text-fill: -dm-muted;
-    -fx-font-size: 9px;
+    -fx-font-size: 10px;
+}
+.party-map-adversary-hp.defeated {
+    -fx-text-fill: -dm-danger;
+    -fx-font-weight: bold;
 }

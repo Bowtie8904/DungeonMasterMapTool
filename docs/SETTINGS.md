@@ -483,25 +483,16 @@ sections) is shown. Toggled with the sidebar button in the toolbar; the last sta
 
 *Keywords:* sidebar, side panel, hide panel, show panel, tool panel, layout
 
-### `ui.party.collapsed`
+### `ui.party.pinned`
 **Default:** `false` · **Values:** `true`/`false` · **Applies:** managed by the app
 
-Whether the Online Play party list above the library tabs is collapsed to its header.
+Whether the Online Play party panel stays open while you click the map. Toggled with the pin button in the panel;
+an unpinned panel closes on a map click, `Esc` or `G`.
 
 ### `ui.party.showDisabled`
 **Default:** `false` · **Values:** `true`/`false` · **Applies:** managed by the app
 
 Whether disabled actors are included in the Online Play party list. By default, only enabled actors are shown.
-
-### `ui.party.height`
-**Default:** `0` · **Values:** non-negative pixels · **Applies:** managed by the app
-
-Height of the Online Play party list. `0` fits the list to its visible rows; drag its bottom grip to set a custom height.
-
-### `ui.party.density`
-**Default:** `rows` · **Values:** `rows`/`chips` · **Applies:** managed by the app
-
-Layout used by the party list. Change between detailed rows and compact actor chips from the list's More menu.
 
 ### `ui.library.lastTab`
 **Default:** `maps` · **Values:** `maps`/`tokens` · **Applies:** managed by the app

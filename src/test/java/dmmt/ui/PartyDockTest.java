@@ -71,7 +71,7 @@ class PartyDockTest {
     }
 
     @Test
-    void chipsDensityAndNumberShortcutsActivateListedActors() throws Exception {
+    void stripShowsPortraitsAndNumberShortcutsActivateListedActors() throws Exception {
         FutureTask<Void> task = new FutureTask<>(() -> {
             Campaign campaign = Campaign.builder().name("Test").actors(List.of(
                     Campaign.Actor.builder().id("a").name("Aster").build(),
@@ -94,9 +94,35 @@ class PartyDockTest {
             assertTrue(dock.activateNumberShortcut(1));
             assertEquals(1, located.get());
 
-            dock.densityProperty().set(PartyDock.Density.CHIPS);
-            assertEquals(2, dock.chipCount());
+            assertEquals(2, dock.portraitCount());
+            assertEquals("2", dock.countText());
             assertFalse(dock.activateNumberShortcut(3));
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void panelOpensClosesAndStaysOpenWhenPinned() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            Campaign campaign = Campaign.builder().name("Test").actors(List.of(
+                    Campaign.Actor.builder().id("a").name("Aster").build())).build();
+            PartyDock dock = new PartyDock(new OnlineSessionController(temp, null), actions(), () -> campaign, () -> { });
+
+            assertFalse(dock.openProperty().get());
+            dock.openToggle().fire();
+            assertTrue(dock.openProperty().get());
+            dock.closeUnlessPinned();
+            assertFalse(dock.openProperty().get(), "A map click closes the unpinned panel");
+
+            dock.toggleOpen();
+            dock.pinnedProperty().set(true);
+            dock.closeUnlessPinned();
+            assertTrue(dock.openProperty().get(), "A pinned panel stays open on a map click");
+            assertTrue(dock.close(), "Esc closes even a pinned panel");
+            assertFalse(dock.openProperty().get());
+            assertFalse(dock.close());
             return null;
         });
         Platform.runLater(task);
@@ -121,6 +147,9 @@ class PartyDockTest {
 
             assertTrue(dock.hasMapAdversaries());
             assertEquals(1, dock.mapAdversaryCount());
+            assertTrue(dock.adversaryButton().isVisible());
+            dock.adversaryButton().fire();
+            assertTrue(dock.showsAdversaryPage(), "The strip's adversary button opens the panel on that tab");
             dock.mapAdversaryButton(0).fire();
             assertEquals("token-1", located.get());
             return null;

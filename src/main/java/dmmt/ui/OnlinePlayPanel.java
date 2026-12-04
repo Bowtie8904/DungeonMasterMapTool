@@ -34,7 +34,7 @@ import java.util.function.Function;
 
 /**
  * Sidebar tab for Online Play (3.41): a session header plus sub-tabs for campaigns, players and connected players.
- * The actors live in the {@link PartyDock} above the library tabs. Not DM control (that is DM Link).
+ * The actors live in the {@link PartyDock} at the left edge of the DM map. Not DM control (that is DM Link).
  */
 public final class OnlinePlayPanel extends VBox {
     private static final Log LOG = Log.of(OnlinePlayPanel.class);

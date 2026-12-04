@@ -10,14 +10,12 @@ import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
-import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
-import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
@@ -44,7 +42,6 @@ import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.TransferMode;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -87,21 +84,23 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Party list of the selected Online Play campaign, shown above the library tabs. It shows the enabled actors with their owner,
- * presence, map state and resources, and is the single place to place, open, organise and edit actors. Disabled actors
- * are listed only while {@link #showDisabledProperty()} is on.
+ * Party of the selected Online Play campaign, floating at the left edge of the DM map. Closed, it is a slim strip of
+ * portraits showing HP, owner presence, map state and the 1–9 shortcut number. The party button (or G) opens the full
+ * panel in the same place: the actor list, where actors are placed, opened, organised and edited, and the adversaries on
+ * the current map. An unpinned panel closes when the map is clicked. Disabled actors are listed only while
+ * {@link #showDisabledProperty()} is on.
  */
-public final class PartyDock extends VBox {
+public final class PartyDock extends StackPane {
     private static final DataFormat ACTOR_FOLDER = new DataFormat("application/x-dmmt-actor-folder");
     private static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
+    private static final PseudoClass PINNED = PseudoClass.getPseudoClass("pinned");
     private static final double ACTOR_ROW = 46;
     private static final double FOLDER_ROW = 30;
     private static final double AVATAR = 38;
-    private static final double CHIP_AVATAR = 38;
-    private static final double CHIP_WIDTH = 82;
-    private static final double CHIP_HEIGHT = 90;
+    private static final double STRIP_AVATAR = 36;
+    private static final double STRIP_RING = 46;
+    private static final double PANEL_WIDTH = 318;
     private static final double PILL_WIDTH = 58;
-    private static final double MIN_TREE_HEIGHT = 60;
     private static final Color RING = Color.web("#e8a33d");
     private static final Color RING_IDLE = Color.web("#5b6270");
     private static final Color SURFACE = Color.web("#1d2025");
@@ -115,54 +114,54 @@ public final class PartyDock extends VBox {
         }
     }
 
-    public enum Density {
-        ROWS, CHIPS;
-
-        public static Density fromSetting(String value) {
-            return "chips".equalsIgnoreCase(value) ? CHIPS : ROWS;
-        }
-
-        public String settingValue() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-    }
-
     private final OnlineSessionController controller;
     private final OnlinePlayPanel.Actions actions;
     private final Supplier<Campaign> campaigns;
     private final Runnable changed;
 
-    private final BooleanProperty collapsed = new SimpleBooleanProperty(false);
+    private final BooleanProperty open = new SimpleBooleanProperty(false);
+    private final BooleanProperty pinned = new SimpleBooleanProperty(false);
     private final BooleanProperty showDisabled = new SimpleBooleanProperty(false);
-    private final DoubleProperty userHeight = new SimpleDoubleProperty(0);
-    private final ObjectProperty<Density> density = new SimpleObjectProperty<>(Density.ROWS);
-    private final BooleanProperty partyAvailable = new SimpleBooleanProperty(false);
 
-    private final ToggleButton collapseToggle = new ToggleButton("PARTY");
-    private final Label count = new Label();
+    // closed: the strip
+    private final ToggleButton openToggle = new ToggleButton();
+    private final Label stripCount = new Label();
+    private final Region portraitsSeparator = separator();
+    private final VBox portraits = new VBox(6);
+    private final ScrollPane portraitScroll = new ScrollPane(portraits);
+    private final Region adversarySeparator = separator();
+    private final Label adversaryBadge = new Label();
+    private final Button adversaryButton;
+    private final VBox strip = new VBox(6);
+
+    // open: the panel
+    private final VBox panel = new VBox(6);
+    private final Button closeButton;
+    private final ToggleButton pinToggle;
     private final Button addActor;
     private final ToggleButton searchToggle;
     private final ToggleButton disabledToggle;
     private final FontIcon disabledIcon = Icons.icon(MaterialDesignE.EYE_OFF_OUTLINE);
     private final Label hiddenCount = new Label();
     private final Button more;
+    private final ToggleGroup tabs = new ToggleGroup();
+    private final Label partyTabCount = new Label();
+    private final Label mapTabCount = new Label();
+    private final ToggleButton partyTab = tab("Party", partyTabCount);
+    private final ToggleButton mapTab = tab("On this map", mapTabCount);
     private final TextField search = new TextField();
     private final TreeView<ActorItem> tree = new TreeView<>();
-    private final FlowPane chips = new FlowPane(6, 6);
-    private final ScrollPane chipScroll = new ScrollPane(chips);
     private final StackPane treeStack = new StackPane();
-    private final HBox header = new HBox(4);
-    private final VBox mapAdversarySection = new VBox(4);
+    private final VBox partyPage = new VBox(4);
     private final VBox mapAdversaryRows = new VBox(2);
     private final ScrollPane mapAdversaryScroll = new ScrollPane(mapAdversaryRows);
-    private final Label mapAdversaryCount = new Label();
+    private final Label mapAdversaryEmpty = new Label("No adversaries on this map.");
+    private final VBox mapPage = new VBox(4);
     private final Label emptyText = new Label();
     private final Hyperlink emptyAction = new Hyperlink();
     private final VBox empty = new VBox(2, emptyText, emptyAction);
     private final HBox foreignBox = new HBox(6);
     private final Label foreignLabel = new Label();
-    private final StackPane grip = new StackPane(new Region());
-    private final VBox body = new VBox(4);
     private final Timeline mapPoll;
 
     private final Set<String> collapsedFolders = new HashSet<>();
@@ -175,8 +174,6 @@ public final class PartyDock extends VBox {
     private String shownCampaign;
     private Runnable emptyActionHandler = () -> { };
     private boolean updating;
-    private double dragStartY;
-    private double dragStartHeight;
 
     public PartyDock(OnlineSessionController controller, OnlinePlayPanel.Actions actions,
                      Supplier<Campaign> campaigns, Runnable changed) {
@@ -186,29 +183,72 @@ public final class PartyDock extends VBox {
         this.changed = changed;
         getStyleClass().add("party-dock");
         setId("party-dock");
+        setAlignment(Pos.TOP_LEFT);
+        setPickOnBounds(false);
+        setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 
-        collapseToggle.getStyleClass().add("party-collapse");
-        collapseToggle.setFocusTraversable(false);
-        collapseToggle.setGraphic(Icons.icon(MaterialDesignC.CHEVRON_DOWN));
-        collapseToggle.selectedProperty().bindBidirectional(collapsed);
-        Icons.tooltip(collapseToggle, "Collapse or expand the party list");
-        collapsed.addListener((obs, was, now) -> collapseToggle.setGraphic(Icons.icon(now
-                ? MaterialDesignC.CHEVRON_RIGHT : MaterialDesignC.CHEVRON_DOWN)));
-        count.getStyleClass().add("party-badge");
-        count.managedProperty().bind(count.visibleProperty());
-        count.setTooltip(new Tooltip("Press 1–9 to locate or place the first nine listed actors."));
+        // ---- strip
+        openToggle.getStyleClass().addAll("rail-toggle", "party-open-toggle");
+        openToggle.setFocusTraversable(false);
+        stripCount.getStyleClass().add("party-strip-badge");
+        stripCount.setMouseTransparent(true);
+        stripCount.visibleProperty().bind(stripCount.textProperty().isNotEmpty());
+        StackPane.setAlignment(stripCount, Pos.TOP_RIGHT);
+        StackPane openGraphic = new StackPane(Icons.icon(MaterialDesignA.ACCOUNT_GROUP), stripCount);
+        openGraphic.setMinSize(30, 30);
+        openToggle.setGraphic(openGraphic);
+        openToggle.selectedProperty().bindBidirectional(open);
+        Icons.tooltip(openToggle, "Party (G): open the party list");
 
+        portraits.getStyleClass().add("party-strip-portraits");
+        portraits.setAlignment(Pos.TOP_CENTER);
+        portraitScroll.setFitToWidth(true);
+        portraitScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        portraitScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        portraitScroll.setMinHeight(0);
+        portraitScroll.prefViewportHeightProperty().bind(portraits.heightProperty());
+        portraitScroll.getStyleClass().add("party-strip-scroll");
+        VBox.setVgrow(portraitScroll, Priority.SOMETIMES);
+        bindManaged(portraitScroll);
+        bindManaged(portraitsSeparator);
+        portraitsSeparator.visibleProperty().bind(portraitScroll.visibleProperty());
+
+        adversaryBadge.getStyleClass().add("party-strip-badge");
+        adversaryBadge.setMouseTransparent(true);
+        StackPane.setAlignment(adversaryBadge, Pos.TOP_RIGHT);
+        adversaryButton = Icons.button(MaterialDesignS.SWORD_CROSS, "Adversaries on this map", () -> openOn(mapTab));
+        StackPane adversaryGraphic = new StackPane(Icons.icon(MaterialDesignS.SWORD_CROSS), adversaryBadge);
+        adversaryGraphic.setMinSize(30, 30);
+        adversaryButton.setGraphic(adversaryGraphic);
+        adversaryButton.getStyleClass().add("rail-toggle");
+        bindManaged(adversaryButton);
+        bindManaged(adversarySeparator);
+        adversarySeparator.visibleProperty().bind(adversaryButton.visibleProperty());
+        adversaryButton.setVisible(false);
+
+        strip.getChildren().addAll(openToggle, portraitsSeparator, portraitScroll, adversarySeparator, adversaryButton);
+        strip.getStyleClass().add("party-strip");
+        strip.setAlignment(Pos.TOP_CENTER);
+        strip.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        strip.visibleProperty().bind(open.not());
+        bindManaged(strip);
+
+        // ---- panel header
+        closeButton = Icons.button(MaterialDesignA.ACCOUNT_GROUP, "Close the party list (G)", () -> open.set(false));
+        closeButton.getStyleClass().addAll("rail-toggle", "party-close");
+        Label title = new Label("PARTY");
+        title.getStyleClass().add("party-title");
         addActor = headerButton(Icons.button(MaterialDesignP.PLUS, "New actor", () -> addActor("")));
         more = headerButton(Icons.button(MaterialDesignD.DOTS_VERTICAL, "More party actions", this::showMoreMenu));
         searchToggle = headerToggle(Icons.toggle(MaterialDesignM.MAGNIFY, "Search actors or owners"));
         searchToggle.selectedProperty().addListener((obs, was, now) -> {
             if (now) {
+                partyTab.setSelected(true);
                 Platform.runLater(search::requestFocus);
             } else {
                 search.clear();
             }
         });
-
         hiddenCount.getStyleClass().add("party-count-badge");
         hiddenCount.setMouseTransparent(true);
         hiddenCount.visibleProperty().bind(hiddenCount.textProperty().isNotEmpty());
@@ -220,15 +260,29 @@ public final class PartyDock extends VBox {
             disabledIcon.setIconCode(now ? MaterialDesignE.EYE_OUTLINE : MaterialDesignE.EYE_OFF_OUTLINE);
             rebuild();
         });
-
+        pinToggle = headerToggle(Icons.toggle(MaterialDesignP.PIN_OUTLINE, "Keep the party list open while clicking the map"));
+        pinToggle.selectedProperty().bindBidirectional(pinned);
+        pinned.addListener((obs, was, now) -> {
+            pinToggle.setGraphic(Icons.icon(now ? MaterialDesignP.PIN : MaterialDesignP.PIN_OUTLINE));
+            panel.pseudoClassStateChanged(PINNED, now);
+        });
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        header.getChildren().setAll(collapseToggle, count, spacer, addActor, searchToggle, disabledToggle, more);
+        HBox header = new HBox(2, closeButton, title, spacer, addActor, searchToggle, disabledToggle, pinToggle, more);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("party-header");
-        header.visibleProperty().bind(partyAvailable);
-        header.managedProperty().bind(header.visibleProperty());
 
+        // ---- tabs
+        partyTab.setToggleGroup(tabs);
+        mapTab.setToggleGroup(tabs);
+        partyTab.setSelected(true);
+        tabs.selectedToggleProperty().addListener((obs, was, now) -> {
+            if (now == null && was != null) was.setSelected(true);
+        });
+        HBox tabBar = new HBox(2, partyTab, mapTab);
+        tabBar.getStyleClass().add("party-tabs");
+
+        // ---- party page
         search.setPromptText("Search actors or owners");
         search.getStyleClass().add("online-search");
         search.managedProperty().bind(search.visibleProperty());
@@ -273,14 +327,7 @@ public final class PartyDock extends VBox {
         emptyAction.setOnAction(e -> emptyActionHandler.run());
         empty.managedProperty().bind(empty.visibleProperty());
         empty.setVisible(false);
-        chips.getStyleClass().add("party-chips");
-        chips.setPrefWrapLength(260);
-        chips.widthProperty().addListener((obs, was, now) -> updateHeight());
-        chipScroll.setFitToWidth(true);
-        chipScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        chipScroll.setMinHeight(0);
-        chipScroll.getStyleClass().add("party-chip-scroll");
-        treeStack.getChildren().setAll(tree, chipScroll, empty);
+        treeStack.getChildren().setAll(tree, empty);
         StackPane.setAlignment(empty, Pos.TOP_LEFT);
         treeStack.setMinHeight(0);
         VBox.setVgrow(treeStack, Priority.ALWAYS);
@@ -302,63 +349,92 @@ public final class PartyDock extends VBox {
         foreignBox.managedProperty().bind(foreignBox.visibleProperty());
         foreignBox.setVisible(false);
 
-        grip.getStyleClass().add("party-grip");
-        grip.getChildren().getFirst().getStyleClass().add("party-grip-handle");
-        grip.setCursor(Cursor.V_RESIZE);
-        grip.managedProperty().bind(grip.visibleProperty());
-        grip.setOnMousePressed(e -> {
-            dragStartY = e.getScreenY();
-            dragStartHeight = treeStack.getHeight();
-        });
-        grip.setOnMouseDragged(e -> {
-            userHeight.set(Math.max(MIN_TREE_HEIGHT, dragStartHeight + e.getScreenY() - dragStartY));
-            updateHeight();
-        });
-        grip.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                userHeight.set(0);
-                updateHeight();
-            }
-        });
+        partyPage.getChildren().addAll(search, treeStack, foreignBox);
+        partyPage.setMinHeight(0);
+        partyPage.visibleProperty().bind(partyTab.selectedProperty());
+        bindManaged(partyPage);
+        VBox.setVgrow(partyPage, Priority.ALWAYS);
 
-        body.getChildren().addAll(search, treeStack, foreignBox, grip);
-        body.managedProperty().bind(body.visibleProperty());
-        body.visibleProperty().bind(partyAvailable.and(collapsed.not()));
-        VBox.setVgrow(body, Priority.ALWAYS);
-        Label mapHeading = new Label("ON THIS MAP");
-        mapHeading.getStyleClass().add("party-map-heading");
-        mapAdversaryCount.getStyleClass().add("party-badge");
-        HBox mapAdversaryHeader = new HBox(5, mapHeading, mapAdversaryCount);
-        mapAdversaryHeader.setAlignment(Pos.CENTER_LEFT);
-        mapAdversarySection.getStyleClass().add("party-map-adversaries");
+        // ---- adversary page
         mapAdversaryScroll.setFitToWidth(true);
         mapAdversaryScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         mapAdversaryScroll.setMinHeight(0);
-        mapAdversaryScroll.setPrefHeight(105);
-        mapAdversaryScroll.setMaxHeight(120);
+        mapAdversaryScroll.prefViewportHeightProperty().bind(mapAdversaryRows.heightProperty());
         mapAdversaryScroll.getStyleClass().add("party-map-adversary-scroll");
-        mapAdversarySection.getChildren().addAll(mapAdversaryHeader, mapAdversaryScroll);
-        mapAdversarySection.setManaged(false);
-        mapAdversarySection.setVisible(false);
-        mapAdversarySection.setMaxHeight(150);
-        getChildren().addAll(header, body, mapAdversarySection);
+        mapAdversaryRows.getStyleClass().add("party-map-adversaries");
+        VBox.setVgrow(mapAdversaryScroll, Priority.ALWAYS);
+        mapAdversaryEmpty.getStyleClass().addAll("online-hint", "party-empty");
+        bindManaged(mapAdversaryEmpty);
+        mapPage.getChildren().addAll(mapAdversaryEmpty, mapAdversaryScroll);
+        mapPage.setMinHeight(0);
+        mapPage.visibleProperty().bind(mapTab.selectedProperty());
+        bindManaged(mapPage);
+        VBox.setVgrow(mapPage, Priority.ALWAYS);
+
+        Label hint = new Label("1–9 locate · G toggle · Esc close · drag onto the map to place");
+        hint.getStyleClass().add("party-hint");
+        hint.setWrapText(true);
+
+        panel.getChildren().addAll(header, tabBar, partyPage, mapPage, hint);
+        panel.getStyleClass().add("party-panel");
+        panel.setMinWidth(PANEL_WIDTH);
+        panel.setPrefWidth(PANEL_WIDTH);
+        panel.setMaxWidth(PANEL_WIDTH);
+        panel.setMaxHeight(Region.USE_PREF_SIZE);
+        panel.visibleProperty().bind(open);
+        bindManaged(panel);
+        // Clicks inside the panel must not reach the map below it.
+        panel.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_PRESSED, javafx.scene.input.MouseEvent::consume);
+
+        getChildren().addAll(strip, panel);
+
+        open.addListener((obs, was, now) -> {
+            if (now) {
+                if (campaigns.get() == null && !mapAdversaries.isEmpty()) mapTab.setSelected(true);
+            } else {
+                searchToggle.setSelected(false);
+            }
+        });
 
         mapPoll = new Timeline(new KeyFrame(Duration.seconds(1), e -> pollMap()));
         mapPoll.setCycleCount(Timeline.INDEFINITE);
         sceneProperty().addListener((obs, was, now) -> updatePolling());
-        density.addListener((obs, was, now) -> {
-            updateDensity();
-            rebuild();
-        });
-        userHeight.addListener((obs, was, now) -> updateHeight());
         refresh();
+    }
+
+    private static ToggleButton tab(String text, Label count) {
+        count.getStyleClass().add("party-tab-count");
+        HBox graphic = new HBox(6, new Label(text), count);
+        graphic.setAlignment(Pos.CENTER);
+        ToggleButton button = new ToggleButton();
+        button.setGraphic(graphic);
+        button.getStyleClass().add("party-tab");
+        button.setFocusTraversable(false);
+        button.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(button, Priority.ALWAYS);
+        return button;
+    }
+
+    private static Region separator() {
+        Region separator = new Region();
+        separator.getStyleClass().add("party-strip-separator");
+        return separator;
+    }
+
+    private static void bindManaged(Node node) {
+        node.managedProperty().bind(node.visibleProperty());
     }
 
     // ---------------------------------------------------------------- state
 
-    /** Whether only the header row is shown. Persisted by the application. */
-    public BooleanProperty collapsedProperty() {
-        return collapsed;
+    /** Whether the full panel is shown instead of the portrait strip. */
+    public BooleanProperty openProperty() {
+        return open;
+    }
+
+    /** Whether the open panel stays open when the map is clicked. Persisted by the application. */
+    public BooleanProperty pinnedProperty() {
+        return pinned;
     }
 
     /** Whether disabled actors are listed too. Persisted by the application. */
@@ -366,13 +442,35 @@ public final class PartyDock extends VBox {
         return showDisabled;
     }
 
-    /** Height of the list area in pixels chosen with the grip, or 0 to fit the content. */
-    public DoubleProperty userHeightProperty() {
-        return userHeight;
+    /** Opens or closes the panel (the G key). */
+    public void toggleOpen() {
+        open.set(!open.get());
     }
 
-    public ObjectProperty<Density> densityProperty() {
-        return density;
+    /** Closes the open panel; returns whether it was open (the Esc key). */
+    public boolean close() {
+        if (!open.get()) return false;
+        open.set(false);
+        return true;
+    }
+
+    /** Closes the panel unless it is pinned; called when the map is clicked. */
+    public void closeUnlessPinned() {
+        if (!pinned.get()) open.set(false);
+    }
+
+    /** Width of the closed strip, so map overlays on the left can make room for it. */
+    public double stripWidth() {
+        return strip.getWidth();
+    }
+
+    public ReadOnlyDoubleProperty stripWidthProperty() {
+        return strip.widthProperty();
+    }
+
+    private void openOn(ToggleButton page) {
+        page.setSelected(true);
+        open.set(true);
     }
 
     public boolean hasMapAdversaries() {
@@ -387,8 +485,16 @@ public final class PartyDock extends VBox {
         return (Button) mapAdversaryRows.getChildren().get(index);
     }
 
-    int chipCount() {
-        return chips.getChildren().size();
+    int portraitCount() {
+        return portraits.getChildren().size();
+    }
+
+    boolean showsAdversaryPage() {
+        return open.get() && mapTab.isSelected();
+    }
+
+    Button adversaryButton() {
+        return adversaryButton;
     }
 
     public boolean containsFocus(Node node) {
@@ -428,8 +534,9 @@ public final class PartyDock extends VBox {
         };
     }
 
-    public ToggleButton collapseToggle() {
-        return collapseToggle;
+    /** The party button on the strip; registered as the {@code online.party} control. */
+    public ToggleButton openToggle() {
+        return openToggle;
     }
 
     public ToggleButton showDisabledToggle() {
@@ -451,13 +558,13 @@ public final class PartyDock extends VBox {
         } finally {
             updating = false;
         }
-        partyAvailable.set(campaign != null);
         resources = campaign == null ? Map.of() : actions.actorResources(campaign);
         onMap = campaign == null ? Set.of() : actions.actorsOnMap(campaign);
         refreshMapAdversaries(true);
         addActor.setDisable(campaign == null);
         more.setDisable(campaign == null);
         searchToggle.setDisable(campaign == null);
+        disabledToggle.setDisable(campaign == null);
         int foreign = campaign == null ? 0 : actions.foreignActorTokens(campaign);
         foreignLabel.setText(foreign + " actor token(s) on this map belong to another campaign.");
         foreignBox.setVisible(foreign > 0);
@@ -471,7 +578,7 @@ public final class PartyDock extends VBox {
         this.hosting = hosting;
         onlinePlayers = copy;
         tree.refresh();
-        rebuildChips();
+        rebuildStrip();
     }
 
     /** Re-reads character resources and map state without rebuilding the tree. */
@@ -481,7 +588,7 @@ public final class PartyDock extends VBox {
         onMap = campaign == null ? Set.of() : actions.actorsOnMap(campaign);
         refreshMapAdversaries(true);
         tree.refresh();
-        rebuildChips();
+        rebuildStrip();
     }
 
     /** Names of the listed actors in display order; for tests. */
@@ -498,7 +605,7 @@ public final class PartyDock extends VBox {
     }
 
     String countText() {
-        return count.getText();
+        return stripCount.getText();
     }
 
     String hiddenCountText() {
@@ -536,12 +643,12 @@ public final class PartyDock extends VBox {
     private void pollMap() {
         refreshMapAdversaries(true);
         Campaign campaign = campaigns.get();
-        if (campaign == null || !isVisible() || collapsed.get()) return;
+        if (campaign == null || !isVisible()) return;
         Set<String> now = actions.actorsOnMap(campaign);
         if (!now.equals(onMap)) {
             onMap = now;
             tree.refresh();
-            rebuildChips();
+            rebuildStrip();
         }
     }
 
@@ -558,7 +665,10 @@ public final class PartyDock extends VBox {
     }
 
     private void updateMapAdversaryRows() {
-        mapAdversaryCount.setText(Integer.toString(mapAdversaries.size()));
+        long standing = mapAdversaries.stream().filter(adversary -> !adversary.dead()).count();
+        mapTabCount.setText(Integer.toString(mapAdversaries.size()));
+        adversaryBadge.setText(Long.toString(standing));
+        adversaryBadge.setVisible(standing > 0);
         mapAdversaryRows.getChildren().clear();
         for (OnlinePlayPanel.MapAdversary adversary : mapAdversaries) {
             Label name = new Label(Objects.requireNonNullElse(adversary.name(), "Adversary"));
@@ -568,6 +678,7 @@ public final class PartyDock extends VBox {
             Label hp = new Label(adversary.dead() ? "DEFEATED"
                     : adversary.markedHp() + "/" + adversary.maxHp() + " HP");
             hp.getStyleClass().add("party-map-adversary-hp");
+            if (adversary.dead()) hp.getStyleClass().add("defeated");
             HBox row = new HBox(6, name, hp);
             row.setAlignment(Pos.CENTER_LEFT);
             Button locate = new Button();
@@ -579,9 +690,11 @@ public final class PartyDock extends VBox {
             locate.setOnAction(e -> actions.locateToken(adversary.tokenId()));
             mapAdversaryRows.getChildren().add(locate);
         }
-        boolean visible = !mapAdversaries.isEmpty();
-        mapAdversarySection.setVisible(visible);
-        mapAdversarySection.setManaged(visible);
+        boolean any = !mapAdversaries.isEmpty();
+        adversaryButton.setVisible(any);
+        mapAdversaryEmpty.setVisible(!any);
+        mapAdversaryScroll.setVisible(any);
+        mapAdversaryScroll.setManaged(any);
     }
 
     // ---------------------------------------------------------------- tree
@@ -599,8 +712,9 @@ public final class PartyDock extends VBox {
         long disabled = all.stream().filter(Campaign.Actor::isDisabled).count();
         List<Campaign.Actor> listed = new ArrayList<>(all.stream().filter(a -> show || !a.isDisabled()).toList());
         listed.sort(Comparator.comparing(a -> Objects.requireNonNullElse(a.getName(), ""), String.CASE_INSENSITIVE_ORDER));
-        count.setText(String.valueOf(listed.size()));
-        count.setVisible(campaign != null && !listed.isEmpty());
+        String listedCount = campaign != null && !listed.isEmpty() ? String.valueOf(listed.size()) : "";
+        stripCount.setText(listedCount);
+        partyTabCount.setText(listedCount.isEmpty() ? "0" : listedCount);
         hiddenCount.setText(!show && disabled > 0 ? String.valueOf(disabled) : "");
         String query = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
         shortcutActors = listed.stream().filter(actor -> query.isEmpty() || matches(campaign, actor, query)).toList();
@@ -662,8 +776,7 @@ public final class PartyDock extends VBox {
             empty.setVisible(false);
         }
         if (selectedKey != null) select(root, selectedKey);
-        rebuildChips();
-        updateDensity();
+        rebuildStrip();
         updateHeight();
     }
 
@@ -683,54 +796,48 @@ public final class PartyDock extends VBox {
         return false;
     }
 
+    /** Fits the list to its rows; the panel's maximum height (set by the application) makes it scroll beyond that. */
     private void updateHeight() {
-        double rows = density.get() == Density.ROWS
-                ? tree.getRoot() == null ? 0 : rowsHeight(tree.getRoot())
-                : chipRowsHeight();
         boolean none = shortcutActors.isEmpty();
-        grip.setVisible(!none);
-        double auto = rows + 8;
-        double height = userHeight.get() > 0 ? Math.max(MIN_TREE_HEIGHT, userHeight.get()) : auto;
-        tree.setPrefHeight(density.get() == Density.ROWS && !none ? height : 0);
-        chipScroll.setPrefHeight(density.get() == Density.CHIPS && !none ? height : 0);
+        double rows = tree.getRoot() == null ? 0 : rowsHeight(tree.getRoot());
+        tree.setVisible(!none);
+        tree.setManaged(!none);
+        tree.setPrefHeight(none ? 0 : rows + 8);
     }
 
-    private double chipRowsHeight() {
-        if (shortcutActors.isEmpty()) return 0;
-        double width = getWidth() > 0 ? getWidth() - 18 : 260;
-        int columns = Math.max(1, (int) ((width + 6) / (CHIP_WIDTH + 6)));
-        int rows = (shortcutActors.size() + columns - 1) / columns;
-        return rows * CHIP_HEIGHT + Math.max(0, rows - 1) * 6;
-    }
+    // ---------------------------------------------------------------- strip
 
-    private void updateDensity() {
-        boolean rows = density.get() == Density.ROWS;
-        getStyleClass().removeAll("party-dock-chips");
-        if (!rows) getStyleClass().add("party-dock-chips");
-        tree.setVisible(rows && !shortcutActors.isEmpty());
-        tree.setManaged(tree.isVisible());
-        chipScroll.setVisible(!rows && !shortcutActors.isEmpty());
-        chipScroll.setManaged(chipScroll.isVisible());
-    }
-
-    private void rebuildChips() {
-        chips.getChildren().clear();
+    private void rebuildStrip() {
+        portraits.getChildren().clear();
         Campaign campaign = campaigns.get();
-        if (campaign == null) return;
-        for (int i = 0; i < shortcutActors.size(); i++) {
-            Campaign.Actor actor = shortcutActors.get(i);
-            chips.getChildren().add(createChip(campaign, actor, i + 1));
+        if (campaign != null) {
+            List<Campaign.Actor> listed = shortcutActors;
+            // While a search narrows the list the strip is hidden behind the panel; it always shows the full party.
+            if (!search.getText().isBlank()) {
+                listed = campaign.getActors().stream().filter(a -> showDisabled.get() || !a.isDisabled())
+                        .sorted(Comparator.comparing(a -> Objects.requireNonNullElse(a.getName(), ""),
+                                String.CASE_INSENSITIVE_ORDER))
+                        .toList();
+            }
+            for (int i = 0; i < listed.size(); i++) {
+                portraits.getChildren().add(createPortrait(campaign, listed.get(i), i + 1));
+            }
         }
-        updateHeight();
+        portraitScroll.setVisible(!portraits.getChildren().isEmpty());
     }
 
-    private Node createChip(Campaign campaign, Campaign.Actor actor, int shortcut) {
-        Canvas portrait = new Canvas(CHIP_AVATAR, CHIP_AVATAR);
-        drawAvatar(portrait, actor, !actor.isDisabled() && onMap.contains(actor.getId()));
-        Canvas hpRing = new Canvas(CHIP_AVATAR + 10, CHIP_AVATAR + 10);
-        drawHpRing(hpRing, resources.get(actor.getId()));
+    private Node createPortrait(Campaign campaign, Campaign.Actor actor, int shortcut) {
+        boolean placed = !actor.isDisabled() && onMap.contains(actor.getId());
+        ActorTokenResources values = actor.isDisabled() ? null : resources.get(actor.getId());
+        Canvas portrait = new Canvas(STRIP_AVATAR, STRIP_AVATAR);
+        drawAvatar(portrait, actor, placed);
+        Canvas hpRing = new Canvas(STRIP_RING, STRIP_RING);
+        drawHpRing(hpRing, values);
         StackPane avatar = new StackPane(hpRing, portrait);
-        avatar.getStyleClass().add("party-chip-avatar");
+        avatar.getStyleClass().add("party-portrait");
+        avatar.setMinSize(STRIP_RING, STRIP_RING);
+        avatar.setPrefSize(STRIP_RING, STRIP_RING);
+        avatar.setMaxSize(STRIP_RING, STRIP_RING);
 
         Campaign.Player owner = campaign.player(actor.getOwnerId());
         Circle ownerDot = new Circle(4);
@@ -739,50 +846,97 @@ public final class PartyDock extends VBox {
         ownerDot.setFill(online ? ownerColor : Color.TRANSPARENT);
         ownerDot.setStroke(ownerColor);
         ownerDot.setStrokeWidth(1.5);
+        ownerDot.setMouseTransparent(true);
         StackPane.setAlignment(ownerDot, Pos.TOP_RIGHT);
-        StackPane.setMargin(ownerDot, new javafx.geometry.Insets(1, 1, 0, 0));
+        StackPane.setMargin(ownerDot, new javafx.geometry.Insets(2, 2, 0, 0));
         avatar.getChildren().add(ownerDot);
 
-        Label name = new Label(actor.getName());
-        name.getStyleClass().add("party-chip-name");
-        name.setMaxWidth(CHIP_WIDTH - 8);
-        name.setWrapText(true);
-        VBox chip = new VBox(2, avatar, name);
-        chip.setAlignment(Pos.TOP_CENTER);
-        chip.getStyleClass().add("party-chip");
-        chip.setMinSize(CHIP_WIDTH, CHIP_HEIGHT);
-        chip.setPrefSize(CHIP_WIDTH, CHIP_HEIGHT);
-        chip.setMaxSize(CHIP_WIDTH, CHIP_HEIGHT);
-        chip.setOpacity(actor.isDisabled() ? 0.62 : 1);
-        String ownerName = owner == null ? "Unassigned" : owner.getName();
-        String folder = OnlinePlayPanel.normalize(actor.getFolder());
-        ActorTokenResources values = resources.get(actor.getId());
-        String stats = values == null ? "" : "\nHP: " + values.hp() + "/" + values.maxHp();
-        Tooltip.install(chip, new Tooltip(shortcut <= 9 ? "Press " + shortcut + " to locate or place"
-                + stats + "\nOwner: " + ownerName + (folder.isEmpty() ? "" : "\nFolder: " + folder)
-                : ownerName + stats));
-        chip.setAccessibleText(actor.getName() + ", " + ownerName + ", shortcut " + shortcut);
-        chip.setOnContextMenuRequested(event -> {
-            actorMenu(actor).show(chip, event.getScreenX(), event.getScreenY());
+        if (shortcut <= 9) {
+            Label key = new Label(String.valueOf(shortcut));
+            key.getStyleClass().add("party-portrait-key");
+            key.setMouseTransparent(true);
+            StackPane.setAlignment(key, Pos.BOTTOM_LEFT);
+            avatar.getChildren().add(key);
+        }
+        boolean down = values != null && values.maxHp() > 0 && values.hp() >= values.maxHp();
+        if (down) {
+            Label tag = new Label("DOWN");
+            tag.getStyleClass().add("party-portrait-down");
+            tag.setMouseTransparent(true);
+            StackPane.setAlignment(tag, Pos.BOTTOM_CENTER);
+            avatar.getChildren().add(tag);
+            portrait.setOpacity(0.55);
+        }
+        avatar.setOpacity(actor.isDisabled() ? 0.62 : 1);
+
+        Tooltip tooltip = new Tooltip();
+        tooltip.setGraphic(portraitCard(owner, online, actor, values, placed, shortcut));
+        tooltip.setShowDelay(Duration.millis(250));
+        tooltip.getStyleClass().add("party-portrait-tooltip");
+        Tooltip.install(avatar, tooltip);
+        avatar.setAccessibleText(actor.getName() + ", " + (owner == null ? "Unassigned" : owner.getName())
+                + (shortcut <= 9 ? ", shortcut " + shortcut : ""));
+        avatar.setOnContextMenuRequested(event -> {
+            actorMenu(actor).show(avatar, event.getScreenX(), event.getScreenY());
             event.consume();
         });
-        chip.setOnMouseClicked(event -> {
+        avatar.setOnMouseClicked(event -> {
             if (event.getButton() != MouseButton.PRIMARY) return;
             actions.selectActorToken(campaign, actor);
             if (event.getClickCount() == 2) actions.openSheet(campaign, actor);
             event.consume();
         });
-        chip.setOnDragDetected(event -> {
+        avatar.setOnDragDetected(event -> {
             ClipboardContent content = new ClipboardContent();
             content.put(OnlinePlayPanel.ACTOR, actor.getId());
-            Dragboard board = chip.startDragAndDrop(TransferMode.COPY_OR_MOVE);
+            Dragboard board = avatar.startDragAndDrop(TransferMode.COPY_OR_MOVE);
             board.setContent(content);
             SnapshotParameters params = new SnapshotParameters();
             params.setFill(Color.TRANSPARENT);
-            board.setDragView(portrait.snapshot(params, null), CHIP_AVATAR / 2, CHIP_AVATAR / 2);
+            board.setDragView(portrait.snapshot(params, null), STRIP_AVATAR / 2, STRIP_AVATAR / 2);
             event.consume();
         });
-        return chip;
+        return avatar;
+    }
+
+    /** Hover card of a strip portrait: the details the panel rows show. */
+    private Node portraitCard(Campaign.Player owner, boolean online, Campaign.Actor actor, ActorTokenResources values,
+                              boolean placed, int shortcut) {
+        Label name = new Label(actor.getName());
+        name.getStyleClass().add("party-name");
+        Label who = new Label(owner == null ? "Unassigned"
+                : owner.getName() + (hosting ? online ? " · online" : " · offline" : ""));
+        who.getStyleClass().add("party-owner");
+        if (owner == null) who.getStyleClass().add("unassigned");
+        HBox title = new HBox(8, name, who);
+        title.setAlignment(Pos.BASELINE_LEFT);
+        VBox card = new VBox(5, title);
+        if (values != null) {
+            StatPill hp = new StatPill("party-pill-hp", "HP marked");
+            hp.set(values.hp(), values.maxHp());
+            StatPill stress = new StatPill("party-pill-stress", "Stress marked");
+            stress.set(values.stress(), values.maxStress());
+            HBox stats = new HBox(5, hp, stress);
+            stats.setAlignment(Pos.CENTER_LEFT);
+            if (values.armor() != null) {
+                Counter armor = new Counter(MaterialDesignS.SHIELD_OUTLINE, "Armor slots left", "party-armor");
+                armor.set(values.armor());
+                stats.getChildren().add(armor);
+            }
+            if (values.hope() != null) {
+                Counter hope = new Counter(MaterialDesignD.DIAMOND_OUTLINE, "Hope", "party-hope");
+                hope.set(values.hope());
+                stats.getChildren().add(hope);
+            }
+            card.getChildren().add(stats);
+        }
+        String state = actor.isDisabled() ? "Disabled" : placed ? "On this map" : "Not on this map";
+        String key = shortcut <= 9 ? " · Press " + shortcut + " to " + (placed ? "locate" : "place") : "";
+        Label hint = new Label(state + key + " · Double-click for the sheet");
+        hint.getStyleClass().add("party-note");
+        card.getChildren().add(hint);
+        card.getStyleClass().add("party-portrait-card");
+        return card;
     }
 
     private void drawHpRing(Canvas canvas, ActorTokenResources values) {
@@ -796,7 +950,7 @@ public final class PartyDock extends VBox {
         gc.strokeOval(inset, inset, diameter, diameter);
         if (values != null && values.maxHp() > 0) {
             double remaining = Math.max(0, values.maxHp() - values.hp());
-            gc.setStroke(Color.web("#67c587"));
+            gc.setStroke(remaining * 3 <= values.maxHp() ? Color.web("#e0a040") : Color.web("#67c587"));
             gc.strokeArc(inset, inset, diameter, diameter, 90, -360 * remaining / values.maxHp(), ArcType.OPEN);
         }
     }
@@ -847,21 +1001,9 @@ public final class PartyDock extends VBox {
     // ---------------------------------------------------------------- menus and actions
 
     private void showMoreMenu() {
-        ToggleGroup densityGroup = new ToggleGroup();
-        RadioMenuItem rows = new RadioMenuItem("Rows");
-        RadioMenuItem chips = new RadioMenuItem("Chips");
-        rows.setToggleGroup(densityGroup);
-        chips.setToggleGroup(densityGroup);
-        rows.setSelected(density.get() == Density.ROWS);
-        chips.setSelected(density.get() == Density.CHIPS);
-        rows.setOnAction(e -> density.set(Density.ROWS));
-        chips.setOnAction(e -> density.set(Density.CHIPS));
-        Menu densityMenu = new Menu("Density");
-        densityMenu.getItems().addAll(rows, chips);
         ContextMenu menu = menu(
                 OnlinePlayPanel.item("New testing character…", MaterialDesignP.PLUS, () -> addActor("", true)),
-                OnlinePlayPanel.item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> addFolder("")),
-                new SeparatorMenuItem(), densityMenu);
+                OnlinePlayPanel.item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> addFolder("")));
         menu.show(more, Side.BOTTOM, 0, 0);
     }
 

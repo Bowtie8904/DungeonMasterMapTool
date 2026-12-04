@@ -105,7 +105,7 @@ artwork would, which lets a client cache key images and refetch only after an ed
 ## Discovery and parameters
 
 `GET /api/controls` lists actionable controls, their current values, numeric bounds and dropdown choices.
-The Online Play sidebar controls include `online.party` (collapse or expand the party list) and
+The Online Play sidebar controls include `online.party` (open or close the party panel on the map) and
 `online.party.showDisabled` (toggle disabled actors).
 The `label` field is the short display name used by Stream Deck's **Title > Name**.
 All fixed control names are defined in one ID-to-name file:

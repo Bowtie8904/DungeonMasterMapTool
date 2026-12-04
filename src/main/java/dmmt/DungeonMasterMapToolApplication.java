@@ -178,10 +178,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final int DEFAULT_FPS_ANIMATION = 30;
     private static final int DEFAULT_FPS_IDLE = 10;
     private static final String PREF_SIDEBAR_VISIBLE = "ui.sidebarVisible";
-    private static final String PREF_PARTY_COLLAPSED = "ui.party.collapsed";
+    private static final String PREF_PARTY_PINNED = "ui.party.pinned";
     private static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
-    private static final String PREF_PARTY_HEIGHT = "ui.party.height";
-    private static final String PREF_PARTY_DENSITY = "ui.party.density";
     private static final String PREF_LIBRARY_LAST_TAB = "ui.library.lastTab";
     private static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
     private static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
@@ -1045,6 +1043,13 @@ public class DungeonMasterMapToolApplication extends Application {
                 setPingArmed(true);
                 return;
             }
+            if (event.getCode() == KeyCode.G && !event.isControlDown() && !event.isAltDown()
+                    && !event.isShiftDown() && !event.isMetaDown() && onlinePanel != null
+                    && onlinePanel.partyDock().isVisible()) {
+                onlinePanel.partyDock().toggleOpen();
+                event.consume();
+                return;
+            }
             if (event.getCode() == KeyCode.M && !event.isControlDown() && !event.isAltDown()
                     && !event.isShiftDown() && !event.isMetaDown()) {
                 if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
@@ -1060,6 +1065,10 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             if (event.getCode() == KeyCode.ESCAPE) {
                 if (audioControls != null && audioControls.closeOverlay()) {
+                    event.consume();
+                    return;
+                }
+                if (onlinePanel != null && onlinePanel.partyDock().close()) {
                     event.consume();
                     return;
                 }
@@ -2530,6 +2539,35 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
+    /**
+     * Floats the party strip at the left edge of the map, below the DM overlays, and moves the level switcher and the
+     * connected-players overlay right so the strip (or the open panel) never covers them.
+     */
+    private void placePartyDock(dmmt.ui.PartyDock dock) {
+        if (mapCenter == null) return;
+        StackPane.setAlignment(dock, Pos.TOP_LEFT);
+        StackPane.setMargin(dock, new Insets(10));
+        mapCenter.getChildren().add(dock);
+        Runnable fit = () -> {
+            double bottom = connectedPlayersOverlay != null && connectedPlayersOverlay.isVisible()
+                    && dock.openProperty().get() ? connectedPlayersOverlay.getHeight() + 24 + 8 : 0;
+            dock.setMaxHeight(Math.max(120, mapCenter.getHeight() - 20 - bottom));
+        };
+        mapCenter.heightProperty().addListener((obs, was, now) -> fit.run());
+        dock.openProperty().addListener((obs, was, now) -> fit.run());
+        if (connectedPlayersOverlay != null) {
+            connectedPlayersOverlay.heightProperty().addListener((obs, was, now) -> fit.run());
+            connectedPlayersOverlay.visibleProperty().addListener((obs, was, now) -> fit.run());
+            connectedPlayersOverlay.translateXProperty().bind(javafx.beans.binding.Bindings.when(dock.visibleProperty())
+                    .then(dock.stripWidthProperty().add(4)).otherwise(0));
+        }
+        if (levelSwitcher != null) {
+            levelSwitcher.translateXProperty().bind(javafx.beans.binding.Bindings.when(dock.visibleProperty())
+                    .then(dock.widthProperty().add(8)).otherwise(0));
+        }
+        fit.run();
+    }
+
     private void updateOnlineSidebarVisibility() {
         if (onlinePanel == null || onlineController == null || leftColumn == null) return;
         java.util.Set<String> hiddenSections = preferences.hiddenSections();
@@ -3332,30 +3370,22 @@ public class DungeonMasterMapToolApplication extends Application {
         dmControlVisibility.register("online.customEffects", customEffectsButton);
         handoutsPanel.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
         onlinePanel.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
-        dmControlVisibility.register("online.party", onlinePanel.partyDock().collapseToggle());
+        dmControlVisibility.register("online.party", onlinePanel.partyDock().openToggle());
         dmControlVisibility.register("online.party.showDisabled", onlinePanel.partyDock().showDisabledToggle());
         if (fearOverlay != null) fearOverlay.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
         tokenBrowser.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
         dmmt.ui.PartyDock partyDock = onlinePanel.partyDock();
-        partyDock.collapsedProperty().set(preferences.getBoolean(PREF_PARTY_COLLAPSED, false));
+        partyDock.pinnedProperty().set(preferences.getBoolean(PREF_PARTY_PINNED, false));
         partyDock.showDisabledProperty().set(preferences.getBoolean(PREF_PARTY_SHOW_DISABLED, false));
-        partyDock.userHeightProperty().set(preferences.getDouble(PREF_PARTY_HEIGHT, 0));
-        partyDock.densityProperty().set(dmmt.ui.PartyDock.Density.fromSetting(
-                preferences.get(PREF_PARTY_DENSITY, "rows")));
-        partyDock.collapsedProperty().addListener((obs, oldValue, value) ->
-                preferences.putBoolean(PREF_PARTY_COLLAPSED, value));
+        partyDock.pinnedProperty().addListener((obs, oldValue, value) ->
+                preferences.putBoolean(PREF_PARTY_PINNED, value));
         partyDock.showDisabledProperty().addListener((obs, oldValue, value) ->
                 preferences.putBoolean(PREF_PARTY_SHOW_DISABLED, value));
-        partyDock.userHeightProperty().addListener((obs, oldValue, value) ->
-                preferences.putDouble(PREF_PARTY_HEIGHT, value.doubleValue()));
-        partyDock.densityProperty().addListener((obs, oldValue, value) ->
-                preferences.put(PREF_PARTY_DENSITY, value.settingValue()));
-        leftColumn = new VBox(partyDock, librarySidebar);
+        placePartyDock(partyDock);
+        leftColumn = new VBox(librarySidebar);
         leftColumn.getStyleClass().add("left-column");
         leftColumn.setPrefWidth(290);
-        VBox.setVgrow(partyDock, Priority.NEVER);
         VBox.setVgrow(librarySidebar, Priority.ALWAYS);
-        partyDock.maxHeightProperty().bind(leftColumn.heightProperty().multiply(0.45));
         applySectionVisibility();
         return librarySidebar;
     }
@@ -3859,6 +3889,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_RELEASED, event -> Platform.runLater(this::updateCanvasCursor));
 
         dmCanvas.setOnMousePressed(event -> {
+            if (onlinePanel != null) onlinePanel.partyDock().closeUnlessPinned();
             hideBrushSizeLabel();
             commitTextEdit();
             lastMouseX = event.getX();

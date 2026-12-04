@@ -46,19 +46,19 @@ class HostSettingsContextTest {
     }
 
     @Test
-    void partyDensityAndLastLibraryTabRemainClientLocal() {
+    void partyPinAndLastLibraryTabRemainClientLocal() {
         AppSettings settings = localSettings();
-        settings.put("ui.party.density", "chips");
+        settings.put("ui.party.pinned", "true");
         settings.put("ui.library.lastTab", "tokens");
-        assertFalse(settings.sharedValues().containsKey("ui.party.density"));
+        assertFalse(settings.sharedValues().containsKey("ui.party.pinned"));
         assertFalse(settings.sharedValues().containsKey("ui.library.lastTab"));
-        try (var context = settings.useHostSettings(snapshot(1, "ui.party.density", "rows"),
+        try (var context = settings.useHostSettings(snapshot(1, "ui.party.pinned", "false"),
                 edit -> fail("Sidebar preferences must not send a remote edit"))) {
-            assertEquals("chips", settings.get("ui.party.density", "rows"));
+            assertEquals("true", settings.get("ui.party.pinned", "false"));
             assertEquals("tokens", settings.get("ui.library.lastTab", "maps"));
-            settings.put("ui.party.density", "rows");
+            settings.put("ui.party.pinned", "false");
             settings.put("ui.library.lastTab", "maps");
-            assertEquals("rows", settings.get("ui.party.density", "chips"));
+            assertEquals("false", settings.get("ui.party.pinned", "true"));
             assertEquals("maps", settings.get("ui.library.lastTab", "tokens"));
         }
     }
