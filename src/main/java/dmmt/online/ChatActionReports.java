@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
+import dmmt.online.protocol.ServerMessage;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -83,8 +83,6 @@ final class ChatActionReports {
     }
 
     private ObjectNode event(Ref ref) {
-        ObjectNode event = MAPPER.createObjectNode().put("type", "chatActions").put("id", ref.id()).put("ts", ref.ts());
-        event.set("players", summary(ref));
-        return event;
+        return SessionService.messageTree(new ServerMessage.ChatActions(ref.id(), ref.ts(), summary(ref)));
     }
 }
