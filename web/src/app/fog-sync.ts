@@ -1,6 +1,6 @@
 import { decodeBitset, encodeBitset } from '../bitset';
 import type { GameState } from '../protocol';
-import type { MapView } from '../render';
+import type { MapView } from '../map/map-view';
 import type { Store } from '../store';
 
 const EXPLORED_MIN_INTERVAL_MS = 2000;

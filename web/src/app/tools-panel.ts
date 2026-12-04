@@ -1,7 +1,7 @@
 import { el } from '../core/dom';
 import { iconButton } from '../icons';
 import type { EffectTexture, Overlay } from '../protocol';
-import type { MapView } from '../render';
+import type { MapView } from '../map/map-view';
 import type { Store } from '../store';
 import type { DrawMode } from '../tools';
 

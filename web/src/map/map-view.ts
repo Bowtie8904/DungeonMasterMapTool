@@ -1,12 +1,12 @@
-import { base64ToBytes, bitsToFlags } from './bitset';
-import { flickerAmount } from './flicker';
-import { FogState, FogVisibilityArea } from './fogstate';
-import { TokenMotion } from './motion';
-import { stopAtObstacle } from './movement';
-import { LIGHT_FALLOFF_STOPS, lightActive, lightFalloff, lightMapScaleFor, rasterLightTint, rasterShapeGlow, TintEnvironment, TintScratch } from './lighting';
-import { Door, GameState, IndoorData, Measurement, Overlay, TextBoxState, Token } from './protocol';
-import { DrawMode, DrawingStyle, MapTool, drawingBounds, drawingHit, drawingId, measurementBounds, measurementHit, measurementLabel, measurementPath, ownsDrawing, resizeDrawing, translateDrawing } from './tools';
-import { chooseLevel, PyramidInfo, tileUrl, visibleTiles } from './pyramid';
+import { base64ToBytes, bitsToFlags } from '../bitset';
+import { flickerAmount } from '../flicker';
+import { FogState, FogVisibilityArea } from '../fogstate';
+import { TokenMotion } from '../motion';
+import { stopAtObstacle } from '../movement';
+import { LIGHT_FALLOFF_STOPS, lightActive, lightFalloff, lightMapScaleFor, rasterLightTint, rasterShapeGlow, TintEnvironment, TintScratch } from '../lighting';
+import { Door, GameState, IndoorData, Measurement, Overlay, TextBoxState, Token } from '../protocol';
+import { DrawMode, DrawingStyle, MapTool, drawingBounds, drawingHit, drawingId, measurementBounds, measurementHit, measurementLabel, measurementPath, ownsDrawing, resizeDrawing, translateDrawing } from '../tools';
+import { chooseLevel, PyramidInfo, tileUrl, visibleTiles } from '../pyramid';
 import {
   blockingSegments,
   cellsInPolygons,
@@ -15,11 +15,11 @@ import {
   fillPolygonCells,
   Grid,
   Polygon,
-} from './vision';
-import { applyWeatherConfig, drawWeather, flashStyle, lightningFlash, weatherIndoors, weatherKind } from './weather';
-import { conditionIconId, conditionIconUrl } from './conditions';
-import { drawTokenResources, type TokenResources } from './token-resources';
-import { isAnyKey, isKey, keyOf } from './keys';
+} from '../vision';
+import { applyWeatherConfig, drawWeather, flashStyle, lightningFlash, weatherIndoors, weatherKind } from '../weather';
+import { conditionIconId, conditionIconUrl } from '../conditions';
+import { drawTokenResources, type TokenResources } from '../token-resources';
+import { isAnyKey, isKey, keyOf } from '../keys';
 
 const AMBIENT_SIGHT_TILES = 40;
 const MIN_FRAME_MS = 33;

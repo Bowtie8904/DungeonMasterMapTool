@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasBackingScale } from './render';
+import { canvasBackingScale } from './map-view';
 
 describe('map backing resolution', () => {
   it('caps regular rendering at 2x', () => {
