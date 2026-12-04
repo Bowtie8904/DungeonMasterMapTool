@@ -1,7 +1,7 @@
 package dmmt;
 
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackages;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -39,25 +39,30 @@ class ArchitectureTest {
 
     @Test
     void onlyTheApplicationDependsOnTheUi() {
-        freeze(noClasses().that().resideOutsideOfPackages("dmmt", "dmmt.ui..")
+        noClasses().that().resideOutsideOfPackages("dmmt", "dmmt.ui..")
                 .should().dependOnClassesThat().resideInAPackage("dmmt.ui..")
-                .as("only dmmt.ui and the application class depend on dmmt.ui"));
+                .as("only dmmt.ui and the application classes in dmmt depend on dmmt.ui")
+                .check(classes);
     }
 
     @Test
     void modelDependsOnNothingAboveIt() {
-        noClasses().that().resideInAPackage("dmmt.model..")
-                .should().dependOnClassesThat(resideInAPackage("dmmt..").and(resideOutsideOfPackage("dmmt.model..")))
-                .as("dmmt.model depends on no other application package")
-                .check(classes);
+        dependsOnlyOn("dmmt.model..");
     }
 
     @Test
-    void onlineDoesNotDependOnTheUi() {
-        noClasses().that().resideInAPackage("dmmt.online..")
-                .should().dependOnClassesThat().resideInAPackage("dmmt.ui..")
-                .as("dmmt.online does not depend on dmmt.ui")
-                .check(classes);
+    void handoutDataDependsOnlyOnTheLog() {
+        dependsOnlyOn("dmmt.handout..", "dmmt.log..");
+    }
+
+    @Test
+    void fxBuildingBlocksDependOnlyOnTheModel() {
+        dependsOnlyOn("dmmt.fx..", "dmmt.model..", "dmmt.log..");
+    }
+
+    @Test
+    void localApiDependsOnlyOnTheFxBuildingBlocks() {
+        dependsOnlyOn("dmmt.api..", "dmmt.fx..", "dmmt.model..", "dmmt.log..");
     }
 
     @Test
@@ -89,6 +94,18 @@ class ArchitectureTest {
                         "dmmt.online.automation..", "dmmt.online.text..")
                 .should().dependOnClassesThat().resideInAPackage("javafx..")
                 .as("model, service, lighting, log, the automation host and the text catalog do not use JavaFX")
+                .check(classes);
+    }
+
+    /** No class in {@code pkg} depends on an application package other than its own and {@code allowed}. */
+    private static void dependsOnlyOn(String pkg, String... allowed) {
+        String[] own = new String[allowed.length + 1];
+        own[0] = pkg;
+        System.arraycopy(allowed, 0, own, 1, allowed.length);
+        noClasses().that().resideInAPackage(pkg)
+                .should().dependOnClassesThat(resideInAPackage("dmmt..").and(resideOutsideOfPackages(own)))
+                .as(pkg.replace("..", "") + " depends on no application package"
+                        + (allowed.length == 0 ? "" : " but " + String.join(", ", allowed).replace("..", "")))
                 .check(classes);
     }
 
