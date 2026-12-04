@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
+import { sharedJoin, sharedText } from './text-catalog';
+import { trackCountText } from './texts';
 import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
 import type { Automation } from '../automation/schema';
@@ -47,7 +49,7 @@ it.each([false, true])('marks ordinary damage reports for ally reactions, exclud
   const root = new Element('root');
   const done = vi.fn();
   openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 12, type: 'physical' });
-  await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+  await root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
   expect(done).toHaveBeenCalledOnce();
   expect(done.mock.calls[0][2]).toBe(!negated);
 });
@@ -70,7 +72,7 @@ it('recomputes a host-backed damage result against a refreshed sheet using the o
   ) => {});
   const root = new Element('root');
   openDamageDialog(root as unknown as HTMLElement, c, vi.fn(), { damage: 12, type: 'physical' }, commit);
-  await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+  await root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
   const latest = structuredClone(c);
   latest.gold = 19;
   latest.notes = 'Saved while damage was open';
@@ -96,11 +98,11 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
   const done = vi.fn();
   openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 1, type: 'physical' });
   const rows = () => root.all(element => element.className === 'dh-roll-option-row');
-  const armor = rows().find(row => row.text.includes('Mark Armor'))!;
+  const armor = rows().find(row => row.text.includes(sharedText('damageDialog.armorHint', { free: 3, slots: 3 })))!;
   armor.all(element => element.type === 'checkbox')[0].checked = true;
   armor.all(element => element.type === 'checkbox')[0].fire('change');
   const controls = root.all(element => element.className === 'dh-roll-option-control');
-  expect(controls.map(control => control.text)).toEqual(['Armor Slots', 'How many to spend']);
+  expect(controls.map(control => control.text)).toEqual([sharedText('damageDialog.armorSlotsLabel'), 'How many to spend']);
   for (const row of rows().filter(row => row.all(element => element.type === 'number').length)) {
     const labels = row.all(element => element.tag === 'label');
     expect(labels).toHaveLength(2);
@@ -137,14 +139,14 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
     const root = new Element('root');
     const done = vi.fn();
     openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 15, type: 'physical' });
-    const armor = root.all(e => e.className === 'dh-roll-option-row').find(row => row.text.includes('Reduces severity'))!;
+    const armor = root.all(e => e.className === 'dh-roll-option-row').find(row => row.text.includes(sharedText('damageDialog.armorHint', { free: 3, slots: 3 })))!;
     const box = armor.all(e => e.type === 'checkbox')[0];
     box.checked = true; box.fire('change');
     expect(root.text).not.toMatch(/rolled\s+6|\[6,\s*6\]/i);
     expect(done).not.toHaveBeenCalled();
-    await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+    await root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
     expect(done).toHaveBeenCalledOnce();
-    expect(done.mock.calls[0][0]).toContain('Unyielding Armor [6, 6]');
+    expect(done.mock.calls[0][0]).toContain(sharedText('damage.mitigationFaces', { label: 'Unyielding Armor', dice: [6, 6].join(sharedJoin('damage.facesJoin')) }));
   } finally { vi.restoreAllMocks(); }
 });
 
@@ -165,14 +167,14 @@ it('shows a v2 damage.before option exactly like its v1 option did, and applies 
     const ward = rows().find(row => row.text.includes('Ward'))!;
     const box = ward.all(e => e.type === 'checkbox')[0];
     box.checked = true; box.fire('change');
-    const armor = rows().find(row => row.text.includes('Reduces severity'))!.all(e => e.type === 'checkbox')[0];
+    const armor = rows().find(row => row.text.includes(sharedText('damageDialog.armorHint', { free: 3, slots: 3 })))!.all(e => e.type === 'checkbox')[0];
     armor.checked = true; armor.fire('change');
     return { c, root, done, before, after: root.text };
   };
   const two = dialog(fixture('Guard'));
-  expect(two.before).toContain('Ward: halve physical damage (1 Stress)');
-  expect(two.before).toContain('Once per scene. (1/1 left)');
-  await two.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+  expect(two.before).toContain(sharedText('damageDialog.withInfo', { text: 'Ward: halve physical damage', info: trackCountText('stress', 1) }));
+  expect(two.before).toContain(`Once per scene. ${sharedText('damageDialog.limits', { limits: sharedText('damageDialog.usesLeft', { left: 1, max: 1 }) })}`);
+  await two.root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
   // What the dialog showed and applied.
   expect({ before: two.before, after: two.after, done: two.done.mock.calls,
     tracks: [two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on] }).toMatchSnapshot();

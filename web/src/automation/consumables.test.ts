@@ -13,6 +13,7 @@ import { settleEffects } from '../daggerheart/automation/lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Step } from './schema';
 import FIXTURES from '../test-support/fixtures/automation/consumables.json';
+import { sharedText } from '../daggerheart/text-catalog';
 
 type Entry = { id: string; name: string; automation: Automation };
 /** The frozen entries, with their texts named by the row that holds them. */
@@ -229,7 +230,7 @@ describe('batches for the host (read by OnlineSessionServerTest)', () => {
       const result = await runRule(sheetContext(c, { sources, interactions: { requestDamage: async () => true } }),
         sources.find(item => item.name === jam.name)!, rule);
       expect(result.status).toBe('failed');
-      expect(JSON.stringify(result)).toContain('None left');
+      expect(JSON.stringify(result)).toContain(sharedText('blocked.noneLeft'));
     }
   });
 });
