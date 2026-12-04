@@ -24,7 +24,6 @@ DmChatServerTest
 DmChatViewTest
 DmChatWiringTest
 HostCatalogTest
-HostEffectLifecycleTest
 HostEvaluationSubsetTest
 HostPeriodResetsTest
 ItemArtworkTest
