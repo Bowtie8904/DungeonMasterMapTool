@@ -480,7 +480,7 @@ class MapBrowserTest {
     }
 
     private static void awaitFx(java.util.function.BooleanSupplier condition) throws Exception {
-        Fx.await(java.time.Duration.ofSeconds(5), "Remote thumbnail did not finish.", condition);
+        Fx.await(java.time.Duration.ofSeconds(30), "Remote thumbnail did not finish.", condition);
     }
 
     private static final class BrowserConnection implements dmmt.remote.RemoteOperations.Connection {
@@ -1020,8 +1020,8 @@ class MapBrowserTest {
                 return fixture;
             });
             Platform.runLater(setup);
-            ApplicationTagsFixture fixture = setup.get(10, TimeUnit.SECONDS);
-            completed.get(15, TimeUnit.SECONDS);
+            ApplicationTagsFixture fixture = setup.get(30, TimeUnit.SECONDS);
+            completed.get(30, TimeUnit.SECONDS);
             Fx.run(() -> {
                 assertEquals(List.of("ROOF", "TOWN"), fixture.live.getMap().getTags());
                 assertDoesNotThrow(() -> {

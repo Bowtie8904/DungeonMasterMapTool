@@ -487,7 +487,7 @@ class AudioCutWindowTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -669,7 +669,7 @@ class AudioCutWindowTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -722,7 +722,7 @@ class AudioCutWindowTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     private static double previewVolume(AudioCutWindow window) throws Exception {

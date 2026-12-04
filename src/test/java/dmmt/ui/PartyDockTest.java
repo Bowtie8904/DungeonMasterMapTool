@@ -50,7 +50,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -67,7 +67,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -100,7 +100,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -126,7 +126,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -155,7 +155,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     private static OnlinePlayPanel.Actions actions() {

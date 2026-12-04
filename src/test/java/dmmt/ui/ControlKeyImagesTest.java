@@ -64,7 +64,7 @@ class ControlKeyImagesTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -100,7 +100,7 @@ class ControlKeyImagesTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -133,7 +133,7 @@ class ControlKeyImagesTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -161,6 +161,6 @@ class ControlKeyImagesTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 }

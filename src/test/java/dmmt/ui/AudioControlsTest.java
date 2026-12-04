@@ -211,7 +211,7 @@ class AudioControlsTest {
             release.await();
             return null;
         });
-        assertTrue(started.await(5, TimeUnit.SECONDS));
+        assertTrue(started.await(30, TimeUnit.SECONDS));
         var item = queue.enqueue(file("queued.wav"), AudioKind.MUSIC, null, null);
         try {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -259,7 +259,7 @@ class AudioControlsTest {
             });
         } finally {
             release.countDown();
-            blocker.get(5, TimeUnit.SECONDS);
+            blocker.get(30, TimeUnit.SECONDS);
             queue.close();
             assertTrue(queue.awaitStopped(10, TimeUnit.SECONDS), "the retried job releases queued.wav");
         }

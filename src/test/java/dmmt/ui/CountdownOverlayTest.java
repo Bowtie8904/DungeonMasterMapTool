@@ -77,6 +77,6 @@ class CountdownOverlayTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 }

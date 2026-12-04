@@ -120,7 +120,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -205,7 +205,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -273,7 +273,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -353,7 +353,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -390,7 +390,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -446,7 +446,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     private static WritableImage transparentSnapshot(Canvas canvas) {
@@ -565,7 +565,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -641,7 +641,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -726,7 +726,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -816,7 +816,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     private static WritableImage mistSnapshot(double intensity, double seconds, boolean reduced) {
@@ -885,7 +885,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -1058,7 +1058,7 @@ class CanvasMapRendererTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test

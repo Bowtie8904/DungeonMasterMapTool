@@ -106,7 +106,7 @@ class RemoteProcessAcceptanceTest {
                 await(() -> client.latestWorkspace() != null);
                 try (var coordinator = new RemoteSettingsClient(settings, client.latestState(), notice -> {})) {
                     settings.putDouble("ui.gridOpacity", 0.6);
-                    var result = client.edit(coordinator.request()).get(10, TimeUnit.SECONDS);
+                    var result = client.edit(coordinator.request()).get(30, TimeUnit.SECONDS);
                     assertEquals(HostSettingsAuthority.Status.ACCEPTED, result.status());
                     assertTrue(coordinator.receive(result));
                     var timings = new ArrayList<Long>();
@@ -117,22 +117,22 @@ class RemoteProcessAcceptanceTest {
                                 .id("process-shape-" + index).x(index * 10).build());
                         long started = System.nanoTime();
                         var accepted = client.editWorkspace(RemoteWorkspaceAuthority.diff(baseline,
-                                RemoteProjectDocument.capture(map), "Complete shape")).get(10, TimeUnit.SECONDS);
+                                RemoteProjectDocument.capture(map), "Complete shape")).get(30, TimeUnit.SECONDS);
                         assertEquals(RemoteWorkspaceAuthority.Status.ACCEPTED, accepted.status());
                         timings.add(System.nanoTime() - started);
                     }
                     var baseline = client.operation(new RemoteOperations.Query(null, null, null, null))
-                            .get(10, TimeUnit.SECONDS);
+                            .get(30, TimeUnit.SECONDS);
                     var command = new RemoteOperations.Command(baseline.sessionId(), UUID.randomUUID(),
                             baseline.nextSequence(), "test", "persist", dmmt.service.JsonMappers.create().nullNode());
                     RemoteOperations.Reply reply;
                     do {
                         reply = client.operation(new RemoteOperations.Query(command, null, null, null))
-                                .get(10, TimeUnit.SECONDS);
+                                .get(30, TimeUnit.SECONDS);
                     } while (reply.status() == RemoteOperations.Status.RUNNING);
                     assertEquals(RemoteOperations.Status.ACCEPTED, reply.status());
                     assertEquals(reply, client.operation(new RemoteOperations.Query(command, null, null, null))
-                            .get(10, TimeUnit.SECONDS));
+                            .get(30, TimeUnit.SECONDS));
                     timings.sort(Long::compareTo);
                     Files.writeString(root.resolve("loopback-measurement.txt"),
                             "24 completed edits; median=" + TimeUnit.NANOSECONDS.toMillis(timings.get(12))

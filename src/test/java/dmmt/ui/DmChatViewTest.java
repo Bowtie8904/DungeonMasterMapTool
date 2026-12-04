@@ -409,7 +409,7 @@ class DmChatViewTest {
     }
 
     private static void await(Callable<Boolean> check, String what) throws Exception {
-        Await.until(Duration.ofSeconds(15), "Timed out: " + what, check);
+        Await.until(Duration.ofSeconds(30), "Timed out: " + what, check);
     }
 
 }

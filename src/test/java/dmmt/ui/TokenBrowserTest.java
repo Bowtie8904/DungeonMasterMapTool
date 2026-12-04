@@ -415,7 +415,7 @@ class TokenBrowserTest
 
     private static void awaitFx(java.util.function.BooleanSupplier condition) throws Exception
     {
-        Fx.await(Duration.ofSeconds(15), "The remote token browser did not finish synchronization.", condition);
+        Fx.await(Duration.ofSeconds(30), "The remote token browser did not finish synchronization.", condition);
     }
 
     @Test

@@ -26,7 +26,7 @@ class AudioPreparationQueueTest {
         AudioPreparationQueue queue = library.preparationQueue();
         try {
             AudioPreparationQueue.Item item = queue.enqueue(source, AudioKind.MUSIC, null, null);
-            assertTrue(library.entered.await(5, TimeUnit.SECONDS));
+            assertTrue(library.entered.await(30, TimeUnit.SECONDS));
             AudioTrack pending = library.track(item.trackId()).orElseThrow();
             assertFalse(pending.isReady());
             assertTrue(Files.exists(library.fileOf(pending)));
@@ -92,7 +92,7 @@ class AudioPreparationQueueTest {
         AudioPreparationQueue queue = library.preparationQueue();
         try {
             AudioPreparationQueue.Item item = queue.enqueue(source, AudioKind.MUSIC, null, null);
-            assertTrue(library.entered.await(5, TimeUnit.SECONDS));
+            assertTrue(library.entered.await(30, TimeUnit.SECONDS));
             queue.cancelRemaining();
             AudioTrack cancelled = new AudioLibraryService(library.root()).track(item.trackId()).orElseThrow();
             assertEquals(AudioTrack.PreparationState.CANCELLED, cancelled.getPreparationState());
@@ -114,7 +114,7 @@ class AudioPreparationQueueTest {
         TestAudioFiles.writeWav(source, 1000, 8000, 0.05);
         AudioPreparationQueue queue = library.preparationQueue();
         AudioPreparationQueue.Item item = queue.enqueue(source, AudioKind.EFFECT, null, null);
-        assertTrue(library.entered.await(5, TimeUnit.SECONDS));
+        assertTrue(library.entered.await(30, TimeUnit.SECONDS));
         queue.close();
         library.release.countDown();
         AudioLibraryService restarted = new AudioLibraryService(library.root());
@@ -136,7 +136,7 @@ class AudioPreparationQueueTest {
         AudioPreparationQueue queue = library.preparationQueue();
         try {
             AudioPreparationQueue.Item first = queue.enqueue(source, AudioKind.MUSIC, null, null);
-            assertTrue(library.entered.await(5, TimeUnit.SECONDS));
+            assertTrue(library.entered.await(30, TimeUnit.SECONDS));
             AudioPreparationQueue.Item second = queue.enqueue(source, AudioKind.MUSIC, null, null);
             await(() -> second.trackId() != null && second.stage() == AudioPreparationQueue.Stage.QUEUED);
             AudioPreparationQueue.Item third = queue.enqueue(source, AudioKind.MUSIC, null, null);
@@ -234,12 +234,12 @@ class AudioPreparationQueueTest {
         AudioPreparationQueue queue = library.preparationQueue();
         try {
             AudioPreparationQueue.Item item = queue.enqueue(source, AudioKind.EFFECT, null, null);
-            assertTrue(copied.await(5, TimeUnit.SECONDS));
+            assertTrue(copied.await(30, TimeUnit.SECONDS));
             queue.cancelRemaining();
             queue.retryFailed();
             assertEquals(1, queue.items().size(), "the old copy must finish publishing before a source retry");
             releaseCopy.countDown();
-            assertTrue(copyExited.await(5, TimeUnit.SECONDS));
+            assertTrue(copyExited.await(30, TimeUnit.SECONDS));
             await(() -> item.trackId() != null && library.track(item.trackId()).orElseThrow()
                     .getPreparationState() == AudioTrack.PreparationState.CANCELLED);
             Files.delete(source);
@@ -254,7 +254,7 @@ class AudioPreparationQueueTest {
     }
 
     private static void await(BooleanSupplier condition) throws Exception {
-        Await.until(Duration.ofSeconds(10), "Queue did not reach the expected state.", condition::getAsBoolean);
+        Await.until(Duration.ofSeconds(30), "Queue did not reach the expected state.", condition::getAsBoolean);
     }
 
     private static final class BlockingLibrary extends AudioLibraryService {

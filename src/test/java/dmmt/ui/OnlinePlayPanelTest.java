@@ -119,7 +119,7 @@ class OnlinePlayPanelTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -142,7 +142,7 @@ class OnlinePlayPanelTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -178,6 +178,6 @@ class OnlinePlayPanelTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 }

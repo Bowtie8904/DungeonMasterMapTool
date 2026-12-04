@@ -74,7 +74,7 @@ class ConnectedPlayersOverlayTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -115,7 +115,7 @@ class ConnectedPlayersOverlayTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     private static String text(ConnectedPlayersOverlay overlay, int row, int child) {

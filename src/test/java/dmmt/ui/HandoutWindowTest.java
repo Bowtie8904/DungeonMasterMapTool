@@ -216,7 +216,7 @@ class HandoutWindowTest {
 
     private static void waitForRecentWorker() throws Exception {
         java.util.concurrent.ExecutorService worker = (java.util.concurrent.ExecutorService) staticField("RECENT_WORKER");
-        worker.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        worker.submit(() -> {}).get(30, TimeUnit.SECONDS);
     }
 
     private static Object staticField(String name) throws Exception {

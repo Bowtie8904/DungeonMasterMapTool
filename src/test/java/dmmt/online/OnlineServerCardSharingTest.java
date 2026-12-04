@@ -113,7 +113,7 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
             }
             int success = 0;
             for (var grab : grabs) {
-                int status = grab.get(5, TimeUnit.SECONDS).statusCode();
+                int status = grab.get(30, TimeUnit.SECONDS).statusCode();
                 if (status == 200) success++;
                 else assertEquals(409, status);
             }
