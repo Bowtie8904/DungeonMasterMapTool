@@ -3,6 +3,7 @@ package dmmt.audio;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import dmmt.service.AtomicFiles;
 import dmmt.service.WorkScheduler;
 import dmmt.service.Tuning;
 
@@ -10,7 +11,6 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -266,11 +266,7 @@ public class AudioLibraryService {
         Path index = root.resolve(INDEX_FILE);
         Path temp = index.resolveSibling(INDEX_FILE + ".tmp");
         mapper.writeValue(temp.toFile(), library);
-        try {
-            Files.move(temp, index, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            Files.move(temp, index, StandardCopyOption.REPLACE_EXISTING);
-        }
+        AtomicFiles.replaceWithFallback(temp, index);
         revision++;
     }
 

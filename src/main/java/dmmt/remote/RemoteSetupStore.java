@@ -1,14 +1,13 @@
 package dmmt.remote;
 
+import dmmt.service.AtomicFiles;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 import java.util.Set;
 
@@ -98,19 +97,7 @@ public final class RemoteSetupStore {
         values.store(text, "DMMT non-secret local remote setup");
         byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_BYTES) throw new IOException("Remote setup exceeds its size limit.");
-        Files.createDirectories(file.getParent());
-        Path temporary = Files.createTempFile(file.getParent(), "setup-", ".tmp");
-        try {
-            Files.write(temporary, bytes);
-            try {
-                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                LOG.debug("Atomic move unsupported; falling back to a plain replace for {}", file);
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        AtomicFiles.write(file, bytes, "setup-");
         LOG.info("Saved remote setup to {} (host={}, client={})", file, setup.host() != null, setup.client() != null);
     }
 

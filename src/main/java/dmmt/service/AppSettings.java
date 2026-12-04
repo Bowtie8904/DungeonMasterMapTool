@@ -9,7 +9,6 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.HashSet;
@@ -910,11 +909,7 @@ public final class AppSettings {
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         Files.writeString(temp, render(candidate), StandardCharsets.UTF_8);
         long modified = Files.getLastModifiedTime(temp).toMillis();
-        try {
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-        }
+        AtomicFiles.replaceWithFallback(temp, file);
         return modified;
     }
 

@@ -1,5 +1,6 @@
 package dmmt.audio;
 
+import dmmt.service.AtomicFiles;
 import javazoom.jl.decoder.Bitstream;
 import javazoom.jl.decoder.Decoder;
 import javazoom.jl.decoder.Header;
@@ -205,20 +206,14 @@ final class LoudnessAnalyzer {
             throw e;
         }
         try {
-            Files.move(temp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException atomicMoveFailure) {
+            AtomicFiles.replaceWithFallback(temp, target);
+        } catch (IOException moveFailure) {
             try {
-                Files.move(temp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException moveFailure) {
-                atomicMoveFailure.addSuppressed(moveFailure);
-                try {
-                    Files.deleteIfExists(temp);
-                } catch (IOException cleanupFailure) {
-                    atomicMoveFailure.addSuppressed(cleanupFailure);
-                }
-                throw atomicMoveFailure;
+                Files.deleteIfExists(temp);
+            } catch (IOException cleanupFailure) {
+                moveFailure.addSuppressed(cleanupFailure);
             }
+            throw moveFailure;
         }
     }
 
