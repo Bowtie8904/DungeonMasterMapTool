@@ -326,7 +326,8 @@ function stepLines(step: unknown, words: Words, options: SummaryOptions): Summar
   return [line];
 }
 
-function rollTarget(on: unknown): string {
+/** The roll a roll trigger reacts to, in words ("an attack roll", "the roll of “Dark Whispers”"). */
+export function rollTarget(on: unknown): string {
   if (typeof on !== 'string') return VALUE_WORDS.custom;
   const option = ROLL_ON_OPTIONS.find(item => item.value === on);
   if (option) return option.label;

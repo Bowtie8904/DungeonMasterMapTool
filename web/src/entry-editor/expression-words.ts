@@ -27,6 +27,7 @@ export const NUMBER_KINDS: Readonly<Record<NumberKind, PatternWords>> = {
   fixed: { name: 'A fixed number', help: 'Always the same number.' },
   based: { name: 'Based on…', help: 'A number of the character, the roll or this entry, optionally multiplied, with something added, or kept within limits.' },
   choice: { name: 'Depends on…', help: 'One number when a condition holds, another otherwise (for example by level).' },
+  pick: { name: 'The option picked', help: 'A number for each option the player can pick in an earlier "Ask the player to pick" step.' },
   custom: { name: 'Custom formula', help: 'A formula the editor cannot show as plain controls; edit it in the expert view.' },
 };
 
@@ -53,6 +54,8 @@ export const FORMULA_WORDS = {
   /** A group inside another group. */
   bothGroup: 'both {items}', eitherGroup: 'either {items}',
   choice: '{then} if {when}, otherwise {otherwise}',
+  /** The value of the option picked: "your Finesse if “Finesse” is picked, otherwise your Agility". */
+  pick: '{cases}, otherwise {otherwise}', pickCase: '{value} if {option} is picked',
   textIs: '{field} is {value}', textIsNot: '{field} is not {value}',
   lowerText: '{field} (in any case)',
   quoted: '“{text}”',

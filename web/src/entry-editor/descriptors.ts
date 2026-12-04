@@ -162,7 +162,7 @@ export const TRIGGERS: Readonly<Record<'passive' | 'action' | 'roll' | 'event' |
     fields: {
       phase: choice('Before or after', 'Before: an option while the roll is set up. After: a button on the posted roll.',
         opts(['before', 'before the roll'], ['after', 'after the roll'])),
-      on: choice('Which roll', 'The kind of roll it reacts to. A specific feature\'s or card\'s own roll is entered as "source:<name>".',
+      on: choice('Which roll', 'The kind of roll it reacts to, or the roll of one particular feature or card (set in expert view).',
         ROLL_ON_OPTIONS),
       activation: choice('Who decides', 'Whether it always happens or the player chooses it.', ACTIVATION_OPTIONS),
       audience: choice('Whose roll', 'Whose rolls it reacts to.', AUDIENCE_OPTIONS),
@@ -470,6 +470,12 @@ export const STEP_GROUPS: Readonly<Record<StepGroup, { name: string; help: strin
 /** The step types most of the maintained catalog is made of, first in the step picker. */
 export const COMMON_STEPS = ['spend', 'rollModifier', 'applyEffect', 'report', 'change', 'use', 'counter', 'modify', 'consumeItem',
   'require', 'branch', 'dualityDice', 'removeEffect'] as const;
+
+/**
+ * Starter texts the editor writes into a new item, as explicit values the GM sees and changes (like the steps' `defaults`): the
+ * label of an option added to "Ask the player to pick" (`{n}`: its number).
+ */
+export const STARTER_TEXTS = { option: 'Option {n}' } as const;
 
 const resultName = (help = 'Later steps read the result under this name.') => field('Remember as', 'resultName', help);
 const prompt = (help = 'The question the player sees.') => field('Question', 'name', help);
