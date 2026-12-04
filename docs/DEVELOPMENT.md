@@ -121,6 +121,8 @@ These rules apply to all new and changed code. Existing code is brought in line 
   walking automation steps, `service/JsonMappers` for Jackson, `Tuning` for settings).
 - Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults. See the next section for what
   counts as player-visible text and what may stay in code.
+- Browser styles go into the stylesheet of their area (`web/src/styles/`, the sheet's in `daggerheart/sheet.css`; see
+  `docs/ARCHITECTURE.md`, "Browser client"), and colours into a variable on `:root` in `styles/base.css`, never a literal.
 
 **Game text and UI chrome.**
 
