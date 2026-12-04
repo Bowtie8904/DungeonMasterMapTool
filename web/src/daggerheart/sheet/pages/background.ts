@@ -1,5 +1,6 @@
 // The Background page: Experiences, the character description, notes, background questions and connections.
 import { signed } from '../../../core/util/format';
+import { sharedText } from '../../text-catalog';
 import { el } from '../../../core/dom';
 import { iconButton } from '../../../icons';
 import { displayedPronouns, pronounsText, type SheetCtx } from '../context';
@@ -9,12 +10,12 @@ import { numberEdit, textEdit } from '../edit-controls';
 
 export function experiences(ctx: SheetCtx): HTMLElement {
   const { c } = ctx;
-  const add = iconButton('add', 'Add Experience', () => {
+  const add = iconButton('add', sharedText('sheet.bg.addExperience'), () => {
     if (!ctx.canEdit()) return;
-    c.experiences.push({ name: 'New Experience', mod: 2 });
+    c.experiences.push({ name: sharedText('sheet.bg.newExperience'), mod: 2 });
     ctx.render();
   });
-  return card('Experiences', ctx.canEdit() ? add : null, el('div', { class: 'list' }, ...c.experiences.map((x, i) => {
+  return card(sharedText('sheet.bg.experiences'), ctx.canEdit() ? add : null, el('div', { class: 'list' }, ...c.experiences.map((x, i) => {
     if (!ctx.canEdit()) return el('div', { class: 'row exp' }, el('span', { class: 'grow' }, x.name), el('span', { class: 'mod' }, signed(x.mod)));
     const remove = iconButton('delete', `Delete Experience ${i + 1}`, () => {
       if (!ctx.canEdit()) return;
@@ -60,9 +61,9 @@ export function bgPage(ctx: SheetCtx): HTMLElement {
     el(
       'div', {},
       experiences(ctx),
-      card('Character description', null, fields, el('label', { class: 'field', style: 'margin-top:8px' }, 'Other details', area(c.otherDetails, (v) => { c.otherDetails = v; }))),
-      card('Notes', null, area(c.notes, (v) => { c.notes = v; }, 'Free notes', 'Notes')),
+      card(sharedText('sheet.bg.description'), null, fields, el('label', { class: 'field', style: 'margin-top:8px' }, sharedText('sheet.bg.otherDetails'), area(c.otherDetails, (v) => { c.otherDetails = v; }))),
+      card(sharedText('sheet.bg.notes'), null, area(c.notes, (v) => { c.notes = v; }, sharedText('sheet.bg.notesPlaceholder'), sharedText('sheet.bg.notes'))),
     ),
-    el('div', {}, card('Background questions', el('span', { class: 'muted' }, 'From the class guide'), qa(c.backgroundQuestions, 'Question')), card('Connections', el('span', { class: 'muted' }, 'Relationships with other PCs'), qa(c.connections, 'Connection question'))),
+    el('div', {}, card(sharedText('sheet.bg.questions'), el('span', { class: 'muted' }, sharedText('sheet.bg.questionsSource')), qa(c.backgroundQuestions, sharedText('sheet.bg.question'))), card(sharedText('sheet.bg.connections'), el('span', { class: 'muted' }, sharedText('sheet.bg.connectionsSource')), qa(c.connections, sharedText('sheet.bg.connection')))),
   );
 }

@@ -1,5 +1,6 @@
 // The Character page: the class, heritage and other features as cards or a list, with search.
 import { el } from '../../../core/dom';
+import { sharedText } from '../../text-catalog';
 import { Feature } from '../../data';
 import { actionButtonText } from '../../engine';
 import { characterFeatureGroups } from '../../feature-groups';
@@ -59,7 +60,7 @@ export function characterFeatureCard(ctx: SheetCtx, f: Feature, children: Featur
 
 export function featurePanel(ctx: SheetCtx): HTMLElement {
   const { c, opts } = ctx;
-  const tf = el('button', { class: 'small', type: 'button', title: 'A character can have one transformation; it counts as heritage' }, c.transformation ? `Transformation: ${c.transformation} (change)` : 'Add a transformation');
+  const tf = el('button', { class: 'small', type: 'button', title: sharedText('sheet.character.transformationTitle') }, c.transformation ? sharedText('sheet.character.transformation', { transformation: c.transformation }) : sharedText('sheet.character.addTransformation'));
   tf.addEventListener('click', () => {
     if (!ctx.canEdit()) return;
     if (c.testingCharacter) void openTestingEditor(ctx.root, c, () => ctx.render());
@@ -114,5 +115,5 @@ export function featurePanel(ctx: SheetCtx): HTMLElement {
     ctx.layout.cards();
   });
   return el('div', { class: 'card' },
-    el('h3', { class: 'card-zone-header' }, 'Features', el('span', { class: 'right' }, search, ...(ctx.canEdit() ? [tf] : []), viewSwitch)), grid, none);
+    el('h3', { class: 'card-zone-header' }, sharedText('sheet.character.features'), el('span', { class: 'right' }, search, ...(ctx.canEdit() ? [tf] : []), viewSwitch)), grid, none);
 }

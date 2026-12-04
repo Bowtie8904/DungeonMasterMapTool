@@ -1,5 +1,6 @@
 // The transformation page of an active Beastform (or other transformation effect): its weapon and features.
 import { el } from '../../../core/dom';
+import { sharedText } from '../../text-catalog';
 import { effectFeatures, isTransformationEffect, transformationLabel } from '../../engine';
 import { isAutomation } from '../../../automation-v2/schema';
 import type { SheetCtx } from '../context';
@@ -11,7 +12,7 @@ import { weaponSlot } from './equipment';
 export function beastformPage(ctx: SheetCtx): HTMLElement {
   const { c } = ctx;
   const form = c.effects.find(isTransformationEffect)!;
-  const drop = el('button', { type: 'button', class: 'small' }, `Drop ${transformationLabel(c)!}`);
+  const drop = el('button', { type: 'button', class: 'small' }, sharedText('sheet.beastform.drop', { form: transformationLabel(c)! }));
   drop.addEventListener('click', () => { c.effects = c.effects.filter(e => e !== form); ctx.render(); });
   // A v2 form's features are nested sources of the effect; others are keyed by name.
   const rows = effectFeatures(form).map((f, i) => {

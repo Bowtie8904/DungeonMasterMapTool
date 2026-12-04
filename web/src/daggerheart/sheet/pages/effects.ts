@@ -85,7 +85,7 @@ export function effectsPage(ctx: SheetCtx): HTMLElement {
     const effectName = name.value.trim();
     c.effects = c.effects.filter(effect => effect.dmManaged || effect.name !== effectName);
     c.effects.push({ id: `e${randomId()}`, key: effectName, name: effectName, kind: kind.value as 'buff' | 'debuff', stacking: 'replaceKey',
-      text: text.value.trim(), until: 'manual', source: 'Manual' } as unknown as ActiveEffect);
+      text: text.value.trim(), until: 'manual', source: sharedText('sheet.effects.manualSource') } as unknown as ActiveEffect);
     ctx.render();
   });
   return el(

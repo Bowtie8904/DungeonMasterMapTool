@@ -1,6 +1,7 @@
 // The Domain Cards page: loadout and vault as cards or a list, with search, drag and drop, and the cards' Spellcast
 // rolls and automation; also the domain card blocks Quick Access shows.
 import { el } from '../../../core/dom';
+import { sharedText } from '../../text-catalog';
 import { DomainCard, Spell } from '../../data';
 import { asksSpellcastRoll, derivedStats } from '../../engine';
 import { canCastDomain } from '../../druid';
@@ -28,11 +29,11 @@ export function spellBlock(ctx: SheetCtx, d: DomainCard, s: Spell, loadout: bool
   const acts = el('div', { class: 'act' });
   if (d.spellcast && !v2HidesProse(ctx, d.automation) && !v2HidesProse(ctx, s.automation)
     && asksSpellcastRoll(`${introduction}\n\n${s.text}`)) {
-    const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
+    const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
     const spent = spellcastCounterBlocker(c, s.automation); // A v2 card's Spellcast counter
     sp.disabled = !loadout || !canCastDomain(c) || !!spent;
     if (spent) sp.title = spent;
-    sp.addEventListener('click', () => ctx.rolls.duality(`Spellcast (${d.spellcast}) - ${s.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(ctx, s.automation)));
+    sp.addEventListener('click', () => ctx.rolls.duality(sharedText('sheet.cards.spellcastRoll', { trait: d.spellcast!, name: s.name }).slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(ctx, s.automation)));
     acts.append(sp);
   }
   if (loadout) {
@@ -53,11 +54,11 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
   const introduction = spells ? (firstSpell < 0 ? d.text : paragraphs.slice(0, firstSpell).join('\n\n')).trim() : '';
   if (!spells && d.spellcast && !v2HidesProse(ctx, d.automation)
     && asksSpellcastRoll(d.text)) {
-    const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
+    const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
     const spent = spellcastCounterBlocker(c, d.automation);
     sp.disabled = !loadout || !canCastDomain(c) || !!spent;
     if (spent) sp.title = spent;
-    sp.addEventListener('click', () => ctx.rolls.duality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(ctx, d.automation)));
+    sp.addEventListener('click', () => ctx.rolls.duality(sharedText('sheet.cards.spellcastRoll', { trait: d.spellcast!, name: d.name }).slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(ctx, d.automation)));
     acts.append(sp);
   }
   // A v2 grimoire's own rules (Tempest's three casts, with the prose Spellcast buttons of its spells hidden) render on
@@ -68,7 +69,7 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
   }
   if (quick) {
     const copied = d.name === 'Copycat' && d.borrowedCard ? [
-      el('p', { class: 'muted' }, `Copied from ${d.borrowedCard.sourceActorName}. Ends on rest or source vaulting.${copiedCardAvailable(d) ? '' : ' Source disabled; copied card is unavailable.'}`),
+      el('p', { class: 'muted' }, sharedText(copiedCardAvailable(d) ? 'sheet.cards.copied' : 'sheet.cards.copiedUnavailable', { actor: d.borrowedCard.sourceActorName })),
       ...(copiedCardAvailable(d) ? [dcard(ctx, d.borrowedCard.card, loadout, true, true)] : []),
     ] : [];
     const description = [rich(d.text)];
@@ -77,10 +78,10 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
       const { toggle, text } = quickDescription(ctx, cardKey, d.name, description);
       return el('div', { class: 'dspell' }, toggle, text, ...controls);
     }
-    return quickEntry(ctx, 'domain', d, `Level ${d.level} \u00b7 ${d.domain} \u00b7 ${d.type}`, description, controls);
+    return quickEntry(ctx, 'domain', d, sharedText('sheet.cards.meta', { level: d.level, domain: d.domain, type: d.type }), description, controls);
   }
   if (embedded) {
-    return el('div', { class: 'dspell copycat-borrowed' }, el('div', { class: 'hd' }, `Level ${d.level} · ${d.domain} · ${d.type}`),
+    return el('div', { class: 'dspell copycat-borrowed' }, el('div', { class: 'hd' }, sharedText('sheet.cards.meta', { level: d.level, domain: d.domain, type: d.type })),
       el('span', { class: 'sn' }, d.name), ...(spells ? [...(introduction ? [rich(introduction)] : []), ...spells.map(s => spellBlock(ctx, d, s, loadout, cardKey, false, introduction))] : [rich(d.text)]), acts);
   }
   const move = () => {
@@ -90,17 +91,17 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
     ctx.render();
   };
   let control: HTMLElement;
-  if (d.permanentlyVaulted || d.name === 'Vitality' && c.vitalityBenefits?.length) control = tag(c.testingCharacter ? 'Permanently used · fixed testing loadout' : 'Permanently vaulted');
-  else if (loadout) control = c.testingCharacter ? tag('Always active') : cardMenu('Move to vault', move);
+  if (d.permanentlyVaulted || d.name === 'Vitality' && c.vitalityBenefits?.length) control = tag(sharedText(c.testingCharacter ? 'sheet.cards.permanentlyUsedTesting' : 'sheet.cards.permanentlyVaulted'));
+  else if (loadout) control = c.testingCharacter ? tag(sharedText('sheet.cards.alwaysActive')) : cardMenu(sharedText('sheet.cards.moveToVault'), move);
   else {
-    control = el('button', { class: 'small', type: 'button' }, `Recall to loadout (mark ${d.recall} Stress)`);
+    control = el('button', { class: 'small', type: 'button' }, sharedText('sheet.cards.recall', { recall: d.recall }));
     control.addEventListener('click', move);
     acts.append(control);
   }
   if (!loadout && d.permanentlyVaulted) acts.append(control);
   const hd = el('div', { class: 'hd' }, el('span', { class: 'lv' }, String(d.level)), el('span', { class: 'dm' }, d.domain), el('span', { class: 'rc' }, `\u26A1 ${d.recall}`), ...(loadout ? [control] : []));
   const copied = d.name === 'Copycat' && d.borrowedCard ? [
-    el('p', { class: 'muted' }, `Copied from ${d.borrowedCard.sourceActorName}. Ends on rest or source vaulting.${copiedCardAvailable(d) ? '' : ' Source disabled; copied card is unavailable.'}`),
+    el('p', { class: 'muted' }, sharedText(copiedCardAvailable(d) ? 'sheet.cards.copied' : 'sheet.cards.copiedUnavailable', { actor: d.borrowedCard.sourceActorName })),
     ...(copiedCardAvailable(d) ? [dcard(ctx, d.borrowedCard.card, loadout, true)] : []),
   ] : [];
   const node = share(ctx, el('div', { class: 'dcard' }, hd, el('span', { class: 'ty' }, d.type), el('span', { class: 'nm' }, d.name), ...(spells ? [...(introduction ? [rich(introduction)] : []), ...spells.map(s => spellBlock(ctx, d, s, loadout, cardKey, false, introduction))] : [rich(d.text)]), acts, ...copied), { category: 'domain', item: d });
@@ -204,9 +205,9 @@ export function cardListRow(ctx: SheetCtx, d: DomainCard, loadout: boolean): HTM
     else if (!(d.name === 'Vitality' && c.vitalityBenefits?.length) && c.loadout.length < derivedStats(c).loadoutMax) { c.vault.splice(c.vault.indexOf(d), 1); c.loadout.push(d); }
     ctx.render();
   };
-  const menu = d.permanentlyVaulted || d.name === 'Vitality' && c.vitalityBenefits?.length ? tag(c.testingCharacter ? 'Permanently used' : 'Permanently vaulted')
+  const menu = d.permanentlyVaulted || d.name === 'Vitality' && c.vitalityBenefits?.length ? tag(sharedText(c.testingCharacter ? 'sheet.cards.permanentlyUsed' : 'sheet.cards.permanentlyVaulted'))
     : c.testingCharacter ? el('span', { class: 'list-menu' }) : cardMenu(
-    loadout ? 'Move to vault' : `Recall to loadout (mark ${d.recall} Stress)`, move);
+    loadout ? sharedText('sheet.cards.moveToVault') : sharedText('sheet.cards.recall', { recall: d.recall }), move);
   const chat = el('span', { class: 'list-chat' }, favoriteButton(ctx, 'domain', d));
   if (opts.onShare) {
     const button = iconButton('chat', `Post ${d.name} to chat`, () => opts.onShare!({ category: 'domain', item: d }));
@@ -215,10 +216,10 @@ export function cardListRow(ctx: SheetCtx, d: DomainCard, loadout: boolean): HTM
   }
   if (ctx.canEdit()) chat.append(deleteCardButton(ctx, d));
   const summary = draggableCard(ctx, el('summary', { class: 'domain-list-summary', title: `Expand or collapse ${d.name}` },
-    el('span', { class: 'list-level', title: 'Level' }, String(d.level)),
+    el('span', { class: 'list-level', title: sharedText('sheet.cards.levelTitle') }, String(d.level)),
     el('span', { class: 'list-name' }, d.name),
     el('span', { class: 'list-domain' }, d.domain),
-    el('span', { class: 'list-recall', title: 'Recall cost', ariaLabel: `Recall cost: ${d.recall}` }, `\u26A1 ${d.recall}`),
+    el('span', { class: 'list-recall', title: sharedText('sheet.cards.recallTitle'), ariaLabel: sharedText('sheet.cards.recallAria', { recall: d.recall }) }, `\u26A1 ${d.recall}`),
     menu, chat), d, loadout);
   summary.addEventListener('click', event => {
     if ((event.target as Element).closest('button, .card-menu-list')) event.preventDefault();
@@ -263,14 +264,14 @@ export function cardPageContents(ctx: SheetCtx): HTMLElement[] {
   const { c } = ctx;
   const error = el('p', { class: 'error card-view-error', role: 'alert' }, ctx.state.cardState.error);
   error.hidden = !ctx.state.cardState.error;
-  if (c.testingCharacter) return [error, cardZone(ctx, 'loadout', 'Testing loadout', `${c.loadout.length} active - no limit`, c.loadout, [])];
+  if (c.testingCharacter) return [error, cardZone(ctx, 'loadout', sharedText('sheet.cards.testingLoadout'), sharedText('sheet.cards.testingCount', { count: c.loadout.length }), c.loadout, [])];
   const max = derivedStats(c).loadoutMax;
-  const empties = Array.from({ length: Math.max(0, max - c.loadout.length) }, () => el('div', { class: 'dcard empty' }, 'Empty loadout slot'));
+  const empties = Array.from({ length: Math.max(0, max - c.loadout.length) }, () => el('div', { class: 'dcard empty' }, sharedText('sheet.cards.emptySlot')));
   return [
     error,
-    cardDropTarget(ctx, cardZone(ctx, 'loadout', 'Loadout', `${c.loadout.length} / ${max} active`, c.loadout, empties), true),
-    cardDropTarget(ctx, cardZone(ctx, 'vault', 'Vault', 'Inactive cards', c.vault, []), false),
-    el('p', { class: 'muted', style: 'font-size:12px' }, 'Subclass, ancestry and community cards are always active and do not count towards loadout or vault (see the Character tab).'),
+    cardDropTarget(ctx, cardZone(ctx, 'loadout', sharedText('sheet.cards.loadout'), sharedText('sheet.cards.loadoutCount', { count: c.loadout.length, max }), c.loadout, empties), true),
+    cardDropTarget(ctx, cardZone(ctx, 'vault', sharedText('sheet.cards.vault'), sharedText('sheet.cards.vaultInfo'), c.vault, []), false),
+    el('p', { class: 'muted', style: 'font-size:12px' }, sharedText('sheet.cards.alwaysActiveNote')),
   ];
 }
 
