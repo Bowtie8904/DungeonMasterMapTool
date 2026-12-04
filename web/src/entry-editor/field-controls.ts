@@ -4,6 +4,7 @@
 // when the GM changes it, so drawing a screen never changes the entry. What a control cannot show (an unusual formula, an unknown
 // value) is kept verbatim as a "custom" chip, read out in words where possible and editable in expert view.
 
+import { button, el } from '../core/dom';
 import { isObject } from '../core/util/json';
 import { parseSyntax } from './expression-syntax';
 import {
@@ -18,7 +19,7 @@ import { placementProblem, type StepPlace } from './contexts';
 import { childPointer, splitPointer, type EntryModel, type Json } from './model';
 import { rollTarget, usesWords, type SummaryNames } from './summary';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
-import { button, el, focusKey, row, select } from './ui';
+import { focusKey, row, select } from './ui';
 import { capitalize } from '../core/util/format';
 
 /** What every control needs: the model, the view, the names of the automation being edited and where its formulas run. */

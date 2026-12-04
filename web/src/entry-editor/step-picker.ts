@@ -8,7 +8,7 @@ import { stepUnavailable, type StepPlace } from './contexts';
 import { COMMON_STEPS, STEP_GROUPS, STEPS } from './descriptors';
 import { EDITOR_WORDS, words } from './editor-words';
 import type { StepGroup } from './types';
-import { button, el } from './ui';
+import { button, el } from '../core/dom';
 
 export interface PickerStep { type: string; name: string; help: string; reason?: string }
 export interface PickerFamily { id: 'common' | StepGroup; name: string; steps: PickerStep[] }

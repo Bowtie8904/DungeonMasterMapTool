@@ -1,5 +1,5 @@
 import { signed } from '../core/util/format';
-import { el } from '../core/dom';
+import { el, openDialog } from '../core/dom';
 import { randomId } from '../random-id';
 import { INVENTORY_ITEM_ICONS } from '../item-artwork';
 import { confirmDialog, noticeDialog } from '../dialogs';
@@ -552,7 +552,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         .reduce((n, item) => n + ('qty' in item ? item.qty : 1), 0);
     if (available <= 0) return;
     if (available <= 1) { opts.onShare?.(entry, 1); return; }
-    const dialog = el('dialog', { class: 'inventory-picker' });
     const input = el('input', { type: 'number', min: '1', max: String(available), step: '1', value: String(available), required: true, ariaLabel: 'Quantity to offer' });
     const cancel = el('button', { type: 'button' }, 'Cancel');
     const submit = el('button', { type: 'submit', class: 'primary' }, 'Offer transfer');
@@ -565,16 +564,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       opts.onShare?.(entry, input.valueAsNumber);
       dialog.close();
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(form);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'inventory-picker', body: [form] });
     input.focus();
     input.select();
   }
 
   function addCustomItem(): void {
-    const dialog = el('dialog', { class: 'inventory-picker' });
     const name = el('input', { type: 'text', required: true, maxLength: 120, ariaLabel: 'Item name' });
     const note = el('textarea', { rows: 3, maxLength: 2000, ariaLabel: 'Item description' }) as HTMLTextAreaElement;
     const type = el('select', { ariaLabel: 'Item type' }, ...(['loot', 'gear', 'consumable', 'class item'] as const).map(t => el('option', { value: t }, t)));
@@ -599,10 +594,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       opts.onChange?.();
       render();
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(form);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'inventory-picker', body: [form] });
     name.focus();
   }
 
@@ -1621,7 +1613,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
 
   function openCompanionDamage(): void {
-    const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: sharedText('companion.damageDialog.ariaLabel') });
     const amount = el('input', { type: 'number', min: '1', step: '1', value: '1', ariaLabel: sharedText('damageDialog.amountLabel') });
     const type = el('select', { ariaLabel: sharedText('companion.damageDialog.typeLabel') },
       el('option', { value: 'physical' }, sharedText('damageDialog.type.physical')), el('option', { value: 'magic' }, sharedText('damageDialog.type.magic')));
@@ -1641,14 +1632,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       }
       catch (e) { error.textContent = (e as Error).message; }
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(el('h4', {}, sharedText('companion.damageDialog.title')),
-      el('label', {}, sharedText('damageDialog.amountLabel'), amount), type,
-      // Named by the companion declaration's armored option (trained or not), not by code.
-      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, sharedText('companion.damageDialog.armored', { option: armoredOptionName(c) }))),
-      error, el('div', { class: 'acts' }, cancel, apply));
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'dh dh-rolldlg', ariaLabel: sharedText('companion.damageDialog.ariaLabel'), heading: 'h4',
+      title: sharedText('companion.damageDialog.title'), body: [el('label', {}, sharedText('damageDialog.amountLabel'), amount), type,
+        // Named by the companion declaration's armored option (trained or not), not by code.
+        el('label', { class: 'dh-roll-option' }, armored, el('span', {}, sharedText('companion.damageDialog.armored', { option: armoredOptionName(c) }))),
+        error],
+      actions: [cancel, apply] });
   }
 
   function effectsPage(): HTMLElement {
@@ -1997,7 +1986,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   function openAttachDialog(item: InventoryItem): void {
     const def = attachmentDef(item);
     if (!def) return;
-    const dialog = el('dialog', { class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: `Attach ${item.name}` });
     const error = el('div', { class: 'error', role: 'alert' });
     const choices = el('div', { class: 'list dh-roll-options' });
     for (const gear of attachTargets(c, def)) {
@@ -2015,12 +2003,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     const cancel = el('button', { type: 'button' }, 'Cancel');
     cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(el('h4', {}, `Attach ${item.name}`),
-      el('p', { class: 'muted' }, `Choose ${def.to === 'weapon' ? 'a weapon' : 'armor'} to receive ${def.feature?.name ?? (def.trait ? `${def.trait} attacks` : item.name)}.`),
-      choices, error, cancel);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: `Attach ${item.name}`, heading: 'h4', title: `Attach ${item.name}`,
+      body: [el('p', { class: 'muted' }, `Choose ${def.to === 'weapon' ? 'a weapon' : 'armor'} to receive ${def.feature?.name ?? (def.trait ? `${def.trait} attacks` : item.name)}.`),
+        choices, error, cancel] });
   }
 
   /** Attachment chips with Detach buttons, shown on weapon and armor cards. */
@@ -2511,7 +2496,6 @@ export interface V2Pending { cost(): Record<string, number>; blocker(): string |
 /** Dialog that splits exactly `total` Hope among other characters and submits the allocations. */
 export function openHopeDistribution(host: HTMLElement, title: string, total: number, actors: Array<{ id: string; name: string }>,
   send: (allocations: Array<{ actorId: string; amount: number }>) => Promise<void>): void {
-  const dialog = el('dialog', { class: 'dh dh-rolldlg dh-summon', ariaLabel: title });
   const error = el('div', { class: 'error', role: 'alert' });
   const status = el('p', { class: 'muted', role: 'status' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
@@ -2529,7 +2513,6 @@ export function openHopeDistribution(host: HTMLElement, title: string, total: nu
   };
   for (const row of rows) row.input.addEventListener('input', refresh);
   cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
   go.addEventListener('click', async () => {
     if (!valid()) return;
     go.disabled = true;
@@ -2537,11 +2520,9 @@ export function openHopeDistribution(host: HTMLElement, title: string, total: nu
     try { await send(values().filter(v => v.amount > 0)); dialog.close(); }
     catch (e) { error.textContent = (e as Error).message; refresh(); }
   });
-  dialog.append(el('h4', {}, title), status, ...rows.map(row => row.node),
-    ...(rows.length ? [] : [el('p', { class: 'muted' }, sharedText('hopeDialog.nobody'))]),
-    error, el('div', { class: 'acts' }, cancel, go));
-  host.ownerDocument.body.append(dialog);
-  dialog.showModal();
+  const dialog = openDialog({ class: 'dh dh-rolldlg dh-summon', ariaLabel: title, owner: host.ownerDocument, heading: 'h4', title,
+    body: [status, ...rows.map(row => row.node), ...(rows.length ? [] : [el('p', { class: 'muted' }, sharedText('hopeDialog.nobody'))]), error],
+    actions: [cancel, go] });
   refresh();
 }
 

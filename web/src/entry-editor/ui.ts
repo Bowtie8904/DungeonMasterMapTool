@@ -2,17 +2,7 @@
 // built with `el`, every control a real button, input or select so it is reachable by keyboard.
 
 import { isKey } from '../keys';
-import { el } from '../core/dom';
-
-export { el };
-
-export function button(text: string, onClick: () => unknown, props: { class?: string; ariaLabel?: string; title?: string; disabled?: boolean } = {}): HTMLButtonElement {
-  const item = el('button', { type: 'button', ...props.class && { class: props.class }, ...props.title && { title: props.title } }, text);
-  if (props.ariaLabel) item.setAttribute('aria-label', props.ariaLabel);
-  if (props.disabled) item.disabled = true;
-  item.addEventListener('click', () => { void onClick(); });
-  return item;
-}
+import { button, el, openDialog } from '../core/dom';
 
 /**
  * An arrow key, also in JavaFX's WebView, which leaves `KeyboardEvent.key` empty (the key codes, as `isKey` in chat.ts does for
@@ -53,21 +43,12 @@ export function select(options: ReadonlyArray<{ value: string; label: string; di
 /** An in-app question (never the browser's own confirm): resolves with the chosen answer, false when closed. */
 export function ask(title: string, text: string, yes: string, no: string): Promise<boolean> {
   return new Promise(resolve => {
-    const previous = document.activeElement;
-    const dialog = el('dialog', { class: 'app-message-dialog ee-dialog' });
-    dialog.setAttribute('aria-label', title);
     let answer = false;
     const accept = button(yes, () => { answer = true; dialog.close(); }, { class: 'primary' });
     const decline = button(no, () => dialog.close());
-    dialog.append(el('h3', {}, title), el('p', {}, text), el('div', { class: 'acts' }, decline, accept));
+    const dialog = openDialog({ class: 'app-message-dialog ee-dialog', ariaLabel: title, title, body: [el('p', {}, text)],
+      actions: [decline, accept], restoreFocus: true, onClose: () => resolve(answer) });
     dialog.addEventListener('keydown', event => { if (isKey(event as KeyboardEvent, 'Escape')) dialog.close(); });
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      resolve(answer);
-    }, { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
     decline.focus();
   });
 }

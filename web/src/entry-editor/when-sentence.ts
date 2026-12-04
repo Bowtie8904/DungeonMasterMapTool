@@ -10,7 +10,7 @@ import { WHEN_SENTENCES } from './editor-words';
 import { choiceControl, fieldControl, fieldRows, toggleControl, type FieldContext } from './field-controls';
 import { childPointer } from './model';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
-import { el } from './ui';
+import { el } from '../core/dom';
 
 /** Events whose behaviour is a rest choice or an incoming-damage option, so the player may be asked (`activation`). */
 const CHOICE_EVENTS: readonly string[] = [...REST_EVENTS, 'damage.before'];

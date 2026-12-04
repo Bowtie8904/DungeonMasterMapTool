@@ -1,7 +1,7 @@
 // Generic automation v2 widgets (backlog task D1). They render surface read models from surfaces.ts with the
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
-import { el } from '../core/dom';
+import { el, openDialog, type DialogOptions } from '../core/dom';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { summonProblem, type SummonRequest } from './runtime';
 import { signed } from '../core/util/format';
@@ -257,10 +257,9 @@ function countText(min: number, max: number): string {
     : sharedText('widgets.count.range', { min, max });
 }
 
-function modal(title: string, ...children: Array<Node | string>): HTMLDialogElement {
-  const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: title }, el('h4', {}, title), ...children);
-  document.body.append(dialog);
-  return dialog;
+/** A themed dialog titled `title` (also its accessible name), which returns focus where it was once closed. */
+function modal(title: string, options: Omit<DialogOptions, 'title' | 'class'> & { class?: string }): HTMLDialogElement {
+  return openDialog({ ...options, title, class: options.class ?? 'dh dh-rolldlg', ariaLabel: title, heading: 'h4', restoreFocus: true });
 }
 
 /**
@@ -268,7 +267,6 @@ function modal(title: string, ...children: Array<Node | string>): HTMLDialogElem
  * Resolves the selected IDs, or undefined when cancelled.
  */
 export function selectionDialog(request: SelectionRequest): Promise<string[] | undefined> {
-  const previous = document.activeElement;
   const single = request.min === 1 && request.max === 1;
   const name = `v2-select-${Math.random().toString(36).slice(2)}`;
   const inputs = request.items.map(item => ({ item, input: el('input', { type: single ? 'radio' : 'checkbox', name, value: item.id }) }));
@@ -280,9 +278,9 @@ export function selectionDialog(request: SelectionRequest): Promise<string[] | u
   const error = el('div', { class: 'error', role: 'alert' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const go = el('button', { type: 'button', class: 'primary', disabled: inputs.length < request.min }, sharedText('dialog.continue'));
-  const dialog = modal(request.title, list, error, el('div', { class: 'acts' }, cancel, go));
   return new Promise(resolve => {
     let selected: string[] | undefined;
+    const dialog = modal(request.title, { body: [list, error], actions: [cancel, go], onClose: () => resolve(selected) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
       const ids = inputs.filter(({ input }) => input.checked).map(({ item }) => item.id);
@@ -293,12 +291,6 @@ export function selectionDialog(request: SelectionRequest): Promise<string[] | u
       selected = ids;
       dialog.close();
     });
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      resolve(selected);
-    }, { once: true });
-    dialog.showModal();
     (inputs[0]?.input ?? cancel).focus();
   });
 }
@@ -312,7 +304,6 @@ export interface DiceSelectionRequest { title: string; prompt: string;
  * Resolves the picked die indexes in ascending order, or undefined when cancelled.
  */
 export function diceSelectionDialog(request: DiceSelectionRequest): Promise<number[] | undefined> {
-  const previous = document.activeElement;
   const selected = new Set<number>();
   const error = el('div', { class: 'error', role: 'alert' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
@@ -333,11 +324,11 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
     });
     return button;
   });
-  const dialog = modal(request.title, el('p', { class: 'muted' }, request.prompt), el('div', { class: 'dh-roll-options' },
-    el('div', { class: 'roll-dice' }, ...buttons)), error, el('div', { class: 'acts' }, cancel, go));
-  dialog.classList.add('dh-sorcerer-dialog', 'dh-option-rolldlg');
   return new Promise(resolve => {
     let picked: number[] | undefined;
+    const dialog = modal(request.title, { class: 'dh dh-rolldlg dh-sorcerer-dialog dh-option-rolldlg',
+      body: [el('p', { class: 'muted' }, request.prompt), el('div', { class: 'dh-roll-options' }, el('div', { class: 'roll-dice' }, ...buttons)), error],
+      actions: [cancel, go], onClose: () => resolve(picked) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
       if (selected.size < request.min || selected.size > request.max) {
@@ -347,12 +338,6 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
       picked = [...selected].sort((a, b) => a - b);
       dialog.close();
     });
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      resolve(picked);
-    }, { once: true });
-    dialog.showModal();
     (buttons[0] ?? cancel).focus();
   });
 }
@@ -363,8 +348,6 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
  * when cancelled.
  */
 export function summonDialog(request: SummonRequest): Promise<Record<string, number> | undefined> {
-  const previous = document.activeElement;
-  const dialog = el('dialog', { class: 'dh dh-rolldlg dh-summon', ariaLabel: request.prompt });
   const error = el('div', { class: 'error', role: 'alert' });
   const status = el('p', { class: 'muted' });
   const inputs = new Map<string, HTMLInputElement>();
@@ -385,10 +368,10 @@ export function summonDialog(request: SummonRequest): Promise<Record<string, num
     go.disabled = sum === 0 || problem !== null;
   };
   for (const input of inputs.values()) input.addEventListener('input', refresh);
-  dialog.append(el('h4', {}, request.prompt), status, ...rows, error, el('div', { class: 'acts' }, cancel, go));
-  document.body.append(dialog);
   return new Promise(resolve => {
     let selected: Record<string, number> | undefined;
+    const dialog = modal(request.prompt, { class: 'dh dh-rolldlg dh-summon', body: [status, ...rows, error], actions: [cancel, go],
+      onClose: () => resolve(selected) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
       const additions = chosen();
@@ -398,12 +381,6 @@ export function summonDialog(request: SummonRequest): Promise<Record<string, num
       selected = additions;
       dialog.close();
     });
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      resolve(selected);
-    }, { once: true });
-    dialog.showModal();
     refresh();
   });
 }
@@ -412,15 +389,15 @@ export interface AmountRequestView { title: string; prompt: string; min: number;
 
 /** Themed whole-number dialog with the v1 amount wording. Resolves the amount, or undefined when cancelled. */
 export function amountDialog(request: AmountRequestView): Promise<number | undefined> {
-  const previous = document.activeElement;
   const input = el('input', { type: 'number', min: String(request.min), max: String(request.max), step: '1',
     value: String(request.min), ariaLabel: request.prompt });
   const error = el('div', { class: 'error', role: 'alert' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const go = el('button', { type: 'button', class: 'primary', disabled: request.max < request.min }, request.submit ?? sharedText('dialog.continue'));
-  const dialog = modal(request.title, el('label', {}, request.prompt, input), error, el('div', { class: 'acts' }, cancel, go));
   return new Promise(resolve => {
     let selected: number | undefined;
+    const dialog = modal(request.title, { body: [el('label', {}, request.prompt, input), error], actions: [cancel, go],
+      onClose: () => resolve(selected) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
       const n = input.valueAsNumber;
@@ -431,12 +408,6 @@ export function amountDialog(request: AmountRequestView): Promise<number | undef
       selected = n;
       dialog.close();
     });
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      resolve(selected);
-    }, { once: true });
-    dialog.showModal();
     input.focus();
     input.select();
   });

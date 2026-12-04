@@ -1,4 +1,4 @@
-import { el } from './core/dom';
+import { el, openDialog } from './core/dom';
 import { createVariant, isCatalogObject, variantNameProblem, cloneValue, type CatalogObject } from './catalog-fields';
 import {
   isDiceFormula, replaceFormula, variantAutomationProblem, variantFields, writeField, readPath, type VariantField,
@@ -13,21 +13,14 @@ interface Document { file: CatalogObject; revision: string }
  */
 export async function openVariantDialog(request: Request, category: string, entryId: string,
                                         saved: (name: string) => Promise<void> | void): Promise<void> {
-  const previous = document.activeElement;
-  const dialog = el('dialog', { class: 'app-message-dialog variant-dialog', ariaLabel: 'Customize copy' });
   const status = el('p', { class: 'error', role: 'alert' });
   const body = el('div', { class: 'variant-body' }, el('p', { class: 'muted' }, 'Loading...'));
   const cancel = el('button', { type: 'button' }, 'Cancel');
   const create = el('button', { type: 'submit', class: 'primary', disabled: true }, 'Create copy');
   const form = el('form', { method: 'dialog' }, body, status, el('div', { class: 'acts' }, cancel, create));
-  dialog.append(el('h3', {}, 'Customize copy'), form);
-  document.body.append(dialog);
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-  }, { once: true });
+  const dialog = openDialog({ class: 'app-message-dialog variant-dialog', ariaLabel: 'Customize copy', title: 'Customize copy', body: [form],
+    restoreFocus: true });
   cancel.addEventListener('click', () => dialog.close());
-  dialog.showModal();
 
   let doc: Document;
   let base: CatalogObject;

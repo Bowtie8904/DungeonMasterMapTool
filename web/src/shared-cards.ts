@@ -1,7 +1,7 @@
 import { cardRequest } from './api';
 import type { Armor, DomainCard, Feature, InventoryItem, Weapon } from './daggerheart/data';
 import { rich } from './daggerheart/rich';
-import { el } from './core/dom';
+import { el, openDialog } from './core/dom';
 import { INVENTORY_ITEM_ICONS, itemName } from './item-artwork';
 import { drawingId } from './tools';
 
@@ -73,7 +73,6 @@ export type GrabQuantity = number | 'all';
 export function pickGrabQuantity(card: SharedCard): Promise<number | null> {
   if (card.available <= 1) return Promise.resolve(1);
   return new Promise(resolve => {
-    const dialog = el('dialog', { class: 'inventory-picker grab-picker' });
     const input = el('input', { type: 'number', min: '1', max: String(card.available), step: '1', value: '1', required: true, ariaLabel: 'Quantity to grab' });
     const cancel = el('button', { type: 'button' }, 'Cancel');
     const submit = el('button', { type: 'submit', class: 'primary' }, 'Grab');
@@ -87,10 +86,7 @@ export function pickGrabQuantity(card: SharedCard): Promise<number | null> {
       result = input.valueAsNumber;
       dialog.close();
     });
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(result); }, { once: true });
-    dialog.append(form);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'inventory-picker grab-picker', body: [form], onClose: () => resolve(result) });
     input.focus();
     input.select();
   });

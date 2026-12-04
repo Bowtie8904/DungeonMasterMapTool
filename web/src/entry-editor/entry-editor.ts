@@ -4,6 +4,7 @@
 // entry from the revision it was opened at (409: someone else changed it, offer to reload), Save as new asks for a new, unique name.
 // The editor only ever sends the working entry as a whole, and only when the checks find no error.
 
+import { button, el } from '../core/dom';
 import { isObject } from '../core/util/json';
 import { automationTab, behaviourCount } from './automation-tab';
 import { basicsTab, metaLine } from './basics-tab';
@@ -17,7 +18,7 @@ import { followSource, sourceOwner } from './parts';
 
 /** A feature's or spell's name or text (Basics). */
 const PART_POINTER = /^\/(?:(?:features|spells)\/\d+|feature)\/(?:name|text)$/;
-import { ask, button, el, focusKey, isArrow, row, select } from './ui';
+import { ask, focusKey, isArrow, row, select } from './ui';
 import { isKey } from '../chat';
 import { STEPS } from './descriptors';
 import { summarizeSteps, summaryNames } from './summary';

@@ -1,4 +1,4 @@
-import { el } from '../core/dom';
+import { el, openDialog } from '../core/dom';
 import { TRAIT_ORDER, TraitName } from './data';
 import type { BeastformChoice } from './druid';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
@@ -43,7 +43,6 @@ function parts(forms: readonly FormView[], categories: readonly string[]): { adv
  */
 export function chooseForm(options: FormDialogOptions, submit: (choice: BeastformChoice) => void, cancel?: () => void): void {
   const { forms: catalog, evolution, label } = options;
-  const dialog = el('dialog', { class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: sharedText('formDialog.ariaLabel', { label }) });
   const select = el('select', { ariaLabel: sharedText('formDialog.categoryAria', { label }) }, ...catalog.filter(f => f.tier <= options.tier)
     .map(f => el('option', { value: f.name }, sharedText('formDialog.tierOption', { tier: f.tier, name: f.name }))));
   const trait = el('select', { ariaLabel: sharedText('formDialog.traitAria') }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name)));
@@ -106,13 +105,11 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
     try { submit({ ...selection(), ...(evolution ? { trait: trait.value as TraitName } : {}) }); chosen = true; dialog.close(); }
     catch (e) { error.textContent = (e as Error).message; }
   });
-  dialog.addEventListener('close', () => { dialog.remove(); if (!chosen) cancel?.(); }, { once: true });
-  dialog.append(el('h4', {}, evolution ? sharedText('formDialog.evolution') : label), select, details,
-    ...(evolution ? [el('label', {}, sharedText('formDialog.evolutionTrait'), trait)] : []),
-    error, el('div', { class: 'acts' }, close, go));
-  document.body.append(dialog);
   update();
-  dialog.showModal();
+  const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: sharedText('formDialog.ariaLabel', { label }), heading: 'h4',
+    title: evolution ? sharedText('formDialog.evolution') : label,
+    body: [select, details, ...(evolution ? [el('label', {}, sharedText('formDialog.evolutionTrait'), trait)] : []), error],
+    actions: [close, go], onClose: () => { if (!chosen) cancel?.(); } });
 }
 
 /**

@@ -1,4 +1,4 @@
-import { el } from '../core/dom';
+import { el, openDialog } from '../core/dom';
 import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import type { V2ModifierPart } from './v2-sheet';
@@ -67,7 +67,6 @@ export function addHelperDice(c: CharacterSheet, request: RollRequest, dice: rea
 export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () => Actor[],
   send: (targetActorId: string, help: HelpAllyRequest, choice?: HelpAllyChoice) => Promise<void>,
   initial?: HelpAllyChoice | Pick<V2HelpChoice, 'source' | 'rule'>, v2?: V2Help): void {
-  const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: sharedText('help.dialog.title') });
   const choices: V2HelpChoice[] = [...v2?.choices ?? []];
   // Task TX2c: the dialog's game texts are shared texts (help.*).
   const optionText = (choice: V2HelpChoice) => choice.cost ? sharedText('help.choice', { name: choice.name, label: choice.label, cost: choice.cost })
@@ -93,8 +92,6 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
   };
   mode.addEventListener('change', refresh);
   cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('cancel', event => { if (pending) event.preventDefault(); });
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
   go.addEventListener('click', async () => {
     if (pending) return;
     if (!actors().some(actor => actor.id === target.value)) { error.textContent = sharedText('help.blocked.chooseAlly'); return; }
@@ -110,11 +107,11 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
     } catch (e) { error.textContent = (e as Error).message; }
     finally { pending = false; go.disabled = cancel.disabled = mode.disabled = target.disabled = false; }
   });
-  dialog.append(el('h4', {}, sharedText('help.dialog.title')), el('label', {}, sharedText('help.dialog.allyLabel'), target),
-    el('label', { class: 'dh-help-feature-field' }, sharedText('help.dialog.featureLabel'), mode),
-    guidance, error, el('div', { class: 'acts' }, cancel, go));
-  host.ownerDocument.body.append(dialog);
-  dialog.showModal();
+  const dialog = openDialog({ class: 'dh dh-rolldlg', ariaLabel: sharedText('help.dialog.title'), owner: host.ownerDocument, heading: 'h4',
+    title: sharedText('help.dialog.title'), body: [el('label', {}, sharedText('help.dialog.allyLabel'), target),
+      el('label', { class: 'dh-help-feature-field' }, sharedText('help.dialog.featureLabel'), mode), guidance, error],
+    actions: [cancel, go] });
+  dialog.addEventListener('cancel', event => { if (pending) event.preventDefault(); });
   refresh();
   target.focus();
 }

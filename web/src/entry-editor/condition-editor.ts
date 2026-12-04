@@ -3,6 +3,7 @@
 // a custom formula chip for what no pattern matches, read out in words where possible and editable in expert view. A row the GM did
 // not touch keeps its exact pattern, so the condition is rebuilt character for character (CE2's round-trip guarantee).
 
+import { button, el } from '../core/dom';
 import { isObject } from '../core/util/json';
 import {
   buildCondition, describeCondition, offeredConditions, OPERATORS, parseCondition,
@@ -12,7 +13,7 @@ import { CONDITION_KINDS, EVENT_FIELD_WORDS, OPERATOR_WORDS, OUTCOME_WORDS, TAG_
 import { CONDITION_ROW_WORDS, EDITOR_WORDS, words } from './editor-words';
 import { formulaInput, offeredAt, formulaNames, formulaWords, namer, quantityKey, readableFormula, type FieldContext } from './field-controls';
 import { splitPointer } from './model';
-import { button, el, focusKey, select } from './ui';
+import { focusKey, select } from './ui';
 import { capitalize } from '../core/util/format';
 
 type Row = ConditionPattern;

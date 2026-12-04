@@ -1,4 +1,4 @@
-import { el } from '../core/dom';
+import { el, openDialog } from '../core/dom';
 import { CompendiumEntry, fetchCompendiumCategory } from './compendium';
 import { ancestryFeatureChoices } from './rules';
 import { rich } from './rich';
@@ -32,7 +32,6 @@ export async function chooseAncestryFeature(host: HTMLElement, ancestry: string,
   const { entries } = await fetchCompendiumCategory('ancestries');
   return new Promise((resolve) => {
     const choice = { ancestry: allowAncestry ? '' : ancestry, feature: '' };
-    const dialog = el('dialog', { class: 'dh dh-rolldlg dh-option-rolldlg' });
     const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
     const go = el('button', { type: 'button', class: 'primary' }, sharedText('ancestryChoice.choose'));
     go.disabled = true;
@@ -42,11 +41,10 @@ export async function chooseAncestryFeature(host: HTMLElement, ancestry: string,
       resolve({ choice, entries });
       dialog.close();
     });
-    dialog.addEventListener('close', () => { resolve(null); dialog.remove(); }, { once: true });
+    const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', owner: host.ownerDocument, heading: 'h4',
+      title: sharedText(allowAncestry ? 'ancestryChoice.title.changeShape' : 'ancestryChoice.title.skinDeep'),
+      body: [el('div', { class: 'dh-roll-options' }, ancestryPicker(entries, choice, () => { go.disabled = !choice.feature; }, allowAncestry, allowAncestry ? undefined : currentFeature))],
+      actions: [cancel, go], onClose: () => resolve(null) });
     dialog.addEventListener('keydown', (event) => { if (isKey(event, 'Escape')) event.stopPropagation(); });
-    dialog.append(el('h4', {}, sharedText(allowAncestry ? 'ancestryChoice.title.changeShape' : 'ancestryChoice.title.skinDeep')),
-      el('div', { class: 'dh-roll-options' }, ancestryPicker(entries, choice, () => { go.disabled = !choice.feature; }, allowAncestry, allowAncestry ? undefined : currentFeature)), el('div', { class: 'acts' }, cancel, go));
-    host.ownerDocument.body.append(dialog);
-    dialog.showModal();
   });
 }

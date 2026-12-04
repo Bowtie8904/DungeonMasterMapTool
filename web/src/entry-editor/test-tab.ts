@@ -6,6 +6,7 @@
 // The sheet rows, roll option rows and chat buttons are the sheet's own widgets (automation-v2/widgets.ts) filled by the sheet's own
 // surfaces; the chat preview is the chat's own renderer (`renderLogEntry`).
 
+import { button, el } from '../core/dom';
 import { signed } from '../core/util/format';
 import { renderLogEntry, type LogEntry } from '../chat';
 import { rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
@@ -23,7 +24,7 @@ import {
   runAfterRoll, sampleOf, type OptionPick, type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
 } from './test-run';
 import { SAMPLE_CHARACTERS } from './test-samples';
-import { button, el, focusKey, row, select } from './ui';
+import { focusKey, row, select } from './ui';
 
 export interface TestTabContext {
   model: EntryModel;

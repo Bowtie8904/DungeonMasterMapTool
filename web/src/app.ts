@@ -28,7 +28,7 @@ import { setDisabledCopycatSources } from './daggerheart/copycat';
 import type { CharacterSheet } from './daggerheart/data';
 import type { DrawMode } from './tools';
 import { MapView, MoveCommit } from './render';
-import { el } from './core/dom';
+import { el, openDialog } from './core/dom';
 import { OnlineAudio } from './audio';
 import { markAudioGesture, settings } from './settings';
 import { tokenResourcesOf, type TokenResources } from './token-resources';
@@ -1037,7 +1037,6 @@ export class App {
   }
 
   private showCustomConditionDialog(tokenId: string): void {
-    const dialog = el('dialog', { class: 'condition-dialog', ariaLabel: 'Add custom condition' });
     const input = el('input', { type: 'text', maxLength: 80, autocomplete: 'off', required: true });
     const error = el('p', { class: 'condition-dialog-error', role: 'alert' });
     const cancel = el('button', { type: 'button' }, 'Cancel');
@@ -1065,8 +1064,7 @@ export class App {
       el('div', { class: 'condition-icon-options', role: 'group', ariaLabel: 'Condition icon' }, ...iconChoices),
       error,
       el('div', { class: 'condition-dialog-actions' }, cancel, add));
-    dialog.append(form);
-    document.body.append(dialog);
+    const dialog = openDialog({ class: 'condition-dialog', ariaLabel: 'Add custom condition', body: [form] });
     cancel.addEventListener('click', () => dialog.close());
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -1079,8 +1077,6 @@ export class App {
       dialog.close();
       this.sendTokenCondition(tokenId, { type: 'custom', name, iconId: selectedIconId }, true);
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.showModal();
     input.focus();
   }
 

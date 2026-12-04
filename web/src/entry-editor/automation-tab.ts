@@ -3,6 +3,7 @@
 // reordered, edited with descriptor-driven controls and added through the step picker. Entries whose automation sits in features or
 // spells (classes, ancestries…) pick which one to edit. Nested automations (an effect's "While it lasts") are drawn the same way.
 
+import { button, el } from '../core/dom';
 import { isObject } from '../core/util/json';
 import type { Rule, Trigger, ValueType } from '../automation-v2/schema';
 import { placeOf, ruleContext } from './contexts';
@@ -20,7 +21,7 @@ import { addPreset, PRESETS, presetFits } from './presets';
 import { openStepPicker } from './step-picker';
 import { summarizeSteps, summaryLines, summaryNames, type SummaryNames } from './summary';
 import type { FieldTable } from './types';
-import { button, el, focusKey, row, select } from './ui';
+import { focusKey, row, select } from './ui';
 import { whenSentence } from './when-sentence';
 import { capitalize } from '../core/util/format';
 
