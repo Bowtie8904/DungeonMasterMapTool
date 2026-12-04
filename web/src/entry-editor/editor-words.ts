@@ -247,6 +247,12 @@ export const BEHAVIOUR_KINDS: ReadonlyArray<{ type: Trigger['type']; name: strin
   { type: 'claim', name: 'Something another character claims', example: 'e.g. an ally takes the bonus from your chat report' },
 ];
 
+/**
+ * "+ Add a behaviour" shortcut for a usage limit (user, 2026-12-04; in the approved mockup): an always-on behaviour holding one
+ * "Uses per …" step, once per long rest by default.
+ */
+export const LIMIT_BEHAVIOUR = { name: 'Limited uses per rest', example: 'e.g. once per long rest' } as const;
+
 /** The words of the `{placeholders}` players' texts use most; others are "filled in by the game". */
 export const PLACEHOLDER_WORDS: Readonly<Record<string, string>> = {
   source: 'the entry\'s name', amount: 'the number', label: 'the behaviour\'s name', die: 'the die', result: 'the result',

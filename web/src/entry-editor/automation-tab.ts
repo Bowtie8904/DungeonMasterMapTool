@@ -9,7 +9,7 @@ import { placeOf, ruleContext } from './contexts';
 import { duplicateProblem } from './checks';
 import { conditionEditor } from './condition-editor';
 import { SHAPES, STEPS, TRIGGERS } from './descriptors';
-import { BEHAVIOUR_KINDS, EDITOR_WORDS, PLACEHOLDER_OTHER, PLACEHOLDER_WORDS, words } from './editor-words';
+import { BEHAVIOUR_KINDS, EDITOR_WORDS, LIMIT_BEHAVIOUR, PLACEHOLDER_OTHER, PLACEHOLDER_WORDS, words } from './editor-words';
 import { fieldRows, textControl, type FieldContext } from './field-controls';
 import {
   addRule, addStep, automationSources, childPointer, duplicateRule, knownStep, nestedTextNames, renameRule, ruleOfStep, splitPointer,
@@ -319,6 +319,16 @@ function automationView(env: AutomationEnv, automationPointer: string, nested: b
       env.expanded.add(addRule(model, automationPointer, kind.type, nestedTextNames(model, automationPointer)));
       env.refresh();
     }, { class: 'ee-kind', title: kind.example, ariaLabel: `${EDITOR_WORDS.addBehaviourTitle}: ${kind.name}. ${kind.example}` }));
+  }
+  if (!nested) {
+    // A usage limit is an always-on behaviour with a "Uses per …" step; offered on its own, as GMs look for it by name.
+    menu.append(button(LIMIT_BEHAVIOUR.name, () => {
+      const names = nestedTextNames(model, automationPointer);
+      const rule = addRule(model, automationPointer, 'passive', names);
+      addStep(model, childPointer(rule, 'steps'), undefined, 'counter', names);
+      env.expanded.add(rule);
+      env.refresh();
+    }, { class: 'ee-kind', title: LIMIT_BEHAVIOUR.example, ariaLabel: `${EDITOR_WORDS.addBehaviourTitle}: ${LIMIT_BEHAVIOUR.name}. ${LIMIT_BEHAVIOUR.example}` }));
   }
   box.append(menu);
   return box;

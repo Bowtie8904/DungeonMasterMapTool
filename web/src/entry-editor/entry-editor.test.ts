@@ -207,6 +207,23 @@ describe('entry editor screens', () => {
     expect(card().classList.contains('collapsed')).toBe(true);
   });
 
+  it('adds a usage limit as its own kind of behaviour: once per long rest, opened, valid', async () => {
+    const { editor, root } = await opened();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    const add = () => root.buttons().find(button => button.ariaLabel?.startsWith('Add a behaviour: Limited uses per rest'))!;
+    await add().click();
+    const rules = editor.current!.get('/automation/rules') as Array<{ trigger: { type: string }; steps: Array<Record<string, unknown>> }>;
+    const limit = rules[rules.length - 1];
+    expect(limit.trigger.type).toBe('passive');
+    expect(limit.steps).toEqual([{ type: 'counter', id: 'uses', max: 1, per: 'longRest' }]);
+    expect(editor.currentChecks.filter(check => check.severity === 'error')).toEqual([]);
+    expect(root.querySelectorAll('article.ee-rule')[rules.length - 1].classList.contains('collapsed')).toBe(false);
+    await add().click();
+    const second = (editor.current!.get('/automation/rules') as typeof rules).at(-1)!;
+    expect(second.steps[0].id).not.toBe('uses');
+    expect(editor.currentChecks.filter(check => check.severity === 'error')).toEqual([]);
+  });
+
   it('edits a number source and a condition with plain controls', async () => {
     const { editor, root } = await opened();
     await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
