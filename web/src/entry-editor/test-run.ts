@@ -30,7 +30,7 @@ import {
   chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2OptionTag, v2RollSource,
   type PostedRoll,
 } from '../daggerheart/v2-sheet';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetActor, sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { isObject } from '../automation-v2/diagnostics';
 import type { JsonValue, RollContextData } from '../automation-v2/evaluate';
 import { dialogInteractions } from '../automation-v2/interactions';
@@ -512,7 +512,10 @@ function diceTrace(dice: TestDice, from: number, trace: TraceEntry[]): void {
 /** The runtime context of the sample, as the sheet builds it (v2-sheet.ts), starting from what earlier test runs left. */
 export function sandboxContext(box: Sandbox, interactions?: Interactions, dice?: TestDice): RuntimeContext {
   const c = box.character;
-  const base = sheetContext(c, { sources: box.sources, fear: { value: box.settings.fear, max: 12 }, interactions,
+  // The sample's party: its ally, connected, so "pick an ally" steps have someone to pick (the real sheet's linked party members).
+  const ally = { [SAMPLE_IDS.ally]: sheetActor(box.ally, SAMPLE_IDS.ally) };
+  const party = [{ id: SAMPLE_IDS.ally, name: box.ally.name, connected: true }];
+  const base = sheetContext(c, { sources: box.sources, fear: { value: box.settings.fear, max: 12 }, interactions, actors: ally, party,
     ...dice && { rollDie: (sides: number) => dice.roll(sides) }, createId: randomId, ancestries: box.catalogs.data.ancestries });
   return { ...base, ...box.state && { state: clone(box.state) },
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),

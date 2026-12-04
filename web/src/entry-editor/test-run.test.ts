@@ -16,7 +16,7 @@ import { catalogFiles, rulesOf, type CatalogFile } from './test-catalog';
 import { isObject } from '../automation-v2/diagnostics';
 import { sharedText } from '../daggerheart/text-catalog';
 import {
-  afterRollViews, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction, runAfterRoll,
+  afterRollViews, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction, runAfterRoll, sandboxContext,
   type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
 } from './test-run';
 import { SAMPLE_CHARACTERS } from './test-samples';
@@ -472,5 +472,35 @@ describe('the Test it tab', () => {
     await tab().querySelectorAll('button').find(button => button.text().startsWith('Strike'))!.click();
     await editor.testReady;
     expect(tab().querySelector('ol.ee-test-steps')!.text()).toContain('Paid 1 Hope (5 → 4).');
+  });
+});
+
+describe('Test it: picking allies', () => {
+  it('offers the sample\'s ally as a connected party member (A Soldier\'s Bond, built as the presets build it)', async () => {
+    const card = structuredClone(byName('A Soldier’s Bond').entry);
+    card.automation = { rules: [
+      { id: 'limit', trigger: { type: 'passive' }, steps: [{ type: 'counter', id: 'uses', max: 1, per: 'longRest' }] },
+      { id: 'bond', label: 'A Soldier’s Bond', trigger: { type: 'action' }, steps: [
+        { type: 'use', counter: 'uses' },
+        { type: 'selectTargets', prompt: 'Choose allies', from: 'connectedParty', includeSelf: false, min: 1, max: 1, as: 'targets' },
+        { type: 'forEach', collection: { expr: 'results.targets' }, item: 'target', maxIterations: 10, steps: [
+          { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 3, target: { expr: 'locals.target' } }] },
+        { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 3 }],
+        texts: { button: 'A Soldier’s Bond', reportTitle: 'A Soldier’s Bond' } },
+    ] };
+    const box = buildSandbox(catalogs, 'domain-cards', card, fixed());
+    const own = box.own[0];
+    const rule = own.source.automation.rules.find(item => item.id === 'bond')!;
+    const hope = (id: string) => (box.state ?? sandboxContext(box).state).actors[id].tracks.hope as unknown as { current: number; max: number };
+    const before = { self: hope(sandboxContext(box).actor), ally: hope('ally') };
+    const result = await runAction(box, own, rule);
+    expect(result.status, text(result.trace)).toBe('completed');
+    const self = sandboxContext(box).actor;
+    expect(before.self.current + 3).toBeLessThanOrEqual(before.self.max);
+    expect(hope(self).current).toBe(before.self.current + 3);
+    expect(hope('ally').current).toBe(Math.min(before.ally.current + 3, before.ally.max));
+    // Once per long rest: a second press is blocked with its reason.
+    const again = await runAction(box, own, rule);
+    expect(again.status).not.toBe('completed');
   });
 });
