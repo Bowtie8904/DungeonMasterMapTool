@@ -1,4 +1,4 @@
-// Task TX2a: the shared player-visible texts file `texts.json` at the root of the catalog folder (dmmap-daggerheart), read by the
+// The shared player-visible texts file `texts.json` at the root of the catalog folder (dmmap-daggerheart), read by the
 // browser from `GET /api/texts` and by the host (TextCatalog.java). Format (docs/DAGGERHEART_DATA.md, "Shared texts"):
 //   {"format": "dmmap-daggerheart-texts", "version": 1, "texts": {"<key>": "<template>", ...}}
 // Keys are flat dotted names. A template key holds one template with `{placeholder}`s (`{{` and `}}` are literal braces, as in
@@ -18,7 +18,6 @@ export interface TextKeySpec { kind: TextKind; placeholders: readonly string[] }
 /**
  * The keys the code reads, with their kind and allowed placeholders. Must equal the shared fixture
  * `src/test/resources/daggerheart/texts-keys.json` and `TextCatalog.KEYS` on the host (text-catalog.test.ts and TextCatalogTest).
- * Task TX2c moves the shared phrasing here.
  */
 export const TEXT_KEYS: Readonly<Record<string, TextKeySpec>> = {
   'actor.unnamed': { kind: 'template', placeholders: [] },
@@ -854,7 +853,7 @@ export async function loadTextCatalog(fetcher: (path: string) => Promise<Respons
   return TextCatalog.from(file);
 }
 
-// Task TX2c: the texts in use. A page loads them once when it connects (`installHostTexts`, before it shows anything); tests and
+// The texts in use. A page loads them once when it connects (`installHostTexts`, before it shows anything); tests and
 // command-line tools install the shipped file (text-catalog-node.ts). Every shared phrase is read through these helpers; a lookup
 // before the texts are loaded is an error, never a fallback to wording in code.
 let active: TextCatalog | undefined;
@@ -888,7 +887,7 @@ export function sharedJoin(key: string): string {
 let loading: Promise<TextCatalog> | undefined;
 
 /**
- * Task TX2c: loads the host's texts once per page (`GET /api/texts` through `fetcher`, normally `hostFetch`) and makes them the
+ * Loads the host's texts once per page (`GET /api/texts` through `fetcher`, normally `hostFetch`) and makes them the
  * texts in use. Called when a page connects, before it shows anything, so no roll ever waits for it.
  */
 export function installHostTexts(fetcher: (path: string) => Promise<Response>): Promise<TextCatalog> {

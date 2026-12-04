@@ -1,4 +1,4 @@
-// Task CE5: the "Test it" tab (docs/CATALOG_EDITOR.md "Test it", mockup Test.html): 1 · the sample character and the test's
+// The "Test it" tab (docs/CATALOG_EDITOR.md "Test it", mockup Test.html): 1 · the sample character and the test's
 // settings, 2 · what the player sees (the entry's sheet rows, the numbers it changes, a roll with its options, the roll's chat
 // buttons, a chat preview) and 3 · the step-by-step list. It always shows the editor's working copy, unsaved changes included,
 // and refuses to run while the checks report an error ("Go to the problem"). The sandbox itself is test-run.ts.

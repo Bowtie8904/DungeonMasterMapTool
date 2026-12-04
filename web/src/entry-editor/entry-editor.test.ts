@@ -1,4 +1,4 @@
-// Task CE4: the editor screens with a mocked host: loading, editing, Save (PUT with the revision), the 409 conflict and its reload,
+// The editor screens with a mocked host: loading, editing, Save (PUT with the revision), the 409 conflict and its reload,
 // the host's 400 diagnostics, Save as new (unique name, POST), the checks' "Go to the step" and the expert JSON view.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
@@ -411,7 +411,7 @@ describe('entry editor screens: review fixes', () => {
     expect(dialog.querySelector('.ee-example')!.text()).toMatch(/^Example from the catalog: Centaur: Add .+ to the roll(, then .+)?\.$/);
   });
 
-  it('words a step example as one sentence with the step next to it (task CE7)', () => {
+  it('words a step example as one sentence with the step next to it', () => {
     const file = catalogFiles().find(item => item.category === 'domain-cards' && item.stem === 'dark-whispers')!;
     expect(exampleWords(file.entry, 'spend')).toBe('Dark Whispers: Spend 1 Stress, then ask for a roll with the Spellcast trait.');
   });

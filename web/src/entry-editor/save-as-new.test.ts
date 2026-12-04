@@ -1,4 +1,4 @@
-// Task CE6: "Save as new…" on a copy of a real maintained entry, in every category, against a host that behaves like CE3's create
+// "Save as new…" on a copy of a real maintained entry, in every category, against a host that behaves like CE3's create
 // endpoint (name required and unique ignoring case, id from the name with `-2` on a clash, the validator on the result): the name
 // must be refused while it is taken, the new entry must get its own id and validate, and the original must stay untouched.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,7 +45,7 @@ describe('Save as new on a copy of a maintained entry', () => {
           created.set(id, saved);
           return { status: 200, body: { id, revision: 'new', file: `${category}/${id}.json` } };
         }
-        // Task CE7: an item or weapon also reads the other category's list (its "Linked" dropdown); a read, not a write.
+        // An item or weapon also reads the other category's list (its "Linked" dropdown); a read, not a write.
         const other = /^\/api\/compendium\/([\w-]+)$/.exec(url);
         if (method === 'GET' && other)
           return { status: 200, body: { entries: catalogFiles().filter(file => file.category === other[1]).map(file => file.entry) } };

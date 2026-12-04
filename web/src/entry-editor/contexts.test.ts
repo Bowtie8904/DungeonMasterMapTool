@@ -1,4 +1,4 @@
-// Task CE1: the descriptors' placements (which rule kinds a step may appear in, directly or nested, with or without an "Only if"
+// The descriptors' placements (which rule kinds a step may appear in, directly or nested, with or without an "Only if"
 // condition, in which categories) agree with the validator. The validator runs on maintained steps (each with the declarations its
 // entry makes and the steps before it) and on every step's new-step default, placed in a rule of every kind; a context rejection
 // at the step means "not allowed there", a fully valid rule means "allowed there".

@@ -10,7 +10,7 @@ import { syncResources } from './engine';
 import { creationGrant } from './creation-declarations';
 import { ancestryFeatureChoices, buildCharacter, creationAllowances, emptyChoices, replaceAncestry, setTransformation, type RulesData } from './rules';
 
-// Task M2c: every category as served (v2: the Shapeshifter's replaceAncestry, the ancestries' creation declarations).
+// Every category as served (v2: the Shapeshifter's replaceAncestry, the ancestries' creation declarations).
 const catalog = (name: string): CompendiumFile => JSON.parse(liveCatalogText(name));
 const files = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items'].map(catalog);
 const entries = (name: string) => files.find((f) => f.category === name)!.entries;
@@ -25,7 +25,7 @@ function character(name: string) {
   return c;
 }
 
-// The v1 transformation bonuses, mitigations, actions and triggers were retired (task M2).
+// The v1 transformation bonuses, mitigations, actions and triggers were retired.
 describe('transformation automation', () => {
   it('requires an explicit Shapeshifter feature and restores ancestry bonuses when removed', () => {
     const c = character('');
@@ -71,7 +71,7 @@ describe('transformation automation', () => {
   });
 });
 
-// Task L2a: the live Werewolf ships as v2; Wolf Form's "mark Stress" roll trigger is the after-roll rule trigger-hope-stress,
+// The live Werewolf ships as v2; Wolf Form's "mark Stress" roll trigger is the after-roll rule trigger-hope-stress,
 // offered exactly where v1's trigger is (Wolf Form held, a Hope result or a critical).
 describe('live v2 Wolf Form roll trigger', () => {
   const live = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items']
@@ -92,7 +92,7 @@ describe('live v2 Wolf Form roll trigger', () => {
   it.each([
     ['without Wolf Form', false, 9, 4], ['on Hope', true, 9, 4], ['on Fear', true, 4, 9], ['on a critical', true, 9, 9],
   ] as const)('is offered %s exactly when v1 offers it', async (_name, form, hope, fear) => {
-    const v1 = form && hope >= fear ? 1 : 0; // what v1's retired trigger (task M2) offered
+    const v1 = form && hope >= fear ? 1 : 0; // what v1's retired trigger offered
     const c2 = sheetFor(liveData, form);
     expect(c2.heritage.find((f) => f.name === 'Wolf Form')!.automation).toHaveProperty('rules');
     const { sources } = sheetSources(c2);

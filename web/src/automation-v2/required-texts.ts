@@ -88,19 +88,15 @@ export function catalogTextNames(category: string | undefined, entry: Record<str
 export const literalText = (text: string) => text.replace(/\{/g, '{{').replace(/\}/g, '}}');
 const literal = literalText;
 
-/**
- * The label the host gave the Combo Dice of a combo option before the label became the rule's `texts.combo`; the
- * converter and the data migration write it into rules that lack one (a generator default, never read at runtime).
- */
-const PRE_TX3B_COMBO_LABEL = 'Combo Strike rolls';
+/** The Combo Dice label written into a combo option's rule that lacks `texts.combo` (a generator default, never read at runtime). */
+const DEFAULT_COMBO_LABEL = 'Combo Strike rolls';
 
 /**
- * What the host and the death-move dialog showed for a death-move declaration's texts before they became data, by kind
- * (each kind is declared by one maintained entry); the converter writes them into declarations that lack them (a generator
- * default, never read at runtime). Every text is a template: `{amount}` (HP cleared, recovery budget), `{narrative}`, `{actor}`,
+ * The texts written into a death-move declaration that lacks them, by kind (each kind is declared by one maintained entry; a
+ * generator default, never read at runtime). Every text is a template: `{amount}` (HP cleared, recovery budget), `{narrative}`, `{actor}`,
  * `{caster}`, `{before}`/`{after}` (permanent HP) and `{recovery}` (the applied recovery line).
  */
-const PRE_TX3C_DEATH_MOVE_TEXTS: Partial<Record<string, DeathMoveTexts>> = {
+const DEFAULT_DEATH_MOVE_TEXTS: Partial<Record<string, DeathMoveTexts>> = {
   hopeSpend: {
     field: 'Optional Hope spend (Blessed)',
     wrongMove: 'Blessed only applies to Risk It All.',
@@ -157,17 +153,17 @@ const PRE_TX3C_DEATH_MOVE_TEXTS: Partial<Record<string, DeathMoveTexts>> = {
 };
 
 /**
- * What the sheet and host showed for a companion declaration's texts before they became data (a generator default,
- * never read at runtime): the attack row's feature, and the command text of a companion roll's source.
+ * The texts written into a companion declaration that lacks them (a generator default, never read at runtime): the attack
+ * row's feature, and the command text of a companion roll's source.
  */
-const PRE_TX3C_COMPANION_TEXTS: CompanionTexts = {
+const DEFAULT_COMPANION_TEXTS: CompanionTexts = {
   weaponFeature: 'Companion',
   weaponText: 'Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger\'s Focus.',
   command: 'Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner\'s Proficiency and applicable benefits, including Ranger\'s Focus. A successful Hope command grants advantage only if the next action builds on the success.',
 };
 
-/** The damage dialog's companion confirmation before it was data (a generator default, never read at runtime). */
-const PRE_TX3C_INTERCEPT_CONFIRM = 'Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option.';
+/** The damage dialog's companion confirmation written into a declaration that lacks it (a generator default, never read at runtime). */
+const DEFAULT_INTERCEPT_CONFIRM = 'Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option.';
 
 /** A companion declaration's required text (`COMPANION_TEXTS`); validation guarantees it, so a missing one throws. */
 export function companionText(step: { texts?: CompanionTexts }, field: CompanionText): string {
@@ -187,7 +183,7 @@ export function deathMoveText(step: Extract<Step, { type: 'deathMove' }>, field:
 export const HIGHEST_TRAIT_BUTTON = 'Attack {traitValue} ({trait})';
 
 /**
- * What the app showed for a rule's required `field` while it was unset (the pre-TX2b default), as `texts` data; `reportTitle` is
+ * What the app showed for a rule's required `field` while it was unset (generator default), as `texts` data; `reportTitle` is
  * the automation's entry-level `texts.reportTitle`, which a rule without its own took. Without a source name (a conversion that
  * names no source: test fixtures) the source is named by its `{source}` placeholder, a label cannot be written, and undefined is
  * returned for what depends on a missing label.
@@ -205,7 +201,7 @@ export function defaultRuleText(rule: Rule, field: RequiredText, names: TextName
   // The host labelled a doubled damage roll's doubling entry with the doubling feature's name (v1 matched it by that
   // name), and the Combo Dice it rolled for a combo option with a fixed label.
   if (field === 'doubled') return sourceText;
-  if (field === 'combo') return PRE_TX3B_COMBO_LABEL;
+  if (field === 'combo') return DEFAULT_COMBO_LABEL;
   if (field === 'applied' && isPassiveRollModifier(rule)) return names.passive !== undefined ? literal(names.passive) : sourceText;
   if (label === undefined) return undefined;
   const labelText = names.bound ? label === names.source ? '{source}' : '{label}' : literal(label);
@@ -226,7 +222,7 @@ export function defaultRuleText(rule: Rule, field: RequiredText, names: TextName
   }
 }
 
-/** Sets every missing required text of `rule` (`missingRuleTexts`) it can to its pre-TX2b default. Returns the fields it set. */
+/** Sets every missing required text of `rule` (`missingRuleTexts`) it can to its generator default. Returns the fields it set. */
 export function fillRuleTexts(rule: Rule, names: TextNames, reportTitle?: string): RequiredText[] {
   const missing = missingRuleTexts(rule);
   // The label first: the other defaults read it.
@@ -283,12 +279,12 @@ export function defaultStepText(step: Step, names: TextNames, field?: RequiredSt
     // What the host and the death-move dialog showed for the declaration of each kind (one entry declares each).
     case 'deathMove':
       return step.kind !== undefined && field?.startsWith('texts.')
-        ? PRE_TX3C_DEATH_MOVE_TEXTS[step.kind]?.[field.slice('texts.'.length) as DeathMoveText] : undefined;
+        ? DEFAULT_DEATH_MOVE_TEXTS[step.kind]?.[field.slice('texts.'.length) as DeathMoveText] : undefined;
     // What the sheet showed for the companion's attack row and command (one entry declares a companion).
     // The confirmation the damage dialog asked before the companion took the hit.
-    case 'companionIntercept': return PRE_TX3C_INTERCEPT_CONFIRM;
+    case 'companionIntercept': return DEFAULT_INTERCEPT_CONFIRM;
     case 'companion':
-      return field?.startsWith('texts.') ? PRE_TX3C_COMPANION_TEXTS[field.slice('texts.'.length) as CompanionText] : undefined;
+      return field?.startsWith('texts.') ? DEFAULT_COMPANION_TEXTS[field.slice('texts.'.length) as CompanionText] : undefined;
     case 'requestAmount': return sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });
     case 'repostRoll': return sharedText('blocked.noDiceToRemove', { source: '\u0000' }).replace(/[{}]/g, m => m + m).replace('\u0000', source);
     case 'requestChatRoll': return sharedText('blocked.notEnoughDice');
@@ -302,7 +298,7 @@ export function defaultStepText(step: Step, names: TextNames, field?: RequiredSt
 
 /**
  * Sets every missing required text of the steps in `value` (a rule's steps, walked into branches, loops and options but not into
- * nested automations, which `fillNested` names by their own holder) to its pre-TX3b default. Returns the number of fields set.
+ * nested automations, which `fillNested` names by their own holder) to its generator default. Returns the number of fields set.
  */
 export function fillStepTexts(value: unknown, names: TextNames): number {
   if (Array.isArray(value)) return value.reduce<number>((sum, item) => sum + fillStepTexts(item, names), 0);

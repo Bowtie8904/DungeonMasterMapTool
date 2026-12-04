@@ -127,7 +127,7 @@ export interface ActiveEffect extends Partial<Omit<V2Effect, 'duration' | 'name'
   hpMaintenance?: number;
   onlineCondition?: { tokenId?: string; id: string; iconId?: string };
   /**
-   * The marker of a copy the host gave before task TX3c (DruidEffects.earthGrant); the host replaces such a copy with a
+   * The marker of an older host copy (DruidEffects.earthGrant); the host replaces such a copy with a
    * `partyGrant` copy on its next synchronization. Read only so a stored one stays unremovable until then.
    */
   earthAuraGrant?: boolean;

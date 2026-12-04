@@ -1,4 +1,4 @@
-// Task CE4: the editor model (pointer edits that keep untouched parts as they were, behaviours and steps with prefilled texts) and
+// The editor model (pointer edits that keep untouched parts as they were, behaviours and steps with prefilled texts) and
 // the checks (validator diagnostics mapped to the behaviour and step, in words, with fixes).
 import { describe, expect, it } from 'vitest';
 import { duplicateProblem, entryChecks, hostChecks, stepChain, validateEntry } from './checks';

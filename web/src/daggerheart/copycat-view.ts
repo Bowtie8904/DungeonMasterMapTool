@@ -4,7 +4,7 @@ import { copycatCost, fetchCopycatCandidates, type CopycatCandidate } from './co
 import { rich } from './rich';
 import { sharedText } from './text-catalog';
 
-/** Task J3: the card the player picks for a v2 `borrowCard` step, from the host's list of other characters' cards of level `maxLevel` or lower. */
+/** The card the player picks for a v2 `borrowCard` step, from the host's list of other characters' cards of level `maxLevel` or lower. */
 export async function pickCopycatCard(c: CharacterSheet, actorId: string, maxLevel: number): Promise<CopycatCandidate | undefined> {
   const candidates = (await fetchCopycatCandidates(actorId)).filter(candidate => candidate.card.level <= maxLevel);
   let picked: CopycatCandidate | undefined;

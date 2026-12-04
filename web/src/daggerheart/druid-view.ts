@@ -3,7 +3,7 @@ import { TRAIT_ORDER, TraitName } from './data';
 import type { BeastformChoice } from './druid';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 
-/** A transformation form as the form dialog shows it: the v2 `form` step (task J1). */
+/** A transformation form as the form dialog shows it: the v2 `form` step. */
 export interface FormView {
   name: string;
   tier: number;
@@ -113,7 +113,7 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
 }
 
 /**
- * Task J1: the dialog of a v2 `transform` step. It checks the choice as the step composes it (`check` throws v1's message) and keeps
+ * The dialog of a v2 `transform` step. It checks the choice as the step composes it (`check` throws v1's message) and keeps
  * the dialog open on a problem, as v1's dialog does; it resolves undefined when the player cancels.
  */
 export function formDialog(options: FormDialogOptions, check: (choice: BeastformChoice) => void): Promise<BeastformChoice | undefined> {

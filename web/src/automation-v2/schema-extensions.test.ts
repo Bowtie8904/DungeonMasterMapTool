@@ -6,7 +6,7 @@ import { withTexts } from '../test-support/automation-texts';
 
 const catalog = (rules: unknown[]) => ({
   format: 'dmmap-daggerheart', version: 2, category: 'items',
-  // Task TX2b: with their required texts.
+  // With their required texts.
   entries: [{ id: 'schema-fixture', name: 'Schema fixture', automation: withTexts({ rules } as Automation, 'Schema fixture') }],
 });
 const passive = { type: 'passive' };

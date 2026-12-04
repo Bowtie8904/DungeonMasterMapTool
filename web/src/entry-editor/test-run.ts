@@ -1123,7 +1123,7 @@ export async function afterRollReasons(box: Sandbox, posted: PostedRoll): Promis
 }
 
 /**
- * The parts of a rule's condition that do not hold, in plain words (CE2): each part of an "all of" condition on its own, else the
+ * The parts of a rule's condition that do not hold, in plain words: each part of an "all of" condition on its own, else the
  * whole condition. A part the game cannot evaluate is listed with `error`.
  */
 function conditionParts(ctx: RuntimeContext, own: OwnSource, rule: Rule, event: Record<string, unknown>):

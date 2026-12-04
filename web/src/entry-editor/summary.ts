@@ -1,7 +1,7 @@
-// Task CE1: the "In plain words" summary of a behaviour (docs/CATALOG_EDITOR.md): its trigger, condition and steps as sentences a
+// The "In plain words" summary of a behaviour (docs/CATALOG_EDITOR.md): its trigger, condition and steps as sentences a
 // GM without technical background can read, generated from the descriptors. It reads any JSON (an entry being edited may be
 // incomplete or carry fields the editor does not know) and never throws, never prints JSON, `undefined` or `[object Object]`:
-// what it cannot put in words is "a custom value". Formulas with a pattern (task CE2, expressions.ts) are put in words; a short
+// what it cannot put in words is "a custom value". Formulas with a pattern (expressions.ts) are put in words; a short
 // custom formula is quoted, a long one is "a custom formula". Pass `describeExpression` to word them differently.
 
 import { isObject } from '../core/util/json';
@@ -42,7 +42,7 @@ export interface SummaryNames {
   rules: Record<string, string | undefined>;
   /** Effect names by effect key (effects the automation applies or switches to). */
   effects: Record<string, string>;
-  /** The plain name of the step that remembers each result (`as`), so a formula reading it names the step (task CE2). */
+  /** The plain name of the step that remembers each result (`as`), so a formula reading it names the step. */
   results: Record<string, string>;
   /** The option labels of each "pick" step by its result name and option id. */
   choices: Record<string, Record<string, string>>;
@@ -51,15 +51,15 @@ export interface SummaryNames {
 }
 
 export interface SummaryOptions {
-  /** Words for a formula (task CE2); default: the formula quoted. */
+  /** Words for a formula; default: the formula quoted. */
   describeExpression?: (expr: string) => string;
   /** The declarations of the automation the behaviour belongs to (`summaryNames`). */
   names?: Partial<SummaryNames>;
-  /** Task CE7: words for the current item of the "For each…" steps around (`locals.<item>`), such as "that character". */
+  /** Words for the current item of the "For each…" steps around (`locals.<item>`), such as "that character". */
   locals?: Record<string, string>;
 }
 
-/** Task CE7: whether a result is the pick of an "Ask the player to pick characters" step. */
+/** Whether a result is the pick of an "Ask the player to pick characters" step. */
 const isCharacterPick = (name: string, names: Partial<SummaryNames> | undefined) => names?.results?.[name] === STEPS.selectTargets.name;
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
@@ -70,7 +70,7 @@ type Noun = { one: string; many: string };
 const PLAIN_AMOUNT = /^-?\d+(\.\d+)?( to -?\d+(\.\d+)?)?$/;
 
 /**
- * Task CE7: an amount with its noun in the right number: "1 use", "3 uses", "1 to 3 characters"; "all Stress" for everything;
+ * An amount with its noun in the right number: "1 use", "3 uses", "1 to 3 characters"; "all Stress" for everything;
  * a worked-out amount reads "Stress equal to your level".
  */
 export function amountWords(amount: string, noun: Noun, kind: 'number' | 'all' | 'formula' = PLAIN_AMOUNT.test(amount) ? 'number' : 'formula'): string {
@@ -79,23 +79,23 @@ export function amountWords(amount: string, noun: Noun, kind: 'number' | 'all' |
   return `${amount} ${amount === '1' ? noun.one : noun.many}`;
 }
 
-/** Task CE7: a "Uses per …" in words: "1 use per long rest", "3 uses per rest". */
+/** A "Uses per …" in words: "1 use per long rest", "3 uses per rest". */
 export function usesWords(max: unknown, per: unknown): string {
   const period = typeof per === 'string' ? PERIOD_SHORT[per] : undefined;
   return typeof max === 'number' && period ? fill(VALUE_WORDS.uses, { max: amountWords(String(max), NOUNS.use), period }) : VALUE_WORDS.usesUnknown;
 }
 
-/** Task CE7: fills `{value}` and `{value*noun}` (a `NOUNS` key) of a setting phrase. */
+/** Fills `{value}` and `{value*noun}` (a `NOUNS` key) of a setting phrase. */
 const fillCount = (template: string, values: Record<string, string>) => template
   .replace(/\{(\w+)\*(\w+)\}/g, (match, key: string, noun: string) => values[key] !== undefined && NOUNS[noun] ? amountWords(values[key], NOUNS[noun]) : match)
   .replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'number' && Number.isFinite(value) || typeof value === 'boolean';
 
-/** Longer formulas are not quoted in the summary (task CE2 words the common ones). */
+/** Longer formulas are not quoted in the summary (words the common ones). */
 const MAX_FORMULA = 60;
 
-/** The default words for a formula: its pattern in words (task CE2), a few other shapes by name, anything else quoted. */
+/** The default words for a formula: its pattern in words, a few other shapes by name, anything else quoted. */
 export function describeExpressionDefault(expr: string, names: Partial<SummaryNames> = {}): string {
   const text = expr.trim();
   if (/^-?\d+(\.\d+)?$/.test(text)) return text;
@@ -173,7 +173,7 @@ class Words {
     return `${value.subtract === true ? '−' : ''}${count}d${sides}${bonus}`;
   }
 
-  /** Task CE7: what a resource field counts, for one and for many: "Armor Slot(s)", "point(s) of the shared pool", "“Favor”". */
+  /** What a resource field counts, for one and for many: "Armor Slot(s)", "point(s) of the shared pool", "“Favor”". */
   resourceNoun(value: unknown): Noun | undefined {
     if (!isObject(value)) return undefined;
     if (typeof value.track === 'string') {
@@ -193,7 +193,7 @@ class Words {
     return words === undefined ? undefined : { one: words, many: words };
   }
 
-  /** Task CE7: an amount field with its noun ("3 Hope", "1 Armor Slot", "all Stress", "Hope equal to your level"). */
+  /** An amount field with its noun ("3 Hope", "1 Armor Slot", "all Stress", "Hope equal to your level"). */
   amount(value: unknown, descriptor: FieldDescriptor | undefined, noun: Noun): string | undefined {
     if (typeof value === 'number' && Number.isFinite(value)) return amountWords(String(value), noun, 'number');
     const words = this.value(value, descriptor);
@@ -242,7 +242,7 @@ class Words {
         return Array.isArray(value) ? value.length ? fill(VALUE_WORDS.steps, { count: String(value.length) }) : VALUE_WORDS.noSteps : VALUE_WORDS.custom;
       case 'list':
         if (!Array.isArray(value)) return VALUE_WORDS.custom;
-        // Task CE7: a list of fixed choices means "any of these" ("Severe or Massive").
+        // A list of fixed choices means "any of these" ("Severe or Massive").
         if (descriptor.options) return this.join(value.map(item => label(item) ?? (isScalar(item) ? String(item) : undefined)), VALUE_WORDS.orJoin);
         return value.every(isScalar) ? this.join(value.map(String), VALUE_WORDS.listJoin) : fill(VALUE_WORDS.list, { count: String(value.length) });
       case 'numbers':
@@ -261,7 +261,7 @@ class Words {
     }
   }
 
-  /** Task CE7: a character field in words ("the picked character", "that character"), or undefined for the usual words. */
+  /** A character field in words ("the picked character", "that character"), or undefined for the usual words. */
   character(value: unknown, kind: 'one' | 'list'): string | undefined {
     if (kind === 'list') {
       const pattern = parseCharacterList(value).pattern;
@@ -320,7 +320,7 @@ function render(template: string, resolve: (placeholder: string) => string | und
 }
 
 /**
- * Task CE7: whether a step field counts as set for a summary variant; a character field counts only when it names a character
+ * Whether a step field counts as set for a summary variant; a character field counts only when it names a character
  * in words ("that character"), not "you" or a custom formula.
  */
 function isSet(step: Record<string, unknown>, descriptor: StepDescriptor, key: string, words: Words): boolean {
@@ -348,7 +348,7 @@ function stepSentence(step: Record<string, unknown>, descriptor: StepDescriptor,
         .map(([name, text]) => fillCount(text, { value: words.value(step[name], descriptor.fields[name]) ?? VALUE_WORDS.custom }));
       return settings.length ? settings.join(VALUE_WORDS.listJoin) : undefined;
     }
-    // Task CE7: an amount with its noun, "{amount*resource}" (the step's resource field) or "{count*die}" (`NOUNS`).
+    // An amount with its noun, "{amount*resource}" (the step's resource field) or "{count*die}" (`NOUNS`).
     const counted = /^([\w.]+)\*(\w+)$/.exec(key);
     if (counted) {
       const [, field, nounKey] = counted;
@@ -380,7 +380,7 @@ function stepSentence(step: Record<string, unknown>, descriptor: StepDescriptor,
     }
     return words.value(value, fieldOf(descriptor, path));
   };
-  // Task CE7: the first variant for the step's settings that can be filled, else the usual sentence.
+  // The first variant for the step's settings that can be filled, else the usual sentence.
   let text: string | undefined;
   for (const variant of descriptor.variants ?? []) {
     if (variantMatches(variant, step, descriptor, words)) text = render(variant.summary, resolve);
@@ -417,7 +417,7 @@ function stepLines(step: unknown, words: Words, options: SummaryOptions): Summar
       break;
     }
     case 'forEach': {
-      // Task CE7: "For each picked character:", whose steps name the current one "that character".
+      // "For each picked character:", whose steps name the current one "that character".
       const pattern = step.type === 'forEach' ? parseCharacterList(step.collection).pattern : undefined;
       if (pattern?.kind === 'picked' && isCharacterPick(pattern.name, options.names) && typeof step.item === 'string') {
         line.text = CHARACTER_WORDS.forEachPicked;

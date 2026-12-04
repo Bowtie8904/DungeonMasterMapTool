@@ -1,4 +1,4 @@
-// Task CE2: the two-way formula patterns. Every formula of the maintained catalogs either maps to a pattern that builds back to
+// The two-way formula patterns. Every formula of the maintained catalogs either maps to a pattern that builds back to
 // exactly the same formula, or stays a custom formula; the coverage is printed. Patterns read as plain words, and a rule offers a
 // pattern exactly where the validator accepts its formula.
 import { describe, expect, it } from 'vitest';

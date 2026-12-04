@@ -153,7 +153,7 @@ describe('DM-marked testing characters', () => {
     expect(c.vault).toEqual([]);
   });
 
-  // v1 resource pools were retired (task M2): a rebuild now starts the v2 shared pools afresh.
+  // v1 resource pools were retired: a rebuild now starts the v2 shared pools afresh.
   it('removes obsolete pools, usage and source effects', () => {
     const d = structuredClone(data);
     const cls = classEntries(d)[0];

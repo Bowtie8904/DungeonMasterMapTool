@@ -1665,7 +1665,7 @@ class Execution {
   }
 
   /**
-   * The options a `choose` step offers now and its bounds (`max` limited to the options), or a failure; task I6: also read by the
+   * The options a `choose` step offers now and its bounds (`max` limited to the options), or a failure; also read by the
    * rest dialog for a downtime move's choices (`ruleChoice`).
    */
   choiceOptions(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string, checkAvailable = true): { options: { id: string; label: string }[]; min: number; max: number } {
@@ -2150,7 +2150,7 @@ class Execution {
       if (!Number.isInteger(locked) || locked < 1 || locked > 1000) this.fail(frame, `${path}/lockedHp`, 'value', 'Locked HP is a whole number from 1 to 1000');
       definition.lockedHp = locked;
     }
-    // An effect with bindings carries its text with the placeholders filled from them (validated as scalars); task Z3: its
+    // An effect with bindings carries its text with the placeholders filled from them (validated as scalars); its
     // name and its own rules' labels and descriptions too.
     if (effect.bindings !== undefined) fillBoundTexts(definition, bindings);
     this.emit({ type: 'applyEffect', holder, id, source: frame.source.key, effect: definition as unknown as JsonValue, params: bindings });
@@ -2489,7 +2489,7 @@ class Execution {
   }
 
   /**
-   * `text` with its placeholders replaced by the evaluated `values` (a report's, and task I5's chat-roll consequence and countdown
+   * `text` with its placeholders replaced by the evaluated `values` (a report's, a chat-roll consequence's and a countdown
    * name); `keep` names placeholders left for a later formatter (the host's `{result}`).
    */
   private formatted(frame: Frame, template: string, stepValues: Record<string, Value> | undefined, path: string,
@@ -3163,7 +3163,7 @@ export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<R
 
 /**
  * The highest value a declared resource may hold now: the runtime's own capacity rule, so
- * the sheet's resource inputs and manual adjustment (F1) use the computation every change step uses. Undefined is uncapped.
+ * the sheet's resource inputs and manual adjustment use the computation every change step uses. Undefined is uncapped.
  * Throws an `EvaluationError` or runtime failure when a limit cannot be evaluated.
  */
 /**

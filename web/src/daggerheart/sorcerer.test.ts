@@ -7,8 +7,8 @@ import { buildCharacter, creationProblems, emptyChoices, type RulesData } from '
 
 const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 
-// The v1 Sorcerer actions, triggers, roll options and dialogs were retired (task M2); v2 coverage lives in the v2 suites. The served
-// (v2) catalog declares the element choice (task M2c: v1 elementChoice is read by no live path).
+// The v1 Sorcerer actions, triggers, roll options and dialogs were retired; v2 coverage lives in the v2 suites. The served
+// (v2) catalog declares the element choice (v1 elementChoice is read by no live path).
 describe('Sorcerer creation', () => {
   it('validates, saves and reloads the creation element', () => {
     const d: RulesData = { classes: catalog.entries, ancestries: [], communities: [], transformations: [],     cards: [], armor: [], consumables: [],

@@ -1,4 +1,4 @@
-// Generic automation v2 widgets (backlog task D1). They render surface read models from surfaces.ts with the
+// Generic automation v2 widgets. They render surface read models from surfaces.ts with the
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
 import { el, openDialog, type DialogOptions } from '../core/dom';
@@ -8,7 +8,7 @@ import { signed } from '../core/util/format';
 import { literalText } from './required-texts';
 import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 
-/** Task TX4: the hover text of a resource the page cannot adjust. */
+/** The hover text of a resource the page cannot adjust. */
 export const resourceReadOnly = (): string => sharedText('widgets.resourceReadOnly');
 
 /** Remaining uses of a limited source or action, as "left/max per rest". */
@@ -81,7 +81,7 @@ export function effectCounterField(view: EffectCounterView): HTMLElement {
     el('output', { ariaLabel: view.label }, view.text));
 }
 
-/** Read-only active mode of a source's mode group (task F2): the group name and the active mode's name. */
+/** Read-only active mode of a source's mode group: the group name and the active mode's name. */
 export function modeField(view: ModeView): HTMLElement {
   const group = view.group.replace(/[-_]+/g, ' ');
   const label = group[0].toUpperCase() + group.slice(1);
@@ -89,7 +89,7 @@ export function modeField(view: ModeView): HTMLElement {
     el('output', { ariaLabel: label }, view.label));
 }
 
-/** Task J0: a read-only entity the source holds, beside its modes: its name and its stats ("hp 3, stress 1"). */
+/** A read-only entity the source holds, beside its modes: its name and its stats ("hp 3, stress 1"). */
 export function entityField(view: EntityView): HTMLElement {
   const stats = Object.entries(view.stats).map(([key, value]) => `${key} ${value}`).join(', ');
   return el('span', { class: 'muted entity-field', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.name,
@@ -97,15 +97,15 @@ export function entityField(view: EntityView): HTMLElement {
 }
 
 /**
- * An editable number state (task N2), shaped like v1's card number fields: the label and a whole-number input. A blank
+ * An editable number state, shaped like v1's card number fields: the label and a whole-number input. A blank
  * value clears an optional state; anything else that is not a whole number shows an error and changes nothing.
  * `edit` commits the change and returns an error message when it failed.
  */
 export function stateField(view: StateFieldView, edit: (view: StateFieldView, value: number | string | undefined) => Promise<string | undefined>): HTMLElement[] {
-  // Task I3: a set-once field that holds a value shows it read-only, as v1's "Element: Fire" line.
+  // A set-once field that holds a value shows it read-only, as v1's "Element: Fire" line.
   if (view.once && view.value !== undefined) return [el('p', { class: 'muted state-field' }, sharedText('widgets.stateField.once', { label: view.label, value: view.value }))];
   if (view.options) {
-    // Task I3: a choice field (an enum state), shaped like v1's element select: a blank prompt, then the values.
+    // A choice field (an enum state), shaped like v1's element select: a blank prompt, then the values.
     const select = el('select', { class: 'state-field-input', ariaLabel: view.label },
       el('option', { value: '' }, sharedText('widgets.stateField.choose', { label: view.label.toLowerCase() })), ...view.options.map(option => el('option', { value: option }, option)));
     select.value = typeof view.value === 'string' ? view.value : '';
@@ -176,14 +176,14 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
     row.append(el('span', { class: 'row actions', ariaLabel: sharedText('widgets.limitedActionsAria', { label }) },
       ...group.actions.map(action => actionButton(action, run)), usageCounter(group.counter)));
   row.append(...layout.trailing.map(usageCounter));
-  // Editable state fields follow the actions, where v1 places its card number fields (task N2).
+  // Editable state fields follow the actions, where v1 places its card number fields.
   for (const field of fields) row.append(...stateField(field, editState!));
   return row;
 }
 
 /** Roll-dialog option row text after the bold name: " - text (+value) +1d6 (cost)". */
 export function optionRowText(view: RollRuleView): string {
-  // An option text of its own (not the rule's label repeated, which is what a rule without its own wording sets since task TX3a)
+  // An option text of its own (not the rule's label repeated, which is what a rule without its own wording sets)
   // may already name the value and dice; then they are not repeated after it.
   const own = view.rule.texts?.option;
   const custom = own !== undefined && own !== '{label}' && own !== literalText(view.rule.label ?? '');
@@ -343,7 +343,7 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
 }
 
 /**
- * Task J0: v1's summon dialog for a `summonEntities` step: one whole-number input per entity pool ("<entity> - <pool> (N held)"),
+ * V1's summon dialog for a `summonEntities` step: one whole-number input per entity pool ("<entity> - <pool> (N held)"),
  * the running total against the per-summon and group limits, and v1's problems. Resolves the entities per pool ID, or undefined
  * when cancelled.
  */

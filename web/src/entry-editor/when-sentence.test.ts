@@ -1,4 +1,4 @@
-// Task CE7: the "When" part reads as a sentence with dropdowns in it, one per kind of behaviour; every trigger field stays
+// The "When" part reads as a sentence with dropdowns in it, one per kind of behaviour; every trigger field stays
 // reachable (in the sentence or under "More settings"), and changing a dropdown in the sentence writes the trigger.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, type FakeElement } from '../test-support/fake-dom';

@@ -34,7 +34,7 @@ function context(extra: Partial<RuntimeContext> = {}): RuntimeContext {
 
 function source(automation: Automation, options: { key?: string; name?: string; category?: Category; raw?: boolean } = {}): RuntimeSource {
   const category = options.category ?? 'classes';
-  // Task TX2b: the rules carry their required texts, as the source shows them.
+  // The rules carry their required texts, as the source shows them.
   withTexts(automation, options.name ?? 'Source');
   if (!options.raw)
     validateCatalog({ format: 'dmmap-daggerheart', version: 2, category, entries: [{ id: 'src', name: 'Source', automation }] });
@@ -292,7 +292,7 @@ describe('v2 surfaces: after-roll fold', () => {
 });
 
 describe('v2 surfaces: titles and report lines', () => {
-  it('titles rule rolls with texts.roll, required on a rule that rolls (task TX2b: no default)', () => {
+  it('titles rule rolls with texts.roll, required on a rule that rolls, with no default', () => {
     const src = source({ rules: [] }, { name: 'Lantern' });
     const rolls: Step[] = [{ type: 'requestRoll', trait: 'Agility', as: 'roll' }];
     const rule = (extra: Partial<Rule>): Rule => ({ id: 'r', trigger: { type: 'action' }, steps: [], ...extra });

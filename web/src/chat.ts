@@ -257,7 +257,7 @@ function rollContent(roll: RollMessage): HTMLElement {
         sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
     body.append(badges);
-    // Task TX3c: a converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
+    // A converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
     if (m.deathResult) body.append(el('p', { class: 'muted' }, [
       sharedText('chat.roll.deathResult', { hope: m.deathResult.adjustedHope, bonus: signed(m.deathResult.bonus), budget: m.deathResult.budget }),
       ...m.deathResult.converted ? [undyingTexts(m).title] : [], ...m.deathResult.claimed ? [sharedText('chat.roll.recoveryResolved')] : [],
@@ -388,7 +388,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
         el('div', { class: 'damage-amount' }, String(damage.input),
           ...(damage.damage !== damage.input ? [el('span', { class: 'damage-arrow' }, ' → '), el('strong', {}, String(damage.damage))] : []),
           ` ${sharedText('chat.damage.word')}`),
-        // Task TX2c: a negated hit is styled by the same damage.negated text its report shows.
+        // A negated hit is styled by the same damage.negated text its report shows.
         el('span', { class: `damage-severity${damage.severity === sharedText('damage.negated') ? ' negated' : ''}` }, damage.severity))));
     if (damage.lines.length) card.append(el('ul', { class: 'damage-lines' }, ...damage.lines.map((l) => el('li', {}, l))));
     return card;

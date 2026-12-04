@@ -1,4 +1,4 @@
-// Task M5: golden of the user-visible texts the v2 runtime generates for every maintained catalog entry (the v2 replacement of
+// Golden of the user-visible texts the v2 runtime generates for every maintained catalog entry (the v2 replacement of
 // the retired v1 `texts-golden`): sheet action buttons with their costs and blockers, limited-use counters, resource labels,
 // before-roll option and after-roll trigger labels, chat buttons and costs, and the labels of the other labeled rules (damage
 // mitigation, rest choices, claims). The snapshot is generated from the current runtime; a change to it is a visible change of
@@ -39,7 +39,7 @@ function sourcesOf(entry: Record<string, unknown>, path: string, out: Owner[] = 
 }
 
 /**
- * Task TX2b: rules whose label no surface of this golden shows (a watch rule and the automatic events the sheet applies itself). Every
+ * Rules whose label no surface of this golden shows (a watch rule and the automatic events the sheet applies itself). Every
  * rule that runs has a label since, as the name of its run; the golden keeps listing the labels players see on these surfaces.
  */
 const UNSHOWN_LABEL = (trigger: Rule['trigger']) => trigger.type === 'watch' || trigger.type === 'event'
@@ -77,7 +77,7 @@ async function texts(category: string, owner: Owner): Promise<Record<string, unk
     const trigger = rule.trigger;
     if (trigger.type === 'roll') {
       const kind = trigger.phase === 'before' ? 'option' : 'trigger';
-      // A roll reward bonus (task F4) is no chat button: it folds into the reward claim, so it has no texts.chatButton (task TX2b);
+      // A roll reward bonus is no chat button: it folds into the reward claim, so it has no texts.chatButton;
       // the golden keeps the line it always listed for it.
       out[`${kind}:${rule.id}`] = { label: rule.label ?? source.name, ...kind === 'trigger' && { button: isRollRewardRule(rule)
         ? rule.label ?? source.name : ruleChatButtonText(source, rule, labels) },
@@ -88,7 +88,7 @@ async function texts(category: string, owner: Owner): Promise<Record<string, unk
   return out;
 }
 
-describe('golden v2 texts (task M5)', () => {
+describe('golden v2 texts', () => {
   it('keeps the labels and costs players see unchanged for every maintained entry', async () => {
     installFakeDom();
     const result: Record<string, unknown> = {};

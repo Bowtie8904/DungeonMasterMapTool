@@ -395,7 +395,7 @@ describe('DM chat page', () => {
     const root = new FakeElement('div');
     startDmChat(root as unknown as HTMLElement);
     expect(replaceState).toHaveBeenCalledWith(null, '', '/?dm-chat=1');
-    // Task TX2c: the page connects once the shared texts are loaded (installed by the test setup here).
+    // The page connects once the shared texts are loaded (installed by the test setup here).
     await settle();
     expect(created[0].url).toBe('ws://127.0.0.1:7080/ws?dm-chat=grant-token');
     const api = (window as unknown as { dmChat: Record<string, unknown> }).dmChat;

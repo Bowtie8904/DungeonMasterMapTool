@@ -89,46 +89,46 @@ interface Context {
 
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY: ReadonlySet<string> = new Set([...PASSIVE_ONLY_STEPS, ...READ_ONLY_DECLARATION_STEPS]);
-/** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
+/** The unarmored base the stat derivation reads from an active loadout card without running the rule. */
 export const UNARMORED_CONTEXT = 'unarmoredBase must be directly in an unconditional passive rule of a domain card, not of an effect';
-/** Task RD5: the creation wizard, the build and the hands check read these declarations from a source without running the rule. */
+/** The creation wizard, the build and the hands check read these declarations from a source without running the rule. */
 export const CREATION_CONTEXT = 'creation and ignoreWeaponBurden must be directly in an unconditional passive rule of a class, subclass, ancestry, community or transformation, not of an effect';
 const CREATION_CATEGORIES: readonly (string | undefined)[] = ['classes', 'ancestries', 'communities', 'transformations'];
-/** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
+/** The damage resolution applies the damage.after rules of the character's active loadout cards. */
 export const DAMAGE_AFTER_CONTEXT = 'A damage.after rule runs only from a domain card, not from an effect';
-/** Task Z4: the Armor clears of the equipped armor's character run its `armor.cleared` rules, which make literal track changes only. */
+/** The Armor clears of the equipped armor's character run its `armor.cleared` rules, which make literal track changes only. */
 export const ARMOR_CLEARED_CONTEXT = 'An armor.cleared rule runs only from armor, not from an effect';
 export const ARMOR_CLEARED_STEPS = 'An armor.cleared rule makes only literal changes of the holder\'s HP, Stress or Hope (an Armor change would clear Armor again)';
-/** Task K1: Help an Ally markers the host reads from the source without running a rule. */
+/** Help an Ally markers the host reads from the source without running a rule. */
 export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
 export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
-/** Task J1: the context messages of a misplaced form declaration and transformation. */
+/** The context messages of a misplaced form declaration and transformation. */
 export const FORM_CONTEXT = 'form and formWaiver must be directly in an unconditional passive rule';
 export const TRANSFORM_CONTEXT = 'transform requires an action rule';
 export const ENTITY_POOL_CONTEXT = 'entityPool must be directly in an unconditional passive rule';
-/** Task J2: the companion declarations, read by the code-owned companion lifecycle without running the rule. */
+/** The companion declarations, read by the code-owned companion lifecycle without running the rule. */
 export const COMPANION_CONTEXT = 'companion and companionTraining must be directly in an unconditional passive rule';
 export const SUMMON_CONTEXT = 'summonEntities requires an action rule';
 export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that requests a roll';
 export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
-/** Task I6: the core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
+/** The core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
 export const REPLACE_ANCESTRY_CONTEXT = 'replaceAncestry requires an action rule';
-/** Task Z2: a use refresh (v1 `refreshUses`) runs from an action rule or a rest choice (run by the rest dialog). */
+/** A use refresh (v1 `refreshUses`) runs from an action rule or a rest choice (run by the rest dialog). */
 export const REFRESH_USES_CONTEXT = 'refreshUses requires an action rule or a rest choice';
-/** Task Z5: a use restore (v1 Invigoration) runs from an action rule or an after-roll rule. */
+/** A use restore (v1 Invigoration) runs from an action rule or an after-roll rule. */
 export const RESTORE_USE_CONTEXT = 'restoreUse requires an action rule or an after-roll rule';
-/** Task K8: where the stacking that replaces the caster's effect on every character may be used. */
+/** Where the stacking that replaces the caster's effect on every character may be used. */
 export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule';
-/** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
+/** Host-read marker steps: the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditional passive rule';
-/** Task RD4: a death-move declaration (`kind`), read by the code-owned death resolution, and a death-move action (`move`). */
+/** A death-move declaration (`kind`), read by the code-owned death resolution, and a death-move action (`move`). */
 export const DEATH_MOVE_CONTEXT = 'A death-move declaration (kind) must be directly in an unconditional passive rule';
 export const DEATH_MOVE_ACTION_CONTEXT = 'A death-move action (move) must be directly in an action rule';
 export const LIFE_WARD_CONTEXT = 'A lifeWard death move is declared by an effect, every other death-move kind by a source';
-/** Task Z1: an itemHolder link names the item its effect follows, and only it does. */
+/** An itemHolder link names the item its effect follows, and only it does. */
 export const LINKED_ITEM_CONTEXT = 'A link to the item holder names its item (item), and only such a link does';
-/** Task TX3c: a party grant's effect cannot grant another (identical in the host's AutomationValidator). */
+/** A party grant's effect cannot grant another (identical in the host's AutomationValidator). */
 export const PARTY_GRANT_NESTED = 'A granted effect cannot grant another';
 export const DEATH_MOVE_SHAPE ='deathMove needs a kind (a death-move declaration) or a move (a death-move action)';
 export const DEATH_MOVE_FIELDS = 'A death-move action (move) has no kind, moves, bonus, counter or texts';
@@ -137,15 +137,15 @@ export const EXPIRY_CONTEXT = 'An effect.expired rule is an effect lifecycle con
 const CONSEQUENCE_TRACKS = ['hp', 'stress', 'hope', 'armor'];
 
 /**
- * Task G3h: a step the effect lifecycle applies itself when an effect expires (an `effect.expired` rule of the effect's own
+ * A step the effect lifecycle applies itself when an effect expires (an `effect.expired` rule of the effect's own
  * automation): a `change` without `target` or `as` whose amount is a literal number or "all", on hp, stress, hope, armor or a
  * resource of the source, or a `report` without values.
  */
 /**
- * Task K9: a `change` a host-applied watch rule may make: a core track of the holder (`hp`, `stress` or `armor` marks: `mark`,
+ * A `change` a host-applied watch rule may make: a core track of the holder (`hp`, `stress` or `armor` marks: `mark`,
  * `clear`, `set`; Hope: `gain`, `clear`, `set`) by a literal whole amount, without `target` or `as`. The host applies it as the
  * effect lifecycle applies an expiry consequence (capped by the track's slots, never below 0), so a reaction to a state the host
- * changes too (Hope spent on the host) is never missed. Task Z4: also the only steps of an `armor.cleared` rule.
+ * changes too (Hope spent on the host) is never missed. Also the only steps of an `armor.cleared` rule.
  */
 export function isLiteralTrackChange(step: Step | undefined): boolean {
   if (step?.type !== 'change' || step.target !== undefined || step.as !== undefined) return false;
@@ -167,7 +167,7 @@ export const CLAIM_SOURCE_TRACKS: readonly string[] = ['hp', 'stress', 'armor', 
 const isClaimSourceExpression = (value: unknown): boolean => typeof value === 'object' && value !== null
   && (value as { expr?: unknown }).expr === 'event.claim.source';
 /**
- * A claim-rule `change` of the inviting character (task G3c): it marks hp, stress or armor or gains hope (a cost or a reward, never
+ * A claim-rule `change` of the inviting character: it marks hp, stress or armor or gains hope (a cost or a reward, never
  * a clear or a set) of the inviting character, not a sheet or source resource.
  */
 export const isClaimSourceTarget = (step: { target?: unknown; resource?: unknown; operation?: unknown }): boolean =>
@@ -176,25 +176,25 @@ export const isClaimSourceTarget = (step: { target?: unknown; resource?: unknown
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor',
   'markedHp', 'armorCost', 'markStress']);
 /**
- * Inline controls are rendered by a code-owned dialog: the roll dialog for a before-roll rule and, since task L2b, the incoming-damage
+ * Inline controls are rendered by a code-owned dialog: the roll dialog for a before-roll rule and the incoming-damage
  * dialog for a `damage.before` rule (a quantity and a choice of the option).
  */
 const inlineRule = (trigger: Trigger | undefined) => trigger?.type === 'roll' && trigger.phase === 'before'
   || trigger?.type === 'event' && trigger.event === 'damage.before';
 const INLINE_CONTEXT = 'Inline controls must precede other steps of a before-roll or damage.before rule';
 const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
-/** Task K2: the event scope of an `actor: "source"` end: the applying actor's host damage notification carries the severity only. */
+/** The event scope of an `actor: "source"` end: the applying actor's host damage notification carries the severity only. */
 const SOURCE_DAMAGE_SCOPE: ValueType = { object: { damage: { object: { severity: 'number' } } } };
 
 /**
- * Task RD1: the marked HP, Stress and Armor Slots and the Hope of the character as the rest started (after the previous rest's
+ * The marked HP, Stress and Armor Slots and the Hope of the character as the rest started (after the previous rest's
  * locks were released), read by every rest event (`event.rest.start`).
  */
 const REST_START: ValueType = { object: { hp: 'number', stress: 'number', armor: 'number', hope: 'number' } };
 const REST_DIE: ValueType = { object: { index: 'number', expression: 'string', value: 'number' } };
-/** Task Z2: a rest report reroll is offered on the report's dice and rerolls only there. */
+/** A rest report reroll is offered on the report's dice and rerolls only there. */
 export const REROLL_REST_DIE_CONTEXT = 'rerollRestDie must be directly in a rest.reported rule';
-/** Task RD1: a rest choice or a downtime action rule, the rules that may declare `restConfig` outside a passive rule. */
+/** A rest choice or a downtime action rule, the rules that may declare `restConfig` outside a passive rule. */
 export const restRule = (trigger: Trigger | undefined): boolean => trigger?.type === 'event'
   && (REST_EVENTS as readonly string[]).includes(trigger.event)
   || trigger?.type === 'action' && (trigger.timing === 'downtime' || trigger.timing === 'rest');
@@ -205,26 +205,26 @@ export function eventScope(event: string): ValueType | undefined {
     case 'rest.started': case 'rest.completed': case 'rest.ended':
       return { object: { rest: { object: { kind: 'string', start: REST_START } } } };
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string', ally: 'boolean', start: REST_START } } } };
-    // Task Z2: a die of a posted rest report (its position on the report, dice text and value).
+    // A die of a posted rest report (its position on the report, dice text and value).
     case 'rest.reported': return { object: { rest: { object: { kind: 'string', die: REST_DIE } } } };
-    // Task L3: a mitigation's consequences also read the HP the damage would have marked without the option (v1
+    // A mitigation's consequences also read the HP the damage would have marked without the option (v1
     // `endEffectIfNoHp`); 0 before the damage is resolved and for a negated damage.
     case 'damage.before': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, markedHpWithout: 'number' } } } };
-    // Task L2c: after the damage, also the Armor Slots the damage and its costs marked (v1 `noArmorMarked`).
+    // After the damage, also the Armor Slots the damage and its costs marked (v1 `noArmorMarked`).
     case 'damage.after': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, armorMarked: 'number' } } } };
     case 'damage.dealt': return { object: { damage: { object: { amount: 'number', type: 'string' } } } };
-    // Task G3a: `damage` tells HP marked by damage application from HP marked by any other saved sheet change, which also
+    // `damage` tells HP marked by damage application from HP marked by any other saved sheet change, which also
     // reports the Stress that change marked.
     case 'hp.marked': return { object: { marked: { object: { count: 'number', damage: 'boolean', stress: 'number' } } } };
     case 'action.used': return { object: { action: { object: { source: 'string' } } } };
     case 'attack.made': return { object: { roll: 'roll' } };
     case 'effect.applied': case 'effect.removed':
       return { object: { effect: { object: { key: 'string', kind: 'string' } } } };
-    // Task G3h: why the effect expired: "duration" (a rest, scene or session ended it) or "lifecycle" (an end or while).
+    // Why the effect expired: "duration" (a rest, scene or session ended it) or "lifecycle" (an end or while).
     case 'effect.expired': return { object: { effect: { object: { key: 'string', kind: 'string', cause: 'string' } } } };
-    // Task J0: entities a summonEntities step added to one of the source's entity pools (its local resource ID and how many).
+    // Entities a summonEntities step added to one of the source's entity pools (its local resource ID and how many).
     case 'entities.summoned': return { object: { entities: { object: { resource: 'string', count: 'number' } } } };
-    // Task Z4: the Armor Slots an Armor clear asked for and the ones it cleared (at most the marked ones).
+    // The Armor Slots an Armor clear asked for and the ones it cleared (at most the marked ones).
     case 'armor.cleared': return { object: { armor: { object: { requested: 'number', cleared: 'number' } } } };
     default: return undefined;
   }
@@ -242,7 +242,7 @@ function scopeFor(declared: Declarations, parameters: Record<string, ValueType>,
     params: { object: parameters }, results: { object: {} }, locals: { object: {} },
   };
   if (trigger?.type === 'roll') scope.event = { object: { roll: trigger.phase === 'before' ? ROLL_CONTEXT : 'roll' } };
-  // Task G3c: a claim rule reads the inviting character as `event.claim.source`.
+  // A claim rule reads the inviting character as `event.claim.source`.
   if (trigger?.type === 'claim') scope.event = { object: { claim: { object: { source: 'actor' } } } };
   if (trigger?.type === 'event') {
     const event = eventScope(trigger.event);
@@ -284,10 +284,10 @@ function definitionKind(type: ValueType): DefinitionKind | undefined {
 }
 
 /**
- * Task F4: whether a rule is a roll reward bonus: an automatic after-roll rule for the roller's own roll, with no claims, chat
+ * Whether a rule is a roll reward bonus: an automatic after-roll rule for the roller's own roll, with no claims, chat
  * section or presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one reward claim (the Hope, and
  * on a critical the Stress, claimed from a successful roll with Hope) when the trigger and condition match the posted roll; it
- * never runs as a trigger. Task TX2a: derived from the trigger, steps and presentation only; `label`, `description` and `texts`
+ * never runs as a trigger. Derived from the trigger, steps and presentation only; `label`, `description` and `texts`
  * are display data and never change the classification (it used to require their absence).
  */
 export function isRollRewardRule(rule: Rule): boolean {
@@ -303,7 +303,7 @@ export function isRollRewardRule(rule: Rule): boolean {
  * Whether a rule is a passive roll modifier: an automatic before-roll rule without `presentation` whose steps are all
  * `rollModifier`. Such a rule is the v2 form of a v1 roll-scoped `modifier`: the sheet folds it into the roll's bonus
  * (`collectPassiveRollModifiers`) instead of listing it as an option row. Rules with a `presentation` stay option rows.
- * Task TX2a: derived from the trigger, steps and presentation only; `label`, `description` and `texts` are display data and
+ * Derived from the trigger, steps and presentation only; `label`, `description` and `texts` are display data and
  * never change the classification (it used to require their absence).
  */
 export function isPassiveRollModifier(rule: Rule): boolean {
@@ -313,7 +313,7 @@ export function isPassiveRollModifier(rule: Rule): boolean {
     && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollModifier');
 }
 
-/** A rule's player-visible text that must be set explicitly (task TX2b): its `label` or one of its `texts` fields. */
+/** A rule's player-visible text that must be set explicitly: its `label` or one of its `texts` fields. */
 export type RequiredText = 'label' | 'button' | 'chatButton' | 'roll' | 'reportTitle' | 'name' | 'option' | 'applied' | 'doubled' | 'combo';
 
 /** Steps whose roll is titled by the rule's `texts.roll`. */
@@ -322,7 +322,7 @@ const ROLL_REQUEST_STEPS: ReadonlySet<string> = new Set(['requestRoll', 'request
 const APPLIED_STEPS: ReadonlySet<string> = new Set(['rollModifier', 'outgoingDamage']);
 
 /**
- * Task TX2b: the texts a rule must set, by what the app shows of it (docs/AUTOMATION_V2_SCHEMA.md, "Required texts"). Every text a
+ * The texts a rule must set, by what the app shows of it (docs/AUTOMATION_V2_SCHEMA.md, "Required texts"). Every text a
  * player sees is explicit data, so a missing one is a validation error (code `texts`), never a default in code:
  * - every rule that runs (all but passive rules, passive roll modifiers and roll reward bonuses): `label` (run notices, commit
  *   label, the `{label}` placeholder);
@@ -332,7 +332,7 @@ const APPLIED_STEPS: ReadonlySet<string> = new Set(['rollModifier', 'outgoingDam
  *   or rest action (a rest choice): `button`;
  * - an action or roll rule that requests, posts or reposts a roll (a Duality `repeat` too): `roll`;
  * - a before-roll rule: `name` and `option` (its option row and run label), `applied` when it adds a roll modifier or outgoing
- *   damage, `doubled` when its outgoing damage doubles the roll (`multiplier: 2`, task TX3b), `combo` when it starts a combo;
+ *   damage, `doubled` when its outgoing damage doubles the roll (`multiplier: 2`), `combo` when it starts a combo;
  * - an after-roll rule: `chatButton`, and `reportTitle` unless `noReport`;
  * - a claim: `chatButton` and `reportTitle`;
  * - a `damage.before` rule (a mitigation option): `name` and `option`; a rest-event rule (a rest choice): `button`; a
@@ -363,7 +363,7 @@ export function requiredRuleTexts(rule: Rule): RequiredText[] {
       if (trigger.phase === 'before') {
         out.push('name', 'option');
         if (has(APPLIED_STEPS)) out.push('applied');
-        // Task TX3b: the doubling entry's and the Combo Dice's breakdown labels.
+        // The doubling entry's and the Combo Dice's breakdown labels.
         if (steps.some(step => step.type === 'outgoingDamage' && step.multiplier === 2)) out.push('doubled');
         if (steps.some(step => step.type === 'outgoingDamage' && step.combo === true)) out.push('combo');
       } else {
@@ -395,14 +395,14 @@ export function missingRuleTexts(rule: Rule): RequiredText[] {
   });
 }
 
-/** Task TX2b: the message of a rule's missing required text (identical in the host's AutomationValidator). */
+/** The message of a rule's missing required text (identical in the host's AutomationValidator). */
 export function missingTextMessage(field: RequiredText): string {
   return field === 'label' ? 'This rule requires a label: every player-visible text is set explicitly'
     : `This rule requires texts.${field}: every player-visible text is set explicitly`;
 }
 
 /**
- * Task TX3b: a step's player-visible text that must be set explicitly, by what the app shows of it (identical in the host's
+ * A step's player-visible text that must be set explicitly, by what the app shows of it (identical in the host's
  * AutomationValidator): the `unavailable` reason of a non-inline `requestAmount`, a `repostRoll`, a `requestChatRoll` with a
  * `minimumCount` and a `summonEntities`; the breakdown `label` of a `damageRules` step that adds damage dice rules (not only the
  * damage type choice); the `label` of a `bindPool` the sheet shows (`display`) or names in costs (`actor: "source"`).
@@ -414,20 +414,20 @@ export function requiredStepTexts(step: Step): RequiredStepText[] {
     case 'requestChatRoll': return step.minimumCount !== undefined ? ['unavailable'] : [];
     case 'damageRules': return DAMAGE_RULE_FIELDS.some(field => step[field] !== undefined) ? ['label'] : [];
     case 'bindPool': return step.display !== undefined || step.actor === 'source' ? ['label'] : [];
-    // Task TX3c: a death-move declaration's texts by its kind (`DEATH_MOVE_TEXTS`), in its `texts` object.
+    // A death-move declaration's texts by its kind (`DEATH_MOVE_TEXTS`), in its `texts` object.
     case 'deathMove': return step.move === undefined && step.kind !== undefined && Object.hasOwn(DEATH_MOVE_TEXTS, step.kind)
       ? DEATH_MOVE_TEXTS[step.kind].map(field => `texts.${field}` as const) : [];
-    // Task TX3c: the companion's attack row and command texts.
+    // The companion's attack row and command texts.
     case 'companion': return COMPANION_TEXTS.map(field => `texts.${field}` as const);
     case 'companionIntercept': return ['confirm'];
     default: return [];
   }
 }
 
-/** Task TX3b/TX3c: a required step text: a field of the step, or (`texts.<field>`) of its `texts` object. */
+/** A required step text: a field of the step, or (`texts.<field>`) of its `texts` object. */
 export type RequiredStepText = 'unavailable' | 'label' | 'confirm' | `texts.${DeathMoveText | CompanionText}`;
 
-/** Task TX3c: a step's value of a required text field (`requiredStepTexts`), read from its `texts` object for `texts.<field>`. */
+/** A step's value of a required text field (`requiredStepTexts`), read from its `texts` object for `texts.<field>`. */
 export function stepTextValue(step: Step, field: RequiredStepText): unknown {
   const record = step as Record<string, unknown>;
   if (!field.startsWith('texts.')) return record[field];
@@ -438,7 +438,7 @@ export function stepTextValue(step: Step, field: RequiredStepText): unknown {
 /** The damage dice rules of a `damageRules` step (every field but the damage type choice and the label). */
 const DAMAGE_RULE_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode'] as const;
 
-/** Task TX3b: the required step texts (`requiredStepTexts`) a step does not set (blank counts as missing). */
+/** The required step texts (`requiredStepTexts`) a step does not set (blank counts as missing). */
 export function missingStepTexts(step: Step): RequiredStepText[] {
   return requiredStepTexts(step).filter(field => {
     const value = stepTextValue(step, field);
@@ -446,13 +446,13 @@ export function missingStepTexts(step: Step): RequiredStepText[] {
   });
 }
 
-/** Task TX3b: the message of a step's missing required text (identical in the host's AutomationValidator). */
+/** The message of a step's missing required text (identical in the host's AutomationValidator). */
 export function missingStepTextMessage(field: string): string {
   return `This step requires ${field}: every player-visible text is set explicitly`;
 }
 
 /**
- * Task I8: whether a rule is an alternative roll reward: an optional after-roll rule for the roller's own roll (audience self, not
+ * Whether a rule is an alternative roll reward: an optional after-roll rule for the roller's own roll (audience self, not
  * repeatable) with exactly one top-level `rollReward {instead: true}` step (no amounts) and at least one other step, which are the
  * reward. The roll card offers it beside the reward claim button; running it closes the roll's one claim, so the roll pays either
  * the Hope claim or this reward.
@@ -478,10 +478,10 @@ class Validator {
   private readonly sizes = new Map<string, { count: number; depth: number }>();
   private readonly templateContexts = new Set<string>();
   private readonly handlers: Readonly<Record<string, Signature>>;
-  /** Task L2c: the depth of effect automation being validated (an effect's damage.after rules and unarmored base never run). */
+  /** The depth of effect automation being validated (an effect's damage.after rules and unarmored base never run). */
   private effectDepth = 0;
   private readonly catalogs?: CatalogIds;
-  /** Task L3: the typed saved bindings of the effect instance being validated (`ValidationOptions.params`). */
+  /** The typed saved bindings of the effect instance being validated (`ValidationOptions.params`). */
   private readonly params: Record<string, ValueType>;
 
   constructor(private readonly category: Category | undefined, templates: readonly Template[] | undefined,
@@ -534,16 +534,16 @@ class Validator {
     const declared = declarations();
     const ids = new Set<string>();
     let generatedWeapon = false;
-    /** Task J2: at most one companion and one companionTraining declaration per source. */
+    /** At most one companion and one companionTraining declaration per source. */
     const companionSteps = new Set<string>();
-    /** Task J0: entity pools by resource, checked against the resource declarations once every rule was read. */
+    /** Entity pools by resource, checked against the resource declarations once every rule was read. */
     const entityPools: { resource: string; path: string }[] = [];
-    /** Task J1: the forms this source declares, as `<group>/<name>`. */
+    /** The forms this source declares, as `<group>/<name>`. */
     const forms = new Set<string>();
-    /** Task RD4: a source declares at most one death move. */
+    /** A source declares at most one death move. */
     let deathMoveDeclared = false;
     for (const [i, rule] of automation.rules.entries()) {
-      // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
+      // A generated weapon is source configuration the sheet reads without running the rule.
       for (const [j, step] of rule.steps.entries()) {
         if (step.type !== 'generatedWeapon') continue;
         const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
@@ -553,7 +553,7 @@ class Validator {
         generatedWeapon = true;
       }
       if (ids.has(rule.id)) reject(`${path}/rules/${i}/id`, 'duplicate', `Duplicate rule "${rule.id}"`);
-      // Task N2: state field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
+      // State field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
       if (rule.id === 'state-field') reject(`${path}/rules/${i}/id`, 'reserved', 'The rule ID "state-field" is reserved for state field edits');
       ids.add(rule.id);
       for (const [j, step] of rule.steps.entries()) {
@@ -582,7 +582,7 @@ class Validator {
             reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}/counter`, 'value', 'The counter of helpEvasion needs a literal maximum');
         }
         if (step.type === 'deathMove') {
-          // Task RD4: a death-move action opens the core dialog; a declaration is read by the code-owned death resolution.
+          // A death-move action opens the core dialog; a declaration is read by the code-owned death resolution.
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
           if (step.move !== undefined) {
             if (step.kind !== undefined || step.moves !== undefined || step.bonus !== undefined || step.counter !== undefined
@@ -616,7 +616,7 @@ class Validator {
         if (step.type === 'form' || step.type === 'formWaiver') {
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
           if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', FORM_CONTEXT);
-          // Task J1: a form is found by its name within its family, so a source declares each name once.
+          // A form is found by its name within its family, so a source declares each name once.
           if (step.type === 'form') {
             const key = `${step.group}/${step.name}`;
             if (forms.has(key)) reject(`${at}/name`, 'duplicate', `Form "${step.name}" of "${step.group}" is already declared by this source`);
@@ -657,7 +657,7 @@ class Validator {
         } else if (step.type === 'setMode') declared.modes.add(step.group);
       }
     }
-    // Task J0: an entity pool counts entities in a local resource the source can change: its own resource, or a pool binding with
+    // An entity pool counts entities in a local resource the source can change: its own resource, or a pool binding with
     // write access.
     for (const pool of entityPools) {
       if (!declared.resources.has(pool.resource)) reject(pool.path, 'reference', `Undeclared resource "${pool.resource}"`);
@@ -665,10 +665,10 @@ class Validator {
         reject(pool.path, 'reference', `The pool binding "${pool.resource}" is read-only; entities need a resource the source can change`);
     }
     this.texts(automation.texts, `${path}/texts`);
-    // Task N2: an editable state field names a declared number state (optional or not), once. Task I3: or an enum state (a
+    // An editable state field names a declared number state (optional or not), once. Or an enum state (a
     // choice field); `once` (an optional state only) makes the field read-only once it holds a value.
     const fields = new Set<string>();
-    // Task RD3: the counter the card's Spellcast roll spends is declared by the source.
+    // The counter the card's Spellcast roll spends is declared by the source.
     const spellcastCounter: unknown = automation.presentation?.spellcastCounter;
     if (typeof spellcastCounter === 'string' && !declared.counters.has(spellcastCounter))
       reject(`${path}/presentation/spellcastCounter`, 'reference', `Undeclared counter "${spellcastCounter}"`);
@@ -718,17 +718,17 @@ class Validator {
           && !(REST_EVENTS as readonly string[]).includes(event))
         reject(`${path}/trigger/${activation !== undefined ? 'activation' : 'defaultOn'}`, 'trigger',
           'Activation only applies to damage.before and rest choices');
-      // Task Z2: a rest report's die is rerolled by a button of the report.
+      // A rest report's die is rerolled by a button of the report.
       if (event === 'rest.reported' && (activation !== 'optional' || defaultOn !== undefined))
         reject(`${path}/trigger/activation`, 'trigger', 'A rest.reported rule is optional, without defaultOn');
       if (event === 'damage.after' && (this.category !== 'domain-cards' || this.effectDepth > 0)) reject(`${path}/trigger/event`, 'context', DAMAGE_AFTER_CONTEXT);
-      // Task RD1: the rest dialog offers a rest choice as a switch, so it is optional (or automatic: always on).
+      // The rest dialog offers a rest choice as a switch, so it is optional (or automatic: always on).
       if ((REST_EVENTS as readonly string[]).includes(event) && activation === 'required')
         reject(`${path}/trigger/activation`, 'trigger', 'A rest choice is optional or automatic');
       if (defaultOn !== undefined && activation !== 'optional')
         reject(`${path}/trigger/defaultOn`, 'trigger', 'defaultOn is only valid for optional choices');
     }
-    // Task RD1: the rest reads one restConfig of a rest choice or downtime action rule.
+    // The rest reads one restConfig of a rest choice or downtime action rule.
     if (restRule(rule.trigger) && rule.steps.filter(step => step?.type === 'restConfig').length > 1) {
       const second = rule.steps.findIndex((step, j) => step?.type === 'restConfig' && rule.steps.slice(0, j).some(prior => prior?.type === 'restConfig'));
       reject(`${path}/steps/${second}`, 'duplicate', 'A rest choice or downtime action declares one restConfig');
@@ -737,10 +737,10 @@ class Validator {
       this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
       if (rule.trigger.given !== undefined) this.value(rule.trigger.given, `${path}/trigger/given`, context, 'boolean');
     }
-    // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
+    // The effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
     if (rule.trigger.type === 'event' && rule.trigger.event === 'effect.expired')
       rule.steps.forEach((step, j) => { if (!isExpiryConsequence(step)) reject(`${path}/steps/${j}`, 'context', EXPIRY_CONTEXT); });
-    // Task Z4: every Armor clear applies the equipped armor's armor.cleared rules itself (browser, runtime and host alike).
+    // Every Armor clear applies the equipped armor's armor.cleared rules itself (browser, runtime and host alike).
     if (rule.trigger.type === 'event' && rule.trigger.event === 'armor.cleared') {
       if (this.category !== 'armor' || this.effectDepth > 0) reject(`${path}/trigger/event`, 'context', ARMOR_CLEARED_CONTEXT);
       rule.steps.forEach((step, j) => {
@@ -750,15 +750,15 @@ class Validator {
     }
     if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
-    // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
+    // An after-roll rule reports too (one whose own roll is its record does not).
     if (rule.presentation?.noReport !== undefined && (rule.presentation.noReport !== true
         || rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after')))
       reject(`${path}/presentation/noReport`, 'presentation', 'noReport must be true and only applies to action and after-roll rules');
-    // Task Z5: an after-roll rule may report only its own lines too (Zone of Protection's activation).
+    // An after-roll rule may report only its own lines too (Zone of Protection's activation).
     if (rule.presentation?.explicitReport !== undefined && (rule.presentation.explicitReport !== true
         || rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after')))
       reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action and after-roll rules');
-    // Task L2c: a damage.before rule (a mitigation option) may carry `optionId` only: the option that keeps its effect (`unlessOption`).
+    // A damage.before rule (a mitigation option) may carry `optionId` only: the option that keeps its effect (`unlessOption`).
     const damageOption = rule.trigger.type === 'event' && rule.trigger.event === 'damage.before';
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
         || rule.presentation?.optionDice !== undefined || rule.presentation?.mergeRollModifier !== undefined
@@ -776,14 +776,14 @@ class Validator {
     if (rule.invite !== undefined) this.invite(rule, path, context);
     if (rule.trigger.type === 'claim' && rule.trigger.opens !== undefined) this.opens(rule, rule.trigger.opens, path);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
-    // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
+    // Roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
     const reward = rule.steps.findIndex(step => step.type === 'rollReward');
     const insteadReward = reward >= 0 && (rule.steps[reward] as { instead?: true }).instead === true;
     if (insteadReward && !isInsteadRewardRule(rule)) reject(`${path}/steps/${reward}`, 'context', INSTEAD_REWARD_CONTEXT);
     if (reward >= 0 && !insteadReward && !isRollRewardRule(rule))
       reject(`${path}/steps/${reward}`, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
     optionTableAtTopLevel(rule, path);
-    // Task J0: a summon commits as runs of several sources, which a requested roll's paid prefix cannot split.
+    // A summon commits as runs of several sources, which a requested roll's paid prefix cannot split.
     const found: string[] = [];
     let requests = false;
     for (const [step, at] of walkStepPaths(rule.steps, `${path}/steps`)) {
@@ -792,16 +792,16 @@ class Validator {
     }
     if (found.length && requests) reject(found[0], 'context', SUMMON_REQUESTED_ROLL);
     this.steps(rule.steps, `${path}/steps`, context, true);
-    // Task K9: an expression-valued claim limit is evaluated when the run completes, so it reads the run's results.
+    // An expression-valued claim limit is evaluated when the run completes, so it reads the run's results.
     if (rule.invite !== undefined && typeof rule.invite.maxClaims === 'object')
       this.value(rule.invite.maxClaims, `${path}/invite/maxClaims`, context, 'number');
-    // Task TX2b: every player-visible text of the rule is explicit (checked last, so a rule's other problems are named first).
+    // Every player-visible text of the rule is explicit (checked last, so a rule's other problems are named first).
     const missing = missingRuleTexts(rule)[0];
     if (missing) reject(missing === 'label' ? `${path}/label` : `${path}/texts/${missing}`, 'texts', missingTextMessage(missing));
   }
 
   /**
-   * A chat follow-up (task G2e): a rule that posts a chat report (an action or an after-roll rule, with a report) names another
+   * A chat follow-up: a rule that posts a chat report (an action or an after-roll rule, with a report) names another
    * action rule of the same source that is offered in the chat (`visibility` `chat` or `both`). A template rule has no source rules.
    */
   private followUp(rule: Rule, path: string, context: Context): void {
@@ -818,7 +818,7 @@ class Validator {
   }
 
   /**
-   * Chat claims (task G3b2): a rule that posts a chat report (an action or an after-roll rule, with a report) invites claim rules
+   * Chat claims: a rule that posts a chat report (an action or an after-roll rule, with a report) invites claim rules
    * of the same source, which other characters claim from that report.
    */
   private invite(rule: Rule, path: string, context: Context): void {
@@ -834,7 +834,7 @@ class Validator {
   }
 
   /**
-   * The action a claim opens (task G3x, `trigger.opens`): an action rule, offered on the sheet, of a feature the claim rule's own
+   * The action a claim opens (`trigger.opens`): an action rule, offered on the sheet, of a feature the claim rule's own
    * `applyEffect` grants, so the claimant's sheet can run it once the claim was applied.
    */
   private opens(rule: Rule, opens: { effect: string; feature: number; rule: string }, path: string): void {
@@ -878,7 +878,7 @@ class Validator {
   }
 
   /**
-   * Explicit text substitutions (`report.values`, and task I5's `requestChatRoll.values` and `startCountdown.values`): scalar values
+   * Explicit text substitutions (`report.values`, and `requestChatRoll.values` and `startCountdown.values`): scalar values
    * or bounded arrays of scalars, one for every placeholder of `text`.
    */
   private substitutions(values: Record<string, Value>, text: string, textPath: string, at: string, context: Context,
@@ -886,7 +886,7 @@ class Validator {
     for (const [key, value] of Object.entries(values)) {
       const type = this.value(value, pointer(`${at}/values`, key), context);
       const scalar = (item: unknown) => ['number', 'string', 'boolean'].some(name => name === item);
-      // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
+      // A bounded array of scalars is listed as its items joined by ", " (the faces of a roll).
       if (!scalar(type) && !(typeof type === 'object' && 'array' in type && scalar(type.array)))
         reject(pointer(`${at}/values`, key), 'type', 'Report substitutions must be scalar values or arrays of scalar values');
     }
@@ -895,7 +895,7 @@ class Validator {
   }
 
   /**
-   * Task J1: a form declaration. Its features are nested sources (each validated as its own automation) whose `ends` are end
+   * A form declaration. Its features are nested sources (each validated as its own automation) whose `ends` are end
    * conditions of the composed effect.
    */
   private form(step: FormStep, path: string, context: Context): void {
@@ -914,10 +914,10 @@ class Validator {
   }
 
   private effect(effect: Effect, path: string, context: Context): void {
-    // Task I5: only sheet edit mode removes a permanent effect, so nothing else may end it.
+    // Only sheet edit mode removes a permanent effect, so nothing else may end it.
     if (effect.duration === 'permanent' && (effect.ends !== undefined || effect.while !== undefined))
       reject(`${path}/${effect.ends !== undefined ? 'ends' : 'while'}`, 'effect', 'A permanent effect ends only in sheet edit mode; remove its ends and while');
-    // Task J5: HP an effect locks is released by the next rest, so the effect lasts until then.
+    // HP an effect locks is released by the next rest, so the effect lasts until then.
     if (effect.lockedHp !== undefined) {
       if (effect.duration !== 'rest') reject(`${path}/lockedHp`, 'effect', 'Locked HP is released by the next rest; give the effect duration "rest"');
       this.value(effect.lockedHp, `${path}/lockedHp`, context, 'number');
@@ -925,14 +925,14 @@ class Validator {
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, this.value(value, pointer(`${path}/bindings`, key), context)]));
     effect.ends?.forEach((end, i) => {
-      // Task G3a: the option that keeps the effect is one of the effect's own before-roll rules; task L2c: on the damage events of
+      // The option that keeps the effect is one of the effect's own before-roll rules; on the damage events of
       // its holder (damage.after, hp.marked) also one of its own damage.before rules (a mitigation option applied with the damage).
       const damageEnd = end.event === 'damage.after' || end.event === 'hp.marked';
       if (end.unlessOption !== undefined && !effect.automation?.rules.some(rule => (rule.trigger.type === 'roll'
           && rule.trigger.phase === 'before' || damageEnd && rule.trigger.type === 'event' && rule.trigger.event === 'damage.before')
           && rule.presentation?.optionId === end.unlessOption))
         reject(`${path}/ends/${i}/unlessOption`, 'reference', `The effect has no before-roll option "${end.unlessOption}"`);
-      // Task K2: the only event of the applying actor is its host damage notification (damage.after of a Severe or worse
+      // The only event of the applying actor is its host damage notification (damage.after of a Severe or worse
       // hit), which carries the severity alone and no roll.
       if (end.actor === 'source' && end.event !== 'damage.after')
         reject(`${path}/ends/${i}/event`, 'context', 'An end on the applying actor (actor "source") runs only on its damage.after');
@@ -957,14 +957,14 @@ class Validator {
     } finally {
       this.effectDepth--;
     }
-    // Task J1: each feature the effect grants is a nested source with its own automation.
+    // Each feature the effect grants is a nested source with its own automation.
     effect.features?.forEach((feature, i) => {
       if (feature.automation) this.automation(feature.automation, `${path}/features/${i}/automation`, false);
     });
     if (effect.while !== undefined)
       this.value(effect.while, `${path}/while`, { ...context, scope: scopeFor(declared, bindings), declared, trigger: undefined }, 'boolean');
-    // Task I7: an effect with bindings fills `{name}` placeholders of its text from them when it is applied.
-    // Task Z3: so do its name and the labels and descriptions of its own automation's rules.
+    // An effect with bindings fills `{name}` placeholders of its text from them when it is applied.
+    // So do its name and the labels and descriptions of its own automation's rules.
     if (effect.bindings !== undefined) {
       const templates: [string, string | undefined][] = [[`${path}/text`, effect.text], [`${path}/name`, effect.name],
         ...(effect.automation?.rules ?? []).flatMap((rule, i): [string, string | undefined][] =>
@@ -976,9 +976,9 @@ class Validator {
             reject(pointer(`${path}/bindings`, name), 'type', 'Effect text substitutions must be scalar values');
         }
     }
-    // Task K2: the host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
+    // The host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
     if (effect.linked) {
-      // Task Z1: the item an itemHolder link gives its effect through, and only there.
+      // The item an itemHolder link gives its effect through, and only there.
       if ((effect.linked.to === 'itemHolder') !== (effect.linked.item !== undefined))
         reject(`${path}/linked/${effect.linked.item === undefined ? 'to' : 'item'}`, 'context', LINKED_ITEM_CONTEXT);
       const linked = effect.linked.effect;
@@ -988,7 +988,7 @@ class Validator {
       if (typeof linked.lockedHp === 'object') reject(`${path}/linked/effect/lockedHp`, 'context', 'The host gives a linked effect without evaluating an expression');
       this.effect(linked, `${path}/linked/effect`, context);
     }
-    // Task TX3c: the host gives a party grant's effect as it is stored (no bindings or expressions), one level only.
+    // The host gives a party grant's effect as it is stored (no bindings or expressions), one level only.
     if (effect.partyGrant) {
       const granted = effect.partyGrant.effect;
       for (const field of ['linked', 'partyGrant'] as const)
@@ -1049,7 +1049,7 @@ class Validator {
   }
 
   /**
-   * Task RD1: which `restConfig` fields each rule kind may declare (the rest resolution reads them without running the rule): a passive
+   * Which `restConfig` fields each rule kind may declare (the rest resolution reads them without running the rule): a passive
    * rule `extraMoves` and `longMovesInShort`; a rule on a rest event `rest`, on `rest.started` also `extraMoves` and `reroll` (the
    * rest reads them before the moves) and on `rest.move` also `move` with an optional `bonus`; a downtime action rule `rest`, `additional`, `afterRefresh` and at most one of `table`, `craft` and `forage`.
    */
@@ -1064,7 +1064,7 @@ class Validator {
     if (step.bonus !== undefined && step.move === undefined) reject(`${path}/bonus`, 'value', 'A rest move bonus requires the move it applies to');
     if ([step.table, step.craft, step.forage].filter(value => value !== undefined).length > 1)
       reject(path, 'value', 'A downtime move has at most one of table, craft and forage');
-    // Task Z2: the action rule of the same source the rest dialog runs (and commits) before the rest, while the choice is on.
+    // The action rule of the same source the rest dialog runs (and commits) before the rest, while the choice is on.
     if (step.cast !== undefined && context.rules) {
       const target = context.rules.find(item => item.id === step.cast);
       if (!target) reject(`${path}/cast`, 'reference', `Unknown rule "${step.cast}"`);
@@ -1116,11 +1116,11 @@ class Validator {
       reject(path, 'context', 'consumeItem requires an inventory source, not a feature or effect');
     if (!trigger) return;
     if (trigger.type === 'claim') {
-      // Task G3b2: the claimant runs the rule, so it may change only the claimant's own tracks and effects.
+      // The claimant runs the rule, so it may change only the claimant's own tracks and effects.
       if (!CLAIM_STEPS.has(step.type)) reject(path, 'context', `${step.type} cannot run in a claim rule`);
       if ((step.type === 'spend' || step.type === 'change') && !(typeof step.resource === 'object' && 'track' in step.resource))
         reject(`${path}/resource`, 'context', 'A claim rule changes only the claimant\'s core tracks');
-      // Task G3c: a `change` of a core track may name the inviting character (`event.claim.source`) as its target.
+      // A `change` of a core track may name the inviting character (`event.claim.source`) as its target.
       if (step.type === 'change' && step.target !== undefined && !isClaimSourceTarget(step)) {
         if (!isClaimSourceExpression(step.target)) reject(`${path}/target`, 'context', 'A claim rule changes only the claimant or the inviting character');
         reject(`${path}/resource`, 'context', 'A claim rule marks hp, stress or armor and gains hope of the inviting character only');
@@ -1129,8 +1129,8 @@ class Validator {
         reject(`${path}/target`, 'context', 'A claim rule changes only the claimant');
     }
     const passive = trigger.type === 'passive';
-    // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig` too.
-    // Task RD4: a death-move action (`move`) is a step of an action rule.
+    // A rest choice and a downtime action declare how they change the rest with `restConfig` too.
+    // A death-move action (`move`) is a step of an action rule.
     if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
         && !(step.type === 'deathMove' && step.move !== undefined))
       reject(path, 'context', `${step.type} requires a passive rule`);
@@ -1218,7 +1218,7 @@ class Validator {
               this.value(step.groupMax, `${at}/groupMax`, context, 'number');
             }
             if (step.while !== undefined) {
-              // Task G3a: the lifecycle zeroes the shared pool, the only place a while-bound resource is stored.
+              // The lifecycle zeroes the shared pool, the only place a while-bound resource is stored.
               if (step.pool === undefined) reject(`${at}/while`, 'resource', 'A resource with a while condition must share a pool');
               this.value(step.while, `${at}/while`, context, 'boolean');
             }
@@ -1237,7 +1237,7 @@ class Validator {
           const type = context.declared.states.get(step.state);
           if (!type) reject(`${at}/state`, 'reference', `Undeclared state "${step.state}"`);
           const optional = typeof type === 'object' && 'optional' in type;
-          // Task N2: only an optional state can be cleared; a set always stores a value of the state's own type.
+          // Only an optional state can be cleared; a set always stores a value of the state's own type.
           if (step.clear) {
             if (!optional) reject(`${at}/clear`, 'state', `Only an optional state can be cleared; "${step.state}" is not optional`);
           } else this.value(step.value!, `${at}/value`, context, optional ? type.optional : type);
@@ -1247,7 +1247,7 @@ class Validator {
         case 'modify': this.value(step.value, `${at}/value`, context, 'number'); break;
         case 'grant':
           this.value(step.amount, `${at}/amount`, context, 'number');
-          // Task I5: a permanent HP or Stress slot grant records its reversal on a permanent effect of the run.
+          // A permanent HP or Stress slot grant records its reversal on a permanent effect of the run.
           if (step.record !== undefined) {
             if (step.lifetime !== 'permanent') reject(`${at}/record`, 'context', 'Only a permanent grant has a reversal record');
             if (step.stat !== 'hp' && step.stat !== 'stress')
@@ -1256,7 +1256,7 @@ class Validator {
           }
           break;
         case 'startCountdown':
-          // Task I5: a GM countdown the host starts; its name is formatted like a report.
+          // A GM countdown the host starts; its name is formatted like a report.
           this.value(step.start, `${at}/start`, context, 'number');
           this.substitutions(step.values ?? {}, step.name, `${at}/name`, at, context);
           break;
@@ -1311,7 +1311,7 @@ class Validator {
             reject(`${at}/spent`, 'value', 'spent must be a nonblank label');
           if (step.spentOne !== undefined && step.spent === undefined)
             reject(`${at}/spentOne`, 'value', 'spentOne requires spent');
-          // A resource (`spent`) or damage roll is a plain pool of dice plus an optional flat bonus (task G2c: damage alone is a
+          // A resource (`spent`) or damage roll is a plain pool of dice plus an optional flat bonus (damage alone is a
           // damage roll the host's feature roll posted in v1).
           if ((step.spent !== undefined || step.damage !== undefined) && step.sides === undefined)
             reject(`${at}/sides`, 'value', 'A spent or damage roll requires sides');
@@ -1321,14 +1321,14 @@ class Validator {
             reject(`${at}/bonus`, 'value', 'bonus requires spent or damage');
           if (typeof step.bonus === 'number' && step.bonus < 0)
             reject(`${at}/bonus`, 'bounds', 'bonus cannot be negative');
-          // Task I5: a host-posted roll is rolled and posted by the host with an action's commit.
+          // A host-posted roll is rolled and posted by the host with an action's commit.
           if (step.host) {
             if (context.trigger?.type !== 'action') reject(`${at}/host`, 'context', 'A host-posted chat roll runs only in an action rule');
             const extra = (['spent', 'base', 'keep', 'minimumCount', 'action'] as const).find(field => step[field] !== undefined);
             if (extra) reject(`${at}/${extra}`, 'value', 'A host-posted chat roll takes only a label, dice, a bonus, a damage type and a consequence');
             if (step.sides === undefined) reject(`${at}/sides`, 'value', 'A host-posted chat roll requires sides');
           }
-          // Task I5: `values` fill the consequence's other placeholders when the step runs; `{result}` is the host's roll total (and, for
+          // `values` fill the consequence's other placeholders when the step runs; `{result}` is the host's roll total (and, for
           // a host-posted roll, `{fear}` the GM's Fear after the commit).
           if (step.values !== undefined && Object.hasOwn(step.values, 'result'))
             reject(pointer(`${at}/values`, 'result'), 'value', 'The consequence placeholder {result} is the roll total; it cannot be a value');
@@ -1354,7 +1354,7 @@ class Validator {
           if (context.trigger?.type === 'roll' && context.trigger.phase === 'before')
             reject(at, 'context', 'requestDamage cannot run in a before-roll rule');
           if (step.critical !== undefined) this.value(step.critical, `${at}/critical`, context, 'boolean');
-          // The weapon form (task G2c) rolls the damage of the weapon of the roll an after-roll rule reacts to.
+          // The weapon form rolls the damage of the weapon of the roll an after-roll rule reacts to.
           if (step.weapon !== undefined) {
             if (context.trigger?.type !== 'roll' || context.trigger.phase !== 'after')
               reject(`${at}/weapon`, 'context', 'The weapon of the event roll is only known in an after-roll rule');
@@ -1395,12 +1395,12 @@ class Validator {
             reject(at, 'context', 'requestRoll can only run in an action rule');
           if (typeof step.trait === 'object') this.value(step.trait, `${at}/trait`, context, 'string');
           if (step.difficulty !== undefined) this.value(step.difficulty, `${at}/difficulty`, context, 'number');
-          // Task Z4: the numbers the posted roll carries for after-roll rules (`rollRecord`).
+          // The numbers the posted roll carries for after-roll rules (`rollRecord`).
           for (const [name, value] of Object.entries(step.record ?? {})) this.value(value, `${pointer(`${at}/record`, name)}`, context, 'number');
           if (step.weaponEffect !== undefined && step.weapon === undefined)
             reject(`${at}/weaponEffect`, 'value', 'weaponEffect requires weapon');
           if (step.weapon !== undefined) {
-            // The weapon is the damage of another action rule of the same source (task G2c), or (task G2e, `weaponEffect`) of an
+            // The weapon is the damage of another action rule of the same source, or (`weaponEffect`) of an
             // action rule of the effect a top-level applyEffect step of this rule applies; a template has no source rules.
             if (!context.rules) reject(`${at}/weapon`, 'context', 'A requested roll in a template cannot name a weapon rule of its source');
             let rules: readonly Rule[] = context.rules;
@@ -1483,10 +1483,10 @@ class Validator {
             if (required && step[field] === undefined) reject(`${at}/${field}`, 'value', `${operation} requires ${field}`);
             if (!required && step[field] !== undefined) reject(`${at}/${field}`, 'value', `${operation} does not accept ${field}`);
           };
-          // After a roll, an extra die has the size of the posted Duality die it competes with (task G2e).
+          // After a roll, an extra die has the size of the posted Duality die it competes with.
           const afterRoll = context.trigger?.type === 'roll' && context.trigger.phase === 'after';
           needs('size', ['advantageDie', 'disadvantageDie', 'replaceDie', 'helperDie'].includes(operation) || operation === 'extraDie' && !afterRoll);
-          // Task K1: a helper's advantage die is an advantage die size, which the host pools with the roll's own.
+          // A helper's advantage die is an advantage die size, which the host pools with the roll's own.
           if (operation === 'helperDie' && !(HELP_DICE as readonly number[]).includes(step.size ?? 0))
             reject(`${at}/size`, 'value', 'A helper die is a d4, d6, d8, d10, d12, d20 or d100');
           needs('value', operation === 'bonus');
@@ -1520,7 +1520,7 @@ class Validator {
             reject(`${at}/amount`, 'value', DAMAGE_AMOUNT.has(step.operation)
               ? `${step.operation} requires amount` : `${step.operation} does not accept amount`);
           if (step.amount !== undefined) this.value(step.amount, `${at}/amount`, context, 'number');
-          // Task L1: an Armor Slot cost names what it charges; no other adjustment has a resource.
+          // An Armor Slot cost names what it charges; no other adjustment has a resource.
           if ((step.operation === 'armorCost') !== (step.resource !== undefined))
             reject(`${at}/resource`, 'value', step.operation === 'armorCost' ? 'armorCost requires resource' : `${step.operation} does not accept resource`);
           if (step.resource !== undefined) {
@@ -1536,7 +1536,7 @@ class Validator {
             reject(`${at}/amount`, 'value', step.gate === 'minMarkedHp' ? 'minMarkedHp requires amount' : `${step.gate} does not accept amount`);
           break;
         case 'damageDice':
-          // Task L2a: `each` counts every hit, so it needs the success face that makes a die a hit.
+          // `each` counts every hit, so it needs the success face that makes a die a hit.
           if (step.each !== undefined && step.success === undefined) reject(`${at}/each`, 'value', 'each requires success');
           this.dice(step.dice, `${at}/dice`, context);
           output = 'roll';
@@ -1578,7 +1578,7 @@ class Validator {
         case 'counterMax':
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COUNTER_MAX_CONTEXT);
           break;
-        // Task K1: Help an Ally. The help itself is a step of an action rule the core Help an Ally dialog runs; the markers are read by
+        // Help an Ally. The help itself is a step of an action rule the core Help an Ally dialog runs; the markers are read by
         // the host without running a rule; `helpDie` is a passive declaration whose rule condition gates it.
         case 'helpAlly':
           if (!topLevel || context.trigger?.type !== 'action') reject(at, 'context', HELP_ALLY_CONTEXT);
@@ -1592,7 +1592,7 @@ class Validator {
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', ENTITY_POOL_CONTEXT);
           break;
         case 'companion': {
-          // Task J2: the companion's rules; each option's automation is its own source while the option is trained.
+          // The companion's rules; each option's automation is its own source while the option is trained.
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COMPANION_CONTEXT);
           const optionIds = new Set<string>();
           step.options.forEach((option, k) => {
@@ -1626,7 +1626,7 @@ class Validator {
           this.value(step.count, `${at}/count`, context, 'number');
           break;
         case 'borrowCard':
-          // Task J3: a top-level step of an action rule; the chosen card is `{name, level, from}`.
+          // A top-level step of an action rule; the chosen card is `{name, level, from}`.
           if (!topLevel) reject(at, 'context', BORROW_CONTEXT);
           output = { object: { name: 'string', level: 'number', from: 'string' } };
           break;
@@ -1638,17 +1638,17 @@ class Validator {
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', FORM_CONTEXT);
           break;
         case 'transform':
-          // Task J1: a catalog form is always named (v1 assumeBeastform); evolution raises a trait of a form the player picks.
+          // A catalog form is always named (v1 assumeBeastform); evolution raises a trait of a form the player picks.
           if (step.catalog && step.form === undefined) reject(`${at}/catalog`, 'value', 'A catalog transformation names its form');
           if (step.evolution && step.form !== undefined) reject(`${at}/evolution`, 'value', 'Evolution raises a trait of a form the player picks; remove form or evolution');
           break;
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');
           if (step.dice) this.dice(step.dice, `${at}/dice`, context);
-          // Task I4b: dice of a pool are marked on the roll the rule's options build, so only before a roll and only with dice.
+          // Dice of a pool are marked on the roll the rule's options build, so only before a roll and only with dice.
           if (step.diceResource !== undefined && (context.trigger?.type !== 'roll' || context.trigger.phase !== 'before' || !step.dice))
             reject(`${at}/diceResource`, 'context', 'diceResource marks the dice a before-roll rule adds to the roll');
-          // Task M3b: subtracted dice (a penalty die) are part of the roll a before-roll rule builds, never added to a roll in chat.
+          // Subtracted dice (a penalty die) are part of the roll a before-roll rule builds, never added to a roll in chat.
           if (step.dice?.subtract && (context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'))
             reject(`${at}/dice/subtract`, 'context', 'Only a before-roll rule subtracts dice from the roll');
           break;
@@ -1669,7 +1669,7 @@ class Validator {
           output = 'roll';
           break;
         case 'repostRoll':
-          // Task H1: the dice of the posted roll the player may remove; the rule's own steps only (see templateContext).
+          // The dice of the posted roll the player may remove; the rule's own steps only (see templateContext).
           this.value(step.where, `${at}/where`, { ...context, scope: { ...context.scope, die: ROLL_DIE } }, 'boolean');
           if (step.consequence !== undefined && /[{}]/.test(step.consequence.replaceAll('{result}', '')))
             reject(`${at}/consequence`, 'value', 'A consequence can only contain the {result} placeholder');
@@ -1746,7 +1746,7 @@ class Validator {
             reject(`${at}/${step.collect === undefined ? 'collect' : 'as'}`, 'collect', 'collect and as must be used together');
           const child = fork(context);
           this.binding(step.item, type.array, `${at}/item`, child, 'locals');
-          // Task Z3: the item's zero-based position.
+          // The item's zero-based position.
           if (step.index !== undefined) this.binding(step.index, 'number', `${at}/index`, child, 'locals');
           this.steps(step.steps, `${at}/steps`, child);
           if (step.collect !== undefined)
@@ -1776,7 +1776,7 @@ class Validator {
             if (!isAssignable(target, 'actor') && !isAssignable(target, 'entity'))
               reject(`${at}/target`, 'type', `Expected actor or entity, got ${typeName(target)}`);
           }
-          // Task K8: the batch of the acting character's run replaces the effect on every character; a mode, a watch, passive or
+          // The batch of the acting character's run replaces the effect on every character; a mode, a watch, passive or
           // event rule has no such batch.
           if (step.effect.stacking === 'replaceSourceEverywhere' && (step.type !== 'applyEffect'
               || context.trigger !== undefined && !['action', 'roll', 'claim'].includes(context.trigger.type)))
@@ -1806,11 +1806,11 @@ class Validator {
           if (!context.declared.modes.has(step.group))
             reject(`${at}/group`, 'reference', `No setMode step of this source uses the mode group "${step.group}"`);
           break;
-        // Task L2b: `{source}` is the name of the rule's source unless the step gives a value of that name.
+        // `{source}` is the name of the rule's source unless the step gives a value of that name.
         case 'report': this.substitutions(step.values ?? {}, step.text, `${at}/text`, at, context, ['source']); break;
-        // Task J4: a card move binds the card that went to the vault.
+        // A card move binds the card that went to the vault.
         case 'moveCard': output = MOVED_CARD; break;
-        // Task I6: the ancestry (possibly a mixed "A / B") and the one feature of it the character keeps.
+        // The ancestry (possibly a mixed "A / B") and the one feature of it the character keeps.
         case 'replaceAncestry':
           this.value(step.ancestry, `${at}/ancestry`, context, 'string');
           this.value(step.feature, `${at}/feature`, context, 'string');
@@ -1820,7 +1820,7 @@ class Validator {
         if (!output) reject(`${at}/as`, 'output', 'This operation does not return a value');
         this.binding(step.as, output, `${at}/as`, context);
       }
-      // Task TX3b: the step's player-visible texts are explicit (checked last, so its other problems are named first).
+      // The step's player-visible texts are explicit (checked last, so its other problems are named first).
       const missing = missingStepTexts(step)[0];
       if (missing) reject(`${at}/${missing.replace('.', '/')}`, 'texts', missingStepTextMessage(missing));
     });
@@ -1838,7 +1838,7 @@ class Validator {
     return size;
   }
 
-  /** An effect's own automation and the automation of each feature it grants (task J1). */
+  /** An effect's own automation and the automation of each feature it grants. */
   private effectSize(effect: Effect, path: string, stack: string[]): { count: number; depth: number } {
     const own = this.automationSize(effect.automation, `${path}/automation`, stack);
     const features = this.featuresSize(effect.features, `${path}/features`, stack);

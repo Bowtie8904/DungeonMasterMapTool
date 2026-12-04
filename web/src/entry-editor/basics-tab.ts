@@ -1,6 +1,6 @@
-// Task CE4: the Basics tab (mockup Main.html): the entry's name, its category's fields, its card text with simple bold / italic /
+// The Basics tab (mockup Main.html): the entry's name, its category's fields, its card text with simple bold / italic /
 // list buttons, its feature or features, "More" (picture, id) and a live preview of the card. Every control writes one field of
-// the entry; values the editor does not offer (an unusual domain, a custom range) are kept and shown as they are. Task CE7: features
+// the entry; values the editor does not offer (an unusual domain, a custom range) are kept and shown as they are. Features
 // and spells are added, moved and removed here too (parts.ts).
 
 import { el, button } from '../core/dom';

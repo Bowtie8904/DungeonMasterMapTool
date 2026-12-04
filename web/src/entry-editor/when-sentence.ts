@@ -1,4 +1,4 @@
-// Task CE7: the "When" part of a behaviour as a sentence with dropdowns in it (mockup Automation.html: "Before you make [an attack
+// The "When" part of a behaviour as a sentence with dropdowns in it (mockup Automation.html: "Before you make [an attack
 // roll] [with this weapon], it is [a choice the player may take]"), one sentence per kind of behaviour (`WHEN_SENTENCES`), built
 // from the trigger descriptors (`TRIGGERS`). Fields a sentence does not name, rare ones and settings that do not apply to the chosen
 // event sit under "More settings", so every field stays reachable; unknown keys are kept as they are, as everywhere else.

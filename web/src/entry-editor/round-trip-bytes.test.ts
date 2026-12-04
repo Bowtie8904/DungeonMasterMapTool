@@ -1,4 +1,4 @@
-// Task CE6: the round-trip guarantee at the level of the file. Every maintained entry file is loaded the way the editor loads it
+// The round-trip guarantee at the level of the file. Every maintained entry file is loaded the way the editor loads it
 // (the host sends the parsed entry), saved through the same code path Save uses (`saveEntry`'s request body, JSON on the wire),
 // and the text the host writes for it (`test-support/entry-file-format.ts`) must be the original file, byte for byte.
 import { readFileSync } from 'node:fs';

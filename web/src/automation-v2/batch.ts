@@ -17,7 +17,7 @@ export interface AutomationBatch {
   operations: ({ [key: string]: JsonValue })[];
   /**
    * The roll in chat of an after-roll run, with the faces and total the run read (stale check): the host records the rule's per-roll
-   * claims on it (G2b) and applies the posted-roll operations to it.
+   * claims on it and applies the posted-roll operations to it.
    */
   roll?: { id: string | number; ts: number; rolls: number[]; total: number };
   /**
@@ -37,17 +37,17 @@ export interface AutomationBatch {
    */
   runs?: { source: string; rule: string; operations: number; label?: string }[];
   /**
-   * Task G3b2: the batch claims the benefit `benefit` (an option ID) of the chat report `message` for the acting character. Its
+   * The batch claims the benefit `benefit` (an option ID) of the chat report `message` for the acting character. Its
    * source and rule are that option's claim rule, of the inviting character's source; the host checks the claim and records it.
    */
   claim?: { message: { id: string | number; ts: number }; benefit: string };
 }
 
 export interface BatchReport { title: string; lines: string[]; rollSource?: RollSource;
-  /** A chat follow-up rule (task G2e): the host resolves it against the batch's runs and attaches it as `actionFollowUp`. */
+  /** A chat follow-up rule: the host resolves it against the batch's runs and attaches it as `actionFollowUp`. */
   followUp?: { rule: string; source: string };
   /**
-   * The inviting rule of this report's run (task G3b2): the host attaches its claims as `actionBenefits`. Task K9: `maxClaims` is
+   * The inviting rule of this report's run: the host attaches its claims as `actionBenefits`. `maxClaims` is
    * the run's value of the rule's expression-valued `invite.maxClaims` (0 to 100).
    */
   invite?: { rule: string; source: string; maxClaims?: number } }
@@ -125,8 +125,8 @@ function mapOperation(operation: Operation, options: BatchOptions, result: Compl
     const resource = mapped.resource.resource;
     if (typeof resource.actor === 'string') resource.actor = actorId(resource.actor, options);
   }
-  // Task I5: a recorded permanent grant names the acting character holding its record effect.
-  // Task Z5: a restored use names the character holding it.
+  // A recorded permanent grant names the acting character holding its record effect.
+  // A restored use names the character holding it.
   if ((mapped.type === 'applyEffect' || mapped.type === 'removeEffect' || mapped.type === 'grant' || mapped.type === 'restoreUse') && typeof mapped.holder === 'string'
       && !mapped.holder.startsWith('entity:')) {
     mapped.holder = actorId(mapped.holder, options);
@@ -173,7 +173,7 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
   }
   if (result.operations.some(operation => operation.type === 'dualityDice' && operation.operation === 'repeat'))
     throw new Error('A repeated roll is posted by the roll owner after the commit; remove it from the batch operations.');
-  // A repost (task H1) is made from the roll in chat too, so it names that roll like a change of it.
+  // A repost is made from the roll in chat too, so it names that roll like a change of it.
   const posted = result.operations.some(operation => isPostedRollChange(operation) || operation.type === 'repostRoll');
   if (posted && !options.roll) throw new Error('Changes to a roll in chat need the roll they change.');
   const operations = result.operations.map(operation => mapOperation(operation, options, result));
@@ -182,7 +182,7 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
     sources, operations,
   };
   if (options.label !== undefined) batch.label = options.label;
-  // Every after-roll run names its roll, whose per-roll claims the host records (G2b).
+  // Every after-roll run names its roll, whose per-roll claims the host records.
   if (options.roll) batch.roll = { id: options.roll.id, ts: options.roll.ts, rolls: [...options.roll.rolls], total: options.roll.total };
   return batch;
 }
@@ -193,7 +193,7 @@ const requestId = (): string => randomId();
 const clip = (text: string, max: number) => text.length > max ? text.slice(0, max) : text;
 
 /**
- * The request's reports as batch action messages. Task TX2c: a report is titled by its rule's `texts.reportTitle` (required on
+ * The request's reports as batch action messages. A report is titled by its rule's `texts.reportTitle` (required on
  * every kind that posts one, `requiredRuleTexts`); a report without a title is an error, never titled by the bare rule label.
  */
 function batchReports(reports: NonNullable<V2CommitRequest['reports']>): BatchReport[] {
@@ -227,7 +227,7 @@ export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Rec
   const sources = new Map<string, RuntimeSource>(request.sources.map(source => [source.key, source]));
   for (const run of request.runs) sources.set(run.source.key, run.source);
   const merged: Completed = { ...previous.result, operations: request.runs.flatMap(run => run.result.operations) };
-  // Task TX2b: the request's label is its rule's (required); the host requires it too.
+  // The request's label is its rule's (required); the host requires it too.
   const label = clip(request.label.trim(), 240);
   if (!label) throw new Error('A commit names its rule by its label; this one has none.');
   // All posted-roll changes of one interaction share the roll in chat and go in this one batch (the host checks the roll once).
@@ -239,7 +239,7 @@ export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Rec
   if (request.runs.length > 1) {
     for (const run of rest) if (!/^[A-Za-z0-9_-]{1,128}$/.test(run.rule) || ['__proto__', 'prototype', 'constructor'].includes(run.rule))
       throw new Error('Automation rule ID must be a local ID.');
-    // Every run's source is in the snapshot, also one whose operations name no source (task J0: a summon's pool change runs as the
+    // Every run's source is in the snapshot, also one whose operations name no source (a summon's pool change runs as the
     // source that counts the entities), so the host can check its pool and state writes as that source's.
     for (const run of rest) if (!Object.hasOwn(batch.sources, run.source.key)) {
       const expected = first.before.sources[run.source.key];
@@ -337,10 +337,10 @@ async function responseError(response: Response): Promise<AutomationBatchError> 
 
 /**
  * Sends at most one HTTP request. An empty workflow creates no action message, except an after-roll run, whose per-roll claim the
- * host must record (G2b).
+ * host must record.
  */
 export async function commitBatch(batch: AutomationBatch, transport: Transport = hostFetch): Promise<BatchCommitResponse | undefined> {
-  // A claim, and a report whose invitation the host attaches (task G3b2), go to the host even without operations.
+  // A claim, and a report whose invitation the host attaches, go to the host even without operations.
   if (batch.operations.length === 0 && !batch.roll && !batch.claim && !batch.reports?.some(report => report.invite)) return undefined;
   const response = await transport('/api/automation/batch', {
     method: 'POST',

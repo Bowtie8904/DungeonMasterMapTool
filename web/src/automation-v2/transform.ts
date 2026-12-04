@@ -1,4 +1,4 @@
-// Task J1: transformation forms (v1 Wildshape: `Automation.beastforms`, `ActionDef.beastform`/`evolution`/`assumeBeastform`,
+// Transformation forms (v1 Wildshape: `Automation.beastforms`, `ActionDef.beastform`/`evolution`/`assumeBeastform`,
 // `beastformFree`; druid.ts `buildBeastform`). A source declares the forms of a form family (`form` steps); a `transform` step
 // composes the chosen form into one effect: the form's attack as the effect's replacement weapon, its trait and Evasion bonuses as
 // passive modifiers, its advantages and features as features the effect grants, and the transformation marker. Nothing here is
@@ -170,7 +170,7 @@ export function composeForm(catalog: readonly FormStep[], choice: TransformChoic
     features: [advantageFeature, ...linkFormFeatures(firstDamageRules(features), name)],
     transformation: { label },
   };
-  // Task TX3a: the required texts of its rules, named by the form and its Advantages feature as they were shown.
+  // The required texts of its rules, named by the form and its Advantages feature as they were shown.
   fillEffectTexts(effect);
   return { effect, stress: form.hybrid?.stress ?? 0, form, base };
 }

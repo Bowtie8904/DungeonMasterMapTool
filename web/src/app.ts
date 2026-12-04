@@ -53,7 +53,7 @@ export class App {
   private conn: Connection;
   private playerId = '';
   private connectedPlayers = new Set<string>();
-  /** Task K7: host-linked copies of the party members' sheets, which v2 workflows act on. */
+  /** Host-linked copies of the party members' sheets, which v2 workflows act on. */
   private linkedActors: LinkedActors = new Map();
   private drawingHistory: DrawingEdit[] = [];
   private pendingDrawings = new Map<string, { inverse: DrawingEdit; undo: boolean; after?: Overlay; record: boolean }>();
@@ -309,7 +309,7 @@ export class App {
   }
 
   start(): void {
-    // Task TX2c: the shared texts are loaded once, before the socket connects, so every chat card, sheet and roll reads them
+    // The shared texts are loaded once, before the socket connects, so every chat card, sheet and roll reads them
     // without a host round trip. Before login the host refuses them (401) and the login screen appears, as for the socket.
     // A failed load (network, host restart, 500) is retried with the connection's backoff; the socket starts once it succeeds.
     void retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })), (error, attempt) => {

@@ -1,4 +1,4 @@
-// Task CE4: the Automation tab (mockup Automation.html): one card per behaviour reading WHEN / ONLY IF / DO, its "What players see"
+// The Automation tab (mockup Automation.html): one card per behaviour reading WHEN / ONLY IF / DO, its "What players see"
 // texts and its plain-words summary; add, duplicate, delete, rename and reorder behaviours; steps listed with their summaries,
 // reordered, edited with descriptor-driven controls and added through the step picker. Entries whose automation sits in features or
 // spells (classes, ancestries…) pick which one to edit. Nested automations (an effect's "While it lasts") are drawn the same way.
@@ -259,7 +259,7 @@ function ruleCard(env: AutomationEnv, automationPointer: string, index: number, 
       button(EDITOR_WORDS.renameNo, () => offer.replaceChildren()));
     before = next;
   });
-  // Task CE7 (user, 2026-12-04): behaviours start collapsed, showing their plain-words summary; the toggle opens the settings.
+  // Behaviours start collapsed, showing their plain-words summary; the toggle opens the settings.
   const open = env.expanded.has(pointer);
   const toggle = focusKey(button(open ? '▾' : '▸', () => {
     if (open) env.expanded.delete(pointer); else env.expanded.add(pointer);
@@ -333,7 +333,7 @@ function automationView(env: AutomationEnv, automationPointer: string, nested: b
       env.refresh();
     }, { class: 'ee-kind', title: LIMIT_BEHAVIOUR.example, ariaLabel: `${EDITOR_WORDS.addBehaviourTitle}: ${LIMIT_BEHAVIOUR.name}. ${LIMIT_BEHAVIOUR.example}` }));
   }
-  // Task CE7: "Start from a common pattern": only the presets whose behaviour would be valid here are offered.
+  // "Start from a common pattern": only the presets whose behaviour would be valid here are offered.
   const names = nestedTextNames(model, automationPointer);
   const presets = PRESETS.filter(preset => presetFits(model, automationPointer, preset, names));
   if (presets.length) {

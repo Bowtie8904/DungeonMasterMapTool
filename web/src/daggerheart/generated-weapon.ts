@@ -7,8 +7,8 @@ import { automationSources, highestTrait, type ActiveEffect } from './engine';
 type GeneratedWeaponStep = Extract<Step, { type: 'generatedWeapon' }>;
 
 /**
- * Where a source-granted weapon comes from (task F4): a v2 `generatedWeapon` step. The first active source in sheet order that
- * declares one grants it. Task M2: a v1 `unarmedWeapon` template no longer grants one.
+ * Where a source-granted weapon comes from: a v2 `generatedWeapon` step. The first active source in sheet order that
+ * declares one grants it. A v1 `unarmedWeapon` template no longer grants one.
  */
 export type GeneratedWeaponSpec = { kind: 'v2'; automation: object; step: GeneratedWeaponStep };
 
@@ -64,7 +64,7 @@ function v2Trait(c: CharacterSheet, spec: GeneratedWeaponSpec, previous?: TraitN
 }
 
 /**
- * Keeps the source-granted weapon in sync (task F4; formerly `syncBrawler`): while a source grants one and the character has no
+ * Keeps the source-granted weapon in sync : while a source grants one and the character has no
  * other active weapon, it is the only active weapon; otherwise it is removed. A v1 template also keeps v1's +1 Evasion effect.
  */
 export function syncGeneratedWeapon(c: CharacterSheet): void {

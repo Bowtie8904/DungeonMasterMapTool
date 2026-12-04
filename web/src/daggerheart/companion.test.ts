@@ -121,7 +121,7 @@ describe('Beastbound Ranger companions', () => {
     expect(damageExpression(weapon.damage, derivedStats(c).proficiency, rollBonus(c, ['damage'], weapon))).toBe('3d6');
     expect(rollSourceFor(c, `weapon:${weapon.name}`)?.source).toContain('Companion');
   });
-  it('words the attack row and command from the companion declaration\'s texts (task TX3c)', () => {
+  it('words the attack row and command from the companion declaration\'s texts', () => {
     const c = ranger();
     const step = companionRules(c) as unknown as { texts: Record<string, string> };
     step.texts = { weaponFeature: 'Pet', weaponText: 'Pet attacks.', command: 'Pet commands.' };

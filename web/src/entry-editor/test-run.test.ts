@@ -1,4 +1,4 @@
-// Task CE5: the "Test it" tab. The sample characters build from the maintained catalogs with valid automation; every maintained
+// The "Test it" tab. The sample characters build from the maintained catalogs with valid automation; every maintained
 // entry can be placed on a sample and drawn as the player sees it; the action buttons, roll options and chat buttons of a broad
 // sample of entries run in the sandbox with first answers and fixed dice, completing or saying in words why they stopped; the chat
 // preview is the chat's own card; the trace names no ids and shows no JSON; and the tab always tries the editor's working copy.

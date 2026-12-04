@@ -1,4 +1,4 @@
-// Automation v2 sheet surfaces (backlog task D1). Read models of a source's v2 rules for the generic widgets:
+// Automation v2 sheet surfaces. Read models of a source's v2 rules for the generic widgets:
 // sheet actions with costs, limits and blockers, declared resources and counters, roll options and triggers,
 // and action reports. Everything is derived from rule and step data through the runtime, never from feature
 // names or IDs. Runs stage their result and hand it to an injected commit callback; nothing here applies state.
@@ -126,7 +126,7 @@ export interface RollRuleView {
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities', 'borrowCard', 'transform']);
 /**
- * Roll-pipeline operations the roll owner folds into the roll itself, and the report-only record of a summon (task J0: which
+ * Roll-pipeline operations the roll owner folds into the roll itself, and the report-only record of a summon (which
  * entities the pool change before it added). A commit run lists them in `folded` and never in `result.operations`, so a commit
  * adapter does not send them as state changes.
  */
@@ -191,7 +191,7 @@ function textVars(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): Tex
 }
 
 /**
- * Title of a roll a rule makes or requests: its `texts.roll` (task TX2b: required exactly when the rule requests, posts or reposts a
+ * Title of a roll a rule makes or requests: its `texts.roll` (required exactly when the rule requests, posts or reposts a
  * roll); undefined for a rule that makes none.
  */
 export function ruleRollTitle(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string | undefined {
@@ -1047,7 +1047,7 @@ export interface V2CommitRun {
   report: { title: string; lines: string[] };
   /**
    * The roll in chat of an after-roll run, as the run saw it. A commit adapter sends it as the batch's `roll`: the host records the
-   * rule's per-roll claims on it (G2b), even for a run without operations, and applies the run's posted-roll operations (see
+   * rule's per-roll claims on it, even for a run without operations, and applies the run's posted-roll operations (see
    * `isPostedRollChange`) to it.
    */
   roll?: PostedRollRef;
@@ -1060,7 +1060,7 @@ export interface V2CommitRun {
 export interface PostedRollRef { id: string | number; ts: number; rolls: number[]; total: number; dice: number[] }
 
 /**
- * An after-roll operation that changes the roll in chat, which the host applies (G2a): a roll modifier, an outcome, a Duality
+ * An after-roll operation that changes the roll in chat, which the host applies: a roll modifier, an outcome, a Duality
  * dice swap, bonus or reroll, or a dice edit of the event roll. A `repeat` is not one: the roll owner posts it as a new roll.
  * So is the `rollReward {instead}` of an alternative reward, which closes the roll's one reward claim (the host records it).
  */
@@ -1128,7 +1128,7 @@ export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
   return {
     source, rule: rule.id, label: options.label ?? ruleText(rule, 'label'),
     ...options.event && { event: options.event }, ...options.phase && { phase: options.phase },
-    // Every after-roll run names its roll: the host records the rule's per-roll claims on it (G2b) and applies its changes.
+    // Every after-roll run names its roll: the host records the rule's per-roll claims on it and applies its changes.
     ...options.phase === 'after' && options.roll && { roll: options.roll },
     before: ctx.state,
     result: { ...result, operations: result.operations.filter(op => !folded(op)) },
@@ -1138,7 +1138,7 @@ export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
 }
 
 /**
- * The commit runs of a completed result (`commitRun`). A run with parts that ran as another source (task J0: the pool changes and
+ * The commit runs of a completed result (`commitRun`). A run with parts that ran as another source (the pool changes and
  * `entities.summoned` rules of a summon, `result.segments`) becomes one chained run per part, so the host checks each part's pool
  * and state writes as its own source's; the first run carries the whole run's report and the others none.
  */
@@ -1212,7 +1212,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
 }
 
 /**
- * True when a request has state changes to apply, or an after-roll run whose per-roll claim the host must record (G2b); before-roll
+ * True when a request has state changes to apply, or an after-roll run whose per-roll claim the host must record; before-roll
  * runs that only fold into a roll need no commit.
  */
 export function needsCommit(request: V2CommitRequest): boolean {
@@ -1237,7 +1237,7 @@ export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, o
 /**
  * V1's "Dice resource" note naming the pool a contribution's dice belong to (`rollModifier.diceResource`). The host keeps
  * it on the breakdown entry, where after-roll rules read it as `event.roll.dice[].resource` and v1's readers find it too. Task
- * TX2a: a machine marker (protocol, also matched by the host's WarriorAutomation), not a configurable text.
+ * A machine marker (protocol, also matched by the host's WarriorAutomation), not a configurable text.
  */
 export const DICE_RESOURCE_NOTE = 'Dice resource';
 export function diceResourceNotes(pool: JsonValue | undefined): { notes?: { label: string; impact: string }[] } {

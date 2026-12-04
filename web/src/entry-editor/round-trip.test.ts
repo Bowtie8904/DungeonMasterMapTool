@@ -1,4 +1,4 @@
-// Task CE4 (and the base of CE6's guarantee): every maintained entry loads into the editor, is drawn on every screen with every
+// Every maintained entry loads into the editor, is drawn on every screen with every
 // step open, in the normal and the expert view, and saves back unchanged: deep-equal, with the same key order.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
@@ -13,7 +13,7 @@ function stepPointers(value: unknown, at: string, found: Set<string>): Set<strin
   else if (value && typeof value === 'object') {
     const object = value as Record<string, unknown>;
     if (typeof object.type === 'string' && /\/(steps|then|else)\/\d+$/.test(at)) found.add(at);
-    // Behaviours start collapsed (task CE7); open them all too.
+    // Behaviours start collapsed; open them all too.
     if (/\/rules\/\d+$/.test(at)) found.add(at);
     for (const [key, child] of Object.entries(object)) stepPointers(child, `${at}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, found);
   }

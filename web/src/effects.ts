@@ -52,7 +52,7 @@ export function renderEffects(
 ): void {
   const blocks: HTMLElement[] = [];
   for (const g of groups) {
-    // Task Z3: the dice of a pool the sheet shows are hidden, as on the sheet's effects page (isPoolDie).
+    // The dice of a pool the sheet shows are hidden, as on the sheet's effects page (isPoolDie).
     const pools = dicePoolEffectKeys(g.character);
     const effects = (g.character.effects ?? []).filter(e => !isPoolDie(e, pools) && !isManualOverride(e) && !isVitalityEffect(e));
     if (!effects.length) continue;

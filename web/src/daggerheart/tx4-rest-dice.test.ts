@@ -1,4 +1,4 @@
-// Task TX4: a posted rest report's dice carry their report lines as data (template and values), which the host restates when a die is
+// A posted rest report's dice carry their report lines as data (template and values), which the host restates when a die is
 // rerolled instead of matching the shown text (RestDieRerollTest on the host).
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
@@ -14,7 +14,7 @@ const sheet = () => {
   return c;
 };
 
-describe('structured rest die lines (task TX4)', () => {
+describe('structured rest die lines', () => {
   it('records each die\'s line as a template whose {roll} and {cleared} are the die\'s values, and shows no marks', () => {
     const c = sheet();
     const result = resolveRest(c, 'short', [{ move: 'tend' }, { move: 'stress', ally: false }], {}, () => 2);

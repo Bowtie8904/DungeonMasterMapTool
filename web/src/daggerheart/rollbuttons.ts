@@ -36,7 +36,7 @@ export interface RollButtonHost {
 }
 
 /**
- * Task Z5: the tag of a plain chat roll a v2 rule posted (`requestChatRoll` without damage or spent resource), which v1's
+ * The tag of a plain chat roll a v2 rule posted (`requestChatRoll` without damage or spent resource), which v1's
  * card-named roll contexts below never claim: the v2 Invigoration's Hope dice carry v1's `featureAction:` tag for its own trigger.
  */
 export const V2_PLAIN_ROLL_TAG = 'v2plain';
@@ -77,13 +77,13 @@ export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?:
   return profile || die || v2Weapon ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}), ...v2Weapon && { v2Weapon } } : undefined;
 }
 
-/** The roll tag naming the v2 damage rule (`requestRoll.weapon`) a requested attack carries as its weapon, by source instance key (G2c). */
+/** The roll tag naming the v2 damage rule (`requestRoll.weapon`) a requested attack carries as its weapon, by source instance key. */
 export function v2WeaponTag(source: string, rule: string): string {
   return `v2weapon:${source}:${rule}`;
 }
 
 /**
- * The roll tag naming the effect (by key) whose rule is the attack's weapon (task G2e, `requestRoll.weaponEffect`): the effect the
+ * The roll tag naming the effect (by key) whose rule is the attack's weapon (`requestRoll.weaponEffect`): the effect the
  * requesting rule applies, whose applied instance the chat Damage button runs. The key is URI-encoded, as tags are comma-separated.
  */
 export function v2WeaponEffectTag(effect: string): string {
@@ -114,7 +114,7 @@ export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: Ro
     label: m.label ?? 'Roll',
     expression: m.expression,
     kind: m.kind === 'duality' ? 'duality' : undefined,
-    // A roll option's tag stays on its contribution (task G2e), so its after-roll rules still find its dice on the repeat.
+    // A roll option's tag stays on its contribution, so its after-roll rules still find its dice on the repeat.
     // The host's breakdown names an absent source or note list as null; a request leaves them out (null is not a description).
     contributions: m.breakdown?.map(({ label: name, expression, notes, rollSource, option }) => ({ label: name, expression,
       ...notes && { notes }, ...rollSource && { rollSource }, ...option && { option } })),
@@ -163,14 +163,14 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
         if (!sheet) continue;
         for (const benefit of claims.options) {
           if (benefit.sourceOnly && actorId !== m.actorId) continue;
-          // Task G3b2: a v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
+          // A v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
           const v2 = benefit.source !== undefined && benefit.rule !== undefined;
-          // Any other option is one the host builds itself with plain steps (Forager's choice of consumable, task M5): it is
+          // Any other option is one the host builds itself with plain steps (Forager's choice of consumable): it is
           // claimed by its ID and the host applies it (claimActionBenefit). No catalog source offers such an option any more.
           const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id)
             : hostOption(sheet, actorId, m, benefit.id);
           if (!claim) continue;
-          // Task TX2b: a claim option's button text is its required texts.chatButton (claim rules; the host's own options set it).
+          // A claim option's button text is its required texts.chatButton (claim rules; the host's own options set it).
           if (!benefit.texts?.chatButton) {
             console.error(`Claim option "${benefit.id}" has no texts.chatButton; it is not offered.`);
             continue;
@@ -190,7 +190,7 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
               if (outcome.message) host.toast(outcome.message);
               if (!outcome.claimed) return;
               if (!claims.claimedBy.includes(host.playerId!)) claims.claimedBy.push(host.playerId!);
-              // Task G3x: the action the claim opens starts on the sheet without holding up this card.
+              // The action the claim opens starts on the sheet without holding up this card.
               if (outcome.open) void outcome.open().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
             } catch (e) { host.toast((e as Error).message); }
             finally { pending = false; await paint(); }
@@ -245,8 +245,8 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     box.replaceChildren();
     box.hidden = true;
     if (host.isActorActive?.(m.actorId!) === false) return;
-    // A v2 follow-up (task G2e) names its source instance and chat action rule; the button runs exactly that rule. A v1
-    // follow-up (no source rule) is no longer offered: automation v1 is retired (task M2).
+    // A v2 follow-up names its source instance and chat action rule; the button runs exactly that rule. A v1
+    // follow-up (no source rule) is no longer offered: automation v1 is retired.
     if (action.source === undefined || action.rule === undefined) return;
     const sheet = await host.sheet(m.actorId!);
     const followUp = await sheet?.bus.v2FollowUp?.(action.source, action.rule);
@@ -275,7 +275,7 @@ function restButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
     for (const actorId of host.isActorActive?.(m.actorId!) === false ? [] : host.actorIds?.() ?? []) {
       const sheet = await host.sheet(actorId);
       if (!sheet) continue;
-      // Task Z2: a v2 source's rest.reported rule offers each die of the report for a reroll, while it is usable.
+      // A v2 source's rest.reported rule offers each die of the report for a reroll, while it is usable.
       for (const [index, die] of m.restDice!.entries()) {
         if (die.used) continue;
         for (const reroll of await sheet.bus.v2RestRerolls?.({ id: m.id, ts: m.ts }, { index, expression: die.expression, value: die.value }) ?? []) {
@@ -350,7 +350,7 @@ function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null 
   return box;
 }
 
-/** Task Z4: v2 ally-damage reactions used from a damage report (`<message id>:<ts>:<actor>:<source>/<rule>`), this client session. */
+/** V2 ally-damage reactions used from a damage report (`<message id>:<ts>:<actor>:<source>/<rule>`), this client session. */
 const usedAllyReactions = new Set<string>();
 
 function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
@@ -362,7 +362,7 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
       if (id === m.actorId) continue;
       const sheet = await host.sheet(id);
       if (!sheet) continue;
-      // Task Z4: the v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`). Each is used
+      // The v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`). Each is used
       // at most once per damage report (and character), like the one claim of a roll's reaction.
       for (const reaction of await sheet.bus.v2AllyDamageReactions?.() ?? []) {
         const used = `${m.id}:${m.ts}:${id}:${reaction.key}`;
@@ -393,7 +393,7 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
   return box;
 }
 
-/** Sources whose roll reward bonus could not be evaluated, already reported this session (task F4): a card repaints often. */
+/** Sources whose roll reward bonus could not be evaluated, already reported this session: a card repaints often. */
 const reportedRewardProblems = new Set<string>();
 
 function reportRewardProblem(host: RollButtonHost, key: string, message: string): void {
@@ -424,7 +424,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       && (critical || (ctx.outcome ?? (ctx.hope > ctx.fear ? 'hope' : 'fear')) === 'hope');
     if (rolledActor && withHope && m.fromId === host.playerId && m.rewardClaimed === false) {
       const { character: c, save } = rolledActor.sheet;
-      // Task F4: v2 roll reward bonuses join the same claim; the host reads their amounts from the named rules.
+      // V2 roll reward bonuses join the same claim; the host reads their amounts from the named rules.
       let bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };
       try { bonus = rolledActor.sheet.bus.v2RollReward?.(m as RollMessage) ?? bonus; }
       catch (error) { reportRewardProblem(host, `sheet:${rolledActor.actorId}`, (error as Error).message); }

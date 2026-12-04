@@ -1,4 +1,4 @@
-// Task CE6: scripted edits on real maintained entries, through the editor model's own calls (the ones the controls make). For each
+// Scripted edits on real maintained entries, through the editor model's own calls (the ones the controls make). For each
 // common step type (`COMMON_STEPS`) and each trigger kind: change a number, change a text, toggle an option, remove the step and
 // move it, on real entries that use it; add it to a fresh behaviour of every kind that accepts it. Every result must pass the real
 // validator, and only what was targeted may change: the whole entry is compared with the original edited by hand

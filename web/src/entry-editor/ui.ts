@@ -1,4 +1,4 @@
-// Task CE4: small DOM helpers of the entry editor screens (buttons, labelled rows, in-app dialogs). No framework: plain elements
+// Small DOM helpers of the entry editor screens (buttons, labelled rows, in-app dialogs). No framework: plain elements
 // built with `el`, every control a real button, input or select so it is reachable by keyboard.
 
 import { isKey } from '../keys';

@@ -296,7 +296,7 @@ export interface AppliedDamage { amount: number; severity: number; markedHp: num
  * Applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
  * report lines.
  * `event.damage` is the resolved damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` the
- * HP the damage marks (after replacements, as the `damage.after` event reads it; task L2b, v1's `hp`) and `type`. A `damageDice`
+ * HP the damage marks (after replacements, as the `damage.after` event reads it, v1's `hp`) and `type`. A `damageDice`
  * step's `as` is the dice the resolution counted; a `roll` step rolls with the dialog's dice; `requestAmount` and `choose` bind the
  * dialog's quantity and selection. Throws an `Error` naming the problem when a value cannot be evaluated; `damage.ts` checks that on
  * a copy of the sheet before it applies anything.

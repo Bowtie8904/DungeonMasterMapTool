@@ -1,4 +1,4 @@
-// Effect lifecycle (task G3a): runs the end conditions and `while` conditions of v2 effects held by a character sheet,
+// Effect lifecycle: runs the end conditions and `while` conditions of v2 effects held by a character sheet,
 // and zeroes resources whose `while` condition is false. The Java host mirrors it in dmmt.online.automation.EffectLifecycle.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle (G3a)".
 
@@ -29,7 +29,7 @@ export interface LifecycleResult {
   zeroed: string[];
   /** Conditions that could not be evaluated. Their effect stays and their resource keeps its value. */
   problems: SourceProblem[];
-  /** Task G3h: the report lines of the `effect.expired` consequences of the ended effects, in order. */
+  /** The report lines of the `effect.expired` consequences of the ended effects, in order. */
   reports: string[];
 }
 
@@ -105,7 +105,7 @@ function remove(c: CharacterSheet, effect: StoredEffect, result: LifecycleResult
 const TRACK_FIELDS = { hp: 'hp', stress: 'stress', armor: 'armorTrack', hope: 'hope' } as const;
 
 /**
- * Task G3h: the consequences of an expiring v2 effect: each `effect.expired` rule of its own automation whose condition holds (read
+ * The consequences of an expiring v2 effect: each `effect.expired` rule of its own automation whose condition holds (read
  * in the effect's scope, with `event.effect {key, kind, cause}`) applies its steps to the sheet in place, as the host's
  * `EffectLifecycle` does: a `change` of hp, stress or armor marks (`mark`, `clear`, `set`, capped by the slots), of Hope (`gain`,
  * `clear`, `set`, capped by the slots), or of a shared pool the effect declares or binds (`set`, `gain`, `clear`, `mark`; never
@@ -155,13 +155,13 @@ function expire(c: CharacterSheet, effect: StoredEffect, cause: 'duration' | 'li
 }
 
 /**
- * Task G3h: the effects a rest ends by their duration (`until` among `expiring`): every v2 effect's `effect.expired` consequences
+ * The effects a rest ends by their duration (`until` among `expiring`): every v2 effect's `effect.expired` consequences
  * with cause "duration", before the rest removes it (v1's `applyRest` marked Wild Surge's Stress there). Changes the sheet in
  * place; the caller removes the effects. Returns the consequences' report lines.
  */
 export function expireForRest(c: CharacterSheet, expiring: readonly string[], keep?: ReadonlySet<string>): string[] {
   const result: LifecycleResult = { ended: [], zeroed: [], problems: [], reports: [] };
-  // Task RD1: `keep` names effects this rest created (a rest move's), which last until the next rest and do not expire now.
+  // `keep` names effects this rest created (a rest move's), which last until the next rest and do not expire now.
   const effects = v2Effects(c).filter(effect => !effect.dmManaged && !keep?.has(String((effect as { id?: unknown }).id)) && expiring.includes(String((effect as { until?: unknown }).until ?? 'manual')));
   if (!effects.length || !effects.some(effect => JSON.stringify((effect as { automation?: unknown }).automation ?? {}).includes('effect.expired')))
     return [];
@@ -243,8 +243,8 @@ function mightSettle(c: CharacterSheet): boolean {
 }
 
 /**
- * Task G3h: a watch rule the host applies itself (`HostEffectLifecycle.afterChange`, `SourceAutomation.isHostWatch`): every step
- * is an `applyEffect` without `target`, effect `bindings` or an expression `lockedHp` (nothing is evaluated on the host), or a `removeEffect` of a key without `target` (task Z3: not `self`). The browser runs every other
+ * A watch rule the host applies itself (`HostEffectLifecycle.afterChange`, `SourceAutomation.isHostWatch`): every step
+ * is an `applyEffect` without `target`, effect `bindings` or an expression `lockedHp` (nothing is evaluated on the host), or a `removeEffect` of a key without `target` (not `self`). The browser runs every other
  * watch rule (`watchRuns`), so no watch rule runs on both.
  */
 export function isHostWatch(rule: Rule): boolean {
@@ -256,7 +256,7 @@ export function isHostWatch(rule: Rule): boolean {
 export { isLiteralTrackChange };
 
 /**
- * Task Z4: applies a literal track change (`isLiteralTrackChange`) to the holder's sheet in place, as the host's watch and
+ * Applies a literal track change (`isLiteralTrackChange`) to the holder's sheet in place, as the host's watch and
  * armor-cleared consequences do: marks of HP, Stress or Armor (`mark`, `clear`, `set`) and Hope (`gain`, `clear`, `set`), capped by
  * the track's slots and never below 0. Returns the amount changed and its report line ("<label>: gained 1 Hope.").
  */
@@ -272,7 +272,7 @@ export function applyLiteralTrackChange(c: CharacterSheet, step: Extract<Step, {
 }
 
 /**
- * Task Z4: the equipped armor's `armor.cleared` rules for one Armor clear of the holder (v1 `overflowHope`, which every v1 Armor clear
+ * The equipped armor's `armor.cleared` rules for one Armor clear of the holder (v1 `overflowHope`, which every v1 Armor clear
  * applied: damage rewards, rest repair, actions). `requested` is the number of slots the clear asked for and `cleared` the number it
  * cleared. Each rule whose condition holds (read with `event.armor {requested, cleared}`) applies its literal track changes to the
  * sheet in place; the report line names the armor's feature, else the armor, as v1 named it. A rule whose condition cannot be
@@ -307,14 +307,14 @@ export function armorCleared(c: CharacterSheet, requested: number, cleared: numb
 const pendingReports = new WeakMap<CharacterSheet, string[]>();
 
 /**
- * Task G3h: the report lines of consequences the browser's own settling applied (`syncEffectDependencies`), which have no
+ * The report lines of consequences the browser's own settling applied (`syncEffectDependencies`), which have no
  * damage, rest or roll report to join: the sheet view takes them and posts them to the chat, as v1 posted Wild Surge's line.
  */
 export function queueLifecycleReports(c: CharacterSheet, lines: readonly string[]): void {
   if (lines.length) pendingReports.set(c, [...pendingReports.get(c) ?? [], ...lines]);
 }
 
-/** Task G3h: takes (and clears) the queued settling report lines of the sheet. */
+/** Takes (and clears) the queued settling report lines of the sheet. */
 export function takeLifecycleReports(c: CharacterSheet): string[] {
   const lines = pendingReports.get(c) ?? [];
   pendingReports.delete(c);
@@ -329,7 +329,7 @@ function rowsOf(c: CharacterSheet, field: typeof ROW_FIELDS[number]): Record<str
 }
 
 /**
- * Task G3h: a cheap scan, before any source is built or validated: whether a row or effect of the sheet holds a watch rule the
+ * A cheap scan, before any source is built or validated: whether a row or effect of the sheet holds a watch rule the
  * browser runs (`isHostWatch` false).
  */
 export function holdsBrowserWatch(c: CharacterSheet): boolean {
@@ -340,7 +340,7 @@ export function holdsBrowserWatch(c: CharacterSheet): boolean {
 }
 
 /**
- * Task G3h (`EffectLifecycle.withCurrentDefinitions`): a copy of `previous` whose rows (by `instanceId`) and effects (by `id`) that
+ * A copy of `previous` whose rows (by `instanceId`) and effects (by `id`) that
  * `current` also holds carry the current automation object, so a watch condition compares both states under one definition.
  */
 export function withCurrentDefinitions(previous: CharacterSheet, current: CharacterSheet): CharacterSheet {
@@ -353,7 +353,7 @@ export function withCurrentDefinitions(previous: CharacterSheet, current: Charac
     if (automation === undefined) delete row.automation;
     else row.automation = automation;
   };
-  // Task K5: a row the stored sheet holds without an `instanceId` (only the browser assigns them) is the same source as the
+  // A row the stored sheet holds without an `instanceId` (only the browser assigns them) is the same source as the
   // current row with an ID of the same catalog ID (or name), so it takes that ID and its definition and its state is read
   // rather than lost: otherwise the first save after an upgrade reads the source as absent before and every `enter` fires.
   const unmatched = new Map<string, Record<string, unknown>[]>();
@@ -382,7 +382,7 @@ export function withCurrentDefinitions(previous: CharacterSheet, current: Charac
 export interface WatchRun { source: RuntimeSource; rule: Rule }
 
 /**
- * Task G3h, the browser's watch rule producer: the watch rules that are not host-applied (`isHostWatch`) whose condition crossed
+ * The browser's watch rule producer: the watch rules that are not host-applied (`isHostWatch`) whose condition crossed
  * their edge between the sheet as it was (`before`) and as it is (`after`), in sheet and rule order (sources of `after`, then
  * sources only `before` held), with the same edge rule as the host (`watchTransitions`; a source absent from a state reads its
  * condition as false there). Conditions that cannot be evaluated keep their rule from running and are reported. The caller runs
@@ -420,7 +420,7 @@ export function watchRuns(before: CharacterSheet, after: CharacterSheet): { runs
         continue;
       }
       if (!(rule.trigger.edge === 'enter' ? !a.value && b.value : a.value && !b.value)) continue;
-      // Task K9: `given` must hold on both states (a source absent from one fails it).
+      // `given` must hold on both states (a source absent from one fails it).
       if (rule.trigger.given !== undefined) {
         const holds = (side: { ctx: RuntimeContext }, holder: RuntimeSource | undefined) => {
           const owned = holder?.automation.rules.find(item => item.id === rule.id && item.trigger.type === 'watch');

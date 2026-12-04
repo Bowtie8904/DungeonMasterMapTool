@@ -95,7 +95,7 @@ const slots = (widget: Element) => widget.children.map(child => {
     aria: input.ariaLabel, value: input.value };
 });
 
-// v1's header circles (v1 resources) were retired (task M2); the v2 widget keeps v1's structure, asserted as literals.
+// v1's header circles (v1 resources) were retired; the v2 widget keeps v1's structure, asserted as literals.
 it('renders a v2 Summoner\'s circles in the header as the same circular widget as v1', async () => {
   stubDom();
   const v2 = renderSheetView({ character: summoner(liveCatalogText('classes')), onRoll: () => true, onV2Commit: async () => true }) as unknown as Element;

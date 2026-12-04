@@ -1,4 +1,4 @@
-// Task CE7: "Start from a common pattern" (presets.ts) and the "Whose" dropdown of character fields (expressions.ts
+// "Start from a common pattern" (presets.ts) and the "Whose" dropdown of character fields (expressions.ts
 // `parseCharacter`, field-controls.ts `characterControl`): every preset in every category and nesting it is offered in builds a
 // valid behaviour with its texts prefilled, a preset that is not offered really does not validate, character formulas round-trip
 // over the whole maintained catalog, and the user's case (A Soldier's Bond) is built with normal-view controls only.
