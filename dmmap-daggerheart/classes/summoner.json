@@ -2,7 +2,10 @@
  "id": "summoner",
  "name": "Summoner",
  "kind": "class",
- "domains": ["Blood", "Splendor"],
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
  "text": "As a summoner, you harness your occult training to call forth and command otherworldly entities that act on your behalf.",
  "startingHp": 6,
  "startingEvasion": 10,

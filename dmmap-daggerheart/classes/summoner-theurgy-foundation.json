@@ -5,7 +5,10 @@
  "parent": "Summoner",
  "stage": "foundation",
  "spellcastTrait": "Knowledge",
- "domains": ["Blood", "Splendor"],
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
  "text": "Call on angelic entities.",
  "features": [
   {
