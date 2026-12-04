@@ -1,5 +1,4 @@
 import { CUSTOM_CONDITION_ICON_IDS, DEFAULT_CUSTOM_CONDITION_ICON, conditionIconId, conditionIconUrl } from '../conditions';
-import '../conditions.css';
 import { el, openDialog } from '../core/dom';
 import type { CharacterSheet } from '../daggerheart/data';
 import { isKey } from '../keys';

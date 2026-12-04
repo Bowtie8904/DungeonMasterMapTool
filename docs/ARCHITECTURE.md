@@ -208,6 +208,24 @@ chat and compendium pages, or a tool pop-out.
   and runs), `surfaces.ts` (read models of rules), `widgets.ts` and `interactions.ts` (the sheet controls and dialogs),
   `lifecycle.ts` (effect end conditions) and `batch.ts` (host commits).
 - `web/src/test-support`: test fixtures and helpers, which production code never imports.
+- Stylesheets: `web/src/styles/index.css` imports every stylesheet in cascade order; `main.ts` and the pages in
+  `web/checks` load only it. The files, in that order:
+  - `base.css`: the colour variables on `:root`, resets and the shared primitives (buttons, inputs, icon buttons,
+    `.hidden`, `.muted`, `.error`, `.row`);
+  - `map-ui.css`: the tool rail and flyout, the overlays on the map (roster, effects, countdowns, Fear, pause banner,
+    toast) and the token condition menu;
+  - `app.css`: the player page shell (login, status, right sidebar, settings, actors list) and the app-wide dialogs
+    (`app-message-dialog`, variant, Demiplane and `inventory-picker` dialogs);
+  - `chat.css`: the chat log and composer, message cards, rolls and their breakdowns, dragging items to chat, the DM
+    chat page;
+  - `compendium.css`: the compendium window, the notes and handouts sections and windows, tool pop-outs;
+  - `entry-editor.css`: the catalog entry editor;
+  - `daggerheart/sheet.css`: the character sheet (scoped under `.dh`), its widgets, dialogs, floating window and
+    Quick Access.
+
+  At equal specificity a later file wins, so a rule that must beat a rule of another area goes into the later file or
+  gets a more specific selector. Colours are variables on `:root` in `base.css` (the sheet adds `--hope`, `--fear`,
+  `--hp` and similar on `.dh`); rules use `var(--name)`, not literals.
 
 ## Contracts to preserve
 

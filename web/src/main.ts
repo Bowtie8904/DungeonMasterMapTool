@@ -1,5 +1,4 @@
-import './style.css';
-import './daggerheart/sheet.css';
+import './styles/index.css';
 import { App } from './app/app';
 import { showLogin } from './login';
 import { startSheet } from './sheet';
