@@ -5,7 +5,7 @@
 import { isObject } from '../core/util/json';
 import { isPassiveRollModifier, missingRuleTexts, missingStepTexts, type RequiredStepText, type RequiredText } from './validate';
 import type { Automation, CompanionText, CompanionTexts, DeathMoveText, DeathMoveTexts, Rule, Step } from './schema';
-import { sharedText } from '../daggerheart/text-catalog';
+import { engineText } from './text-source';
 
 /**
  * The names a source's rules were shown with: the source's own name (an entry, feature, spell, effect or companion option) and,
@@ -285,10 +285,10 @@ export function defaultStepText(step: Step, names: TextNames, field?: RequiredSt
     case 'companionIntercept': return DEFAULT_INTERCEPT_CONFIRM;
     case 'companion':
       return field?.startsWith('texts.') ? DEFAULT_COMPANION_TEXTS[field.slice('texts.'.length) as CompanionText] : undefined;
-    case 'requestAmount': return sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });
-    case 'repostRoll': return sharedText('blocked.noDiceToRemove', { source: '\u0000' }).replace(/[{}]/g, m => m + m).replace('\u0000', source);
-    case 'requestChatRoll': return sharedText('blocked.notEnoughDice');
-    case 'summonEntities': return literal(sharedText('blocked.entityLimit'));
+    case 'requestAmount': return engineText('blocked.notEnoughAvailable', { prompt: step.prompt });
+    case 'repostRoll': return engineText('blocked.noDiceToRemove', { source: '\u0000' }).replace(/[{}]/g, m => m + m).replace('\u0000', source);
+    case 'requestChatRoll': return engineText('blocked.notEnoughDice');
+    case 'summonEntities': return literal(engineText('blocked.entityLimit'));
     // A damage rules label is a template (`{source}` filled when shown), so a bound or unnamed source is named by its placeholder.
     case 'damageRules': return source;
     case 'bindPool': return step.pool;

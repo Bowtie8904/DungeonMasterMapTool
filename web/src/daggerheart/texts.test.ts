@@ -1,9 +1,12 @@
 import { formatText, templatePlaceholders } from '../core/util/text-template';
 import { describe, expect, it } from 'vitest';
 import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
-import { applyReportLines, countText, damageRollLabel, noUsesLeftText, notEnoughTrackText, plural, pluralName, trackCountText, trackNoun, validateCatalogTexts, validateTexts } from './texts';
+import { applyReportLines, countText, damageRollLabel, noUsesLeftText, notEnoughTrackText, plural, trackCountText,
+  validateCatalogTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
 import { catalogFiles, liveCatalog } from '../test-support/catalog-fixtures';
+import { pluralName, trackNoun } from '../automation-v2/text-source';
+import { validateTexts } from '../automation-v2/validate/texts';
 
 type ActionDef = Parameters<typeof blockedTitle>[0];
 

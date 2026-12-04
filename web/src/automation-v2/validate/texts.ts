@@ -1,8 +1,9 @@
 // The player-visible texts a rule or step must set explicitly, by what the app shows of it.
 
 import { isObject } from '../../core/util/json';
+import { templatePlaceholders } from '../../core/util/text-template';
 import { walkSteps } from '../step-tree';
-import { REST_EVENTS, COMPANION_TEXTS, DEATH_MOVE_TEXTS, type CompanionText, type DeathMoveText, type Rule, type Step } from '../schema';
+import { REST_EVENTS, COMPANION_TEXTS, DEATH_MOVE_TEXTS, type CompanionText, type DeathMoveText, type Rule, type Step, type Texts } from '../schema';
 import { restRule, isRollRewardRule, isPassiveRollModifier } from './contexts';
 
 /** A rule's player-visible text that must be set explicitly: its `label` or one of its `texts` fields. */
@@ -141,4 +142,31 @@ export function missingStepTexts(step: Step): RequiredStepText[] {
 /** The message of a step's missing required text (identical in the host's AutomationValidator). */
 export function missingStepTextMessage(field: string): string {
   return `This step requires ${field}: every player-visible text is set explicitly`;
+}
+
+/** The fields of a rule's `texts` object. */
+export const TEXT_FIELDS: ReadonlyArray<keyof Texts> =
+  ['button', 'blocked', 'chatButton', 'roll', 'reportTitle', 'report', 'name', 'option', 'optionNote', 'applied', 'doubled', 'combo'];
+
+/** The placeholders a rule's `texts` templates may use. */
+export const TEXT_PLACEHOLDERS: readonly string[] = ['actor', 'target', 'source', 'origin', 'label', 'amount', 'dice', 'result',
+  'trait', 'traitValue', 'effect', 'item', 'qty', 'uses', 'usesMax', 'effects'];
+
+/** Diagnostics for a texts object: unknown placeholders, wrong types and unknown fields. */
+export function validateTexts(texts: unknown, where: string): string[] {
+  if (texts === undefined) return [];
+  if (!texts || typeof texts !== 'object' || Array.isArray(texts)) return [`${where}: texts must be an object`];
+  const problems: string[] = [];
+  for (const [field, value] of Object.entries(texts)) {
+    if (!(TEXT_FIELDS as readonly string[]).includes(field)) { problems.push(`${where}: unknown texts field "${field}"`); continue; }
+    const templates = field === 'report' ? Array.isArray(value) && value.every(v => typeof v === 'string') ? value as string[] : null
+      : typeof value === 'string' ? [value] : null;
+    if (!templates) { problems.push(`${where}: texts.${field} must be ${field === 'report' ? 'an array of strings' : 'a string'}`); continue; }
+    for (const name of templates.flatMap(templatePlaceholders)) {
+      if (!TEXT_PLACEHOLDERS.includes(name) || name === 'effects' && field !== 'report') {
+        problems.push(`${where}: texts.${field} uses unknown placeholder {${name}}`);
+      }
+    }
+  }
+  return problems;
 }

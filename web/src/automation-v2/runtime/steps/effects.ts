@@ -2,7 +2,7 @@
 
 import { formatText } from '../../../core/util/text-template';
 import { randomId } from '../../../random-id';
-import { isLocalId } from '../daggerheart';
+import { isLocalId } from '../../state';
 import { ActorRef, describe, EffectRef, EntityRef, MAX_RUNTIME_ITEMS, toJson, type JsonValue } from '../../evaluate';
 import type { Effect, Step } from '../../schema';
 import type { Frame } from '../context';

@@ -5,6 +5,7 @@
 // `formatText`); a plural key `k` is stored as `k.one` (for exactly 1) and `k.many`; a join key holds a separator used verbatim
 // (may be empty, no placeholders). Every key the code knows (`TEXT_KEYS`) must be present, no other key may be, and each template
 // may use only its key's placeholders. A missing or malformed file or key is an error, never replaced by wording in code.
+import { useTextSource } from '../automation-v2/text-source';
 import { formatText, templatePlaceholders, type TextVars } from '../core/util/text-template';
 
 export const TEXTS_FORMAT = 'dmmap-daggerheart-texts';
@@ -1165,9 +1166,10 @@ export async function loadTextCatalog(fetcher: (path: string) => Promise<Respons
 // before the texts are loaded is an error, never a fallback to wording in code.
 let active: TextCatalog | undefined;
 
-/** Makes `catalog` the texts every shared phrase is read from. */
+/** Makes `catalog` the texts every shared phrase is read from, the automation engine's included. */
 export function useTextCatalog(catalog: TextCatalog): void {
   active = catalog;
+  useTextSource(catalog);
 }
 
 /** The texts in use; throws when none are loaded. */

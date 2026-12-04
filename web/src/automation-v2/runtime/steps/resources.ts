@@ -1,7 +1,8 @@
 // Step handlers that read and change resources, counters, state and inventory: setState, spend, change, changeFear, use,
 // consumeItem, refreshUses and restoreUse.
 
-import { MAX_STATE_STRING, trackNoun, sharedText, type StateValue } from '../daggerheart';
+import { MAX_STATE_STRING, type StateValue } from '../../state';
+import { engineText, trackNoun } from '../../text-source';
 import { ActorRef, describe, ResourceHandle, optionalGold, optionalTrack, toJson, type ActorSnapshot, type JsonValue, type RuntimeValue } from '../../evaluate';
 import { CURRENT_TRACKS, REFRESH_PERIODS, UNSPENDABLE_TRACKS, type NumberValue, type ResourceRef, type SpentUse, type Step } from '../../schema';
 import { isLiteralTrackChange } from '../../validate';
@@ -16,8 +17,8 @@ import type { Execution } from '../execution';
  */
 export function literalTrackLine(label: string, step: Extract<Step, { type: 'change' }>, amount: number): string {
   const name = (step.resource as { track: string }).track;
-  if (step.operation === 'set') return sharedText('report.literal.set', { label, resource: trackNoun(name, step.amount as number), amount: step.amount as number });
-  return sharedText(`report.literal.${step.operation === 'gain' ? 'gain' : step.operation === 'mark' ? 'mark' : 'clear'}`,
+  if (step.operation === 'set') return engineText('report.literal.set', { label, resource: trackNoun(name, step.amount as number), amount: step.amount as number });
+  return engineText(`report.literal.${step.operation === 'gain' ? 'gain' : step.operation === 'mark' ? 'mark' : 'clear'}`,
     { label, amount, resource: trackNoun(name, amount) });
 }
 
@@ -274,7 +275,7 @@ export async function restoreUseStep(ex: Execution, frame: Frame, step: Extract<
     found.set(id, { actor, use });
     options.push({ id, label: `${actor.name}: ${use.name} (${use.used}/${use.max} used, ${use.per})` });
   }
-  if (!options.length) ex.fail(frame, path, 'choice', sharedText('blocked.restoreUse.none'));
+  if (!options.length) ex.fail(frame, path, 'choice', engineText('blocked.restoreUse.none'));
   const answer = await ex.answer(path, ex.provider(frame, 'choose', path)({ prompt: step.prompt, options, min: 1, max: 1 }));
   const [id] = ex.selection(frame, answer, options.map(option => option.id), 1, 1, path);
   const { actor, use } = found.get(id)!;

@@ -1,7 +1,8 @@
 // Step handlers for a source's entities: createEntity, updateEntity, removeEntity and summonEntities.
 
 import { formatText } from '../../../core/util/text-template';
-import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, pluralName, sharedPlural, sharedText, type EntityState } from '../daggerheart';
+import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, type EntityState } from '../../state';
+import { enginePlural, engineText, pluralName } from '../../text-source';
 import { EntityRef } from '../../evaluate';
 import type { NumberValue, Step, Value } from '../../schema';
 import { SUMMON_REQUESTED_ROLL } from '../../validate';
@@ -28,12 +29,12 @@ export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction'
     const pool = request.pools.find(item => item.id === id);
     if (!pool) return 'That circle is not unlocked.';
     if (!Number.isInteger(n) || n < 0) return 'Enter whole numbers of Entities.';
-    if (n > pool.space) return sharedText('blocked.summon.poolSpace', { label: pool.label, amount: pool.space, name: pool.space === 1 ? pool.name : pluralName(pool.name) });
+    if (n > pool.space) return engineText('blocked.summon.poolSpace', { label: pool.label, amount: pool.space, name: pool.space === 1 ? pool.name : pluralName(pool.name) });
     sum += n;
   }
-  if (sum > request.perAction) return sharedPlural('blocked.summon.perAction', request.perAction, { amount: request.perAction });
+  if (sum > request.perAction) return enginePlural('blocked.summon.perAction', request.perAction, { amount: request.perAction });
   if (request.room !== null && request.total !== null && sum > request.room)
-    return sharedPlural('blocked.summon.total', request.total, { amount: request.total, room: request.room });
+    return enginePlural('blocked.summon.total', request.total, { amount: request.total, room: request.room });
   return null;
 }
 

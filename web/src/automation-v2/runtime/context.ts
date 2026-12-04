@@ -1,7 +1,7 @@
 // The runtime's data model: the sources a workflow runs for, the staged workflow state, interaction requests, the context a
 // caller supplies, run results, and the frames and declarations the execution keeps per running rule.
 
-import type { SourceKind, SourceState, StateValue } from './daggerheart';
+import type { SourceKind, SourceState, StateValue } from '../state';
 import { record, type ActorSnapshot, type CharacterQueries, type JsonValue, type RuntimeRecord, type RuntimeValue } from '../evaluate';
 import type { Automation, FormStep, Rule, Signature, StateType, Step, Template, Trigger, ValueType } from '../schema';
 import type { TransformChoice, TransformRequest } from '../transform';

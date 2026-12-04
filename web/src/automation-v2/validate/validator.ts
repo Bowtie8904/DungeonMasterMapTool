@@ -3,7 +3,6 @@
 
 import { pointer } from '../../core/util/json';
 import { templatePlaceholders } from '../../core/util/text-template';
-import { validateTexts } from '../../daggerheart/texts';
 import { CatalogValidationError, reject } from '../diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, typeName } from '../expression';
 import { AFTER_ROLL_DICE, BEFORE_ROLL_DICE, CLAIM_STEPS } from '../step-sets';
@@ -14,7 +13,7 @@ import { type Declarations, declarations, type Context, scopeFor } from './scope
 import { definitionShapes, shapeDiagnostics, checkType, isOptional } from './shapes';
 import { templateSize, measureSteps } from './size';
 import { checkEffect } from './steps/effects';
-import { missingRuleTexts, missingTextMessage, missingStepTexts, missingStepTextMessage } from './texts';
+import { missingRuleTexts, missingTextMessage, missingStepTexts, missingStepTextMessage, validateTexts } from './texts';
 import { declareSource, presentationChecks } from './declarations';
 import { STEP_VALIDATORS, type StepValidator } from './steps';
 import type { Checker } from './checker';

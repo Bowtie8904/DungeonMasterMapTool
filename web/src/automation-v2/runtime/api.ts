@@ -2,7 +2,7 @@
 // transitions, and the read-only pool and summon queries the sheet uses.
 
 import { formatText } from '../../core/util/text-template';
-import { sharedText } from './daggerheart';
+import { engineText } from '../text-source';
 import { evaluateToJson, EvaluationError, toJson, type JsonValue, type RuntimeValue } from '../evaluate';
 import type { NumberValue, Reset, Rule, Step, Trigger, Value } from '../schema';
 import { stepText } from '../required-texts';
@@ -48,7 +48,7 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
       return { status: 'skipped', reason: 'The rule condition is false' };
     // An inventory row with none left offers no action ("None left"); the host keeps no quantity-0 consumable either.
     if (rule.trigger.type === 'action' && source.inventory === true && exec.staged.quantities[source.key] === 0)
-      return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: sharedText('blocked.noneLeft') }] };
+      return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: engineText('blocked.noneLeft') }] };
     await exec.steps(frame, rule.steps, `${path}/steps`);
     const segments = exec.runSegments(source.key);
     // A claim limit from the run, a whole number from 0 (no claim) to 100.

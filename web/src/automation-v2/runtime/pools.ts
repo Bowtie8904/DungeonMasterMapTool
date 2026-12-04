@@ -1,6 +1,6 @@
 // Where shared pools live: the character-level pool map keys, the source that defines each pool, and resource groups.
 
-import { MAX_STATE_ITEMS } from './daggerheart';
+import { MAX_STATE_ITEMS } from '../state';
 import { EvaluationError } from '../evaluate';
 import type { Automation } from '../schema';
 import { type RuntimeSource, declarationsOf } from './context';

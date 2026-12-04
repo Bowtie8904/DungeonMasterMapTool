@@ -3,7 +3,8 @@
 // validator's step-context rules.
 
 import type { TextVars } from '../../core/util/text-template';
-import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, sharedPlural, type EntityState, type SourceState } from './daggerheart';
+import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState, type SourceState } from '../state';
+import { enginePlural } from '../text-source';
 import { ABSENT, ActorRef, adapt, effectTags, EntityRef, isRecord, evaluateValue, EvaluationError, record, ResourceHandle, RollRef, Optional, type ActorSnapshot, type EvalEnv, type RuntimeValue } from '../evaluate';
 import type { Automation, NumberValue, Step, Template, Track, Trigger, Value, ValueType } from '../schema';
 import { isClaimSourceTarget, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, TRANSFORM_CONTEXT } from '../validate';
@@ -585,7 +586,7 @@ export class Execution {
 
   /** `key` is the plural texts.json key of the blocker (`blocked.atLeast.options`, `.targets`, `.entities`). */
   available(frame: Frame, count: number, min: number, key: string, path: string, vars: TextVars = {}): void {
-    if (count < min) this.fail(frame, path, 'unavailable', sharedPlural(key, min, { ...vars, min, count }));
+    if (count < min) this.fail(frame, path, 'unavailable', enginePlural(key, min, { ...vars, min, count }));
   }
 
   /** Checks a selection answer of a `choose` step read through `ruleChoice` (distinct known IDs within its bounds). */

@@ -144,7 +144,7 @@ describe('conformance fixtures cover every validator diagnostic', () => {
   // Messages passed through a parameter: bounds(step, path, context, limit, message).
   const boundsMessages = calls(validate, /(?:this|v)\.bounds\(/g).map(args => args[4]);
   // validateTexts reports its first problem as the 'text' diagnostic message.
-  const texts = source('../daggerheart/texts.ts').split('export function validateTexts')[1].split('\nexport function')[0];
+  const texts = source('./validate/texts.ts').split('export function validateTexts')[1].split('\nexport function')[0];
   const textMessages = [...calls(texts, /problems\.push\(/g), ...calls(texts, /return \[/g)].map(args => args[0]);
   const expressionSource = source('./expression.ts');
   const expressionMessages = [

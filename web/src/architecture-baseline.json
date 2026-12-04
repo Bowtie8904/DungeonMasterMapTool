@@ -63,14 +63,10 @@
     "automation-v2/dispatch.ts -> daggerheart/texts.ts",
     "automation-v2/interactions.ts -> daggerheart/druid-view.ts",
     "automation-v2/lifecycle.ts -> daggerheart/data.ts",
-    "automation-v2/required-texts.ts -> daggerheart/text-catalog.ts",
-    "automation-v2/runtime/daggerheart.ts -> daggerheart/text-catalog.ts",
-    "automation-v2/runtime/daggerheart.ts -> daggerheart/texts.ts",
     "automation-v2/surfaces.ts -> daggerheart/data.ts",
     "automation-v2/surfaces.ts -> daggerheart/engine.ts",
     "automation-v2/surfaces.ts -> daggerheart/text-catalog.ts",
     "automation-v2/surfaces.ts -> daggerheart/texts.ts",
-    "automation-v2/validate/validator.ts -> daggerheart/texts.ts",
     "automation-v2/widgets.ts -> daggerheart/text-catalog.ts"
   ]
 }

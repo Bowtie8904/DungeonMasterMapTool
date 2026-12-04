@@ -9,7 +9,7 @@ import type { CharacterSheet } from './data';
 import { randomId } from '../random-id';
 import { armorOverflowHope, syncEffectDependencies, type DiceRoll, type RestKind } from './engine';
 import { hpHealingFloor } from './death';
-import { applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
+import { applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText } from './texts';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { hasUnassignedV2Row, syncAutomationState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -21,6 +21,7 @@ import type { CompendiumEntry } from './compendium';
 import { replaceAncestry } from './rules';
 import { REFRESH_PERIODS, REST_EVENTS, type Dice, type Expression, type NumberValue, type ResourceRef, type Rule, type Step } from '../automation-v2/schema';
 import { type SourceState } from '../automation-v2/state';
+import { trackNoun } from '../automation-v2/text-source';
 
 /** The character as the rest started (after the previous rest's locks were released): `event.rest.start`. */
 export interface RestStart { hp: number; stress: number; armor: number; hope: number }

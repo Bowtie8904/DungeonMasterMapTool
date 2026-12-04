@@ -1,6 +1,6 @@
 // Step handlers that ask the player: choose, selectTargets, selectEntities, selectDice and requestAmount.
 
-import type { EntityState } from '../daggerheart';
+import type { EntityState } from '../../state';
 import { ActorRef, describe, dieRecord, EntityRef, RollRef, type ActorSnapshot, type RuntimeValue } from '../../evaluate';
 import type { Step } from '../../schema';
 import { type DiceRequest, type Frame, child } from '../context';

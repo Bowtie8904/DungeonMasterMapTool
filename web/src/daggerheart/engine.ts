@@ -18,7 +18,7 @@ import { isAutomation, type Step as V2Step } from '../automation-v2/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
-import { countText, damageRollLabel, notEnoughTrackText, trackCountText, trackNoun } from './texts';
+import { countText, damageRollLabel, notEnoughTrackText, trackCountText } from './texts';
 import type { ActionTexts } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
 import type { Automation, Effect as V2Effect } from '../automation-v2/schema';
@@ -858,6 +858,7 @@ export function applyRest(c: CharacterSheet, kind: RestKind, keep?: ReadonlySet<
 
 /** Player-facing reason an exhausted limited-use ability is blocked (texts.ts). */
 export { noUsesLeftText } from './texts';
+import { trackNoun } from '../automation-v2/text-source';
 
 export function costText(cost?: Partial<Record<string, ModValue>>, c?: CharacterSheet): string {
   if (!cost) return '';

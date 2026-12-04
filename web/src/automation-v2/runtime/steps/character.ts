@@ -1,7 +1,7 @@
 // Step handlers the core resolves for the character: transform, borrowCard, moveCard, replaceAncestry, helpAlly and
 // death-move actions.
 
-import { sharedText } from '../daggerheart';
+import { engineText } from '../../text-source';
 import { record, type RuntimeRecord, type RuntimeValue } from '../../evaluate';
 import type { FormStep, Step } from '../../schema';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from '../../transform';
@@ -123,9 +123,9 @@ export async function moveCardStep(ex: Execution, frame: Frame, step: Extract<St
     return Number(ex.selection(frame, answer, options.map(option => option.id), 1, 1, path)[0]);
   };
   if (step.operation === 'swap') {
-    if (zones.fixed) ex.fail(frame, path, 'unavailable', sharedText('blocked.loadoutFixed'));
+    if (zones.fixed) ex.fail(frame, path, 'unavailable', engineText('blocked.loadoutFixed'));
     if (own < 0) ex.fail(frame, path, 'reference', 'This card is no longer in your active loadout.');
-    const take = await pick(zones.vault, index => !zones.vault[index].permanent, step.prompt!, sharedText('blocked.vaultEmpty'));
+    const take = await pick(zones.vault, index => !zones.vault[index].permanent, step.prompt!, engineText('blocked.vaultEmpty'));
     const out = zones.loadout[own];
     ex.emit({ type: 'moveCard', source: frame.source.key, operation: 'swap', card: out.name, at: own,
       take: zones.vault[take].name, takeAt: take });

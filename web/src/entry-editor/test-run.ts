@@ -24,7 +24,7 @@ import { ancestryFeatureChoices, classEntries, findClass, subclassesOf, type Rul
 import { canCastDomain, catalogFormSteps, domainCastBlocker } from '../daggerheart/druid';
 import { deathActionBlocker } from '../daggerheart/death';
 import { formatActionReport } from '../daggerheart/action-summary';
-import { trackNoun } from '../daggerheart/texts';
+import { trackNoun } from '../automation-v2/text-source';
 import { TRAIT_ORDER } from '../daggerheart/data';
 import {
   chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2OptionTag, v2RollSource,
