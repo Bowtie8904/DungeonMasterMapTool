@@ -106,7 +106,7 @@ final class MapSessionController {
     }
 
     void handleNewMap() {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             app.mapBrowser.remoteNewMap();
             return;
         }
@@ -117,7 +117,7 @@ final class MapSessionController {
     }
 
     void handleNewMapIn(Path folder) {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             app.mapBrowser.remoteNewMap();
             return;
         }
@@ -178,19 +178,19 @@ final class MapSessionController {
 
     void handleSave() {
         app.groupSelection.finishNudge();
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             app.textEditing.commitTextEdit();
             if (app.remoteSaveLink == null) {
                 app.status("The host save service is unavailable.");
-            } else if (app.remoteWorkspaceReplica.accepted() == null) {
+            } else if (app.remoteWorkspace.remoteWorkspaceReplica.accepted() == null) {
                 app.status("Wait for the host map to synchronize before saving.");
             } else if (app.remoteSaveQueued || app.remoteSaveLink.busy()) {
                 app.status("A host save is already pending; wait for its acknowledgement.");
             } else {
                 app.remoteSaveQueued = true;
-                app.remoteSaveContext = app.remoteWorkspaceReplica.accepted().contextId();
+                app.remoteSaveContext = app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId();
                 app.status("Waiting for completed edits to be accepted before saving on host A.");
-                app.flushReplicaCommit();
+                app.remoteWorkspace.flushReplicaCommit();
                 flushRemoteSave();
             }
             return;
@@ -203,14 +203,14 @@ final class MapSessionController {
     }
 
     void flushRemoteSave() {
-        if (!app.remoteSaveQueued || app.remoteSaveLink == null || !app.remoteEditsReady()
-                || app.remoteWorkspaceGestureInProgress() || app.remoteEditLabel != null) return;
+        if (!app.remoteSaveQueued || app.remoteSaveLink == null || !app.remoteWorkspace.remoteEditsReady()
+                || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.remoteWorkspace.remoteEditLabel != null) return;
         app.remoteSaveQueued = false;
-        if (app.remoteSaveContext != null && !app.remoteSaveContext.equals(app.remoteWorkspaceReplica.accepted().contextId())) {
+        if (app.remoteSaveContext != null && !app.remoteSaveContext.equals(app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId())) {
             app.status("The host switched maps. The queued save was cancelled.");
             return;
         }
-        app.remoteSaveLink.save(app.remoteWorkspaceReplica.accepted(), this::chooseRemoteSaveDestination);
+        app.remoteSaveLink.save(app.remoteWorkspace.remoteWorkspaceReplica.accepted(), this::chooseRemoteSaveDestination);
     }
 
     RemoteSaveLink.Destination chooseRemoteSaveDestination(RemoteSaves.Target target) {
@@ -241,7 +241,7 @@ final class MapSessionController {
 
     java.util.concurrent.CompletableFuture<String> saveRemoteSnapshot(RemoteSaves.Request request) {
         var completion = new java.util.concurrent.CompletableFuture<String>();
-        if (app.state.isIoBusy() || app.stopping || app.remoteWorkspaceReplica != null) {
+        if (app.state.isIoBusy() || app.stopping || app.remoteWorkspace.remoteWorkspaceReplica != null) {
             return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host cannot start a save now."));
         }
         SaveTarget existing = currentSaveTarget();
@@ -284,7 +284,7 @@ final class MapSessionController {
                             && java.util.Objects.equals(app.state.getProject().getMap().getImagePath(), originalMapPath)) {
                         app.state.getProject().getMap().setImagePath(snapshot.getMap().getImagePath());
                     }
-                    app.requestRemoteWorkspaceCommit();
+                    app.remoteWorkspace.requestRemoteWorkspaceCommit();
                     markSaved(snapshot, version);
                     updateWindowTitle();
                 }
@@ -450,7 +450,7 @@ final class MapSessionController {
 
     /** Background save of a map that already exists on disk; postponed during drags, skipped while another save runs. */
     void autoSaveIfDirty() {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             return;
         }
         if (!autoSaveEnabled() || app.state.getProjectFile() == null || app.state.isIoBusy() || app.interactionInProgress()
@@ -483,7 +483,7 @@ final class MapSessionController {
 
     /** The app is about to exit, so the save has to finish before the window closes. */
     void saveOnExit() {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             return;
         }
         if (!autoSaveEnabled() || app.state.isIoBusy() || !hasUnsavedChanges()) {
@@ -656,7 +656,7 @@ final class MapSessionController {
         if (saved.getMap() != null && saved.getMap().getImagePath() != null) {
             app.state.getProject().getMap().setImagePath(saved.getMap().getImagePath());
         }
-        app.requestRemoteWorkspaceCommit();
+        app.remoteWorkspace.requestRemoteWorkspaceCommit();
     }
 
     record LoadedProject(DmProject project, Path file, LevelContext level,
@@ -802,7 +802,7 @@ final class MapSessionController {
 
     java.util.concurrent.CompletableFuture<Void> switchToMapAsync(Path file, String levelId) {
         var completion = new java.util.concurrent.CompletableFuture<Void>();
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Use the host map browser to switch remote maps."));
         }
         Path target = file.toAbsolutePath().normalize();

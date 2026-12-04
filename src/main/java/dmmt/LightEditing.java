@@ -194,11 +194,11 @@ final class LightEditing {
     void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label) throws IOException {
         var token = equipmentLightToken(lightId);
         if (token == null) throw new IllegalArgumentException("This token no longer has an equipped character light.");
-        if (app.remoteWorkspaceReplica != null) {
-            if (!app.remoteEditsReady() || app.remoteWorkspaceGestureInProgress() || app.remoteOperationLink == null)
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
+            if (!app.remoteWorkspace.remoteEditsReady() || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.remoteOperationLink == null)
                 throw new IOException("Wait for host confirmation and finish the current edit before changing character lights.");
             var mapper = dmmt.service.JsonMappers.create();
-            var payload = mapper.createObjectNode().put("context", app.remoteWorkspaceReplica.accepted().contextId().toString())
+            var payload = mapper.createObjectNode().put("context", app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId().toString())
                     .put("lightId", lightId);
             payload.set("before", mapper.valueToTree(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
                     app.state.getProject().getMap().getGrid().getPixelsPerCell())));

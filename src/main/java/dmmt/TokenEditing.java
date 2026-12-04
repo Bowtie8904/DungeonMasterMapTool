@@ -56,7 +56,7 @@ final class TokenEditing {
         if (app.state.getProject().getTokenDefinitions().containsKey(definition.getId())) {
             app.state.getProject().getTokenDefinitions().put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
             app.editorHistory.bumpVersion();
-            app.requestRemoteWorkspaceCommit();
+            app.remoteWorkspace.requestRemoteWorkspaceCommit();
         }
         if (app.groupSelection.copiedItems != null && app.groupSelection.copiedItems.definitions.containsKey(definition.getId())) {
             app.groupSelection.copiedItems.definitions.put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
@@ -228,7 +228,7 @@ final class TokenEditing {
         if (token == null) return;
         long now = System.nanoTime();
         EditorHistory.Action top = app.editorHistory.peekUndo();
-        if (app.remoteWorkspaceReplica == null && top != null && top == lastPlayerMove && id.equals(lastPlayerMoveToken)
+        if (app.remoteWorkspace.remoteWorkspaceReplica == null && top != null && top == lastPlayerMove && id.equals(lastPlayerMoveToken)
                 && now - lastPlayerMoveAt < 2_000_000_000L) {
             DmProject.TokenInstance after = cloneToken(token);
             after.setX(x);
@@ -236,7 +236,7 @@ final class TokenEditing {
             applyTokenState(id, after);
             lastPlayerMove = new EditorHistory.Action(top.label(), () -> applyTokenState(id, after), top.undo());
             app.editorHistory.replaceLatest(lastPlayerMove);
-            app.requestRemoteWorkspaceCommit();
+            app.remoteWorkspace.requestRemoteWorkspaceCommit();
         } else {
             changeToken(id, "Move token (player)", t -> { t.setX(x); t.setY(y); });
             EditorHistory.Action pushed = app.editorHistory.peekUndo();

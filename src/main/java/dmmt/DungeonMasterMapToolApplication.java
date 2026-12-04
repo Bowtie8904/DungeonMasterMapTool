@@ -173,7 +173,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final String PREF_LAST_IMPORT_DIRECTORY = "import.lastDirectory";
     static final String PREF_PLAYER_SCREEN_INDEX = "player.screenIndex";
     static final String PREF_SCREEN_DIAGONAL_PREFIX = "player.screenDiagonalInches.";
-    private static final String PREF_TILE_INCHES = "player.tileInches";
+    static final String PREF_TILE_INCHES = "player.tileInches";
     static final String PREF_PLAYER_SHOW_GRID = "player.showGrid";
     private static final String PREF_FPS_TARGET = "render.targetFps";
     private static final String PREF_FPS_ANIMATION = "render.animationFps";
@@ -203,26 +203,19 @@ public class DungeonMasterMapToolApplication extends Application {
     final ProjectService projectService = new ProjectService();
     /** The open map, its files, the active tool and the selection; package-private for tests. */
     final EditorState state = new EditorState();
-    private LocalApiServer localApiServer;
+    LocalApiServer localApiServer;
     private DmControlApi controlApi;
-    RemoteWorkspaceHost remoteWorkspaceHost;
-    RemoteWorkspaceReplica remoteWorkspaceReplica;
     dmmt.remote.RemoteOperationLink remoteOperationLink;
     dmmt.remote.RemoteMaps remoteMapsHost;
-    private HBox applicationStatusBar;
-    private HBox audioStatusSection;
-    private boolean remoteOnlyAudioControls;
-    private RemoteSettingsLink remoteSettingsLink;
+    HBox applicationStatusBar;
+    HBox audioStatusSection;
+    boolean remoteOnlyAudioControls;
+    RemoteSettingsLink remoteSettingsLink;
     RemotePlayerLink remotePlayerLink;
     RemotePlayerSession remotePlayerHost;
     ToggleButton scaleTestToggle;
-    LocalWorkspace retainedLocalWorkspace;
-    UUID remoteDisplayedContext;
-    private boolean applyingReplica;
-    String remoteEditLabel;
-    private Button undoButton;
-    private Button redoButton;
-    private RemoteWorkspaceAuthority.History displayedRemoteHistory;
+    Button undoButton;
+    Button redoButton;
     ToggleButton sessionToggle;
     private ToggleButton onlineToggle;
     dmmt.ui.OnlinePlayPanel onlinePanel;
@@ -234,14 +227,6 @@ public class DungeonMasterMapToolApplication extends Application {
     String actorResourceCampaignId;
     RemoteSessionPanel sessionPanel;
     private ScrollPane sessionScroll;
-    DmProject remoteTransitionProject;
-    long remoteTransitionVersion;
-    String remoteTransitionFingerprint;
-    private boolean remoteCommitPending;
-    private boolean remoteCommitScheduled;
-    private boolean applyingRemoteWorkspace;
-    private boolean remoteControlsPending;
-    private RemoteViewStamp remoteViewStamp;
     final Map<String, javafx.scene.Node> extraApiControls = new java.util.LinkedHashMap<>();
     private final Dd2vttImportService dd2vttImportService = new Dd2vttImportService();
     /** Created once {@link #mapLibrary} exists, see {@link #start}. */
@@ -301,14 +286,14 @@ public class DungeonMasterMapToolApplication extends Application {
     Stage primaryStage;
     MapLibraryService mapLibrary;
     MapBrowser mapBrowser;
-    private dmmt.ui.TokenBrowser tokenBrowser;
+    dmmt.ui.TokenBrowser tokenBrowser;
     ToggleButton sidebarToggle;
     private VBox librarySidebar;
     private ToggleButton tokenBrowserToggle;
     private ToggleButton mapBrowserToggle;
-    private final dmmt.service.TokenLibraryService tokenLibrary = dmmt.service.TokenLibraryService.configured();
-    private ToggleButton pingToggle;
-    private ToggleButton laserToggle;
+    final dmmt.service.TokenLibraryService tokenLibrary = dmmt.service.TokenLibraryService.configured();
+    ToggleButton pingToggle;
+    ToggleButton laserToggle;
     ToggleButton wallLayerToggle;
     private ToggleButton imageLockToggle;
     private HBox imageUnlockBanner;
@@ -445,17 +430,17 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
     boolean showScaleTestSquare;
     HandoutWindow handoutWindow;
-    private HandoutWindow retainedLocalHandoutWindow;
+    HandoutWindow retainedLocalHandoutWindow;
     RemoteHandoutSession remoteHandoutHost;
     RemoteHandoutLink remoteHandoutLink;
     RemoteSaveLink remoteSaveLink;
     boolean remoteSaveQueued;
     java.util.UUID remoteSaveContext;
-    private dmmt.remote.RemoteHandoutLibrary remoteHandoutLibrary;
+    dmmt.remote.RemoteHandoutLibrary remoteHandoutLibrary;
     private boolean snapLayersToGrid;
     StackPane mapCenter;
     private Region dmControls;
-    private AudioControls audioControls;
+    AudioControls audioControls;
     private final java.util.Map<String, ControlSection> dmSections = new java.util.LinkedHashMap<>();
     private final ControlVisibility dmControlVisibility = new ControlVisibility();
     StackPane loadingOverlay;
@@ -476,7 +461,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private int metricsFrames;
     private long metricsNanosSum;
     private long metricsNanosMax;
-    private boolean fogDragging;
+    boolean fogDragging;
     private double fogDragStartWorldX;
     private double fogDragStartWorldY;
     private double fogLastWorldX;
@@ -527,25 +512,25 @@ public class DungeonMasterMapToolApplication extends Application {
     private Button deleteTextButton;
     private Button deleteEffectButton;
     private ToggleButton fogToggleButton;
-    private Slider ambientBrightnessSlider;
-    private Slider playerZoomSlider;
+    Slider ambientBrightnessSlider;
+    Slider playerZoomSlider;
     private Label playerZoomValue;
     private Label ambientBrightnessValue;
     /** Last committed ambient brightness of the current preset; the "before" value for undo. */
     private double ambientBrightnessCommitted;
     private ComboBox<WeatherType> weatherBox;
     private ToggleButton weatherIndoorsToggle;
-    private Slider weatherIntensitySlider;
+    Slider weatherIntensitySlider;
     private Label weatherIntensityValue;
     private double weatherIntensityCommitted = WeatherEffects.defaultIntensity();
-    private Slider lightningIntervalSlider;
+    Slider lightningIntervalSlider;
     private Label lightningIntervalValue;
     private double lightningIntervalCommitted = Tuning.WEATHER_LIGHTNING_INTERVAL.get();
-    private Slider lightTintSlider;
+    Slider lightTintSlider;
     private Label lightTintValue;
     /** Last committed light tint of the current map; the "before" value for undo. */
     private double lightTintCommitted = CanvasMapRenderer.defaultLightTint();
-    private Slider brightCoreSlider;
+    Slider brightCoreSlider;
     private Label brightCoreValue;
     /** Last committed bright core strength of the current map; the "before" value for undo. */
     private double brightCoreCommitted = CanvasMapRenderer.defaultBrightCore();
@@ -588,22 +573,22 @@ public class DungeonMasterMapToolApplication extends Application {
     final EditorHistory editorHistory = new EditorHistory(() -> state.getProject(), lightingEngine, new EditorHistory.Host() {
         @Override
         public boolean remoteReplica() {
-            return remoteWorkspaceReplica != null;
+            return remoteWorkspace.remoteWorkspaceReplica != null;
         }
 
         @Override
         public boolean remoteEditsReady() {
-            return DungeonMasterMapToolApplication.this.remoteEditsReady();
+            return remoteWorkspace.remoteEditsReady();
         }
 
         @Override
         public void requestReplicaCommit(String label) {
-            DungeonMasterMapToolApplication.this.requestReplicaCommit(label);
+            remoteWorkspace.requestReplicaCommit(label);
         }
 
         @Override
         public void changeRemoteHistory(RemoteWorkspaceAuthority.Operation operation) {
-            DungeonMasterMapToolApplication.this.changeRemoteHistory(operation);
+            remoteWorkspace.changeRemoteHistory(operation);
         }
 
         @Override
@@ -628,12 +613,12 @@ public class DungeonMasterMapToolApplication extends Application {
 
         @Override
         public boolean applyingRemoteWorkspace() {
-            return applyingRemoteWorkspace;
+            return remoteWorkspace.applyingRemoteWorkspace;
         }
 
         @Override
         public void requestRemoteWorkspaceCommit() {
-            DungeonMasterMapToolApplication.this.requestRemoteWorkspaceCommit();
+            remoteWorkspace.requestRemoteWorkspaceCommit();
         }
 
         @Override
@@ -661,7 +646,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
         @Override
         public boolean remoteReplica() {
-            return remoteWorkspaceReplica != null;
+            return remoteWorkspace.remoteWorkspaceReplica != null;
         }
 
         @Override
@@ -1188,7 +1173,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 updateWorkspaceLighting();
                 playerWindow.applyPlayerScale();
                 updatePlayerViewportDrag(now);
-                remoteFrameBoundary();
+                remoteWorkspace.remoteFrameBoundary();
                 if (playerWindow.frozenPlayerProject != null) {
                     playerWindow.playerLightingEngine.update(playerWindow.frozenPlayerProject);
                 }
@@ -1219,13 +1204,13 @@ public class DungeonMasterMapToolApplication extends Application {
                 || event instanceof javafx.scene.input.KeyEvent key
                 && key.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED && key.getCode() != KeyCode.ESCAPE
                 || event instanceof javafx.scene.input.DragEvent;
-        if (remoteWorkspaceReplica != null && !remoteEditsReady() && editInput) {
-            if (!isRemoteLifecycleControl(event.getTarget())) {
+        if (remoteWorkspace.remoteWorkspaceReplica != null && !remoteWorkspace.remoteEditsReady() && editInput) {
+            if (!RemoteWorkspaceCoordinator.isRemoteLifecycleControl(event.getTarget())) {
                 if (event instanceof javafx.scene.input.MouseEvent mouse
                         && mouse.getEventType() == javafx.scene.input.MouseEvent.MOUSE_PRESSED
                         || event instanceof javafx.scene.input.KeyEvent key
                         && key.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED) {
-                    status("Remote editing is paused: " + remoteWorkspaceReplica.status());
+                    status("Remote editing is paused: " + remoteWorkspace.remoteWorkspaceReplica.status());
                 }
                 event.consume();
                 return;
@@ -1730,7 +1715,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 "Show a 1-inch test square on the player screen to check the scale");
         scaleTestToggle = scaleTest;
         scaleTest.setOnAction(e -> {
-            if (remoteWorkspaceReplica != null) {
+            if (remoteWorkspace.remoteWorkspaceReplica != null) {
                 playerWindow.controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, scaleTest.isSelected(), 0);
                 return;
             }
@@ -2094,8 +2079,8 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void applyLocalApiSettings() {
-        if (retainedLocalWorkspace != null || !Tuning.API_ENABLED.get()) {
+    void applyLocalApiSettings() {
+        if (remoteWorkspace.retainedLocalWorkspace != null || !Tuning.API_ENABLED.get()) {
             if (localApiServer != null) {
                 LocalApiServer previous = localApiServer;
                 localApiServer = null;
@@ -2135,8 +2120,8 @@ public class DungeonMasterMapToolApplication extends Application {
         if (onlineController != null) {
             onlineController.stop();
         }
-        endRemoteReplica();
-        endRemoteWorkspace();
+        remoteWorkspace.endRemoteReplica();
+        remoteWorkspace.endRemoteWorkspace();
         if (remoteSession.remoteSessionWorker != null) {
             remoteSession.remoteSessionWorker.shutdown();
         }
@@ -2170,7 +2155,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 : remoteSession.remoteConnectionController.directories(query));
     }
 
-    private void applyApiUrlOptionVisibility() {
+    void applyApiUrlOptionVisibility() {
         boolean visible = Tuning.API_SHOW_URL_OPTIONS.get();
         if (controlApi != null) {
             controlApi.setUrlOptionsVisible(visible);
@@ -2184,7 +2169,7 @@ public class DungeonMasterMapToolApplication extends Application {
      * Registers the audio endpoints of the status bar group and the overlay, including one toggle per music
      * category and per sound effect; called again whenever the library changed (3.35.6).
      */
-    private void registerAudioApiControls() {
+    void registerAudioApiControls() {
         if (controlApi == null) return;
         if (audioControls == null || !Tuning.AUDIO_ENABLED.get()) {
             controlApi.replaceGroup("audio", Map.of());
@@ -2426,7 +2411,7 @@ public class DungeonMasterMapToolApplication extends Application {
      * Strength of the light colour tint over lit areas on this map. Saved with the map (in {@code lighting.lightTint}
      * of the project file) so different maps can use different strengths; the renderer picks it up on the next frame.
      */
-    private HBox lightTintSlider() {
+    HBox lightTintSlider() {
         double initial = CanvasMapRenderer.defaultLightTint();
         Slider slider = new Slider(CanvasMapRenderer.MIN_LIGHT_TINT, CanvasMapRenderer.maxLightTint(), initial);
         slider.setMajorTickUnit(0.01);
@@ -2474,7 +2459,7 @@ public class DungeonMasterMapToolApplication extends Application {
      * position that brightens the map art underneath (not a flat overlay). Saved with the map (in
      * {@code lighting.brightCore} of the project file); the renderer picks it up on the next frame.
      */
-    private HBox brightCoreSlider() {
+    HBox brightCoreSlider() {
         double initial = CanvasMapRenderer.defaultBrightCore();
         Slider slider = new Slider(CanvasMapRenderer.MIN_BRIGHT_CORE, CanvasMapRenderer.maxBrightCore(), initial);
         slider.setMajorTickUnit(0.01);
@@ -2521,7 +2506,7 @@ public class DungeonMasterMapToolApplication extends Application {
      * Ambient brightness of the current time-of-day preset for this map (saved in the project).
      * Updates live while dragging; the change is recorded as one undo step on release.
      */
-    private HBox ambientBrightnessSlider() {
+    HBox ambientBrightnessSlider() {
         Slider slider = new Slider(TimeOfDayPreset.MIN_BRIGHTNESS, TimeOfDayPreset.MAX_BRIGHTNESS, 0);
         slider.setMajorTickUnit(0.05);
         slider.setMinorTickCount(0);
@@ -2622,7 +2607,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return state.getProject().getWeather();
     }
 
-    private void syncWeatherIndoorsToggle() {
+    void syncWeatherIndoorsToggle() {
         if (weatherIndoorsToggle != null) {
             WeatherType type = WeatherType.from(currentWeather().getType());
             weatherIndoorsToggle.setSelected(type.indoors());
@@ -2831,7 +2816,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return toolChip;
     }
 
-    private void updateToolChip() {
+    void updateToolChip() {
         if (toolChip == null) {
             return;
         }
@@ -4267,13 +4252,13 @@ public class DungeonMasterMapToolApplication extends Application {
         handoutWindow.show();
     }
 
-    private void ensureHandoutWindow(Stage owner) {
+    void ensureHandoutWindow(Stage owner) {
         if (handoutWindow == null) {
             handoutWindow = new HandoutWindow(owner, appIcons(), playerWindow::playerOutputVisible,
                     this::handoutsChanged, this::handoutsChanged,
-                    remoteWorkspaceReplica != null ? null : remoteHandoutLibrary != null
+                    remoteWorkspace.remoteWorkspaceReplica != null ? null : remoteHandoutLibrary != null
                             ? remoteHandoutLibrary.store() : RecentHandouts.open(preferences.getFile()));
-            if (remoteWorkspaceReplica != null) {
+            if (remoteWorkspace.remoteWorkspaceReplica != null) {
                 handoutWindow.remoteStatus(true, "Loading host handouts...");
                 handoutWindow.remoteFilePaste(files -> remoteHandoutLink.pasteFiles(
                         files.stream().map(java.io.File::toPath).toList()));
@@ -4433,7 +4418,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void handleExportMaps(List<MapLibraryService.Entry> maps) {
-        if (remoteWorkspaceReplica != null) {
+        if (remoteWorkspace.remoteWorkspaceReplica != null) {
             mapBrowser.remoteExportMaps();
             return;
         }
@@ -4468,7 +4453,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void handleImportDd2vtt(Path suggestedFolder) {
-        if (remoteWorkspaceReplica != null) {
+        if (remoteWorkspace.remoteWorkspaceReplica != null) {
             mapBrowser.remoteImportMaps();
             return;
         }
@@ -4587,7 +4572,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void handleImportDd2vttFolder(Path suggestedFolder) {
-        if (remoteWorkspaceReplica != null) {
+        if (remoteWorkspace.remoteWorkspaceReplica != null) {
             mapBrowser.remoteImportFolder();
             return;
         }
@@ -4692,7 +4677,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Runs blocking file work off the FX thread; result handling happens back on the FX thread. */
     <T> void runInBackground(String busyMessage, String failurePrefix, IoWork<T> work, Consumer<T> onSuccess,
                                      Consumer<Exception> onFailure) {
-        if (remoteWorkspaceReplica != null) {
+        if (remoteWorkspace.remoteWorkspaceReplica != null) {
             status("Local workspace file operations are unavailable while controlling host A.");
             return;
         }
@@ -4885,7 +4870,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private CanvasMapRenderer.WorldRect getPlayerViewportRect() {
-        if (remoteWorkspaceReplica != null) {
+        if (remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = playerWindow.remotePlayerOutput();
             if (output == null || !output.visible()) return null;
             var camera = state.getProject().getViews().getPlayerCamera();
@@ -4940,12 +4925,12 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void addPing(double worldX, double worldY) {
-        if (remoteWorkspaceReplica != null && (remotePlayerLink == null || !remotePlayerLink.ping(
-                remoteDisplayedContext, worldX, worldY, Tuning.PING_DURATION_MS.get()))) {
+        if (remoteWorkspace.remoteWorkspaceReplica != null && (remotePlayerLink == null || !remotePlayerLink.ping(
+                remoteWorkspace.remoteDisplayedContext, worldX, worldY, Tuning.PING_DURATION_MS.get()))) {
             status("The player ping was not sent; wait for the host connection.");
             return;
         }
-        if (remotePlayerHost != null && remoteWorkspaceHost.ready()) {
+        if (remotePlayerHost != null && remoteWorkspace.remoteWorkspaceHost.ready()) {
             remotePlayerHost.ping(new RemotePlayerSession.Point(worldX, worldY), Tuning.PING_DURATION_MS.get());
         }
         if (state.getProject().getActivePings().size() >= 256) state.getProject().getActivePings().removeFirst();
@@ -5926,12 +5911,12 @@ public class DungeonMasterMapToolApplication extends Application {
         if (onlineController != null && onlineController.running()) onlineController.publishNow();
         mapSession.updateWindowTitle();
         mapSession.scheduleAdjacentPrefetch();
-        if (remoteWorkspaceHost != null) {
+        if (remoteWorkspace.remoteWorkspaceHost != null) {
             playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
             state.getProject().getViews().setPlayerFrozen(playerWindow.frozenPlayerProject != null);
-            remoteCommitPending = false;
-            remoteWorkspaceHost.switchedContext();
-            remoteViewStamp = remoteViewStamp();
+            remoteWorkspace.remoteCommitPending = false;
+            remoteWorkspace.remoteWorkspaceHost.switchedContext();
+            remoteWorkspace.remoteViewStamp = remoteWorkspace.remoteViewStamp();
         }
     }
 
@@ -5955,7 +5940,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 playerZoomSlider.setValue(state.getProject().getViews().getPlayerZoomStep());
             }
             if (freezePlayerButton != null) {
-                freezePlayerButton.setSelected(remoteWorkspaceReplica == null
+                freezePlayerButton.setSelected(remoteWorkspace.remoteWorkspaceReplica == null
                         ? playerWindow.frozenPlayerProject != null : state.getProject().getViews().isPlayerFrozen());
             }
             updateImageLockToggle();
@@ -6478,304 +6463,7 @@ public class DungeonMasterMapToolApplication extends Application {
         // The chat page gets messages and card stock over its own socket (docs/dm-chat/protocol.md).
     }
 
-    private void remoteFrameBoundary() {
-        if (remoteWorkspaceHost != null) remoteWorkspaceFrameBoundary();
-        if (remoteWorkspaceReplica != null) remoteReplicaFrameBoundary();
-        if (remoteWorkspaceHost != null || remoteWorkspaceReplica != null
-                || remoteSession.remoteHostingController != null && remoteSession.remoteHostingController.active()
-                || remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()
-                || remoteSession.sessionWasActive) {
-            remoteSession.remoteSessionLifecycleBoundary();
-        }
-    }
-
-    private record LocalWorkspace(DmProject project, Path file, Path manifestFile, MultiLevelManifest manifest,
-                                  String levelId, List<EditorHistory.Action> undo, List<EditorHistory.Action> redo,
-                                  long historyVersion, String savedFingerprint, EditorTool tool,
-                                  String tokenId, DmProject.ImageLayer layer, DmProject.LightSource light,
-                                  String overlayId, String textId, Set<String> group,
-                                  DmProject frozenProject, Path frozenFile, DmProject.CameraState frozenCamera,
-                                  boolean scaleTest, boolean laserTool, boolean pingTool) {
-    }
-
-    RemoteWorkspaceReplica beginRemoteReplica(RemoteWorkspaceReplica.Connection connection,
-                                               RemoteSettingsLink.Connection settingsConnection,
-                                               RemoteAssetStore store, Path cache,
-                                               java.util.concurrent.Executor workerExecutor) {
-        if (!Platform.isFxApplicationThread() || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
-                || state.isIoBusy() || mapSession.imageAddTask != null || !mapSession.pendingImageAdds.isEmpty()) {
-            throw new IllegalStateException("Finish local file operations before entering remote control.");
-        }
-        groupSelection.finishNudge();
-        finishPlayerViewportDrag();
-        textEditing.commitTextEdit();
-        if (remoteWorkspaceGestureInProgress() || remoteModalShowing()) {
-            throw new IllegalStateException("Finish the local edit and close its dialog before entering remote control.");
-        }
-        retainedLocalWorkspace = new LocalWorkspace(state.getProject(), state.getProjectFile(), state.getMultiLevelFile(), state.getMultiLevelManifest(),
-                state.getCurrentLevelId(), editorHistory.undoEntries(), editorHistory.redoEntries(), editorHistory.version(), mapSession.savedFingerprint,
-                state.getActiveTool(), state.getSelectedTokenId(), state.getSelectedLayer(), state.getSelectedLight(), state.getSelectedOverlayId(), state.getSelectedTextId(),
-                Set.copyOf(state.getGroupKeys()), playerWindow.frozenPlayerProject, playerWindow.frozenPlayerProjectFile, playerWindow.frozenPlayerCamera,
-                showScaleTestSquare, laserToolActive, pingArmed);
-        playerWindow.closePlayerWindow();
-        if (handoutWindow != null) {
-            handoutWindow.close();
-        }
-        retainedLocalHandoutWindow = handoutWindow;
-        handoutWindow = null;
-        if (audioControls != null) {
-            audioControls.engine().stopMusic();
-            audioControls.engine().stopAllEffects();
-            audioControls.closeOverlay();
-        }
-        if (localApiServer != null) {
-            localApiServer.close();
-            localApiServer = null;
-        }
-        mapSession.prefetchGeneration++;
-        if (mapSession.adjacentPrefetch != null) {
-            mapSession.adjacentPrefetch.close();
-            mapSession.adjacentPrefetch = null;
-        }
-        // Keep the original object exclusively in the retained local context, even before assets finish loading.
-        try {
-            state.setProject(projectService.copy(state.getProject()));
-            playerWindow.frozenPlayerProject = null;
-            playerWindow.frozenPlayerProjectFile = null;
-            playerWindow.frozenPlayerCamera = null;
-            state.setProjectFile(null);
-            state.setMultiLevelFile(null);
-            state.setMultiLevelManifest(null);
-            state.setCurrentLevelId(null);
-            editorHistory.clearStacks();
-            remoteSettingsLink = new RemoteSettingsLink(preferences, settingsConnection,
-                    this::refreshRemoteSettings, this::status, Platform::runLater);
-            remoteWorkspaceReplica = new RemoteWorkspaceReplica(settingsAwareConnection(connection), store, cache, () -> state.getProject(),
-                    this::remoteWorkspaceGestureInProgress, this::cancelReplicaGesture,
-                    this::displayRemoteReplica, this::status, Platform::runLater, workerExecutor);
-            remoteWorkspaceReplica.setErrorHandler(remoteSession::reportRemoteError);
-            remoteOperationLink = new dmmt.remote.RemoteOperationLink(
-                    () -> connection.connected() && remoteSettingsLink != null && remoteSettingsLink.usable(),
-                    connection::operation, connection::transfer, store, cache.resolve("operations"),
-                    workerExecutor, Platform::runLater);
-            remoteOperationLink.setErrorHandler(remoteSession::reportRemoteError);
-            remoteOperationLink.setUploadObserver(remoteMaps::beginRemoteUploadBusy);
-            remoteOperationLink.setProgressSource(() -> remoteSession.remoteConnectionController != null
-                    && remoteSession.remoteConnectionController.active()
-                    ? remoteSession.remoteConnectionController.transferProgress() : java.util.List.of());
-            if (tokenBrowser != null) tokenBrowser.beginRemote(remoteOperationLink);
-            if (audioControls == null) {
-                audioControls = AudioControls.remoteReplica(preferences, () -> primaryStage, remoteOperationLink);
-                remoteOnlyAudioControls = true;
-            } else audioControls.beginRemote(remoteOperationLink);
-            audioControls.setRemoteStatusHandler(this::status);
-            attachAudioControls();
-            if (mapBrowser != null) {
-                mapBrowser.getProperties().put("remote.lifecycle", true);
-                mapBrowser.setRemoteErrorHandler(remoteSession::reportRemoteError);
-                mapBrowser.beginRemote(remoteMaps.remoteLibraryConnection());
-            }
-            var player = connection.player();
-            var saves = connection.saves();
-            if (saves != null) {
-                remoteSaveLink = new RemoteSaveLink(saves, Platform::runLater, this::status);
-            }
-            if (player != null) {
-                remotePlayerLink = new RemotePlayerLink(player, playerWindow::displayRemotePlayer,
-                        playerWindow::receiveRemotePointer, this::status, Platform::runLater);
-            }
-            var handouts = connection.handouts();
-            if (handouts != null) {
-                remoteHandoutLink = new RemoteHandoutLink(handouts, store,
-                        new RemoteHandouts.Artwork(store, cache.resolve("handouts")),
-                        workerExecutor, Platform::runLater, snapshot -> {
-                            ensureHandoutWindow(primaryStage);
-                            handoutWindow.applySnapshot(snapshot);
-                        }, (readOnly, message) -> {
-                            if (handoutWindow != null) handoutWindow.remoteStatus(readOnly, message);
-                        }, this::status);
-                remoteHandoutLink.configureLibrary((library, thumbnails) -> handoutWindow.applyRemoteRecents(thumbnails, library.max()));
-            }
-            playerWindow.laserTrail.clear();
-            playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
-            playerWindow.refreshPlayerScreenSelector();
-            remoteViewStamp = remoteViewStamp();
-            remoteWorkspaceReplica.tick();
-            return remoteWorkspaceReplica;
-        } catch (IOException | RuntimeException failure) {
-            endRemoteReplica();
-            throw new IllegalStateException("Could not enter remote control; the local workspace was restored.", failure);
-        }
-    }
-
-    void endRemoteReplica() {
-        if (remoteMaps.queuedMapOperation != null) remoteMaps.queuedMapOperation.result().completeExceptionally(
-                new IOException("Remote workspace closed before the map operation was confirmed."));
-        remoteMaps.queuedMapOperation = null;
-        remoteMaps.preparingRemoteMapOperation = false;
-        remoteMaps.remoteLevelStamp = null;
-        remoteMaps.endRemoteMapBusy();
-        remoteDmCameras.clear();
-        if (remoteMaps.remoteBusyDialog != null) remoteMaps.remoteBusyDialog.close();
-        if (remoteMaps.remoteTransferOverlay != null) remoteMaps.remoteTransferOverlay.update(null);
-        if (remoteOperationLink != null) {
-            remoteOperationLink.close();
-            remoteOperationLink = null;
-        }
-        remoteSaveQueued = false;
-        remoteSaveContext = null;
-        if (remoteSaveLink != null) {
-            remoteSaveLink.close();
-            remoteSaveLink = null;
-        }
-        if (remoteHandoutLink != null) {
-            remoteHandoutLink.close();
-            remoteHandoutLink = null;
-        }
-        if (retainedLocalWorkspace != null) {
-            if (handoutWindow != null) handoutWindow.close();
-            handoutWindow = retainedLocalHandoutWindow;
-            retainedLocalHandoutWindow = null;
-        }
-        if (remotePlayerLink != null) {
-            remotePlayerLink.close();
-            remotePlayerLink = null;
-        }
-        if (remoteWorkspaceReplica != null) {
-            remoteWorkspaceReplica.close();
-            remoteWorkspaceReplica = null;
-        }
-        if (remoteSettingsLink != null) {
-            remoteSettingsLink.close();
-            remoteSettingsLink = null;
-        }
-        if (audioControls != null) {
-            audioControls.endRemote();
-            if (remoteOnlyAudioControls) {
-                audioControls.shutdown();
-                if (mapCenter != null) mapCenter.getChildren().remove(audioControls.overlayLayer());
-                if (applicationStatusBar != null && audioStatusSection != null) applicationStatusBar.getChildren().remove(audioStatusSection);
-                audioControls = null;
-                audioStatusSection = null;
-                registerAudioApiControls();
-                remoteOnlyAudioControls = false;
-            } else attachAudioControls();
-        }
-        if (retainedLocalWorkspace == null) {
-            return;
-        }
-        mapSession.cancelImageAdds();
-        cancelReplicaGesture();
-        var local = retainedLocalWorkspace;
-        retainedLocalWorkspace = null;
-        state.setProject(local.project());
-        playerWindow.frozenPlayerProject = local.frozenProject();
-        playerWindow.frozenPlayerProjectFile = local.frozenFile();
-        playerWindow.frozenPlayerCamera = local.frozenCamera();
-        showScaleTestSquare = local.scaleTest();
-        state.setProjectFile(local.file());
-        state.setMultiLevelFile(local.manifestFile());
-        state.setMultiLevelManifest(local.manifest());
-        state.setCurrentLevelId(local.levelId());
-        editorHistory.restore(local.undo(), local.redo(), local.historyVersion());
-        mapSession.savedFingerprint = local.savedFingerprint();
-        state.setActiveTool(local.tool());
-        laserToolActive = local.laserTool();
-        pingArmed = local.pingTool();
-        if (laserToggle != null) laserToggle.setSelected(laserToolActive);
-        if (pingToggle != null) pingToggle.setSelected(pingArmed);
-        updateToolChip();
-        updateCanvasCursor();
-        state.setSelectedTokenId(local.tokenId());
-        state.setSelectedLayer(local.layer());
-        state.setSelectedLight(local.light());
-        state.setSelectedOverlayId(local.overlayId());
-        state.setSelectedTextId(local.textId());
-        state.getGroupKeys().addAll(local.group());
-        remoteDisplayedContext = null;
-        remoteEditLabel = null;
-        remoteViewStamp = null;
-        displayedRemoteHistory = null;
-        if (undoButton != null) {
-            undoButton.setTooltip(new javafx.scene.control.Tooltip("Undo (Ctrl+Z)"));
-            redoButton.setTooltip(new javafx.scene.control.Tooltip("Redo (Ctrl+Y)"));
-            undoButton.setDisable(false);
-            redoButton.setDisable(false);
-        }
-        lightingEngine.reset();
-        editorHistory.feedback().clear();
-        syncControlsFromProject();
-        playerWindow.refreshPlayerScreenSelector();
-        playerWindow.syncPlayerWindowToggle();
-        if (scaleTestToggle != null) scaleTestToggle.setSelected(showScaleTestSquare);
-        multiLevel.updateLevelSwitcher();
-        mapSession.updateWindowTitle();
-        if (mapBrowser != null) {
-            mapBrowser.endRemote();
-            mapBrowser.getProperties().remove("remote.lifecycle");
-            mapBrowser.updateCurrentMap();
-        }
-        if (!stopping) {
-            applyLocalApiSettings();
-            mapSession.scheduleAdjacentPrefetch();
-        }
-        status("Returned to the local workspace. Local player output and audio remain stopped.");
-    }
-
-    void refreshRemoteSettings() {
-        SettingsWindow.refresh(preferences);
-        applySectionVisibility();
-        playerWindow.applyPlayerGridSetting();
-        syncWeatherIndoorsToggle();
-        applyApiUrlOptionVisibility();
-        playerWindow.refreshPlayerScreenSelector();
-        boolean wasSyncing = syncingControls;
-        syncingControls = true;
-        try {
-            if (screenInchesSpinner != null) screenInchesSpinner.getValueFactory().setValue(playerWindow.loadScreenDiagonal());
-            if (tileInchesSpinner != null) tileInchesSpinner.getValueFactory().setValue(
-                    preferences.getDouble(PREF_TILE_INCHES, 1.0));
-        } finally {
-            syncingControls = wasSyncing;
-        }
-        synchronizeAudioControls();
-    }
-
-    private RemoteWorkspaceReplica.Connection settingsAwareConnection(RemoteWorkspaceReplica.Connection workspace) {
-        return new RemoteWorkspaceReplica.Connection() {
-            @Override public java.util.concurrent.CompletableFuture<dmmt.remote.RemoteOperations.Reply> operation(
-                    dmmt.remote.RemoteOperations.Query query) {
-                return workspace.operation(query);
-            }
-
-            @Override public java.util.function.Supplier<java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog.Listing>> maps() {
-                return workspace.maps();
-            }
-            @Override public RemoteSaveLink.Connection saves() { return workspace.saves(); }
-            @Override public RemoteHandoutLink.Connection handouts() { return workspace.handouts(); }
-            @Override public RemotePlayerLink.Connection player() { return workspace.player(); }
-            @Override public boolean connected() {
-                return workspace.connected() && remoteSettingsLink.usable();
-            }
-            @Override public boolean ready() {
-                return workspace.ready() && (remotePlayerLink == null || remotePlayerLink.state() != null
-                        && workspace.latest() != null
-                        && remotePlayerLink.state().contextId().equals(workspace.latest().contextId()))
-                        && (remoteHandoutLink == null || remoteHandoutLink.hasBaseline());
-            }
-            @Override public String unavailableReason() { return workspace.unavailableReason(); }
-            @Override public RemoteWorkspaceAuthority.State latest() { return workspace.latest(); }
-            @Override public java.util.concurrent.CompletableFuture<RemoteWorkspaceAuthority.Result> send(
-                    RemoteWorkspaceAuthority.Request request) { return workspace.send(request); }
-            @Override public java.util.concurrent.CompletableFuture<RemoteAssetStore.AssetDescriptor> transfer(
-                    dmmt.remote.RemoteAssetTransfer.Direction direction, RemoteAssetStore.AssetDescriptor asset) {
-                return workspace.transfer(direction, asset);
-            }
-            @Override public void close() { workspace.close(); }
-        };
-    }
-
-    private void attachAudioControls() {
+    void attachAudioControls() {
         if (audioControls == null) return;
         if (mapCenter != null && !mapCenter.getChildren().contains(audioControls.overlayLayer())) {
             mapCenter.getChildren().add(audioControls.overlayLayer());
@@ -6793,7 +6481,7 @@ public class DungeonMasterMapToolApplication extends Application {
         registerAudioApiControls();
     }
 
-    private void synchronizeAudioControls() {
+    void synchronizeAudioControls() {
         if (preferences.usesHostSettings()) {
             if (audioControls != null) attachAudioControls();
             return;
@@ -6814,588 +6502,22 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    boolean remoteEditsReady() {
-        return remoteWorkspaceReplica != null && remoteSettingsLink.usable() && remoteWorkspaceReplica.canEdit();
-    }
-
-    private static boolean isRemoteLifecycleControl(Object target) {
-        if (target instanceof javafx.scene.Node node) {
-            for (var current = node; current != null; current = current.getParent()) {
-                if (Boolean.TRUE.equals(current.getProperties().get("remote.lifecycle"))) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private void cancelReplicaGesture() {
-        playerWindow.laserActive = false;
-        playerWindow.laserTrail.clear();
-        playerWindow.remoteLaserActive = false;
-        playerWindow.remoteLaserTrail.clear();
-        tokenEditing.draggingToken = tokenEditing.resizingToken = tokenEditing.rotatingToken = false;
-        draggingLayer = resizingLayer = draggingLight = false;
-        overlayEditing.draggingOverlay = overlayEditing.resizingOverlay = textEditing.draggingText = false;
-        groupSelection.draggingGroup = draggingPlayerViewport = panningDmCamera = fogDragging = false;
-        canvasMouseDown = false;
-        textEditing.resizingTextHandle = -1;
-        wallEditing.draftWall = null;
-        overlayEditing.draftOverlay = null;
-        textEditing.draftText = null;
-        overlayEditing.overlayStyleBefore = null;
-        textEditing.editingTextId = null;
-        textEditing.editingTextBefore = null;
-        textEditing.editingTextIsNew = false;
-        groupSelection.groupStartPositions = null;
-        groupSelection.nudgeStartPositions = null;
-        groupSelection.nudgeArrowKeys.clear();
-        state.getGroupKeys().clear();
-        if (textEditing.textEditor != null) {
-            textEditing.textEditor.hide();
-        }
-        renderer.setEditingTextBoxId(null);
-        remoteEditLabel = null;
-    }
-
-    /** B's own DM camera per host map; it is never sent to the host. */
-    private final Map<String, DmProject.CameraState> remoteDmCameras = new java.util.HashMap<>();
-
-    private void rememberRemoteDmCamera(DmProject left) {
-        if (left == null || left.getId() == null) return;
-        var camera = left.getViews().getDmCamera();
-        remoteDmCameras.put(left.getId(), new DmProject.CameraState(camera.getX(), camera.getY(), camera.getZoom()));
-    }
-
-    /** Returns to the remembered camera of this map, or centers on its content like a local map does. */
-    private void restoreRemoteDmCamera(DmProject shown) {
-        var camera = shown.getViews().getDmCamera();
-        var remembered = shown.getId() == null ? null : remoteDmCameras.get(shown.getId());
-        if (remembered != null) {
-            camera.setX(remembered.getX());
-            camera.setY(remembered.getY());
-            camera.setZoom(remembered.getZoom());
-            return;
-        }
-        camera.setX(0);
-        camera.setY(0);
-        camera.setZoom(1.0);
-        double[] bounds = new FogService().contentBounds(shown);
-        camera.setX((bounds[0] + bounds[2]) / 2.0);
-        camera.setY((bounds[1] + bounds[3]) / 2.0);
-    }
-
-    private void displayRemoteReplica(RemoteWorkspaceReplica.Display shown) {
-        applyingReplica = true;
-        try {
-            boolean contextChanged = !shown.contextId().equals(remoteDisplayedContext);
-            if (contextChanged) {
-                cancelReplicaGesture();
-                if (remoteDisplayedContext != null) rememberRemoteDmCamera(state.getProject());
-                state.setProject(shown.project());
-                restoreRemoteDmCamera(state.getProject());
-                remoteMaps.endRemoteMapBusy();
-                state.setProjectFile(null);
-                state.setSelectedTokenId(null);
-                state.setSelectedOverlayId(null);
-                state.setSelectedTextId(null);
-                state.setSelectedLayer(null);
-                state.setSelectedLight(null);
-                remoteDisplayedContext = shown.contextId();
-                lightingEngine.reset();
-                editorHistory.feedback().clear();
-            } else {
-                var before = RemoteProjectDocument.capture(state.getProject()).parts();
-                var after = RemoteProjectDocument.capture(shown.project()).parts();
-                Set<String> changed = new java.util.LinkedHashSet<>(before.keySet());
-                changed.addAll(after.keySet());
-                changed.removeIf(key -> java.util.Objects.equals(before.get(key), after.get(key)));
-                RemoteProjectChanges.apply(state.getProject(), shown.project(), changed);
-                state.setSelectedLayer(state.getSelectedLayer() == null ? null : findLayerById(state.getSelectedLayer().getId()));
-                state.setSelectedLight(state.getSelectedLight() == null ? null : lightEditing.findLightById(state.getSelectedLight().getId()));
-                if (tokenEditing.findToken(state.getSelectedTokenId()) == null) state.setSelectedTokenId(null);
-                if (textEditing.findTextBox(state.getSelectedTextId()) == null) state.setSelectedTextId(null);
-                if (overlayEditing.findOverlay(state.getSelectedOverlayId()) == null) state.setSelectedOverlayId(null);
-                state.getGroupKeys().removeIf(key -> groupSelection.groupPosition(key) == null);
-            }
-            lightingEngine.updateReplica(state.getProject());
-            roomBarrier = null;
-            roomPreview = null;
-            renderer.invalidatePlayerLayerCaches();
-            syncControlsFromProject();
-            if (mapBrowser != null) mapBrowser.remoteContext(shown.contextId());
-            remoteViewStamp = remoteViewStamp();
-        } finally {
-            applyingReplica = false;
-        }
-    }
-
-    void requestReplicaCommit(String label) {
-        if (applyingReplica) {
-            return;
-        }
-        if (!remoteEditsReady()) {
-            remoteWorkspaceReplica.discardUnsentEdit();
-            return;
-        }
-        remoteEditLabel = label;
-        flushReplicaCommit();
-        if (remoteEditLabel != null) {
-            Platform.runLater(this::flushReplicaCommit);
-        }
-    }
-
-    void flushReplicaCommit() {
-        if (remoteWorkspaceReplica == null || remoteEditLabel == null || applyingReplica
-                || remoteWorkspaceGestureInProgress() || !remoteEditsReady()) {
-            return;
-        }
-        String label = remoteEditLabel;
-        remoteEditLabel = null;
-        remoteWorkspaceReplica.committed(label);
-        remoteViewStamp = remoteViewStamp();
-    }
-
-    private void remoteReplicaFrameBoundary() {
-        if (remoteWorkspaceReplica == null) {
-            return;
-        }
-        remoteSettingsLink.tick();
-        remoteMaps.updateRemoteBusyProgress();
-        if (remoteOperationLink != null) remoteOperationLink.tick();
-        if (tokenBrowser != null) tokenBrowser.tickRemote();
-        if (audioControls != null) audioControls.tickRemote();
-        if (mapBrowser != null) {
-            mapBrowser.tickRemote();
-            String stamp = mapBrowser.remoteCurrentLevelId() + ":" + mapBrowser.remoteLevels();
-            if (!stamp.equals(remoteMaps.remoteLevelStamp)) {
-                remoteMaps.remoteLevelStamp = stamp;
-                multiLevel.updateLevelSwitcher();
-            }
-        }
-        remoteMaps.flushRemoteMapOperation();
-        if (!remoteEditsReady()) {
-            remoteWorkspaceReplica.tick();
-        }
-        flushReplicaCommit();
-        if (remoteWorkspaceReplica.canEdit() && !remoteWorkspaceGestureInProgress()
-                && !java.util.Objects.equals(remoteViewStamp, remoteViewStamp())) {
-            requestReplicaCommit("Change player view");
-        }
-        remoteWorkspaceReplica.tick();
-        if (remotePlayerLink != null) remotePlayerLink.tick(remoteDisplayedContext,
-                remoteEditsReady() ? playerWindow.localLaserPoint() : null);
-        if (remoteHandoutLink != null) remoteHandoutLink.tick();
-        if (remoteSaveLink != null) {
-            remoteSaveLink.tick();
-            mapSession.flushRemoteSave();
-        }
-        var accepted = remoteWorkspaceReplica.accepted();
-        if (undoButton != null && accepted != null) {
-            var history = accepted.history();
-            if (!history.equals(displayedRemoteHistory)) {
-                displayedRemoteHistory = history;
-                undoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Undo", history.undo())));
-                redoButton.setTooltip(new javafx.scene.control.Tooltip(remoteHistoryDescription("Redo", history.redo())));
-            }
-            undoButton.setDisable(!remoteEditsReady() || history.undo() == null);
-            redoButton.setDisable(!remoteEditsReady() || history.redo() == null);
-        }
-    }
-
-    private static String remoteHistoryDescription(String operation, RemoteWorkspaceAuthority.HistoryEntry entry) {
-        return entry == null ? "Nothing to " + operation.toLowerCase(java.util.Locale.ROOT)
-                : operation + ": " + entry.label() + " (" + (entry.origin() == RemoteWorkspaceAuthority.Origin.HOST
-                ? "Host" : "Remote") + ")";
-    }
-
     void updateWorkspaceLighting() {
-        if (remoteWorkspaceReplica == null) {
+        if (remoteWorkspace.remoteWorkspaceReplica == null) {
             lightingEngine.update(state.getProject());
         } else {
             lightingEngine.updateReplica(state.getProject());
         }
     }
 
-    RemoteWorkspaceHost beginRemoteWorkspace(RemoteAssetStore store, Path cache,
-                                            java.util.concurrent.Executor workerExecutor) {
-        if (!Platform.isFxApplicationThread() || remoteWorkspaceHost != null || preferences.usesHostSettings()) {
-            throw new IllegalStateException("Only a standalone host can start an application-owned remote workspace.");
-        }
-        groupSelection.finishNudge();
-        finishPlayerViewportDrag();
-        textEditing.commitTextEdit();
-        if (remoteWorkspaceGestureInProgress()) {
-            throw new IllegalStateException("Finish the current edit before starting remote hosting.");
-        }
-        lightingEngine.update(state.getProject());
-        state.getProject().getViews().setPlayerFrozen(playerWindow.frozenPlayerProject != null);
-        remoteViewStamp = remoteViewStamp();
-        remoteCommitPending = false;
-        remoteWorkspaceHost = new RemoteWorkspaceHost(() -> state.getProject(), () -> state.getProjectFile(),
-                this::remoteProtectedTargets, this::applyRemoteWorkspaceCommit, store, cache,
-                Platform::runLater, workerExecutor, this::status, () -> {
-                    flushRemoteWorkspaceCommit();
-                    return !remoteCommitPending && !state.isIoBusy() && !remoteModalShowing();
-                }, (before, after) -> new LightingEngine().completeCommittedEdit(before, after));
-        remoteWorkspaceHost.configureHistory(() -> new RemoteWorkspaceAuthority.History(editorHistory.version(),
-                remoteHistoryEntry(editorHistory.peekUndo()), remoteHistoryEntry(editorHistory.peekRedo())), operation -> {
-            applyingRemoteWorkspace = true;
-            try {
-                if (operation == RemoteWorkspaceAuthority.Operation.UNDO) {
-                    editorHistory.undo();
-                } else {
-                    editorHistory.redo();
-                }
-            } finally {
-                applyingRemoteWorkspace = false;
-            }
-        });
-        remotePlayerHost = new RemotePlayerSession(() -> remoteWorkspaceHost.state().contextId(),
-                playerWindow::capturePlayerOutput, playerWindow::localLaserPoint, playerWindow::receiveRemotePointer,
-                request -> {
-                    switch (request.action()) {
-                        case WINDOW -> { if (request.enabled()) playerWindow.openPlayerWindow(); else playerWindow.closePlayerWindow(); }
-                        case SCALE_TEST -> {
-                            showScaleTestSquare = request.enabled();
-                            if (scaleTestToggle != null) scaleTestToggle.setSelected(showScaleTestSquare);
-                        }
-                        case SCREEN -> {
-                            preferences.putInt(PREF_PLAYER_SCREEN_INDEX, request.screenIndex());
-                            playerWindow.refreshPlayerScreenSelector();
-                        }
-                    }
-                    lastInputNanos = System.nanoTime();
-                }, () -> !stopping && !state.isIoBusy() && !remoteModalShowing() && !draggingPlayerViewport);
-        remoteWorkspaceHost.configurePlayer(remotePlayerHost);
-        remoteHandoutHost = new RemoteHandoutSession(
-                () -> handoutWindow == null
-                        ? new HandoutWindow.Snapshot(List.of(), 0, false, false, null) : handoutWindow.snapshot(),
-                snapshot -> {
-                    if (snapshot.shown() && !playerWindow.playerOutputVisible()) {
-                        throw new IllegalStateException("Open the host player window before showing handouts.");
-                    }
-                    ensureHandoutWindow(primaryStage);
-                    handoutWindow.applySnapshot(snapshot);
-                    lastInputNanos = System.nanoTime();
-                }, new RemoteHandouts.Artwork(store, cache.resolve("handouts")),
-                RecentHandouts.worker(), Platform::runLater, this::status);
-        var existingRecents = handoutWindow == null ? null : handoutWindow.recentStore();
-        Path handoutSettingsFile = preferences.getFile();
-        remoteHandoutLibrary = new dmmt.remote.RemoteHandoutLibrary(
-                existingRecents == null ? () -> RecentHandouts.open(handoutSettingsFile) : () -> existingRecents,
-                store, cache.resolve("recent-handouts"));
-        remoteHandoutHost.configureLibrary(remoteHandoutLibrary, () -> Tuning.HANDOUT_RECENT_MAX.get());
-        remoteWorkspaceHost.configureHandouts(remoteHandoutHost);
-        var saveHost = remoteWorkspaceHost;
-        saveHost.configureOperations(new dmmt.remote.RemoteOperations(Platform::runLater));
-        var tokens = new dmmt.remote.RemoteTokens(
-                () -> tokenLibrary, store, cache.resolve("tokens"), workerExecutor, Platform::runLater,
-                tokenEditing::tokenDefinitionChanged);
-        if (tokenBrowser != null) tokens.setLibraryChanged(tokenBrowser::refresh);
-        saveHost.operations().register("tokens", tokens);
-        var audio = new dmmt.remote.RemoteAudio(
-                () -> Tuning.AUDIO_ENABLED.get() ? audioControls : null,
-                store, cache.resolve("audio"), workerExecutor, Platform::runLater, this::status);
-        audio.configureSettings(preferences);
-        saveHost.operations().register("audio", audio);
-        saveHost.operations().register("actorLights", new dmmt.remote.RemoteActorLights(
-                () -> saveHost.state().contextId(), (lightId, expected, settings) -> {
-                    groupSelection.finishNudge();
-                    flushRemoteWorkspaceCommit();
-                    if (stopping || state.isIoBusy() || remoteCommitPending || remoteWorkspaceGestureInProgress() || remoteModalShowing())
-                        throw new IOException("The host is finishing an edit; wait and reopen the token menu.");
-                    var token = lightEditing.equipmentLightToken(lightId);
-                    if (token == null || !expected.equals(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
-                            state.getProject().getMap().getGrid().getPixelsPerCell())))
-                        throw new IOException("The character light changed; reopen the token menu.");
-                    lightEditing.setCharacterLight(lightId, settings, "Change character light");
-                }));
-        saveHost.operations().register("workspace", new dmmt.remote.RemoteOperations.Endpoint() {
-            @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> query(
-                    String action, com.fasterxml.jackson.databind.JsonNode payload) {
-                if (!"state".equals(action)) return java.util.concurrent.CompletableFuture.failedFuture(
-                        new IOException("Unknown host workspace query."));
-                var state = saveHost.state();
-                var value = dmmt.service.JsonMappers.create().createObjectNode();
-                value.put("context", state.contextId().toString()).put("revision", state.revision())
-                        .put("historyVersion", editorHistory.version())
-                        .put("saved", DungeonMasterMapToolApplication.this.state.getProjectFile() != null).put("hasContent", mapSession.hasContent(DungeonMasterMapToolApplication.this.state.getProject()));
-                return java.util.concurrent.CompletableFuture.completedFuture(value);
-            }
-            @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> execute(
-                    String action, com.fasterxml.jackson.databind.JsonNode payload) {
-                return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Use an explicit host map operation."));
-            }
-        });
-        remoteMapsHost = new dmmt.remote.RemoteMaps(
-                () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, mapSession.openMapFile(),
-                        state.getProjectFile() == null ? "Unsaved new map" : mapSession.currentSaveTarget().displayName(),
-                        saveHost.state().contextId()),
-                () -> new RecentMaps(preferences).snapshot(), store, workerExecutor, Platform::runLater,
-                request -> remoteMaps.executeRemoteMapRequest(request, store, cache.resolve("map-files")));
-        saveHost.operations().register("maps", remoteMapsHost);
-        saveHost.configureSaves(new RemoteSaves(saveHost::state,
-                () -> new RemoteSaves.Target(state.getProjectFile() != null,
-                        state.getProjectFile() == null ? "New map" : mapSession.currentSaveTarget().displayName(),
-                        mapLibrary.getRoot().toString()),
-                () -> saveHost.ready() && !remoteWorkspaceGestureInProgress(),
-                mapSession::saveRemoteSnapshot, Platform::runLater));
-        saveHost.configureMaps(new dmmt.remote.RemoteMapCatalog(
-                () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, mapSession.openMapFile(),
-                        state.getProjectFile() == null ? "Unsaved new map" : mapSession.currentSaveTarget().displayName(),
-                        saveHost.state().contextId()),
-                workerExecutor, Platform::runLater));
-        return remoteWorkspaceHost;
-    }
-
-    private static RemoteWorkspaceAuthority.HistoryEntry remoteHistoryEntry(EditorHistory.Action action) {
-        return action == null ? null : new RemoteWorkspaceAuthority.HistoryEntry(action.label(), action.origin());
-    }
-
-    void endRemoteWorkspace() {
-        remoteMapsHost = null;
-        remoteHandoutHost = null;
-        remoteHandoutLibrary = null;
-        remotePlayerHost = null;
-        playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
-        if (remoteWorkspaceHost != null) {
-            remoteWorkspaceHost.close();
-            remoteWorkspaceHost = null;
-        }
-        remoteCommitPending = false;
-        remoteControlsPending = false;
-        remoteViewStamp = null;
-    }
-
-    void requestRemoteWorkspaceCommit() {
-        if (remoteWorkspaceReplica != null) {
-            requestReplicaCommit("Change workspace");
-            return;
-        }
-        if (remoteWorkspaceHost == null || applyingRemoteWorkspace) {
-            return;
-        }
-        remoteCommitPending = true;
-        flushRemoteWorkspaceCommit();
-        if (!remoteCommitPending) {
-            return;
-        }
-        if (!remoteCommitScheduled) {
-            remoteCommitScheduled = true;
-            Platform.runLater(() -> {
-                remoteCommitScheduled = false;
-                flushRemoteWorkspaceCommit();
-            });
-        }
-    }
-
-    private void flushRemoteWorkspaceCommit() {
-        if (remoteWorkspaceHost == null || !remoteCommitPending || applyingRemoteWorkspace
-                || remoteWorkspaceGestureInProgress()) {
-            return;
-        }
-        lightingEngine.update(state.getProject());
-        remoteWorkspaceHost.committed();
-        remoteCommitPending = false;
-        remoteViewStamp = remoteViewStamp();
-    }
-
-    private void remoteWorkspaceFrameBoundary() {
-        if (remoteWorkspaceHost == null || applyingRemoteWorkspace || remoteWorkspaceGestureInProgress()) {
-            return;
-        }
-        if (!java.util.Objects.equals(remoteViewStamp, remoteViewStamp())) {
-            remoteCommitPending = true;
-        }
-        flushRemoteWorkspaceCommit();
-        if (remoteControlsPending) {
-            remoteControlsPending = false;
-            syncControlsFromProject();
-        }
-    }
-
-    private RemoteViewStamp remoteViewStamp() {
-        var view = state.getProject().getViews();
-        var camera = view.getPlayerCamera();
-        var mask = state.getProject().getFog().getMask();
-        return new RemoteViewStamp(mask, mask == null ? 0 : mask.getVersion(), camera.getX(), camera.getY(),
-                camera.getZoom(), view.getPlayerZoomStep(), remoteWorkspaceReplica == null
-                ? playerWindow.frozenPlayerProject != null : view.isPlayerFrozen());
-    }
-
-    private record RemoteViewStamp(FogMask mask, long fogVersion, double x, double y, double zoom,
-                                   double zoomStep, boolean frozen) {
-    }
-
-    boolean remoteWorkspaceGestureInProgress() {
-        return interactionInProgress() || groupSelection.draggingGroup || groupSelection.nudgeStartPositions != null || textEditing.editingTextId != null
-                || overlayEditing.overlayStyleBefore != null
-                || java.util.stream.Stream.of(ambientBrightnessSlider, lightTintSlider, brightCoreSlider,
-                        weatherIntensitySlider, lightningIntervalSlider, playerZoomSlider, overlayAlphaSlider)
-                .anyMatch(slider -> slider != null && slider.isValueChanging());
-    }
-
-    private boolean remoteModalShowing() {
-        return javafx.stage.Window.getWindows().stream().anyMatch(window -> window.isShowing()
-                && window instanceof Stage stage && stage.getModality() != javafx.stage.Modality.NONE);
-    }
-
-    private Set<String> remoteProtectedTargets() {
-        Set<String> targets = new java.util.LinkedHashSet<>();
-        if ((tokenEditing.draggingToken || tokenEditing.resizingToken || tokenEditing.rotatingToken) && state.getSelectedTokenId() != null) {
-            targets.add("tokens:" + state.getSelectedTokenId());
-        }
-        if ((draggingLayer || resizingLayer) && state.getSelectedLayer() != null) {
-            targets.add("imageLayers:" + state.getSelectedLayer().getId());
-        }
-        if (draggingLight && state.getSelectedLight() != null) {
-            targets.add("lights:" + state.getSelectedLight().getId());
-            targets.add("fog:geometry");
-        }
-        if ((overlayEditing.draggingOverlay || overlayEditing.resizingOverlay || overlayEditing.overlayStyleBefore != null) && state.getSelectedOverlayId() != null) {
-            targets.add("overlays:" + state.getSelectedOverlayId());
-            targets.add("fog:geometry");
-        }
-        if ((textEditing.draggingText || textEditing.resizingTextHandle >= 0) && state.getSelectedTextId() != null) {
-            targets.add("textBoxes:" + state.getSelectedTextId());
-        }
-        if (textEditing.editingTextId != null) {
-            targets.add("textBoxes:" + textEditing.editingTextId);
-        }
-        if (fogDragging) {
-            targets.add("fog:geometry");
-        }
-        if (draggingPlayerViewport || (playerZoomSlider != null && playerZoomSlider.isValueChanging())) {
-            targets.add("views:playerCamera");
-            targets.add("views:playerZoomStep");
-        }
-        if (groupSelection.draggingGroup && groupSelection.groupStartPositions != null) {
-            groupSelection.groupStartPositions.keySet().forEach(key -> addRemoteMovementTarget(targets, key));
-        }
-        if (groupSelection.nudgeStartPositions != null) {
-            groupSelection.nudgeStartPositions.keySet().forEach(key -> addRemoteMovementTarget(targets, key));
-        }
-        protectRemoteSlider(targets, ambientBrightnessSlider, "lighting:ambientBrightness");
-        protectRemoteSlider(targets, lightTintSlider, "lighting:lightTint");
-        protectRemoteSlider(targets, brightCoreSlider, "lighting:brightCore");
-        protectRemoteSlider(targets, weatherIntensitySlider, "project:weather");
-        protectRemoteSlider(targets, lightningIntervalSlider, "project:weather");
-        if (targets.contains("fog:geometry")) {
-            targets.add("fog:enabled");
-            targets.add("fog:maskResolution");
-        }
-        return targets;
-    }
-
-    private static void protectRemoteSlider(Set<String> targets, Slider slider, String target) {
-        if (slider != null && slider.isValueChanging()) {
-            targets.add(target);
-        }
-    }
-
-    private static void addRemoteMovementTarget(Set<String> targets, String key) {
-        String[] parts = key.split(":", 2);
-        String group = switch (parts[0]) {
-            case "token" -> "tokens";
-            case "layer" -> "imageLayers";
-            case "light" -> "lights";
-            case "overlay" -> "overlays";
-            case "text" -> "textBoxes";
-            default -> throw new IllegalArgumentException("Unknown editor movement target.");
-        };
-        targets.add(group + ":" + parts[1]);
-        if (group.equals("lights") || group.equals("overlays")) {
-            targets.add("fog:geometry");
-        }
-    }
-
-    private void applyRemoteWorkspaceCommit(RemoteWorkspaceAuthority.Commit commit) {
-        applyingRemoteWorkspace = true;
-        try {
-            applyRemoteWorkspaceState(commit.after(), commit.targets());
-            editorHistory.push(new EditorHistory.Action("Remote: " + commit.label(),
-                    () -> applyRemoteWorkspaceState(commit.after(), commit.targets()),
-                    () -> applyRemoteWorkspaceState(commit.before(), commit.targets()), commit.origin()));
-        } finally {
-            applyingRemoteWorkspace = false;
-        }
-    }
-
-    private void applyRemoteWorkspaceState(DmProject state, Set<String> targets) {
-        DmProject freezeSnapshot = null;
-        boolean freezeChanged = targets.contains("views:playerFrozen")
-                && state.getViews().isPlayerFrozen() != (playerWindow.frozenPlayerProject != null);
-        if (freezeChanged && state.getViews().isPlayerFrozen()) {
-            try {
-                freezeSnapshot = projectService.copy(state);
-            } catch (IOException failure) {
-                throw new IllegalArgumentException("Could not prepare the frozen player output.", failure);
-            }
-        }
-        RemoteProjectChanges.apply(this.state.getProject(), state, targets);
-        if (freezeChanged) {
-            if (freezeSnapshot == null) {
-                playerWindow.setPlayerFrozen(false);
-            } else {
-                playerWindow.frozenPlayerProject = freezeSnapshot;
-                playerWindow.frozenPlayerProjectFile = this.state.getProjectFile();
-                playerWindow.frozenPlayerCamera = playerWindow.copyCamera(state.getViews().getPlayerCamera());
-                playerWindow.playerRenderer.setWeatherFrozen(true);
-                playerWindow.playerLightingEngine.reset();
-                playerWindow.updatePlayerOutputStatus();
-            }
-        }
-        if (targets.stream().anyMatch(target -> target.startsWith("fog:") || target.startsWith("fogBits:"))) {
-            lightingEngine.acceptCommittedState(this.state.getProject());
-        }
-        roomBarrier = null;
-        roomPreview = null;
-        this.state.setSelectedLayer(this.state.getSelectedLayer() == null ? null : findLayerById(this.state.getSelectedLayer().getId()));
-        this.state.setSelectedLight(this.state.getSelectedLight() == null ? null : lightEditing.findLightById(this.state.getSelectedLight().getId()));
-        if (tokenEditing.findToken(this.state.getSelectedTokenId()) == null) {
-            this.state.setSelectedTokenId(null);
-        }
-        if (overlayEditing.findOverlay(this.state.getSelectedOverlayId()) == null) {
-            this.state.setSelectedOverlayId(null);
-        }
-        if (textEditing.findTextBox(this.state.getSelectedTextId()) == null) {
-            this.state.setSelectedTextId(null);
-        }
-        this.state.getGroupKeys().removeIf(key -> groupSelection.groupPosition(key) == null);
-        renderer.invalidatePlayerLayerCaches();
-        playerWindow.playerRenderer.invalidatePlayerLayerCaches();
-        if (remoteWorkspaceGestureInProgress()) {
-            remoteControlsPending = true;
-        } else {
-            syncControlsFromProject();
-        }
-        remoteViewStamp = remoteViewStamp();
-    }
-
     /** Ends gestures that must not straddle an undo or redo step. */
-    private void finishGesturesForHistory() {
+    void finishGesturesForHistory() {
         if (state.getActiveTool() == EditorTool.WALL_DRAW) {
             wallEditing.draftWall = null;
         }
         groupSelection.finishNudge();
         finishPlayerViewportDrag();
         textEditing.commitTextEdit();
-    }
-
-    private void changeRemoteHistory(RemoteWorkspaceAuthority.Operation operation) {
-        finishGesturesForHistory();
-        if (!remoteEditsReady() || remoteWorkspaceGestureInProgress()) {
-            status("Finish the current edit and wait for host confirmation before changing shared history.");
-            return;
-        }
-        var history = remoteWorkspaceReplica.accepted().history();
-        var entry = operation == RemoteWorkspaceAuthority.Operation.UNDO ? history.undo() : history.redo();
-        if (entry == null) {
-            status(operation == RemoteWorkspaceAuthority.Operation.UNDO ? "Nothing to undo." : "Nothing to redo.");
-            return;
-        }
-        remoteWorkspaceReplica.history(operation);
     }
 
     DmProject.ImageLayer findLayerById(String id) {
@@ -7458,4 +6580,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
 
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
+
+    final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
 }

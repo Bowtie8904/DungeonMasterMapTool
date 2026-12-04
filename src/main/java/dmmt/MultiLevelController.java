@@ -114,7 +114,7 @@ final class MultiLevelController {
         levelPositionLabel.getStyleClass().add("level-position");
         Button manage = Icons.button(MaterialDesignP.PENCIL_OUTLINE, "Manage levels: add, remove, rename, reorder",
                 () -> {
-                    if (app.remoteWorkspaceReplica != null) {
+                    if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
                         app.mapBrowser.remoteManageCurrentLevels();
                         return;
                     }
@@ -139,7 +139,7 @@ final class MultiLevelController {
         if (levelSwitcher == null) {
             return;
         }
-        if (app.remoteWorkspaceReplica != null && app.mapBrowser != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null && app.mapBrowser != null) {
             var levels = app.mapBrowser.remoteLevels();
             int index = -1;
             for (int i = 0; i < levels.size(); i++) {
@@ -176,7 +176,7 @@ final class MultiLevelController {
 
     /** {@code +1} goes one level up, {@code -1} one level down. */
     void stepLevel(int delta) {
-        if (app.remoteWorkspaceReplica != null && app.mapBrowser != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null && app.mapBrowser != null) {
             var levels = app.mapBrowser.remoteLevels();
             for (int i = 0; i < levels.size(); i++) {
                 if (levels.get(i).id().equals(app.mapBrowser.remoteCurrentLevelId())) {
@@ -201,7 +201,7 @@ final class MultiLevelController {
     }
 
     void switchLevel(String levelId) {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             app.mapBrowser.remoteOpenLevel(levelId);
             return;
         }
@@ -227,7 +227,7 @@ final class MultiLevelController {
     }
 
     void handleImportMultiLevel(Path suggestedFolder) {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             app.mapBrowser.remoteImportMultiLevelMap();
             return;
         }

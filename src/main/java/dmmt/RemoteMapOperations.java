@@ -63,15 +63,15 @@ final class RemoteMapOperations {
                 }
                 if (payload == null || !payload.isObject())
                     return java.util.concurrent.CompletableFuture.failedFuture(new IllegalArgumentException("Invalid remote map command."));
-                if (queuedMapOperation != null || preparingRemoteMapOperation || app.remoteWorkspaceReplica.accepted() == null) {
+                if (queuedMapOperation != null || preparingRemoteMapOperation || app.remoteWorkspace.remoteWorkspaceReplica.accepted() == null) {
                     return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Wait for the current host map operation."));
                 }
                 var result = new java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
                 app.groupSelection.finishNudge();
                 app.textEditing.commitTextEdit();
                 queuedMapOperation = new QueuedMapOperation(action, payload.deepCopy(),
-                        app.remoteWorkspaceReplica.accepted().contextId(), result);
-                app.flushReplicaCommit();
+                        app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId(), result);
+                app.remoteWorkspace.flushReplicaCommit();
                 flushRemoteMapOperation();
                 return result;
             }
@@ -95,11 +95,11 @@ final class RemoteMapOperations {
     }
 
     void flushRemoteMapOperation() {
-        if (queuedMapOperation == null || preparingRemoteMapOperation || !app.remoteEditsReady()
-                || app.remoteWorkspaceGestureInProgress() || app.remoteEditLabel != null) return;
+        if (queuedMapOperation == null || preparingRemoteMapOperation || !app.remoteWorkspace.remoteEditsReady()
+                || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.remoteWorkspace.remoteEditLabel != null) return;
         var operation = queuedMapOperation;
         var link = app.remoteOperationLink;
-        var accepted = app.remoteWorkspaceReplica.accepted();
+        var accepted = app.remoteWorkspace.remoteWorkspaceReplica.accepted();
         if (!operation.context().equals(accepted.contextId())) {
             queuedMapOperation = null;
             operation.result().completeExceptionally(new IOException("The host switched maps; the queued operation was cancelled."));
@@ -307,11 +307,11 @@ final class RemoteMapOperations {
             dmmt.remote.RemoteMaps.Request request, RemoteAssetStore store, Path cache) {
         var completion = new java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
         try {
-            if (app.stopping || app.remoteWorkspaceHost == null || !app.remoteWorkspaceHost.ready()
-                    || app.remoteWorkspaceGestureInProgress() || app.state.isIoBusy() || !app.mapSession.pendingImageAdds.isEmpty() || app.mapSession.imageAddTask != null) {
+            if (app.stopping || app.remoteWorkspace.remoteWorkspaceHost == null || !app.remoteWorkspace.remoteWorkspaceHost.ready()
+                    || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.state.isIoBusy() || !app.mapSession.pendingImageAdds.isEmpty() || app.mapSession.imageAddTask != null) {
                 throw new IOException("A is finishing a local operation. Repeat the action after synchronization.");
             }
-            var state = app.remoteWorkspaceHost.state();
+            var state = app.remoteWorkspace.remoteWorkspaceHost.state();
             if (!state.contextId().equals(request.context()) || request.options() == null
                     || request.options().path("workspaceRevision").asLong(-1) != state.revision()) {
                 throw new IOException("A changed the workspace before this map action. Synchronize and repeat it.");
@@ -447,7 +447,7 @@ final class RemoteMapOperations {
                                 if (movedManifest != null) app.state.setMultiLevelFile(movedManifest);
                             }
                             app.mapSession.adoptCopiedAssetPaths(loaded.project());
-                            app.requestRemoteWorkspaceCommit();
+                            app.remoteWorkspace.requestRemoteWorkspaceCommit();
                         } else app.switchProject(loaded.project(), loaded.file(), loaded.level());
                     } else if (outcome.deleted()) app.switchProject(app.mapSession.freshProject(), null);
                     else if (app.state.getProject() == live) {
@@ -455,7 +455,7 @@ final class RemoteMapOperations {
                         if (outcome.tags() != null) {
                             app.state.getProject().getMap().setTags(new ArrayList<>(outcome.tags()));
                             app.mapSession.savedFingerprint = app.mapSession.fingerprintOrNull(app.state.getProject());
-                            app.requestRemoteWorkspaceCommit();
+                            app.remoteWorkspace.requestRemoteWorkspaceCommit();
                         }
                     }
                     if (app.playerWindow.frozenPlayerProjectFile != null) {

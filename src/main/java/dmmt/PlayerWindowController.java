@@ -68,7 +68,7 @@ final class PlayerWindowController {
     }
 
     void openPlayerWindow() {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             controlRemotePlayer(RemotePlayerSession.Action.WINDOW, true, 0);
             return;
         }
@@ -164,7 +164,7 @@ final class PlayerWindowController {
     }
 
     void closePlayerWindow() {
-        if (app.remoteWorkspaceReplica != null && !app.stopping) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null && !app.stopping) {
             app.finishPlayerViewportDrag();
             controlRemotePlayer(RemotePlayerSession.Action.WINDOW, false, 0);
             return;
@@ -207,12 +207,12 @@ final class PlayerWindowController {
 
     RemotePlayerSession.Output remotePlayerOutput() {
         return app.remotePlayerLink == null || app.remotePlayerLink.state() == null
-                || !java.util.Objects.equals(app.remoteDisplayedContext, app.remotePlayerLink.state().contextId())
+                || !java.util.Objects.equals(app.remoteWorkspace.remoteDisplayedContext, app.remotePlayerLink.state().contextId())
                 ? null : app.remotePlayerLink.state().output();
     }
 
     boolean playerOutputVisible() {
-        return app.remoteWorkspaceReplica == null ? playerStage != null
+        return app.remoteWorkspace.remoteWorkspaceReplica == null ? playerStage != null
                 : remotePlayerOutput() != null && remotePlayerOutput().visible();
     }
 
@@ -406,7 +406,7 @@ final class PlayerWindowController {
     }
 
     int selectedScreenIndex() {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             return remotePlayerOutput() == null ? app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0)
                     : remotePlayerOutput().screenIndex();
         }
@@ -416,7 +416,7 @@ final class PlayerWindowController {
 
     /** Stored diagonal for the selected screen, or an estimate from the OS-reported DPI. */
     double loadScreenDiagonal() {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
             int index = output == null ? app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0) : output.screenIndex();
             double stored = app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + index, 0);
@@ -444,7 +444,7 @@ final class PlayerWindowController {
 
     /** Player-canvas pixels (device-independent) per physical inch on the selected screen. */
     double playerPixelsPerInch() {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
             if (output == null) return 0;
             var monitor = output.monitors().get(output.screenIndex());
@@ -459,7 +459,7 @@ final class PlayerWindowController {
 
     /** Keeps the player camera zoom so that one map tile measures the configured number of inches. */
     void applyPlayerScale() {
-        if (app.remoteWorkspaceReplica != null || playerStage == null
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null || playerStage == null
                 || app.tileInchesSpinner == null || app.tileInchesSpinner.getValue() == null) {
             return;
         }
@@ -505,7 +505,7 @@ final class PlayerWindowController {
         if (app.playerScreenSelector == null) {
             return;
         }
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
             boolean wasSyncing = app.syncingControls;
             app.syncingControls = true;
@@ -542,7 +542,7 @@ final class PlayerWindowController {
         }
         int selected = app.playerScreenSelector.getSelectionModel().getSelectedIndex();
         if (selected >= 0) {
-            if (app.remoteWorkspaceReplica != null) controlRemotePlayer(RemotePlayerSession.Action.SCREEN, false, selected);
+            if (app.remoteWorkspace.remoteWorkspaceReplica != null) controlRemotePlayer(RemotePlayerSession.Action.SCREEN, false, selected);
             else {
                 if (app.remotePlayerHost != null && app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0) != selected) {
                     app.remotePlayerHost.outputChanged();
@@ -575,7 +575,7 @@ final class PlayerWindowController {
         String text;
         String tooltip;
         String stateClass;
-        if (frozenPlayerProject != null || app.remoteWorkspaceReplica != null && app.state.getProject().getViews().isPlayerFrozen()) {
+        if (frozenPlayerProject != null || app.remoteWorkspace.remoteWorkspaceReplica != null && app.state.getProject().getViews().isPlayerFrozen()) {
             text = !playerOutputVisible() ? "Player view: Frozen (window off)" : "Player view: Frozen";
             tooltip = !playerOutputVisible()
                     ? "The player window is closed. Its frozen snapshot is retained for when it is reopened."
@@ -603,9 +603,9 @@ final class PlayerWindowController {
      * so the DM can edit or switch maps without the players seeing any of it until unfreezing.
      */
     void setPlayerFrozen(boolean frozen) {
-        if (app.remoteWorkspaceReplica != null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             app.state.getProject().getViews().setPlayerFrozen(frozen);
-            app.requestReplicaCommit("Change player freeze");
+            app.remoteWorkspace.requestReplicaCommit("Change player freeze");
             return;
         }
         if (!frozen) {
@@ -621,7 +621,7 @@ final class PlayerWindowController {
             playerRenderer.setWeatherFrozen(false);
             playerLightingEngine.reset();
             app.state.getProject().getViews().setPlayerFrozen(false);
-            app.requestRemoteWorkspaceCommit();
+            app.remoteWorkspace.requestRemoteWorkspaceCommit();
             updatePlayerOutputStatus();
             return;
         }
@@ -633,12 +633,12 @@ final class PlayerWindowController {
             playerRenderer.setWeatherFrozen(true);
             playerLightingEngine.reset();
             app.state.getProject().getViews().setPlayerFrozen(true);
-            app.requestRemoteWorkspaceCommit();
+            app.remoteWorkspace.requestRemoteWorkspaceCommit();
             updatePlayerOutputStatus();
         } catch (IOException ex) {
             frozenPlayerProject = null;
             app.state.getProject().getViews().setPlayerFrozen(false);
-            app.requestRemoteWorkspaceCommit();
+            app.remoteWorkspace.requestRemoteWorkspaceCommit();
             updatePlayerOutputStatus();
             app.statusFailure("Could not freeze player view: " + ex.getMessage(), ex);
             app.syncControlsFromProject();

@@ -367,7 +367,7 @@ final class GroupSelection {
         }
         // Rotation transforms the model itself; world axes already match the displayed DM axes.
         app.updateWorkspaceLighting();
-        if (app.remoteWorkspaceReplica == null) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica == null) {
             app.editorHistory.bumpVersion();
         }
         app.lastInputNanos = System.nanoTime();
