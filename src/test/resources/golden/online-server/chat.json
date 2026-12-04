@@ -1,0 +1,59 @@
+[ {
+  "step" : "public chat",
+  "player" : [ {
+    "id" : "<id-1>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "text" : "Hello table"
+  } ],
+  "dm" : [ {
+    "id" : "<id-1>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "text" : "Hello table"
+  } ]
+}, {
+  "step" : "whisper to the DM",
+  "player" : [ {
+    "id" : "<id-3>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "toId" : "dm",
+    "to" : "Gamemaster",
+    "text" : "Just for you"
+  } ],
+  "dm" : [ {
+    "id" : "<id-3>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "toId" : "dm",
+    "to" : "Gamemaster",
+    "text" : "Just for you"
+  } ]
+}, {
+  "step" : "empty chat then chat",
+  "player" : [ {
+    "id" : "<id-4>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "text" : "After an empty one"
+  } ],
+  "dm" : [ {
+    "id" : "<id-4>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "text" : "After an empty one"
+  } ]
+} ]

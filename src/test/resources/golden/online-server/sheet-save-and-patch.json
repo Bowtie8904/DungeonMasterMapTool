@@ -1,0 +1,277 @@
+[ {
+  "step" : "full save",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "actorId" : "hero",
+    "saved" : true,
+    "name" : "Aria",
+    "testingCharacter" : false,
+    "disabled" : false,
+    "version" : "<id-1>",
+    "sheet" : {
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 3,
+        "slots" : 6
+      },
+      "effects" : [ ],
+      "notes" : "Keep me",
+      "spectralBlocked" : false,
+      "featureRevision" : 1
+    }
+  }
+}, {
+  "step" : "full save",
+  "player" : [ {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ {
+      "id" : "hero",
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 3,
+        "slots" : 6
+      },
+      "armorTrack" : {
+        "on" : 0,
+        "slots" : 0
+      },
+      "permanentHp" : 0,
+      "effects" : [ ],
+      "lockedHp" : 0,
+      "spentUses" : [ ]
+    } ],
+    "removed" : [ ]
+  }, {
+    "type" : "sheetFeature",
+    "actorId" : "hero",
+    "featureRevision" : 1,
+    "hp" : {
+      "on" : 1,
+      "slots" : 6
+    },
+    "stress" : {
+      "on" : 2,
+      "slots" : 6
+    },
+    "hope" : {
+      "on" : 3,
+      "slots" : 6
+    },
+    "effects" : [ ],
+    "spectralBlocked" : false,
+    "pendingDeathRoll" : null
+  }, {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ {
+      "id" : "hero",
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 3,
+        "slots" : 6
+      },
+      "armorTrack" : {
+        "on" : 0,
+        "slots" : 0
+      },
+      "permanentHp" : 0,
+      "effects" : [ ],
+      "lockedHp" : 0,
+      "spentUses" : [ ]
+    } ],
+    "removed" : [ ]
+  }, {
+    "type" : "cardStock",
+    "actorId" : "hero"
+  } ],
+  "dm" : [ ]
+}, {
+  "step" : "read",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "actorId" : "hero",
+    "saved" : true,
+    "name" : "Aria",
+    "testingCharacter" : false,
+    "disabled" : false,
+    "version" : "<id-1>",
+    "sheet" : {
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 3,
+        "slots" : 6
+      },
+      "effects" : [ ],
+      "notes" : "Keep me",
+      "spectralBlocked" : false,
+      "featureRevision" : 1
+    }
+  }
+}, {
+  "step" : "patch",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "actorId" : "hero",
+    "saved" : true,
+    "name" : "Aria",
+    "testingCharacter" : false,
+    "disabled" : false,
+    "version" : "<id-2>",
+    "sheet" : {
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 4,
+        "slots" : 6
+      },
+      "effects" : [ ],
+      "spectralBlocked" : false,
+      "featureRevision" : 1
+    }
+  }
+}, {
+  "step" : "patch",
+  "player" : [ {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ {
+      "id" : "hero",
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 4,
+        "slots" : 6
+      },
+      "armorTrack" : {
+        "on" : 0,
+        "slots" : 0
+      },
+      "permanentHp" : 0,
+      "effects" : [ ],
+      "lockedHp" : 0,
+      "spentUses" : [ ]
+    } ],
+    "removed" : [ ]
+  }, {
+    "type" : "cardStock",
+    "actorId" : "hero"
+  } ],
+  "dm" : [ ]
+}, {
+  "step" : "stale patch",
+  "status" : 409,
+  "contentType" : "application/json",
+  "body" : {
+    "error" : "The character sheet changed in another window. Latest sheet loaded; please reapply your edit.",
+    "sheet" : {
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 4,
+        "slots" : 6
+      },
+      "effects" : [ ],
+      "spectralBlocked" : false,
+      "featureRevision" : 1
+    },
+    "version" : "<id-2>"
+  }
+}, {
+  "step" : "read after patch",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "actorId" : "hero",
+    "saved" : true,
+    "name" : "Aria",
+    "testingCharacter" : false,
+    "disabled" : false,
+    "version" : "<id-2>",
+    "sheet" : {
+      "name" : "Aria",
+      "level" : 2,
+      "hp" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 4,
+        "slots" : 6
+      },
+      "effects" : [ ],
+      "spectralBlocked" : false,
+      "featureRevision" : 1
+    }
+  }
+}, {
+  "step" : "host notified of sheet changes",
+  "actors" : [ "hero" ]
+} ]
