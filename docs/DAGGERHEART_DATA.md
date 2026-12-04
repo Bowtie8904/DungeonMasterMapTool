@@ -645,6 +645,11 @@ new entry with the same data behaves the same:
   no card in the character's loadout declares it any more: the card was vaulted, or removed while another character's effect
   still binds the pool. A borrowed copy's pool empties once the card is no longer borrowed. Every effect bound to the emptied
   pool ends. Invisibility uses it for its tokens.
+- **Transformations that swap the ancestry.** A transformation with a feature that has a `replaceAncestry` step (Shapeshifter's
+  Change Shape) keeps one ancestry feature the player chooses. Creation, the testing build, the Mancer and the sheet ask for that
+  feature because of the step.
+- **Linked damage.** An attack option whose `outgoingDamage` adds `linkedDamage` (Rage Up) names its source on the roll
+  (`linkedDamageSource:<sheet key>`), and the damage roll shows that source.
 
 ## Saved automation state
 
