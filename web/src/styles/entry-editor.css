@@ -1,6 +1,5 @@
 /* The catalog entry editor in the DM compendium (web/src/entry-editor). */
 
-/* Task CE4: the entry editor in the DM compendium (web/src/entry-editor). */
 .ee-toolbar { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .ee-editor { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr; }
 .ee-list-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-right: 1px solid var(--border); overflow-y: auto; background: var(--panel); }
@@ -37,7 +36,7 @@
 .ee-op { color: var(--muted); }
 .ee-chip { display: inline-block; padding: 2px 8px; border: 1px dashed var(--accent-border); border-radius: 999px; font-size: 12px; }
 .ee-formula, .ee-json { font-family: monospace; width: 100%; box-sizing: border-box; }
-/* The app-wide rule above styles only text and password inputs; the editor's text areas and number/search fields need it too. */
+/* The base button and input rule (base.css) styles only text and password inputs; the editor's text areas and number/search fields need it too. */
 .ee-editor textarea, .ee-editor input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']) {
   background: var(--control-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: inherit;
 }
@@ -64,7 +63,7 @@
 .ee-rule-name { flex: 1; min-width: 160px; font-weight: 600; }
 .ee-rule-part h4, .ee-texts h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: .08em; color: var(--accent); }
 .ee-offer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
-/* Task CE7: the "When" sentence with its dropdowns in the text. */
+/* The "When" sentence with its dropdowns in the text. */
 .ee-when-sentence { margin: 2px 0 4px; font-size: 14px; line-height: 2.3; }
 .ee-when-sentence select, .ee-when-sentence .ee-inline { display: inline-flex; vertical-align: baseline; margin: 0 2px; }
 .ee-when-toggle { display: inline-flex; align-items: center; gap: 4px; margin: 0 2px; }
@@ -97,7 +96,7 @@
 .ee-picker-card.disabled { opacity: .55; }
 .ee-picker-card span { font-size: 12px; color: var(--muted); }
 .ee-count { color: var(--muted); font-size: 11px; }
-/* Task CE5: the Test it tab. */
+/* The Test it tab. */
 .ee-test-intro { margin: 0 0 8px; }
 .ee-test-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
 .ee-test-panel { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--panel); min-width: 0; }

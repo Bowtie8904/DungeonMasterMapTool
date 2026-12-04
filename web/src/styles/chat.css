@@ -138,7 +138,7 @@ button.share-icon:disabled { opacity: .25; }
 .roll-source-preview > strong { display: block; color: var(--accent); margin: 4px 0 8px; }
 .source-preview-detail { color: var(--muted); margin: 0 0 8px; }
 .action-source-anchor { display: block; }
-/* In a roll card the anchor stands where its button stood: it fills the row (a v2 trigger's flex row too), so every button is full-width and centred. */
+/* In a roll card the anchor stands where its button stood: it fills the row (an automation trigger's flex row too), so every button is full-width and centred. */
 .roll-actions .action-source-anchor { flex: 1 1 100%; min-width: 0; width: 100%; }
 .action-source-anchor > button:disabled { pointer-events: none; }
 .action-source-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -150,7 +150,7 @@ button.share-icon:disabled { opacity: .25; }
 .roll-note > span:first-child { font-weight: 600; }
 .roll-note > span + span::before { content: ": "; }
 .whisper-label { display: inline-block; padding: 1px 6px; border: 1px solid var(--whisper-label-border); border-radius: 4px; background: var(--whisper-label-bg); color: var(--whisper-label-text); font-size: 11px; font-weight: 600; }
-/* DM chat page (task DC3): the DM window's rail flyout (320 px) and pop-out (380 x 640). */
+/* DM chat page: the DM window's rail flyout (320 px) and pop-out (380 x 640). */
 .dm-chat { height: 100%; display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
 .dm-chat .log { padding: 8px; }
 .dm-chat .composer { padding: 8px; gap: 6px; }
