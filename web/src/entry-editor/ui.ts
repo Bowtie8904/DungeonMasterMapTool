@@ -6,7 +6,7 @@ import { el } from '../login';
 
 export { el };
 
-export function button(text: string, onClick: () => void | Promise<void>, props: { class?: string; ariaLabel?: string; title?: string; disabled?: boolean } = {}): HTMLButtonElement {
+export function button(text: string, onClick: () => unknown, props: { class?: string; ariaLabel?: string; title?: string; disabled?: boolean } = {}): HTMLButtonElement {
   const item = el('button', { type: 'button', ...props.class && { class: props.class }, ...props.title && { title: props.title } }, text);
   if (props.ariaLabel) item.setAttribute('aria-label', props.ariaLabel);
   if (props.disabled) item.disabled = true;

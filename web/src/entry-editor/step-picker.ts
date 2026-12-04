@@ -44,7 +44,7 @@ export function openStepPicker(options: PickerOptions): HTMLDialogElement {
   const previous = document.activeElement;
   const families = pickerFamilies(options.where);
   const dialog = el('dialog', { class: 'app-message-dialog ee-picker' });
-  dialog.setAttribute('aria-label', EDITOR_WORDS.addStep);
+  dialog.setAttribute('aria-label', words(EDITOR_WORDS.pickerTitle, { name: options.behaviour }));
   const nav = el('div', { class: 'ee-picker-families', role: 'tablist' });
   const cards = el('div', { class: 'ee-picker-cards' });
   const details = el('div', { class: 'ee-picker-details', role: 'region' });

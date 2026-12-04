@@ -4,6 +4,9 @@ import { openVariantDialog } from './variant-dialog';
 import type { CatalogObject } from './catalog-fields';
 import { convertCustomizedCopies } from './daggerheart/customized-copies';
 import { installHostTexts } from './daggerheart/text-catalog';
+import { EntryEditor } from './entry-editor/entry-editor';
+import { EDITOR_WORDS } from './entry-editor/editor-words';
+import { bearerHttp } from './entry-editor/host-api';
 
 /** Standalone content for the host's JavaFX WebView, not a player login or browser pop-out. */
 export function startDmCompendium(root: HTMLElement): void {
@@ -47,6 +50,28 @@ export function startDmCompendium(root: HTMLElement): void {
     },
   });
   body.append(panel.element);
+  // Task CE4: the entry editor, in the same window: "Edit entries" switches to it, "Back to the compendium" returns.
+  let editor: EntryEditor | undefined;
+  const toggle = el('button', { type: 'button', class: 'ee-open', title: EDITOR_WORDS.openHelp }, EDITOR_WORDS.open);
+  const toolbar = el('div', { class: 'ee-toolbar' }, toggle);
+  body.insertBefore(toolbar, panel.element);
+  toggle.addEventListener('click', async () => {
+    if (editor?.element.isConnected) {
+      if (!await editor.mayLeave()) return;
+      editor.element.remove();
+      body.append(panel.element);
+      toggle.textContent = EDITOR_WORDS.open;
+      await panel.reload();
+      return;
+    }
+    if (!editor) {
+      editor = new EntryEditor(bearerHttp(token));
+      void editor.start();
+    }
+    panel.element.remove();
+    body.append(editor.element);
+    toggle.textContent = EDITOR_WORDS.back;
+  });
   let revision = '';
   let refreshing = false;
   // Task Q2: the DM's v1 customized copies convert to v2 once, here (the host has no v1 converter); rechecked when the catalog

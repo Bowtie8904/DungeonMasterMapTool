@@ -5,17 +5,29 @@
 
 import { isObject } from '../automation-v2/diagnostics';
 import {
-  buildCondition, describeCondition, offeredConditions, offeredQuantities, OPERATORS, parseCondition, ROLL_OUTCOMES,
-  type ConditionPattern, type Formula, type Operator, type Quantity, type RollOutcome,
+  buildCondition, describeCondition, offeredConditions, OPERATORS, parseCondition,
+  type ConditionPattern, type Formula, type FormulaPlace, type Operator, type Quantity, type RollOutcome,
 } from './expressions';
 import { CONDITION_KINDS, EVENT_FIELD_WORDS, OPERATOR_WORDS, OUTCOME_WORDS, TAG_WORDS, TEXT_VALUE_WORDS } from './expression-words';
 import { CONDITION_ROW_WORDS, EDITOR_WORDS, words } from './editor-words';
-import { formulaInput, formulaNames, formulaWords, namer, readableFormula, type FieldContext } from './field-controls';
+import { formulaInput, offeredAt, formulaNames, formulaWords, namer, readableFormula, type FieldContext } from './field-controls';
 import { splitPointer } from './model';
 import { button, el, focusKey, select } from './ui';
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Row = ConditionPattern;
+
+const conditionCache = new Map<string, Row[]>();
+/** `offeredConditions`, remembered per place (it runs the type checker on every candidate). */
+function conditionsAt(place: FormulaPlace): Row[] {
+  const key = JSON.stringify(place);
+  let list = conditionCache.get(key);
+  if (!list) {
+    if (conditionCache.size > 200) conditionCache.clear();
+    conditionCache.set(key, list = offeredConditions(place));
+  }
+  return list;
+}
 
 /** A condition that must stay set (an "If…" step's or an "Only continue if" step's): removing its last row makes it "always". */
 function isRequired(ctx: FieldContext, pointer: string): boolean {
@@ -88,7 +100,7 @@ function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row)
       return parts;
     }
     case 'flag': {
-      const offered = offeredConditions(ctx.place).filter((item): item is Extract<Row, { kind: 'flag' }> => item.kind === 'flag');
+      const offered = conditionsAt(ctx.place).filter((item): item is Extract<Row, { kind: 'flag' }> => item.kind === 'flag');
       const key = (item: Extract<Row, { kind: 'flag' }>) => 'field' in item ? `field:${item.field}` : `fact:${item.fact}`;
       const list = offered.some(item => key(item) === key(row)) ? offered : [row, ...offered];
       const control = focusKey(select(list.map(item => ({ value: key(item), label: capitalize(rowWords(ctx, { ...item, not: undefined } as Row) ?? key(item)) })),
@@ -144,7 +156,7 @@ function rowControls(ctx: FieldContext, row: Row, at: string, change: (row: Row)
     case 'compare': {
       const simple = simpleCompare(row);
       if (!simple) return [chip(ctx, row)];
-      const offered = offeredQuantities(ctx.place).filter(quantity => !['domainCards', 'training', 'rollRecord'].includes(quantity.kind));
+      const offered = offeredAt(ctx.place).filter(quantity => !['domainCards', 'training', 'rollRecord'].includes(quantity.kind));
       const list = offered.some(quantity => quantityKey(quantity) === quantityKey(simple.of)) ? offered : [simple.of, ...offered];
       const describe = (of: Quantity) => capitalize(describeCondition({ kind: 'compare', left: { kind: 'based', of, steps: [] }, operator: '==', right: { kind: 'fixed', value: 0 } },
         formulaNames(ctx.names), namer(ctx.names))?.replace(/ is 0$/, '') ?? of.kind);
@@ -270,7 +282,7 @@ export function conditionEditor(ctx: FieldContext, pointer: string, label: strin
   }
 
   // "+ Add a condition": one example of each row the validator accepts here, grouped.
-  const examples = offeredConditions(ctx.place).filter(row => row.kind !== 'always');
+  const examples = conditionsAt(ctx.place).filter(row => row.kind !== 'always');
   const seen = new Set<string>();
   const groups = new Map<string, Array<{ value: string; label: string }>>();
   examples.forEach((row, i) => {
@@ -305,6 +317,5 @@ export function conditionEditor(ctx: FieldContext, pointer: string, label: strin
     formulaBox.querySelector('input')?.addEventListener('change', () => ctx.refresh());
     box.append(el('div', { class: 'ee-expert-formula' }, el('small', {}, EDITOR_WORDS.conditionFormula), formulaBox));
   }
-  void ROLL_OUTCOMES;
   return box;
 }

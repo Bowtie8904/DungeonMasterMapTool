@@ -12,7 +12,6 @@ import { newRule, newStep } from './player-texts';
 import { randomId } from '../random-id';
 
 export type Json = unknown;
-type Container = Record<string, unknown> | unknown[];
 
 /** The keys of a JSON Pointer (`/a/b~1c/0` -> `a`, `b/c`, `0`). */
 export function pointerKeys(pointer: string): string[] {

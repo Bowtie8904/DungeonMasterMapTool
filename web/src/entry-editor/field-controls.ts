@@ -163,6 +163,18 @@ function quantityLabel(quantity: Quantity, names: SummaryNames): string {
   return capitalize(describeNumber({ kind: 'based', of: quantity, steps: [] }, formulaNames(names), namer(names)) ?? VALUE_WORDS.custom);
 }
 
+const offeredCache = new Map<string, Quantity[]>();
+/** `offeredQuantities`, remembered per place (it runs the type checker on every candidate). */
+export function offeredAt(place: FormulaPlace): Quantity[] {
+  const key = JSON.stringify(place);
+  let list = offeredCache.get(key);
+  if (!list) {
+    if (offeredCache.size > 200) offeredCache.clear();
+    offeredCache.set(key, list = offeredQuantities(place));
+  }
+  return list;
+}
+
 /** Quantities that need a name typed in (a domain, a training option) are not offered as plain choices. */
 const NAMED = new Set(['domainCards', 'training', 'rollRecord']);
 
@@ -194,7 +206,7 @@ export function numberControl(ctx: FieldContext, pointer: string, field: Pick<Fi
     const form = old?.form ?? 'plain';
     if (next === 'fixed') ctx.model.set(pointer, 1, true);
     else if (next === 'based') {
-      const first = offeredQuantities(ctx.place).find(quantity => !NAMED.has(quantity.kind)) ?? { kind: 'level' } as Quantity;
+      const first = offeredAt(ctx.place).find(quantity => !NAMED.has(quantity.kind)) ?? { kind: 'level' } as Quantity;
       ctx.model.set(pointer, buildNumber({ pattern: basedPattern({ of: first, times: 1, plus: 0 }), form: form === 'plain' ? 'expr' : form }), true);
     } else if (next.startsWith('option:')) {
       const option = (field.options ?? []).find(item => `option:${String(item.value)}` === next);
@@ -222,7 +234,7 @@ export function numberControl(ctx: FieldContext, pointer: string, field: Pick<Fi
   }
   const simple = simpleBased(pattern);
   if (simple) {
-    const offered = offeredQuantities(ctx.place).filter(quantity => !NAMED.has(quantity.kind));
+    const offered = offeredAt(ctx.place).filter(quantity => !NAMED.has(quantity.kind));
     const list = offered.some(quantity => quantityKey(quantity) === quantityKey(simple.of)) ? offered : [simple.of, ...offered];
     const quantity = focusKey(select(list.map(item => ({ value: quantityKey(item), label: quantityLabel(item, ctx.names) })),
       quantityKey(simple.of), `${field.name}: ${NUMBER_KINDS.based.name}`), `${pointer}#of`);
@@ -530,6 +542,9 @@ export function fieldControl(ctx: FieldContext, pointer: string, field: FieldDes
       const fields = field.fields ?? (field.shape ? SHAPES[field.shape].fields : {});
       const value = ctx.model.get(pointer);
       if (value !== undefined && !isObject(value)) return customChip(ctx, pointer, field.name, VALUE_WORDS.custom);
+      // An unset group is added on request (its fields may nest the same shape again, such as a linked effect).
+      if (value === undefined) return el('div', { class: 'ee-inline' }, el('span', { class: 'ee-muted' }, EDITOR_WORDS.notSet),
+        button(EDITOR_WORDS.add, () => ctx.model.set(pointer, {}, true), { ariaLabel: `${EDITOR_WORDS.add}: ${field.name}` }));
       const box = el('fieldset', { class: 'ee-group' }, el('legend', {}, field.name));
       box.append(...fieldRows(ctx, pointer, fields, value ?? {}));
       return box;
