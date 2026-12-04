@@ -1,5 +1,5 @@
 {
- "description": "Written by web/src/automation/i-am-the-weapon.test.ts (I_AM_THE_WEAPON_FIXTURE=1) from a copy of an affected character (i-am-the-weapon-v1-sheet.json) migrated with the shipped catalogs: the sheet the host holds and the browser's Evasion. Asserted by IAmTheWeaponHostTest.",
+ "description": "Frozen test data (its writer and source sheet are gone): a character affected by the generated-weapon Evasion buff, as the one-time v2 migration left it and as the browser saved it afterwards, with the Evasion the browser showed. The sheets are self-contained (no catalog is read). Asserted by IAmTheWeaponHostTest.",
  "cases": [
   {
    "name": "migrated, as written (not opened in the browser since)",
