@@ -1,0 +1,20 @@
+{
+ "id": "test-shield-caster-class-plain-shield-path-foundation",
+ "name": "Test Shield Caster Class: Plain Shield Path",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "A fictional subclass without automation, so the class can be built.",
+ "parent": "Test Shield Caster Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Plain Shield Path Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

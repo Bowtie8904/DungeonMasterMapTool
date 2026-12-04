@@ -1,0 +1,20 @@
+{
+ "id": "test-shapechange-class-plain-shape-path-foundation",
+ "name": "Test Shapechange Class: Plain Shape Path",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "A fictional subclass without automation, so the class can be built.",
+ "parent": "Test Shapechange Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Plain Shape Path Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

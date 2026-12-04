@@ -1,0 +1,20 @@
+{
+ "id": "test-grouped-feature-class-plain-group-path-foundation",
+ "name": "Test Grouped Feature Class: Plain Group Path",
+ "kind": "subclass",
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "A fictional subclass without automation, so the class can be built.",
+ "parent": "Test Grouped Feature Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Plain Group Path Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}
