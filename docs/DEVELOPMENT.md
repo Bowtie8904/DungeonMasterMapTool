@@ -145,7 +145,7 @@ text as game text.
 
 Each new key goes into the key list `src/main/resources/daggerheart/texts-keys.json`, with its kind and placeholders,
 and its text into `texts.json`. The key list is the only one: the host reads it as `TextCatalog.KEYS` and the browser
-imports it as `TEXT_KEYS`. `text-catalog.test.ts` and `TextCatalogTest` check that `texts.json` matches it. Name keys after where the text shows and what it says
+imports it as `TEXT_KEYS`. `production-data-validity.test.ts` and `ProductionDataValidityTest` check that `texts.json` matches it; after adding a key, rerun `node web/scripts/generate-test-texts.mjs` for the test texts (see "Test data"). Name keys after where the text shows and what it says
 (`sheet.header.shortRest`, `sheet.notConnected.roll`), not after the code that reads it.
 
 **Dependency rules are tested.**
@@ -165,6 +165,35 @@ imports it as `TEXT_KEYS`. `text-catalog.test.ts` and `TextCatalogTest` check th
   and no production module imports from `web/src/test-support/`, which holds the test fixtures and helpers. Where the engine
   needs the game, the game passes it in: the game registers its text catalog as the engine's `TextSource`
   (`automation/text-source.ts`), and the persisted state's shape and limits live in the engine (`automation/state.ts`).
+
+## Test data
+
+`dmmap-daggerheart/` is production data: it changes often, with fixes, and no test may need adjusting for that.
+
+- **No test depends on the content of `dmmap-daggerheart/`**, neither its catalogs nor the wording of its `texts.json`.
+  Tests check functionality and format, never the real wording.
+- **Test catalogs:** `src/test/resources/test-catalogs/` is a catalog folder in the real format (one folder per category,
+  one file per entry) holding small, fictional entries named after the mechanism they exercise ("Test Linked Lantern",
+  "Test Pool Card"). Both sides read it: `TestCatalogs` (Java: `read`, `entry`, `copy`, `copyAll`, `write`) and
+  `web/src/test-support/test-catalogs.ts` (`testCatalog`, `testCatalogText`, `testEntry`, `testCatalogFiles`,
+  `testRulesData`). A generic mechanism (item linking, pools, a step type, a resource track, a format) is tested once,
+  with one such entry, not once per real entry that uses it. Specific behaviour (summoner circles, say) gets its own
+  test-owned entry modelled on the mechanism. Add entries as needed; never copy a production entry. `TestCatalogsTest` and
+  `test-catalogs.test.ts` check that every test entry validates.
+- **Test texts:** `src/test/resources/test-catalogs/texts.json` holds every key of `texts-keys.json` with neutral wording
+  derived from the key and its placeholders (`"report.spent {cost}"`). It is the texts in use in every test (`web/src/test-setup.ts`;
+  `TestTextsExtension` on the host). A test that checks a shown text compares it with `sharedText(key, ...)` of the texts
+  in use, never with a literal. After adding a key to `texts-keys.json`, run `node web/scripts/generate-test-texts.mjs`
+  (it keeps existing test texts); the two catalog tests fail until then.
+- **The one exception:** `ProductionDataValidityTest` and `web/src/production-data-validity.test.ts` read the production
+  folder, and only check that every file parses, every entry passes the catalog and automation validators, the files are
+  in the host's write format and `texts.json` holds exactly the known keys and placeholders. They never assert content,
+  counts or wording.
+- **Migration:** `src/test/resources/production-data-allowlist.txt` (Java, simple class names) and
+  `web/src/production-data-allowlist.json` (web, paths) list the tests not yet moved off the production data; a listed test
+  still gets the shipped texts. `ProductionDataGuardTest` and `production-data-guard.test.ts` report any other test that reads
+  the production data (`LiveCatalogs`, `catalog-fixtures`, `entry-catalog` or a `dmmap-daggerheart` path; all deprecated).
+  The lists only shrink: remove an entry once the test passes without them. When both are empty, switch the guards to strict.
 
 ## Recipes
 

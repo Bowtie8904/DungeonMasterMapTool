@@ -178,5 +178,5 @@ CE4 needs all three.
   final: nothing regenerates the maintained catalogs from the v1 archive any more (the `automation:rewrite-catalogs` script
   and its `--check` are retired), so automation the DM adds to an entry that had none in v1 (A Soldier's Bond was the first)
   is kept. Every shipped file is checked to validate, to hold v2 automation only and to be in the host's write format
-  (`web/src/automation/shipped-catalogs.test.ts`, `ShippedCatalogFilesTest`), so a save never changes another file.
+  (`web/src/production-data-validity.test.ts`, `ProductionDataValidityTest`), so a save never changes another file.
   See [DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#maintaining-the-maintained-catalogs).

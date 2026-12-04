@@ -254,7 +254,7 @@ endpoints above. It does not have a format of its own.
   replaces: the same line break (CRLF or LF) and indentation unit, `"key": value`, one array item or key per line, `[]` and
   `{}` for empty containers, a final line break. An entry laid out by hand with short objects or arrays on one line is
   therefore re-laid out over more lines, with the same content and key order; every maintained file is already in this
-  layout (`shipped-catalogs.test.ts` and `ShippedCatalogFilesTest` keep it so). The hidden `_editorOriginal` snapshot
+  layout (`production-data-validity.test.ts` and `ProductionDataValidityTest` keep it so). The hidden `_editorOriginal` snapshot
   (the entry's earlier version, which relinks sheets still using an old name or old values) is taken from the file, not
   from the editor: a save keeps an existing snapshot as it is (ten maintained weapon and armor entries carry one), and a
   save that renames an entry without one records the entry as it was before, so characters still carrying the old name
@@ -328,7 +328,7 @@ category name, and `texts.json` is never read as a catalog.
 
 The code's key list (kind and allowed placeholders per key) is the one file `src/main/resources/daggerheart/texts-keys.json`:
 the host reads it from the classpath as `TextCatalog.KEYS`, and `web/src/daggerheart/text-catalog.ts` imports it as
-`TEXT_KEYS`. `text-catalog.test.ts` and `TextCatalogTest` check the shipped `texts.json` against it, and
+`TEXT_KEYS`. `production-data-validity.test.ts` and `ProductionDataValidityTest` check the shipped `texts.json` against it, and
 `texts-validation-cases.json` pins identical validation messages and lookups on both sides. Adding a key means adding it
 to `texts-keys.json` and `texts.json` together.
 
@@ -340,8 +340,8 @@ problem. Task TX2c (user decision 2026-12-04): a catalog folder without `texts.j
 replaced. Hosting without any catalog folder still starts, without catalogs and with the shipped texts (the application carries a
 copy of the shipped file, `/daggerheart/texts.json` on its classpath). There is no fallback wording in code. The browser loads the
 same file from `GET /api/texts` (players, the DM's compendium and DM-opened sheets, and the DM chat page; ETag and `no-cache`
-like the catalogs) once when a page connects, before it shows anything (`installHostTexts`, retried with the connection's backoff after a failure), so no roll waits for it; tests and the
-command-line tools install the shipped file (`text-catalog-node.ts`). The shipped file updates like an entry file (see "Shipped
+like the catalogs) once when a page connects, before it shows anything (`installHostTexts`, retried with the connection's backoff after a failure), so no roll waits for it; the
+command-line tools install the shipped file (`text-catalog-node.ts`), tests the test texts (see "Test data" in `docs/DEVELOPMENT.md`). The shipped file updates like an entry file (see "Shipped
 catalogs and app updates"): an unchanged copy takes the new version, an edited one is kept and listed.
 
 ### Catalog validation
@@ -352,7 +352,7 @@ larger than 8 MB, or an old single file that lacks an `entries` list cannot be u
 JSON syntax, its line and column. Fix the file and reload. Other validation problems do not block loading; the host logs
 `Catalog validation warning:` with the category (`items.json`), entry index, ID, name and field path; the entry's file is
 `<category>/<id>.json`. Saving an entry in the app (and Customize copy) rejects the same problems
-before writing. To check every maintained catalog, run `mvn "-Dtest=CatalogFilesTest" test` from the project root.
+before writing. To check every maintained catalog, run `mvn "-Dtest=ProductionDataValidityTest" test` from the project root.
 
 Validation requires the envelope fields above, entry IDs of 1-128 letters, digits, underscores or hyphens, unique IDs,
 and names unique within a category (subclass stages may share a name). It also checks each category's required statistics,
@@ -430,7 +430,7 @@ normally in the catalog editor ([CATALOG_EDITOR.md](CATALOG_EDITOR.md)), which s
 regenerates or overwrites them.
 
 Every shipped file must stay valid, v2 only and in the format the host writes, so an editor save never changes another file.
-`web/src/automation/shipped-catalogs.test.ts` (browser validators, `npm test`) and `ShippedCatalogFilesTest` (host loading and
+`web/src/production-data-validity.test.ts` (browser validators, `npm test`) and `ProductionDataValidityTest` (host loading and
 validation, and the host's own writer, `mvn test`) check that. A file edited by hand must keep that layout: one value per line,
 `"key": value`, `[]` and `{}` for empty containers, the file's indentation unit and line break, and a final line break.
 
@@ -670,7 +670,7 @@ Maintain entries and automation directly in the entry files of `dmmap-daggerhear
 Keep ids unique within each category and keep the envelope at `"version": 2` with only v2 automation sources (a source without
 `rules` fails with diagnostic code `v1-source` and does not run). Every v2 source must validate against the
 [schema reference](AUTOMATION_V2_SCHEMA.md); run `npm test` in `web` (the catalog and coverage tests load every
-maintained entry) and `mvn "-Dtest=CatalogFilesTest" test` after a catalog change. The catalog is application content, not
+maintained entry) and `mvn "-Dtest=ProductionDataValidityTest" test` after a catalog change. The catalog is application content, not
 campaign/user data. Changing a catalog's automation or text is not a remote/online compatibility-version change, and no
 application setting is involved.
 
