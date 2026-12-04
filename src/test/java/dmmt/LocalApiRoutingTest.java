@@ -92,9 +92,7 @@ class LocalApiRoutingTest {
     void previousMapControlRejectsUnsavedContentAndBusyOperationsWithoutOpeningDialogs() throws Exception {
         var app = fixture();
         FxApiDispatcher.call(() -> {
-            Method createHost = app.getClass().getDeclaredMethod("createBrowserHost");
-            createHost.setAccessible(true);
-            var host = (dmmt.ui.MapBrowser.Host) createHost.invoke(app);
+            var host = app.library.createBrowserHost();
             var settings = (AppSettings) get(app, "preferences");
             var recent = new dmmt.service.RecentMaps(settings);
             recent.record(temp.resolve("maps").resolve("Test.dmmap"));

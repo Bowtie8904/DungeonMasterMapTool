@@ -777,12 +777,12 @@ final class MapSessionController {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Add image layer");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.png", "*.jpg", "*.jpeg", "*.webp"));
-        app.applyInitialImportDirectory(chooser);
+        app.library.applyInitialImportDirectory(chooser);
         List<File> files = chooser.showOpenMultipleDialog(stage);
         if (files == null || files.isEmpty()) {
             return;
         }
-        app.rememberImportDirectory(files.get(0).toPath().getParent());
+        app.library.rememberImportDirectory(files.get(0).toPath().getParent());
         for (File file : files) {
             addImageLayerFromFile(file.toPath());
         }

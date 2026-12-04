@@ -1,0 +1,592 @@
+package dmmt;
+
+import dmmt.model.DmProject;
+import dmmt.model.MultiLevelManifest;
+import dmmt.remote.RemoteHostingController;
+import dmmt.remote.RemoteConnectionController;
+import dmmt.ui.RemoteSessionPanel;
+import dmmt.service.BatchImportService;
+import dmmt.service.DuplicateCheckService;
+import dmmt.service.MapExportService;
+import dmmt.service.MapLibraryService;
+import dmmt.service.MapTagService;
+import dmmt.service.MultiLevelService;
+import dmmt.service.RecentMaps;
+import dmmt.service.Tuning;
+import dmmt.ui.Dialogs;
+import dmmt.ui.DuplicateMapsDialog;
+import dmmt.ui.Icons;
+import dmmt.ui.MapBrowser;
+import dmmt.ui.MapLocationDialog;
+import dmmt.ui.MapTagsDialog;
+import javafx.application.Platform;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Tooltip;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
+import javafx.stage.FileChooser;
+import dmmt.render.ImagePyramidStore;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * The map library sidebar and its actions: the map and token browsers, the browser host, importing dd2vtt maps
+ * (single, folder and batch, with duplicate checks), exporting, rotating and tagging maps, and the remembered
+ * import directory.
+ * <p>Runs on the JavaFX application thread; imports and exports run in the background.
+ */
+final class LibraryActions {
+    private final DungeonMasterMapToolApplication app;
+    static final String PREF_LAST_IMPORT_DIRECTORY = "import.lastDirectory";
+    VBox librarySidebar;
+    ToggleButton tokenBrowserToggle;
+    ToggleButton mapBrowserToggle;
+
+    LibraryActions(DungeonMasterMapToolApplication app) {
+        this.app = app;
+    }
+
+    VBox createLibrarySidebar() {
+        app.mapBrowser = new MapBrowser(app.mapLibrary, createBrowserHost(), new RecentMaps(app.preferences));
+        app.mapBrowser.addAction(app.mapSession.createAutoSaveMenu());
+        app.tokenBrowser = new dmmt.ui.TokenBrowser(app.tokenLibrary, app.tokenEditing::tokenDefinitionChanged);
+        mapBrowserToggle = new ToggleButton("Maps");
+        mapBrowserToggle.setGraphic(Icons.icon(MaterialDesignM.MAP_OUTLINE));
+        tokenBrowserToggle = new ToggleButton("Tokens");
+        tokenBrowserToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignA.ACCOUNT_CIRCLE_OUTLINE));
+        app.controls.sessionToggle = new ToggleButton("DM Link");
+        app.controls.sessionToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignL.LAN_CONNECT));
+        app.controls.sessionToggle.getProperties().put("remote.lifecycle", true);
+        app.sessionPanel = new RemoteSessionPanel(new RemoteSessionPanel.Actions() {
+            @Override public RemoteHostingController host() { return app.remoteSession.remoteHostingController; }
+            @Override public RemoteConnectionController client() { return app.remoteSession.remoteConnectionController; }
+            @Override public java.util.concurrent.CompletableFuture<RemoteHostingController.Details> start(
+                    RemoteHostingController.Configuration configuration) {
+                return app.remoteSession.startRemoteHosting(configuration);
+            }
+            @Override public void connect(RemoteConnectionController.Configuration configuration, String code) {
+                app.remoteSession.connectRemoteSession(configuration, code);
+            }
+            @Override public void disconnect() { app.remoteSession.disconnectRemoteSession(); }
+        }, app.remoteSession.defaultRemoteSessionStorage(), app.remoteSession.remoteSessionWorker());
+        app.sessionScroll = new ScrollPane(app.sessionPanel);
+        app.sessionScroll.setFitToWidth(true);
+        app.sessionScroll.getStyleClass().add("session-scroll");
+        app.sessionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        app.controls.onlineToggle = new ToggleButton("Online Play");
+        app.controls.onlineToggle.setGraphic(Icons.icon(org.kordamp.ikonli.materialdesign2.MaterialDesignE.EARTH));
+        app.onlinePlay.createOnlinePlay();
+        ToggleGroup libraryTabs = new ToggleGroup();
+        mapBrowserToggle.setToggleGroup(libraryTabs);
+        tokenBrowserToggle.setToggleGroup(libraryTabs);
+        app.controls.sessionToggle.setToggleGroup(libraryTabs);
+        app.controls.onlineToggle.setToggleGroup(libraryTabs);
+        mapBrowserToggle.setSelected(true);
+        HBox tabs = new HBox(mapBrowserToggle, tokenBrowserToggle, app.controls.sessionToggle, app.controls.onlineToggle);
+        for (ToggleButton tab : List.of(mapBrowserToggle, tokenBrowserToggle)) {
+            tab.setMaxWidth(Double.MAX_VALUE);
+            tab.setMinWidth(Region.USE_PREF_SIZE);
+            HBox.setHgrow(tab, Priority.ALWAYS);
+        }
+        app.controls.sessionToggle.setTooltip(new Tooltip("DM Link: let another DM control this app over the LAN"));
+        app.controls.onlineToggle.setTooltip(new Tooltip("Online Play: campaigns, players and the browser session"));
+        for (ToggleButton tab : List.of(app.controls.sessionToggle, app.controls.onlineToggle)) {
+            tab.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            tab.getStyleClass().add("library-icon-tab");
+            tab.setMinWidth(Region.USE_PREF_SIZE);
+        }
+        tabs.getStyleClass().add("library-tabs");
+        librarySidebar = new VBox(tabs, app.mapBrowser);
+        librarySidebar.setPrefWidth(290);
+        VBox.setVgrow(app.mapBrowser, Priority.ALWAYS);
+        VBox.setVgrow(app.tokenBrowser, Priority.ALWAYS);
+        VBox.setVgrow(app.sessionScroll, Priority.ALWAYS);
+        VBox.setVgrow(app.onlineScroll, Priority.ALWAYS);
+        libraryTabs.selectedToggleProperty().addListener((obs, was, selected) -> {
+            if (selected == null) {
+                libraryTabs.selectToggle(mapBrowserToggle);
+                return;
+            }
+            if (selected == mapBrowserToggle || selected == tokenBrowserToggle) {
+                app.preferences.put(DungeonMasterMapToolApplication.PREF_LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
+            }
+            if (selected == app.controls.onlineToggle) app.onlinePanel.show();
+            librarySidebar.getChildren().set(1, selected == tokenBrowserToggle ? app.tokenBrowser
+                    : selected == app.controls.sessionToggle ? app.sessionScroll
+                    : selected == app.controls.onlineToggle ? app.onlineScroll : app.mapBrowser);
+        });
+        libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.preferences.get(DungeonMasterMapToolApplication.PREF_LIBRARY_LAST_TAB, "maps"))
+                ? tokenBrowserToggle : mapBrowserToggle);
+        app.dmControlVisibility.register("tokens.browser", tokenBrowserToggle);
+        app.dmControlVisibility.register("session.browser", app.controls.sessionToggle);
+        app.dmControlVisibility.register("online.browser", app.controls.onlineToggle);
+        app.dmControlVisibility.register("online.chat", app.chatSection.railButton());
+        app.dmControlVisibility.register("online.measure", app.controls.dmSections.get("measure").railButton());
+        app.dmControlVisibility.register("online.compendium", app.controls.compendiumButton);
+        app.dmControlVisibility.register("online.files", app.controls.filesSection.railButton());
+        app.dmControlVisibility.register("online.customEffects", app.controls.customEffectsButton);
+        app.handoutsPanel.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
+        app.onlinePanel.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
+        app.dmControlVisibility.register("online.party", app.onlinePanel.partyDock().openToggle());
+        app.dmControlVisibility.register("online.party.showDisabled", app.onlinePanel.partyDock().showDisabledToggle());
+        if (app.fearOverlay != null) app.fearOverlay.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
+        app.tokenBrowser.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
+        dmmt.ui.PartyDock partyDock = app.onlinePanel.partyDock();
+        partyDock.pinnedProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_PINNED, false));
+        partyDock.showDisabledProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, false));
+        partyDock.pinnedProperty().addListener((obs, oldValue, value) ->
+                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PARTY_PINNED, value));
+        partyDock.showDisabledProperty().addListener((obs, oldValue, value) ->
+                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, value));
+        app.controls.placePartyDock(partyDock);
+        app.leftColumn = new VBox(librarySidebar);
+        app.leftColumn.getStyleClass().add("left-column");
+        app.leftColumn.setPrefWidth(290);
+        VBox.setVgrow(librarySidebar, Priority.ALWAYS);
+        app.controls.applySectionVisibility();
+        return librarySidebar;
+    }
+
+    MapBrowser.Host createBrowserHost() {
+        return new MapBrowser.Host() {
+            @Override
+            public void newMap() {
+                app.mapSession.handleNewMap();
+            }
+
+            @Override
+            public void newMapIn(Path folder) {
+                app.mapSession.handleNewMapIn(folder);
+            }
+
+            @Override
+            public void importMap(Path suggestedFolder) {
+                handleImportDd2vtt(suggestedFolder);
+            }
+
+            @Override
+            public void importMapFolder(Path suggestedFolder) {
+                handleImportDd2vttFolder(suggestedFolder);
+            }
+
+            @Override
+            public void saveMap() {
+                app.mapSession.handleSave();
+            }
+
+            @Override
+            public void rotateMap(boolean clockwise) {
+                rotateMapInPlace(clockwise);
+            }
+
+            @Override
+            public void openMap(Path mapFile) {
+                app.mapSession.openMapFromLibrary(mapFile);
+            }
+
+            @Override
+            public Path currentMapFile() {
+                return app.mapSession.openMapFile();
+            }
+
+            @Override
+            public String currentLevelName() {
+                MultiLevelManifest.Level level = app.mapSession.currentLevel();
+                return level == null ? null : level.getName();
+            }
+
+            @Override
+            public List<MapBrowser.PlayerLocation> playerLocations() {
+                if (!app.onlineMaps.onlineHosted() || app.state.getProject() == null) return List.of();
+                OnlineMapCoordinator.OnlinePlayerMap live = app.onlineMaps.currentOnlineMap();
+                List<OnlineMapCoordinator.OnlinePlayerMap> maps = new ArrayList<>();
+                if (app.onlineMaps.onlineMapOccupied(live.key(), live.key())) maps.add(live);
+                for (OnlineMapCoordinator.ParkedOnlineMap entry : app.onlineMaps.onlinePlayerMaps.values()) maps.add(entry.map);
+                List<MapBrowser.PlayerLocation> locations = new ArrayList<>();
+                for (OnlineMapCoordinator.OnlinePlayerMap map : maps) {
+                    if (map.target() == null) continue;
+                    Path file = map.target().manifest() == null ? map.target().file() : map.target().manifest();
+                    String names = app.onlineMaps.onlinePlayerMaps.isEmpty() ? "" : app.onlineMaps.onlinePlayerNamesOn(map.key(), live.key());
+                    locations.add(new MapBrowser.PlayerLocation(file, map.levelName(), names));
+                }
+                return locations;
+            }
+
+            @Override
+            public void importMultiLevelMap(Path suggestedFolder) {
+                app.multiLevel.handleImportMultiLevel(suggestedFolder);
+            }
+
+            @Override
+            public void mergeIntoMultiLevelMap(List<MapLibraryService.Entry> maps) {
+                app.multiLevel.handleMergeIntoMultiLevel(maps);
+            }
+
+            @Override
+            public void manageLevels(Path manifestFile) {
+                app.multiLevel.handleManageLevels(manifestFile);
+            }
+
+            @Override
+            public void manageTags(List<MapLibraryService.Entry> maps) {
+                handleManageTags(maps);
+            }
+
+            @Override
+            public void exportMaps(List<MapLibraryService.Entry> maps) {
+                handleExportMaps(maps);
+            }
+
+            @Override
+            public void dropMapOnMap(List<MapLibraryService.Entry> dragged, MapLibraryService.Entry target) {
+                app.multiLevel.handleDropMapOnMap(dragged, target);
+            }
+
+            @Override
+            public void dissolveMultiLevel(Path manifestFile) {
+                app.multiLevel.handleDissolveMultiLevel(manifestFile);
+            }
+
+            @Override
+            public void runLibraryOperation(String busyMessage, Path affectedPath, MapBrowser.LibraryOperation operation,
+                                            Consumer<MapLibraryService.Result> onDone) {
+                app.mapSession.runLibraryOperation(busyMessage, affectedPath, operation, onDone);
+            }
+        };
+    }
+
+    void rotateMapInPlace(boolean clockwise) {
+        if (clockwise) {
+            app.editorHistory.execute("Rotate map right",
+                    () -> app.rotationService.rotateClockwise(app.state.getProject()),
+                    () -> app.rotationService.rotateCounterClockwise(app.state.getProject()));
+            app.status("Rotated map 90° clockwise.");
+        } else {
+            app.editorHistory.execute("Rotate map left",
+                    () -> app.rotationService.rotateCounterClockwise(app.state.getProject()),
+                    () -> app.rotationService.rotateClockwise(app.state.getProject()));
+            app.status("Rotated map 90° counter-clockwise.");
+        }
+    }
+
+    record TagDialogData(List<String> tags, List<String> known) {
+    }
+
+    void handleManageTags(List<MapLibraryService.Entry> maps) {
+        MapTagService tags = new MapTagService(app.mapLibrary, app.projectService);
+        app.runInBackground("Loading tags...", "Could not read map tags: ", () ->
+                new TagDialogData(maps.size() == 1 ? tags.readTags(maps.getFirst().mapFile()) : List.of(),
+                        tags.knownTags()), data -> {
+            Optional<MapTagsDialog.Result> edited = MapTagsDialog.show(app.primaryStage, maps.getFirst().name(),
+                    maps.size(), maps.getFirst().isMultiLevel(), data.tags(), data.known());
+            if (edited.isEmpty() || (edited.get().additions().isEmpty() && edited.get().removals().isEmpty())) {
+                return;
+            }
+            MapTagsDialog.Result changes = edited.get();
+            Path openFile = app.state.getProjectFile();
+            DmProject openProject = app.state.getProject();
+            Path affected = openFile == null ? null : maps.stream()
+                    .filter(map -> openFile.toAbsolutePath().normalize().startsWith(map.path().toAbsolutePath().normalize()))
+                    .map(MapLibraryService.Entry::path).findFirst().orElse(null);
+            List<String> liveTags = new ArrayList<>();
+            app.mapSession.runLibraryOperation("Updating tags...", affected, () -> {
+                tags.updateTags(maps.stream().map(MapLibraryService.Entry::mapFile).toList(),
+                        changes.additions(), changes.removals());
+                if (affected != null) {
+                    liveTags.addAll(tags.readTags(openFile));
+                }
+                return new MapLibraryService.Result(Map.of(), null);
+            }, result -> {
+                if (affected != null && app.state.getProject() == openProject) {
+                    boolean clean = !app.mapSession.hasUnsavedChanges();
+                    app.state.getProject().getMap().setTags(new ArrayList<>(liveTags));
+                    if (clean) {
+                        app.mapSession.savedFingerprint = app.mapSession.fingerprintOrNull(app.state.getProject());
+                    }
+                }
+                app.mapBrowser.refresh();
+                app.status("Updated tags for " + (maps.size() == 1 ? maps.getFirst().name() : maps.size() + " maps") + ".");
+            });
+        });
+    }
+
+    void handleExportMaps(List<MapLibraryService.Entry> maps) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
+            app.mapBrowser.remoteExportMaps();
+            return;
+        }
+        if (maps.isEmpty()) {
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(maps.size() == 1 ? "Export map" : "Export " + maps.size() + " maps");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("DMMT map pack", "*" + MapExportService.EXTENSION));
+        chooser.setInitialFileName((maps.size() == 1 ? maps.getFirst().name() : "Maps") + MapExportService.EXTENSION);
+        applyInitialImportDirectory(chooser);
+        File chosen = chooser.showSaveDialog(app.primaryStage);
+        if (chosen == null) {
+            return;
+        }
+        Path target = chosen.toPath();
+        if (!MapExportService.isPackFile(target)) {
+            target = target.resolveSibling(target.getFileName() + MapExportService.EXTENSION);
+        }
+        rememberImportDirectory(target.getParent());
+        Path exportTarget = target;
+        Path openFile = app.state.getProjectFile();
+        Path affected = openFile == null ? null : maps.stream()
+                .filter(map -> openFile.toAbsolutePath().normalize().startsWith(map.path().toAbsolutePath().normalize()))
+                .map(MapLibraryService.Entry::path).findFirst().orElse(null);
+        MapExportService exporter = new MapExportService(app.mapLibrary);
+        app.mapSession.runLibraryOperation("Exporting maps...", affected, () -> {
+            exporter.export(maps, exportTarget);
+            return new MapLibraryService.Result(Map.of(), null);
+        }, result -> app.status("Exported " + (maps.size() == 1 ? maps.getFirst().name() : maps.size() + " maps")
+                + " to " + exportTarget.getFileName() + "."));
+    }
+
+    void handleImportDd2vtt(Path suggestedFolder) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
+            app.mapBrowser.remoteImportMaps();
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Select maps to import");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Maps (Universal VTT, exported)",
+                "*.dd2vtt", "*.uvtt", "*" + MapExportService.EXTENSION));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Universal VTT", "*.dd2vtt", "*.uvtt"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Exported maps", "*" + MapExportService.EXTENSION));
+        applyInitialImportDirectory(chooser);
+        List<File> selected = chooser.showOpenMultipleDialog(app.primaryStage);
+        if (selected == null || selected.isEmpty()) {
+            return;
+        }
+        rememberImportDirectory(selected.get(0).toPath().getParent());
+        List<Path> sources = filterOutDuplicates(app.primaryStage, selected.stream().map(File::toPath).toList());
+        if (sources == null) {
+            return;
+        }
+        if (sources.isEmpty()) {
+            app.status("Nothing to import: every selected file is already in the library.");
+            return;
+        }
+        if (sources.size() > 1 || MapExportService.isPackFile(sources.get(0))) {
+            importBatch(sources, suggestedFolder);
+            return;
+        }
+        Path sourcePath = sources.get(0);
+        String sourceName = sourcePath.getFileName().toString();
+
+        Optional<MapLocationDialog.Selection> selection = MapLocationDialog.show(app.primaryStage, app.mapLibrary,
+                "Import map", MaterialDesignF.FILE_IMPORT_OUTLINE, "Import",
+                MapLibraryService.stripExtension(sourceName), suggestedFolder);
+        if (selection.isEmpty()) {
+            return;
+        }
+        MapLocationDialog.Selection target = selection.get();
+        app.mapSession.leaveCurrentMap(() -> {
+            if (app.state.isIoBusy()) {
+                app.status("Still working on the previous file operation.");
+                return;
+            }
+            ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.dmBaseCanvas);
+            ImagePyramidStore.Viewport player = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
+            app.mapSession.setMapLoading(true, "Importing " + sourceName + "...");
+            app.runInBackground("Importing " + sourceName + "...", "Import failed: ", () -> {
+                Path targetPath = app.mapLibrary.newMapFile(target.folder(), target.name());
+                Path projectDir = targetPath.getParent();
+                Files.createDirectories(projectDir);
+                try {
+                    DmProject imported = app.dd2vttImportService.importToProject(sourcePath, projectDir);
+                    new MapTagService(app.mapLibrary, app.projectService).applyKnownTags(imported, sourcePath);
+                    app.projectService.save(targetPath, imported);
+                    return app.mapSession.prepareLoadedProject(imported, targetPath, null, dm, player);
+                } catch (IOException | RuntimeException ex) {
+                    try {
+                        MapLibraryService.deleteRecursive(projectDir);
+                    } catch (IOException ignored) {
+                    }
+                    throw ex;
+                }
+            }, loaded -> {
+                try {
+                    ImagePyramidStore.shared().adopt(loaded.images());
+                    app.switchProject(loaded.project(), loaded.file());
+                    app.mapBrowser.refresh();
+                    app.mapBrowser.select(loaded.file());
+                    app.status("Imported " + sourceName + " as " + MapBrowser.displayName(loaded.file()) + ".");
+                } finally {
+                    app.mapSession.setMapLoading(false, null);
+                }
+            }, ex -> app.mapSession.setMapLoading(false, null));
+        });
+    }
+
+    /**
+     * Compares {@code sources} against the library's original file names (see {@link DuplicateCheckService}) and,
+     * if any match, applies {@code import.duplicateBehavior}: {@code always}/{@code never} silently keep/drop every
+     * duplicate, {@code ask} (default) shows {@link DuplicateMapsDialog} to decide which of them to still import.
+     * Returns the filtered list (non-duplicates are always kept), or {@code null} if the user cancelled the whole
+     * import.
+     */
+    List<Path> filterOutDuplicates(javafx.stage.Window owner, List<Path> sources) {
+        if (app.duplicateCheckService == null || sources.isEmpty()) {
+            return sources;
+        }
+        List<Path> duplicates;
+        try {
+            duplicates = app.duplicateCheckService.findDuplicates(sources);
+        } catch (IOException ex) {
+            return sources;
+        }
+        if (duplicates.isEmpty()) {
+            return sources;
+        }
+        String behavior = Tuning.IMPORT_DUPLICATE_BEHAVIOR.get();
+        if ("always".equalsIgnoreCase(behavior)) {
+            return sources;
+        }
+        if ("never".equalsIgnoreCase(behavior)) {
+            Set<Path> duplicateSet = new HashSet<>(duplicates);
+            return sources.stream().filter(source -> !duplicateSet.contains(source)).toList();
+        }
+        Optional<DuplicateMapsDialog.Result> decision = DuplicateMapsDialog.show(owner, duplicates);
+        if (decision.isEmpty()) {
+            return null;
+        }
+        Set<Path> accepted = decision.get().accepted();
+        List<Path> filtered = new ArrayList<>();
+        for (Path source : sources) {
+            if (!duplicates.contains(source) || accepted.contains(source)) {
+                filtered.add(source);
+            }
+        }
+        return filtered;
+    }
+
+    void handleImportDd2vttFolder(Path suggestedFolder) {
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
+            app.mapBrowser.remoteImportFolder();
+            return;
+        }
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("Select a folder with maps to import");
+        applyInitialImportDirectory(chooser);
+        File folder = chooser.showDialog(app.primaryStage);
+        if (folder == null) {
+            return;
+        }
+        rememberImportDirectory(folder.toPath());
+        List<Path> maps;
+        try {
+            maps = BatchImportService.findMaps(folder.toPath());
+        } catch (IOException ex) {
+            app.statusFailure("Could not read the folder: " + ex.getMessage(), ex);
+            return;
+        }
+        if (maps.isEmpty()) {
+            Dialogs.error(app.primaryStage, "No maps found", "The folder \"" + folder.getName()
+                    + "\" (including its sub-folders) contains no .dd2vtt, .uvtt or .dmmpack files.");
+            return;
+        }
+        List<Path> filtered = filterOutDuplicates(app.primaryStage, maps);
+        if (filtered == null) {
+            return;
+        }
+        if (filtered.isEmpty()) {
+            app.status("Nothing to import: every map found is already in the library.");
+            return;
+        }
+        importBatch(filtered, suggestedFolder, folder.toPath());
+    }
+
+    void importBatch(List<Path> sources, Path suggestedFolder) {
+        importBatch(sources, suggestedFolder, null);
+    }
+
+    /**
+     * {@code sourceRoot} is the chosen folder for a folder import (its sub-folder structure is re-created in the
+     * library, empty sub-folders are skipped), or {@code null} for a flat multi-file selection.
+     */
+    void importBatch(List<Path> sources, Path suggestedFolder, Path sourceRoot) {
+        Optional<Path> target = MapLocationDialog.showFolder(app.primaryStage, app.mapLibrary,
+                "Import " + sources.size() + " maps", MaterialDesignF.FILE_IMPORT_OUTLINE, "Import", suggestedFolder);
+        if (target.isEmpty()) {
+            return;
+        }
+        BatchImportService batch = new BatchImportService(app.mapLibrary, app.projectService, app.dd2vttImportService);
+        app.runInBackground("Importing " + sources.size() + " maps...", "Import failed: ", () -> batch.importAll(
+                sources, target.get(), sourceRoot,
+                (index, total, name) -> Platform.runLater(() -> app.status("Importing " + index + "/" + total + ": " + name + "..."))),
+                result -> {
+                    app.mapBrowser.refresh();
+                    if (!result.imported().isEmpty()) {
+                        app.mapBrowser.select(result.imported().get(0));
+                    }
+                    int multiLevel = (int) result.imported().stream().filter(MultiLevelService::isMultiLevelFile).count();
+                    int failed = result.failures().size();
+                    int importedFiles = result.imported().size();
+                    app.status("Imported " + importedFiles + (failed == 0 ? " maps" : " of " + result.total() + " files")
+                            + (multiLevel == 0 ? "." : " (" + multiLevel + (multiLevel == 1 ? " multilevel map" : " multilevel maps")
+                            + " from files numbered like levels)."));
+                    if (!result.failures().isEmpty()) {
+                        StringBuilder text = new StringBuilder();
+                        for (BatchImportService.Failure failure : result.failures()) {
+                            text.append(failure.source().getFileName()).append(": ").append(failure.reason()).append('\n');
+                        }
+                        Dialogs.error(app.primaryStage, result.failures().size() + " maps could not be imported",
+                                text.toString().trim());
+                    }
+                });
+    }
+
+    void applyInitialImportDirectory(FileChooser chooser) {
+        lastImportDirectory().ifPresent(chooser::setInitialDirectory);
+    }
+
+    void applyInitialImportDirectory(DirectoryChooser chooser) {
+        lastImportDirectory().ifPresent(chooser::setInitialDirectory);
+    }
+
+    Optional<File> lastImportDirectory() {
+        String lastImportDirectory = app.preferences.get(PREF_LAST_IMPORT_DIRECTORY, null);
+        if (lastImportDirectory == null || lastImportDirectory.isBlank()) {
+            return Optional.empty();
+        }
+        File dir = Path.of(lastImportDirectory).toFile();
+        return dir.exists() && dir.isDirectory() ? Optional.of(dir) : Optional.empty();
+    }
+
+    void rememberImportDirectory(Path directory) {
+        if (directory == null) {
+            return;
+        }
+        app.preferences.put(PREF_LAST_IMPORT_DIRECTORY, directory.toAbsolutePath().normalize().toString());
+    }
+
+    boolean isImageFile(File file) {
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        return name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".webp");
+    }
+}

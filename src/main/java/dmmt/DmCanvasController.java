@@ -232,7 +232,7 @@ final class DmCanvasController {
             Dragboard board = event.getDragboard();
             if (board.hasContent(dmmt.ui.TokenBrowser.TOKEN)
                     || board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && app.state.getProject() != null
-                    || board.hasFiles() && board.getFiles().stream().anyMatch(app::isImageFile)) {
+                    || board.hasFiles() && board.getFiles().stream().anyMatch(app.library::isImageFile)) {
                 event.acceptTransferModes(TransferMode.COPY);
             }
             event.consume();
@@ -262,7 +262,7 @@ final class DmCanvasController {
                 }
             } else if (board.hasFiles()) {
                 for (File file : board.getFiles()) {
-                    if (app.isImageFile(file)) {
+                    if (app.library.isImageFile(file)) {
                         app.mapSession.addImageLayerFromFile(file.toPath());
                         success = true;
                     }

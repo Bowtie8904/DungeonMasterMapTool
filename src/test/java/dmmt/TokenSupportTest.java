@@ -51,7 +51,7 @@ class TokenSupportTest
         onFx(() -> {
             Fixture f = fixture();
             set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(temp.resolve("maps"), new ProjectService()));
-            var sidebar = (javafx.scene.layout.VBox)invoke(f.app, "createLibrarySidebar");
+            var sidebar = (javafx.scene.layout.VBox)f.app.library.createLibrarySidebar();
             var maps = get(f.app, "mapBrowser");
             var tokens = get(f.app, "tokenBrowser");
             assertSame(maps, sidebar.getChildren().get(1));
@@ -67,7 +67,7 @@ class TokenSupportTest
             settings.setHiddenSections(Set.of("tokens"));
             f.app.controls.applySectionVisibility();
             assertSame(maps, sidebar.getChildren().get(1));
-            assertFalse(((javafx.scene.Node)get(f.app, "tokenBrowserToggle")).isManaged());
+            assertFalse(((javafx.scene.Node)f.app.library.tokenBrowserToggle).isManaged());
             settings.setHiddenSections(Set.of());
             settings.setHiddenControls(Set.of("tokens.create"));
             f.app.controls.applySectionVisibility();
@@ -85,14 +85,14 @@ class TokenSupportTest
             set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(temp.resolve("maps"), new ProjectService()));
             var settings = (dmmt.service.AppSettings)get(f.app, "preferences");
             settings.put("ui.library.lastTab", "tokens");
-            var sidebar = (javafx.scene.layout.VBox)invoke(f.app, "createLibrarySidebar");
+            var sidebar = (javafx.scene.layout.VBox)f.app.library.createLibrarySidebar();
             assertSame(get(f.app, "tokenBrowser"), sidebar.getChildren().get(1));
 
             ((javafx.scene.control.ToggleButton)f.app.controls.sessionToggle).fire();
             assertEquals("tokens", settings.get("ui.library.lastTab", null));
-            ((javafx.scene.control.ToggleButton)get(f.app, "mapBrowserToggle")).fire();
+            ((javafx.scene.control.ToggleButton)f.app.library.mapBrowserToggle).fire();
             assertEquals("maps", settings.get("ui.library.lastTab", null));
-            ((javafx.scene.control.ToggleButton)get(f.app, "tokenBrowserToggle")).fire();
+            ((javafx.scene.control.ToggleButton)f.app.library.tokenBrowserToggle).fire();
             assertEquals("tokens", settings.get("ui.library.lastTab", null));
         });
     }

@@ -996,25 +996,25 @@ final class ControlsPanel {
         app.onlinePlay.updateCountdownOverlay();
         updateSelectionControls();
         java.util.Set<String> hidden = app.preferences.hiddenSections();
-        if (app.tokenBrowserToggle != null) {
+        if (app.library.tokenBrowserToggle != null) {
             boolean visible = !hidden.contains("tokens") && !app.preferences.hiddenControls().contains("tokens.browser");
-            app.tokenBrowserToggle.setVisible(visible);
-            app.tokenBrowserToggle.setManaged(visible);
-            if (!visible) app.mapBrowserToggle.setSelected(true);
+            app.library.tokenBrowserToggle.setVisible(visible);
+            app.library.tokenBrowserToggle.setManaged(visible);
+            if (!visible) app.library.mapBrowserToggle.setSelected(true);
         }
         if (sessionToggle != null) {
             boolean active = app.remoteSession.remoteSessionActive();
             boolean visible = active || !hidden.contains("session") && !app.preferences.hiddenControls().contains("session.browser");
             sessionToggle.setVisible(visible);
             sessionToggle.setManaged(visible);
-            if (!visible && sessionToggle.isSelected()) app.mapBrowserToggle.setSelected(true);
+            if (!visible && sessionToggle.isSelected()) app.library.mapBrowserToggle.setSelected(true);
         }
         if (onlineToggle != null) {
             boolean visible = app.onlineController != null && app.onlineController.running()
                     || !hidden.contains("online") && !app.preferences.hiddenControls().contains("online.browser");
             onlineToggle.setVisible(visible);
             onlineToggle.setManaged(visible);
-            if (!visible && onlineToggle.isSelected()) app.mapBrowserToggle.setSelected(true);
+            if (!visible && onlineToggle.isSelected()) app.library.mapBrowserToggle.setSelected(true);
         }
         updateOnlineSidebarVisibility();
         dmSections.forEach((id, section) -> {

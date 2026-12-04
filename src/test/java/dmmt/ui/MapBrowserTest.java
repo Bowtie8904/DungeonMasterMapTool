@@ -1026,9 +1026,10 @@ class MapBrowserTest {
                     }
                 });
                 responder.play();
-                Method manage = DungeonMasterMapToolApplication.class.getDeclaredMethod("handleManageTags", List.class);
+                Object library = libraryActions(fixture.app);
+                Method manage = library.getClass().getDeclaredMethod("handleManageTags", List.class);
                 manage.setAccessible(true);
-                manage.invoke(fixture.app, List.of(fixture.entry));
+                manage.invoke(library, List.of(fixture.entry));
                 return fixture;
             });
             Platform.runLater(setup);
@@ -1092,13 +1093,20 @@ class MapBrowserTest {
             field(state(app), "projectFile", openFile);
             field(app, "mapLibrary", library);
             field(app, "statusLabel", status);
-            Method createHost = DungeonMasterMapToolApplication.class.getDeclaredMethod("createBrowserHost");
+            Object libraryActions = libraryActions(app);
+            Method createHost = libraryActions.getClass().getDeclaredMethod("createBrowserHost");
             createHost.setAccessible(true);
-            MapBrowser browser = new MapBrowser(library, (MapBrowser.Host) createHost.invoke(app),
+            MapBrowser browser = new MapBrowser(library, (MapBrowser.Host) createHost.invoke(libraryActions),
                     new RecentMaps(new AppSettings(dir.resolve("app-tags.ini"))));
             field(app, "mapBrowser", browser);
             entry = library.scan().children().getFirst();
         }
+    }
+
+    private static Object libraryActions(Object app) throws Exception {
+        Field field = app.getClass().getDeclaredField("library");
+        field.setAccessible(true);
+        return field.get(app);
     }
 
     private static Object state(Object app) throws Exception {

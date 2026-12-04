@@ -216,13 +216,13 @@ final class MultiLevelController {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Select the levels (DD2VTT)");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Universal VTT", "*.dd2vtt", "*.uvtt"));
-        app.applyInitialImportDirectory(chooser);
+        app.library.applyInitialImportDirectory(chooser);
         List<File> selected = chooser.showOpenMultipleDialog(owner);
         if (selected == null || selected.isEmpty()) {
             return List.of();
         }
-        app.rememberImportDirectory(selected.get(0).toPath().getParent());
-        List<Path> filtered = app.filterOutDuplicates(owner, selected.stream().map(File::toPath).toList());
+        app.library.rememberImportDirectory(selected.get(0).toPath().getParent());
+        List<Path> filtered = app.library.filterOutDuplicates(owner, selected.stream().map(File::toPath).toList());
         return filtered == null ? List.of() : filtered;
     }
 
