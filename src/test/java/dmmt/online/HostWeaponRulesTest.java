@@ -39,7 +39,7 @@ class HostWeaponRulesTest {
 
     private static final String V2 = """
             {"rules":[
-             {"id":"damage-rules","trigger":{"type":"passive"},"steps":[{"type":"damageRules","extraDice":1,"dropLowest":1,"maximumOnes":true}]},
+             {"id":"damage-rules","trigger":{"type":"passive"},"steps":[{"type":"damageRules","extraDice":1,"dropLowest":1,"maximumOnes":true,"label":"Weapon rules"}]},
              {"id":"alternate-profile-1","trigger":{"type":"passive"},"steps":[
                {"type":"weaponProfile","label":"Thrown","trait":"Finesse","range":"Close","damage":{"count":1,"sides":6,"bonus":1}}]},
              {"id":"reloading","trigger":{"type":"passive"},"steps":[{"type":"reloading","dice":{"count":1,"sides":6},"fail":1}]},
@@ -94,7 +94,7 @@ class HostWeaponRulesTest {
                  {"id":"reloading","trigger":{"type":"passive"},"condition":{"expr":"gm.fear > 2"},
                   "steps":[{"type":"reloading","dice":{"count":1,"sides":{"expr":"4 + 2"}},"fail":2}]},
                  {"id":"pool","trigger":{"type":"passive"},"steps":[
-                   {"type":"branch","condition":{"expr":"actor.level >= 1"},"then":[{"type":"damageRules","extraDice":{"expr":"actor.level + 1"}}]}]}]}""", true);
+                   {"type":"branch","condition":{"expr":"actor.level >= 1"},"then":[{"type":"damageRules","extraDice":{"expr":"actor.level + 1"},"label":"Weapon rules"}]}]}]}""", true);
         JsonNode weapon = sheet.path("activeWeapons").get(0);
         SourceAutomation resolved = SourceAutomation.of(weapon.get("automation"));
         assertNull(HostWeaponRules.reloading(resolved, weapon, CharacterSheetRules.lifecycleFold(sheet, 0, Set.of())));

@@ -24,12 +24,19 @@ export interface ActionTexts {
   optionNote?: string;
   /** Label of the applied contribution in the chat roll breakdown. */
   applied?: string;
+  /**
+   * Task TX3b: the breakdown label of the doubling entry of a damage roll this option doubles (a before-roll rule whose
+   * `outgoingDamage` has `multiplier: 2`, which is the rule's explicit doubling flag), e.g. "Smite".
+   */
+  doubled?: string;
+  /** Task TX3b: the breakdown label of the Combo Dice a combo option (`outgoingDamage combo`) rolls, e.g. "Combo Strike rolls". */
+  combo?: string;
 }
 
 export type TextVars = Record<string, string | number | undefined>;
 
 export const TEXT_FIELDS: ReadonlyArray<keyof ActionTexts> =
-  ['button', 'blocked', 'chatButton', 'roll', 'reportTitle', 'report', 'name', 'option', 'optionNote', 'applied'];
+  ['button', 'blocked', 'chatButton', 'roll', 'reportTitle', 'report', 'name', 'option', 'optionNote', 'applied', 'doubled', 'combo'];
 
 export const TEXT_PLACEHOLDERS: readonly string[] = ['actor', 'target', 'source', 'origin', 'label', 'amount', 'dice', 'result',
   'trait', 'traitValue', 'effect', 'item', 'qty', 'uses', 'usesMax', 'effects'];

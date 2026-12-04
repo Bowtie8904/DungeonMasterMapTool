@@ -29,7 +29,8 @@
      {
       "type": "damageRules",
       "extraDice": 1,
-      "dropLowest": 1
+      "dropLowest": 1,
+      "label": "Improved Greatsword"
      }
     ]
    },

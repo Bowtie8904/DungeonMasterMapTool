@@ -83,7 +83,8 @@
        "expr": "min(actor.tracks.stress.marked, event.claim.source.tracks.stress.available)"
       },
       "maxLimit": 1000,
-      "as": "amount"
+      "as": "amount",
+      "unavailable": "Stress to transfer: not enough available"
      },
      {
       "type": "change",

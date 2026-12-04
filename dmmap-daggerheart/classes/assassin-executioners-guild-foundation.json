@@ -42,7 +42,8 @@
       "texts": {
        "option": "Deal double damage",
        "name": "First Strike",
-       "applied": "Executioners Guild - First Strike (double damage)"
+       "applied": "Executioners Guild - First Strike (double damage)",
+       "doubled": "First Strike"
       },
       "presentation": {
        "mergeRollModifier": true,

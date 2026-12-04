@@ -407,7 +407,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
       case 'require': {
         const ok = typeof step.when === 'boolean' ? step.when : ruleValue(current().ctx, source, rule, step.when, `${path}/when`, 'boolean', event, results);
         if (typeof ok !== 'boolean' && !ok.ok) fail(ok);
-        if (!(typeof ok === 'boolean' ? ok : (ok as { value: boolean }).value)) throw new Blocked(step.unavailable ?? sharedText('blocked.requirementNotMet'));
+        if (!(typeof ok === 'boolean' ? ok : (ok as { value: boolean }).value)) throw new Blocked(step.unavailable);
         return;
       }
       case 'let': {

@@ -15,7 +15,7 @@ import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassi
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 import { isRollRewardRule, requiredRuleTexts } from './validate';
-import { fillRuleTexts, ruleText, sourceActionLabel } from './required-texts';
+import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from './required-texts';
 
 type ResourceStep = Extract<Step, { type: 'resource' }>;
 type CounterStep = Extract<Step, { type: 'counter' }>;
@@ -276,7 +276,7 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
         // A bound pool with a display is shown read-only under its binding's label (the applying character's pool, for a held effect).
         const value = await resourceRead(ctx, source, step.id);
         const shown = value === undefined ? undefined : number(await probe(ctx, source, step.display));
-        if (value !== undefined && shown !== undefined) views.push({ id: step.id, label: step.label ?? step.pool, value, shown });
+        if (value !== undefined && shown !== undefined) views.push({ id: step.id, label: stepText(step, 'label'), value, shown });
         continue;
       }
       if (step.type !== 'resource') continue;
@@ -583,7 +583,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
   const step = stepAt(source.automation, diagnostic.path)
     ?? (diagnostic.code === 'range' ? stepAt(source.automation, diagnostic.path.slice(0, diagnostic.path.lastIndexOf('/'))) : undefined);
   if (diagnostic.code === 'range' && step?.type === 'requestAmount')
-    return step.inline ? undefined : step.unavailable ?? sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });
+    return step.inline ? undefined : stepText(step, 'unavailable');
   if (diagnostic.code === 'unavailable') return diagnostic.message;
   if (diagnostic.code === 'nodice') return NOTHING_TO_EDIT;
   if (diagnostic.code === 'unpayable') {
@@ -1295,6 +1295,10 @@ export interface OutgoingDamageSetting {
   proficiency?: number;
   damageDie?: number;
   multiplier?: 2;
+  /** Task TX3b: with `multiplier`, the breakdown label of the doubling entry (`texts.doubled`). */
+  doubled?: string;
+  /** Task TX3b: with `combo`, the breakdown label of the Combo Dice (`texts.combo`). */
+  comboLabel?: string;
   magic?: boolean;
   /** The option lets the player maximize one damage die. */
   maximizeDie?: boolean;
@@ -1328,6 +1332,8 @@ export function outgoingDamageSettings(rule: Rule, label: string | (() => string
   const step = rule.steps.find((item): item is Extract<Step, { type: 'outgoingDamage' }> => item.type === 'outgoingDamage');
   return step && { label: typeof label === 'function' ? label() : label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
     ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
+    // Task TX3b: the breakdown labels of the doubling entry and of the Combo Dice (required texts of such a rule).
+    ...step.multiplier === 2 && { doubled: ruleText(rule, 'doubled') }, ...step.combo === true && { comboLabel: ruleText(rule, 'combo') },
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
     ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice },
     ...step.critical !== undefined && { critical: step.critical },
@@ -1416,7 +1422,7 @@ export function rollVotes(rules: readonly Rule[]): RollVotes {
 
 /**
  * Damage dice rules (`damageRules`) of active passive rules as extra damage pools for a damage roll, labelled
- * with the step `label` or else the source name. Rules of a weapon source apply only to rolls with that weapon
+ * with the step's required `label` (task TX3b). Rules of a weapon source apply only to rolls with that weapon
  * (`weapon` is the rolled weapon's source key). Other `damageRules` operations are blocked by `foldBeforeRoll`.
  */
 const DAMAGE_POOL_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode'] as const;
@@ -1445,7 +1451,8 @@ export async function passiveDamagePools(ctx: RuntimeContext, sources: readonly 
       ...op.maximumOnes === true && { maximumOnes: true }, ...op.proficiencyOnly === true && { proficiencyOnly: true },
       ...onesAs && { onesAs }, ...onesBonus && { onesBonus },
       ...(op.explode === 'once' || op.explode === 'repeat') && { explode: op.explode },
-      label: typeof op.label === 'string' && op.label ? op.label : source.name,
+      // Task TX3b: the step's required breakdown label (no fallback to the source's name), a template with `{source}`.
+      label: formatText(String(op.label), { source: source.name }),
     } }];
   });
 }

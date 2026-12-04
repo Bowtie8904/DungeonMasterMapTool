@@ -82,9 +82,9 @@ describe('D2-c1 outgoingDamage validation and folding', () => {
 
   it('reads the constant settings of a rule and folds them from a run in selection order', () => {
     const steps: Step[] = [{ type: 'rollModifier', value: 0 }, { type: 'outgoingDamage', proficiency: 1, multiplier: 2 }];
-    const view = { id: 'option-a', label: 'A', trigger: { type: 'roll' as const, phase: 'before' as const, on: 'damage' as const,
+    const view = { id: 'option-a', label: 'A', texts: { doubled: 'A' }, trigger: { type: 'roll' as const, phase: 'before' as const, on: 'damage' as const,
       activation: 'optional' as const }, steps };
-    expect(outgoingDamageSettings(view, 'Label')).toEqual({ label: 'Label', proficiency: 1, multiplier: 2 });
+    expect(outgoingDamageSettings(view, 'Label')).toEqual({ label: 'Label', proficiency: 1, multiplier: 2, doubled: 'A' });
     expect(outgoingDamageSettings({ ...view, steps: [] }, 'Label')).toBeUndefined();
     const fold = emptyBeforeRollFold();
     expect(foldBeforeRoll(fold, [{ type: 'outgoingDamage', source: 's', proficiency: 1 }, { type: 'outgoingDamage', source: 't', damageDie: 20, magic: true }],

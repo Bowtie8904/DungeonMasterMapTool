@@ -113,7 +113,8 @@
         "reportTitle": { "$ref": "#/$defs/text" },
         "report": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/text" } },
         "name": { "$ref": "#/$defs/text" }, "option": { "$ref": "#/$defs/text" },
-        "optionNote": { "$ref": "#/$defs/text" }, "applied": { "$ref": "#/$defs/text" }
+        "optionNote": { "$ref": "#/$defs/text" }, "applied": { "$ref": "#/$defs/text" },
+        "doubled": { "$ref": "#/$defs/text" }, "combo": { "$ref": "#/$defs/text" }
       }
     },
     "source": {

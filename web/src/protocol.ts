@@ -285,14 +285,29 @@ export interface RollContribution {
    * its maximum (pool `maximized`), which a `repostRoll` can remove.
    */
   maximized?: number[];
+  /**
+   * Task TX3b: on every contribution of a damage roll a doubling option doubled (`outgoingDamage multiplier: 2`, the option rule's
+   * explicit doubling flag): the doubling entry's breakdown label (the rule's `texts.doubled`) and the applied labels of the
+   * doubling options (their own contributions and notes). The host resolves such a roll as one doubled roll; it no longer
+   * recognizes doubling features by their labels. (A posted breakdown entry's `doubling: true` is the host's own flag.)
+   */
+  doublingOption?: { label: string; options: string[] };
+  /** Task TX3b: the contribution of a combo option: the Combo Dice's breakdown label (`texts.combo`), rolled in its place. */
+  combo?: string;
+  /** Task TX3b: the contribution of a matching-dice option, which the host's matching dice bonus replaces. */
+  matchingDice?: true;
 }
 
 export interface RollDetail extends RollContribution {
+  /** Task TX3b: the host's Combo Dice entry of a posted damage roll (its dice cannot be removed or edited by other rules). */
+  comboDice?: true;
   rolls: number[];
   total: number;
 }
 
 export interface RollMessage {
+  /** Task TX3b: the host marked this roll's breakdown entries (`comboDice`); unmarked entries are never read by label. */
+  markedEntries?: true;
   helpAlly?: { highest: number; helpers: number; sourceKeys: string[]; labels: string[] };
   deathrun?: { effectId: string; count: number };
   actionBenefits?: ChatMessage['actionBenefits'];

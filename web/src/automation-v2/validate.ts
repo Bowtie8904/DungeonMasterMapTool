@@ -352,7 +352,7 @@ export function isPassiveRollModifier(rule: Rule): boolean {
 }
 
 /** A rule's player-visible text that must be set explicitly (task TX2b): its `label` or one of its `texts` fields. */
-export type RequiredText = 'label' | 'button' | 'chatButton' | 'roll' | 'reportTitle' | 'name' | 'option' | 'applied';
+export type RequiredText = 'label' | 'button' | 'chatButton' | 'roll' | 'reportTitle' | 'name' | 'option' | 'applied' | 'doubled' | 'combo';
 
 /** Steps whose roll is titled by the rule's `texts.roll`. */
 const ROLL_REQUEST_STEPS: ReadonlySet<string> = new Set(['requestRoll', 'requestChatRoll', 'requestDamage', 'repostRoll']);
@@ -370,7 +370,7 @@ const APPLIED_STEPS: ReadonlySet<string> = new Set(['rollModifier', 'outgoingDam
  *   or rest action (a rest choice): `button`;
  * - an action or roll rule that requests, posts or reposts a roll (a Duality `repeat` too): `roll`;
  * - a before-roll rule: `name` and `option` (its option row and run label), `applied` when it adds a roll modifier or outgoing
- *   damage;
+ *   damage, `doubled` when its outgoing damage doubles the roll (`multiplier: 2`, task TX3b), `combo` when it starts a combo;
  * - an after-roll rule: `chatButton`, and `reportTitle` unless `noReport`;
  * - a claim: `chatButton` and `reportTitle`;
  * - a `damage.before` rule (a mitigation option): `name` and `option`; a rest-event rule (a rest choice): `button`; a
@@ -402,6 +402,9 @@ export function requiredRuleTexts(rule: Rule): RequiredText[] {
       if (trigger.phase === 'before') {
         out.push('name', 'option');
         if (has(APPLIED_STEPS)) out.push('applied');
+        // Task TX3b: the doubling entry's and the Combo Dice's breakdown labels.
+        if (steps.some(step => step.type === 'outgoingDamage' && step.multiplier === 2)) out.push('doubled');
+        if (steps.some(step => step.type === 'outgoingDamage' && step.combo === true)) out.push('combo');
       } else {
         out.push('chatButton');
         if (reports) out.push('reportTitle');
@@ -435,6 +438,39 @@ export function missingRuleTexts(rule: Rule): RequiredText[] {
 export function missingTextMessage(field: RequiredText): string {
   return field === 'label' ? 'This rule requires a label: every player-visible text is set explicitly'
     : `This rule requires texts.${field}: every player-visible text is set explicitly`;
+}
+
+/**
+ * Task TX3b: a step's player-visible text that must be set explicitly, by what the app shows of it (identical in the host's
+ * AutomationValidator): the `unavailable` reason of a non-inline `requestAmount`, a `repostRoll`, a `requestChatRoll` with a
+ * `minimumCount` and a `summonEntities`; the breakdown `label` of a `damageRules` step that adds damage dice rules (not only the
+ * damage type choice); the `label` of a `bindPool` the sheet shows (`display`) or names in costs (`actor: "source"`).
+ */
+export function requiredStepTexts(step: Step): ('unavailable' | 'label')[] {
+  switch (step.type) {
+    case 'requestAmount': return step.inline ? [] : ['unavailable'];
+    case 'repostRoll': case 'summonEntities': return ['unavailable'];
+    case 'requestChatRoll': return step.minimumCount !== undefined ? ['unavailable'] : [];
+    case 'damageRules': return DAMAGE_RULE_FIELDS.some(field => step[field] !== undefined) ? ['label'] : [];
+    case 'bindPool': return step.display !== undefined || step.actor === 'source' ? ['label'] : [];
+    default: return [];
+  }
+}
+
+/** The damage dice rules of a `damageRules` step (every field but the damage type choice and the label). */
+const DAMAGE_RULE_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode'] as const;
+
+/** Task TX3b: the required step texts (`requiredStepTexts`) a step does not set (blank counts as missing). */
+export function missingStepTexts(step: Step): ('unavailable' | 'label')[] {
+  return requiredStepTexts(step).filter(field => {
+    const value = (step as Record<string, unknown>)[field];
+    return typeof value !== 'string' || !value.trim();
+  });
+}
+
+/** Task TX3b: the message of a step's missing required text (identical in the host's AutomationValidator). */
+export function missingStepTextMessage(field: string): string {
+  return `This step requires ${field}: every player-visible text is set explicitly`;
 }
 
 /**
@@ -1801,6 +1837,9 @@ class Validator {
         if (!output) reject(`${at}/as`, 'output', 'This operation does not return a value');
         this.binding(step.as, output, `${at}/as`, context);
       }
+      // Task TX3b: the step's player-visible texts are explicit (checked last, so its other problems are named first).
+      const missing = missingStepTexts(step)[0];
+      if (missing) reject(`${at}/${missing}`, 'texts', missingStepTextMessage(missing));
     });
   }
 

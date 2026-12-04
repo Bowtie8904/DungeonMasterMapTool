@@ -1,0 +1,19 @@
+{
+  "description": "Task TX3b: the defaults the generators write for missing required texts, identical in the browser (required-texts.ts defaultStepText / defaultRuleText, required-text-defaults.test.ts) and the host (RuleTexts, RequiredTextDefaultsTest). `source` is the source's name (blank: an unnamed source, named by its {source} placeholder).",
+  "steps": [
+    {"name": "a non-inline amount", "source": "Share the Burden", "step": {"type": "requestAmount", "prompt": "Stress to transfer", "min": 1, "max": 2, "as": "amount"}, "field": "unavailable", "expected": "Stress to transfer: not enough available"},
+    {"name": "a repost", "source": "Chain Lightning", "step": {"type": "repostRoll", "where": {"expr": "die.kept"}, "count": 1, "prompt": "Remove a die"}, "field": "unavailable", "expected": "Chain Lightning: no dice are left to remove"},
+    {"name": "a repost of a name with braces", "source": "Odd {Name}", "step": {"type": "repostRoll", "where": {"expr": "die.kept"}, "count": 1, "prompt": "Remove a die"}, "field": "unavailable", "expected": "Odd {{Name}}: no dice are left to remove"},
+    {"name": "a repost of an unnamed source", "source": "", "step": {"type": "repostRoll", "where": {"expr": "die.kept"}, "count": 1, "prompt": "Remove a die"}, "field": "unavailable", "expected": "{source}: no dice are left to remove"},
+    {"name": "a chat roll with a minimum", "source": "Pool", "step": {"type": "requestChatRoll", "label": "Roll", "count": 2, "sides": 6, "minimumCount": 1}, "field": "unavailable", "expected": "Not enough dice to roll"},
+    {"name": "a summon", "source": "Summon Entity", "step": {"type": "summonEntities", "count": 1}, "field": "unavailable", "expected": "Your Entity limit is reached"},
+    {"name": "damage rules", "source": "Greatsword", "step": {"type": "damageRules", "extraDice": 1}, "field": "label", "expected": "Greatsword"},
+    {"name": "damage rules of an unnamed source", "source": "", "step": {"type": "damageRules", "extraDice": 1}, "field": "label", "expected": "{source}"},
+    {"name": "a displayed pool binding", "source": "Circle", "step": {"type": "bindPool", "id": "circle", "pool": "summoner-circle-2", "access": "read", "display": 1}, "field": "label", "expected": "summoner-circle-2"}
+  ],
+  "rules": [
+    {"name": "a doubling option", "source": "Smite", "field": "doubled", "expected": "Smite"},
+    {"name": "a doubling option of an unnamed source", "source": "", "field": "doubled", "expected": "{source}"},
+    {"name": "a combo option", "source": "Combo Strike", "field": "combo", "expected": "Combo Strike rolls"}
+  ]
+}

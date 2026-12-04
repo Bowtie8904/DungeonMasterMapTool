@@ -286,6 +286,11 @@ category name, and `texts.json` is never read as a catalog.
 - A **plural** key `k` is stored as two keys, `k.one` (used for exactly 1) and `k.many` (every other count, including 0).
 - A **join** key holds a separator used verbatim (`", "`, `" or "`); it may be empty and has no placeholders.
 - Every key the code reads must be present and no other key may be. Templates other than joins must not be blank.
+- Some keys are only the converter's defaults (task TX3b): `blocked.notEnoughAvailable`, `blocked.noDiceToRemove`,
+  `blocked.notEnoughDice` and `blocked.entityLimit` are what a converted v1 step's required `unavailable` is filled with; at run
+  time the step's own text is shown. Changing them changes only what later conversions write.
+- A few keys name entries because the message is not tied to one entry the code can read at that point, e.g. the roll dialog's
+  `rollDialog.blocked.oneCombo` ("Choose only one Combo Strike cost") and its update-the-host notices.
 
 The code's key list (kind and allowed placeholders per key) is `TEXT_KEYS` in `web/src/daggerheart/text-catalog.ts` and
 `TextCatalog.KEYS` on the host; both must equal the shared fixture `src/test/resources/daggerheart/texts-keys.json`
@@ -419,6 +424,35 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   text players should see, literally (the entry's own name rather than `{source}`), e.g. `"reportTitle": "Ranger - Hold
   Them Off"`. An entry-level `texts.reportTitle` is not read. The full table is in AUTOMATION_V2_SCHEMA.md, "Required texts
   (TX2b)"; converting a v1 entry (`npm run automation:migrate-data`, the loader's conversion mode) writes them for you.
+
+  Required texts per rule kind (task TX3b adds `doubled`, `combo` and the step texts):
+
+  | Rule kind | Required |
+  |---|---|
+  | passive rule, roll reward bonus | nothing |
+  | passive roll modifier (automatic before-roll rule of only `rollModifier` steps, no `presentation`) | `texts.applied` |
+  | sheet action (timing `action`) | `label`; `texts.button` unless chat-only or hidden; `texts.chatButton` when the chat offers it; `texts.reportTitle` unless `noReport` |
+  | downtime/rest action, rest-event rule (`rest.started`/`move`/`completed`/`ended`) | `label`, `texts.button` |
+  | any rule that requests, posts or reposts a roll | also `texts.roll` |
+  | before-roll option (optional or required) | `label`, `texts.name`, `texts.option`; `texts.applied` with a `rollModifier` or `outgoingDamage`; `texts.doubled` when its `outgoingDamage` doubles (`multiplier: 2`); `texts.combo` when it starts a combo (`combo: true`) |
+  | after-roll rule | `label`, `texts.chatButton`; `texts.reportTitle` unless `noReport` |
+  | claim | `label`, `texts.chatButton`, `texts.reportTitle` |
+  | `damage.before` (mitigation option) | `label`, `texts.name`, `texts.option` |
+  | `rest.reported` | `label`, `texts.reportTitle` |
+  | watch | `label`, `texts.reportTitle` |
+  | other event rules | `label` |
+
+  Steps with a text of their own (task TX3b, code `texts`, "This step requires <field>: ..."): a `requestAmount` that is not
+  `inline`, a `repostRoll`, a `requestChatRoll` with `minimumCount` and a `summonEntities` need `unavailable` (the reason the
+  rule cannot run, e.g. `"Stress to transfer: not enough available"`, `"Your Entity limit is reached"`); a `damageRules` step with
+  a dice rule needs `label` (its line in the damage breakdown, e.g. `"Greatsword"`); a `bindPool` with `display` or
+  `actor: "source"` needs `label` (the bound pool's name).
+
+  **Doubling.** A damage roll doubles only for an option whose `outgoingDamage` has `multiplier: 2` (its explicit doubling flag;
+  in the shipped catalogs Smite, Invoke Torment and First Strike, whose cards double the damage). Its `texts.doubled` labels the
+  doubling entry of the breakdown (`"Smite"`). An option that adds dice (Sigil of Retribution's d8s) has no multiplier and never
+  doubles. Nothing is decided by a feature's name any more. A combo option's `texts.combo` labels its Combo Dice
+  (`"Combo Strike rolls"`).
 
 Common building blocks, taken from maintained entries:
 

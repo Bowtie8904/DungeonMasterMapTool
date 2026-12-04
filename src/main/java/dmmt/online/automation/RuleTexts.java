@@ -35,6 +35,14 @@ public final class RuleTexts {
         return text.replace("{", "{{").replace("}", "}}");
     }
 
+    /**
+     * Task TX3b: the source's name in a template field, as required-texts.ts writes it: a literal, or the {@code {source}} placeholder
+     * for an unnamed source (the host builds no effects with bindings).
+     */
+    private static String sourceText(String source) {
+        return source == null || Js.trim(source).isEmpty() ? "{source}" : literal(source);
+    }
+
     /** The pre-TX2b default of a rule's required {@code field} for a source named {@code source} (no origin). */
     static String defaultText(JsonNode rule, String field, String source) {
         if ("label".equals(field)) return source;
@@ -50,6 +58,9 @@ public final class RuleTexts {
             case "name" -> literal(source);
             case "reportTitle" -> literal("claim".equals(rule.path("trigger").path("type").asText()) ? label : sourceActionLabel(null, source, label));
             case "applied" -> literal(SourceAutomation.isPassiveRollModifier(rule) ? source : sourceActionLabel(null, source, label));
+            // Task TX3b: the host's former doubling label (the feature's name) and Combo Dice label.
+            case "doubled" -> sourceText(source);
+            case "combo" -> "Combo Strike rolls";
             default -> throw new IllegalArgumentException("Unknown required text " + field);
         };
     }
@@ -75,6 +86,45 @@ public final class RuleTexts {
 
     /** Fills the rules of one automation block, named by {@code source} (no origin). */
     public static void fillAutomation(JsonNode automation, String source) {
-        for (JsonNode rule : automation.path("rules")) if (rule instanceof ObjectNode object) fillRule(object, source);
+        for (JsonNode rule : automation.path("rules")) if (rule instanceof ObjectNode object) {
+            fillRule(object, source);
+            fillSteps(object.path("steps"), source);
+        }
+    }
+
+    /**
+     * Task TX3b ({@code defaultStepText} in required-texts.ts): the pre-TX3b default of a step's required text
+     * ({@link AutomationValidator#requiredStepTexts}): the shared phrase it showed, the source's name for a damage rules label, the
+     * pool ID for a bound pool.
+     */
+    static String defaultStepText(JsonNode step, String source) {
+        return switch (step.path("type").asText()) {
+            case "requestAmount" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughAvailable",
+                    java.util.Map.of("prompt", step.path("prompt").asText()));
+            // The shared phrase as a template, naming the source by sourceText (filled when shown).
+            case "repostRoll" -> literal(dmmt.online.TextCatalog.sharedText("blocked.noDiceToRemove", java.util.Map.of("source", "\u0000")))
+                    .replace("\u0000", sourceText(source));
+            case "requestChatRoll" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughDice");
+            case "summonEntities" -> literal(dmmt.online.TextCatalog.sharedText("blocked.entityLimit"));
+            case "damageRules" -> sourceText(source);
+            case "bindPool" -> step.path("pool").asText();
+            default -> null;
+        };
+    }
+
+    /** Sets the missing required texts of the steps in {@code node} (branches and loops included, nested automations not). */
+    public static void fillSteps(JsonNode node, String source) {
+        if (node.isArray()) {
+            for (JsonNode item : node) fillSteps(item, source);
+            return;
+        }
+        if (!(node instanceof ObjectNode step)) return;
+        if (step.path("type").isTextual())
+            for (String field : AutomationValidator.missingStepTexts(step)) {
+                String text = defaultStepText(step, source);
+                if (text != null) step.put(field, text);
+            }
+        for (java.util.Map.Entry<String, JsonNode> field : step.properties())
+            if (!"automation".equals(field.getKey())) fillSteps(field.getValue(), source);
     }
 }

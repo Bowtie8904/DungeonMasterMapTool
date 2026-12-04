@@ -101,7 +101,7 @@ const STANCE_EFFECTS: Record<string, unknown> = {
   Aggressive: { key: 'Aggressive', name: 'Aggressive', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
     text: 'Gain a −1 penalty to your Evasion. On a successful attack, roll an additional damage die and discard the lowest result.',
     automation: { rules: [
-      { id: 'damage-rules', trigger: { type: 'passive' }, steps: [{ type: 'damageRules', extraDice: 1, dropLowest: 1 }] },
+      { id: 'damage-rules', trigger: { type: 'passive' }, steps: [{ type: 'damageRules', extraDice: 1, dropLowest: 1, label: 'Aggressive' }] },
       { id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: -1 }] },
     ] } },
 };
