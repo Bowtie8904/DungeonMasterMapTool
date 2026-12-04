@@ -4,6 +4,9 @@
  "category": "armor",
  "label": "Armor",
  "order": [
-  "test-armor"
+  "test-armor",
+  "test-armor-held-watch",
+  "test-armor-full-once-watch",
+  "test-armor-given-watch"
  ]
 }

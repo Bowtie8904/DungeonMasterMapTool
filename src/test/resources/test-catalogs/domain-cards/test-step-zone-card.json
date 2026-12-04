@@ -1,0 +1,220 @@
+{
+ "id": "test-step-zone-card",
+ "name": "Test Step Zone Card",
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 6,
+ "recall": 2,
+ "text": "On a Spellcast success, create a zone allies can join; each use reduces damage by the shared value, which then rises, until the steps run out.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "zone-steps",
+      "label": "Test Zone Value",
+      "initial": 0,
+      "pool": "zone-steps",
+      "max": 4,
+      "reset": {
+       "per": "longRest",
+       "to": 0
+      },
+      "display": {
+       "expr": "(5 - resources[\"zone-steps\"]) * min(resources[\"zone-steps\"], 1)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "trigger-activate",
+    "label": "Test Step Zone: activate",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Step Zone Card",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "zone-steps"
+      },
+      "operation": "set",
+      "amount": 4
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Step Zone source",
+       "name": "Test Step Zone source",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "while": {
+        "expr": "resources[\"zone-steps\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "zone-steps",
+            "pool": "zone-steps",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Test: the zone is up."
+     }
+    ],
+    "presentation": {
+     "explicitReport": true
+    },
+    "invite": {
+     "rules": [
+      "trigger-activate-claim-join"
+     ],
+     "allowSourceOwner": true
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 14)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Test Step Zone: activate",
+     "reportTitle": "Test Step Zone: activate"
+    }
+   },
+   {
+    "id": "trigger-activate-claim-join",
+    "label": "Join Test Step Zone",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Step Zone",
+       "name": "Test Step Zone",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Test Step Zone source",
+       "text": "Reduce damage by the shared value; each use raises it.",
+       "while": {
+        "expr": "resources[\"zone-steps\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "zone-steps",
+            "pool": "zone-steps",
+            "access": "write",
+            "actor": "source",
+            "label": "Test Zone Value",
+            "display": {
+             "expr": "(5 - resources[\"zone-steps\"]) * min(resources[\"zone-steps\"], 1)"
+            }
+           }
+          ]
+         },
+         {
+          "id": "mitigation-zone",
+          "label": "Test Step Zone",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "resource": "zone-steps"
+            },
+            "amount": 1
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "reduce",
+            "amount": {
+             "expr": "5 - resources[\"zone-steps\"]"
+            }
+           },
+           {
+            "type": "report",
+            "text": "Test Step Zone: reduced by {amount}.",
+            "values": {
+             "amount": {
+              "expr": "4 - resources[\"zone-steps\"]"
+             }
+            }
+           }
+          ],
+          "texts": {
+           "name": "Test Step Zone",
+           "option": "Test Step Zone"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Join Test Step Zone",
+     "reportTitle": "Join Test Step Zone"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 14
+  }
+ }
+}

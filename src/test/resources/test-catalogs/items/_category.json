@@ -8,6 +8,7 @@
   "test-plain-item",
   "starting-kit-torch",
   "starting-kit-rope",
-  "starting-kit-supplies"
+  "starting-kit-supplies",
+  "test-linked-grant-item"
  ]
 }

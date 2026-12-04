@@ -1,0 +1,90 @@
+{
+ "id": "test-restore-use-card",
+ "name": "Test Restore Use Card",
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 7,
+ "recall": 2,
+ "text": "Spend any number of Hope and roll that many d6; on a 6, restore one spent limited use of any character.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-restore",
+    "label": "Test Restore: roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Test: Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test: no Hope to spend"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Test Restore: roll",
+      "count": {
+       "expr": "results.amount"
+      },
+      "sides": 6,
+      "consequence": "Test: rolled for {amount} Hope.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      },
+      "action": "restore"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Restore: roll",
+     "chatButton": "Test Restore: roll",
+     "roll": "Test Restore: roll"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   },
+   {
+    "id": "trigger-restore-use",
+    "label": "Test Restore: restore a use",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Restore Use Card:restore",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "restoreUse",
+      "prompt": "Test: a spent use to restore"
+     }
+    ],
+    "condition": {
+     "expr": "(contains(event.roll.faces, 6))"
+    },
+    "texts": {
+     "chatButton": "Test Restore: restore a use",
+     "reportTitle": "Test Restore: restore a use"
+    }
+   }
+  ]
+ }
+}

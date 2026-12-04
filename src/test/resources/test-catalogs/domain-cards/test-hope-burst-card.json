@@ -1,13 +1,20 @@
 {
- "Stunning Sunlight": {
+ "id": "test-hope-burst-card",
+ "name": "Test Hope Burst Card",
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 6,
+ "recall": 2,
+ "text": "After a successful Spellcast Roll with this card, spend any number of Hope: that many targets react, and both damage results are rolled.",
+ "automation": {
   "rules": [
    {
     "id": "trigger-damage",
-    "label": "Stunning Sunlight: spend Hope and roll damage",
+    "label": "Test Hope Burst",
     "trigger": {
      "type": "roll",
      "phase": "after",
-     "on": "source:card:Stunning Sunlight",
+     "on": "source:card:Test Hope Burst Card",
      "activation": "optional",
      "audience": "self",
      "scope": "any",
@@ -16,15 +23,15 @@
     "steps": [
      {
       "type": "requestAmount",
-      "prompt": "Hope to spend (one per target)",
+      "prompt": "Test: Hope to spend",
       "min": 1,
       "max": {
        "expr": "actor.tracks.hope.current"
       },
       "maxLimit": 1000,
       "as": "amount",
-      "unavailable": "Not enough Hope",
-      "submit": "Spend Hope and roll"
+      "unavailable": "Test: no Hope to spend",
+      "submit": "Test: spend and roll"
      },
      {
       "type": "spend",
@@ -37,73 +44,73 @@
      },
      {
       "type": "report",
-      "text": "That many targets make a Reaction Roll (14)."
+      "text": "Test: that many targets react."
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 2,
+       "sides": 20,
+       "bonus": 1
+      },
+      "as": "burstSuccess"
      },
      {
       "type": "roll",
       "dice": {
        "count": 3,
        "sides": 20,
-       "bonus": 3
+       "bonus": 2
       },
-      "as": "sunSuccess"
-     },
-     {
-      "type": "roll",
-      "dice": {
-       "count": 4,
-       "sides": 20,
-       "bonus": 5
-      },
-      "as": "sunFailure"
+      "as": "burstFailure"
      },
      {
       "type": "forEach",
       "collection": {
-       "expr": "results.sunSuccess.dice"
+       "expr": "results.burstSuccess.dice"
       },
-      "item": "sunDie",
+      "item": "burstDie",
       "maxIterations": 20,
       "steps": [],
       "collect": {
-       "expr": "locals.sunDie.face"
+       "expr": "locals.burstDie.face"
       },
-      "as": "sunSuccessFaces"
+      "as": "burstSuccessFaces"
      },
      {
       "type": "forEach",
       "collection": {
-       "expr": "results.sunFailure.dice"
+       "expr": "results.burstFailure.dice"
       },
-      "item": "sunDie",
+      "item": "burstDie",
       "maxIterations": 20,
       "steps": [],
       "collect": {
-       "expr": "locals.sunDie.face"
+       "expr": "locals.burstDie.face"
       },
-      "as": "sunFailureFaces"
+      "as": "burstFailureFaces"
      },
      {
       "type": "report",
-      "text": "Successful reaction: 3d20+3 [{faces}] + 3 = {total} magic damage.",
+      "text": "Test success: [{faces}] = {total}.",
       "values": {
        "faces": {
-        "expr": "results.sunSuccessFaces"
+        "expr": "results.burstSuccessFaces"
        },
        "total": {
-        "expr": "results.sunSuccess.total"
+        "expr": "results.burstSuccess.total"
        }
       }
      },
      {
       "type": "report",
-      "text": "Failed reaction: 4d20+5 [{faces}] + 5 = {total} magic damage; temporarily Stunned.",
+      "text": "Test failure: [{faces}] = {total}.",
       "values": {
        "faces": {
-        "expr": "results.sunFailureFaces"
+        "expr": "results.burstFailureFaces"
        },
        "total": {
-        "expr": "results.sunFailure.total"
+        "expr": "results.burstFailure.total"
        }
       }
      }
@@ -112,8 +119,8 @@
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
     },
     "texts": {
-     "chatButton": "Stunning Sunlight: spend Hope and roll damage",
-     "reportTitle": "{source} - Stunning Sunlight: spend Hope and roll damage"
+     "chatButton": "Test Hope Burst",
+     "reportTitle": "{source} - Test Hope Burst"
     }
    }
   ]

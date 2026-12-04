@@ -1,7 +1,8 @@
-// Special card actions on generic steps (Mass Disguise's `startCountdown`, Night Terror's host roll) and Vitality's permanent
-// effect, whose recorded `permanentGrants` sheet edit mode reverses.
+// Special card actions on generic steps (a test card's `startCountdown`, another's host roll) and Vitality's permanent effect,
+// whose recorded `permanentGrants` sheet edit mode reverses.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
+import { sharedText } from '../daggerheart/text-catalog';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import type { ActiveEffect } from '../daggerheart/engine';
 import { removePermanentEffect } from '../daggerheart/permanent-effect';
@@ -10,12 +11,25 @@ import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
-import { actionReport } from '../daggerheart/automation/surfaces';
+import { actionReport, costText } from '../daggerheart/automation/surfaces';
 import { withTexts } from '../test-support/automation-texts';
 
 type Entry = { id: string; name: string; automation?: Automation };
-const domainCards = liveCatalog<{ entries: Entry[] }>('domain-cards');
-const entry = (id: string): Entry => structuredClone(domainCards.entries.find(item => item.id === id)!);
+const entry = (id: string): Entry => testEntry<Entry>('domain-cards', id);
+type AnyStep = Record<string, unknown> & { type: string };
+/** The steps of a card's action, depth first (branches included). */
+const stepsOf = (card: Entry): AnyStep[] => {
+  const out: AnyStep[] = [];
+  const walk = (steps: unknown[]) => steps.forEach(step => {
+    out.push(step as AnyStep);
+    for (const key of ['then', 'else'] as const) if (Array.isArray((step as AnyStep)[key])) walk((step as AnyStep)[key] as unknown[]);
+  });
+  walk(card.automation!.rules.find(rule => rule.id === 'action-use')!.steps);
+  return out;
+};
+const step = (card: Entry, type: string) => stepsOf(card).find(item => item.type === type)!;
+const COUNTDOWN = entry('test-countdown-card');
+const HOST_ROLL = entry('test-host-roll-card');
 
 function sheet(card?: Entry): CharacterSheet {
   const c = mockCharacter();
@@ -39,26 +53,29 @@ async function run(c: CharacterSheet, name: string, fear: number, answers: { amo
 }
 
 describe('special card actions', () => {
-  it('Mass Disguise marks one Stress and starts "Mass Disguise — <character>" at 8', async () => {
-    const c = sheet(entry('mass-disguise'));
+  it('a countdown card marks one Stress and starts its countdown, named with the character', async () => {
+    const c = sheet(COUNTDOWN);
     c.name = 'Ana';
-    const { result, src, ctx } = await run(c, 'Mass Disguise', 0);
+    const declared = step(COUNTDOWN, 'startCountdown') as unknown as { name: string; start: number };
+    const name = declared.name.replace('{actor}', 'Ana');
+    const { result, src, ctx } = await run(c, COUNTDOWN.name, 0);
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') return;
     expect(result.operations.filter(op => op.type !== 'report').map(({ type, ...rest }) => ({ type, ...rest }))).toEqual([
       expect.objectContaining({ type: 'spend', amount: 1, before: 0, after: 1 }),
-      { type: 'startCountdown', source: src.key, name: 'Mass Disguise — Ana', start: 8 },
+      { type: 'startCountdown', source: src.key, name, start: declared.start },
     ]);
     const rule = src.automation.rules.find(item => item.id === 'action-use')!;
-    expect(actionReport(ctx, src, rule, result, { origin: 'sheet' } as never).lines).toEqual(['spent 1 Stress',
-      'started the countdown Mass Disguise — Ana (8)', 'The GM ticks it down as a consequence; the disguises drop when it triggers.']);
+    const lines = actionReport(ctx, src, rule, result, { origin: 'sheet' } as never).lines;
+    expect(lines).toEqual([sharedText('report.spent', { cost: costText([{ pool: { track: 'stress' }, amount: 1 }] as never) }),
+      sharedText('report.countdown', { name, amount: declared.start }), step(COUNTDOWN, 'report').text]);
     const batch = buildBatch(ctx.state, result, { actor: 'self', actors: { self: 'hero' }, source: src, rule: 'action-use' });
-    expect(batch.operations.find(op => op.type === 'startCountdown')).toEqual({ type: 'startCountdown', source: src.key, name: 'Mass Disguise — Ana', start: 8 });
+    expect(batch.operations.find(op => op.type === 'startCountdown')).toEqual({ type: 'startCountdown', source: src.key, name, start: declared.start });
   });
 
-  it('Night Terror steals Fear and has the host post its d6 damage roll with the commit, in one request', async () => {
-    const c = sheet(entry('night-terror'));
-    const { result, rolls, src, ctx } = await run(c, 'Night Terror', 3, { amount: 2 });
+  it('a host-roll card takes Fear and has the host post its damage roll with the commit, in one request', async () => {
+    const c = sheet(HOST_ROLL);
+    const { result, rolls, src, ctx } = await run(c, HOST_ROLL.name, 3, { amount: 2 });
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') return;
     // Nothing is posted by the sheet before the commit: the host rolls and posts it in the batch's transaction.
@@ -67,27 +84,28 @@ describe('special card actions', () => {
     expect(result.operations.find(op => op.type === 'changeFear')).toEqual(
       { type: 'changeFear', operation: 'clear', requested: 2, before: 3, after: 1 });
     // `{result}` (the total) and `{fear}` (the Fear the commit left) are filled by the host.
-    const hostRoll = { type: 'hostRoll', source: src.key, label: 'Night Terror damage', count: 2, sides: 6, damage: 'physical',
-      consequence: 'Stole and discarded 2 GM Fear (remaining: {fear}). Damage to each Horrified target: {result}.' };
+    const declared = step(HOST_ROLL, 'requestChatRoll') as unknown as { label: string; sides: number; damage: string; consequence: string };
+    const hostRoll = { type: 'hostRoll', source: src.key, label: declared.label, count: 2, sides: declared.sides, damage: declared.damage,
+      consequence: declared.consequence.replace('{taken}', '2') };
     expect(result.operations.find(op => op.type === 'hostRoll')).toEqual(hostRoll);
     const batch = buildBatch(ctx.state, result, { actor: 'self', actors: { self: 'hero' }, source: src, rule: 'action-use' });
     expect(batch.operations.find(op => op.type === 'hostRoll')).toEqual(hostRoll);
   });
 
-  it('Night Terror with no Fear stolen posts its two lines and rolls nothing', async () => {
-    const c = sheet(entry('night-terror'));
-    const { result, rolls, src, ctx } = await run(c, 'Night Terror', 2, { amount: 0 });
+  it('a host-roll card with no Fear taken posts its two lines and rolls nothing', async () => {
+    const c = sheet(HOST_ROLL);
+    const { result, rolls, src, ctx } = await run(c, HOST_ROLL.name, 2, { amount: 0 });
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') return;
     expect(rolls).toEqual([]);
     const rule = src.automation.rules.find(item => item.id === 'action-use') as Rule;
     expect(actionReport(ctx, src, rule, result, { origin: 'sheet' } as never).lines)
-      .toEqual(['Stole and discarded 0 GM Fear (remaining: 2).', 'Damage to each Horrified target: 0 (no Fear stolen).']);
+      .toEqual(stepsOf(HOST_ROLL).filter(item => item.type === 'report').map(item => String(item.text).replace('{remaining}', '2')));
   });
 
-  it('a Night Terror run with a roll reports nothing of its own (the roll card is the record)', async () => {
-    const c = sheet(entry('night-terror'));
-    const { result, src, ctx } = await run(c, 'Night Terror', 3, { amount: 1 });
+  it('a host-roll run with a roll reports nothing of its own (the roll card is the record)', async () => {
+    const c = sheet(HOST_ROLL);
+    const { result, src, ctx } = await run(c, HOST_ROLL.name, 3, { amount: 1 });
     if (result.status !== 'completed') throw new Error(result.status);
     const rule = src.automation.rules.find(item => item.id === 'action-use') as Rule;
     expect(actionReport(ctx, src, rule, result, { origin: 'sheet' } as never).lines).toEqual([]);

@@ -5,6 +5,9 @@
  "label": "Consumables",
  "order": [
   "test-healing-draught",
-  "test-buff-draught"
+  "test-buff-draught",
+  "test-ending-effects-draught",
+  "test-prepared-draught",
+  "test-reroll-charm"
  ]
 }

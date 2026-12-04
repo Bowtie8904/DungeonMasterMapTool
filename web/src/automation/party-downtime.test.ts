@@ -5,16 +5,14 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
+import { sharedText } from '../daggerheart/text-catalog';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncDerived } from '../daggerheart/engine';
 import { resolveRest, restSlots } from '../daggerheart/rest';
 import type { Automation, Effect, Rule } from './schema';
 import FIXTURES from '../test-support/fixtures/automation/party-downtime.json';
 
-type Entry = { id: string; name: string; features?: Array<{ name: string; automation?: unknown }> };
-const ENTRY = 'warrior-call-of-the-slayer-mastery';
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k4-party-downtime.json', import.meta.url));
 
 const converted = (): Automation => structuredClone(FIXTURES['Martial Preparation']) as unknown as Automation;
@@ -44,9 +42,8 @@ describe('A party member\'s rest', () => {
     const v2 = recipient(linkedCopy());
     const labels = (c: CharacterSheet) => restSlots(c, 'long').map(slot => [slot.label, slot.moves.map(move => move.label)]);
     const label = 'Martial Preparation: Train together: gain a d6 Slayer Die';
-    const moves = ['Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope', 'Tend to All Wounds (clear all HP)', 'Clear All Stress',
-      'Repair All Armor', 'Work on a Project', label];
-    expect(labels(v2)).toEqual([['Move 1', moves], ['Move 2', moves]]);
+    const moves = [...['prepare', 'prepareGroup', 'tendAll', 'stressAll', 'repairAll', 'project'].map(move => sharedText(`rest.move.${move}`)), label];
+    expect(labels(v2)).toEqual([1, 2].map(number => [sharedText('rest.slot.move', { number }), moves]));
     for (const kind of ['short', 'long'] as const) expect(restSlots(v2, kind)[0].moves.map(move => move.label)).toContain(label);
     const pick = (c: CharacterSheet) => [{ move: restSlots(c, 'long')[0].moves.find(move => move.label === label)!.id }, { move: '' }];
     const r2 = resolveRest(v2, 'long', pick(v2), {}, () => 3);
@@ -54,7 +51,9 @@ describe('A party member\'s rest', () => {
     const effects = (c: CharacterSheet) => c.effects.filter(effect => effect.name === 'Martial Preparation: Slayer Die')
       .map(effect => [effect.name, effect.kind, effect.until, effect.text]);
     expect(effects(v2)).toEqual([['Martial Preparation: Slayer Die', 'buff', 'manual', 'Spend this d6 Slayer Die on one attack or damage roll.']]);
-    expect(r2.lines.map(line => line.replace(/gained /, ''))).toEqual([`${label}: Martial Preparation: Slayer Die`]);
+    const title = sharedText('rest.ruleTitle', { source: 'Martial Preparation', label: 'Train together: gain a d6 Slayer Die' });
+    expect(r2.lines).toEqual([sharedText('rest.ruleLine', { title,
+      lines: sharedText('report.effect.gained', { effect: 'Martial Preparation: Slayer Die' }) })]);
   });
 
   it('lists the move once for its owner, who holds the grant and its own copy', () => {
@@ -69,15 +68,7 @@ describe('A party member\'s rest', () => {
   });
 });
 
-describe('The Slayer mastery entry', () => {
-  it('is v2 in the maintained catalog, as is the foundation it shares the Slayer Dice pool with', () => {
-    const live = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === ENTRY)!;
-    expect(Object.hasOwn(live.features![0].automation as object, 'rules')).toBe(true);
-    // The foundation has rules too, so the fallback's pool step has a definer on a live sheet.
-    const foundation = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === 'warrior-call-of-the-slayer-foundation')!;
-    expect(Object.hasOwn(foundation.features![0].automation as object, 'rules')).toBe(true);
-  });
-
+describe('The party downtime fixture', () => {
   it('matches the source, grant and copy the host tests read (k4-party-downtime.json)', () => {
     const automation = converted();
     const pinned = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, unknown>;

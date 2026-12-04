@@ -1,0 +1,93 @@
+{
+ "id": "test-armor-full-once-watch",
+ "name": "Test Armor Full Once Watch",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 12,
+  "severe": 30
+ },
+ "feature": {
+  "name": "Test Full Once Watch",
+  "text": "When you mark your final Armor Slot, halve incoming damage until the end of the scene."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "armor-full-enter",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+     },
+     "edge": "enter"
+    },
+    "condition": {
+     "expr": "!hasEffect(\"Test Full Once Watch\")"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Full Once Watch",
+       "name": "Test Full Once Watch",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "stack",
+       "text": "Halves incoming damage until the end of the scene.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-test-halve",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Test Full Once Watch",
+          "steps": [
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Test: halves the damage.",
+          "texts": {
+           "name": "Test Full Once Watch",
+           "option": "Test: halve the damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "label": "Test Armor Full Once Watch",
+    "texts": {
+     "reportTitle": "Test Armor Full Once Watch"
+    }
+   },
+   {
+    "id": "armor-full-exit",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id)"
+     },
+     "edge": "exit"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Test Full Once Watch",
+      "fromSource": true
+     }
+    ],
+    "label": "Test Armor Full Once Watch",
+    "texts": {
+     "reportTitle": "Test Armor Full Once Watch"
+    }
+   }
+  ]
+ }
+}

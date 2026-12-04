@@ -1,0 +1,117 @@
+{
+ "id": "test-class-granting-path-foundation",
+ "name": "Test Class: Granting Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose first feature grants (and groups) two others.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Test Granting Feature",
+   "text": "Grants Test Granted Song and Test Granted Chant.",
+   "type": "subclass",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "grantsFeatures": [
+      "Test Granted Song",
+      "Test Granted Chant"
+     ],
+     "groupGrantedFeatures": true
+    }
+   }
+  },
+  {
+   "name": "Test Granted Song",
+   "text": "Once per long rest, clear 1 HP.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Granted Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Granted Song",
+       "chatButton": "Test Granted Song",
+       "roll": "Test Granted Song",
+       "reportTitle": "{source} - Test Granted Song"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Granted Chant",
+   "text": "Gain 1 Hope.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Granted Chant",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Granted Chant",
+       "chatButton": "Test Granted Chant",
+       "roll": "Test Granted Chant",
+       "reportTitle": "{source} - Test Granted Chant"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Plain Path Feature",
+   "text": "A feature nothing grants.",
+   "type": "subclass"
+  }
+ ]
+}

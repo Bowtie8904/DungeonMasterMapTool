@@ -6,6 +6,18 @@
  "order": [
   "test-pool-card",
   "test-pool-reader-card",
-  "test-plain-card"
+  "test-plain-card",
+  "test-borrowing-card",
+  "test-token-effect-card",
+  "test-resource-while-card",
+  "test-runtime-texts-card",
+  "test-dice-edit-card",
+  "test-countdown-card",
+  "test-host-roll-card",
+  "test-hope-burst-card",
+  "test-required-effect-claim-card",
+  "test-phase-die-card",
+  "test-step-zone-card",
+  "test-restore-use-card"
  ]
 }

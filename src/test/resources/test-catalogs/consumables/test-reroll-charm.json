@@ -1,0 +1,133 @@
+{
+ "id": "test-reroll-charm",
+ "name": "Test Reroll Charm",
+ "rarity": "Common",
+ "text": "Prepare the charm, then reroll one die of any posted roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Prepare",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Reroll Charm",
+       "name": "Test Reroll Charm",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Reroll one die of a posted roll.",
+       "automation": {
+        "rules": [
+         {
+          "id": "trigger-reroll",
+          "label": "Test Reroll One Die",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "any",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "selectDice",
+            "roll": {
+             "expr": "event.roll"
+            },
+            "prompt": "Test: one die to reroll.",
+            "where": {
+             "expr": "die.pool != \"maximized\""
+            },
+            "min": 1,
+            "max": 1,
+            "as": "dice"
+           },
+           {
+            "type": "forEach",
+            "collection": {
+             "expr": "event.roll.dice"
+            },
+            "item": "die",
+            "maxIterations": 1000,
+            "steps": [],
+            "collect": {
+             "expr": "contains(results.dice, locals.die.index) ? locals.die.pool : \"\""
+            },
+            "as": "pickedPools"
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.pickedPools, \"hope\")"
+            },
+            "then": [
+             {
+              "type": "dualityDice",
+              "operation": "reroll",
+              "die": "hope"
+             }
+            ],
+            "else": [
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "contains(results.pickedPools, \"fear\")"
+              },
+              "then": [
+               {
+                "type": "dualityDice",
+                "operation": "reroll",
+                "die": "fear"
+               }
+              ],
+              "else": [
+               {
+                "type": "editDice",
+                "roll": {
+                 "expr": "event.roll"
+                },
+                "operation": "reroll",
+                "where": {
+                 "expr": "contains(results.dice, die.index)"
+                },
+                "anyPool": true
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Reroll Charm"
+           }
+          ],
+          "texts": {
+           "chatButton": "Test Reroll One Die",
+           "reportTitle": "{source} - Test Reroll One Die"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Prepare",
+     "chatButton": "Prepare",
+     "roll": "Prepare",
+     "reportTitle": "{source} - Prepare"
+    }
+   }
+  ]
+ }
+}

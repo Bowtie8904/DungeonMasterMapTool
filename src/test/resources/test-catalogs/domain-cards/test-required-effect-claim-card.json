@@ -1,0 +1,94 @@
+{
+ "id": "test-required-effect-claim-card",
+ "name": "Test Required Effect Claim Card",
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 5,
+ "recall": 1,
+ "text": "Spend any number of Hope to gain the Test Shared Boon; one ally per Hope beyond the first can claim it while you hold yours.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-share",
+    "label": "Test Share Boon",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Test: Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test: no Hope to spend"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Shared Boon",
+       "name": "Test Shared Boon",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceSource",
+       "text": "Test: the caster's boon."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Share Boon",
+     "chatButton": "Test Share Boon",
+     "roll": "Test Share Boon",
+     "reportTitle": "{source} - Test Share Boon"
+    },
+    "invite": {
+     "rules": [
+      "action-share-claim"
+     ],
+     "allowSourceOwner": true,
+     "maxClaims": {
+      "expr": "max(0, results.amount - 1)"
+     },
+     "excludeSourceActor": true
+    }
+   },
+   {
+    "id": "action-share-claim",
+    "label": "Test Claim Boon",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Claimed Boon",
+       "name": "Test Claimed Boon",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Test Shared Boon",
+       "text": "Test: held while the caster holds the boon."
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Claim Boon",
+     "reportTitle": "Test Claim Boon"
+    }
+   }
+  ]
+ }
+}

@@ -1,13 +1,14 @@
 /// Host-linked actor data. The sheet stages another character from its host-linked copy (`linkedActors`, the host's
 // `LinkedActors.snapshot`), so a target action, a Hope transfer or distribution and the Splendor healing kinds run as rules and
 // commit one batch that changes the other character's live sheet. `hostClear` below restates the host's track clear. The batches
-// are pinned in `k7-host-linked-batches.json`, which `AutomationBatchK7Test` replays against the host. The sources whose
-// automation the pinned batches carry and that differ from the maintained catalog are frozen in test-support/fixtures/automation/host-linked-actors.json
-// (keyed `<category>:<entry id>[:<feature>]`); the others are read from the maintained catalog.
+// are pinned in `k7-host-linked-batches.json`, which `AutomationBatchLinkedActorsTest` replays against the host (it names some of
+// the pinned scenarios and effects). So the sources stay those the batches carry, frozen with the fixtures: the entries (names,
+// texts, card data, features) in test-support/fixtures/automation/host-linked-actors-entries.json, and the automation the batches carry
+// where it differs from those, in test-support/fixtures/automation/host-linked-actors.json (keyed `<category>:<entry id>[:<feature>]`).
+// Nothing here reads the production catalogs.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { applyLinkedActors, hostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
@@ -19,12 +20,15 @@ import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import type { ActorSnapshot } from './evaluate';
 import { actionReport } from '../daggerheart/automation/surfaces';
+import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 import FIXTURES from '../test-support/fixtures/automation/host-linked-actors.json';
+import ENTRIES from '../test-support/fixtures/automation/host-linked-actors-entries.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-/** The automation of an entry (or of its feature): the frozen copy when there is one, else the maintained catalog's. */
+const frozen = (file: string): Entry[] => structuredClone((ENTRIES as unknown as Record<string, Entry[]>)[file]);
+const entry = (file: string, id: string): Entry => frozen(file).find(item => item.id === id)!;
+/** The automation of an entry (or of its feature): the batches' frozen copy when there is one, else the frozen entry's. */
 const automationOf = (file: string, id: string, feature?: string): Automation | undefined => {
   const frozen = (FIXTURES as Record<string, unknown>)[feature === undefined ? `${file}:${id}` : `${file}:${id}:${feature}`];
   if (frozen !== undefined) return structuredClone(frozen) as Automation;
@@ -78,7 +82,7 @@ const SOURCE = (c: CharacterSheet, name?: string): RuntimeSource => {
 function summoner(subclass: 'necromancy' | 'theurgy', circles: Record<string, number>, stages = subclass === 'necromancy' ? ['foundation'] : ['foundation', 'specialization']): CharacterSheet {
   const c = bare('Caster');
   c.level = 8; c.className = 'Summoner'; c.subclass = subclass === 'necromancy' ? 'Necromancy' : 'Theurgy';
-  for (const e of liveCatalog<{ entries: Entry[] }>('classes').entries.filter(item => item.id === 'summoner' || stages.some(stage => item.id === `summoner-${subclass}-${stage}`)))
+  for (const e of frozen('classes').filter(item => item.id === 'summoner' || stages.some(stage => item.id === `summoner-${subclass}-${stage}`)))
     for (const f of e.features ?? []) {
       const automation = f.automation && automationOf('classes', e.id, f.name);
       c.features.push({ name: f.name, text: f.text ?? '', source: e.name, ...automation && { automation: automation as never } });
@@ -188,7 +192,8 @@ describe('Target actions change the target\'s track', () => {
     if (item.cost?.hope) expect(track(result, 'self', 'hope')).toBe(c.hope.on - item.cost.hope);
     // A target's lines start with its name.
     if (target !== 'self' && result.status === 'completed')
-      expect(actionReport(ctx, src, rule, result, { actor: c.name }).lines.some(line => line.startsWith('Ally: cleared'))).toBe(true);
+      expect(actionReport(ctx, src, rule, result, { actor: c.name }).lines).toContain(sharedText('report.otherActor', { actor: 'Ally',
+        line: sharedText('report.clear', { amount: patient[item.track].on - expected, resource: sharedPlural(`track.${item.track}`, patient[item.track].on - expected) }) }));
   });
 
   it('offers only connected party members, and the acting character unless excluded (Healing Strike)', async () => {
@@ -333,15 +338,19 @@ describe('Shared uses and configured report texts', () => {
     return actionReport(ctx, src, rule, result, { actor: 'Giver', origin: 'Hearthborne' });
   }
 
+  /** The leading cost line of a 3 Hope payment. */
+  const spentHope = () => sharedText('report.spent', { cost: sharedText('cost.part', { amount: 3, resource: sharedPlural('track.hope', 3) }) });
+
   it('keeps the default title and lines without configured texts', async () => {
-    expect(await closeKnit()).toEqual({ title: 'Hearthborne - Close-Knit', lines: ['spent 3 Hope', 'Ally: gained 3 Hope'] });
+    expect(await closeKnit()).toEqual({ title: 'Hearthborne - Close-Knit', lines: [spentHope(),
+      sharedText('report.otherActor', { actor: 'Ally', line: sharedText('report.gain', { amount: 3, resource: sharedPlural('track.hope', 3) }) })] });
   });
 
   it('replaces the title and lines with configured texts', async () => {
     const report = await closeKnit(true);
     expect(report.title).toBe('Giver shares warmth');
-    // The report keeps its leading cost line ("spent 3 Hope") before the configured lines.
-    expect(report.lines.slice(0, 2)).toEqual(['spent 3 Hope', 'Giver gave Close-Knit']);
+    // The report keeps its leading cost line before the configured lines.
+    expect(report.lines.slice(0, 2)).toEqual([spentHope(), 'Giver gave Close-Knit']);
     // The escaped braces are kept as literal braces.
     expect(report.lines.at(-1)).toBe('{kept}');
     expect(report.lines.length).toBeGreaterThan(2);

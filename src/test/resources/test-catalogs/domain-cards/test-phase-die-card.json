@@ -1,0 +1,549 @@
+{
+ "id": "test-phase-die-card",
+ "name": "Test Phase Die Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 5,
+ "recall": 1,
+ "text": "Roll a d4 for a phase effect once per session; once per rest, spend a Hope to advance the held phase (the last becomes the first).",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "action-roll",
+      "max": 1,
+      "per": "session"
+     },
+     {
+      "type": "counter",
+      "id": "action-advance",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-roll",
+    "label": "Test Roll Phase",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "action-roll"
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "label": "Test Phase",
+      "as": "phaseDie"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie.total == 1"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 1.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 1,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 1
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: rolled 1. Test phase 1."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie.total == 2"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 2.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 2,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: rolled 2. Test phase 2."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie.total == 3"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 3.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 3,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 3
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: rolled 3. Test phase 3."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie.total == 4"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 4.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 4,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 4
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: rolled 4. Test phase 4."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Roll Phase",
+     "chatButton": "Test Roll Phase",
+     "roll": "Test Roll Phase",
+     "reportTitle": "{source} - Test Roll Phase"
+    }
+   },
+   {
+    "id": "action-advance",
+    "label": "Test Advance Phase",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Test Phase\")"
+      },
+      "unavailable": "Test: roll the phase die first"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "action-advance"
+     },
+     {
+      "type": "let",
+      "value": {
+       "expr": "(coalesce(effectState(\"Test Phase\", \"counter\"), 0) % 4) + 1"
+      },
+      "as": "phaseDie"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie == 1"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 1.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 1,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 1
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: increased to 1. Test phase 1."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie == 2"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 2.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 2,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: increased to 2. Test phase 2."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie == 3"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 3.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 3,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 3
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: increased to 3. Test phase 3."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.phaseDie == 4"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Phase",
+         "name": "Test Phase",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "group": "test-phases",
+         "text": "Test phase 4.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 4,
+              "max": 4
+             }
+            ]
+           },
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 4
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test Phase: increased to 4. Test phase 4."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Advance Phase",
+     "chatButton": "Test Advance Phase",
+     "roll": "Test Advance Phase",
+     "reportTitle": "{source} - Test Advance Phase"
+    }
+   }
+  ]
+ }
+}
