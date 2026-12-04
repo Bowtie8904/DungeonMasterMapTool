@@ -7,7 +7,7 @@ import {
   applyChanges, catalogSources, changesFromCombinedText, combine, combinedText, entryStem, entryTexts, LEGACY_BACKUP_SUFFIX, orderStems,
   planCategoryFolder, readCatalog, readCategoryFolder, splitSingleFile,
 } from './catalog-folders';
-import { CATALOG_DIRECTORY } from './rewrite-catalogs';
+import { CATALOG_DIRECTORY } from './catalog-folders';
 
 // Task C1: the catalog folder layout's naming and order rules (shared with the host through the fixture), the split of an old
 // single file, and the edit-in-combined-text path the tooling uses.

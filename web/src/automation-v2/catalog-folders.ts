@@ -6,7 +6,7 @@
 //
 // The host (CatalogFolders.java) reads a folder once, caches it and serves the category as one combined envelope
 // ({...envelope fields, entries}), exactly the format the single `<category>.json` file had. This module is the Node side
-// used by the tooling (rewrite-catalogs, migrate-data, the split command) and by the tests. The naming and order rules are
+// used by the tooling (migrate-data, the split command) and by the tests. The naming and order rules are
 // shared with the host and pinned by `src/test/resources/daggerheart/catalog-entry-file-names.json`.
 //
 // Order: the stems listed in `order` that exist, in that order (a stem listed twice counts once, a missing one is ignored),
@@ -15,7 +15,10 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+/** The maintained catalogs (`dmmap-daggerheart/`), the source of truth for the shipped content (user decision 2026-12-04). */
+export const CATALOG_DIRECTORY = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 export const CATEGORY_FILE = '_category.json';
 export const ORDER_FIELD = 'order';
 /** Suffix of an old single-file catalog after its conversion to a folder (`<category>.json.single-file.bak`). */
@@ -129,7 +132,7 @@ export const combine = (folder: CategoryFolder): Row => ({ ...folder.header, ent
 /**
  * The combined envelope as text built from the entry files' own texts (each at column 0, joined by `,` and a line break), as
  * the host serves it. `entryTexts(combinedText(folder), eol)` gives each entry's text back, so a tool can edit entries inside
- * the combined text (rewrite-catalogs, migrate-data) and write back only the entry files whose text changed.
+ * the combined text (migrate-data) and write back only the entry files whose text changed.
  */
 export function combinedText(folder: CategoryFolder, eol = '\n'): string {
   const head = JSON.stringify(folder.header);

@@ -65,8 +65,8 @@ describe('domain-card cost and limit corrections', () => {
     expect(automation.conditionalRollTriggers?.[0]).toMatchObject({ on: 'card:Banish', banishDifficulty: true });
   });
 
-  it('leaves A Soldier’s Bond manual and offers Battle Cry benefits without affecting the source', () => {
-    expect(catalog.entries.find((card) => card.id === 'a-soldiers-bond')?.automation).toBeUndefined();
+  // The v1 data left A Soldier’s Bond manual; the user automated it in the catalog editor (v2, no v1 original), so it is not checked here.
+  it('offers Battle Cry benefits without affecting the source', () => {
     const automation = rules('battle-cry');
     const action = automation.actions![0];
     expect(automation.uses).toEqual({ max: 1, per: 'longRest' });

@@ -193,7 +193,16 @@ describe('CE7 Whose: character formulas', () => {
 
 // ------------------------------------------------------------------------------------------------------------ the screens
 
-const SOLDIERS_BOND = JSON.parse(readFileSync(`${CATALOG_ROOT}domain-cards/a-soldiers-bond.json`, 'utf8')) as Json;
+const SOLDIERS_BOND_FILE = `${CATALOG_ROOT}domain-cards/a-soldiers-bond.json`;
+const SOLDIERS_BOND_TEXT = readFileSync(SOLDIERS_BOND_FILE, 'utf8');
+/**
+ * The card as the user started it: the catalog file without its automation. The user built the card's automation with these
+ * controls and saved it (the catalog files are the source of truth), so the screens start from a copy with it removed.
+ */
+const SOLDIERS_BOND = (() => {
+  const { automation: _built, ...card } = JSON.parse(SOLDIERS_BOND_TEXT) as Json;
+  return card as Json;
+})();
 
 function host(entry: Json) {
   const calls: Array<{ method: string; url: string }> = [];
@@ -327,7 +336,11 @@ describe('CE7 screens', () => {
     ]);
     // Nothing was saved.
     expect(calls.filter(call => call.method !== 'GET')).toEqual([]);
-    expect(getAt(JSON.parse(readFileSync(`${CATALOG_ROOT}domain-cards/a-soldiers-bond.json`, 'utf8')), '/automation')).toBeUndefined();
+    expect(readFileSync(SOLDIERS_BOND_FILE, 'utf8')).toBe(SOLDIERS_BOND_TEXT);
+    // The same behaviour as the one the user saved, up to the generated rule ids.
+    const saved = getAt(JSON.parse(SOLDIERS_BOND_TEXT), '/automation') as Json;
+    const withoutIds = (value: Json) => JSON.parse(JSON.stringify(value, (key, item) => key === 'id' && typeof item === 'string' && /^[0-9a-f-]{36}$/.test(item) ? undefined : item));
+    expect(withoutIds(automation)).toEqual(withoutIds(saved));
     void stepsIn;
   });
 });

@@ -548,7 +548,7 @@ final class CatalogFiles {
     }
 
     /** An entry file's new text in the style of its old one (indentation unit and line break), with a final line break. */
-    private static byte[] entryText(byte[] old, JsonNode entry) throws IOException {
+    static byte[] entryText(byte[] old, JsonNode entry) throws IOException {
         String text = new String(old, StandardCharsets.UTF_8);
         String linefeed = text.contains("\r\n") ? "\r\n" : "\n";
         Matcher indent = Pattern.compile("\\n([ \\t]+)\\S").matcher(text);

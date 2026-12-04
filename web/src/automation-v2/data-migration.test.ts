@@ -14,7 +14,7 @@ import { armorFrom, cardFrom, weaponFrom, type CompendiumEntry } from '../dagger
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard } from '../daggerheart/data';
 import { derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, type ActiveEffect } from '../daggerheart/engine';
 import { holdBackRuleReason } from './hold-back';
-import { replaceAutomationTexts } from './rewrite-catalogs';
+import { replaceAutomationTexts } from './automation-text';
 import { combine, readCategoryFolder, splitSingleFile } from './catalog-folders';
 import { convertV1EffectInstance, MANUAL_OVERRIDE_SOURCE } from './convert-v1';
 import { differences, featureId, main, migrate, observe, planMigration, restore, type Finding, type MigrationOptions } from './data-migration';
@@ -32,13 +32,14 @@ const liveEntries = (category: string) => (JSON.parse(liveCatalogText(category))
 const v1 = (category: string, id: string): Entry => structuredClone(v1Entries(category).find(entry => entry.id === id)!);
 const live = (category: string, id: string): Entry => liveEntries(category).find(entry => entry.id === id)!;
 /** An entry whose v1 automation converted (R3 wrote it as v2) and whose whole entry has no nested sources. */
-const rewritten = (category: string, skip: string[] = []) => v1Entries(category).find(entry => entry.automation && !entry.features && !entry.spells
+const rewritten = (category: string, skip: string[] = []) => v1Entries(category).find(entry => entry.automation && !isV2(entry.automation) && !entry.features && !entry.spells
   && !entry.pairedItem && !entry.pairedWeapon && !skip.includes(entry.id) && isV2(live(category, entry.id).automation))!;
 /**
  * A card whose v1 automation does not convert and is not held back. Task Z5 converted the last maintained ones (Invigoration, Zone of
- * Protection), so the card's automation is a mitigation option with v1's `protectionZone` field, which no catalog source carries.
+ * Protection), so the card's automation is a mitigation option with v1's `protectionZone` field, which no catalog source carries. The
+ * card is the first with archived v1 automation (one the DM automated in the catalog editor, such as A Soldier's Bond, has none).
  */
-const unconvertibleCard = { ...structuredClone(v1Entries('domain-cards').find(entry => entry.automation && !entry.spells?.length)!),
+const unconvertibleCard = { ...structuredClone(v1Entries('domain-cards').find(entry => entry.automation && !isV2(entry.automation) && !entry.spells?.length)!),
   automation: { mitigation: [{ id: 'zone', label: 'Zone', protectionZone: true }] } } as unknown as Entry;
 /**
  * An item whose v1 automation does not convert (for a Customize copy that stays v1). Task Z4 converted the last maintained one

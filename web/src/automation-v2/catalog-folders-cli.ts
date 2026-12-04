@@ -4,7 +4,7 @@
 // each old file as `<category>.json.single-file.bak` unless `--no-backup` (for a folder under version control). The app
 // must not be running. A file that cannot be laid out (duplicate or missing ids) is reported and left as it is.
 import { catalogSources, splitSingleFile } from './catalog-folders';
-import { CATALOG_DIRECTORY } from './rewrite-catalogs';
+import { CATALOG_DIRECTORY } from './catalog-folders';
 
 const args = process.argv.slice(2).filter(arg => arg !== '--');
 const root = args.find(arg => !arg.startsWith('--')) ?? CATALOG_DIRECTORY;

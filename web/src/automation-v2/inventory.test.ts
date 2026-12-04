@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
-import { v1CatalogText, catalogFiles } from '../catalog-fixtures';
+import { readArchive } from './v1-archive';
 import { INVENTORY_DOC, renderInventory } from './inventory-doc';
 import { INVENTORY, OVERRIDES, PARENTS, ROOT, UNDECLARED, inspectAutomation, owningTasks, resolveField, unconverted, type FieldMapping } from './inventory';
 import { convertV1Automation } from './convert-v1';
@@ -352,25 +352,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * The v1 automation sources of the maintained catalogs: the frozen v1 archive (v1-archive.ts) of the sources task R3 converted. The
+ * catalog files hold v2 only (user decision 2026-12-04: they are the source of truth), so v1 field paths come from the archive.
+ */
 function catalogAutomations(): Array<{ file: string; entry: string; automation: unknown }> {
   const found: Array<{ file: string; entry: string; automation: unknown }> = [];
-  for (const file of catalogFiles()) {
-    // The v1 fields the catalogs use, including the v1 originals of the sources R3 rewrote as v2.
-    const catalog = JSON.parse(v1CatalogText(file)) as { entries?: unknown[] };
-    const visit = (node: unknown, entry: string): void => {
-      if (Array.isArray(node)) { node.forEach(item => visit(item, entry)); return; }
-      if (!isRecord(node)) return;
-      for (const [key, value] of Object.entries(node)) {
-        if (key === 'automation' && isRecord(value)) found.push({ file, entry, automation: value });
-        else visit(value, entry);
-      }
-    };
-    for (const entry of catalog.entries ?? []) visit(entry, isRecord(entry) ? String(entry.id ?? entry.name) : '?');
-  }
+  for (const [file, entries] of Object.entries(readArchive()))
+    for (const [entry, sources] of Object.entries(entries))
+      for (const automation of Object.values(sources)) if (isRecord(automation)) found.push({ file, entry, automation });
   return found;
 }
 
-describe('v1 inventory against the real catalogs', () => {
+describe('v1 inventory against the archived v1 catalog sources', () => {
   const automations = catalogAutomations();
   const findings = automations.flatMap(item => inspectAutomation(item.automation).map(finding => ({ ...item, finding })));
 

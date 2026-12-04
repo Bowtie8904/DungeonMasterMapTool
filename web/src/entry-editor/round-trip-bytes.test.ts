@@ -13,10 +13,6 @@ import { entryText, entryTextWith } from './test-host-format';
 
 const folderOf = (category: string) => `${CATALOG_ROOT}${category}/`;
 
-const HAND_LAID_OUT = ['classes/summoner-necromancy-foundation', 'classes/summoner-necromancy-mastery',
-  'classes/summoner-necromancy-specialization', 'classes/summoner-theurgy-foundation', 'classes/summoner-theurgy-mastery',
-  'classes/summoner-theurgy-specialization', 'classes/summoner', 'weapons/torch'];
-
 const WITH_SNAPSHOT = ['armor/harrowbone-armor', 'weapons/advanced-longsword', 'weapons/advanced-quarterstaff', 'weapons/cane-sword',
   'weapons/improved-longsword', 'weapons/improved-quarterstaff', 'weapons/legendary-longsword', 'weapons/legendary-quarterstaff',
   'weapons/longsword', 'weapons/quarterstaff'];
@@ -40,14 +36,13 @@ describe('entry file round trip', () => {
       const written = entryText(bytes, request.entry);
       if (written === bytes) continue;
       differing.push(`${file.category}/${file.stem}`);
-      // Nothing but layout (and the dropped snapshot): the content and its key order are the file's.
+      // Nothing but the dropped snapshot: the content and its key order are the file's.
       const { _editorOriginal: _snapshot, ...kept } = file.entry;
       expect(JSON.stringify(JSON.parse(written)), `${file.category}/${file.stem}`).toBe(JSON.stringify(kept));
     }
-    // These files were laid out by hand with short objects or arrays on one line (`"damage": { "dice": "1d4", … }`); the host
-    // prints every container over several lines, so a Save of such an entry re-lays it out (same content, more lines). The
-    // entries that still carry the legacy `_editorOriginal` snapshot lose that key when the host saves them (CatalogFiles).
-    expect([...differing].sort()).toEqual([...HAND_LAID_OUT, ...WITH_SNAPSHOT].sort());
+    // Every file is in the host's write format (shipped-catalogs.test.ts). The entries that still carry the legacy
+    // `_editorOriginal` snapshot lose that key when the host saves them (CatalogFiles).
+    expect([...differing].sort()).toEqual([...WITH_SNAPSHOT].sort());
   }, 300_000);
 
   it('writes every _category.json as the host does when it adds an entry', () => {

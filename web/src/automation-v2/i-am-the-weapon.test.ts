@@ -18,7 +18,7 @@ import { derivedStats, statBreakdown, syncDerived } from '../daggerheart/engine'
 import { GENERATED_WEAPON_EFFECT, V1_EFFECT_SOURCE } from '../daggerheart/generated-weapon';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { planMigration, resolveReferences, type MigrationOptions } from './data-migration';
-import { CATALOG_DIRECTORY } from './rewrite-catalogs';
+import { CATALOG_DIRECTORY } from './catalog-folders';
 
 vi.setConfig({ testTimeout: 120_000 });
 

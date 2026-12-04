@@ -43,8 +43,8 @@ import { CatalogValidationError, isObject, type Diagnostic } from './diagnostics
 import { holdBackRuleReason } from './hold-back';
 import { inspectAutomation, owningTasks } from './inventory';
 import { randomId } from '../random-id';
-import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
-import { catalogSources, changesFromCombinedText, combinedText, readCategoryFolder, type CategoryFolder, type FileChange } from './catalog-folders';
+import { replaceAutomationTexts } from './automation-text';
+import { CATALOG_DIRECTORY, catalogSources, changesFromCombinedText, combinedText, readCategoryFolder, type CategoryFolder, type FileChange } from './catalog-folders';
 import { sheetSources } from './dispatch';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import { carriesOnlyCatalogLight, type CompendiumFile } from '../daggerheart/compendium';
