@@ -44,16 +44,14 @@ class LastLightEngineAndClaimLimitsTest {
         assertFalse(SourceAutomation.isHostWatch(browser));
     }
 
-    // ---- Lunar Phases: the host stores the phase the browser's run applies ----
+    // ---- A phase die (modelled on Lunar Phases): the host stores the phase the browser's run applies ----
 
     @Test
-    void theHostStoresALunarPhaseWithItsDieAndReadsItThroughEffectState() throws Exception {
-        JsonNode feature = null;
-        for (JsonNode entry : LiveCatalogs.read("classes").path("entries"))
-            if ("witch-moon-mastery".equals(entry.path("id").asText())) feature = entry.path("features").get(0);
-        assertNotNull(feature);
+    void theHostStoresAPhaseEffectWithItsDieAndReadsItThroughEffectState() throws Exception {
+        JsonNode feature = TestCatalogs.entry("classes", "test-class-phase-die-mastery").path("features").get(0);
+        String name = feature.path("name").asText();
         JsonNode automation = feature.path("automation");
-        assertTrue(automation.has("rules"), "the live Lunar Phases ships with rules");
+        assertTrue(automation.has("rules"));
         JsonNode phase = null;
         for (JsonNode rule : automation.path("rules"))
             if ("action-roll".equals(rule.path("id").asText()))
@@ -61,22 +59,22 @@ class LastLightEngineAndClaimLimitsTest {
                     if ("branch".equals(step.path("type").asText()) && step.path("condition").path("expr").asText().endsWith("== 4"))
                         phase = step.path("then").get(0).path("effect");
         assertNotNull(phase);
-        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(automation, "Lunar Phases")).v2("classes", "Lunar Phases");
-        ObjectNode sheet = obj("{'hope':{'on':2,'slots':6},'effects':[],'features':[{'name':'Lunar Phases','instanceId':'moon'}]}");
-        ObjectNode request = obj("{'version':1,'actorId':'witch','rule':'action-roll','label':'Roll Lunar Phases d6',"
-                + "'source':{'key':'moon','name':'Lunar Phases'},'sources':{'moon':{'expected':null,'kind':'feature','name':'Lunar Phases'}},"
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(automation, name)).v2("classes", name);
+        ObjectNode sheet = obj("{'hope':{'on':2,'slots':6},'effects':[],'features':[{'name':'" + name + "','instanceId':'moon'}]}");
+        ObjectNode request = obj("{'version':1,'actorId':'witch','rule':'action-roll','label':'Roll',"
+                + "'source':{'key':'moon','name':'" + name + "'},'sources':{'moon':{'expected':null,'kind':'feature','name':'" + name + "'}},"
                 + "'operations':[{'type':'applyEffect','holder':'witch','id':'phase-1','source':'moon','params':{}}]}");
         ((ObjectNode) request.path("operations").get(0)).set("effect", phase.deepCopy());
         Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         sheets.put("witch", sheet);
         AutomationBatch.apply(request, "witch", sheets, 0, null, Set.of(), (card, spell) -> false, key -> "moon".equals(key) ? rules : null);
         JsonNode stored = sheet.path("effects").get(0);
-        assertEquals("lunar-phases", stored.path("group").asText());
+        assertEquals(phase.path("group").asText(), stored.path("group").asText());
         assertEquals("session", stored.path("until").asText());
-        assertEquals(4.0, dmmt.online.automation.SheetQueries.effectStateOf(sheet, "Lunar Phases", "counter"));
+        assertEquals(4.0, dmmt.online.automation.SheetQueries.effectStateOf(sheet, name, "counter"));
         // A phase held from before the migration (a leftover version-1 effect with its own counter) reads its counter.
-        ObjectNode legacy = obj("{'effects':[{'id':'old','name':'Lunar Phases','group':'lunar-phases','counter':{'value':6,'max':6}}]}");
-        assertEquals(6.0, dmmt.online.automation.SheetQueries.effectStateOf(legacy, "Lunar Phases", "counter"));
+        ObjectNode legacy = obj("{'effects':[{'id':'old','name':'" + name + "','group':'test-phases','counter':{'value':6,'max':6}}]}");
+        assertEquals(6.0, dmmt.online.automation.SheetQueries.effectStateOf(legacy, name, "counter"));
     }
 
     // ---- invite.maxClaims from the run (benefitsPerAmount) ----

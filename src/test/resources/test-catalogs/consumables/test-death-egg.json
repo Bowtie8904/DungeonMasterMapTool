@@ -1,0 +1,46 @@
+{
+ "id": "test-death-egg",
+ "name": "Test Death Egg",
+ "rarity": "Common",
+ "text": "Consume the egg as a narrative death move (kind egg).",
+ "automation": {
+  "rules": [
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "egg",
+      "texts": {
+       "title": "Test egg move",
+       "description": "Test egg: consume one egg.",
+       "narrative": "Test egg narrative.",
+       "result": "{narrative} Test egg consumed.",
+       "blocked": "No test egg remains."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test egg move",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "move": "egg"
+     }
+    ],
+    "texts": {
+     "button": "Test egg move",
+     "reportTitle": "Test Death Egg - Test egg move"
+    }
+   }
+  ]
+ }
+}

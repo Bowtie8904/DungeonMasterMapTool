@@ -1,0 +1,98 @@
+{
+ "id": "test-class-spectral-path-mastery",
+ "name": "Test Class: Spectral Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose feature is a spectral death move (kind spectral).",
+ "parent": "Test Class",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Test Spectral Form",
+   "text": "A death move: clear 1 HP and become spectral until you clear more HP.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "spectral",
+        "texts": {
+         "title": "Test Spectral Form",
+         "description": "Test spectral move: clear 1 HP and turn spectral.",
+         "result": "Test spectral move taken.",
+         "blocked": "Test spectral move blocked at the last HP.",
+         "effectName": "Test Spectral Form",
+         "effectText": "Test spectral effect: physical resistance.",
+         "ended": "{actor}: test spectral form ended."
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test spectral death move",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "move": "spectral"
+       }
+      ],
+      "texts": {
+       "button": "Test spectral death move",
+       "reportTitle": "Test Spectral Form - Test spectral death move"
+      }
+     },
+     {
+      "id": "mitigation-spectral",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test Spectral Form",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Test Spectral Form\")"
+        },
+        "unavailable": "Test spectral form not active"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
+      "description": "Only while spectral.",
+      "texts": {
+       "option": "Test spectral resistance",
+       "name": "Test Spectral Form"
+      },
+      "condition": {
+       "expr": "hasEffect(\"Test Spectral Form\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

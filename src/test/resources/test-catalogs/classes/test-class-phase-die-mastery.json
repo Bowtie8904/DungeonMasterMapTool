@@ -1,0 +1,175 @@
+{
+ "id": "test-class-phase-die-mastery",
+ "name": "Test Class: Phase Die Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose feature rolls a die and applies the phase effect of the result, which keeps the die in its state.",
+ "parent": "Test Class",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Test Phase Die",
+   "text": "Once per session, roll a d6: the matching phase effect holds its value until the end of the session.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "action-roll",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-roll",
+      "label": "Roll the test phase die",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "action-roll"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "label": "Test Phase Die",
+        "as": "phaseDie"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.phaseDie.total <= 3"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Phase Die",
+           "name": "Test Phase Die",
+           "kind": "buff",
+           "duration": "session",
+           "stacking": "replaceKey",
+           "group": "test-phases",
+           "text": "Low phase: +1 to damage rolls.",
+           "automation": {
+            "rules": [
+             {
+              "id": "effect-counter",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "state",
+                "id": "counter",
+                "valueType": "number",
+                "initial": 1,
+                "max": 6
+               }
+              ]
+             },
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "automatic",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 1
+               }
+              ],
+              "texts": {
+               "applied": "Test Phase Die"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.phaseDie.total == 4"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Phase Die",
+           "name": "Test Phase Die",
+           "kind": "buff",
+           "duration": "session",
+           "stacking": "replaceKey",
+           "group": "test-phases",
+           "text": "Phase four: +1 to Evasion.",
+           "automation": {
+            "rules": [
+             {
+              "id": "effect-counter",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "state",
+                "id": "counter",
+                "valueType": "number",
+                "initial": 4,
+                "max": 6
+               }
+              ]
+             },
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Roll the test phase die",
+       "chatButton": "Roll the test phase die",
+       "roll": "Roll the test phase die",
+       "reportTitle": "{source} - Roll the test phase die"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

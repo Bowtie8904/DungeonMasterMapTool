@@ -19,8 +19,6 @@ CompendiumWindowTest
 ConnectedPlayersOverlayTest
 CountdownOverlayTest
 CountdownTest
-DeathMoveSourcesTest
-DeathMovesTest
 DemiplaneImportTest
 DmChatServerTest
 DmChatViewTest
@@ -30,7 +28,6 @@ HostEffectLifecycleTest
 HostEvaluationSubsetTest
 HostPeriodResetsTest
 ItemArtworkTest
-LastLightEngineAndClaimLimitsTest
 LinkedGrantsTest
 MapBuildingToolsTest
 MartialPreparationGrantsTest
