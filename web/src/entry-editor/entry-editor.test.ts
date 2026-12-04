@@ -210,7 +210,7 @@ describe('entry editor screens', () => {
   it('adds a usage limit as its own kind of behaviour: once per long rest, opened, valid', async () => {
     const { editor, root } = await opened();
     await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
-    const add = () => root.buttons().find(button => button.ariaLabel?.startsWith('Add a behaviour: Limited uses per rest'))!;
+    const add = () => root.buttons().find(button => button.ariaLabel?.startsWith('Add a behaviour: Limited uses.'))!;
     await add().click();
     const rules = editor.current!.get('/automation/rules') as Array<{ trigger: { type: string }; steps: Array<Record<string, unknown>> }>;
     const limit = rules[rules.length - 1];

@@ -249,9 +249,9 @@ export const BEHAVIOUR_KINDS: ReadonlyArray<{ type: Trigger['type']; name: strin
 
 /**
  * "+ Add a behaviour" shortcut for a usage limit (user, 2026-12-04; in the approved mockup): an always-on behaviour holding one
- * "Uses per …" step, once per long rest by default.
+ * "Uses per …" step, once per long rest by default (rest, short rest, long rest, scene and session can be picked).
  */
-export const LIMIT_BEHAVIOUR = { name: 'Limited uses per rest', example: 'e.g. once per long rest' } as const;
+export const LIMIT_BEHAVIOUR = { name: 'Limited uses', example: 'e.g. once per long rest, twice per scene, once per session' } as const;
 
 /** The words of the `{placeholders}` players' texts use most; others are "filled in by the game". */
 export const PLACEHOLDER_WORDS: Readonly<Record<string, string>> = {
