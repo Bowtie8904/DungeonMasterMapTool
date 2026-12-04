@@ -2040,6 +2040,8 @@ final class AutomationValidator {
             // Task TX3c: a death-move declaration's texts by its kind (DEATH_MOVE_TEXTS), in its texts object.
             case "deathMove" -> !present(step, "move") && step.path("kind").isTextual() && DEATH_MOVE_TEXTS.containsKey(step.path("kind").asText())
                     ? DEATH_MOVE_TEXTS.get(step.path("kind").asText()).stream().map(field -> "texts." + field).toList() : List.of();
+            // Task TX3c: the companion's attack row and command texts.
+            case "companion" -> COMPANION_TEXTS.stream().map(field -> "texts." + field).toList();
             default -> List.of();
         };
     }
@@ -2060,6 +2062,12 @@ final class AutomationValidator {
             "battleHardened", List.of("title", "description", "result"),
             "lifeWard", List.of("consumed", "consumedNone", "restEnded"),
             "unbreakable", List.of("title", "description", "result", "contribution", "blocked"));
+
+    /**
+     * Task TX3c ({@code COMPANION_TEXTS} in schema.ts): a companion declaration's texts: its attack row's feature name and text
+     * and the command text a companion roll's source shows.
+     */
+    public static final List<String> COMPANION_TEXTS = List.of("weaponFeature", "weaponText", "command");
 
     /** Task TX3c: a step's value of a required text field ({@link #requiredStepTexts}), read from its texts object for {@code texts.<field>}. */
     public static JsonNode stepTextValue(JsonNode step, String field) {

@@ -59,6 +59,7 @@
   "chat.damage.word": "damage",
   "chat.gmName": "Gamemaster",
   "chat.reactionPrompt": "{trait} Reaction Roll",
+  "companion.weaponName": "{companion}: {attack}",
   "cost.join": ", ",
   "cost.part": "{amount} {resource}",
   "cost.withCost": "{text} ({cost})",

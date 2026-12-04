@@ -51,6 +51,7 @@
     "chat.damage.word": {"kind": "template", "placeholders": []},
     "chat.gmName": {"kind": "template", "placeholders": []},
     "chat.reactionPrompt": {"kind": "template", "placeholders": ["trait"]},
+    "companion.weaponName": {"kind": "template", "placeholders": ["companion", "attack"]},
     "cost.join": {"kind": "join", "placeholders": []},
     "cost.part": {"kind": "template", "placeholders": ["amount", "resource"]},
     "cost.withCost": {"kind": "template", "placeholders": ["text", "cost"]},

@@ -77,7 +77,9 @@ class ChatCardsTest {
     @Test
     void companionAttackCanBeSharedFromSavedStateButNotTransferredOrSpoofed() throws Exception {
         ObjectNode source = sheet("""
-                {"features":[{"automation":{"rules":[{"id":"companion","trigger":{"type":"passive"},"steps":[{"type":"companion"}]}]}}],
+                {"features":[{"automation":{"rules":[{"id":"companion","trigger":{"type":"passive"},"steps":[{"type":"companion",
+                 "texts":{"weaponFeature":"Companion","command":"Command.",
+                  "weaponText":"Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus."}}]}]}}],
                 "traits":[{"name":"Instinct","spellcast":true}],
                 "companion":{"name":"Ash","attack":"Bite","damageType":"magic","range":"Close","damage":"d8"},
                 "activeWeapons":[],"carriedWeapons":[]}

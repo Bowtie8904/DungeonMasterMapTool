@@ -103,6 +103,7 @@ public final class TextCatalog {
             Map.entry("chat.damage.word", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("chat.gmName", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("chat.reactionPrompt", new Spec(Kind.TEMPLATE, List.of("trait"))),
+            Map.entry("companion.weaponName", new Spec(Kind.TEMPLATE, List.of("companion", "attack"))),
             Map.entry("cost.join", new Spec(Kind.JOIN, List.of())),
             Map.entry("cost.part", new Spec(Kind.TEMPLATE, List.of("amount", "resource"))),
             Map.entry("cost.withCost", new Spec(Kind.TEMPLATE, List.of("text", "cost"))),

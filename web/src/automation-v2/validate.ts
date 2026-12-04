@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, DEATH_MOVE_TEXTS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DeathMoveText, type DefinitionKind,
+import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, COMPANION_TEXTS, CURRENT_TRACKS, DEATH_MOVE_TEXTS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type CompanionText, type DeathMoveText, type DefinitionKind,
   type Dice, type Effect, type FormStep, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -458,12 +458,14 @@ export function requiredStepTexts(step: Step): RequiredStepText[] {
     // Task TX3c: a death-move declaration's texts by its kind (`DEATH_MOVE_TEXTS`), in its `texts` object.
     case 'deathMove': return step.move === undefined && step.kind !== undefined && Object.hasOwn(DEATH_MOVE_TEXTS, step.kind)
       ? DEATH_MOVE_TEXTS[step.kind].map(field => `texts.${field}` as const) : [];
+    // Task TX3c: the companion's attack row and command texts.
+    case 'companion': return COMPANION_TEXTS.map(field => `texts.${field}` as const);
     default: return [];
   }
 }
 
 /** Task TX3b/TX3c: a required step text: a field of the step, or (`texts.<field>`) of its `texts` object. */
-export type RequiredStepText = 'unavailable' | 'label' | `texts.${DeathMoveText}`;
+export type RequiredStepText = 'unavailable' | 'label' | `texts.${DeathMoveText | CompanionText}`;
 
 /** Task TX3c: a step's value of a required text field (`requiredStepTexts`), read from its `texts` object for `texts.<field>`. */
 export function stepTextValue(step: Step, field: RequiredStepText): unknown {

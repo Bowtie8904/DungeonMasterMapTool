@@ -398,6 +398,10 @@ export const DEATH_MOVE_TEXT_FIELDS = ['title', 'description', 'result', 'narrat
   'consumedNone', 'restEnded'] as const;
 export type DeathMoveText = typeof DEATH_MOVE_TEXT_FIELDS[number];
 export type DeathMoveTexts = Partial<Record<DeathMoveText, string>>;
+/** Task TX3c: the texts a companion declaration shows (identical in the host's AutomationValidator.COMPANION_TEXTS). */
+export const COMPANION_TEXTS = ['weaponFeature', 'weaponText', 'command'] as const;
+export type CompanionText = typeof COMPANION_TEXTS[number];
+export type CompanionTexts = Partial<Record<CompanionText, string>>;
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
 export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | { array: 'number' | 'boolean' | 'string'; maxItems: number };
 export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
@@ -459,7 +463,12 @@ export type Step =
    * unconditional passive rule, at most one per source. See "Companion lifecycle (J2)" in the schema reference.
    */
   | { type: 'companion'; evasion: number; stress: number; maxStress: number; damage: string; range: string;
-      dice: string[]; ranges: string[]; options: CompanionOptionDef[] }
+      dice: string[]; ranges: string[]; options: CompanionOptionDef[];
+      /**
+       * Task TX3c (required, `COMPANION_TEXTS`): the companion's attack row on the sheet (its feature `weaponFeature` and
+       * `weaponText`) and the `command` text a companion roll's source shows.
+       */
+      texts?: CompanionTexts }
   /** Task J2: extra companion training picks this source grants (v1 `companionTraining`). A declaration like `companion`. */
   | { type: 'companionTraining'; count: number }
   /**

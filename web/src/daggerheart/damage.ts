@@ -7,7 +7,7 @@ import { formatDamageReport } from './damage-summary';
 import { notEnoughTrackText, trackCountText } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
 import { syncDeathState } from './death';
-import { armoredTraining, markCompanionDamage, resolveBonded } from './companion';
+import { armoredOptionName, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from '../automation-v2/lifecycle';
 import { ruleText } from '../automation-v2/required-texts';
@@ -596,7 +596,7 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   for (const m of r.applied) {
     // Task J2: a v2 option names the trained Armored option and its own source instead of v1's fixed names.
     if (m.option.companionIntercept) notes.push(m.option.companionArmored
-      ? `${armoredTraining(c) ?? 'Armored'}: marked one owner Armor Slot instead of companion Stress for ${m.source}.`
+      ? `${armoredOptionName(c)}: marked one owner Armor Slot instead of companion Stress for ${m.source}.`
       : markCompanionDamage(c));
     // Task L2a: a v2 option's consequence steps (its rule's `choose`, effects, stored rolls and damage, ended effects, follow-up).
     if (m.v2 && hasV2Consequences(m.v2)) notes.push(...applyV2Consequences(c, m.v2, appliedDamage(r, m, type, without.get(m)), roll));

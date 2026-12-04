@@ -5,7 +5,7 @@
 
 import { isObject } from './diagnostics';
 import { isPassiveRollModifier, missingRuleTexts, missingStepTexts, type RequiredStepText, type RequiredText } from './validate';
-import type { Automation, DeathMoveText, DeathMoveTexts, Rule, Step } from './schema';
+import type { Automation, CompanionText, CompanionTexts, DeathMoveText, DeathMoveTexts, Rule, Step } from './schema';
 import { sharedText } from '../daggerheart/text-catalog';
 
 /**
@@ -157,6 +157,23 @@ const PRE_TX3C_DEATH_MOVE_TEXTS: Partial<Record<string, DeathMoveTexts>> = {
   },
 };
 
+/**
+ * Task TX3c: what the sheet and host showed for a companion declaration's texts before they became data (a generator default,
+ * never read at runtime): the attack row's feature, and the command text of a companion roll's source.
+ */
+const PRE_TX3C_COMPANION_TEXTS: CompanionTexts = {
+  weaponFeature: 'Companion',
+  weaponText: 'Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger\'s Focus.',
+  command: 'Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner\'s Proficiency and applicable benefits, including Ranger\'s Focus. A successful Hope command grants advantage only if the next action builds on the success.',
+};
+
+/** Task TX3c: a companion declaration's required text (`COMPANION_TEXTS`); validation guarantees it, so a missing one throws. */
+export function companionText(step: { texts?: CompanionTexts }, field: CompanionText): string {
+  const value = step.texts?.[field];
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`A companion declaration has no texts.${field}`);
+  return value;
+}
+
 /** Task TX3c: a death-move declaration's required text (`DEATH_MOVE_TEXTS`); validation guarantees it, so a missing one throws. */
 export function deathMoveText(step: Extract<Step, { type: 'deathMove' }>, field: DeathMoveText): string {
   const value = step.texts?.[field];
@@ -265,6 +282,9 @@ export function defaultStepText(step: Step, names: TextNames, field?: RequiredSt
     case 'deathMove':
       return step.kind !== undefined && field?.startsWith('texts.')
         ? PRE_TX3C_DEATH_MOVE_TEXTS[step.kind]?.[field.slice('texts.'.length) as DeathMoveText] : undefined;
+    // Task TX3c: what the sheet showed for the companion's attack row and command (one entry declares a companion).
+    case 'companion':
+      return field?.startsWith('texts.') ? PRE_TX3C_COMPANION_TEXTS[field.slice('texts.'.length) as CompanionText] : undefined;
     case 'requestAmount': return sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });
     case 'repostRoll': return sharedText('blocked.noDiceToRemove', { source: '\u0000' }).replace(/[{}]/g, m => m + m).replace('\u0000', source);
     case 'requestChatRoll': return sharedText('blocked.notEnoughDice');

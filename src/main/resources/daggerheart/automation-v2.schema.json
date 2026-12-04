@@ -829,7 +829,12 @@
         "damage": { "$ref": "#/$defs/label" }, "range": { "$ref": "#/$defs/label" },
         "dice": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
         "ranges": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
-        "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/companionOption" } }
+        "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/companionOption" } },
+        "texts": {
+          "description": "Task TX3c (each required: semantic validation, code texts): the companion's attack row feature name and text, and the command text a companion roll's source shows.",
+          "type": "object", "additionalProperties": false,
+          "properties": { "weaponFeature": { "$ref": "#/$defs/text" }, "weaponText": { "$ref": "#/$defs/text" }, "command": { "$ref": "#/$defs/text" } }
+        }
       }
     },
     "companionOption": {

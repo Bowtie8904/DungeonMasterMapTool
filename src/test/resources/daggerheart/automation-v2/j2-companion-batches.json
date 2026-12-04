@@ -518,7 +518,12 @@
                         "stat": "evasion",
                         "value": 2
                       }
-                    ]
+                    ],
+                    "texts": {
+                      "weaponFeature": "Companion",
+                      "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
+                      "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                    }
                   }
                 ]
               },
@@ -1464,7 +1469,12 @@
                         "stat": "evasion",
                         "value": 2
                       }
-                    ]
+                    ],
+                    "texts": {
+                      "weaponFeature": "Companion",
+                      "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
+                      "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                    }
                   }
                 ]
               },
@@ -2410,7 +2420,12 @@
                         "stat": "evasion",
                         "value": 2
                       }
-                    ]
+                    ],
+                    "texts": {
+                      "weaponFeature": "Companion",
+                      "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
+                      "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                    }
                   }
                 ]
               },
