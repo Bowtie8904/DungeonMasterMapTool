@@ -1,0 +1,235 @@
+{
+ "id": "test-dice-run-card",
+ "name": "Test Dice Run",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Spend 2 Hope; the first damage roll gets +1 Proficiency, then remove one die per further target.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Dice Run",
+    "trigger": {
+     "type": "action"
+    },
+    "texts": {
+     "button": "Test Dice Run",
+     "chatButton": "Test Dice Run",
+     "roll": "Test Dice Run",
+     "reportTitle": "Test Dice Run"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Dice Run",
+       "name": "Test Dice Run",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "automation": {
+        "rules": [
+         {
+          "id": "effect-counter",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "state",
+            "id": "counter",
+            "valueType": "number",
+            "initial": 0,
+            "max": 100
+           }
+          ]
+         },
+         {
+          "id": "option-damage",
+          "label": "Test run damage",
+          "description": "Each target once.",
+          "texts": {
+           "option": "Deal damage to each target in turn",
+           "applied": "{source} - Test run damage",
+           "name": "Test Dice Run"
+          },
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "condition": {
+           "expr": "state.counter == 0 && event.roll.weapon && !contains(event.roll.tags, \"spelldamage\")"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "proficiency": 1,
+            "minimumProficiency": 0
+           },
+           {
+            "type": "setState",
+            "state": "counter",
+            "value": {
+             "expr": "state.counter + 1"
+            }
+           }
+          ]
+         },
+         {
+          "id": "option-damage-exhausted",
+          "label": "End the test run",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "automatic",
+           "audience": "self",
+           "repeatable": true
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "presentation": {
+           "noReport": true
+          },
+          "steps": [
+           {
+            "type": "forEach",
+            "collection": {
+             "expr": "event.roll.dice"
+            },
+            "item": "die",
+            "maxIterations": 1000,
+            "steps": [],
+            "collect": {
+             "expr": "locals.die.kept && locals.die.option == optionTag(\"damage\") ? 1 : 0"
+            },
+            "as": "weaponDice"
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "sum(results.weaponDice) <= 1"
+            },
+            "then": [
+             {
+              "type": "removeEffect",
+              "key": "Test Dice Run"
+             }
+            ]
+           }
+          ],
+          "texts": {
+           "chatButton": "End the test run"
+          }
+         },
+         {
+          "id": "option-damage-continue",
+          "label": "Continue the test run",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "section": "feature"
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "presentation": {
+           "noReport": true
+          },
+          "steps": [
+           {
+            "type": "repostRoll",
+            "where": {
+             "expr": "die.kept && die.option == optionTag(\"damage\")"
+            },
+            "count": 1,
+            "prompt": "Remove one test run die",
+            "consequence": "Removed one test run die.",
+            "unavailable": "No test run die is left for {source}.",
+            "as": "left"
+           },
+           {
+            "type": "setState",
+            "state": "counter",
+            "value": {
+             "expr": "state.counter + 1"
+            }
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "results.left <= 1"
+            },
+            "then": [
+             {
+              "type": "removeEffect",
+              "key": "Test Dice Run"
+             }
+            ]
+           }
+          ],
+          "texts": {
+           "chatButton": "Continue the test run",
+           "roll": "Continue the test run"
+          }
+         },
+         {
+          "id": "trigger-end",
+          "label": "End the test run",
+          "texts": {
+           "chatButton": "End the test run",
+           "reportTitle": "Test Dice Run - End"
+          },
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "section": "feature"
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "steps": [
+           {
+            "type": "removeEffect",
+            "key": "Test Dice Run"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

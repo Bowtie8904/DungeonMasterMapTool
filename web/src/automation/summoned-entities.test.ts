@@ -19,6 +19,14 @@ import { withTexts } from '../test-support/automation-texts';
 import { entityField, sourceRow, summonDialog } from '../daggerheart/automation/widgets';
 import { installFakeDom, openDialog, type FakeElement } from '../test-support/fake-dom';
 import FEATURES from '../test-support/fixtures/automation/summoned-entities.json';
+import { sharedJoin, sharedPlural, sharedText } from '../daggerheart/text-catalog';
+import { trackCountText } from '../daggerheart/texts';
+
+// The shown texts, built from the texts in use (the engine's own problem wording stays literal).
+const summoned = (count: number, name: string, label: string) => sharedText('report.summoned', { count, name, label });
+const spent = (track: string) => sharedText('report.spent', { cost: trackCountText(track, 1) });
+const extraHopeDice = sharedText('report.gain', { amount: 3, resource: 'Extra Hope dice' });
+const totalProblem = (amount: number, room: number) => sharedPlural('blocked.summon.total', amount, { amount, room });
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j0-summon-batches.json', import.meta.url));
 
@@ -74,14 +82,14 @@ describe('summons', () => {
     const { ctx, source } = v2(summoner('theurgy', 8, [2, 1, 3, 0]));
     const request = { ...summonPools(ctx, source), perAction: 4 };
     for (const [additions, problem] of <[Record<string, number>, string | null][]>[[{}, null], [{ 'summoner-circle-1': 1 }, null],
-      [{ 'summoner-circle-4': 2 }, 'Fourth Circle can hold 1 more Divine Manifestation.'], [{ 'summoner-circle-1': 1.5 }, 'Enter whole numbers of Entities.'],
-      [{ 'summoner-circle-1': -1 }, 'Enter whole numbers of Entities.'], [{ 'summoner-circle-2': 3 }, 'You can hold 8 Entities in total; 2 more fit.'],
-      [{ 'summoner-circle-1': 2, 'summoner-circle-2': 1 }, 'You can hold 8 Entities in total; 2 more fit.'],
+      [{ 'summoner-circle-4': 2 }, sharedText('blocked.summon.poolSpace', { label: 'Fourth Circle', amount: 1, name: 'Divine Manifestation' })], [{ 'summoner-circle-1': 1.5 }, 'Enter whole numbers of Entities.'],
+      [{ 'summoner-circle-1': -1 }, 'Enter whole numbers of Entities.'], [{ 'summoner-circle-2': 3 }, totalProblem(8, 2)],
+      [{ 'summoner-circle-1': 2, 'summoner-circle-2': 1 }, totalProblem(8, 2)],
       [{ 'summoner-circle-9': 1 }, 'That circle is not unlocked.']])
       expect(summonProblem(request, byPool(additions)), JSON.stringify(additions)).toBe(problem);
     const fullV2 = v2(summoner('theurgy', 3, [1, 1, 1, 0]));
     const fullRequest = { ...summonPools(fullV2.ctx, fullV2.source), perAction: 1 };
-    expect(summonProblem(fullRequest, byPool({ 'summoner-circle-4': 1 }))).toBe('You can hold 3 Entities in total; 0 more fit.');
+    expect(summonProblem(fullRequest, byPool({ 'summoner-circle-4': 1 }))).toBe(totalProblem(3, 0));
   });
 
   it.each([[[3, 1, 2, 2], true], [[0, 0, 0, 1], false], [[2, 2, 2, 2], true]])('blocks the button when the Entity limit is reached (circles %j)', async (circles, full) => {
@@ -107,26 +115,26 @@ describe('summons', () => {
 
   it.each([
     ['theurgy', 8, [0, 0, 0, 0], { 'summoner-circle-1': 1, 'summoner-circle-2': 2 }, [1, 2, 0, 0, 0],
-      ['summoned 1 Fate Spirit (First Circle)', 'summoned 2 Angels (Second Circle)']],
+      [summoned(1, 'Fate Spirit', 'First Circle'), summoned(2, 'Angels', 'Second Circle')]],
     ['theurgy', 8, [1, 0, 0, 0], { 'summoner-circle-4': 1 }, [1, 0, 0, 1, 3],
-      ['summoned 1 Divine Manifestation (Fourth Circle)', 'gained 3 Extra Hope dice']],
+      [summoned(1, 'Divine Manifestation', 'Fourth Circle'), extraHopeDice]],
     ['theurgy', 8, [0, 1, 0, 0], { 'summoner-circle-3': 2, 'summoner-circle-4': 1 }, [0, 1, 2, 1, 3],
-      ['summoned 2 Archangels (Third Circle)', 'summoned 1 Divine Manifestation (Fourth Circle)', 'gained 3 Extra Hope dice']],
-    ['necromancy', 5, [0, 0, 0, 0], { 'summoner-circle-2': 3 }, [0, 3, 0, 0, 0], ['summoned 3 Shambling Corpses (Second Circle)']],
+      [summoned(2, 'Archangels', 'Third Circle'), summoned(1, 'Divine Manifestation', 'Fourth Circle'), extraHopeDice]],
+    ['necromancy', 5, [0, 0, 0, 0], { 'summoner-circle-2': 3 }, [0, 3, 0, 0, 0], [summoned(3, 'Shambling Corpses', 'Second Circle')]],
   ] as const)('summons: the circles, Stress, extra Hope dice and report lines (%s, level %i, %j, %j)',
     async (subclass, level, circles, additions, pools, lines) => {
       const { result, report } = await summon(subclass, level, [...circles], additions);
       expect(['summoner-circle-1', 'summoner-circle-2', 'summoner-circle-3', 'summoner-circle-4', 'summoner-hallowed-hope']
         .map(id => result.state.pools?.[id] ?? 0)).toEqual(pools);
       expect(result.state.actors.self.tracks.stress.marked).toBe(1);
-      expect(report.lines).toEqual(['spent 1 Stress', ...lines]);
+      expect(report.lines).toEqual([spent('stress'), ...lines]);
     });
 
   it('refuses an answer that breaks a limit', async () => {
     const two = summoner('theurgy', 3, [0, 0, 0, 0]);
     const run = v2(two, () => byPool({ 'summoner-circle-1': 3 }));
     const result = await runRule(run.ctx, run.source, 'action-summon');
-    expect(result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'interaction', message: 'One summon adds at most 2 Entities.' }] });
+    expect(result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'interaction', message: sharedPlural('blocked.summon.perAction', 2, { amount: 2 }) }] });
     const none = v2(two, () => ({}));
     expect(await runRule(none.ctx, none.source, 'action-summon'))
       .toMatchObject({ status: 'failed', diagnostics: [{ message: 'Choose at least one Entity to summon.' }] });
@@ -140,8 +148,8 @@ describe('summons', () => {
       ['First Circle - Fate Spirit', ['change'], ['summonEntities']],
       ['Fourth Circle - Divine Manifestation', ['change', 'change'], ['summonEntities']],
     ]);
-    expect(runs[0].report.lines).toEqual(['spent 1 Stress', 'summoned 1 Fate Spirit (First Circle)', 'summoned 1 Divine Manifestation (Fourth Circle)',
-      'gained 3 Extra Hope dice']);
+    expect(runs[0].report.lines).toEqual([spent('stress'), summoned(1, 'Fate Spirit', 'First Circle'),
+      summoned(1, 'Divine Manifestation', 'Fourth Circle'), extraHopeDice]);
     expect(runs.slice(1).map(item => item.report.lines)).toEqual([[], []]);
     const request: CommitRequest = { actor: 'self', sources: run.sources, label: 'Summon Entities', runs };
     const batch = buildRequestBatch(request, { self: 'pc-1' });
@@ -217,7 +225,7 @@ describe('reuse: a differently named feature with local resources', () => {
     expect(result.state.sources[source.key].resources).toEqual({ pack: 2, flock: 2 });
     expect(result.segments).toBeUndefined();
     expect(actionReport(ctx, source, source.automation.rules[1], result, { actor: 'Ranger' }).lines)
-      .toEqual(['spent 1 Hope', 'summoned 1 Wolf (Pack)', '1 wolves howl', 'summoned 1 Raven (Flock)']);
+      .toEqual([spent('hope'), summoned(1, 'Wolf', 'Pack'), '1 wolves howl', summoned(1, 'Raven', 'Flock')]);
   });
 
   it('names a summon inside a template by the rule that called it', async () => {
@@ -253,6 +261,9 @@ describe('entity display and entity-change reports', () => {
       { type: 'forEach', collection: { expr: 'results.chosen' }, item: 'one', maxIterations: 1, steps: [{ type: 'removeEntity', entity: { expr: 'locals.one' } }] }] },
   ] }, 'Golem Keeper', 'Class');
 
+  const golemStats = (hp: number) => [['hp', hp], ['armor', 1]].map(([stat, amount]) => sharedText('report.entity.stat', { stat, amount: String(amount) }))
+    .join(sharedJoin('report.entity.statJoin'));
+
   it('reports created, updated and removed entities by name and shows the held ones on the source row', async () => {
     const c = emptyCharacter('Artificer');
     c.features = [{ name: 'Golem Keeper', text: '', source: 'Class', automation: structuredClone(KEEPER) }];
@@ -261,14 +272,14 @@ describe('entity display and entity-change reports', () => {
     const base = sheetContext(c, { sources: [source] });
     const made = await runRule(base, source, 'make');
     if (made.status !== 'completed') throw new Error(JSON.stringify(made));
-    expect(actionReport(base, source, KEEPER.rules[0], made, { actor: 'A' }).lines).toEqual(['added Clay Golem (hp 3, armor 1)']);
+    expect(actionReport(base, source, KEEPER.rules[0], made, { actor: 'A' }).lines).toEqual([sharedText('report.entity.addedStats', { name: 'Clay Golem', stats: golemStats(3) })]);
     const ctx = { ...base, state: made.state, interactions: { selectEntities: () => ['golem-1'] } };
     const hurt = await runRule(ctx, source, 'hurt');
     if (hurt.status !== 'completed') throw new Error(JSON.stringify(hurt));
-    expect(actionReport(ctx, source, KEEPER.rules[1], hurt, { actor: 'A' }).lines).toEqual(['updated Clay Golem: hp 2, armor 1']);
+    expect(actionReport(ctx, source, KEEPER.rules[1], hurt, { actor: 'A' }).lines).toEqual([sharedText('report.entity.updatedStats', { name: 'Clay Golem', stats: golemStats(2) })]);
     const dropped = await runRule({ ...ctx, state: hurt.state }, source, 'drop');
     if (dropped.status !== 'completed') throw new Error(JSON.stringify(dropped));
-    expect(actionReport({ ...ctx, state: hurt.state }, source, KEEPER.rules[2], dropped, { actor: 'A' }).lines).toEqual(['removed Clay Golem']);
+    expect(actionReport({ ...ctx, state: hurt.state }, source, KEEPER.rules[2], dropped, { actor: 'A' }).lines).toEqual([sharedText('report.entity.removed', { name: 'Clay Golem' })]);
 
     const view = await sourceView({ ...base, state: hurt.state }, source, { actor: 'A' });
     expect(view.entities).toEqual([{ id: 'golem-1', kind: 'golem', name: 'Clay Golem', stats: { hp: 2, armor: 1 } }]);
@@ -295,16 +306,16 @@ describe('summon dialog', () => {
     expect(dialog.classList.contains('dh-summon')).toBe(true);
     expect(dialog.querySelectorAll('.dh-summon-row span').map(span => span.text()))
       .toEqual(['Fate Spirit - First Circle (1 held)', 'Angel - Second Circle (2 held)']);
-    expect(dialog.querySelector('p')!.text()).toBe('Summoning 0 of up to 2 this action; holding 3 of 8 in total.');
-    expect(dialog.buttons('Summon')[0].disabled).toBe(true);
+    expect(dialog.querySelector('p')!.text()).toBe(sharedText('widgets.summon.status', { sum: 0, perAction: 2, held: 3, total: 8 }));
+    expect(dialog.buttons(sharedText('widgets.summon.go'))[0].disabled).toBe(true);
     const [first, second] = dialog.querySelectorAll('input');
     first.value = '2'; await first.dispatch('input');
     second.value = '1'; await second.dispatch('input');
-    expect(dialog.querySelector('.error')!.text()).toBe('One summon adds at most 2 Entities.');
-    expect(dialog.buttons('Summon')[0].disabled).toBe(true);
+    expect(dialog.querySelector('.error')!.text()).toBe(sharedPlural('blocked.summon.perAction', 2, { amount: 2 }));
+    expect(dialog.buttons(sharedText('widgets.summon.go'))[0].disabled).toBe(true);
     second.value = '0'; await second.dispatch('input');
-    expect(dialog.querySelector('p')!.text()).toBe('Summoning 2 of up to 2 this action; holding 3 of 8 in total.');
-    await dialog.buttons('Summon')[0].click();
+    expect(dialog.querySelector('p')!.text()).toBe(sharedText('widgets.summon.status', { sum: 2, perAction: 2, held: 3, total: 8 }));
+    await dialog.buttons(sharedText('widgets.summon.go'))[0].click();
     expect(await pending).toEqual({ 'pool:a': 2, 'pool:b': 0 });
   });
 
@@ -313,8 +324,8 @@ describe('summon dialog', () => {
     const pending = summonDialog({ prompt: 'Call', perAction: 1, total: null, held: 0, room: null,
       pools: [{ id: 'local:x/pack', name: 'Wolf', label: 'Pack', held: 0, space: 3 }] });
     const dialog = openDialog(body, 'Call')!;
-    expect(dialog.querySelector('p')!.text()).toBe('Summoning 0 of up to 1 this action; holding 0 of Infinity in total.');
-    await dialog.buttons('Cancel')[0].click();
+    expect(dialog.querySelector('p')!.text()).toBe(sharedText('widgets.summon.status', { sum: 0, perAction: 1, held: 0, total: Infinity }));
+    await dialog.buttons(sharedText('dialog.cancel'))[0].click();
     expect(await pending).toBeUndefined();
   });
 });

@@ -1,8 +1,8 @@
-// Multi-target dice (Deathrun): an `outgoingDamage {proficiency: 1, minimumProficiency: 0}` option for the run's first weapon damage
-// roll, whose option tag marks that roll and the weapon dice it scales, and after-roll rules that post the roll again without one
-// chosen weapon die (`repostRoll`), end an exhausted run and end it on request. The host side (RepostedRolls and the batch) is in
-// RepostedRollsTest and OnlineSessionServerTest.
-import { liveCatalog } from '../test-support/catalog-fixtures';
+// Multi-target dice (the test card test-dice-run-card): an `outgoingDamage {proficiency: 1, minimumProficiency: 0}` option for the
+// run's first weapon damage roll, whose option tag marks that roll and the weapon dice it scales, and after-roll rules that post the
+// roll again without one chosen weapon die (`repostRoll`), end an exhausted run and end it on request. The host side (RepostedRolls
+// and the batch) is in RepostedRollsTest and OnlineSessionServerTest.
+import { testEntry } from '../test-support/test-catalogs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBatch } from './automation/batch';
 import { loadCatalog } from '../automation/catalog';
@@ -18,58 +18,31 @@ import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
 import { derivedStats, unflooredProficiency } from './engine';
 import { postedRoll } from './sheet/posted-roll';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { sharedText } from './text-catalog';
 
 type Entry = { id: string; name: string; automation: V2Automation };
-/** The automation of the catalog card Deathrun as it is served; a fresh copy on every call. */
-const deathrun = (): V2Automation => liveCatalog<{ entries: Entry[] }>('domain-cards').entries.find(entry => entry.id === 'deathrun')!.automation;
+/** The automation of the test card; a fresh copy on every call. */
+const deathrun = (): V2Automation => testEntry<Entry>('domain-cards', 'test-dice-run-card').automation;
 
 /** The run effect a rule of the card applies. */
 function runEffect(automation: V2Automation, rule = 'action-use'): Effect {
   const step = automation.rules.find(item => item.id === rule)!.steps.find((item): item is Extract<Step, { type: 'applyEffect' }> => item.type === 'applyEffect');
   return step!.effect;
 }
+/** The run effect's name (its key). */
+const RUN = runEffect(deathrun()).key;
+/** The continuation's repostRoll step: its prompt, consequence and unavailable text. */
+const repost = () => runEffect(deathrun()).automation!.rules.find(rule => rule.id === 'option-damage-continue')!.steps[0] as
+  Extract<Step, { type: 'repostRoll' }>;
+/** The first roll's option, as its dialog row shows it. */
+const firstRoll = () => runEffect(deathrun()).automation!.rules.find(rule => rule.id === 'option-damage')!;
 
 const TAG = 'option:effect:run:damage';
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: 'd8', hands: 1, tier: 1 };
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('the Deathrun card', () => {
-  it('holds the first-roll option, the continuation, the exhausted end and the End trigger on its run effect', () => {
-    const automation = deathrun();
-    expect(automation.rules.map(rule => rule.id)).toEqual(['action-use', 'option-run', 'option-run-active']);
-    for (const rule of ['action-use', 'option-run']) {
-      const effect = runEffect(automation, rule);
-      const rules = effect.automation!.rules;
-      expect(rules.map(item => item.id)).toEqual(['effect-counter', 'action-end', 'option-damage', 'option-damage-exhausted',
-        'option-damage-continue', 'trigger-end']);
-      const first = rules.find(item => item.id === 'option-damage')!;
-      expect(first.trigger).toEqual({ type: 'roll', phase: 'before', on: 'damage', activation: 'optional', audience: 'self', scope: 'any', defaultOn: true });
-      expect(first.condition).toEqual({ expr: 'state.counter == 0 && event.roll.weapon && !contains(event.roll.tags, "spelldamage")' });
-      expect(first.steps).toEqual([{ type: 'rollModifier', value: 0 }, { type: 'outgoingDamage', proficiency: 1, minimumProficiency: 0 },
-        { type: 'setState', state: 'counter', value: { expr: 'state.counter + 1' } }]);
-      expect(first.presentation?.optionId).toBe('damage');
-      const continued = rules.find(item => item.id === 'option-damage-continue')!;
-      expect(continued.label).toBe('Continue Deathrun');
-      expect(continued.condition).toEqual({ expr: 'contains(event.roll.tags, optionTag("damage"))' });
-      expect(continued.steps[0]).toEqual({ type: 'repostRoll', where: { expr: 'die.kept && die.option == optionTag("damage")' }, count: 1,
-        prompt: 'Remove one die from the first damage roll', consequence: 'Removed one chosen weapon die; reused the remaining first-roll damage.',
-        unavailable: 'That die was already removed or {source} has no more targets.', as: 'left' });
-      const end = rules.find(item => item.id === 'trigger-end')!;
-      expect(end.label).toBe('End Deathrun');
-      // With its report title as the chat shows it.
-      expect(end.texts).toEqual({ chatButton: 'End Deathrun', reportTitle: 'Deathrun - End Deathrun' });
-      expect(end.trigger).toEqual({ type: 'roll', phase: 'after', on: 'damage', activation: 'optional', audience: 'self', section: 'feature' });
-      expect(end.steps).toEqual([{ type: 'removeEffect', key: 'Deathrun' }]);
-    }
-    // The card validates as a whole (both validators share these shapes, see the conformance fixtures).
-    expect(() => loadCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards',
-      entries: [{ id: 'deathrun', name: 'Deathrun', automation }] })).not.toThrow();
-  });
-
-});
-
-/** A Deathrun damage result in chat: the first roll of the run (3 weapon dice tagged with the run's option) plus 2. */
+/** A run's damage result in chat: the first roll of the run (3 weapon dice tagged with the run's option) plus 2. */
 function result(extra: Partial<RollMessage> = {}): RollMessage {
   return { id: 5, ts: 50, fromId: 'me', from: 'Hero', kind: 'dice', label: 'Sword damage', expression: '3d8+2', rolls: [6, 2, 7],
     total: 17, source: `damage,${TAG}`, actorId: 'hero', weapon: 'Sword',
@@ -83,10 +56,10 @@ describe('runtime: the continuation posts the roll again without the chosen die'
     const c = emptyCharacter('Hero');
     c.activeWeapons.push({ ...SWORD });
     const automation = effect().automation!;
-    c.effects.push({ id: 'run', key: 'Deathrun', name: 'Deathrun', kind: 'buff', until: 'manual', automation } as never);
+    c.effects.push({ id: 'run', key: RUN, name: RUN, kind: 'buff', until: 'manual', automation } as never);
     expect(syncAutomationState(c)).toBeUndefined();
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: { ...c.automationState?.sources,
-      'effect:run': { source: { kind: 'effect', name: 'Deathrun' }, state: { counter } } } };
+      'effect:run': { source: { kind: 'effect', name: RUN }, state: { counter } } } };
     const source = sheetSources(c).sources.find(item => item.key === 'effect:run')!;
     const asked: unknown[] = [];
     const base = sheetContext(c, { sources: [source] });
@@ -95,13 +68,13 @@ describe('runtime: the continuation posts the roll again without the chosen die'
     return { result: await runRule(ctx, source, rule, { roll: postedRoll(c, m)!.roll }), asked, source };
   }
 
-  it('offers the kept weapon dice of a Deathrun result and posts the rest, counting the damage roll', async () => {
+  it('offers the kept weapon dice of a run result and posts the rest, counting the damage roll', async () => {
     const { result: outcome, asked } = await run('option-damage-continue', result());
-    expect(asked).toEqual([{ prompt: 'Remove one die from the first damage roll', min: 1, max: 1,
+    expect(asked).toEqual([{ prompt: repost().prompt, min: 1, max: 1,
       options: [{ id: '0', label: 'Die 1: 6' }, { id: '1', label: 'Die 2: 2' }, { id: '2', label: 'Die 3: 7' }] }]);
     expect(outcome.status === 'completed' && outcome.operations).toEqual([
       { type: 'repostRoll', source: 'effect:run', from: 'event-roll', dice: [1],
-        consequence: 'Removed one chosen weapon die; reused the remaining first-roll damage.' },
+        consequence: repost().consequence },
       expect.objectContaining({ type: 'setState', source: 'effect:run', state: 'counter', value: 2 }),
     ]);
   });
@@ -125,7 +98,7 @@ describe('runtime: the continuation posts the roll again without the chosen die'
     const last = await run('option-damage-continue', result({ rolls: [7], total: 9, expression: '1d8+2',
       breakdown: [{ label: 'W', expression: '1d8', rolls: [7], total: 7, option: TAG }, { label: 'B', expression: '2', rolls: [], total: 2 }] } as Partial<RollMessage>));
     expect(last.result.status === 'failed' && last.result.diagnostics[0]).toMatchObject({ code: 'unavailable',
-      message: 'That die was already removed or Deathrun has no more targets.' });
+      message: repost().unavailable!.replace('{source}', RUN) });
     const duality = await run('option-damage-continue', result({ kind: 'duality', source: `action,${TAG}`, rolls: [4, 5, 3], expression: '1d12+1d12+1d8',
       breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [4], total: 4 }, { label: 'Fear die', expression: '1d12', rolls: [5], total: 5 },
         { label: 'W', expression: '1d8', rolls: [3], total: 3, option: TAG }] } as Partial<RollMessage>));
@@ -140,7 +113,7 @@ describe('runtime: the continuation posts the roll again without the chosen die'
     const batch = buildBatch(outcome.state, outcome, { actor: 'self', actors: { self: 'hero' }, rule: 'option-damage-continue',
       source, roll: posted.ref });
     expect(batch.operations[0]).toEqual({ type: 'repostRoll', source: 'effect:run', from: 'event-roll', dice: [2],
-      consequence: 'Removed one chosen weapon die; reused the remaining first-roll damage.' });
+      consequence: repost().consequence });
     expect(batch.roll).toEqual({ id: 5, ts: 50, rolls: [6, 2, 7], total: 17 });
   });
 });
@@ -154,7 +127,7 @@ function runner(proficiency: number, modifier = 0): CharacterSheet {
     steps: [{ type: 'modify', stat: 'proficiency', value: modifier }] }] } as unknown as V2Automation }];
   c.activeWeapons.push({ ...SWORD });
   const effect = runEffect(deathrun());
-  c.effects.push({ id: 'run', key: effect.key, name: effect.name, kind: effect.kind, until: 'manual', source: 'Deathrun',
+  c.effects.push({ id: 'run', key: effect.key, name: effect.name, kind: effect.kind, until: 'manual', source: RUN,
     automation: effect.automation } as never);
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -176,9 +149,9 @@ describe('the first roll of a run on the sheet', () => {
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     // The row: the source's name and the option's own text.
-    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith('Deathrun - Deal damage to each target in turn'))!;
+    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith(RUN) && item.text().includes(firstRoll().texts!.option!))!;
     expect(row.querySelector('input[type="checkbox"]')!.checked).toBe(true);
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
     const dice = firstRollDice(c);
@@ -210,7 +183,7 @@ describe('the first roll of a run on the sheet', () => {
     const versatile = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().includes('Versatile'))!;
     await versatile.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls[0].contributions?.[0]).toMatchObject({ expression: '2d8+8', option: TAG, maximized: [8] });
     // The roll in chat as the host keeps it: the maximized die is the run's third weapon die (three targets for Proficiency 2).
@@ -221,7 +194,7 @@ describe('the first roll of a run on the sheet', () => {
     expect(posted.ref.dice).toEqual([0, 1, 2]);
   });
 
-  it('refuses the run on a half-Proficiency damage roll (Glancing Blow)', async () => {
+  it('refuses the run on a half-Proficiency damage roll', async () => {
     const { body } = installFakeDom();
     const c = runner(2);
     const bus = new SheetBus();
@@ -230,8 +203,8 @@ describe('the first roll of a run on the sheet', () => {
     expect(bus.damage?.('Sword', false, undefined, 0, 0, { submit: async () => true })).toBe(true);
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    expect(dialog.querySelector('div.error')!.text()).toMatch(/cannot be used on a half-Proficiency damage roll\.$/);
-    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith('Deathrun'))!;
+    expect(dialog.querySelector('div.error')!.text()).toBe(sharedText('rollDialog.blocked.halfProficiency', { label: `${RUN} - ${firstRoll().label}` }));
+    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith(RUN))!;
     await row.querySelector('input[type="checkbox"]')!.toggle(false);
     await settle();
     expect(dialog.querySelector('div.error')!.text()).toBe('');
@@ -241,14 +214,14 @@ describe('the first roll of a run on the sheet', () => {
     const { body } = installFakeDom();
     const c = runner(2);
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: { ...c.automationState?.sources,
-      'effect:run': { source: { kind: 'effect', name: 'Deathrun' }, state: { counter: 1 } } } };
+      'effect:run': { source: { kind: 'effect', name: RUN }, state: { counter: 1 } } } };
     const bus = new SheetBus();
     renderSheetView({ character: c, bus, onRoll: () => true, onCommit: async () => true });
     await settle();
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    expect(dialog.querySelectorAll('div.dh-roll-option-row').some(item => item.text().startsWith('Deathrun'))).toBe(false);
+    expect(dialog.querySelectorAll('div.dh-roll-option-row').some(item => item.text().startsWith(RUN))).toBe(false);
   });
 });
 

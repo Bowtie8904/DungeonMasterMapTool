@@ -2,17 +2,17 @@
 
 exports[`shows a v2 damage.before option exactly like its v1 option did, and applies it the same way 1`] = `
 {
-  "after": "Take damageThresholds: Minor < 3 ≤ Major < 6 ≤ Severe; 12+ marks 4 HPDamage takenPhysicalMagicMark an Armor SlotReduces severity by one per slot (3/3 free)Mitigation (select all that apply)Guard - Ward: halve physical damage (1 Stress)Once per scene. (1/1 left)Applied automatically✓ Guard - Plate (1 Hope per Armor Slot marked)14 damage → 7 · Severe → MinorMark 1 HP1 Armor Slot marked · pay 1 Stress, 1 HopeCancelApply",
-  "before": "Take damageThresholds: Minor < 3 ≤ Major < 6 ≤ Severe; 12+ marks 4 HPDamage takenPhysicalMagicMark an Armor SlotReduces severity by one per slot (3/3 free)Mitigation (select all that apply)Guard - Ward: halve physical damage (1 Stress)Once per scene. (1/1 left)Applied automatically✓ Guard - Plate (1 Hope per Armor Slot marked)14 damage · MassiveMark 4 HPCancelApply",
+  "after": "damageDialog.titledamageDialog.thresholds 3 6 12damageDialog.amountLabeldamageDialog.type.physicaldamageDialog.type.magicdamageDialog.markArmorSlotdamageDialog.armorHint 3 3damageDialog.mitigationLegendGuarddamageDialog.choiceOption damageDialog.withInfo Ward: halve physical damage cost.part 1 track.stress.oneOnce per scene. damageDialog.limits damageDialog.usesLeft 1 1damageDialog.passive.titledamageDialog.passive.applied Guard damageDialog.withInfo Plate damageDialog.armorCost cost.part 1 track.hope.onedamageDialog.preview.reduced 14 7 damage.severityChange damage.severity.severe damage.severity.minordamageDialog.markHp 1damageDialog.armorMarked.one 1 [damageDialog.extraJoin] damageDialog.pay cost.part 1 track.stress.one [cost.join] cost.part 1 track.hope.onedialog.canceldialog.apply",
+  "before": "damageDialog.titledamageDialog.thresholds 3 6 12damageDialog.amountLabeldamageDialog.type.physicaldamageDialog.type.magicdamageDialog.markArmorSlotdamageDialog.armorHint 3 3damageDialog.mitigationLegendGuarddamageDialog.choiceOption damageDialog.withInfo Ward: halve physical damage cost.part 1 track.stress.oneOnce per scene. damageDialog.limits damageDialog.usesLeft 1 1damageDialog.passive.titledamageDialog.passive.applied Guard damageDialog.withInfo Plate damageDialog.armorCost cost.part 1 track.hope.onedamageDialog.preview.damage 14 damage.severity.massivedamageDialog.markHp 4dialog.canceldialog.apply",
   "done": [
     [
       "DAMAGE TAKEN
 Mira Ashvale
-14 physical damage → 7 · Severe → Minor · 1 HP marked
-• Used 1 Armor Slot
-• Used Ward
-• Used Plate
-• Paid 1 Stress, 1 Hope",
+14 physical damage → 7 · damage.severityChange damage.severity.severe damage.severity.minor · 1 HP marked
+• damage.used cost.part 1 track.armor.one
+• damage.used Ward
+• damage.used Plate
+• damage.paid cost.part 1 track.stress.one [cost.join] cost.part 1 track.hope.one",
       1,
       true,
     ],

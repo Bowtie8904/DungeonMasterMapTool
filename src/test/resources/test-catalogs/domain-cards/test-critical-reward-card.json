@@ -1,0 +1,32 @@
+{
+ "id": "test-critical-reward-card",
+ "name": "Test Critical Reward",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "On a critical melee attack, gain a Hope and clear a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "critical-melee-reward",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "automatic"
+    },
+    "condition": {
+     "expr": "event.roll.critical && lower(event.roll.weaponRange) == \"melee\""
+    },
+    "steps": [
+     {
+      "type": "rollReward",
+      "hope": 1,
+      "stress": 1
+     }
+    ]
+   }
+  ]
+ }
+}

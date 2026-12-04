@@ -3,6 +3,7 @@
 // format the host writes, and texts.json holds exactly the keys of texts-keys.json with their allowed placeholders.
 // It never checks what the entries or texts say, nor how many there are: the catalogs change with every fix, and the tests of
 // the mechanisms use the test catalogs (test-support/test-catalogs.ts). The host side is ProductionDataValidityTest.java.
+// It also checks that the references the code makes into the catalogs (the entry editor's step examples) resolve.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from './automation/catalog';
@@ -12,7 +13,9 @@ import { loadCompendiumFile } from './daggerheart/catalog-loader';
 import { SHIPPED_TEXTS_FILE } from './daggerheart/text-catalog-node';
 import { TextCatalog, textsFileProblems } from './daggerheart/text-catalog';
 import { validateEntry } from './entry-editor/checks';
-import { catalogFiles, CATALOG_ROOT } from './test-support/entry-catalog';
+import { EVENTS, STEPS, TRIGGERS } from './entry-editor/descriptors';
+import { exampleWords } from './entry-editor/entry-editor';
+import { catalogFiles, CATALOG_ROOT, rulesOf, stepsIn } from './test-support/entry-catalog';
 import { entryTextWith, fileText } from './test-support/entry-file-format';
 
 /** The explicit automation sources of an entry (its own, its features' and spells', depth first), by JSON Pointer. */
@@ -68,6 +71,44 @@ describe('the production catalogs (dmmap-daggerheart)', () => {
       if (entryTextWith(JSON.parse(bytes), bytes.includes('\r\n') ? '\r\n' : '\n') !== bytes) differing.push(`${category}/_category`);
     }
     expect(differing).toEqual([]);
+  });
+});
+
+describe('references from the code into the production catalogs', () => {
+  // The entry editor's step picker shows a maintained entry as the example of a step, trigger or event (descriptors.ts names
+  // them by category and id). A dangling or outdated example is fixed in descriptors.ts, never here.
+  it('the entry editor\'s examples name maintained entries that use the step, trigger or event', () => {
+    const steps = new Map<string, Set<string>>();
+    const triggers = new Map<string, Set<string>>();
+    const events = new Map<string, Set<string>>();
+    const add = (map: Map<string, Set<string>>, key: string, where: string) => { if (!map.has(key)) map.set(key, new Set()); map.get(key)!.add(where); };
+    for (const file of catalogFiles()) {
+      const where = `${file.category}/${file.stem}`;
+      for (const { rule } of rulesOf(file)) {
+        const ruleTrigger = rule.trigger as { type: string; event?: string };
+        add(triggers, ruleTrigger.type, where);
+        if (ruleTrigger.event) add(events, ruleTrigger.event, where);
+        stepsIn(rule.steps, item => add(steps, item.type as string, where));
+      }
+    }
+    const problems: string[] = [];
+    const check = (label: string, names: Record<string, { example?: { category: string; entry: string } }>, used: Map<string, Set<string>>) => {
+      for (const [name, descriptor] of Object.entries(names)) {
+        const example = descriptor.example && `${descriptor.example.category}/${descriptor.example.entry}`;
+        if (used.has(name) && !example) problems.push(`${label} "${name}" is used (${[...used.get(name)!][0]}) but has no example`);
+        if (example && !used.get(name)?.has(example)) problems.push(`${label} "${name}": its example ${example} does not use it`);
+      }
+    };
+    check('step', STEPS, steps);
+    check('trigger', TRIGGERS, triggers);
+    check('event', EVENTS, events);
+    // The picker words each step example from the entry (exampleWords).
+    for (const [type, step] of Object.entries(STEPS)) {
+      if (!step.example) continue;
+      const file = catalogFiles().find(item => item.category === step.example!.category && item.stem === step.example!.entry);
+      if (!file || file.entry.id !== step.example.entry || !exampleWords(file.entry, type)) problems.push(`step "${type}": no words for its example`);
+    }
+    expect(problems).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
-// Scripted edits on real maintained entries, through the editor model's own calls (the ones the controls make). For each
+// Scripted edits on the test catalogs' entries, through the editor model's own calls (the ones the controls make). For each
 // common step type (`COMMON_STEPS`) and each trigger kind: change a number, change a text, toggle an option, remove the step and
-// move it, on real entries that use it; add it to a fresh behaviour of every kind that accepts it. Every result must pass the real
+// move it, on catalog entries that use it (test-common-steps-card holds each in several behaviours); add it to a fresh behaviour of every kind that accepts it. Every result must pass the real
 // validator, and only what was targeted may change: the whole entry is compared with the original edited by hand
 // (same keys, same order, same values elsewhere), plus the JSON Pointers that differ.
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,8 @@ import { placeOf, stepUnavailable } from './contexts';
 import {
   addRule, addStep, childPointer, EntryModel, getAt, textNamesFor,
 } from './model';
-import { catalogFiles, type CatalogFile } from '../test-support/entry-catalog';
+import type { EntryFile as CatalogFile } from '../test-support/catalog-rules';
+import { testCatalogFiles as catalogFiles } from '../test-support/test-catalogs';
 import { isObject } from '../core/util/json';
 
 type Json = Record<string, unknown>;
@@ -132,8 +133,8 @@ function verifyEdit(problems: string[], item: Occurrence, label: string, edit: (
   check(problems, where, m.dirty(), 'not marked as changed');
 }
 
-describe('scripted edits of the common step types, on real entries', () => {
-  it('has maintained entries for every common step type', () => {
+describe('scripted edits of the common step types, on catalog entries', () => {
+  it('has catalog entries for every common step type', () => {
     for (const type of COMMON_STEPS) expect(all.some(item => item.step.type === type), type).toBe(true);
   });
 
@@ -247,12 +248,12 @@ describe('scripted edits of the common step types, on real entries', () => {
             verified++;
             verifyEdit(problems, item, action, apply, expected);
           }
-          // A kind where every maintained use is depended on (or alone in its list) has nothing to verify; the checks were asserted above.
+          // A kind where every catalog use is depended on (or alone in its list) has nothing to verify; the checks were asserted above.
           count(`${type}/${kind}/${action}`, verified > 0);
           verifiedByAction[action] += verified;
         }
       }
-      // (Every maintained use counter is declared for something that reads it; removing a fresh one is covered below.)
+      // (Every catalog use counter is declared for something that reads it; removing a fresh one is covered below.)
       if (type !== 'counter') expect(verifiedByAction.remove, `${type}: removes verified`).toBeGreaterThan(0);
       expect(verifiedByAction.move, `${type}: moves verified`).toBeGreaterThan(0);
       expect(problems).toEqual([]);
@@ -291,7 +292,7 @@ describe('scripted edits of behaviours, per trigger kind', () => {
     it(`edits "${kind}" behaviours: text, trigger setting, Only if, move and remove`, () => {
       const problems: string[] = [];
       const list = rules.filter(item => item.kind === kind);
-      expect(list.length, `${kind}: maintained behaviours`).toBeGreaterThan(0);
+      expect(list.length, `${kind}: catalog behaviours`).toBeGreaterThan(0);
       const picked = [0, Math.floor(list.length / 3), Math.floor(list.length * 2 / 3), list.length - 1].map(index => list[index]);
       const done = new Set<string>();
       for (const item of picked) {
@@ -346,7 +347,7 @@ describe('scripted edits of behaviours, per trigger kind', () => {
 });
 
 describe('adding steps and behaviours', () => {
-  /** A real entry of a category (the first one with automation). */
+  /** A catalog entry of a category (the first one with automation). */
   const entryOf = (category: Category): CatalogFile => catalogFiles().find(file => file.category === category && isObject(file.entry.automation))
     ?? catalogFiles().find(file => file.category === category)!;
 

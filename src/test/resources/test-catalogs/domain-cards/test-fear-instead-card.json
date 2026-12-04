@@ -1,0 +1,55 @@
+{
+ "id": "test-fear-instead-card",
+ "name": "Test Fear Instead",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "On a successful Presence roll, remove a Fear instead of gaining Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "hope-reward-fear",
+    "label": "Remove a Fear instead",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Presence",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "section": "result"
+    },
+    "condition": {
+     "expr": "!event.roll.critical && (!event.roll.successKnown || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Remove a Fear instead",
+     "reportTitle": "{source}"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "gm.fear >= 1"
+      },
+      "unavailable": "No GM Fear to remove."
+     },
+     {
+      "type": "rollReward",
+      "instead": true
+     },
+     {
+      "type": "changeFear",
+      "operation": "clear",
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "Instead of gaining Hope from this roll."
+     }
+    ]
+   }
+  ]
+ }
+}

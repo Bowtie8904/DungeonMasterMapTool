@@ -1,8 +1,8 @@
-// After-roll rules that pick and edit dice of a posted roll, run on live catalog entries: Fearsome Attack rerolls chosen damage
-// dice, Manipulate Magic doubles one, and the Foraged Luck Charm rerolls one die of any pool. Hand-written rules cover the edits the
-// runtime refuses.
+// After-roll rules that pick and edit dice of a posted roll, run on test catalog entries: the Test Dice Edit Card rerolls chosen
+// damage dice for a token or doubles one for a Stress, and the Test Reroll Charm's effect rerolls one die of any pool. Hand-written
+// rules cover the edits the runtime refuses.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { postedRoll } from '../daggerheart/sheet/posted-roll';
@@ -13,9 +13,9 @@ import type { Automation, Rule } from './schema';
 import { withTexts } from '../test-support/automation-texts';
 
 type Feature = { name: string; text: string; automation?: Automation };
-type Entry = { id: string; name: string; text: string; automation?: Automation; features?: Feature[] };
-const entry = (category: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(category).entries.find(item => item.id === id)!;
-const feature = (id: string, name: string): Feature => entry('classes', id).features!.find(item => item.name === name)!;
+type Entry = { id: string; name: string; text: string; automation?: Automation };
+const entry = (category: string, id: string): Entry => testEntry<Entry>(category, id);
+const CARD = entry('domain-cards', 'test-dice-edit-card');
 
 function hero(features: Feature[], setup: (c: CharacterSheet) => void = () => {}): CharacterSheet {
   const c = emptyCharacter('Hero');
@@ -58,14 +58,12 @@ async function run(c: CharacterSheet, name: string, ruleId: string, m: RollMessa
 const operations = (result: Awaited<ReturnType<typeof run>>['result']) => result.status === 'completed' ? result.operations : [];
 const diagnostic = (result: Awaited<ReturnType<typeof run>>['result']) => result.status === 'failed' ? result.diagnostics[0] : undefined;
 
-describe('Fearsome Attack: reroll chosen damage dice', () => {
-  // The Favor pool is declared by the Warlock's Favor feature and held in the sheet's resources.
-  const warlock = () => hero([feature('warlock', 'Favor'), feature('warlock-pact-of-the-wrathful-mastery', 'Fearsome Attack')],
-    c => { c.resources = { favor: 2 }; });
+describe('reroll chosen damage dice', () => {
+  const warlock = () => hero([CARD]);
 
   it('offers every damage die and rerolls the chosen ones for a Favor', async () => {
     const c = warlock();
-    const { result, asked } = await run(c, 'Fearsome Attack', 'trigger-reroll', damageRoll([2, 7, 1]), () => [2, 0]);
+    const { result, asked } = await run(c, CARD.name, 'trigger-reroll', damageRoll([2, 7, 1]), () => [2, 0]);
     expect(asked).toHaveLength(1);
     expect(asked[0].dice.map(die => [die.index, die.face, die.sides])).toEqual([[0, 2, 8], [1, 7, 8], [2, 1, 8]]);
     expect([asked[0].min, asked[0].max]).toEqual([1, 3]);
@@ -82,39 +80,37 @@ describe('Fearsome Attack: reroll chosen damage dice', () => {
       [[5], 'Die 5 cannot be selected'],
       [[], 'Select 1 to 2, got 0'],
     ] as const) {
-      const { result } = await run(c, 'Fearsome Attack', 'trigger-reroll', damageRoll([2, 7]), () => answer);
+      const { result } = await run(c, CARD.name, 'trigger-reroll', damageRoll([2, 7]), () => answer);
       expect(diagnostic(result)).toMatchObject({ code: 'interaction', message });
     }
   });
 
   it('is cancelled when the player closes the selection', async () => {
-    const { result } = await run(warlock(), 'Fearsome Attack', 'trigger-reroll', damageRoll([2, 7]));
+    const { result } = await run(warlock(), CARD.name, 'trigger-reroll', damageRoll([2, 7]));
     expect(result.status).toBe('cancelled');
   });
 });
 
-describe('Manipulate Magic: double one damage die', () => {
-  const sorcerer = () => hero([feature('sorcerer-primal-origin-foundation', 'Manipulate Magic')]);
+describe('double one damage die', () => {
+  const sorcerer = () => hero([CARD]);
 
   it('doubles exactly the chosen die', async () => {
-    const { result } = await run(sorcerer(), 'Manipulate Magic', 'trigger-damage', damageRoll([3, 5]), () => [1]);
+    const { result } = await run(sorcerer(), CARD.name, 'trigger-double', damageRoll([3, 5]), () => [1]);
     expect(operations(result).find(op => op.type === 'editDice')).toMatchObject({ operation: 'double', dice: [1] });
   });
 });
 
-describe('Foraged Luck Charm: reroll one die of any pool', () => {
-  const charmed = () => {
-    const automation = entry('consumables', 'foraged-charm').automation!;
-    const step = automation.rules[0].steps.find(item => item.type === 'applyEffect') as Extract<Rule['steps'][number], { type: 'applyEffect' }>;
-    return hero([], c => {
-      c.effects = [{ ...structuredClone(step.effect), id: 'charm-1', until: 'manual', source: 'Foraged Luck Charm' }] as never;
-    });
-  };
+describe('an effect that rerolls one die of any pool', () => {
+  const charm = entry('consumables', 'test-reroll-charm');
+  const step = () => charm.automation!.rules[0].steps.find(item => item.type === 'applyEffect') as Extract<Rule['steps'][number], { type: 'applyEffect' }>;
+  const charmed = () => hero([], c => {
+    c.effects = [{ ...structuredClone(step().effect), id: 'charm-1', until: 'manual', source: charm.name }] as never;
+  });
 
   it('rerolls the Hope die through the Duality dice, and any other die as an edit of any pool', async () => {
-    const hope = await run(charmed(), 'Foraged Luck Charm', 'trigger-reroll', actionRoll(3, 9, 2), () => [0]);
+    const hope = await run(charmed(), step().effect.name, 'trigger-reroll', actionRoll(3, 9, 2), () => [0]);
     expect(operations(hope.result).map(op => [op.type, op.operation ?? op.die])).toEqual([['dualityDice', 'reroll'], ['removeEffect', undefined]]);
-    const extra = await run(charmed(), 'Foraged Luck Charm', 'trigger-reroll', actionRoll(3, 9, 2), () => [2]);
+    const extra = await run(charmed(), step().effect.name, 'trigger-reroll', actionRoll(3, 9, 2), () => [2]);
     expect(operations(extra.result).find(op => op.type === 'editDice')).toMatchObject({ operation: 'reroll', dice: [2], anyPool: true });
   });
 });

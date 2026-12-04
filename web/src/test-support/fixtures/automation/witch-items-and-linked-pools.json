@@ -502,5 +502,429 @@
     }
    }
   ]
+ },
+ "domain-cards:forest-sprites": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "sprites",
+      "label": "Forest Sprites tokens",
+      "initial": 0,
+      "pool": "sprites"
+     }
+    ]
+   },
+   {
+    "id": "trigger-summon",
+    "label": "Summon Forest Sprites",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Forest Sprites",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.hope.current) >= 1"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Selected {amount} Hope.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "sprites"
+      },
+      "operation": "clear",
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "sprites"
+      },
+      "operation": "gain",
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Forest Sprites source",
+       "name": "Forest Sprites source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "linked": {
+        "to": "party",
+        "effect": {
+         "key": "Forest Sprites benefits",
+         "name": "Forest Sprites benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Use within Melee range of a sprite. Each benefit consumes one sprite shared by the party.",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "sprites",
+              "pool": "sprites",
+              "access": "write",
+              "actor": "source",
+              "label": "Forest Sprites tokens"
+             }
+            ]
+           },
+           {
+            "id": "option-sprite-attack",
+            "label": "Forest Sprite nearby",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 3
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "sprites"
+              },
+              "amount": 1
+             }
+            ],
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "sprite-attack"
+            },
+            "texts": {
+             "name": "Forest Sprites benefits",
+             "option": "Forest Sprite nearby",
+             "applied": "Forest Sprites benefits - Forest Sprite nearby"
+            }
+           },
+           {
+            "id": "mitigation-sprite-armor",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Forest Sprite: additional Armor Slot",
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "sprites"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "armorMarked"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "armorSlots",
+              "amount": 1
+             }
+            ],
+            "texts": {
+             "name": "Forest Sprites benefits",
+             "option": "Forest Sprite: additional Armor Slot"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "text": "Use only within Melee range of a sprite. Each attack bonus or additional Armor Slot consumes one shared sprite.",
+       "while": {
+        "expr": "resources[\"sprites\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "sprites",
+            "pool": "sprites",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Summon Forest Sprites",
+     "reportTitle": "Forest Sprites - Summon Forest Sprites"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 13
+  }
+ },
+ "domain-cards:invisibility": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "invisibility",
+      "label": "Invisibility tokens",
+      "initial": 0,
+      "pool": "invisibility",
+      "emptiesOffLoadout": true
+     }
+    ]
+   },
+   {
+    "id": "trigger-cast",
+    "label": "Choose Invisibility recipient",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Invisibility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "anyActor",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "report",
+      "text": "Prepared {tokens} Invisibility tokens on the caster's card.",
+      "values": {
+       "tokens": {
+        "expr": "max(0, actor.stats.spellcast)"
+       }
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "invisibility"
+      },
+      "operation": "set",
+      "amount": {
+       "expr": "max(0, actor.stats.spellcast)"
+      }
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Invisibility",
+         "name": "Invisibility",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSourceEverywhere",
+         "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
+         "while": {
+          "expr": "resources[\"invisibility\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "invisibility",
+              "pool": "invisibility",
+              "access": "write",
+              "actor": "source",
+              "label": "Invisibility tokens"
+             }
+            ]
+           },
+           {
+            "id": "option-spend-token",
+            "label": "Invisibility: spend token",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "invisibility"
+              },
+              "amount": 1
+             }
+            ],
+            "description": "The effect ends after the last token.",
+            "texts": {
+             "option": "Spend an Invisibility token on this action roll",
+             "name": "Invisibility",
+             "applied": "Invisibility: spend token"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "spend-token"
+            }
+           }
+          ]
+         }
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Choose Invisibility recipient",
+     "reportTitle": "Invisibility - Choose Invisibility recipient"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 10
+  }
+ },
+ "entry:domain-cards:lifeblood-talisman": {
+  "id": "lifeblood-talisman",
+  "name": "Lifeblood Talisman",
+  "domain": "Blood",
+  "level": 1,
+  "cardType": "Spell",
+  "recall": 0,
+  "text": "**Mark a Hit Point** to conjure a talisman infused with your life essence. The talisman appears in your hand, and whoever carries the talisman gains its benefit: Whenever the talisman’s bearer marks 2 or more Hit Points, they can **spend a Hope** to reduce the number of Hit Points marked by 1. The talisman disappears if you have no Hit Points marked or you use this spell again."
+ },
+ "entry:domain-cards:forest-sprites": {
+  "id": "forest-sprites",
+  "name": "Forest Sprites",
+  "domain": "Sage",
+  "level": 8,
+  "cardType": "Spell",
+  "recall": 2,
+  "text": "Make a **Spellcast Roll (13)**. On a success, **spend any number of Hope** to create an equal number of small forest sprites who appear at points you choose within Far range, providing the following benefits:\n\n- Your allies gain a +3 bonus to attack rolls against adversaries within Melee range of a sprite.\n- An ally who marks an Armor Slot while within Melee range of a sprite can mark an additional Armor Slot.\nA sprite vanishes after granting a benefit or taking any damage."
+ },
+ "entry:domain-cards:invisibility": {
+  "id": "invisibility",
+  "name": "Invisibility",
+  "domain": "Grace",
+  "level": 3,
+  "cardType": "Spell",
+  "recall": 1,
+  "text": "Make a **Spellcast Roll (10)**. On a success, **mark a Stress** and choose yourself or an ally within Melee range to become *Invisible*. An *Invisible* creature can’t be seen except through magical means and attack rolls against them are made with disadvantage. Place a number of tokens on this card equal to your Spellcast trait. When the *Invisible* creature takes an action, spend a token from this card. After the action that spends the last token is resolved, the effect ends.\n\nYou can only hold Invisibility on one creature at a time."
+ },
+ "entry:classes:witch-hedge-foundation": {
+  "id": "witch-hedge-foundation",
+  "name": "Witch: Hedge",
+  "features": [
+   {
+    "name": "Enchanted Talisman",
+    "text": "Once per rest, you can imbue a small item with your protective essence. ** Spend any number of Hope **to place an equal number of tokens on this card. When the person holding the talisman takes damage, spend a token to reduce the number of Hit Points they mark by one. Clear all tokens from this card when you take a rest."
+   }
+  ]
  }
 }

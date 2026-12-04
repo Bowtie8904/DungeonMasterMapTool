@@ -1,6 +1,6 @@
 // The effect lifecycle: end conditions, token pools, required effects, resource while conditions and prepared modifiers of
-// catalog entries, run through the browser lifecycle (damage application, state settling) and the roll dialog.
-import { liveCatalog } from '../test-support/catalog-fixtures';
+// test catalog entries, run through the browser lifecycle (damage application, state settling) and the roll dialog.
+import { testCatalog } from '../test-support/test-catalogs';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { applyDamage, availableMitigations, computeDamage } from '../daggerheart/damage';
@@ -15,7 +15,7 @@ import { rollOptionViews } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/effect-lifecycle.json';
 
 type Entry = { id: string; name: string; automation?: Automation; features?: Array<{ name: string; automation: Automation }> };
-const catalog = (file: string): Entry[] => liveCatalog(file).entries;
+const catalog = (file: string): Entry[] => testCatalog<{ entries: Entry[] }>(file).entries;
 const entry = (file: string, id: string): Entry => structuredClone(catalog(file).find(item => item.id === id)!);
 
 function sheet(): CharacterSheet {
@@ -94,21 +94,22 @@ describe('damage.after and hp.marked end conditions (browser damage application)
     return names(c2).includes(effect);
   }
 
+  const DRAUGHT = 'test-ending-effects-draught';
+
   it.each([
     ['marking HP ends it', 3, false],
     ['no damage keeps it', 0, true],
-  ])('Potion of Vigilance (endOnMarkedHp): %s', async (_name, amount, kept) => {
-    expect(await applied('consumables', 'potion-of-vigilance', 'action-use', c => { if (amount) damage(c, amount); }, 'Potion of Vigilance'))
-      .toBe(kept);
+  ])('an effect ending on hp.marked: %s', async (_name, amount, kept) => {
+    expect(await applied('consumables', DRAUGHT, 'action-ward', c => { if (amount) damage(c, amount); }, 'Test Ward')).toBe(kept);
   });
 
   it.each([
     ['Minor damage keeps it', 1, true],
     ['Severe damage ends it', 30, false],
-  ])('Winter Wolf Cloak (endAfterIncomingDamage) and Glyph (endOnDamage 3): %s', async (_name, amount, keptGlyph) => {
-    // The cloak ends on any damage taken; the glyph only on Severe damage.
-    expect(await applied('items', 'winter-wolf-cloak', 'action-use', c => damage(c, amount), 'Winter Wolf Cloak')).toBe(false);
-    const glyph = entry('domain-cards', 'glyph-of-hemorrhaging');
+  ])('an effect ending on any damage, and one ending on Severe damage (the glyph): %s', async (_name, amount, keptGlyph) => {
+    // The guard ends on any damage taken; the glyph only on Severe damage.
+    expect(await applied('consumables', DRAUGHT, 'action-guard', c => damage(c, amount), 'Test Guard')).toBe(false);
+    const glyph = entry('domain-cards', 'test-plain-card');
     const c2 = sheet();
     c2.loadout = [{ name: glyph.name, domain: 'Blood', level: 1, recall: 0, type: 'Spell', text: '', automation: glyph.automation } as never];
     expect(syncAutomationState(c2)).toBeUndefined();
@@ -174,25 +175,25 @@ describe('damage.after and hp.marked end conditions (browser damage application)
 });
 
 describe('state settling (token pools, required effects, resource while conditions)', () => {
-  it('Uncanny Disguise ends after its last token is spent', async () => {
-    const card = entry('domain-cards', 'uncanny-disguise');
+  it('a token effect ends after its last token is spent', async () => {
+    const card = entry('domain-cards', 'test-token-effect-card');
     const c2 = sheet();
     c2.traits.find(t => t.spellcast)!.mod = 1;
     c2.loadout = [{ name: card.name, domain: 'Midnight', level: 1, recall: 0, type: 'Spell', text: '', automation: card.automation } as never];
     syncResources(c2);
     expect(syncAutomationState(c2)).toBeUndefined();
     await run(c2, card.name, 'action-cast');
-    expect(names(c2)).toEqual(['Uncanny Disguise']);
+    expect(names(c2)).toEqual(['Test Token Effect']);
     syncEffectDependencies(c2);
-    expect(names(c2)).toEqual(['Uncanny Disguise']);
+    expect(names(c2)).toEqual(['Test Token Effect']);
     // Spend the tokens through the effect's option; the effect lasts until the last one.
-    const tokens = c2.resources!.disguise;
+    const tokens = c2.resources!['test-tokens'];
     expect(tokens).toBeGreaterThan(0);
     for (let i = 0; i < tokens; i++) {
       const event = sheetRollEvent(c2, { tags: ['action'] });
-      await run(c2, 'Uncanny Disguise', 'option-act', { roll: event.roll });
+      await run(c2, 'Test Token Effect', 'option-act', { roll: event.roll });
       syncEffectDependencies(c2);
-      expect([c2.resources!.disguise, names(c2)]).toEqual([tokens - i - 1, i < tokens - 1 ? ['Uncanny Disguise'] : []]);
+      expect([c2.resources!['test-tokens'], names(c2)]).toEqual([tokens - i - 1, i < tokens - 1 ? ['Test Token Effect'] : []]);
     }
   });
 
@@ -208,20 +209,22 @@ describe('state settling (token pools, required effects, resource while conditio
     expect(settled).toMatchObject({ problems: [] });
   });
 
-  it('Walk Between Worlds tokens read 0 while its effect is absent (resource while)', async () => {
-    const hedge = entry('classes', 'witch-hedge-specialization');
+  it('a source\'s tokens read 0 while its effect is absent (resource while)', async () => {
+    const card = entry('domain-cards', 'test-resource-while-card');
     const c2 = sheet();
-    c2.features = hedge.features!.map(feature => ({ source: 'Subclass', name: feature.name, text: '', automation: feature.automation }));
-    c2.resources = { 'walk-between-worlds': 3 };
+    c2.loadout = [{ name: card.name, domain: 'Valor', level: 1, recall: 0, type: 'Spell', text: '', automation: card.automation } as never];
+    c2.resources = { 'test-walk': 3 };
     expect(syncAutomationState(c2)).toBeUndefined();
     syncEffectDependencies(c2);
-    expect(c2.resources!['walk-between-worlds']).toBe(0);
+    expect(c2.resources!['test-walk']).toBe(0);
     // With the effect active and tokens on the card, it keeps them; spending the last token ends the effect.
-    c2.resources!['walk-between-worlds'] = 1;
-    c2.effects.push(stored(FIXTURES.walkBetweenWorlds, 'w'));
+    c2.resources!['test-walk'] = 1;
+    c2.effects.push(stored({ key: 'Test Walk', name: 'Test Walk', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
+      while: { expr: 'resources["test-walk"] > 0' }, automation: { rules: [{ id: 'pool-bindings', trigger: { type: 'passive' },
+        steps: [{ type: 'bindPool', id: 'test-walk', pool: 'test-walk', access: 'read' }] }] } }, 'w'));
     syncEffectDependencies(c2);
-    expect([c2.resources!['walk-between-worlds'], names(c2)]).toEqual([1, ['Walk Between Worlds']]);
-    c2.resources!['walk-between-worlds'] = 0;
+    expect([c2.resources!['test-walk'], names(c2)]).toEqual([1, ['Test Walk']]);
+    c2.resources!['test-walk'] = 0;
     syncEffectDependencies(c2);
     expect(names(c2)).toEqual([]);
   });
@@ -253,17 +256,17 @@ describe('resource while conditions (mirrored on the host)', () => {
 });
 
 describe('prepared modifiers', () => {
-  it('Stride Potion: the drunk potion is a ticked free "prepared" row that the roll uses up', async () => {
-    const potion = entry('consumables', 'stride-potion');
+  it('a drunk potion is a ticked free "prepared" row that the roll uses up', async () => {
+    const potion = entry('consumables', 'test-prepared-draught');
     const c2 = sheet();
     carry(c2, potion);
     await run(c2, potion.name, 'action-use');
-    expect(names(c2)).toEqual(['Next Agility Roll +1']);
+    expect(names(c2)).toEqual(['Test Prepared Bonus']);
     const ctx = sheetContext(c2, { sources: sheetSources(c2).sources });
     const event = sheetRollEvent(c2, { tags: ['action', 'trait:Agility'] });
     const views = await rollOptionViews(ctx, sheetSources(c2).sources, event.roll, event.meta, () => ({ actor: c2.name }));
     const row = views.find(view => view.rule.id === 'prepared-0')!;
-    expect([row.name, row.text, row.checked, row.costText]).toEqual(['Next Agility Roll +1', 'prepared', true, '']);
+    expect([row.name, row.text, row.checked, row.costText]).toEqual(['Test Prepared Bonus', 'prepared', true, '']);
     expect(row.detail).toMatch(/^Ready - already used up/);
     expect(row.value).toBe(1);
     // Not offered on other rolls.
@@ -271,7 +274,7 @@ describe('prepared modifiers', () => {
     expect((await rollOptionViews(ctx, sheetSources(c2).sources, other.roll, other.meta, () => ({ actor: c2.name })))
       .some(view => view.rule.id === 'prepared-0')).toBe(false);
 
-    await run(c2, 'Next Agility Roll +1', 'prepared-0', { roll: event.roll });
+    await run(c2, 'Test Prepared Bonus', 'prepared-0', { roll: event.roll });
     expect(names(c2)).toEqual([]);
   });
 });

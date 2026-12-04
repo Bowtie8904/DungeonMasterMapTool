@@ -18,6 +18,7 @@ import type { Automation } from './schema';
 import { withTexts } from '../test-support/automation-texts';
 import { commitRuns, type CommitRequest } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/card-vaulting.json';
+import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 
 /** The cards' automation, named as their rows show them. */
 const CARDS = FIXTURES.cards as unknown as Record<string, Automation>;
@@ -90,7 +91,7 @@ describe('Channel Raw Power', () => {
         expect(ops(outcome, 'change')).toHaveLength(1);
       }
       // The commit report names the vaulting.
-      expect(reportLines(outcome, two.name)).toContain(`moved ${LOADOUT[index].name} to the vault`);
+      expect(reportLines(outcome, two.name)).toContain(sharedText('report.card.vault', { card: LOADOUT[index].name }));
     });
   }
 
@@ -156,7 +157,7 @@ describe('Codex swap', () => {
     // The vault cards that are not permanently vaulted are offered, by their vault position.
     expect(outcome.requests[0]).toMatchObject({ prompt: 'Choose a card from your vault.', options: [{ id: '0', label: 'Fireball (level 4, Arcana)' }, { id: '2', label: 'Spark (level 1, Arcana)' }] });
     expect(ops(outcome, 'moveCard')).toEqual([{ type: 'moveCard', source: outcome.source.key, operation: 'swap', card: 'Codex-Touched', at: 0, take: 'Spark', takeAt: 2 }]);
-    expect(reportLines(outcome, c.name)).toContain('replaced Codex-Touched with Spark without Recall cost');
+    expect(reportLines(outcome, c.name)).toContain(sharedText('report.card.swap', { card: 'Codex-Touched', take: 'Spark' }));
     // The once-per-rest use is paid in the same run.
     expect(ops(outcome, 'use')).toHaveLength(1);
   });
@@ -165,9 +166,9 @@ describe('Codex swap', () => {
     const three = await run(holder(CODEX.slice(0, 3), [card('Fireball', 4)]), 'Codex-Touched', 'action-swap', [['0']]);
     expect(three.result).toMatchObject({ status: 'failed', diagnostics: [{ message: 'Requires more matching domain cards in the active loadout' }] });
     const empty = await run(holder(CODEX, []), 'Codex-Touched', 'action-swap', [['0']]);
-    expect(empty.result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'unavailable', message: 'No cards in the vault.' }] });
+    expect(empty.result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'unavailable', message: sharedText('blocked.vaultEmpty') }] });
     const fixed = await run(holder(CODEX, [card('Fireball', 4)], true), 'Codex-Touched', 'action-swap', [['0']]);
-    expect(fixed.result).toMatchObject({ status: 'failed', diagnostics: [{ message: 'The testing loadout cannot be changed.' }] });
+    expect(fixed.result).toMatchObject({ status: 'failed', diagnostics: [{ message: sharedText('blocked.loadoutFixed') }] });
   });
 });
 
@@ -178,7 +179,7 @@ describe('Counterspell (vaults its own card)', () => {
     const c = holder([card('Alpha', 1), card('Counterspell', 3), card('Beta', 2)]);
     const hit = await run(c, 'Counterspell', 'trigger-stop', [], event(true));
     expect(ops(hit, 'moveCard')).toEqual([{ type: 'moveCard', source: hit.source.key, operation: 'vault', card: 'Counterspell', at: 1, own: true }]);
-    expect(reportLines(hit, c.name)).toEqual(['The magical effect stops and its consequences are avoided.', 'moved Counterspell to the vault']);
+    expect(reportLines(hit, c.name)).toEqual(['The magical effect stops and its consequences are avoided.', sharedText('report.card.vault', { card: 'Counterspell' })]);
     expect((await run(c, 'Counterspell', 'trigger-stop', [], event(false))).result.status).toBe('skipped');
   });
 });
@@ -197,7 +198,7 @@ describe('Vitality', () => {
       expect(ops(outcome, 'setState')).toEqual([]);
       expect(ops(outcome, 'moveCard')).toEqual([{ type: 'moveCard', source: outcome.source.key, operation: 'vault', card: 'Vitality', at: 1, own: true, permanent: true }]);
       // The slots gained for good, then the card vaulted for good.
-      expect(reportLines(outcome, c.name)).toEqual(expect.arrayContaining(slots.map(stat => `permanently gained 1 ${stat === 'hp' ? 'Hit Point' : 'Stress'} slot`)));
+      expect(reportLines(outcome, c.name)).toEqual(expect.arrayContaining(slots.map(stat => sharedPlural(`report.grantSlots.${stat}`, 1, { amount: 1 }))));
     }
   });
 

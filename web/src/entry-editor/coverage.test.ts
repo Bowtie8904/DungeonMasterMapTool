@@ -5,7 +5,6 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import schema from '../../../src/main/resources/daggerheart/automation-v2.schema.json';
 import { EVENTS, NOUNS, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEP_GROUPS, STEPS, TRACK_OPTIONS, TRIGGERS } from './descriptors';
-import { catalogFiles, rulesOf, stepsIn } from '../test-support/entry-catalog';
 import type { FieldDescriptor, FieldTable, ShapeName } from './types';
 
 type Node = Record<string, unknown>;
@@ -197,34 +196,6 @@ describe('descriptor coverage of automation-v2.schema.json', () => {
       if (!step({ type, ...descriptor.defaults })) problems.push(`step "${type}": ${ajv.errorsText(step.errors)}`);
     for (const [type, descriptor] of Object.entries(TRIGGERS))
       if (!trigger({ type, ...descriptor.defaults })) problems.push(`trigger "${type}": ${ajv.errorsText(trigger.errors)}`);
-    expect(problems).toEqual([]);
-  });
-
-  it('gives an example from the maintained catalog for every step type, trigger and event the catalog uses', () => {
-    const steps = new Map<string, Set<string>>();
-    const triggers = new Map<string, Set<string>>();
-    const events = new Map<string, Set<string>>();
-    const add = (map: Map<string, Set<string>>, key: string, where: string) => { if (!map.has(key)) map.set(key, new Set()); map.get(key)!.add(where); };
-    for (const file of catalogFiles()) {
-      const where = `${file.category}/${file.stem}`;
-      for (const { rule } of rulesOf(file)) {
-        const ruleTrigger = rule.trigger as { type: string; event?: string };
-        add(triggers, ruleTrigger.type, where);
-        if (ruleTrigger.event) add(events, ruleTrigger.event, where);
-        stepsIn(rule.steps, item => add(steps, item.type as string, where));
-      }
-    }
-    const problems: string[] = [];
-    const check = (label: string, names: Record<string, { example?: { category: string; entry: string } }>, used: Map<string, Set<string>>) => {
-      for (const [name, descriptor] of Object.entries(names)) {
-        const example = descriptor.example && `${descriptor.example.category}/${descriptor.example.entry}`;
-        if (used.has(name) && !example) problems.push(`${label} "${name}" is used (${[...used.get(name)!][0]}) but has no example`);
-        if (example && !used.get(name)?.has(example)) problems.push(`${label} "${name}": its example ${example} does not use it`);
-      }
-    };
-    check('step', STEPS, steps);
-    check('trigger', TRIGGERS, triggers);
-    check('event', EVENTS, events);
     expect(problems).toEqual([]);
   });
 

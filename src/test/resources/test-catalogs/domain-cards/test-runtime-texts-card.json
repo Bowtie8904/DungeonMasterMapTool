@@ -1,0 +1,218 @@
+{
+ "id": "test-runtime-texts-card",
+ "name": "Test Runtime Texts Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 1,
+ "text": "One rule per surface whose texts the runtime fills: a counter, a resource, actions with costs and a blocker, a before-roll option, an after-roll trigger and a claim.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 2,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "tokens",
+      "label": "Test Texts Tokens",
+      "initial": 1
+     }
+    ]
+   },
+   {
+    "id": "action-paid",
+    "label": "Test Texts Paid Action",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "tokens"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Texts Paid Action",
+     "chatButton": "Test Texts Paid Action",
+     "roll": "Test Texts Paid Action",
+     "reportTitle": "{source} - Test Texts Paid Action"
+    }
+   },
+   {
+    "id": "action-blocked",
+    "label": "Test Texts Blocked Action",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "tokens"
+      },
+      "amount": 3
+     }
+    ],
+    "texts": {
+     "button": "Test Texts Blocked Action",
+     "chatButton": "Test Texts Blocked Action",
+     "roll": "Test Texts Blocked Action",
+     "reportTitle": "{source} - Test Texts Blocked Action"
+    }
+   },
+   {
+    "id": "action-free",
+    "label": "Test Texts Free Action",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Texts Free Action",
+     "chatButton": "Test Texts Free Action",
+     "roll": "Test Texts Free Action",
+     "reportTitle": "{source} - Test Texts Free Action"
+    }
+   },
+   {
+    "id": "option-before",
+    "label": "Test Texts Option",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "option": "Test Texts Option",
+     "name": "Test Runtime Texts Card",
+     "applied": "{source} - Test Texts Option"
+    }
+   },
+   {
+    "id": "trigger-after",
+    "label": "Test Texts Trigger",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Texts Trigger for {actor}",
+     "reportTitle": "{source} - Test Texts Trigger"
+    }
+   },
+   {
+    "id": "claim-share",
+    "label": "Test Texts Claim",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Texts Claim",
+     "reportTitle": "Test Texts Claim"
+    }
+   }
+  ],
+  "presentation": {
+   "effectCounters": [
+    {
+     "effect": "Test Texts Effect",
+     "label": "Test Texts Effect Counter"
+    }
+   ]
+  }
+ }
+}

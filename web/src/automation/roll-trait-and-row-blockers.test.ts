@@ -7,6 +7,7 @@ import { emptyBeforeRollFold, foldBeforeRoll, ruleBlocker } from '../daggerheart
 import type { Automation, Rule, Step } from './schema';
 import { loadCatalogSources } from './catalog';
 import FIXTURES from '../test-support/fixtures/automation/roll-trait-and-row-blockers.json';
+import { notEnoughTrackText } from '../daggerheart/texts';
 
 /** A fresh copy of a frozen automation block. */
 const block = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;
@@ -74,6 +75,6 @@ describe('row blockers (leading require steps)', () => {
   it('keeps the allResourceDice pool guard behind the uses and cost blockers', async () => {
     const automation = block('allResourceDice');
     const blocker = await ruleBlocker(sheetContext(sheet(), { sources: [source(automation)] }), source(automation), rule(automation, 'option-all'), { roll: damage });
-    expect(blocker).toBe('Not enough free Stress');
+    expect(blocker).toBe(notEnoughTrackText('stress'));
   });
 });

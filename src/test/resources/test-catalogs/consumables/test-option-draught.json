@@ -1,0 +1,41 @@
+{
+ "id": "test-option-draught",
+ "name": "Test Option Draught",
+ "rarity": "Common",
+ "text": "Drink before an Instinct Roll for +1.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-draught",
+    "label": "Drink",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Instinct",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "+1 to this Instinct Roll",
+     "applied": "{source} - Drink",
+     "name": "Test Option Draught"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "draught"
+    }
+   }
+  ]
+ }
+}

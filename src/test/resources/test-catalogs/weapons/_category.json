@@ -9,6 +9,7 @@
   "test-versatile-weapon",
   "test-stockpiled-weapon",
   "test-restricted-weapon",
-  "test-reloading-weapon"
+  "test-reloading-weapon",
+  "test-claimed-buff-weapon"
  ]
 }

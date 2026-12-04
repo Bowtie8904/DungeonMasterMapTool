@@ -3,17 +3,17 @@
 exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Finesse) 1`] = `
 {
   "defaults": [
-    "Versatile Fighter=Finesse",
+    "Test Trait Swap=Finesse",
   ],
-  "preview": "Modifier +2",
+  "preview": "rollDialog.preview.modifier +2",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
@@ -25,12 +25,12 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
         "2",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
     ],
     "expression": "2d12+2",
-    "source": "action,attack,trait:Finesse,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Finesse,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -38,17 +38,17 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
 exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Knowledge) 1`] = `
 {
   "defaults": [
-    "Versatile Fighter=Knowledge",
+    "Test Trait Swap=Knowledge",
   ],
-  "preview": "Modifier +2",
+  "preview": "rollDialog.preview.modifier +2",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
@@ -60,12 +60,12 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
         "-1",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
     ],
     "expression": "2d12+2",
-    "source": "action,attack,trait:Knowledge,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Knowledge,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -73,17 +73,17 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
 exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Strength) 1`] = `
 {
   "defaults": [
-    "Versatile Fighter=Strength",
+    "Test Trait Swap=Strength",
   ],
-  "preview": "Modifier +6",
+  "preview": "rollDialog.preview.modifier +6",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
@@ -95,12 +95,12 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
         "5",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
     ],
     "expression": "2d12+6",
-    "source": "action,attack,trait:Strength,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Strength,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -108,17 +108,17 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
 exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (undefined) 1`] = `
 {
   "defaults": [
-    "Versatile Fighter=Knowledge",
+    "Test Trait Swap=Knowledge",
   ],
-  "preview": "Modifier +2",
+  "preview": "rollDialog.preview.modifier +2",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
@@ -130,12 +130,12 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
         "-1",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
     ],
     "expression": "2d12+2",
-    "source": "action,attack,trait:Knowledge,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Knowledge,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -143,21 +143,21 @@ exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed 
 exports[`rollTrait on the real attack dialog > combines a swapped trait with { advantage: true } 1`] = `
 {
   "defaults": [
-    "Versatile Fighter=Finesse",
+    "Test Trait Swap=Finesse",
   ],
-  "preview": "Modifier +2",
+  "preview": "rollDialog.preview.modifier +2",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
-        "Advantage",
+        "roll.breakdown.advantage",
         "1d6",
       ],
       [
@@ -169,12 +169,12 @@ exports[`rollTrait on the real attack dialog > combines a swapped trait with { a
         "2",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
     ],
     "expression": "2d12+1d6+2",
-    "source": "action,attack,trait:Finesse,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Finesse,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -182,17 +182,17 @@ exports[`rollTrait on the real attack dialog > combines a swapped trait with { a
 exports[`rollTrait on the real attack dialog > combines a swapped trait with { experience: true } 1`] = `
 {
   "defaults": [
-    "Versatile Fighter=Finesse",
+    "Test Trait Swap=Finesse",
   ],
-  "preview": "Modifier +4",
+  "preview": "rollDialog.preview.modifier +4",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
@@ -204,16 +204,16 @@ exports[`rollTrait on the real attack dialog > combines a swapped trait with { e
         "2",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
       [
-        "Experience - Trail",
+        "roll.breakdown.experience Trail",
         "2",
       ],
     ],
     "expression": "2d12+4",
-    "source": "action,attack,trait:Finesse,experience,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Finesse,experience,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -221,21 +221,21 @@ exports[`rollTrait on the real attack dialog > combines a swapped trait with { e
 exports[`rollTrait on the real attack dialog > combines a swapped trait with { experience: true, advantage: true } 1`] = `
 {
   "defaults": [
-    "Versatile Fighter=Finesse",
+    "Test Trait Swap=Finesse",
   ],
-  "preview": "Modifier +4",
+  "preview": "rollDialog.preview.modifier +4",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
-        "Advantage",
+        "roll.breakdown.advantage",
         "1d6",
       ],
       [
@@ -247,16 +247,16 @@ exports[`rollTrait on the real attack dialog > combines a swapped trait with { e
         "2",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
       [
-        "Experience - Trail",
+        "roll.breakdown.experience Trail",
         "2",
       ],
     ],
     "expression": "2d12+1d6+4",
-    "source": "action,attack,trait:Finesse,experience,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Finesse,experience,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -265,17 +265,17 @@ exports[`rollTrait on the real attack dialog > follows source order when the sec
 {
   "defaults": [
     "Other Swap=Knowledge",
-    "Versatile Fighter=Finesse",
+    "Test Trait Swap=Finesse",
   ],
-  "preview": "Modifier +3",
+  "preview": "rollDialog.preview.modifier +3",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
@@ -287,12 +287,12 @@ exports[`rollTrait on the real attack dialog > follows source order when the sec
         "0",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
     ],
     "expression": "2d12+3",
-    "source": "action,attack,trait:Knowledge,option:card:Other Swap:swap2,option:card:Versatile Fighter:trait",
+    "source": "action,attack,trait:Knowledge,option:card:Other Swap:swap2,option:card:Test Trait Swap:trait",
   },
 }
 `;
@@ -301,17 +301,17 @@ exports[`rollTrait on the real attack dialog > lets the first selected swap win 
 {
   "defaults": [
     "Other Swap=Knowledge",
-    "Versatile Fighter=Finesse",
+    "Test Trait Swap=Finesse",
   ],
-  "preview": "Modifier +0",
+  "preview": "rollDialog.preview.modifier +0",
   "request": {
     "contributions": [
       [
-        "Hope die",
+        "roll.breakdown.hopeDie",
         "1d12",
       ],
       [
-        "Fear die",
+        "roll.breakdown.fearDie",
         "1d12",
       ],
       [
@@ -319,7 +319,7 @@ exports[`rollTrait on the real attack dialog > lets the first selected swap win 
         "0",
       ],
       [
-        "Versatile Fighter: choose weapon trait",
+        "Test Trait Swap: choose weapon trait",
         "0",
       ],
       [
@@ -328,7 +328,7 @@ exports[`rollTrait on the real attack dialog > lets the first selected swap win 
       ],
     ],
     "expression": "2d12",
-    "source": "action,attack,trait:Finesse,option:card:Versatile Fighter:trait,option:card:Other Swap:swap2",
+    "source": "action,attack,trait:Finesse,option:card:Test Trait Swap:trait,option:card:Other Swap:swap2",
   },
 }
 `;

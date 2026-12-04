@@ -1,0 +1,94 @@
+{
+ "id": "test-ending-effects-draught",
+ "name": "Test Ending Effects Draught",
+ "text": "Applies an effect that ends when you mark HP, or one that ends when you next take damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-ward",
+    "label": "Test Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Ward",
+       "name": "Test Ward",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "+1 Evasion until you mark a Hit Point.",
+       "ends": [
+        {
+         "event": "hp.marked",
+         "when": {
+          "expr": "event.marked.damage || event.marked.stress == 0"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Ward",
+     "chatButton": "Test Ward",
+     "roll": "Test Ward",
+     "reportTitle": "{source} - Test Ward"
+    }
+   },
+   {
+    "id": "action-guard",
+    "label": "Test Guard",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Guard",
+       "name": "Test Guard",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "+1 Evasion until you next take damage.",
+       "ends": [
+        {
+         "event": "damage.after",
+         "when": {
+          "expr": "event.damage.amount > 0"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Guard",
+     "chatButton": "Test Guard",
+     "roll": "Test Guard",
+     "reportTitle": "{source} - Test Guard"
+    }
+   }
+  ]
+ }
+}

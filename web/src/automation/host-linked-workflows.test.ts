@@ -2,12 +2,14 @@
 // (`audience: "otherPlayer"`), `selectTargets {all: true}` over the party or all actors, `selectTargets from: "anyActor"` (NPC
 // tokens known by identity only) and stacking `replaceSourceEverywhere`. `hostTargets` and the other restated expectations below
 // describe the host and chat card behaviour. The batches are pinned in `k8-host-linked-batches.json`, which
-// `AutomationBatchK8Test` replays against the host. The sources whose automation the pinned batches carry and that differ from
-// the maintained catalog are frozen in test-support/fixtures/automation/host-linked-workflows.json (keyed `<category>:<entry id>[:<feature or spell>]`).
+// `AutomationBatchK8Test` replays against the host (it names some of the pinned scenarios and effects). So the sources stay those
+// the batches carry, frozen with the fixtures: the entries (names, texts, card data, features, spells) in
+// test-support/fixtures/automation/host-linked-workflows-entries.json, and the automation the batches carry where it differs from those, in
+// test-support/fixtures/automation/host-linked-workflows.json (keyed `<category>:<entry id>[:<feature or spell>]`). Nothing here reads the
+// production catalogs.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { applyLinkedActors, hostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
@@ -20,13 +22,15 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews } from '../daggerheart/automation/surfaces';
+import { sharedText } from '../daggerheart/text-catalog';
 import FIXTURES from '../test-support/fixtures/automation/host-linked-workflows.json';
+import ENTRIES from '../test-support/fixtures/automation/host-linked-workflows-entries.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;
   spells?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-/** The frozen automation of a source, when the pinned batches need one that differs from the maintained catalog. */
+const entry = (file: string, id: string): Entry => structuredClone((ENTRIES as unknown as Record<string, Entry[]>)[file].find(item => item.id === id)!);
+/** The frozen automation of a source, when the pinned batches need one that differs from the frozen entry's. */
 const frozen = (key: string): Automation | undefined => {
   const value = (FIXTURES as Record<string, unknown>)[key];
   return value === undefined ? undefined : structuredClone(value) as Automation;
@@ -134,7 +138,7 @@ describe('Resurrection', () => {
     const lines = actionReport(ctx, src, rule, completed(result), { actor: c.name }).lines;
     expect(lines[0]).toBe(expected.lines[0]);
     // The move's own line reports the permanent vault.
-    expect(lines.at(-1)).toBe(expected.vaulted ? 'moved Resurrection to the vault permanently' : expected.lines[1]);
+    expect(lines.at(-1)).toBe(expected.vaulted ? sharedText('report.card.vaultPermanent', { card: 'Resurrection' }) : expected.lines[1]);
   });
 
   it('is offered only after the card\'s own Spellcast roll that meets difficulty 20 and is no reaction', async () => {
