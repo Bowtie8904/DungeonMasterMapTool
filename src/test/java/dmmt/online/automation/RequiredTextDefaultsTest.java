@@ -1,5 +1,7 @@
 package dmmt.online.automation;
 
+import java.util.Map;
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -28,11 +30,30 @@ class RequiredTextDefaultsTest {
         for (JsonNode item : fixture().path("steps")) {
             String source = item.path("source").asText();
             ObjectNode step = (ObjectNode) item.path("step").deepCopy();
-            assertEquals(item.path("expected").asText(), RuleTexts.defaultStepText(step, source), item.path("name").asText());
+            String expected = expected(item);
+            assertEquals(expected, RuleTexts.defaultStepText(step, source), item.path("name").asText());
             ArrayNode steps = MAPPER.createArrayNode().add(step);
             RuleTexts.fillSteps(steps, source);
-            assertEquals(item.path("expected").asText(), step.path(item.path("field").asText()).asText(), item.path("name").asText());
+            assertEquals(expected, step.path(item.path("field").asText()).asText(), item.path("name").asText());
         }
+    }
+
+    /**
+     * A case's expected default with the texts in use. The fixture (shared with the browser) pins the format; a default that is a
+     * shared phrase is compared with that phrase of the texts in use, not with the fixture's wording. A repost names its source as
+     * a template does: braces escaped, an unnamed source as the {@code {source}} placeholder.
+     */
+    private static String expected(JsonNode item) {
+        JsonNode step = item.path("step");
+        String source = item.path("source").asText();
+        return switch (step.path("type").asText()) {
+            case "requestAmount" -> TextCatalog.sharedText("blocked.notEnoughAvailable", Map.of("prompt", step.path("prompt").asText()));
+            case "repostRoll" -> TextCatalog.sharedText("blocked.noDiceToRemove", Map.of("source", "\u0000"))
+                    .replace("\u0000", source.isEmpty() ? "{source}" : source.replace("{", "{{").replace("}", "}}"));
+            case "requestChatRoll" -> TextCatalog.sharedText("blocked.notEnoughDice");
+            case "summonEntities" -> TextCatalog.sharedText("blocked.entityLimit");
+            default -> item.path("expected").asText();
+        };
     }
 
     @Test

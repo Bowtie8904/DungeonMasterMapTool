@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.online.automation.RuleTexts;
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -30,7 +32,15 @@ class ReloadingUnloadedEffectTest {
         ObjectNode effect = DiceService.unloadedEffect("Blunderbuss");
         assertTrue(effect.path("id").asText().startsWith("reload-"));
         effect.put("id", "reload-1");
-        assertEquals(fixture().path("effect"), effect);
+        // The fixture's structure, with its shown texts (written with whatever texts produced it) those of the texts in use.
+        ObjectNode expected = fixture().path("effect").deepCopy();
+        Map<String, String> weapon = Map.of("weapon", "Blunderbuss");
+        String name = TextCatalog.sharedText("effect.unloaded.name", weapon), reload = TextCatalog.sharedText("effect.unloaded.reload");
+        expected.put("key", name).put("name", name).put("text", TextCatalog.sharedText("effect.unloaded.text", weapon));
+        ObjectNode rule = (ObjectNode) expected.path("automation").path("rules").get(0);
+        rule.put("label", reload);
+        rule.withObject("/texts").put("button", reload).put("reportTitle", RuleTexts.sourceActionLabel(null, name, reload));
+        assertEquals(expected, effect);
         assertTrue(effect.path("actions").isMissingNode(), "no v1 action");
     }
 

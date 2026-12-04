@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import java.util.Map;
+import dmmt.online.text.TextCatalog;
 import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -118,7 +120,9 @@ class VowkeepersPanoplyWatchRulesTest {
         ObjectNode sheet = surging(true, 7);
         List<String> problems = HostEffectLifecycle.afterChange(sheet, surging(true, 6), "a1", Campaign.builder().id("campaign").build(), reports);
         assertEquals(List.of(), problems);
-        assertEquals(List.of("Ash: Wild Surge exceeded 6: the form ends and you mark an additional Stress."), reports);
+        // The consequence line (the sheet's own text) is posted under the actor's name, in the shared report.otherActor format.
+        assertEquals(List.of(TextCatalog.sharedText("report.otherActor", Map.of("actor", "Ash",
+                "line", "Wild Surge exceeded 6: the form ends and you mark an additional Stress."))), reports);
     }
 
     @Test

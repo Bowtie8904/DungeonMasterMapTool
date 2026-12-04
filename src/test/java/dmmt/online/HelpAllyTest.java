@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.online.automation.RuleTexts;
+import dmmt.online.text.TextCatalog;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,10 +44,42 @@ class HelpAllyTest {
             ObjectNode v2 = HelpAllyRules.v2Effect(grant.path("id").asText(), grant.path("helper").path("id").asText(),
                     grant.path("helper").path("name").asText(), grant.path("die").asInt(), grant.path("spellcastOnly").asBoolean(),
                     HelpAllyRules.experiences(experiences));
-            assertEquals(item.path("v2"), v2, item.path("name").asText());
+            assertEquals(withTextsInUse(item.path("v2"), grant, HelpAllyRules.experiences(experiences)), v2, item.path("name").asText());
             // The built effect is valid v2 automation.
             assertTrue(SourceAutomation.of(v2.path("automation")).validate("classes", v2.path("name").asText()).valid());
         }
+    }
+
+    /**
+     * The fixture's effect (shared with the browser, its texts written with whatever texts produced it) with its shown texts those of
+     * the texts in use: the structure is the fixture's, the wording the shared texts'.
+     */
+    private static ObjectNode withTextsInUse(JsonNode fixture, JsonNode grant, List<HelpAllyRules.Experience> experiences) {
+        ObjectNode effect = fixture.deepCopy();
+        Map<String, Object> die = Map.of("die", grant.path("die").asInt());
+        String name = TextCatalog.sharedText("help.effect.name", Map.of("actor", grant.path("helper").path("name").asText()));
+        String source = TextCatalog.sharedText("help.source");
+        effect.put("name", name).put("source", source).put("text", TextCatalog.sharedText("help.effect.text", die));
+        ObjectNode rule = (ObjectNode) effect.path("automation").path("rules").get(0);
+        rule.put("label", source).put("description", TextCatalog.sharedText("help.effect.description", die));
+        ObjectNode texts = rule.withObject("/texts").put("name", name).put("option", source);
+        if (texts.has("applied")) texts.put("applied", RuleTexts.sourceActionLabel(null, name, source));
+        for (JsonNode step : rule.path("steps")) {
+            if (!"choose".equals(step.path("type").asText())) continue;
+            String prompt = TextCatalog.sharedText("help.experience.prompt");
+            ((ObjectNode) step).put("prompt", prompt);
+            ((ObjectNode) step.path("inline")).put("ariaLabel", prompt);
+            for (JsonNode option : step.path("options")) {
+                String id = option.path("id").asText();
+                if ("none".equals(id)) ((ObjectNode) option).put("label", TextCatalog.sharedText("help.experience.none"));
+                else {
+                    HelpAllyRules.Experience experience = experiences.get(Integer.parseInt(id.substring("experience-".length())));
+                    ((ObjectNode) option).put("label", TextCatalog.sharedText("help.experience.option", Map.of("name", experience.name(),
+                            "amount", (experience.mod() < 0 ? "" : "+") + experience.mod())));
+                }
+            }
+        }
+        return effect;
     }
 
     /** A breakdown entry rolled as one die. */
