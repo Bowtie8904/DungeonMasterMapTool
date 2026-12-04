@@ -57,10 +57,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
-import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
@@ -490,7 +488,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmControls = controlsRegion;
         StackPane.setAlignment(controlsRegion, Pos.TOP_RIGHT);
         StackPane.setMargin(controlsRegion, new Insets(10));
-        HBox chip = canvas.createToolChip();
+        HBox chip = indicators.createToolChip();
         StackPane.setAlignment(chip, Pos.TOP_CENTER);
         StackPane.setMargin(chip, new Insets(12, 0, 0, 0));
         HBox imageUnlockBanner = imageLayers.createImageUnlockBanner();
@@ -534,7 +532,7 @@ public class DungeonMasterMapToolApplication extends Application {
         StackPane.setMargin(countdownOverlay, new Insets(10, 0, 0, 0));
         center.getChildren().add(countdownOverlay);
         dmControlVisibility.register("online.countdowns.add", countdownOverlay.addButton());
-        center.getChildren().add(canvas.createBrushSizeLabel());
+        center.getChildren().add(indicators.createBrushSizeLabel());
         remoteMaps.remoteTransferOverlay = new RemoteTransferOverlay();
         center.getChildren().add(remoteMaps.remoteTransferOverlay);
         if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
@@ -548,8 +546,8 @@ public class DungeonMasterMapToolApplication extends Application {
         dmAmbientCanvas.heightProperty().bind(center.heightProperty());
         dmCanvas.widthProperty().bind(center.widthProperty());
         dmCanvas.heightProperty().bind(center.heightProperty());
-        dmCanvas.widthProperty().addListener((obs, oldValue, newValue) -> canvas.positionBrushSizeLabel());
-        dmCanvas.heightProperty().addListener((obs, oldValue, newValue) -> canvas.positionBrushSizeLabel());
+        dmCanvas.widthProperty().addListener((obs, oldValue, newValue) -> indicators.positionBrushSizeLabel());
+        dmCanvas.heightProperty().addListener((obs, oldValue, newValue) -> indicators.positionBrushSizeLabel());
         dmFogMaskCanvas.widthProperty().bind(center.widthProperty());
         dmFogMaskCanvas.heightProperty().bind(center.heightProperty());
         dmFogCanvas.widthProperty().bind(center.widthProperty());
@@ -1183,10 +1181,10 @@ public class DungeonMasterMapToolApplication extends Application {
         if (state.getSelectedMeasurementId() != null && onlineMeasurements.stream().noneMatch(m -> m.id().equals(state.getSelectedMeasurementId()))) {
             state.setSelectedMeasurementId(null);
         }
-        if (canvas.measureDraft != null) {
-            var draftId = canvas.measureDraft.id();
+        if (measuring.measureDraft != null) {
+            var draftId = measuring.measureDraft.id();
             var withDraft = new ArrayList<>(onlineMeasurements.stream().filter(m -> !m.id().equals(draftId)).toList());
-            withDraft.add(canvas.measureDraft);
+            withDraft.add(measuring.measureDraft);
             onlineMeasurements = withDraft;
         }
         key = Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
@@ -1243,8 +1241,8 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     void switchProject(DmProject next, Path file, MapSessionController.LevelContext level) {
-        if (canvas.measureDraft != null) canvas.cancelMeasureDraft();
-        canvas.measurementDrag = null;
+        if (measuring.measureDraft != null) measuring.cancelMeasureDraft();
+        measuring.measurementDrag = null;
         state.setSelectedMeasurementId(null);
         try {
             onlineMaps.prepareOnlineMapSwitch(next, file, level);
@@ -1441,7 +1439,6 @@ public class DungeonMasterMapToolApplication extends Application {
         textEditing.commitTextEdit();
     }
 
-
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
     final MapSessionController mapSession = new MapSessionController(this);
@@ -1464,4 +1461,7 @@ public class DungeonMasterMapToolApplication extends Application {
     final ControlsPanel controls = new ControlsPanel(this);
     final LibraryActions library = new LibraryActions(this);
     final ImageLayerEditing imageLayers = new ImageLayerEditing(this);
+    final OnlineMeasuring measuring = new OnlineMeasuring(this);
+    final MapDropTarget mapDrops = new MapDropTarget(this);
+    final MapToolIndicators indicators = new MapToolIndicators(this);
 }

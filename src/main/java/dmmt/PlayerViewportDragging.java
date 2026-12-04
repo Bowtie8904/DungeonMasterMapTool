@@ -53,7 +53,7 @@ final class PlayerViewportDragging {
             var bounds = app.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal()));
             right = EditorMath.clamp(bounds.getMinX(), 0, right);
         }
-        for (Node overlay : new Node[]{app.canvas.toolChip, app.imageLayers.imageUnlockBanner, app.onlinePausedBanner,
+        for (Node overlay : new Node[]{app.indicators.toolChip, app.imageLayers.imageUnlockBanner, app.onlinePausedBanner,
                 app.multiLevel.levelSwitcher}) {
             if (overlay != null && overlay.isVisible()) {
                 var bounds = app.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));

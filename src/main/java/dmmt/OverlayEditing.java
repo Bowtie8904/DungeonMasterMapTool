@@ -510,13 +510,13 @@ final class OverlayEditing {
         if (circle) {
             cx = app.renderer.worldToScreenX(shape.getX(), w, cam);
             cy = app.renderer.worldToScreenY(shape.getY(), h, cam);
-            text = DmCanvasController.formatTiles(shape.getRadius() / cell);
+            text = MapToolIndicators.formatTiles(shape.getRadius() / cell);
         } else {
             cx = app.renderer.worldToScreenX(shape.getX() + shape.getWidth() / 2.0, w, cam);
             cy = app.renderer.worldToScreenY(shape.getY() + shape.getHeight() / 2.0, h, cam);
-            text = DmCanvasController.formatTiles(shape.getWidth() / cell) + " x " + DmCanvasController.formatTiles(shape.getHeight() / cell);
+            text = MapToolIndicators.formatTiles(shape.getWidth() / cell) + " x " + MapToolIndicators.formatTiles(shape.getHeight() / cell);
         }
-        app.canvas.drawSizeLabel(gc, text, cx, cy);
+        app.indicators.drawSizeLabel(gc, text, cx, cy);
     }
 
     /**

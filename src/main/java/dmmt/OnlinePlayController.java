@@ -46,6 +46,8 @@ import java.util.stream.Collectors;
  */
 final class OnlinePlayController {
     private final DungeonMasterMapToolApplication app;
+    /** Campaign whose DM color was last applied to the effect and measure colors; selecting it again keeps them. */
+    private String colorCampaignId;
     final ActorTokenResources.Reader actorResourceReader = new ActorTokenResources.Reader();
     Map<String, ActorTokenResources> actorResourceCache = Map.of();
     String actorResourceCampaignId;
@@ -388,8 +390,8 @@ final class OnlinePlayController {
                 app.tokenEditing.refreshActorTokenResources(campaign);
                 app.controls.updateOnlineSidebarVisibility();
                 String id = campaign == null ? null : campaign.getId();
-                if (Objects.equals(app.canvas.colorCampaignId, id)) return;
-                app.canvas.colorCampaignId = id;
+                if (Objects.equals(colorCampaignId, id)) return;
+                colorCampaignId = id;
                 app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
                 if (app.controls.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
                     app.controls.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));

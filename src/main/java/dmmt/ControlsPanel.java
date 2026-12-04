@@ -785,7 +785,7 @@ final class ControlsPanel {
             ToggleButton button = Icons.toggle((Ikon) spec[1], (String) spec[2]);
             button.setUserData(kind);
             button.setToggleGroup(measureGroup);
-            button.setOnAction(e -> app.canvas.setMeasureMode(button.isSelected() ? kind : null));
+            button.setOnAction(e -> app.measuring.setMeasureMode(button.isSelected() ? kind : null));
             measureRow.getChildren().add(button);
         }
         Label measureHint = new Label("Drag on the map to measure in tiles and Daggerheart ranges (Melee 1, Very Close 3, "
@@ -1044,9 +1044,9 @@ final class ControlsPanel {
             section.railButton().setManaged(show);
             if (!show) {
                 section.railButton().setSelected(false);
-                if ("measure".equals(id) && (app.canvas.measureMode != null || app.canvas.measureDraft != null)) {
-                    app.canvas.cancelMeasureDraft();
-                    app.canvas.setMeasureMode(null);
+                if ("measure".equals(id) && (app.measuring.measureMode != null || app.measuring.measureDraft != null)) {
+                    app.measuring.cancelMeasureDraft();
+                    app.measuring.setMeasureMode(null);
                 }
             }
         });

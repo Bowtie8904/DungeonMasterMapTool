@@ -101,7 +101,7 @@ class ContextualBrushSizeTest {
             f.size.set(3.25);
             f.scroll(40, false, true);
             assertEquals(3.25, f.size.get(), 1e-9);
-            f.app.canvas.hideBrushSizeLabel();
+            f.app.indicators.hideBrushSizeLabel();
             double zoom = f.project.getViews().getDmCamera().getZoom();
             for (String tool : new String[]{"SELECT", "AOE_CIRCLE", "AOE_RECT", "AOE_PEN", "REVEAL_RECT",
                     "HIDE_RECT", "REVEAL_ROOM", "TEXT", "WALL_DRAW", "WALL_ERASE", "LIGHT_ADD"}) {
@@ -346,7 +346,7 @@ class ContextualBrushSizeTest {
             assertTrue(f.label.getBoundsInParent().getMaxY() <= f.canvas.getHeight());
             Pane playerRoot = new Pane(new Canvas(400, 300));
             assertFalse(playerRoot.getChildren().contains(f.label));
-            PauseTransition timeout = (PauseTransition) f.app.canvas.brushSizeLabelTimeout;
+            PauseTransition timeout = (PauseTransition) f.app.indicators.brushSizeLabelTimeout;
             assertEquals(900, timeout.getDuration().toMillis());
             timeout.getOnFinished().handle(new ActionEvent());
             assertFalse(f.label.isVisible());
@@ -462,7 +462,7 @@ class ContextualBrushSizeTest {
         Canvas fogCanvas = new Canvas(400, 300);
         fogCanvas.setMouseTransparent(true);
         set(app, "dmFogCanvas", fogCanvas);
-        Label label = (Label) app.canvas.createBrushSizeLabel();
+        Label label = (Label) app.indicators.createBrushSizeLabel();
         HBox fogRow = (HBox) app.atmosphere.brushSlider();
         HBox effectRow = (HBox) app.atmosphere.brushSlider();
         Pane root = new Pane(canvas, fogCanvas, label, fogRow, effectRow);
@@ -889,7 +889,7 @@ class ContextualBrushSizeTest {
             HBox chip = new HBox();
             chip.resizeRelocate(120, 0, 100, 40);
             f.root.getChildren().add(chip);
-            f.app.canvas.toolChip = chip;
+            f.app.indicators.toolChip = chip;
             var area = (javafx.geometry.Rectangle2D) f.app.playerViewport.playerViewportInteractionArea();
             assertEquals(new javafx.geometry.Rectangle2D(0, 40, 300, 260), area);
             f.app.playerViewport.viewportDragSceneX = 290.0;

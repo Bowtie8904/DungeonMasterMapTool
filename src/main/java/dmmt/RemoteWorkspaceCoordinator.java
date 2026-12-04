@@ -306,7 +306,7 @@ final class RemoteWorkspaceCoordinator {
         app.canvas.pingArmed = local.pingTool();
         if (app.controls.laserToggle != null) app.controls.laserToggle.setSelected(app.canvas.laserToolActive);
         if (app.controls.pingToggle != null) app.controls.pingToggle.setSelected(app.canvas.pingArmed);
-        app.canvas.updateToolChip();
+        app.indicators.updateToolChip();
         app.canvas.updateCanvasCursor();
         app.state.setSelectedTokenId(local.tokenId());
         app.state.setSelectedLayer(local.layer());

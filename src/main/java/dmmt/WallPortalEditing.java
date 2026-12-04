@@ -480,7 +480,7 @@ final class WallPortalEditing {
     }
 
     String hoveredInteractableId() {
-        if (!app.canvas.hoverInsideCanvas || app.canvas.pingArmed || app.canvas.laserToolActive || app.canvas.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
+        if (!app.canvas.hoverInsideCanvas || app.canvas.pingArmed || app.canvas.laserToolActive || app.measuring.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
                 || app.canvas.panningDmCamera || app.lightEditing.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.imageLayers.resizingLayer) {
             return null;
         }

@@ -5,7 +5,6 @@ import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.ui.Icons;
 import java.util.Locale;
-import javafx.scene.Cursor;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.MouseEvent;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignE;

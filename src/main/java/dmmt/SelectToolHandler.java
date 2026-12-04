@@ -200,7 +200,7 @@ final class SelectToolHandler extends EditorToolHandler {
                 ? String.format(Locale.ROOT, "Light radius: %.1f tiles", minRadius / cell)
                 : String.format(Locale.ROOT, "Light radii: %.1f-%.1f tiles (%d lights)",
                         minRadius / cell, maxRadius / cell, ids.size());
-        app.canvas.showSizeLabel(label, event.getX(), event.getY());
+        app.indicators.showSizeLabel(label, event.getX(), event.getY());
         app.renderDm();
     }
 
