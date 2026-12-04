@@ -529,7 +529,6 @@ export const TEXT_KEYS: Readonly<Record<string, TextKeySpec>> = {
   'period.shortRest': { kind: 'template', placeholders: [] },
   'period.subtitle.scene': { kind: 'template', placeholders: [] },
   'period.subtitle.session': { kind: 'template', placeholders: [] },
-  'period.tokensCleared': { kind: 'template', placeholders: ['effects'] },
   'period.usesRefreshed': { kind: 'plural', placeholders: ['count'] },
   'report.ancestry': { kind: 'template', placeholders: ['ancestry', 'feature'] },
   'report.card.swap': { kind: 'template', placeholders: ['card', 'take'] },

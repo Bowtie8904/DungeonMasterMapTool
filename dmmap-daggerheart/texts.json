@@ -524,7 +524,6 @@
   "period.shortRest": "short rest",
   "period.subtitle.scene": "Scene limits reset.",
   "period.subtitle.session": "Session and scene limits reset.",
-  "period.tokensCleared": "cleared {effects} tokens",
   "period.usesRefreshed.many": "{count} uses refreshed",
   "period.usesRefreshed.one": "{count} use refreshed",
   "report.ancestry": "changed ancestry to {ancestry} - {feature}",

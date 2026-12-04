@@ -223,7 +223,7 @@ public final class TokenLibraryService
 
     public byte[] embedLatest(Path mapFile) throws IOException
     {
-        var json = mapper.readTree(mapFile.toFile());
+        var json = mapper.readTree(ProjectService.readMapFile(mapFile));
         if (json instanceof ObjectNode object
                 && object.path("tokenDefinitions").isObject() && !object.path("tokenDefinitions").isEmpty())
         {

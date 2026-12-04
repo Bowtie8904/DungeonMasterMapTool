@@ -15,7 +15,6 @@ import dmmt.model.MultiLevelManifest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -177,9 +176,13 @@ public class MapTagService {
         }
     }
 
-    /** Streams just {@code map.tags} of a {@code .dmmap} file without parsing fog, images or anything else. */
+    /**
+     * Streams just {@code map.tags} of a {@code .dmmap} file without parsing fog, images or anything else. The file is
+     * read into memory first ({@link ProjectService#readMapFile}), so a long scan never holds it open while a save
+     * replaces it.
+     */
     private List<String> readMapTags(Path mapFile) throws IOException {
-        try (JsonParser parser = mapper.getFactory().createParser(mapFile.toFile())) {
+        try (JsonParser parser = mapper.getFactory().createParser(ProjectService.readMapFile(mapFile))) {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
                 throw new IOException("\"" + mapFile.getFileName() + "\" is not a map file.");
             }
@@ -246,7 +249,7 @@ public class MapTagService {
             for (Path file : files) {
                 Path normalized = file.toAbsolutePath().normalize();
                 if (!originals.containsKey(normalized)) {
-                    originals.put(normalized, Files.readAllBytes(normalized));
+                    originals.put(normalized, ProjectService.readMapFile(normalized));
                 }
             }
         }
@@ -292,7 +295,7 @@ public class MapTagService {
                 Path restore = tempFile(file);
                 try {
                     Files.write(restore, originals.get(file));
-                    Files.move(restore, file, StandardCopyOption.REPLACE_EXISTING);
+                    ProjectService.moveMapFile(restore, file);
                 } catch (IOException | RuntimeException restoreFailure) {
                     LOG.error("Could not restore {} after a failed tag update", file, restoreFailure);
                     ex.addSuppressed(restoreFailure);
@@ -313,9 +316,12 @@ public class MapTagService {
         }
     }
 
-    /** Replaces {@code target} with {@code prepared}; a seam for tests that simulate a failing disk. */
+    /**
+     * Replaces {@code target} with {@code prepared} under the map file lock ({@link ProjectService#moveMapFile}); a seam
+     * for tests that simulate a failing disk.
+     */
     void moveIntoPlace(Path prepared, Path target) throws IOException {
-        Files.move(prepared, target, StandardCopyOption.REPLACE_EXISTING);
+        ProjectService.moveMapFile(prepared, target);
     }
 
     private static Path tempFile(Path file) {

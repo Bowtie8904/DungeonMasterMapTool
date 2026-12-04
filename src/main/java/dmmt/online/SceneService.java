@@ -190,10 +190,9 @@ final class SceneService extends SessionService {
             }
             if (!ended.isEmpty()) sheet.set("effects", kept);
         }
-        List<String> cleared = new ArrayList<>();
         List<String> v2Parts = runPeriodRules(c, sheet, periods, session);
         // Only v2 resources reset here, by their period (runPeriodRules).
-        if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) return null;
+        if (uses == 0 && ended.isEmpty() && v2Parts.isEmpty()) return null;
         List<String> parts = new ArrayList<>();
         // Texts.json period.*; the first line of the message is its protocol marker (never shown).
         String partsJoin = TextCatalog.sharedJoin("period.partsJoin");
@@ -201,7 +200,6 @@ final class SceneService extends SessionService {
         if (!v2Parts.isEmpty()) parts.add(String.join(partsJoin, v2Parts));
         if (!ended.isEmpty()) parts.add(TextCatalog.sharedText("period.ended",
                 Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended)))));
-        if (!cleared.isEmpty()) parts.add(TextCatalog.sharedText("period.tokensCleared", Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), cleared))));
         return TextTemplates.otherActorLine(actor.getName(), String.join(partsJoin, parts));
     }
 

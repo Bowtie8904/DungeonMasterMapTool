@@ -155,14 +155,7 @@ final class FogPass {
         int rows = mask.getRows();
         int imgCols = (cols + factor - 1) / factor;
         int imgRows = (rows + factor - 1) / factor;
-        boolean sameGeometry = fogImage != null
-                && fogImageMask == mask
-                && fogImageFactor == factor
-                && (int) fogImage.getWidth() == imgCols
-                && (int) fogImage.getHeight() == imgRows
-                && fogImageOriginX == mask.getOriginX()
-                && fogImageOriginY == mask.getOriginY()
-                && fogImageCellSize == mask.getCellSize();
+        boolean sameGeometry = sameFogGeometry(mask, factor, imgCols, imgRows);
         if (sameGeometry
                 && fogImageMaskVersion == mask.getVersion()
                 && fogImageLiveVersion == liveVersion
@@ -191,10 +184,43 @@ final class FogPass {
             }
             return;
         }
+        boolean fade = retargetFog(revealed, cols, rows, factor, radius, imgCols, imgRows, fadeAllowed && sameGeometry);
+        fogPrevRevealed = revealed;
+        fogImageMask = mask;
+        fogImageMaskVersion = mask.getVersion();
+        fogImageLiveVersion = liveVersion;
+        fogImageFactor = factor;
+        fogImageRadius = radius;
+        fogImageOriginX = mask.getOriginX();
+        fogImageOriginY = mask.getOriginY();
+        fogImageCellSize = mask.getCellSize();
+        if (fade) {
+            advanceFog(imgCols);
+        }
+    }
+
+    /** Whether the fog image still has the mask's geometry at fog detail {@code factor}. */
+    private boolean sameFogGeometry(FogMask mask, int factor, int imgCols, int imgRows) {
+        return fogImage != null
+                && fogImageMask == mask
+                && fogImageFactor == factor
+                && (int) fogImage.getWidth() == imgCols
+                && (int) fogImage.getHeight() == imgRows
+                && fogImageOriginX == mask.getOriginX()
+                && fogImageOriginY == mask.getOriginY()
+                && fogImageCellSize == mask.getCellSize();
+    }
+
+    /**
+     * Computes the whole fog target for {@code revealed}. With {@code fadeAllowed} and a shown fog of the same size the
+     * shown fog fades towards it (returns true); otherwise it shows the target at once and uploads the whole image.
+     */
+    private boolean retargetFog(BitSet revealed, int cols, int rows, int factor, int radius, int imgCols, int imgRows,
+                                boolean fadeAllowed) {
         float[] target = factor == 1
                 ? FogShading.fogOpacity(revealed, cols, rows, radius)
                 : FogShading.downsampledOpacity(revealed, cols, rows, factor);
-        boolean fade = fadeAllowed && sameGeometry && fogShown != null && fogTarget != null
+        boolean fade = fadeAllowed && fogShown != null && fogTarget != null
                 && fogShown.length == target.length && fogTarget.length == target.length;
         if (fade) {
             FogShading.retarget(fogShown, fogTarget, target, fogFrom, fogProgress);
@@ -215,18 +241,7 @@ final class FogPass {
             fogAnimating = false;
             uploadFogRows(imgCols, 0, imgRows - 1);
         }
-        fogPrevRevealed = revealed;
-        fogImageMask = mask;
-        fogImageMaskVersion = mask.getVersion();
-        fogImageLiveVersion = liveVersion;
-        fogImageFactor = factor;
-        fogImageRadius = radius;
-        fogImageOriginX = mask.getOriginX();
-        fogImageOriginY = mask.getOriginY();
-        fogImageCellSize = mask.getCellSize();
-        if (fade) {
-            advanceFog(imgCols);
-        }
+        return fade;
     }
 
     /**
