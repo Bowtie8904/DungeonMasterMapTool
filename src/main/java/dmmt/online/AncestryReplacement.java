@@ -14,8 +14,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Task I6: the core-owned ancestry replacement of a v2 {@code replaceAncestry} batch operation, on the host. It mirrors the
- * browser's {@code replaceAncestry} (rules.ts), which v1's Shapeshifter and the v2 rest run: the heritage rows of the ancestry
+ * The core-owned ancestry replacement of a v2 {@code replaceAncestry} batch operation, on the host. It mirrors the
+ * browser's {@code replaceAncestry} (rules.ts), which Shapeshifter and the v2 rest run: the heritage rows of the ancestry
  * ({@code source} "Ancestry - ...") become the kept feature of the new ancestry (keeping a row's instance ID by name), the effects
  * of the features the character loses end, the HP, Stress and Evasion creation grants of the old rows are reversed and those of
  * the new ones applied, and {@code ancestry}, {@code ancestryFeature} and a testing build follow.
@@ -50,7 +50,7 @@ final class AncestryReplacement {
      * @throws IllegalArgumentException when the catalog does not offer that feature of that ancestry (v1's message)
      */
     static void apply(ObjectNode sheet, JsonNode entries, String ancestry, String feature) {
-        // Task TX4: the ancestry's rows are found by their origins (rows stored before get theirs from their source text).
+        // The ancestry's rows are found by their origins (rows stored without one get theirs from their source text).
         FeatureOrigins.fillLegacy(sheet);
         List<ObjectNode> choices = featureChoices(entries, ancestry);
         List<ObjectNode> next = new ArrayList<>();
@@ -140,8 +140,8 @@ final class AncestryReplacement {
     }
 
     /**
-     * The creation grant {@code stat} of a source, as task RD5's {@code creationGrant} (creation-declarations.ts) reads it: the first v2
-     * {@code creation} declaration of an unconditional passive rule (task M3: v1 {@code automation.creation} is no longer read).
+     * The creation grant {@code stat} of a source, as {@code creationGrant} (creation-declarations.ts) reads it: the first v2
+     * {@code creation} declaration of an unconditional passive rule (a v1 {@code automation.creation} is not read).
      */
     static double grant(JsonNode automation, String stat) {
         for (JsonNode rule : automation.path("rules")) {

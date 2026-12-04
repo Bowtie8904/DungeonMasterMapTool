@@ -341,7 +341,7 @@ final class CatalogFiles {
     /**
      * "Save as new": creates a separate entry from {@code entry} under {@code name}, which is required (trimmed, at most
      * {@value #MAX_NAME} characters) and must be unique in the category ignoring case (409 otherwise). The new id (and file
-     * name) is derived from the name ({@link #idFromName}) with the C1 file-name rules ({@link CatalogFolders#stem}): an empty
+     * name) is derived from the name ({@link #idFromName}) with the folder file-name rules ({@link CatalogFolders#stem}): an empty
      * result is {@code entry}, a Windows device name gets {@code _}, and an id or file name already taken (ignoring case) gets
      * {@code -2}, {@code -3}, ...; an id in the request is replaced. A {@code variantOf} must name an existing entry. The
      * category is validated with the new entry first. The new stem is appended to {@code _category.json}'s order (an atomic

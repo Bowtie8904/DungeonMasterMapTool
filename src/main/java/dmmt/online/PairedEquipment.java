@@ -51,9 +51,9 @@ final class PairedEquipment {
                 for (ObjectNode row : rows(sheet, field)) {
                     if (!matches(row, weapon, "weapons") || row.has("generated")) continue;
                     row.set("pairedItem", weapon.get("pairedItem"));
-                    // Task G3g: a v2 catalog weapon carries its own rules (the tokenLight rule included). A paired row still
+                    // A v2 catalog weapon carries its own rules (the tokenLight rule included). A paired row still
                     // holding only v1 light keys the catalog's step repeats takes the catalog copy (its one-time conversion);
-                    // task M3: a v1 catalog weapon's light keys are no longer copied, and any other v1 row stays as it is (the
+                    // a v1 catalog weapon's light keys are not copied, and any other v1 row stays as it is (the
                     // light code reports it).
                     if (!SourceAutomation.of(row.path("automation")).isV2()
                             && SourceAutomation.of(weapon.path("automation")).isV2()
@@ -70,7 +70,7 @@ final class PairedEquipment {
     /**
      * Whether a sheet weapon's v1 automation holds nothing the v2 catalog automation does not already say, so replacing it loses
      * no data: it is absent or empty, or holds only the v1 light keys that the catalog's {@code tokenLight} step repeats (an
-     * explicit override that differs from the step stays, as v1 kept it). Mirrors {@code carriesOnlyCatalogLight} in compendium.ts.
+     * explicit override that differs from the step stays). Mirrors {@code carriesOnlyCatalogLight} in compendium.ts.
      */
     private static boolean carriesOnlyCatalogLight(JsonNode row, JsonNode catalog) {
         if (!row.isObject() || row.isEmpty()) return true;

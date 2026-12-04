@@ -26,7 +26,7 @@ public final class MoveValidator {
 
     /**
      * Whether a stored effect instance stops its holder's player moves: a v2 effect's passive {@code tokenMovement {blocked: true}}
-     * step (task G3f), or the {@code blocksMovement} marker of an instance the host's own code creates without automation (Avoid
+     * step, or the {@code blocksMovement} marker of an instance the host's own code creates without automation (Avoid
      * Death's Unconscious, {@code DeathMoves}). An invalid v2 effect is reported and does not block.
      */
     private static boolean blocksMovement(JsonNode effect) {

@@ -17,14 +17,14 @@ import java.util.Set;
 /**
  * The host's linked grants ({@code Effect.linked}): while a party sheet holds a v2 effect instance whose
  * {@code linked} is {@code {to: "party", effect}}, every party sheet (the holder's included) is given a copy of
- * {@code effect} once. The copy is stored as a G1 batch stores an effect ({@code AutomationBatch.apply}: the definition
+ * {@code effect} once. The copy is stored as an automation batch stores an effect ({@code AutomationBatch.apply}: the definition
  * without {@code duration}, plus {@code id}, {@code until}, {@code source}, {@code sourceActorId}, {@code sourceKey} and
  * empty {@code params}) with {@code linkedFrom} naming the grant ({@code <holder id>:<grant instance id>}); the grant records
  * its recipients in {@code linkedRecipients}, so a recipient that removed its copy is not given it again. A copy whose grant
- * is no longer held is removed. This is v1's {@code WitchEffects.synchronize} for the party-wide kinds (circle, moonbeam),
- * with the effect read from the grant instance instead of code. The party map is the host-linked actor data of the
+ * is no longer held is removed. This covers the party-wide kinds (circle, moonbeam), with the effect read from the grant
+ * instance. The party map is the host-linked actor data of the
  * campaign: every saved player sheet that is not disabled, as {@code normalizeDeathChanges} builds it. See
- * docs/AUTOMATION_V2_SCHEMA.md, "Linked grants and source ends (K2)".
+ * docs/AUTOMATION_V2_SCHEMA.md, "Linked grants and source ends".
  */
 final class LinkedGrants {
     static final String FROM = "linkedFrom";
@@ -325,7 +325,7 @@ final class LinkedGrants {
     /**
      * Records on a report's {@code actionBenefits} the inviting
      * character's current instance of each effect key the offered claim rules' effects require ({@code requiresSourceEffect}), from
-     * {@code inviter}, the character's sheet after the inviting batch. As v1, an invitation whose required effect the character no
+     * {@code inviter}, the character's sheet after the inviting batch. An invitation whose required effect the character no
      * longer holds fails the batch ("The source effect is no longer active.").
      */
     static void recordSourceEffects(ObjectNode claims, JsonNode inviter) {
@@ -366,7 +366,7 @@ final class LinkedGrants {
      * Removes every v2 effect of {@code party}
      * (changed in place) with {@code requiresSourceEffect} whose applying character ({@code sourceActorId}) no longer holds the
      * required effect: the instance {@code sourceEffectId} names, or (an effect applied without a recorded instance) any effect of
-     * that key. An effect whose applier is disabled is kept, as v1 kept it; an applier without a party sheet holds nothing.
+     * that key. An effect whose applier is disabled is kept; an applier without a party sheet holds nothing.
      */
     static void reconcileSourceEffects(Map<String, ObjectNode> party, Set<String> disabled) {
         for (ObjectNode sheet : party.values()) {

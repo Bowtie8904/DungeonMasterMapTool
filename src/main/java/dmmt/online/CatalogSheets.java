@@ -31,7 +31,7 @@ final class CatalogSheets {
      * ({@link RemovedFeatures}) and is added to {@code removed}.
      */
     static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous, List<RemovedFeatures.Removed> removed) {
-        // Task TX4: rows are matched and renamed by their origins; rows stored before have theirs read from their source text.
+        // Rows are matched and renamed by their origins; rows stored without one have it read from their source text.
         FeatureOrigins.fillLegacy(sheet);
         for (ObjectNode file : files) {
             String category = file.path("category").asText();
@@ -153,7 +153,7 @@ final class CatalogSheets {
                 if (feature instanceof ObjectNode row && category.equals(row.path("catalog").path("category").asText())
                         && row.path("catalog").path("id").equals(entry.path("id"))
                         && FeatureOrigins.of(row) instanceof ObjectNode origin) {
-                    // Task TX4: the renamed entry's name goes into the row's origin, and the shown source is worded again from it.
+                    // The renamed entry's name goes into the row's origin, and the shown source is worded again from it.
                     boolean subclass = "subclass".equals(entry.path("kind").asText());
                     switch (origin.path("kind").asText()) {
                         case "multiclass" -> {
@@ -247,7 +247,7 @@ final class CatalogSheets {
             JsonNode original = entry.has("_editorOriginal") ? entry.get("_editorOriginal") : entry;
             JsonNode link = row.path("catalog");
             boolean linked = category.equals(link.path("category").asText()) && link.path("id").equals(entry.path("id"));
-            // Task TX4: an unlinked row is a candidate of the entry its origin names (never read from its shown source).
+            // An unlinked row is a candidate of the entry its origin names (never read from its shown source).
             JsonNode origin = FeatureOrigins.of(row);
             String kind = origin == null ? "" : origin.path("kind").asText();
             String oldName = original.path("name").asText();
@@ -306,10 +306,10 @@ final class CatalogSheets {
     private static void merge(ObjectNode sheet, ObjectNode row, ObjectNode values, ObjectNode legacy, String category, String id) {
         String oldName = row.path("name").asText();
         JsonNode previous = row.path("catalog").path("values");
-        // Task R3: a feature, heritage or card row never linked before has no recorded catalog values; its baseline is the
+        // A feature, heritage or card row never linked before has no recorded catalog values; its baseline is the
         // current entry. If the entry's automation has since switched version (a maintained source rewritten as v2), the
         // stored copy is the earlier catalog copy, not an override: these rows follow the compendium (as the browser's
-        // refresh does), so they take the catalog copy instead of staying v1 for good. Equipment rows keep the R2/G3g rule
+        // refresh does), so they take the catalog copy instead of staying v1 for good. Equipment rows keep the mixed-version rule
         // (an unlinked differing copy is a GM override and is kept whole).
         boolean firstLink = !previous.isObject() && SHARED_CONTENT.contains(category);
         if (!previous.isObject()) previous = legacy;
@@ -317,10 +317,10 @@ final class CatalogSheets {
         previous.fieldNames().forEachRemaining(keys::add);
         values.fieldNames().forEachRemaining(keys::add);
         for (String key : keys) {
-            // Names are identities used by rules/actions; the stable link keeps renames attached. Task R2 (mixed loading): when
+            // Names are identities used by rules/actions; the stable link keeps renames attached. Mixed versions: when
             // the automation's version (v1 or v2) differs between the row, the previous catalog values and the new ones, an
             // unchanged row takes the catalog's as usual, but an overridden row is kept whole: merging v1 overrides field by
-            // field into a v2 block (or the reverse) would make a hybrid that is neither version (task G3g keeps such rows).
+            // field into a v2 block (or the reverse) would make a hybrid that is neither version (such rows are kept).
             boolean versionSwitch = "automation".equals(key) && row.has(key) && (CatalogSources.isV2(row.get(key)) != CatalogSources.isV2(values.get(key))
                     || CatalogSources.isV2(previous.get(key)) != CatalogSources.isV2(values.get(key)));
             if (versionSwitch && firstLink) {

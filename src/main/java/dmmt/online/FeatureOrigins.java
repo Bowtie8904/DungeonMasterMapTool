@@ -9,9 +9,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Task TX4: where a class or heritage feature row comes from, as data ({@code origin}: {@code kind}, {@code name}, {@code stage},
+ * Where a class or heritage feature row comes from, as data ({@code origin}: {@code kind}, {@code name}, {@code stage},
  * {@code slot}, {@code subclass}; mirrors web/src/daggerheart/feature-origin.ts). The row's shown {@code source} text is never read to
- * decide anything: {@link #fillLegacy} reads it only for rows stored before task TX4, when a stored sheet is hydrated or saved.
+ * decide anything: {@link #fillLegacy} reads it only for rows stored without an origin, when a stored sheet is hydrated or saved.
  */
 final class FeatureOrigins {
     private static final String STAGES = "foundation|specialization|mastery";
@@ -41,7 +41,7 @@ final class FeatureOrigins {
         return origin == null ? "" : origin.path("kind").asText();
     }
 
-    /** Legacy read (stored sheets from before task TX4 only): the origin a row's source text named in the wording of the time. */
+    /** Legacy read (stored rows without an origin only): the origin a row's source text named in the wording of the time. */
     static ObjectNode legacy(String source) {
         if (source == null) return null;
         if (source.equals("Hope feature")) return origin("hope");

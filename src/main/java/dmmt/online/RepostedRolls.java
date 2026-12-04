@@ -14,8 +14,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Multi-target dice (task H1, the automation v2 {@code repostRoll} step): a roll in chat posted again as a new roll without some
- * of its dice, as v1's Deathrun reused its first weapon damage roll for each further target. No die is rolled: the new roll
+ * Multi-target dice (the automation v2 {@code repostRoll} step): a roll in chat posted again as a new roll without some
+ * of its dice, so one weapon damage roll serves each further target (Deathrun). No die is rolled: the new roll
  * keeps every other face, entry, tag and identity of the roll it copies. Used by {@link AutomationBatch}; the browser chooses
  * the dice (client-trusted, like every roll operation of a batch).
  */
@@ -32,8 +32,8 @@ final class RepostedRolls {
      * ({@code maximized}, in breakdown order), which counts as a kept die at its maximum. Each removed die must count toward the
      * total (a kept die of a dice term that is added, not a Combo Strike die or a Help Ally pool). An entry that loses a die keeps
      * only its remaining kept dice, as plain dice per term ({@code 4d8kh3} without one kept die is {@code 2d8}), and its other
-     * constants, as v1's Deathrun rebuilt its weapon pool. The total loses the removed faces (twice for a doubled entry, and a
-     * feature's dice-less doubling entry shrinks with them, as v1). The copy has no id, time, claims, reward or outcome;
+     * constants. The total loses the removed faces (twice for a doubled entry, and a
+     * feature's dice-less doubling entry shrinks with them). The copy has no id, time, claims, reward or outcome;
      * {@code label} (if given) replaces its label and {@code consequence} (if given, {@code {result}} replaced by the new total) is
      * its feature line under {@code sourceName}.
      */
@@ -109,7 +109,7 @@ final class RepostedRolls {
         return copy;
     }
 
-    /** The maximized dice of an option-tagged entry (task H1), as the browser lists them in {@code event.roll.dice}. */
+    /** The maximized dice of an option-tagged entry, as the browser lists them in {@code event.roll.dice}. */
     private static List<Integer> maximized(JsonNode entry) {
         List<Integer> out = new ArrayList<>();
         if (!entry.path("option").isTextual()) return out;

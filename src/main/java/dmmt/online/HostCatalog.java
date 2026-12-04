@@ -372,10 +372,10 @@ final class HostCatalog {
 
         /**
          * The catalog copy of a source's automation by its usage key and name (the action-scope read of
-         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. (P4 carried
-         * item 1): a category catalog file (one {@link #refresh} reads, {@code CatalogFiles.CATEGORIES}) that cannot be read
+         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. A
+         * category catalog file (one {@link #refresh} reads, {@code CatalogFiles.CATEGORIES}) that cannot be read
          * fails the lookup instead of silently falling back to the stored copy, since it may hold a newer (v2) copy of the
-         * source. Any other unreadable {@code *.json} file in the folder keeps the pre-R2 rule (the stored copy is used).
+         * source. Any other unreadable {@code *.json} file in the folder falls back to the stored copy.
          *
          * @throws IOException naming the unreadable category catalog file
          */

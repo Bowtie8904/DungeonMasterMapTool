@@ -64,7 +64,7 @@ final class ChatCards {
             for (String field : List.of("tier", "rarity", "domain", "level", "cardType", "recall", "parent", "stage",
                     "spellcastTrait", "startingHp", "startingEvasion")) {
                 if (entry.hasNonNull(field)) {
-                    // Task TX2c: texts.json share.field.* and share.badge.*.
+                    // texts.json share.field.* and share.badge.*.
                     String value = entry.path(field).asText();
                     badges.add(switch (field) {
                         case "rarity", "domain", "cardType", "parent", "stage" -> value;
@@ -165,7 +165,7 @@ final class ChatCards {
             ObjectNode companion = companionWeapon(sheet);
             if (companion != null) entries.add(companion);
         }
-        // An active effect's replacement weapon and granted features (a v1 Beastform or a v2 form, task J1) are on the sheet too.
+        // An active effect's replacement weapon and granted features (a v1 Beastform or a v2 form) are on the sheet too.
         for (JsonNode effect : sheet.path("effects")) {
             if ("weapon".equals(category) && effect.path("weapon").isObject()) entries.add(effect.get("weapon"));
             if ("feature".equals(category)) effect.path("features").forEach(entries::add);
@@ -180,7 +180,7 @@ final class ChatCards {
         for (JsonNode feature : sheet.path("features"))
             if (declaration == null && CompanionDeclarations.of(feature.get("automation")) instanceof JsonNode rules
                     && rules.isObject())
-                declaration = rules; // Task J2: a v2 companion declaration.
+                declaration = rules; // A v2 companion declaration.
         if (declaration == null || !pet.isObject()) return null;
         String trait = "Agility";
         for (JsonNode candidate : sheet.path("traits"))
@@ -191,7 +191,7 @@ final class ChatCards {
                 .put("slot", "Primary").put("hands", 1).put("damageType", pet.path("damageType").asText())
                 .put("trait", trait).put("range", pet.path("range").asText()).put("damage", pet.path("damage").asText())
                 .put("tier", 1);
-        // Task TX3c: the attack row's feature is the companion declaration's (required texts; a stored copy without them, which
+        // The attack row's feature is the companion declaration's (required texts; a stored copy without them, which
         // validation rejects, shows none rather than wording from code), as the sheet builds it.
         JsonNode feature = declaration.path("texts").path("weaponFeature"), text = declaration.path("texts").path("weaponText");
         if (feature.isTextual() && !feature.asText().isBlank() && text.isTextual() && !text.asText().isBlank())

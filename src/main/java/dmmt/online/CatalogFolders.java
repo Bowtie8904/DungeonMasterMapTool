@@ -30,7 +30,7 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 /**
- * The catalog folder layout (task C1): one folder per category with one file per entry.
+ * The catalog folder layout: one folder per category with one file per entry.
  *
  * <pre>
  *   &lt;catalog root&gt;/&lt;category&gt;/_category.json   optional: the envelope fields and "order"
@@ -67,7 +67,7 @@ final class CatalogFolders {
     private CatalogFolders() { }
 
     /**
-     * A category name a folder or old single file may have. Task TX2a: not {@code texts}, whose {@code texts.json} at the catalog
+     * A category name a folder or old single file may have; not {@code texts}, whose {@code texts.json} at the catalog
      * root is the shared texts file (TextCatalog).
      */
     static boolean isCategoryName(String name) {
