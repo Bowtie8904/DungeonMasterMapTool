@@ -174,6 +174,52 @@ final class LightingPass {
         double zoom = camera.getZoom();
         double[] flickers = new double[lights.size()];
         // Rasterising the light map is the expensive part, so it is redone only when one of its inputs changed.
+        long key = settingsKey(pixelsPerCell, darkness, indoors, indoorDarkness, nightDarkness, preset, lightTint,
+                ambientBrightness, width, height, camera, zoom);
+        boolean indoorStorm = WeatherType.THUNDERSTORM.indoors();
+        int lightningRgb = parseRgb(Tuning.WEATHER_FLASH_COLOR.get());
+        LightViewKey viewKey = new LightViewKey(width, height, camera.getX(), camera.getY(), zoom, lightMapScale());
+        if (!viewKey.equals(buffer.viewKey)) {
+            buffer.viewKey = viewKey;
+            buffer.polygons.clear();
+        }
+        EnvironmentKey environmentKey = new EnvironmentKey(viewKey, indoors, indoors.version(),
+                PerformanceMode.daylightThroughOpenings(), indoorStorm);
+        refreshLightEnvironment(buffer, environmentKey, camera, bw, bh, lightningRgb);
+        key = 31 * key + Boolean.hashCode(indoorStorm);
+        key = 31 * key + lightningRgb;
+        key = keyLights(key, buffer, lights, flickers, preset, indoors, now, width, height, camera);
+        List<DmProject.OverlayShape> emitters = new ArrayList<>();
+        List<Double> emitterFlickers = new ArrayList<>();
+        key = keyEmitters(key, project, playerMode, now, emitters, emitterFlickers);
+        if (buffer.valid && buffer.key == key) {
+            return new LightComposite(buffer, bw, bh, key);
+        }
+        buffer.key = key;
+        buffer.valid = true;
+        Arrays.fill(buffer.lit, 0f);
+        Arrays.fill(buffer.litR, 0f);
+        Arrays.fill(buffer.litG, 0f);
+        Arrays.fill(buffer.litB, 0f);
+
+        List<LightRaster> rasters = lightRasters(buffer, lights, flickers, preset, indoors, zoom, bw, bh, width, height, camera);
+        boolean parallel = renderer.parallelLighting(bw * bh);
+        rasterizeLights(buffer, rasters, bw, bh, parallel);
+
+        for (int ei = 0; ei < emitters.size(); ei++) {
+            DmProject.OverlayShape shape = emitters.get(ei);
+            int rgb = parseRgb(shape.getColor());
+            emitShapeLight(buffer, shape, rgb, pixelsPerCell, emitterFlickers.get(ei), bw, bh, width, height, camera);
+        }
+
+        composeLightImages(buffer, preset, darkness, nightDarkness, indoorDarkness, lightTint, bw, bh, parallel);
+        return new LightComposite(buffer, bw, bh, key);
+    }
+
+    /** The part of the light map key that does not depend on the individual lights and emitters. */
+    private long settingsKey(double pixelsPerCell, double darkness, IndoorLighting indoors, boolean indoorDarkness,
+                             double nightDarkness, TimeOfDayPreset preset, double lightTint, double ambientBrightness,
+                             double width, double height, DmProject.CameraState camera, double zoom) {
         long key = 1125899906842597L;
         key = 31 * key + Double.hashCode(pixelsPerCell);
         key = 31 * key + Double.hashCode(darkness);
@@ -196,18 +242,16 @@ final class LightingPass {
         key = 31 * key + Double.hashCode(camera.getX());
         key = 31 * key + Double.hashCode(camera.getY());
         key = 31 * key + Double.hashCode(zoom);
-        boolean indoorStorm = WeatherType.THUNDERSTORM.indoors();
-        int lightningRgb = parseRgb(Tuning.WEATHER_FLASH_COLOR.get());
-        LightViewKey viewKey = new LightViewKey(width, height, camera.getX(), camera.getY(), zoom, lightMapScale());
-        if (!viewKey.equals(buffer.viewKey)) {
-            buffer.viewKey = viewKey;
-            buffer.polygons.clear();
-        }
-        EnvironmentKey environmentKey = new EnvironmentKey(viewKey, indoors, indoors.version(),
-                PerformanceMode.daylightThroughOpenings(), indoorStorm);
-        refreshLightEnvironment(buffer, environmentKey, camera, bw, bh, lightningRgb);
-        key = 31 * key + Boolean.hashCode(indoorStorm);
-        key = 31 * key + lightningRgb;
+        return key;
+    }
+
+    /**
+     * Adds the relevant lights to the light map key, samples their flicker into {@code flickers} and drops cached
+     * screen polygons of lights that are no longer relevant.
+     */
+    private long keyLights(long key, LightBuffer buffer, List<DmProject.LightSource> lights, double[] flickers,
+                           TimeOfDayPreset preset, IndoorLighting indoors, long now, double width, double height,
+                           DmProject.CameraState camera) {
         Map<VisibilityService.Polygon, Boolean> usedPolygons = new IdentityHashMap<>();
         for (int li = 0; li < lights.size(); li++) {
             DmProject.LightSource light = lights.get(li);
@@ -229,8 +273,12 @@ final class LightingPass {
             key = 31 * key + Double.hashCode(light.getY());
         }
         buffer.polygons.keySet().retainAll(usedPolygons.keySet());
-        List<DmProject.OverlayShape> emitters = new ArrayList<>();
-        List<Double> emitterFlickers = new ArrayList<>();
+        return key;
+    }
+
+    /** Collects the light-emitting shapes of the view with their flicker and adds them to the light map key. */
+    private long keyEmitters(long key, DmProject project, boolean playerMode, long now,
+                             List<DmProject.OverlayShape> emitters, List<Double> emitterFlickers) {
         for (DmProject.OverlayShape shape : project.getOverlays()) {
             if (emitsLight(shape) && (!playerMode || shape.isPlayerVisible())) {
                 String texture = OverlayTextures.normalize(shape.getTexture());
@@ -244,16 +292,13 @@ final class LightingPass {
                 key = 31 * key + Double.hashCode(flicker);
             }
         }
-        if (buffer.valid && buffer.key == key) {
-            return new LightComposite(buffer, bw, bh, key);
-        }
-        buffer.key = key;
-        buffer.valid = true;
-        Arrays.fill(buffer.lit, 0f);
-        Arrays.fill(buffer.litR, 0f);
-        Arrays.fill(buffer.litG, 0f);
-        Arrays.fill(buffer.litB, 0f);
+        return key;
+    }
 
+    /** The light-map rasters of the relevant lights, with their screen polygons cached per view. */
+    private List<LightRaster> lightRasters(LightBuffer buffer, List<DmProject.LightSource> lights, double[] flickers,
+                                           TimeOfDayPreset preset, IndoorLighting indoors, double zoom, int bw, int bh,
+                                           double width, double height, DmProject.CameraState camera) {
         List<LightRaster> rasters = new ArrayList<>();
         for (int li = 0; li < lights.size(); li++) {
             DmProject.LightSource light = lights.get(li);
@@ -293,15 +338,15 @@ final class LightingPass {
             rasters.add(new LightRaster(screen.xs(), screen.ys(), lx, ly, radius, brightness, screen.minY(), screen.maxY(),
                     (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
         }
-        boolean parallel = renderer.parallelLighting(bw * bh);
-        rasterizeLights(buffer, rasters, bw, bh, parallel);
+        return rasters;
+    }
 
-        for (int ei = 0; ei < emitters.size(); ei++) {
-            DmProject.OverlayShape shape = emitters.get(ei);
-            int rgb = parseRgb(shape.getColor());
-            emitShapeLight(buffer, shape, rgb, pixelsPerCell, emitterFlickers.get(ei), bw, bh, width, height, camera);
-        }
-
+    /**
+     * Turns the rasterised light map into the light-glow image and the ambient darkness/tint image, and records
+     * whether either has visible content.
+     */
+    private void composeLightImages(LightBuffer buffer, TimeOfDayPreset preset, double darkness, double nightDarkness,
+                                    boolean indoorDarkness, double lightTint, int bw, int bh, boolean parallel) {
         double ambRNorm = preset.red();
         double ambGNorm = preset.green();
         double ambBNorm = preset.blue();
@@ -362,7 +407,6 @@ final class LightingPass {
             buffer.hasAmbient |= ambientArgb[i] != 0xFFFFFFFF;
             buffer.hasGlow |= (argb[i] >>> 24) != 0;
         }
-        return new LightComposite(buffer, bw, bh, key);
     }
 
     void refreshLightEnvironment(LightBuffer buffer, EnvironmentKey key, DmProject.CameraState camera,
