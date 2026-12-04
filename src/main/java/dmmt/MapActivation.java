@@ -75,7 +75,7 @@ final class MapActivation {
     private void stopBackgroundWork() {
         if (app.remoteMapsHost != null) app.remoteMapsHost.invalidate();
         app.mapSession.prefetchGeneration++;
-        app.mapSession.cancelImageAdds();
+        app.imageImport.cancelImageAdds();
         if (app.mapSession.adjacentPrefetch != null) {
             app.mapSession.adjacentPrefetch.close();
             app.mapSession.adjacentPrefetch = null;

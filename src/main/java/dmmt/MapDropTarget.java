@@ -57,7 +57,7 @@ final class MapDropTarget {
         } else if (board.hasFiles()) {
             for (File file : board.getFiles()) {
                 if (app.library.isImageFile(file)) {
-                    app.mapSession.addImageLayerFromFile(file.toPath());
+                    app.imageImport.addImageLayerFromFile(file.toPath());
                     success = true;
                 }
             }

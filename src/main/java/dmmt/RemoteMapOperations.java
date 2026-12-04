@@ -320,7 +320,7 @@ final class RemoteMapOperations {
         var completion = new CompletableFuture<JsonNode>();
         try {
             if (app.stopping || app.remoteWorkspace.remoteWorkspaceHost == null || !app.remoteWorkspace.remoteWorkspaceHost.ready()
-                    || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.state.isIoBusy() || !app.mapSession.pendingImageAdds.isEmpty() || app.mapSession.imageAddTask != null) {
+                    || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.state.isIoBusy() || !app.imageImport.pendingImageAdds.isEmpty() || app.imageImport.imageAddTask != null) {
                 throw new IOException("A is finishing a local operation. Repeat the action after synchronization.");
             }
             var state = app.remoteWorkspace.remoteWorkspaceHost.state();

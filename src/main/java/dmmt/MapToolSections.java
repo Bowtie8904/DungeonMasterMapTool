@@ -201,7 +201,7 @@ final class MapToolSections {
                 Icons.separator(), panel.imageLockToggle, snapLayers,
                 Icons.button(MaterialDesignI.IMAGE_PLUS,
                         "Add an image layer (or drag image files onto the map). Move it with Select, resize at the corner.",
-                        () -> app.mapSession.chooseImageLayers(stage)));
+                        () -> app.imageImport.chooseImageLayers(stage)));
         app.dmControlVisibility.registerRow("building", buildRow, "drawWall", "eraseWall", "wallLayer", null, "lock", "snap", "addImage");
         app.dmControlVisibility.registerRow("building", portalRow, "drawDoor", "drawWindow", "roomLabel");
         return new ControlSection("Map building", MaterialDesignW.WALL, "building", buildRow, portalRow);

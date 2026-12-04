@@ -363,9 +363,9 @@ class MapBuildingToolsTest {
             Fixture f = fixture();
             reference.set(f);
             f.app.statusBarView.statusLabel = new javafx.scene.control.Label();
-            f.app.mapSession.addImageLayerFromFile(first);
-            f.app.mapSession.addImageLayerFromFile(second);
-            f.app.mapSession.addImageLayerFromFile(invalid);
+            f.app.imageImport.addImageLayerFromFile(first);
+            f.app.imageImport.addImageLayerFromFile(second);
+            f.app.imageImport.addImageLayerFromFile(invalid);
         });
         for (int i = 0; i < 3; i++) {
             dmmt.service.WorkScheduler.shared().run(dmmt.service.WorkScheduler.Kind.IMAGE, () -> null);
@@ -383,8 +383,8 @@ class MapBuildingToolsTest {
             assertEquals(1, f.project.getImageLayers().size());
             f.api.execute("tools.redo", Map.of());
             assertEquals(2, f.project.getImageLayers().size());
-            f.app.mapSession.addImageLayerFromFile(first);
-            f.app.mapSession.cancelImageAdds();
+            f.app.imageImport.addImageLayerFromFile(first);
+            f.app.imageImport.cancelImageAdds();
         });
         dmmt.service.WorkScheduler.shared().run(dmmt.service.WorkScheduler.Kind.IMAGE, () -> null);
         onFx(() -> assertEquals(2, reference.get().project.getImageLayers().size()));

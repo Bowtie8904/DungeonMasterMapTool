@@ -73,7 +73,7 @@ final class LibraryActions {
 
     VBox createLibrarySidebar() {
         app.mapBrowser = new MapBrowser(app.mapLibrary, createBrowserHost(), new RecentMaps(app.preferences));
-        app.mapBrowser.addAction(app.mapSession.createAutoSaveMenu());
+        app.mapBrowser.addAction(app.autoSave.createAutoSaveMenu());
         app.tokenBrowser = new TokenBrowser(app.tokenLibrary, app.tokenEditing::tokenDefinitionChanged);
         mapBrowserToggle = new ToggleButton("Maps");
         mapBrowserToggle.setGraphic(Icons.icon(MaterialDesignM.MAP_OUTLINE));

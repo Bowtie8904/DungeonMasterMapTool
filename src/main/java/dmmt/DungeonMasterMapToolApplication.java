@@ -270,7 +270,7 @@ public class DungeonMasterMapToolApplication extends Application {
         localApi.applySettings();
         stage.focusedProperty().addListener((obs, was, focused) -> windowFocusChanged(focused));
         Timeline autoSaveTicker = new Timeline(
-                new KeyFrame(Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> mapSession.autoSaveTick()));
+                new KeyFrame(Duration.seconds(Tuning.AUTOSAVE_CHECK_SECONDS.get()), e -> autoSave.autoSaveTick()));
         autoSaveTicker.setCycleCount(Animation.INDEFINITE);
         autoSaveTicker.play();
         scene.addEventFilter(InputEvent.ANY, frameLoop::recordInteractionInput);
@@ -419,7 +419,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         stopping = true;
         LOG.info("Closing application window; saving pending changes and stopping services.");
-        mapSession.saveOnExit();
+        autoSave.saveOnExit();
         diagnostics.hide();
         if (handoutWindow != null) {
             handoutWindow.close();
@@ -444,7 +444,7 @@ public class DungeonMasterMapToolApplication extends Application {
             fogEditing.roomHidePreview = false;
             groupSelection.finishNudge();
             playerViewport.finishPlayerViewportDrag();
-            mapSession.autoSaveIfDirty();
+            autoSave.autoSaveIfDirty();
         } else if (preferences.pollExternalChange()) {
             // The reload already applied tuning values and texture settings edited by hand.
             controls.applySectionVisibility();
@@ -475,7 +475,7 @@ public class DungeonMasterMapToolApplication extends Application {
             remoteSession.remoteSessionWorker.shutdown();
         }
         mapSession.prefetchGeneration++;
-        mapSession.cancelImageAdds();
+        imageImport.cancelImageAdds();
         if (mapSession.adjacentPrefetch != null) {
             mapSession.adjacentPrefetch.close();
         }
@@ -611,6 +611,8 @@ public class DungeonMasterMapToolApplication extends Application {
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
     final MapSessionController mapSession = new MapSessionController(this);
+    final AutoSave autoSave = new AutoSave(this, mapSession);
+    final ImageLayerImport imageImport = new ImageLayerImport(this);
     final MultiLevelController multiLevel = new MultiLevelController(this);
     final WallPortalEditing wallEditing = new WallPortalEditing(this);
     final OverlayEditing overlayEditing = new OverlayEditing(this);

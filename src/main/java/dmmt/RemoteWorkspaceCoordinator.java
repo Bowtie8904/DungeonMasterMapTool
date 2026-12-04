@@ -125,7 +125,7 @@ final class RemoteWorkspaceCoordinator {
                                                RemoteAssetStore store, Path cache,
                                                Executor workerExecutor) {
         if (!Platform.isFxApplicationThread() || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
-                || app.state.isIoBusy() || app.mapSession.imageAddTask != null || !app.mapSession.pendingImageAdds.isEmpty()) {
+                || app.state.isIoBusy() || app.imageImport.imageAddTask != null || !app.imageImport.pendingImageAdds.isEmpty()) {
             throw new IllegalStateException("Finish local file operations before entering remote control.");
         }
         app.groupSelection.finishNudge();
@@ -286,7 +286,7 @@ final class RemoteWorkspaceCoordinator {
         if (retainedLocalWorkspace == null) {
             return;
         }
-        app.mapSession.cancelImageAdds();
+        app.imageImport.cancelImageAdds();
         cancelReplicaGesture();
         var local = retainedLocalWorkspace;
         retainedLocalWorkspace = null;

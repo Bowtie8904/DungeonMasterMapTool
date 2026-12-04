@@ -9,55 +9,36 @@ import dmmt.service.FogService;
 import dmmt.service.MapLibraryService;
 import dmmt.service.MultiLevelService;
 import dmmt.service.ProjectService;
-import dmmt.service.Tuning;
 import dmmt.ui.Dialogs;
-import dmmt.ui.Icons;
 import dmmt.ui.MapBrowser;
 import dmmt.ui.MapLocationDialog;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.scene.control.RadioMenuItem;
-import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.ToggleGroup;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
-import javafx.stage.Stage;
-import dmmt.render.ImagePyramidBuilder;
 import dmmt.render.ImagePyramidStore;
 import dmmt.service.AdjacentLevelPrefetch;
-import dmmt.service.WorkScheduler;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.Consumer;
 import dmmt.ui.RemoteDirectoryWindow;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Future;
-import java.util.concurrent.RejectedExecutionException;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
-import javafx.scene.control.MenuButton;
 import javafx.scene.control.ProgressIndicator;
 
 /**
@@ -70,12 +51,7 @@ final class MapSessionController {
     private final DungeonMasterMapToolApplication app;
     AdjacentLevelPrefetch<ImagePyramidStore.PreparedImages> adjacentPrefetch;
     long prefetchGeneration;
-    final ArrayDeque<Path> pendingImageAdds = new ArrayDeque<>();
-    Future<?> imageAddTask;
-    long imageAddGeneration;
     String savedFingerprint;
-    long lastAutoSaveNanos = System.nanoTime();
-
     MapSessionController(DungeonMasterMapToolApplication app) {
         this.app = app;
     }
@@ -398,115 +374,12 @@ final class MapSessionController {
         savedFingerprint = fingerprintOrNull(app.editorHistory.version() == versionAtSnapshot ? app.state.getProject() : snapshot);
     }
 
-    boolean autoSaveEnabled() {
-        return app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_AUTOSAVE_ENABLED, true);
-    }
-
-    int autoSaveMinutes() {
-        return app.preferences.getInt(DungeonMasterMapToolApplication.PREF_AUTOSAVE_MINUTES, 2);
-    }
-
-    HBox createAutoSaveMenu() {
-        CheckMenuItem enabled = new CheckMenuItem("Auto-save");
-        enabled.setSelected(autoSaveEnabled());
-        enabled.selectedProperty().addListener((obs, was, on) -> {
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_AUTOSAVE_ENABLED, on);
-            lastAutoSaveNanos = System.nanoTime();
-        });
-        MenuButton button = new MenuButton();
-        button.setGraphic(Icons.icon(MaterialDesignA.AUTORENEW));
-        Icons.tooltip(button, "Auto-save settings: saves maps that are already on disk in the background");
-        button.getItems().add(enabled);
-        button.getItems().add(new SeparatorMenuItem());
-        ToggleGroup group = new ToggleGroup();
-        int[] minuteOptions = Tuning.AUTOSAVE_MINUTE_OPTIONS.get().stream()
-                .mapToInt(v -> (int) Math.round(v)).distinct().toArray();
-        for (int minutes : minuteOptions) {
-            RadioMenuItem item = new RadioMenuItem("Every " + minutes + (minutes == 1 ? " minute" : " minutes"));
-            item.setToggleGroup(group);
-            item.setSelected(minutes == autoSaveMinutes());
-            item.setOnAction(e -> {
-                app.preferences.putInt(DungeonMasterMapToolApplication.PREF_AUTOSAVE_MINUTES, minutes);
-                lastAutoSaveNanos = System.nanoTime();
-            });
-            button.getItems().add(item);
-        }
-        return new HBox(button);
-    }
-
-    void autoSaveTick() {
-        long intervalNanos = autoSaveMinutes() * 60_000_000_000L;
-        if (app.onlineMaps.onlinePlayerMaps.values().stream().anyMatch(entry -> entry.dirty && entry.map.target() != null)
-                && !app.state.isIoBusy() && System.nanoTime() - app.onlineMaps.lastOnlineMapSaveNanos >= intervalNanos) {
-            app.onlineMaps.lastOnlineMapSaveNanos = System.nanoTime();
-            for (OnlineMapCoordinator.ParkedOnlineMap entry : List.copyOf(app.onlineMaps.onlinePlayerMaps.values())) {
-                if (entry.map.target() == null) continue;
-                try {
-                    app.onlineMaps.saveOnlinePlayerMap(entry);
-                } catch (IOException | RuntimeException ex) {
-                    app.statusFailure("Could not save the players' map: " + ex.getMessage(), ex);
-                }
-            }
-        }
-        if (System.nanoTime() - lastAutoSaveNanos >= intervalNanos) {
-            autoSaveIfDirty();
-        }
-    }
-
     boolean hasUnsavedChanges() {
         if (app.state.getProjectFile() == null || app.state.getProject() == null) {
             return false;
         }
         String current = fingerprintOrNull(app.state.getProject());
         return current != null && !current.equals(savedFingerprint);
-    }
-
-    /** Background save of a map that already exists on disk; postponed during drags, skipped while another save runs. */
-    void autoSaveIfDirty() {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            return;
-        }
-        if (!autoSaveEnabled() || app.state.getProjectFile() == null || app.state.isIoBusy() || app.canvas.interactionInProgress()
-                || app.groupSelection.nudgeStartPositions != null || !hasUnsavedChanges()) {
-            return;
-        }
-        lastAutoSaveNanos = System.nanoTime();
-        SaveTarget target = currentSaveTarget();
-        DmProject savedProject = app.state.getProject();
-        long version = app.editorHistory.version();
-        DmProject snapshot;
-        try {
-            snapshot = app.projectService.copy(app.state.getProject());
-        } catch (IOException ex) {
-            app.statusFailure("Auto-save failed: " + ex.getMessage(), ex);
-            return;
-        }
-        app.background.run("Auto-saving...", "Auto-save failed: ", () -> {
-            saveTo(target, snapshot);
-            return target;
-        }, saved -> {
-            if (app.state.getProject() == savedProject) {
-                adoptCopiedAssetPaths(snapshot);
-                markSaved(snapshot, version);
-            }
-            app.mapBrowser.invalidateThumbnails();
-            app.status("Auto-saved " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
-        });
-    }
-
-    /** The app is about to exit, so the save has to finish before the window closes. */
-    void saveOnExit() {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            return;
-        }
-        if (!autoSaveEnabled() || app.state.isIoBusy() || !hasUnsavedChanges()) {
-            return;
-        }
-        try {
-            saveTo(currentSaveTarget(), app.projectService.copy(app.state.getProject()));
-        } catch (IOException | RuntimeException ex) {
-            app.statusFailure("Auto-save failed: " + ex.getMessage(), ex);
-        }
     }
 
     /** Saving a new map asks for a name and a folder inside the map library. */
@@ -700,107 +573,6 @@ final class MapSessionController {
         }
     }
 
-    void addImageLayerFromFile(Path imagePath) {
-        if (pendingImageAdds.size() >= 128) {
-            app.status("Too many queued images. Wait for the current images to finish.");
-            return;
-        }
-        pendingImageAdds.addLast(imagePath);
-        startNextImageAdd();
-    }
-
-    void cancelImageAdds() {
-        imageAddGeneration++;
-        pendingImageAdds.clear();
-        if (imageAddTask != null) {
-            imageAddTask.cancel(true);
-            imageAddTask = null;
-        }
-    }
-
-    void startNextImageAdd() {
-        if (imageAddTask != null || pendingImageAdds.isEmpty()) {
-            return;
-        }
-        Path imagePath = pendingImageAdds.removeFirst();
-        DmProject destination = app.state.getProject();
-        long generation = imageAddGeneration;
-        try {
-            imageAddTask = WorkScheduler.shared().submit(WorkScheduler.Kind.IMAGE, true, () -> {
-                try {
-                    int[] size = ImagePyramidBuilder.requireDimensions(imagePath);
-                    Platform.runLater(() -> {
-                        if (generation == imageAddGeneration && app.state.getProject() == destination) {
-                            imageAddTask = null;
-                            applyImageLayer(imagePath, size);
-                            startNextImageAdd();
-                        }
-                    });
-                } catch (IOException | RuntimeException ex) {
-                    Platform.runLater(() -> {
-                        if (generation == imageAddGeneration) {
-                            imageAddTask = null;
-                            app.statusFailure("Could not add image: " + ex.getMessage(), ex);
-                            startNextImageAdd();
-                        }
-                    });
-                }
-                return null;
-            });
-        } catch (RejectedExecutionException ex) {
-            app.statusFailure("Could not queue image: " + ex.getMessage(), ex);
-            pendingImageAdds.clear();
-        }
-    }
-
-    void applyImageLayer(Path imagePath, int[] size) {
-        if (app.state.getProject() == null) {
-            app.state.setProject(DmProject.builder().build());
-        }
-        app.state.getProject().getMap().setSourceType("custom");
-        if (app.imageLayers.isImageLayerLocked()) {
-            app.imageLayers.setImageLayerLocked(false);
-        }
-        DmProject.ImageLayer layer = DmProject.ImageLayer.builder()
-                .id("layer-" + UUID.randomUUID())
-                .path(imagePath.toAbsolutePath().toString())
-                .x(0)
-                .y(0)
-                .width(size[0])
-                .height(size[1])
-                .zIndex(app.state.getProject().getImageLayers().size())
-                .build();
-        app.state.getProject().getImageLayers().add(layer);
-        app.groupSelection.clearGroup();
-        app.state.setSelectedLayer(layer);
-        app.state.setSelectedLight(null);
-        app.editorHistory.execute(
-                "Add image layer",
-                () -> {
-                    if (app.imageLayers.findLayerById(layer.getId()) == null) {
-                        app.state.getProject().getImageLayers().add(ImageLayerEditing.cloneLayer(layer));
-                    }
-                },
-                () -> app.state.getProject().getImageLayers().removeIf(l -> l.getId().equals(layer.getId()))
-        );
-        app.status("Added image layer: " + imagePath.getFileName());
-    }
-
-    void chooseImageLayers(Stage stage) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Add image layer");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.png", "*.jpg", "*.jpeg", "*.webp"));
-        app.library.applyInitialImportDirectory(chooser);
-        List<File> files = chooser.showOpenMultipleDialog(stage);
-        if (files == null || files.isEmpty()) {
-            return;
-        }
-        app.library.rememberImportDirectory(files.get(0).toPath().getParent());
-        for (File file : files) {
-            addImageLayerFromFile(file.toPath());
-        }
-    }
-
     void switchToMap(Path file) {
         switchToMap(file, null);
     }
@@ -820,14 +592,7 @@ final class MapSessionController {
         }
         Path target = file.toAbsolutePath().normalize();
         boolean multiLevel = MultiLevelService.isMultiLevelFile(target);
-        if (multiLevel) {
-            if (app.state.getMultiLevelFile() != null && target.equals(app.state.getMultiLevelFile().toAbsolutePath().normalize())
-                    && (levelId == null || levelId.equals(app.state.getCurrentLevelId()))) {
-                app.status("That level is already open.");
-                return CompletableFuture.completedFuture(null);
-            }
-        } else if (app.state.getProjectFile() != null && target.equals(app.state.getProjectFile().toAbsolutePath().normalize())) {
-            app.status("That map is already open.");
+        if (alreadyOpen(target, multiLevel, levelId)) {
             return CompletableFuture.completedFuture(null);
         }
         SaveTarget current = currentSaveTarget();
@@ -861,58 +626,88 @@ final class MapSessionController {
             if (snapshot != null) {
                 saveTo(current, snapshot);
             }
-            if (multiLevel) {
-                MultiLevelService.LoadedLevel loaded = app.mapLibrary.multiLevels().loadLevelForPreparation(target, levelId);
-                centerUnsetCameras(loaded.project());
-                ImagePyramidStore.PreparedImages images = prefetched != null
-                        && prefetched.matches(loaded.project(), loaded.levelFile(), dmViewport, playerViewport)
-                        ? prefetched : ImagePyramidStore.shared().prepareProject(loaded.project(), loaded.levelFile(),
-                        dmViewport, playerViewport, false, () -> false);
-                return new LoadedProject(loaded.project(), loaded.levelFile(), LevelContext.of(target, loaded), images);
-            }
-            DmProject loaded = app.projectService.load(file);
-            centerUnsetCameras(loaded);
-            ImagePyramidStore.PreparedImages images = ImagePyramidStore.shared().prepareProject(loaded, file,
-                    dmViewport, playerViewport, false, () -> false);
-            return new LoadedProject(loaded, file, null, images);
-        }, loaded -> {
-            try {
-                app.onlineMaps.prepareOnlineMapSwitch(loaded.project(), loaded.file(), loaded.level());
-                if (loaded.level() != null) {
-                    LevelContext context = loaded.level();
-                    var level = context.manifest().findLevel(context.levelId());
-                    app.mapLibrary.multiLevels().activateLevel(context.manifestFile(),
-                            new MultiLevelService.LoadedLevel(context.manifest(), level, loaded.file(), loaded.project()));
-                }
-                ImagePyramidStore.shared().adopt(loaded.images());
-                app.switchProject(loaded.project(), loaded.file(), loaded.level());
-                String frozenNote = app.playerWindow.frozenPlayerProject != null
-                        ? ". Player view is still frozen on the previous " + (sameMultiLevel ? "level." : "map.") : ".";
-                if (sameMultiLevel) {
-                    MultiLevelManifest.Level level = currentLevel();
-                    app.status("Switched to " + (level == null ? "level" : level.getName()) + frozenNote);
-                } else {
-                    app.status("Switched to " + MapBrowser.displayName(file) + frozenNote);
-                }
-                if (multiLevel) {
-                    app.mapBrowser.invalidateThumbnails();
-                }
-                completion.complete(null);
-            } catch (IOException | RuntimeException failure) {
-                OnlineMapCoordinator.ParkedOnlineMap failedParked = app.onlineMaps.parkedOnlineMap(app.state.getProject());
-                if (failedParked != null) app.onlineMaps.onlinePlayerMaps.remove(failedParked.map.key());
-                completion.completeExceptionally(failure);
-                app.onlineMaps.reportOnlineMapFailure("Could not display the map", failure);
-            } finally {
-                setMapLoading(false, null);
-            }
-        }, ex -> {
+            return loadForSwitch(file, target, levelId, multiLevel, prefetched, dmViewport, playerViewport);
+        }, loaded -> showSwitchedMap(loaded, file, multiLevel, sameMultiLevel, completion), ex -> {
             setMapLoading(false, null);
             app.multiLevel.updateLevelSwitcher();
             scheduleAdjacentPrefetch();
             completion.completeExceptionally(ex);
         });
         return completion;
+    }
+
+    /** True, with a status message, when the map or the level asked for is the open one. */
+    private boolean alreadyOpen(Path target, boolean multiLevel, String levelId) {
+        if (multiLevel) {
+            if (app.state.getMultiLevelFile() != null && target.equals(app.state.getMultiLevelFile().toAbsolutePath().normalize())
+                    && (levelId == null || levelId.equals(app.state.getCurrentLevelId()))) {
+                app.status("That level is already open.");
+                return true;
+            }
+        } else if (app.state.getProjectFile() != null && target.equals(app.state.getProjectFile().toAbsolutePath().normalize())) {
+            app.status("That map is already open.");
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Background part of a switch: loads the map or level and prepares its images, reusing images prefetched for an
+     * adjacent level when they still match.
+     */
+    private LoadedProject loadForSwitch(Path file, Path target, String levelId, boolean multiLevel,
+                                        ImagePyramidStore.PreparedImages prefetched,
+                                        ImagePyramidStore.Viewport dmViewport, ImagePyramidStore.Viewport playerViewport)
+            throws IOException {
+        if (multiLevel) {
+            MultiLevelService.LoadedLevel loaded = app.mapLibrary.multiLevels().loadLevelForPreparation(target, levelId);
+            centerUnsetCameras(loaded.project());
+            ImagePyramidStore.PreparedImages images = prefetched != null
+                    && prefetched.matches(loaded.project(), loaded.levelFile(), dmViewport, playerViewport)
+                    ? prefetched : ImagePyramidStore.shared().prepareProject(loaded.project(), loaded.levelFile(),
+                    dmViewport, playerViewport, false, () -> false);
+            return new LoadedProject(loaded.project(), loaded.levelFile(), LevelContext.of(target, loaded), images);
+        }
+        DmProject loaded = app.projectService.load(file);
+        centerUnsetCameras(loaded);
+        ImagePyramidStore.PreparedImages images = ImagePyramidStore.shared().prepareProject(loaded, file,
+                dmViewport, playerViewport, false, () -> false);
+        return new LoadedProject(loaded, file, null, images);
+    }
+
+    /** Opens the loaded map once online players are settled; a failure keeps the previous map. */
+    private void showSwitchedMap(LoadedProject loaded, Path file, boolean multiLevel, boolean sameMultiLevel,
+                                 CompletableFuture<Void> completion) {
+        try {
+            app.onlineMaps.prepareOnlineMapSwitch(loaded.project(), loaded.file(), loaded.level());
+            if (loaded.level() != null) {
+                LevelContext context = loaded.level();
+                var level = context.manifest().findLevel(context.levelId());
+                app.mapLibrary.multiLevels().activateLevel(context.manifestFile(),
+                        new MultiLevelService.LoadedLevel(context.manifest(), level, loaded.file(), loaded.project()));
+            }
+            ImagePyramidStore.shared().adopt(loaded.images());
+            app.switchProject(loaded.project(), loaded.file(), loaded.level());
+            String frozenNote = app.playerWindow.frozenPlayerProject != null
+                    ? ". Player view is still frozen on the previous " + (sameMultiLevel ? "level." : "map.") : ".";
+            if (sameMultiLevel) {
+                MultiLevelManifest.Level level = currentLevel();
+                app.status("Switched to " + (level == null ? "level" : level.getName()) + frozenNote);
+            } else {
+                app.status("Switched to " + MapBrowser.displayName(file) + frozenNote);
+            }
+            if (multiLevel) {
+                app.mapBrowser.invalidateThumbnails();
+            }
+            completion.complete(null);
+        } catch (IOException | RuntimeException failure) {
+            OnlineMapCoordinator.ParkedOnlineMap failedParked = app.onlineMaps.parkedOnlineMap(app.state.getProject());
+            if (failedParked != null) app.onlineMaps.onlinePlayerMaps.remove(failedParked.map.key());
+            completion.completeExceptionally(failure);
+            app.onlineMaps.reportOnlineMapFailure("Could not display the map", failure);
+        } finally {
+            setMapLoading(false, null);
+        }
     }
 
     static ImagePyramidStore.Viewport imageViewport(Canvas canvas) {
