@@ -9,6 +9,7 @@ import {
 import { runV2RestRule, v2RestChoices, v2RestId, v2RestQuestions, v2RestRule, v2RestTargetQuestion, type RestQuestion } from './rest-v2';
 import type { ActorSnapshot } from '../automation-v2/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
+import { isKey } from '../keys';
 
 /**
  * Task Z2: what the rest dialog needs for v2 rest rules beyond the sheet: the other characters' host-linked copies (`actors`, by actor
@@ -34,7 +35,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   const go = el('button', { class: 'primary', type: 'button' }, kind === 'long' ? 'Take long rest' : 'Take short rest');
   const cancel = el('button', { type: 'button' }, 'Cancel');
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !pending) close(); };
+  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape') && !pending) close(); };
 
   const check = (label: string, get: () => boolean | undefined, set: (v: boolean) => void, disabled = false, description?: string): HTMLElement => {
     const input = el('input', { type: 'checkbox' });

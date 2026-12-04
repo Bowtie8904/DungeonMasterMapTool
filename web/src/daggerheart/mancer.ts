@@ -18,6 +18,7 @@ import { plural } from './texts';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionEntitlements, companionRules, companionTrainingProblems, emptyCompanionChoices } from './companion';
 import type { CompanionRules } from './companion';
 import { companionLevelUpCount, creationCompanionRules } from './rules';
+import { isAnyKey, isKey } from '../keys';
 import {
   ADVANCEMENT_TYPES, MAX_LEVEL, RulesData, STAGES, TRAIT_VALUES, achievementsAt, advancementCost, advancementLeft, applyLevelUp, buildCharacter,
   classEntries, creationAllowances, creationCardProblems, creationExperienceProblems, creationProblems, emptyChoices, experienceProblems, findClass, guideFor, levelUpCards, levelUpProblems, loadRulesData, setTransformation, shortSubclass,
@@ -55,7 +56,7 @@ function runWizard(o: WizardOptions): void {
   let index = 0;
   let shownKey = '';
   const close = () => { backdrop.remove(); sidePanel = null; document.removeEventListener('keydown', onKey); };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
   document.addEventListener('keydown', onKey);
 
   const draw = () => {
@@ -161,7 +162,7 @@ function gearTable(groups: Array<{ title: string; items: CompendiumEntry[] }>, c
         el('td', { class: 'nm' }, e.name, ...(e.name === suggested ? [badge('suggested', 'feat')] : [])),
         ...columns.map((c) => el('td', {}, c.cell(e))));
       tr.addEventListener('click', () => pick(e));
-      tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(e); } });
+      tr.addEventListener('keydown', (ev) => { if (isAnyKey(ev, 'Enter', ' ')) { ev.preventDefault(); pick(e); } });
       hoverDetail(tr, () => gearPanel(e));
       tbody.append(tr);
     }

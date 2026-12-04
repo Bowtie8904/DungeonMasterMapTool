@@ -1,5 +1,6 @@
 import { el } from '../login';
 import { quickAccessPlacement, quickAccessSidePlacement } from './quick-access';
+import { isKey } from '../keys';
 
 let nextTrayId = 0;
 
@@ -114,7 +115,7 @@ export class QuickAccessTray {
   };
 
   private readonly keydown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && !event.defaultPrevented && !(event.target as Element).closest('dialog, .dh-rolldlg-backdrop, .dh-wiz-backdrop')) {
+    if (isKey(event, 'Escape') && !event.defaultPrevented && !(event.target as Element).closest('dialog, .dh-rolldlg-backdrop, .dh-wiz-backdrop')) {
       event.preventDefault();
       this.close(true);
     }

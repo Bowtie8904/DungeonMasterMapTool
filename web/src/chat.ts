@@ -8,6 +8,7 @@ import { parseDamageReport } from './daggerheart/damage-summary';
 import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summary';
 import { undyingTexts } from './daggerheart/death';
 import { rich } from './daggerheart/rich';
+import { isKey } from './keys';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -43,10 +44,8 @@ export function setSourcePreviewHost(host: SourcePreviewHost | null): void {
   previewHost = host;
 }
 
-/** JavaFX's WebView (the DM app) leaves `KeyboardEvent.key` empty, so keys are also recognised by their key code. */
-export function isKey(event: KeyboardEvent, key: 'Enter' | 'Escape'): boolean {
-  return event.key === key || !event.key && event.keyCode === (key === 'Enter' ? 13 : 27);
-}
+/** Re-exported from `keys.ts` (JavaFX's WebView leaves `KeyboardEvent.key` empty; the helper also matches key codes). */
+export { isKey };
 
 function hostedSourcePreview(row: HTMLElement, source: RollSource, host: SourcePreviewHost,
                              control: HTMLElement, detail?: string): HTMLElement {
@@ -114,7 +113,7 @@ export function sourcePreview(row: HTMLElement, source: RollSource | undefined,
   row.addEventListener('mouseenter', position);
   row.addEventListener(control === row ? 'focus' : 'focusin', position);
   row.addEventListener('keydown', event => {
-    if (event.key === 'Escape') row.classList.add('source-preview-dismissed');
+    if (isKey(event, 'Escape')) row.classList.add('source-preview-dismissed');
   });
   row.append(panel);
   return row;

@@ -8,6 +8,7 @@ import {
   AvailableMitigation, DamageInput, DamageType, severityText, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
 import { v2ClearsStress, v2Scope, v2Uses } from './mitigation-v2';
+import { isKey } from '../keys';
 
 /** The recovery control v1's `recoveryChoice` shows; a v2 rule's `choose` declares its own (task L2b). */
 const V1_RECOVERY = { prompt: 'Not Done Yet (automatic on Severe damage)', ariaLabel: 'Not Done Yet recovery',
@@ -26,7 +27,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   const dialog = el('div', { class: 'dh-rolldlg dh-damage-dlg dh-option-rolldlg', role: 'dialog' });
   dialog.setAttribute('aria-label', 'Take damage');
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
 
   const amount = el('input', { type: 'number', min: '0', step: '1', value: initial ? String(initial.damage) : '' }) as HTMLInputElement;
   amount.addEventListener('input', () => { input.damage = Math.max(0, Math.floor(Number(amount.value) || 0)); draw(); });
