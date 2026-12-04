@@ -229,6 +229,45 @@ DM-compendium capability); any category can be saved.
   `<category>/<file>.json` (the app may keep running: the host picks up the direct edit like any other; reload open sheets).
   Save as new writes no backup (it never replaces a file).
 
+### How the entry editor maps onto the format
+
+The entry editor of the DM compendium (`web/src/entry-editor/`, plan in `CATALOG_EDITOR.md`, GM instructions in the
+[user guide](USER_GUIDE.md#19-editing-daggerheart-catalog-entries)) edits the entry's JSON directly and sends it through the
+endpoints above. It does not have a format of its own.
+
+- **Descriptors.** Everything the editor shows about the format comes from one table, `descriptors.ts`: for each trigger kind,
+  roll phase, event, step type and field it holds the plain name, help text, the kind of control (number source, dice picker,
+  resource picker, dropdown, text, nested steps, effect box...), the defaults of a new step, the sentence of "In plain words" and
+  the rule kinds the step may run in (the validator's context rules). A test walks `automation-v2.schema.json` and fails when a
+  trigger, step type or field has no descriptor, so a new format feature cannot silently become uneditable. A step type or field
+  the descriptors do not know is kept as it is, shown as a step the editor cannot show, and edited in the expert view.
+- **Edits are pointer writes.** Each control reads and writes one JSON Pointer inside the entry. A write replaces only that value:
+  an existing key keeps its place in its object, a new key goes last, and unknown keys, ids and everything not touched stay as
+  they were loaded, with the same key order. Rule and step ids of new items are generated; existing ones are kept. A new
+  behaviour starts with its required player texts filled in from the entry's name (see [Shared texts](#shared-texts-textsjson)),
+  and a new step with the descriptor's defaults, so the text is in the entry's JSON and not in code.
+- **Formulas as patterns, or custom.** A condition or number is shown as plain controls only when it matches a known pattern
+  (a trait, Proficiency, level or tier, an earlier result `results.<as>`, a marked track, "the roll is with Hope", `hasEffect`,
+  all/any of conditions, with an optional multiplier, `+`/`-` and rounding for numbers) **and** the pattern builds back exactly the
+  text it was read from, parentheses and spacing included. Any other formula is a **custom formula**: it is shown in words
+  where possible, kept verbatim, and never rewritten unless the GM edits that field.
+- **Per-entry files, revision, backups.** Opening an entry is `GET .../entries/{id}`, whose `revision` (the sha256 of the entry
+  file) the editor keeps; **Save** is `PUT` with it (409 when the file changed since), and the editor continues from the
+  revision in the answer. Every Save that changes the file first copies the old bytes to
+  `<catalog folder>/.entry-backups/<category>/<file stem>/<UTC time>.json` (newest 20 kept). **Save as new** is `POST` with the
+  new name and writes no backup. The editor sends the whole working entry and only when its own checks (the browser's
+  copy of the automation validator) find no error; the host validates again and answers 400 with `diagnostics`, which
+  the editor shows on the step the JSON Pointer names.
+- **What the file looks like after a Save.** The host writes the entry in its own layout, in the style of the file it
+  replaces: the same line break (CRLF or LF) and indentation unit, `"key": value`, one array item or key per line, `[]` and
+  `{}` for empty containers, a final line break. An entry laid out by hand with short objects or arrays on one line (eight
+  maintained entries: `weapons/torch` and seven `classes/summoner*` files) is therefore re-laid out over more lines, with the
+  same content and key order. The host also drops the legacy `_editorOriginal` snapshot when it saves (ten maintained
+  weapon and armor entries still carry it). Every other maintained entry is written back byte for byte; the tests
+  `round-trip.test.ts` (load, draw every screen, save: deep-equal and key-order-equal), `round-trip-bytes.test.ts` (the
+  host's write format applied to the saved entry equals the file) and `scripted-edits.test.ts` (an edit of each common step
+  type changes only its own JSON Pointer and validates) pin this.
+
 ### Shipped catalogs and app updates
 
 The Windows package does not contain the folder the app writes to. It ships the maintained catalogs as
