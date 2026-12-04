@@ -14,7 +14,10 @@ import java.util.List;
 /**
  * Test access to catalog folders: the combined envelope the host serves for a category, read from its folder (or an
  * old single file), and copies of a category into a test's own catalog folder.
+ * <p>
+ * Production data: only for {@link ProductionDataValidityTest}. Tests use {@link TestCatalogs} (see docs/DEVELOPMENT.md, "Test data").
  */
+@Deprecated
 public final class LiveCatalogs {
     /** The maintained catalogs. */
     public static final Path LIVE = Path.of("dmmap-daggerheart");

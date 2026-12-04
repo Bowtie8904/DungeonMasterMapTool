@@ -43,13 +43,6 @@ class TextCatalogTest {
     }
 
     @Test
-    void theShippedTextsFileIsValid() throws Exception {
-        JsonNode file = MAPPER.readTree(Path.of("dmmap-daggerheart", TextCatalog.FILE).toFile());
-        assertEquals(List.of(), TextCatalog.problems(file, TextCatalog.KEYS));
-        TextCatalog.load(Path.of("dmmap-daggerheart"));
-    }
-
-    @Test
     void sharedValidationAndRenderCases() throws Exception {
         JsonNode shared = MAPPER.readTree(RESOURCES.resolve("texts-validation-cases.json").toFile());
         Map<String, TextCatalog.Spec> keys = specs(shared.path("keys"));
@@ -93,19 +86,20 @@ class TextCatalogTest {
 
     @Test
     void aLoadedFileIsCachedUntilItChanges(@TempDir Path folder) throws Exception {
-        Files.copy(Path.of("dmmap-daggerheart", TextCatalog.FILE), folder.resolve(TextCatalog.FILE));
+        Path texts = TestCatalogs.ROOT.resolve(TextCatalog.FILE);
+        Files.copy(texts, folder.resolve(TextCatalog.FILE));
         TextCatalog first = TextCatalog.load(folder);
         assertSame(first, TextCatalog.load(folder));
-        Files.writeString(folder.resolve(TextCatalog.FILE), Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)) + "  ");
+        Files.writeString(folder.resolve(TextCatalog.FILE), Files.readString(texts) + "  ");
         Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
         assertTrue(first != TextCatalog.load(folder));
     }
 
-    /** The classpath copy of the shipped file is the shipped file. */
+    /** While not hosting, every host phrase reads the texts in use; in tests these are the test texts (TestTextsExtension). */
     @Test
-    void theShippedCopyInTheApplicationIsTheShippedFile() throws Exception {
-        assertEquals(Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)), new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8));
-        assertEquals("Not enough Hope", TextCatalog.shipped().text("blocked.notEnoughHope", Map.of()));
+    void withoutHostingThePhrasesComeFromTheTextsInUse() {
+        assertSame(TestCatalogs.texts(), TextCatalog.current());
+        assertEquals(TestCatalogs.texts().text("blocked.notEnoughHope", Map.of()), TextTemplates.notEnoughTrack("hope"));
     }
 
     /**
@@ -116,10 +110,11 @@ class TextCatalogTest {
     @Test
     void aFolderWithoutTextsGetsTheShippedOneAndHostingUsesASnapshot(@TempDir Path folder) throws Exception {
         assertTrue(TextCatalog.ensureFile(folder));
-        assertEquals(Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)), Files.readString(folder.resolve(TextCatalog.FILE)));
+        assertEquals(new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8), Files.readString(folder.resolve(TextCatalog.FILE)));
         assertTrue(!TextCatalog.ensureFile(folder));
-        String edited = Files.readString(folder.resolve(TextCatalog.FILE)).replace("\"Not enough Hope\"", "\"Too little Hope\"");
-        Files.writeString(folder.resolve(TextCatalog.FILE), edited);
+        com.fasterxml.jackson.databind.node.ObjectNode edited = (com.fasterxml.jackson.databind.node.ObjectNode) MAPPER.readTree(folder.resolve(TextCatalog.FILE).toFile());
+        edited.withObject("/texts").put("blocked.notEnoughHope", "Too little Hope");
+        Files.writeString(folder.resolve(TextCatalog.FILE), MAPPER.writeValueAsString(edited));
         Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 10000));
         TextCatalog snapshot = TextCatalog.forHosting(folder);
         try {
@@ -136,6 +131,7 @@ class TextCatalogTest {
         } finally {
             TextCatalog.releaseHosting(snapshot);
         }
-        assertEquals("Not enough Hope", TextTemplates.notEnoughTrack("hope"), "without hosting, the shipped texts");
+        assertEquals(TextCatalog.current().text("blocked.notEnoughHope", Map.of()), TextTemplates.notEnoughTrack("hope"), "without hosting, the texts in use");
+        assertTrue(!"Too little Hope".equals(TextTemplates.notEnoughTrack("hope")));
     }
 }

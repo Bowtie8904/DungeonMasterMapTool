@@ -1,0 +1,6 @@
+{
+ "id": "test-linked-lantern",
+ "name": "Test Linked Lantern",
+ "pairedWeapon": "test-linked-lantern",
+ "text": "An item linked to the weapon of the same id."
+}

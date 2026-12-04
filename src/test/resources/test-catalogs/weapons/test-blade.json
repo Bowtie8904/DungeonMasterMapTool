@@ -1,0 +1,17 @@
+{
+ "id": "test-blade",
+ "name": "Test Blade",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "starter": true
+}

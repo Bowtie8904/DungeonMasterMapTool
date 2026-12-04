@@ -17,12 +17,14 @@ class ActorEquipmentLightsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
-    void theLiveTorchGrantsTheCatalogLight() throws Exception {
-        // The maintained Torch weapon is a v2 tokenLight rule; a new torch row takes it and lights the token.
-        var items = (ObjectNode) LiveCatalogs.read("items");
-        var weapons = (ObjectNode) LiveCatalogs.read("weapons");
+    void aLinkedCatalogWeaponGrantsItsCatalogLight() throws Exception {
+        // A weapon linked to an item (the test catalogs' Test Linked Lantern) holds a v2 tokenLight rule; the weapon row the item
+        // adds takes it and lights the token with the step's settings. One linked weapon stands for every light-granting weapon.
+        var items = TestCatalogs.read("items");
+        var weapons = TestCatalogs.read("weapons");
+        var step = TestCatalogs.entry("weapons", "test-linked-lantern").path("automation").path("rules").get(0).path("steps").get(0);
         var sheet = (ObjectNode) MAPPER.readTree("""
-                {"inventory":[{"name":"Torch","type":"gear","qty":1}],"activeWeapons":[],"carriedWeapons":[]}
+                {"inventory":[{"name":"Test Linked Lantern","type":"gear","qty":1}],"activeWeapons":[],"carriedWeapons":[]}
                 """);
         CatalogSheets.refresh(sheet, List.of(items, weapons));
         var weapon = (ObjectNode) sheet.path("carriedWeapons").get(0);
@@ -32,13 +34,13 @@ class ActorEquipmentLightsTest {
         var token = DmProject.TokenInstance.builder().id("hero").x(10).y(20).build();
         assertTrue(ActorEquipmentLights.synchronize(token, sheet, 50));
         var light = token.getEquipmentLight();
-        assertEquals(300, light.getRange());
-        assertEquals("#FFB35C", light.getColor());
-        assertEquals(1, light.getIntensity());
-        assertTrue(light.isCastsShadows());
-        assertEquals(DmProject.RevealMode.WHILE_LIT, light.getRevealMode());
-        assertEquals(0.22, light.getFlicker().getStrength());
-        assertEquals(1.4, light.getFlicker().getSpeed());
+        assertEquals(50 * step.path("rangeTiles").asDouble(), light.getRange());
+        assertEquals(step.path("color").asText(), light.getColor());
+        assertEquals(step.path("brightness").asDouble(), light.getIntensity());
+        assertEquals(step.path("castsShadows").asBoolean(), light.isCastsShadows());
+        assertEquals(DmProject.RevealMode.valueOf(step.path("revealMode").asText()), light.getRevealMode());
+        assertEquals(step.path("flicker").asDouble(), light.getFlicker().getStrength());
+        assertEquals(step.path("flickerSpeed").asDouble(), light.getFlicker().getSpeed());
     }
 
     @Test

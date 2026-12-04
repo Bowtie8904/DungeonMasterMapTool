@@ -29,12 +29,6 @@ class CatalogFilesTest {
     }
 
     @Test
-    void acceptsAllMaintainedCatalogsIncludingNestedAutomationAndSubclassStages() throws Exception {
-        for (String category : CatalogFiles.CATEGORIES)
-            assertDoesNotThrow(() -> CatalogFiles.validate(CatalogFiles.read(Path.of("dmmap-daggerheart"), category).file(), category), category);
-    }
-
-    @Test
     void validatesOptionalClassBackgroundFieldsAndPreservesExistingClassContracts() throws Exception {
         ObjectNode catalog = file("""
                 [{"id":"class","name":"Example","kind":"class","domains":["Sage"],"startingHp":6,"startingEvasion":10}]
@@ -133,7 +127,7 @@ class CatalogFilesTest {
         var saved = CatalogFiles.createEntry(temp, "items", "  One (custom) ", copy);
         assertEquals("one-custom", saved.id(), "the id comes from the name, not from the request");
         assertEquals("items/one-custom.json", saved.file());
-        ObjectNode disk = LiveCatalogs.read(temp, "items");
+        ObjectNode disk = TestCatalogs.read(temp, "items");
         assertEquals(original.path("entries").get(0), disk.path("entries").get(0));
         assertEquals(original.path("entries").get(1), disk.path("entries").get(1));
         assertEquals(original.path("extension"), disk.path("extension"));
@@ -184,7 +178,7 @@ class CatalogFilesTest {
         assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "../items", "X",
                 copyOf("bard", "bard-copy", "Bard Copy"))).status());
         assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.readCopyable(temp, "../items")).status());
-        assertEquals(classes, LiveCatalogs.read(temp, "classes"));
+        assertEquals(classes, TestCatalogs.read(temp, "classes"));
     }
 
     /**
@@ -239,7 +233,7 @@ class CatalogFilesTest {
                 rejected.getMessage());
         invalid.putObject("automation").put("actions", "not a list");
         assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", "New", invalid));
-        assertEquals(original, LiveCatalogs.read(temp, "items"));
+        assertEquals(original, TestCatalogs.read(temp, "items"));
         assertFalse(Files.exists(temp.resolve("items").resolve("new.json")));
     }
 
@@ -418,14 +412,6 @@ class CatalogFilesTest {
         assertEquals(400, duplicate.status());
         assertTrue(duplicate.getMessage().startsWith("items.json entries[0] (id \"one\", name \"One\"): /entries/0/automation/rules: "
                 + "Duplicate JSON key \"rules\" at character "), duplicate.getMessage());
-    }
-
-    @Test
-    void maintainedCatalogFilesValidateAsMixedEnvelopesFromTheirText() throws Exception {
-        for (String category : CatalogFiles.CATEGORIES) {
-            CatalogFiles.Document document = CatalogFiles.read(Path.of("dmmap-daggerheart"), category);
-            assertDoesNotThrow(() -> CatalogFiles.validate(document.file(), category, document.bytes()), category);
-        }
     }
 
     /** A hand edit that lands while an entry write is staged (after the first recheck) is detected right before the swap and kept. */

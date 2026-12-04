@@ -1,0 +1,10 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "consumables",
+ "label": "Consumables",
+ "order": [
+  "test-healing-draught",
+  "test-buff-draught"
+ ]
+}

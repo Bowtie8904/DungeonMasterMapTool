@@ -1,0 +1,11 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "domain-cards",
+ "label": "Domain Cards",
+ "order": [
+  "test-pool-card",
+  "test-pool-reader-card",
+  "test-plain-card"
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "id": "test-reloading-weapon",
+ "name": "Test Reloading Weapon",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Test Reloading",
+  "text": "After an attack, roll a d6; on a 1 the weapon must be reloaded."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "reloading",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "reloading",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "fail": 1
+     }
+    ]
+   }
+  ]
+ }
+}

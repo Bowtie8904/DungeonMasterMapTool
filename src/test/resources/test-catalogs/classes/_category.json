@@ -1,0 +1,13 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "classes",
+ "label": "Classes",
+ "order": [
+  "test-class",
+  "test-class-test-path-foundation",
+  "test-class-test-path-specialization",
+  "test-class-test-path-mastery",
+  "test-class-elemental-path-foundation"
+ ]
+}

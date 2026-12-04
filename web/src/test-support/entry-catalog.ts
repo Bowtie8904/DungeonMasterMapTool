@@ -1,3 +1,4 @@
+// @deprecated Production data: only for production-data-validity.test.ts. Tests use test-support/test-catalogs.ts (see docs/DEVELOPMENT.md, "Test data").
 // Test helper: the maintained catalogs (dmmap-daggerheart/<category>/<entry>.json, one file per entry) and the rules and
 // steps inside them, for the descriptor, context and summary tests.
 import { readdirSync, readFileSync } from 'node:fs';

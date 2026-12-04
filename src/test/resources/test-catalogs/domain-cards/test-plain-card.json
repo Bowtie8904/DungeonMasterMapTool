@@ -1,0 +1,9 @@
+{
+ "id": "test-plain-card",
+ "name": "Test Plain Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 2,
+ "recall": 1,
+ "text": "A card without automation."
+}
