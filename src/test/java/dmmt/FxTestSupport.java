@@ -35,6 +35,18 @@ public final class FxTestSupport {
         }
     }
 
+    /**
+     * Stops the adjacent-level prefetch and the level previews and waits for the image work already running, so a
+     * test's temporary map files are no longer open when JUnit deletes them. Call it at the end of a test that opened
+     * a multilevel map.
+     */
+    static void finishBackgroundMapWork(DungeonMasterMapToolApplication app) throws java.io.IOException {
+        app.mapSession.stopPrefetch();
+        app.multiLevel.levelPreviews.close();
+        // The image lane has one worker: a foreground task runs only after the task in progress ended.
+        dmmt.service.WorkScheduler.shared().run(dmmt.service.WorkScheduler.Kind.IMAGE, () -> null);
+    }
+
     /** The remote session and workspace parts, named as in the class that owns them. */
     static Object remotePart(DungeonMasterMapToolApplication app, String name) {
         return switch (name) {

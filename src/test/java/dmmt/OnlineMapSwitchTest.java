@@ -476,8 +476,9 @@ class OnlineMapSwitchTest {
             app.switchProject(loaded.project(), loaded.levelFile(), level);
         }
 
-        void close() {
+        void close() throws java.io.IOException {
             controller.stop();
+            FxTestSupport.finishBackgroundMapWork(app);
             Tuning.reset();
         }
 
