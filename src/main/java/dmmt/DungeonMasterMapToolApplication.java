@@ -114,6 +114,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final OverlayControls overlayControls = new OverlayControls();
     final TextControls textControls = new TextControls();
     final ControlsSync controlsSync = new ControlsSync();
+    final PlayerViewControls playerControls = new PlayerViewControls();
     DmControlApi controlApi;
     RemoteOperationLink remoteOperationLink;
     RemoteMaps remoteMapsHost;
@@ -141,8 +142,6 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
 
     boolean stopping;
 
-    Label playerOutputLabel;
-    ComboBox<String> playerScreenSelector;
     Stage primaryStage;
     MapLibraryService mapLibrary;
     MapBrowser mapBrowser;
@@ -162,8 +161,6 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final CompendiumWindow compendiumWindow = new CompendiumWindow();
 
     final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
-    boolean showPlayerGrid = prefs.get(AppPreferences.PLAYER_SHOW_GRID);
-    boolean showScaleTestSquare;
     HandoutWindow handoutWindow;
     HandoutWindow retainedLocalHandoutWindow;
     RemoteHandoutSession remoteHandoutHost;
@@ -595,7 +592,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             new MapContextMenu(mapView), this);
     final SessionContext session = new SessionContext(state, editorHistory, background, projectService, this,
             ControllerHosts.workspace(this));
-    final PlayerWindowController playerWindow = new PlayerWindowController(this);
+    final PlayerWindowController playerWindow = new PlayerWindowController(session, renderer, pointer, prefs,
+            playerControls, controlsSync, ControllerHosts.playerWindow(this));
     final ImageLayerImport imageImport = new ImageLayerImport(this);
     final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
     final WallPortalEditing wallEditing = new WallPortalEditing(editing, EditingHosts.walls(this));

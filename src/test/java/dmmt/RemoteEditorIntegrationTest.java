@@ -495,12 +495,12 @@ class RemoteEditorIntegrationTest {
             assertNull(f.client.playerWindow.playerCanvas);
             assertNull(f.client.playerWindow.playerStage);
             f.client.playerWindow.controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, true, 0);
-            assertTrue((boolean) f.host.app.showScaleTestSquare);
+            assertTrue((boolean) f.host.app.playerWindow.showScaleTestSquare);
         });
         onFx(() -> {
             var f = fixture.get();
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-            assertTrue((boolean) f.client.showScaleTestSquare);
+            assertTrue((boolean) f.client.playerWindow.showScaleTestSquare);
             int history = f.host.app.editorHistory.undoEntries().size();
             f.client.canvas.addPing(125.0, 200.0);
             assertEquals(1, f.host.project.getActivePings().size());

@@ -74,14 +74,10 @@ final class ControlsPanel {
     Button redoButton;
     ToggleButton sessionToggle;
     ToggleButton onlineToggle;
-    ToggleButton scaleTestToggle;
     ToggleButton pingToggle;
     ToggleButton laserToggle;
     ToggleButton wallLayerToggle;
     ToggleButton imageLockToggle;
-    ToggleButton playerWindowToggle;
-    ToggleButton playerGridToggle;
-    Slider gridOpacitySlider;
     Spinner<Double> screenInchesSpinner;
     Spinner<Double> tileInchesSpinner;
     ToggleGroup measureGroup;
@@ -93,7 +89,6 @@ final class ControlsPanel {
     ToggleButton fogToggleButton;
     Slider playerZoomSlider;
     Label playerZoomValue;
-    ToggleButton freezePlayerButton;
     final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
     final Map<String, ControlSection> dmSections = new LinkedHashMap<>();
     ToggleButton compendiumButton;
@@ -558,8 +553,8 @@ final class ControlsPanel {
             if (playerZoomSlider != null) {
                 playerZoomSlider.setValue(app.state.getProject().getViews().getPlayerZoomStep());
             }
-            if (freezePlayerButton != null) {
-                freezePlayerButton.setSelected(app.remoteWorkspace.remoteWorkspaceReplica == null
+            if (app.playerControls.freezeToggle != null) {
+                app.playerControls.freezeToggle.setSelected(app.remoteWorkspace.remoteWorkspaceReplica == null
                         ? app.playerWindow.frozenPlayerProject != null : app.state.getProject().getViews().isPlayerFrozen());
             }
             app.imageLayers.updateImageLockToggle();

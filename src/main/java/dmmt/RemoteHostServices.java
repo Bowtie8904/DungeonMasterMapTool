@@ -57,8 +57,8 @@ final class RemoteHostServices {
                     switch (request.action()) {
                         case WINDOW -> { if (request.enabled()) app.playerWindow.openPlayerWindow(); else app.playerWindow.closePlayerWindow(); }
                         case SCALE_TEST -> {
-                            app.showScaleTestSquare = request.enabled();
-                            if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
+                            app.playerWindow.showScaleTestSquare = request.enabled();
+                            if (app.playerControls.scaleTestToggle != null) app.playerControls.scaleTestToggle.setSelected(app.playerWindow.showScaleTestSquare);
                         }
                         case SCREEN -> {
                             app.prefs.set(AppPreferences.PLAYER_SCREEN_INDEX, request.screenIndex());

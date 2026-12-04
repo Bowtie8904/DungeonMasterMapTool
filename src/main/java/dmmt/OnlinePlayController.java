@@ -263,7 +263,7 @@ final class OnlinePlayController {
         @Override public String levelId() {
             return app.state.getMultiLevelManifest() != null && app.state.getCurrentLevelId() != null ? app.state.getCurrentLevelId() : app.state.getProject().getId();
         }
-        @Override public boolean showGrid() { return app.showPlayerGrid; }
+        @Override public boolean showGrid() { return app.playerWindow.showPlayerGrid; }
         @Override public String mapName() {
             return app.state.getProjectFile() == null ? "" : MapBrowser.displayName(app.state.getMultiLevelFile() != null ? app.state.getMultiLevelFile() : app.state.getProjectFile());
         }

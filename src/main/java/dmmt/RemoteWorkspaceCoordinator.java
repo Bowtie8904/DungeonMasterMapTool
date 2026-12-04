@@ -168,7 +168,7 @@ final class RemoteWorkspaceCoordinator {
                 app.state.getCurrentLevelId(), app.editorHistory.undoEntries(), app.editorHistory.redoEntries(), app.editorHistory.version(), app.mapSession.savedFingerprint,
                 app.state.getActiveTool(), app.state.getSelectedTokenId(), app.state.getSelectedLayer(), app.state.getSelectedLight(), app.state.getSelectedOverlayId(), app.state.getSelectedTextId(),
                 Set.copyOf(app.state.getGroupKeys()), app.playerWindow.frozenPlayerProject, app.playerWindow.frozenPlayerProjectFile, app.playerWindow.frozenPlayerCamera,
-                app.showScaleTestSquare, app.pointer.laserToolActive, app.pointer.pingArmed);
+                app.playerWindow.showScaleTestSquare, app.pointer.laserToolActive, app.pointer.pingArmed);
         app.playerWindow.closePlayerWindow();
         if (app.handoutWindow != null) {
             app.handoutWindow.close();
@@ -299,7 +299,7 @@ final class RemoteWorkspaceCoordinator {
         app.playerWindow.frozenPlayerProject = local.frozenProject();
         app.playerWindow.frozenPlayerProjectFile = local.frozenFile();
         app.playerWindow.frozenPlayerCamera = local.frozenCamera();
-        app.showScaleTestSquare = local.scaleTest();
+        app.playerWindow.showScaleTestSquare = local.scaleTest();
         app.state.setProjectFile(local.file());
         app.state.setMultiLevelFile(local.manifestFile());
         app.state.setMultiLevelManifest(local.manifest());
@@ -334,7 +334,7 @@ final class RemoteWorkspaceCoordinator {
         app.controls.syncControlsFromProject();
         app.playerWindow.refreshPlayerScreenSelector();
         app.playerWindow.syncPlayerWindowToggle();
-        if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
+        if (app.playerControls.scaleTestToggle != null) app.playerControls.scaleTestToggle.setSelected(app.playerWindow.showScaleTestSquare);
         app.multiLevel.updateLevelSwitcher();
         app.mapSession.updateWindowTitle();
         if (app.mapBrowser != null) {
