@@ -35,7 +35,7 @@ import { isObject } from '../automation-v2/diagnostics';
 import type { JsonValue, RollContextData } from '../automation-v2/evaluate';
 import { dialogInteractions } from '../automation-v2/interactions';
 import {
-  CANCELLED, cryptoDie, poolDefinitionByKey, ruleCondition, runRule, sourcePoolLabel, type Interactions, type Operation,
+  CANCELLED, counterUses, cryptoDie, poolDefinitionByKey, rollMatches, ruleCondition, runRule, sourcePoolLabel, type Interactions, type Operation,
   type RollMeta, type RuntimeContext, type RuntimeDiagnostic, type RuntimeSource, type WorkflowState,
 } from '../automation-v2/runtime';
 import {
@@ -46,6 +46,8 @@ import {
 import { ruleText } from '../automation-v2/required-texts';
 import { formatText } from '../daggerheart/texts';
 import type { Rule } from '../automation-v2/schema';
+import { isRollRewardRule } from '../automation-v2/validate';
+import { buildCondition, parseCondition } from './expressions';
 import type { LogEntry } from '../chat';
 import type { ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
 import { randomId } from '../random-id';
@@ -53,7 +55,7 @@ import type { EditorHttp } from './host-api';
 import { describeTrigger, summarizeRule, summarizeSteps, summaryNames } from './summary';
 import { STEPS } from './descriptors';
 import { SITUATIONS, TEST_WORDS, words, type SituationId } from './editor-words';
-import { SAMPLE_CHARACTERS, SAMPLE_SETUP, stageForLevel, type SampleCharacter } from './test-samples';
+import { allyOf, SAMPLE_CHARACTERS, SAMPLE_IDS, SAMPLE_SETUP, stageForLevel, type SampleCharacter } from './test-samples';
 
 // ------------------------------------------------------------------------------------------------------------ catalogs
 
@@ -108,12 +110,20 @@ export interface TestSettings {
   /** The Difficulty of a test roll ('' unknown). */
   difficulty: string;
   situation: SituationId;
+  /**
+   * Who makes the roll in chat when the entry reacts to both the character's own rolls and other characters' rolls ("Who rolls").
+   * '' is the default: the character itself, or the ally when the entry only reacts to other characters' rolls (`rollerOf`).
+   */
+  roller: '' | Roller;
 }
+
+/** Who makes a test roll: the sample character holding the entry, or its ally (`allyOf`). */
+export type Roller = 'self' | 'ally';
 
 export function defaultSettings(sample: SampleCharacter = SAMPLE_CHARACTERS[0]): TestSettings {
   return { sample: sample.id, className: '', level: sample.level, hope: SAMPLE_SETUP.hope, stress: SAMPLE_SETUP.stress,
     hp: SAMPLE_SETUP.hp, armorMarked: SAMPLE_SETUP.armorMarked, weapon: '', fear: SAMPLE_SETUP.fear, dice: '', answers: 'auto',
-    difficulty: String(SAMPLE_SETUP.difficulty), situation: 'action' };
+    difficulty: String(SAMPLE_SETUP.difficulty), situation: 'action', roller: '' };
 }
 
 export const sampleOf = (id: string): SampleCharacter => SAMPLE_CHARACTERS.find(item => item.id === id) ?? SAMPLE_CHARACTERS[0];
@@ -142,6 +152,32 @@ export interface Sandbox {
   missing: string[];
   /** What earlier runs of this test changed (the sandbox's own commit); undefined before the first run. */
   state?: WorkflowState;
+  /** The ally whose rolls the entry's behaviours for other characters' rolls are tried on (another sample, without the entry). */
+  ally: CharacterSheet;
+  /** Whether the entry's roll behaviours react to the character's own rolls, and to other characters' rolls. */
+  audiences: { own: boolean; others: boolean };
+}
+
+/** Which rolls the roll behaviours of `own` react to: `self` and `any` the character's own, `ally`, `otherPlayer` and `any` others'. */
+function rollAudiences(own: readonly OwnSource[]): Sandbox['audiences'] {
+  const audiences = { own: false, others: false };
+  for (const item of own) for (const rule of item.source.automation.rules) {
+    if (rule.trigger.type !== 'roll') continue;
+    const audience = rule.trigger.audience ?? 'self';
+    if (audience === 'self' || audience === 'any') audiences.own = true;
+    if (audience !== 'self') audiences.others = true;
+  }
+  return audiences;
+}
+
+/**
+ * Who makes the test roll: the ally when the entry only reacts to other characters' rolls, the GM's choice ("Who rolls") when it
+ * reacts to both, else the character itself.
+ */
+export function rollerOf(box: Pick<Sandbox, 'audiences' | 'settings'>): Roller {
+  const { own, others } = box.audiences;
+  if (others && !own) return 'ally';
+  return others && box.settings.roller === 'ally' ? 'ally' : 'self';
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -305,7 +341,10 @@ export function buildSandbox(catalogs: TestCatalogs, category: string, working: 
       if (problem) ownProblems.push({ text: words(TEST_WORDS.sourceProblem, { name: holder.name }), technical: problem.message });
     }
   }
-  return { catalogs, category, entry, settings, character: sheet, without, placement, sources, own, problems: ownProblems, missing };
+  // The ally is a plain sample (no category: the entry is not placed on it).
+  const { sheet: ally } = buildSheet(catalogs, '', entry, defaultSettings(allyOf(settings.sample)));
+  return { catalogs, category, entry, settings, character: sheet, without, placement, sources, own, problems: ownProblems, missing,
+    ally, audiences: rollAudiences(own) };
 }
 
 // ------------------------------------------------------------------------------------------------------------ dice
@@ -360,6 +399,11 @@ export interface RunResult {
   chat: LogEntry[];
   /** The roll this run posted, whose after-roll behaviours can be tried next. */
   posted?: PostedRoll;
+  /**
+   * The roll in chat as an after-roll run changed it (its new Hope or Fear, which the host sets in play): the chat preview shows
+   * this card in place of the one with the same id, and `posted` is the changed roll.
+   */
+  rollUpdate?: RollMessage;
 }
 
 /** How a resource of a change or spend is called in words; never an id (an unnamed one is "a resource of this entry"). */
@@ -515,7 +559,8 @@ function noteFor(rule: Rule): keyof typeof TEST_WORDS.notes | undefined {
       if ((trigger.timing ?? 'action') !== 'action') return 'restAction';
       return rule.presentation?.hidden ? 'hiddenAction' : undefined;
     case 'passive': return undefined;
-    case 'roll': return undefined;
+    // A roll dialog lists only the roller's own sheet: an option for another character's roll is never offered.
+    case 'roll': return trigger.phase === 'before' && (trigger.audience === 'ally' || trigger.audience === 'otherPlayer') ? 'beforeOthers' : undefined;
     case 'event': return 'event';
     case 'watch': return 'watch';
     case 'claim': return 'claim';
@@ -561,6 +606,8 @@ interface RunEnv {
   rollTitle?: string;
   rollSource?: RollSource;
   posted?: PostedRoll;
+  /** The roll in chat as the run's after-roll changes left it (`RunResult.rollUpdate`). */
+  rollUpdate?: RollMessage;
 }
 
 const firstIds = <T>(items: readonly T[], min: number, max: number, id: (item: T) => string) =>
@@ -568,7 +615,26 @@ const firstIds = <T>(items: readonly T[], min: number, max: number, id: (item: T
 
 /** The sample's chat message stub (who posts it and when). */
 function sender(box: Sandbox) {
-  return { id: randomId(), ts: Date.now(), fromId: 'sample', from: box.character.name };
+  return { id: randomId(), ts: Date.now(), fromId: SAMPLE_IDS.player, from: box.character.name };
+}
+
+/** The ally's: another player's character (`actorId` makes the sample's sheet read it as another character's roll). */
+function allySender(box: Sandbox) {
+  return { fromId: SAMPLE_IDS.ally, from: box.ally.name, actorId: SAMPLE_IDS.ally };
+}
+
+/**
+ * A roll in chat as the sample's sheet sees it (`postedRoll`): its own roll, or the ally's roll with the identity the host stores
+ * on it, seen by the sample's player (another player than the ally's, so `otherPlayer` behaviours match too).
+ */
+function seenRoll(box: Sandbox, message: RollMessage): PostedRoll | undefined {
+  return postedRoll(box.character, message, undefined, SAMPLE_IDS.player, SAMPLE_IDS.player);
+}
+
+/** The host's `rollIdentity` of a roll the ally made with `weapon` (RollIdentity.java): its own weapon. */
+function allyIdentity(weapon: Weapon | undefined): RollMessage['rollIdentity'] {
+  return weapon ? { weapon: { name: weapon.name, range: weapon.range, damageType: weapon.damageType, own: true,
+    slot: weapon.slot === 'Secondary' ? 'secondary' : 'primary' } } : undefined;
 }
 
 /** A roll card of contributions, rolled with the sandbox dice, as the roll owner would post it (the host rolls it in play). */
@@ -715,9 +781,24 @@ function reportEntry(box: Sandbox, own: OwnSource, rule: Rule, result: Completed
   return { kind: 'chat', m: message };
 }
 
+/**
+ * The roll in chat with the new Hope or Fear of an after-roll run's `rollOutcome`, as the host sets it in play (the message's
+ * `outcome`; dice and total stay). Undefined when the run does not change the outcome.
+ */
+function outcomeChanged(posted: PostedRoll, operations: readonly Operation[]): RollMessage | undefined {
+  const last = operations.filter(op => op.type === 'rollOutcome').at(-1);
+  const outcome = last?.outcome === 'hope' || last?.outcome === 'fear' ? last.outcome : undefined;
+  return outcome && posted.message.kind === 'duality' ? { ...posted.message, outcome } : undefined;
+}
+
 /** Notes for what the host does with a completed run in play. */
-function hostNotes(rule: Rule, operations: readonly Operation[], trace: TraceEntry[], phase?: 'after'): void {
-  if (phase === 'after' && operations.some(isPostedRollChange)) trace.push({ text: TEST_WORDS.postedRollHost, tone: 'info' });
+function hostNotes(rule: Rule, operations: readonly Operation[], trace: TraceEntry[], phase?: 'after', shown?: RollMessage): void {
+  if (phase === 'after' && operations.some(isPostedRollChange)) {
+    const others = operations.some(op => isPostedRollChange(op) && op.type !== 'rollOutcome');
+    if (shown && !others) trace.push({ text: words(TEST_WORDS.postedOutcomeShown,
+      { outcome: shown.outcome === 'fear' ? TEST_WORDS.outcomeFear : TEST_WORDS.outcomeHope }), tone: 'info' });
+    else trace.push({ text: shown ? TEST_WORDS.postedRollPartly : TEST_WORDS.postedRollHost, tone: 'info' });
+  }
   if (rule.invite) trace.push({ text: TEST_WORDS.inviteHost, tone: 'info' });
   if (rule.followUp) trace.push({ text: TEST_WORDS.followUpHost, tone: 'info' });
 }
@@ -773,10 +854,17 @@ async function finishRun(env: RunEnv, ctx: RuntimeContext, own: OwnSource, rule:
   const report = reportEntry(box, own, rule, result, runs);
   if (report) env.chat.push(report);
   else env.trace.push({ text: TEST_WORDS.noReport, tone: 'info' });
-  hostNotes(rule, result.operations, env.trace, posted ? 'after' : undefined);
+  const changed = posted && outcomeChanged(posted, result.operations);
+  hostNotes(rule, result.operations, env.trace, posted ? 'after' : undefined, changed);
   box.state = clone(result.state);
+  if (changed) {
+    env.rollUpdate = changed;
+    const repost = seenRoll(box, changed);
+    if (repost) env.posted = repost;
+  }
   env.trace.push({ text: TEST_WORDS.finished, tone: 'ok' });
-  return { status: 'completed', trace: env.trace, chat: env.chat, ...env.posted && { posted: env.posted } };
+  return { status: 'completed', trace: env.trace, chat: env.chat, ...env.posted && { posted: env.posted },
+    ...env.rollUpdate && { rollUpdate: env.rollUpdate } };
 }
 
 // ------------------------------------------------------------------------------------------------------------ rolls
@@ -792,6 +880,8 @@ export interface RollSituation {
   views: RollRuleView[];
   /** What the entry's passive behaviours add to this roll by themselves. */
   passive: RollContribution[];
+  /** Who makes the roll (`rollerOf`): on the ally's roll the entry offers no options and adds nothing by itself. */
+  roller: Roller;
 }
 
 const DUALITY: ReadonlySet<SituationId> = new Set(['action', 'attack', 'spellcast', 'reaction']);
@@ -802,12 +892,10 @@ function highestTrait(c: CharacterSheet): TraitName {
 
 /** The roll of a situation ("an attack roll with the equipped weapon"), and the entry's options for it. */
 export async function rollSituation(box: Sandbox, situation: SituationId): Promise<RollSituation> {
+  const roller = rollerOf(box);
+  if (roller === 'ally') return allySituation(box, situation);
   const c = box.character;
-  const weapon = situation === 'attack' || situation === 'weaponDamage' ? activeWeapons(c)[0] : undefined;
-  const spellcast = c.traits.find(trait => trait.spellcast)?.name;
-  const trait: TraitName | undefined = !DUALITY.has(situation) ? undefined
-    : situation === 'attack' && weapon && TRAIT_ORDER.includes(weapon.trait) ? weapon.trait
-    : situation === 'spellcast' ? spellcast ?? highestTrait(c) : highestTrait(c);
+  const { weapon, trait } = rollBasics(c, situation);
   const card = box.category === 'domain-cards' ? [`card:${box.entry.name}`] : [];
   const tags = situation === 'weaponDamage' ? ['damage', ...weapon?.damageType === 'magic' ? ['magicdamage'] : []]
     : situation === 'spellDamage' ? ['damage', 'spelldamage', ...card]
@@ -822,7 +910,32 @@ export async function rollSituation(box: Sandbox, situation: SituationId): Promi
   const without = new Set(rollBonus(box.without, tags, weapon && activeWeapons(box.without)[0], true, { tags }).contributions
     .map(part => `${part.label}|${part.expression}`));
   return { roll, meta, tags, ...weapon && { weapon }, ...trait && { trait }, ...rollSource && { rollSource }, views,
-    passive: withEntry.filter(part => !without.has(`${part.label}|${part.expression}`)) };
+    passive: withEntry.filter(part => !without.has(`${part.label}|${part.expression}`)), roller };
+}
+
+/** The weapon and trait of a situation's roll by `c`. */
+function rollBasics(c: CharacterSheet, situation: SituationId): { weapon?: Weapon; trait?: TraitName } {
+  const weapon = situation === 'attack' || situation === 'weaponDamage' ? activeWeapons(c)[0] : undefined;
+  const spellcast = c.traits.find(trait => trait.spellcast)?.name;
+  const trait: TraitName | undefined = !DUALITY.has(situation) ? undefined
+    : situation === 'attack' && weapon && TRAIT_ORDER.includes(weapon.trait) ? weapon.trait
+    : situation === 'spellcast' ? spellcast ?? highestTrait(c) : highestTrait(c);
+  return { ...weapon && { weapon }, ...trait && { trait } };
+}
+
+/**
+ * The ally's roll of a situation. The ally's roll dialog shows only the ally's own options (the entry is on the sample's sheet),
+ * so the entry offers nothing before it; its behaviours for other characters' rolls show on the roll in chat.
+ */
+function allySituation(box: Sandbox, situation: SituationId): RollSituation {
+  const c = box.ally;
+  const { weapon, trait } = rollBasics(c, situation);
+  const tags = situation === 'weaponDamage' ? ['damage', ...weapon?.damageType === 'magic' ? ['magicdamage'] : []]
+    : situation === 'spellDamage' ? ['damage', 'spelldamage']
+    : [situation === 'reaction' ? 'reaction' : 'action', `trait:${trait}`, ...situation === 'attack' ? ['attack'] : [],
+      ...situation === 'spellcast' ? ['spellcast'] : []];
+  const { roll, meta } = sheetRollEventFor(c, tags, weapon, undefined, situation === 'weaponDamage' ? 'hope' : undefined);
+  return { roll, meta, tags, ...weapon && { weapon }, ...trait && { trait }, views: [], passive: [], roller: 'ally' };
 }
 
 function sheetRollEventFor(c: CharacterSheet, tags: string[], weapon: Weapon | undefined, rollSource: RollSource | undefined,
@@ -841,6 +954,7 @@ export interface OptionPick { view: RollRuleView; checked: boolean; amount?: num
 export async function makeRoll(box: Sandbox, situation: RollSituation, picks: readonly OptionPick[], id: SituationId): Promise<RunResult> {
   const c = box.character;
   const env: RunEnv = { box, dice: new TestDice(box.settings.dice), trace: [], chat: [] };
+  if (situation.roller === 'ally') return allyRoll(env, situation, id);
   env.trace.push({ text: words(TEST_WORDS.rolling, { situation: SITUATIONS[id] }), tone: 'info' });
   for (const part of situation.passive) env.trace.push({ text: words(TEST_WORDS.passivePart, { label: part.label, amount: part.expression }), tone: 'ok' });
   const base = sandboxContext(box);
@@ -902,9 +1016,47 @@ export async function makeRoll(box: Sandbox, situation: RollSituation, picks: re
   diceTrace(env.dice, start, env.trace);
   env.chat.push({ kind: 'roll', m: message });
   box.state = clone(staged);
-  const posted = postedRoll(c, message);
+  const posted = seenRoll(box, message);
   env.trace.push({ text: words(TEST_WORDS.rolled, { total: message.total }), tone: 'ok' });
-  if (posted) await automaticAfterRoll(env, posted);
+  return finishRoll(env, posted);
+}
+
+/** The ally makes the situation's roll with its own sheet; the entry (on the sample's sheet) reacts to it in chat. */
+async function allyRoll(env: RunEnv, situation: RollSituation, id: SituationId): Promise<RunResult> {
+  const box = env.box;
+  const ally = box.ally;
+  env.trace.push({ text: words(TEST_WORDS.allyRolling, { ally: ally.name, name: box.character.name, situation: SITUATIONS[id] }), tone: 'info' });
+  env.trace.push({ text: TEST_WORDS.allyOptions, tone: 'info' });
+  const duality = DUALITY.has(id);
+  const bonus = rollBonus(ally, situation.tags, situation.weapon, true, { tags: situation.tags });
+  let contributions: RollContribution[] = duality ? [...dualityParts(ally, situation.trait), ...bonus.contributions]
+    : id === 'weaponDamage' && situation.weapon ? [...damageContributions(ally, situation.weapon, bonus), ...bonus.contributions]
+    : bonus.contributions;
+  if (!contributions.length) contributions = [{ label: SITUATIONS[id], expression: '0' }];
+  const difficulty = duality ? difficultyOf(box.settings) : undefined;
+  const identity = allyIdentity(situation.weapon);
+  const start = env.dice.rolled.length;
+  const message = rollCard(env, contributions, { kind: duality ? 'duality' : 'damage', source: situation.tags.join(','),
+    ...difficulty !== undefined && { difficulty }, ...situation.weapon && { weapon: situation.weapon.name }, ...allySender(box),
+    ...identity && { rollIdentity: identity } });
+  diceTrace(env.dice, start, env.trace);
+  env.chat.push({ kind: 'roll', m: message });
+  env.trace.push({ text: words(TEST_WORDS.rolled, { total: message.total }), tone: 'ok' });
+  return finishRoll(env, seenRoll(box, message));
+}
+
+/** After a roll is in chat: the entry's automatic after-roll behaviours run, and the trace says what its chat card offers and why. */
+async function finishRoll(env: RunEnv, posted: PostedRoll | undefined): Promise<RunResult> {
+  if (posted) {
+    await automaticAfterRoll(env, posted);
+    const update = env.rollUpdate;
+    if (update) {
+      env.chat = env.chat.map(entry => entry.kind === 'roll' && entry.m.id === update.id ? { kind: 'roll', m: update } : entry);
+      posted = env.posted ?? posted;
+      env.rollUpdate = undefined;
+    }
+    env.trace.push(...await afterRollReasons(env.box, posted));
+  }
   env.trace.push({ text: TEST_WORDS.finished, tone: 'ok' });
   return { status: 'completed', trace: env.trace, chat: env.chat, ...posted && { posted } };
 }
@@ -912,6 +1064,90 @@ export async function makeRoll(box: Sandbox, situation: RollSituation, picks: re
 /** The entry's after-roll behaviours for a roll in chat, as its chat card offers them (automatic ones run by themselves). */
 export async function afterRollViews(box: Sandbox, posted: PostedRoll): Promise<RollRuleView[]> {
   return rollTriggerViews(sandboxContext(box), box.own.map(item => item.source), posted.roll, posted.meta, labelsOf(box));
+}
+
+/** Whether a roll in chat was made by the ally (not the sample holding the entry). */
+export const allyRolled = (posted: PostedRoll): boolean => posted.message.actorId === SAMPLE_IDS.ally;
+
+/**
+ * Why each optional after-roll behaviour of the entry is, or is not, a button on the roll in chat, in plain words: offered (on an
+ * ally's roll: and where it shows in play), shown but blocked, or not offered because of the kind of roll, who made it, which part
+ * of its condition does not hold, or its uses. The chat card itself only shows the buttons, as in play.
+ */
+export async function afterRollReasons(box: Sandbox, posted: PostedRoll): Promise<TraceEntry[]> {
+  const ctx = sandboxContext(box);
+  const views = await afterRollViews(box, posted);
+  const out: TraceEntry[] = [];
+  const holder = box.character.name;
+  const allyRoll = allyRolled(posted);
+  const roller = allyRoll ? box.ally.name : holder;
+  for (const own of box.own) own.source.automation.rules.forEach((rule, i) => {
+    const trigger = rule.trigger;
+    if (trigger.type !== 'roll' || trigger.phase !== 'after' || trigger.activation === 'automatic' || isRollRewardRule(rule)) return;
+    if (rule.presentation?.hidden) return;
+    const name = ruleText(rule, 'label');
+    const place = { source: own.pointer, rule: `${own.pointer}/rules/${i}` };
+    const view = views.find(item => item.source.key === own.source.key && item.rule.id === rule.id);
+    if (view) {
+      out.push(view.blocker ? { text: words(TEST_WORDS.afterBlocked, { name, reason: view.blocker }), tone: 'stop', place }
+        : { text: allyRoll ? words(TEST_WORDS.afterOfferedAlly, { name, holder, ally: box.ally.name }) : words(TEST_WORDS.afterOffered, { name }),
+          tone: 'ok', place });
+      return;
+    }
+    const when = summarizeRule(rule, { names: summaryNames(own.source.automation) }).when;
+    const audience = trigger.audience ?? 'self';
+    if (!rollMatches({ ...trigger, audience: 'any', scope: 'any' }, posted.roll, posted.meta, ctx.actor, own.source.key)
+      || !rollMatches({ ...trigger, audience: 'any' }, posted.roll, posted.meta, ctx.actor, own.source.key)) {
+      out.push({ text: words(TEST_WORDS.notOfferedKind, { name, when }), tone: 'info', place });
+      return;
+    }
+    if (!rollMatches(trigger, posted.roll, posted.meta, ctx.actor, own.source.key)) {
+      // With both kinds of behaviours, "Who rolls" picks the other roller.
+      const hint = !(box.audiences.others && box.audiences.own) ? ''
+        : audience === 'self' ? words(TEST_WORDS.notOfferedPickSelf, { name: words(TEST_WORDS.rollerSelf, { name: holder }) })
+        : words(TEST_WORDS.notOfferedPickAlly, { ally: words(TEST_WORDS.rollerAlly, { name: box.ally.name }) });
+      out.push({ text: words(TEST_WORDS.notOfferedRoller, { name, when, roller }) + hint, tone: 'stop', place });
+      return;
+    }
+    const failed = conditionParts(ctx, own, rule, { roll: posted.roll });
+    if (failed.length) {
+      out.push(...failed.map((part): TraceEntry => ({ text: words(part.error ? TEST_WORDS.notOfferedConditionError : TEST_WORDS.notOfferedCondition,
+        { name, condition: part.text }), tone: 'stop', place, ...part.technical && { technical: part.technical } })));
+      return;
+    }
+    const use = rule.steps.find(step => step.type === 'use') as { counter?: string } | undefined;
+    const uses = use?.counter ? counterUses(ctx, own.source, use.counter) : undefined;
+    out.push({ text: words(uses?.ok && uses.used >= uses.max ? TEST_WORDS.notOfferedUsedUp : TEST_WORDS.notOfferedNothing, { name }),
+      tone: 'stop', place });
+  });
+  return out;
+}
+
+/**
+ * The parts of a rule's condition that do not hold, in plain words (CE2): each part of an "all of" condition on its own, else the
+ * whole condition. A part the game cannot evaluate is listed with `error`.
+ */
+function conditionParts(ctx: RuntimeContext, own: OwnSource, rule: Rule, event: Record<string, unknown>):
+  Array<{ text: string; error?: true; technical?: string }> {
+  if (rule.condition === undefined) return [];
+  const whole = ruleCondition(ctx, own.source, rule, event);
+  if (whole.ok && whole.value) return [];
+  const formula = parseCondition(rule.condition);
+  const parts = formula.pattern.kind === 'all' && !formula.pattern.wrap
+    ? formula.pattern.items.map(item => buildCondition({ pattern: item, form: formula.form === 'plain' ? 'expr' : formula.form }))
+    : [rule.condition];
+  const failed: Array<{ text: string; error?: true; technical?: string }> = [];
+  for (const condition of parts) {
+    const part = { ...rule, condition } as Rule;
+    const result = ruleCondition(ctx, own.source, part, event);
+    if (result.ok && result.value) continue;
+    const text = summarizeRuleCondition(own, part);
+    failed.push(result.ok ? { text } : { text, error: true, technical: result.diagnostic.message });
+  }
+  if (failed.length) return failed;
+  // The parts hold one by one but not together (should not happen): the whole condition.
+  return [{ text: summarizeRuleCondition(own, rule),
+    ...!whole.ok && { error: true as const, technical: whole.diagnostic.message } }];
 }
 
 async function automaticAfterRoll(env: RunEnv, posted: PostedRoll): Promise<void> {

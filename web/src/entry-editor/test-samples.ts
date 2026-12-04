@@ -30,6 +30,18 @@ export const SAMPLE_CHARACTERS: readonly SampleCharacter[] = [
     community: 'Wildborne', weapon: 'Legendary Longbow', armor: 'Legendary Leather Armor' },
 ];
 
+/**
+ * The ally of a sample: the next sample in the list. Behaviours for an ally's roll ("when an ally within Close range rolls with
+ * Fear") are tried on a roll this character makes; it is built from the catalogs like any sample, without the entry under test.
+ */
+export function allyOf(id: string): SampleCharacter {
+  const index = SAMPLE_CHARACTERS.findIndex(item => item.id === id);
+  return SAMPLE_CHARACTERS[(Math.max(0, index) + 1) % SAMPLE_CHARACTERS.length];
+}
+
+/** The workflow ids of the sample (the holder) and its ally in the sandbox; never shown. */
+export const SAMPLE_IDS = { player: 'sample', ally: 'ally' } as const;
+
 /** What every sample starts with: Hope, marked Stress, HP and Armor Slots, the GM's Fear, and a consumable's quantity. */
 export const SAMPLE_SETUP = {
   hope: 3,
