@@ -1,12 +1,13 @@
 // Task CE1: the "In plain words" summary of a behaviour (docs/CATALOG_EDITOR.md): its trigger, condition and steps as sentences a
 // GM without technical background can read, generated from the descriptors. It reads any JSON (an entry being edited may be
 // incomplete or carry fields the editor does not know) and never throws, never prints JSON, `undefined` or `[object Object]`:
-// what it cannot put in words is "a custom value". Formulas are quoted as they are until task CE2 maps them to menus; pass
-// `describeExpression` to word them.
+// what it cannot put in words is "a custom value". Formulas with a pattern (task CE2, expressions.ts) are put in words; a short
+// custom formula is quoted, a long one is "a custom formula". Pass `describeExpression` to word them differently.
 
 import { isObject } from '../automation-v2/diagnostics';
 import { AUDIENCE_SUBJECT, EVENTS, PERIOD_SHORT, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, TRACK_OPTIONS, VALUE_WORDS, WHEN_PHRASES }
   from './descriptors';
+import { describeFormula } from './expressions';
 import type { FieldDescriptor, IdRef, StepDescriptor } from './types';
 
 export interface SummaryLine {
@@ -39,6 +40,12 @@ export interface SummaryNames {
   rules: Record<string, string | undefined>;
   /** Effect names by effect key (effects the automation applies or switches to). */
   effects: Record<string, string>;
+  /** The plain name of the step that remembers each result (`as`), so a formula reading it names the step (task CE2). */
+  results: Record<string, string>;
+  /** The option labels of each "pick" step by its result name and option id. */
+  choices: Record<string, Record<string, string>>;
+  /** Roll option labels by option id (`presentation.optionId`). */
+  options: Record<string, string>;
 }
 
 export interface SummaryOptions {
@@ -56,12 +63,16 @@ const isScalar = (value: unknown): value is string | number | boolean =>
 /** Longer formulas are not quoted in the summary (task CE2 words the common ones). */
 const MAX_FORMULA = 60;
 
-/** The default words for a formula: a few common shapes by name, anything else quoted. */
+/** The default words for a formula: its pattern in words (task CE2), a few other shapes by name, anything else quoted. */
 export function describeExpressionDefault(expr: string, names: Partial<SummaryNames> = {}): string {
   const text = expr.trim();
   if (/^-?\d+(\.\d+)?$/.test(text)) return text;
   if (text === 'true') return VALUE_WORDS.always;
   if (text === 'false') return VALUE_WORDS.never;
+  const words = describeFormula(text, names, {
+    resource: id => refWords('resource', id, names), state: id => refWords('state', id, names), effect: key => refWords('effect', key, names),
+  });
+  if (words !== undefined) return words;
   const path = /^(results|locals|params|resources|state)\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(text);
   if (path) {
     const name = path[2];
@@ -417,7 +428,7 @@ const text = (value: unknown) => typeof value === 'string' && value.trim() ? val
 
 /** The declarations of an automation by id, for `SummaryOptions.names` (nested automations of effects are left to their own). */
 export function summaryNames(automation: unknown): SummaryNames {
-  const names: SummaryNames = { resources: {}, counters: {}, states: {}, rules: {}, effects: {} };
+  const names: SummaryNames = { resources: {}, counters: {}, states: {}, rules: {}, effects: {}, results: {}, choices: {}, options: {} };
   if (!isObject(automation)) return names;
   const rules = Array.isArray(automation.rules) ? automation.rules : [];
   const visit = (steps: unknown): void => {
@@ -430,6 +441,12 @@ export function summaryNames(automation: unknown): SummaryNames {
       if (id && step.type === 'state' && !Object.hasOwn(names.states, id)) names.states[id] = undefined;
       if ((step.type === 'applyEffect' || step.type === 'setMode') && isObject(step.effect) && typeof step.effect.key === 'string'
           && typeof step.effect.name === 'string') names.effects[step.effect.key] = step.effect.name;
+      const as = typeof step.as === 'string' ? step.as : undefined;
+      if (as && typeof step.type === 'string' && Object.hasOwn(STEPS, step.type) && !Object.hasOwn(names.results, as))
+        names.results[as] = STEPS[step.type].name;
+      if (as && step.type === 'choose' && Array.isArray(step.options) && !Object.hasOwn(names.choices, as))
+        names.choices[as] = Object.fromEntries(step.options.flatMap(option => isObject(option) && typeof option.id === 'string'
+          && typeof option.label === 'string' && option.label.trim() ? [[option.id, option.label]] : []));
       for (const key of ['then', 'else', 'steps']) visit(step[key]);
       if (Array.isArray(step.outcomes)) step.outcomes.forEach(outcome => isObject(outcome) && visit(outcome.steps));
     }
@@ -437,6 +454,9 @@ export function summaryNames(automation: unknown): SummaryNames {
   for (const rule of rules) {
     if (!isObject(rule)) continue;
     if (typeof rule.id === 'string') names.rules[rule.id] = text(rule.label);
+    const optionId = isObject(rule.presentation) && typeof rule.presentation.optionId === 'string' ? rule.presentation.optionId : undefined;
+    const optionLabel = text(rule.label);
+    if (optionId && optionLabel && !Object.hasOwn(names.options, optionId)) names.options[optionId] = optionLabel;
     visit(rule.steps);
   }
   const presentation = isObject(automation.presentation) ? automation.presentation : {};
@@ -449,5 +469,6 @@ function mergeNames(outer: Partial<SummaryNames> | undefined, inner: SummaryName
   return {
     resources: { ...outer?.resources, ...inner.resources }, counters: { ...outer?.counters, ...inner.counters },
     states: { ...outer?.states, ...inner.states }, rules: inner.rules, effects: { ...outer?.effects, ...inner.effects },
+    results: inner.results, choices: inner.choices, options: { ...outer?.options, ...inner.options },
   };
 }
