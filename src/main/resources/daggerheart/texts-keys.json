@@ -1,5 +1,5 @@
 {
-  "description": "Task TX2a: the keys of dmmap-daggerheart/texts.json the code reads, with their kind (template, plural, join) and the placeholders each may use. TEXT_KEYS in web/src/daggerheart/text-catalog.ts and TextCatalog.KEYS on the host must equal this list (text-catalog.test.ts and TextCatalogTest), and texts.json must hold exactly these keys. A plural key k is stored as k.one and k.many. Add a key here, in both code lists and in texts.json together.",
+  "description": "The keys of dmmap-daggerheart/texts.json the code reads, with their kind (template, plural, join) and the placeholders each may use. The single key list: the host reads it from the classpath (TextCatalog.KEYS) and the browser imports it (TEXT_KEYS in web/src/daggerheart/text-catalog.ts). texts.json must hold exactly these keys (TextCatalogTest and text-catalog.test.ts). A plural key k is stored as k.one and k.many. Add a key here and in texts.json together.",
   "keys": {
     "actor.unnamed": {"kind": "template", "placeholders": []},
     "ancestryChoice.ancestryAria": {"kind": "template", "placeholders": []},

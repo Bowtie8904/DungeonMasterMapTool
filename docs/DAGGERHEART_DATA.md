@@ -326,10 +326,11 @@ category name, and `texts.json` is never read as a catalog.
 - A few keys name entries because the message is not tied to one entry the code can read at that point, e.g. the roll dialog's
   `rollDialog.blocked.oneCombo` ("Choose only one Combo Strike cost") and its update-the-host notices.
 
-The code's key list (kind and allowed placeholders per key) is `TEXT_KEYS` in `web/src/daggerheart/text-catalog.ts` and
-`TextCatalog.KEYS` on the host; both must equal the shared fixture `src/test/resources/daggerheart/texts-keys.json`
-(`text-catalog.test.ts`, `TextCatalogTest`), and `texts-validation-cases.json` pins identical validation messages and lookups on
-both sides. Adding a key means adding it to the fixture, both key lists and `texts.json` together.
+The code's key list (kind and allowed placeholders per key) is the one file `src/main/resources/daggerheart/texts-keys.json`:
+the host reads it from the classpath as `TextCatalog.KEYS`, and `web/src/daggerheart/text-catalog.ts` imports it as
+`TEXT_KEYS`. `text-catalog.test.ts` and `TextCatalogTest` check the shipped `texts.json` against it, and
+`texts-validation-cases.json` pins identical validation messages and lookups on both sides. Adding a key means adding it
+to `texts-keys.json` and `texts.json` together.
 
 Loading: the host reads `<catalog folder>/texts.json` once when hosting starts and uses that snapshot for the whole session
 (its own phrases and `GET /api/texts`, so the host and every page agree; an edit or another folder counts from the next start); an

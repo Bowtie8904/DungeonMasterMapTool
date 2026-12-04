@@ -70,8 +70,8 @@ Data locations:
   `@TempDir`, port 0 and the settings isolation described above. The longest class (`OnlineSessionServerTest`) bounds
   the wall time.
 - **javac generic inference:** a generic varargs call with hundreds of generic arguments, such as
-  `Map.ofEntries(Map.entry(...), ...)` with ~750 entries, makes javac's inference superlinear (minutes for one file).
-  Give such calls an explicit type witness (`Map.<String, Spec>ofEntries(...)`) or build the map from data.
+  `Map.ofEntries(Map.entry(...), ...)` with hundreds of entries, makes javac's inference superlinear (minutes for one
+  file). Keep long lists as data (a JSON resource read at startup) rather than code literals.
 - **IntelliJ:** build with IntelliJ itself (Settings > Build Tools > Maven > Runner: *Delegate IDE build/run actions
   to Maven* off). IntelliJ does not run the browser build; run `npm --prefix web run build` (or any Maven build) after
   web changes so `web/dist` is current. Mark `.claude` (agent worktrees with full copies of the sources) as excluded.
@@ -141,9 +141,9 @@ edit-mode switch; the favorite, post-to-chat, transfer and delete icons and thei
 hints; validation of a number field; and the map, drawing, token, sidebar, settings and login UI. When in doubt, treat a
 text as game text.
 
-Each new key goes into `TEXT_KEYS` (`web/src/daggerheart/text-catalog.ts`), `TextCatalog.KEYS` (Java) and the shared
-fixture `src/test/resources/daggerheart/texts-keys.json`, with its kind and placeholders; `text-catalog.test.ts` and
-`TextCatalogTest` check that the lists and `texts.json` match. Name keys after where the text shows and what it says
+Each new key goes into the key list `src/main/resources/daggerheart/texts-keys.json`, with its kind and placeholders,
+and its text into `texts.json`. The key list is the only one: the host reads it as `TextCatalog.KEYS` and the browser
+imports it as `TEXT_KEYS`. `text-catalog.test.ts` and `TextCatalogTest` check that `texts.json` matches it. Name keys after where the text shows and what it says
 (`sheet.header.shortRest`, `sheet.notConnected.roll`), not after the code that reads it.
 
 **Dependency rules are tested.**
@@ -184,8 +184,8 @@ fixture `src/test/resources/daggerheart/texts-keys.json`, with its kind and plac
 ### Add a sheet page
 
 1. Add the page's id to `Page` in `web/src/daggerheart/sheet/context.ts`, and the id with its title key to `PAGES` in
-   `sheet/page-tabs.ts` (the tab bar shows `sharedText(key)`). Add the title to `texts.json` and the three key lists
-   (see "Game text and UI chrome").
+   `sheet/page-tabs.ts` (the tab bar shows `sharedText(key)`). Add the title to `texts.json` and the key list
+   `texts-keys.json` (see "Game text and UI chrome").
 2. Write `sheet/pages/<page>.ts` with `export function <page>Page(ctx: SheetCtx): HTMLElement`. Read the character
    from `ctx.c` and the host's options from `ctx.opts`; change the character in place and call `ctx.render()` (or
    `ctx.render(false)` for a change that needs no save); check `ctx.canEdit()` before an edit-mode change. Keep view
