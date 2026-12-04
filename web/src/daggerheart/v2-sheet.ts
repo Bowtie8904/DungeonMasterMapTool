@@ -11,7 +11,7 @@ import { actionPreview, keptRolls } from '../chat';
 import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../core/dom';
-import type { ActionBenefitSourceActor, ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
+import type { ActionBenefitSourceActor, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { ActorSnapshot, JsonValue, RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
@@ -41,7 +41,8 @@ import { activeWeapons, featureRollOrigin, rollOptionSourceIndex, traitTotal, we
 import { rollSourceFor } from './roll-source';
 import type { RerollSpec } from './rollbuttons';
 import { selectedWeapon, sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
-import type { RollRequest } from './view';
+import type { SentSheetRoll, V2ChatAction, V2Claim, V2ClaimMessage, V2FollowUp, V2RestDie, V2RestReroll } from './sheet/sheet-bus';
+export type { SentSheetRoll, V2ChatAction, V2Claim, V2ClaimMessage, V2FollowUp, V2RestDie, V2RestReroll } from './sheet/sheet-bus';
 import type { V2HelpChoice } from './help-ally';
 
 export interface V2SheetOptions {
@@ -453,8 +454,6 @@ export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source:
   return undefined;
 }
 
-/** A v2 chat follow-up button of a report: its text, why it is disabled, and the run its click starts. */
-export interface V2FollowUp { text: string; blocker?: string; rollSource?: RollSource; run(): Promise<string> }
 
 /**
  * The chat follow-up `ruleId` of the source with instance key `sourceKey`: a chat
@@ -505,19 +504,7 @@ function claimSourceSnapshot(source: ActionBenefitSourceActor): ActorSnapshot {
     tracks: structuredClone(source.tracks), effects: [] };
 }
 
-/** A chat report that offers benefits: its message identity and its `actionBenefits`. */
-export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']>;
-  /** The source of the inviting report, which the claim's own report names in chat. */
-  rollSource?: RollSource }
 
-/** A v2 claim button of a chat report: why it is disabled, and the claim its click runs. */
-export interface V2Claim { blocker?: string;
-  /**
-   * Runs and commits the claim; `claimed` once the host recorded it, else a message to show (none when the player cancelled).
-   * `open` (`trigger.opens`) starts the action the claim opens on the sheet once it holds the claimed effect, and
-   * resolves the message to show, if any.
-   */
-  run(): Promise<{ claimed: boolean; message?: string; open?: () => Promise<string> }> }
 
 /**
  * The action a claim opens: the sheet's newest instance of the effect `opens.effect` has the
@@ -651,13 +638,7 @@ export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input:
   return outcome.message;
 }
 
-/** A die of a posted rest report (`ChatMessage.restDice`), by its position on the report. */
-export interface V2RestDie { index: number; expression: string; value: number }
 
-/** A `rest.reported` rule of the sheet offered on a rest report's die, with what blocks it now. */
-export interface V2RestReroll { source: string; rule: string; name: string; blocker?: string;
-  /** Runs and commits the reroll; resolves "" once applied (or cancelled), else the message to show. */
-  run(): Promise<string> }
 
 /**
  * The `rest.reported` rules of the sheet's active v2 sources for a die of the rest report `message` (every
@@ -1484,10 +1465,6 @@ export interface PostedRoll {
   message: RollMessage;
 }
 
-export interface SentSheetRoll {
-  request: RollRequest;
-  input: SheetRollInput;
-}
 
 const DIE_TERMS = /([+-]?)(\d*)d(\d+)/gi;
 const DUALITY_POOLS = new Map([['Hope die', 'hope'], ['Fear die', 'fear']]);
@@ -1747,11 +1724,6 @@ function afterRollRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedR
   return { interactions, commit, done: () => { chatRolls.length = 0; settle(); } };
 }
 
-/** An after-roll control for a roll's chat card, in its section. */
-export interface V2ChatAction {
-  section: RollRuleView['section'];
-  element: HTMLElement;
-}
 
 const REMEMBERED = 500;
 /** The roll claims of this connection (`SheetSession.rollClaims`). */

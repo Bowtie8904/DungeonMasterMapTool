@@ -2,7 +2,7 @@ import { el, openDialog } from '../core/dom';
 import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import type { V2ModifierPart } from './v2-sheet';
-import type { RollRequest } from './view';
+import type { RollRequest } from './sheet/sheet-bus';
 import { sharedText } from './text-catalog';
 
 export interface HelpAllyRequest { die?: AdvantageDie; description?: string }

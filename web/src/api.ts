@@ -186,7 +186,7 @@ export interface FeatureRequest {
   helpAlly?: import('./daggerheart/help-ally').HelpAllyRequest;
   expectedSheetVersion?: string;
   incomingDamage?: { sheet: import('./daggerheart/data').CharacterSheet; input: Omit<import('./daggerheart/damage').DamageInput, 'selected'> & { selected: string[] }; result: { armorUsed: number; armorMarked: number; hp: number; hpBeforeReplace: number; final: number; applied: Array<{ key: string; id: string }> }; report: string };
-  transactionalRoll?: import('./daggerheart/view').RollRequest;
+  transactionalRoll?: import('./daggerheart/sheet/sheet-bus').RollRequest;
   rest?: { kind: 'short' | 'long'; picks: import('./daggerheart/rest').RestPick[]; options: import('./daggerheart/rest').RestOptions; sheet: import('./daggerheart/data').CharacterSheet; result: import('./daggerheart/rest').RestResult; report: string };
   actorId: string;
   key: string;
@@ -206,7 +206,7 @@ export interface FeatureRequest {
   dice?: number[];
   expectedDice?: number[];
   roll?: { id: number | string; ts: number };
-  damage?: import('./daggerheart/view').RollRequest;
+  damage?: import('./daggerheart/sheet/sheet-bus').RollRequest;
 }
 
 export interface CommittedSheetState {

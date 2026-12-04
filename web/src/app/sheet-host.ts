@@ -4,7 +4,8 @@ import { needsInventoryRarityCatalogs, refreshInventoryRarities } from '../dagge
 import type { CharacterSheet } from '../daggerheart/data';
 import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from '../daggerheart/persist';
 import { v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
-import { SheetBus, type RollUpdate, type SheetViewOptions } from '../daggerheart/view';
+import { SheetBus, type RollUpdate } from '../daggerheart/sheet/sheet-bus';
+import type { SheetViewOptions } from '../daggerheart/view';
 import { SheetWindow } from '../daggerheart/window';
 import { iconButton } from '../icons';
 import type { Actor, RollMessage } from '../protocol';
