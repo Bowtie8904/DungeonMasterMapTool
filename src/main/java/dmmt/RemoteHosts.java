@@ -33,7 +33,7 @@ final class RemoteHosts {
                 var atmosphere = app.atmosphere;
                 return Stream.of(atmosphere.ambientBrightnessSlider, atmosphere.lightTintSlider,
                         atmosphere.brightCoreSlider, atmosphere.weatherIntensitySlider,
-                        atmosphere.lightningIntervalSlider, app.controls.playerZoomSlider);
+                        atmosphere.lightningIntervalSlider, app.playerControls.playerZoomSlider);
             }
         };
     }

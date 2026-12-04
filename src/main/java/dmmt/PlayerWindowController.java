@@ -61,15 +61,6 @@ final class PlayerWindowController {
         /** The application is closing. */
         boolean stopping();
 
-        /** The screen diagonal in inches as the DM controls show it; null before they are built. */
-        Double screenDiagonalSetting();
-
-        /** Shows {@code inches} as the screen diagonal in the DM controls, if they are built. */
-        void showScreenDiagonal(double inches);
-
-        /** The size of one map tile on the player screen in inches; null before the DM controls are built. */
-        Double tileInchesSetting();
-
         void finishPlayerViewportDrag();
 
         /** Counts as input for the frame rate. */
@@ -316,7 +307,9 @@ final class PlayerWindowController {
         boolean wasSyncing = controlsSync.active;
         controlsSync.active = true;
         try {
-            host.showScreenDiagonal(loadScreenDiagonal());
+            if (controls.screenInchesSpinner != null) {
+                controls.screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
+            }
         } finally {
             controlsSync.active = wasSyncing;
         }
@@ -547,17 +540,17 @@ final class PlayerWindowController {
         }
         Screen screen = resolveSelectedPlayerScreen();
         Rectangle2D bounds = screen.getBounds();
-        Double setting = host.screenDiagonalSetting();
-        double diagonal = setting == null ? Tuning.PLAYER_DIAGONAL_FALLBACK.get() : setting;
+        double diagonal = controls.screenInchesSpinner == null ? Tuning.PLAYER_DIAGONAL_FALLBACK.get()
+                : controls.screenInchesSpinner.getValue();
         return Math.hypot(bounds.getWidth(), bounds.getHeight()) / Math.max(1, diagonal);
     }
 
     /** Keeps the player camera zoom so that one map tile measures the configured number of inches. */
     void applyPlayerScale() {
-        Double tileInches = workspace.remoteReplica() || playerStage == null ? null : host.tileInchesSetting();
-        if (tileInches == null) {
+        if (workspace.remoteReplica() || playerStage == null || controls.tileInchesSpinner == null) {
             return;
         }
+        double tileInches = controls.tileInchesSpinner.getValue();
         double ppi = playerPixelsPerInch();
         applyScaleTo(state.getProject().getViews().getPlayerCamera(), state.getProject(), ppi, tileInches);
         if (frozenPlayerProject != null && frozenPlayerCamera != null) {

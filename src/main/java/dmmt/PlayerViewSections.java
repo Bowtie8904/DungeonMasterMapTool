@@ -26,8 +26,8 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
 import dmmt.log.Log;
 
 /**
- * The DM controls sections for the player view and the weather. The player output controls go into
- * {@link PlayerViewControls}; the calibration spinners and the player zoom stay fields of {@link ControlsPanel}.
+ * The DM controls sections for the player view and the weather. The player output controls, the calibration spinners
+ * and the player zoom go into {@link PlayerViewControls}.
  */
 final class PlayerViewSections {
     private static final Log LOG = Log.of(ControlsPanel.class);
@@ -132,10 +132,10 @@ final class PlayerViewSections {
         player.screenSelector.setOnAction(e -> {
             if (panel.controlsSync.active) return;
             app.playerWindow.rememberSelectedPlayerScreenIndex();
-            if (panel.screenInchesSpinner != null) {
+            if (player.screenInchesSpinner != null) {
                 panel.controlsSync.active = true;
                 try {
-                    panel.screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
+                    player.screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
                 } finally {
                     panel.controlsSync.active = false;
                 }
@@ -147,26 +147,26 @@ final class PlayerViewSections {
 
     /** Screen diagonal and tile size, which set the player scale of one inch per tile. */
     private VBox scaleGrid() {
-        panel.screenInchesSpinner = panel.createDoubleSpinner(PlayerWindowController.diagonalMin(), PlayerWindowController.diagonalMax(), app.playerWindow.loadScreenDiagonal(), 0.5, 84);
-        Icons.tooltip(panel.screenInchesSpinner, "Diagonal of the player screen in inches (used for the 1-inch grid)");
-        panel.screenInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
+        player.screenInchesSpinner = panel.createDoubleSpinner(PlayerWindowController.diagonalMin(), PlayerWindowController.diagonalMax(), app.playerWindow.loadScreenDiagonal(), 0.5, 84);
+        Icons.tooltip(player.screenInchesSpinner, "Diagonal of the player screen in inches (used for the 1-inch grid)");
+        player.screenInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (!panel.controlsSync.active && newValue != null) {
                 app.prefs.set(AppPreferences.screenDiagonalInches(app.playerWindow.selectedScreenIndex()), newValue);
                 LOG.info("Player screen diagonal set to {} in", newValue);
             }
         });
-        panel.tileInchesSpinner = panel.createDoubleSpinner(Math.min(Tuning.PLAYER_TILE_INCHES_MIN.get(), Tuning.PLAYER_TILE_INCHES_MAX.get()),
+        player.tileInchesSpinner = panel.createDoubleSpinner(Math.min(Tuning.PLAYER_TILE_INCHES_MIN.get(), Tuning.PLAYER_TILE_INCHES_MAX.get()),
                 Math.max(Tuning.PLAYER_TILE_INCHES_MIN.get(), Tuning.PLAYER_TILE_INCHES_MAX.get()),
                 app.prefs.get(AppPreferences.TILE_INCHES), 0.05, 84);
-        Icons.tooltip(panel.tileInchesSpinner, "Size of one map tile on the player screen in inches");
-        panel.tileInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
+        Icons.tooltip(player.tileInchesSpinner, "Size of one map tile on the player screen in inches");
+        player.tileInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (!panel.controlsSync.active && newValue != null) {
                 app.prefs.set(AppPreferences.TILE_INCHES, newValue);
                 LOG.info("Player tile size set to {} in", newValue);
             }
         });
-        HBox diagonalRow = panel.calibrationRow("Screen diagonal (in)", panel.screenInchesSpinner);
-        HBox tileSizeRow = panel.calibrationRow("Tile size (in)", panel.tileInchesSpinner);
+        HBox diagonalRow = panel.calibrationRow("Screen diagonal (in)", player.screenInchesSpinner);
+        HBox tileSizeRow = panel.calibrationRow("Tile size (in)", player.tileInchesSpinner);
         VBox scaleGrid = new VBox(4, diagonalRow, tileSizeRow);
         app.dmControlVisibility.registerRow("player", diagonalRow, "diagonal", "diagonal");
         app.dmControlVisibility.registerRow("player", tileSizeRow, "tileSize", "tileSize");
@@ -175,33 +175,33 @@ final class PlayerViewSections {
     }
 
     private HBox playerZoomRow() {
-        panel.playerZoomSlider = new Slider(Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get(), 0);
-        panel.playerZoomSlider.setMajorTickUnit(0.05);
-        panel.playerZoomSlider.setMinorTickCount(0);
-        panel.playerZoomSlider.setSnapToTicks(true);
-        panel.playerZoomSlider.setBlockIncrement(0.05);
-        panel.playerZoomSlider.setPrefWidth(90);
-        HBox.setHgrow(panel.playerZoomSlider, Priority.ALWAYS);
-        Icons.tooltip(panel.playerZoomSlider, "Player view zoom for this map (saved with the map). 0 = calibrated tile size; "
+        player.playerZoomSlider = new Slider(Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get(), 0);
+        player.playerZoomSlider.setMajorTickUnit(0.05);
+        player.playerZoomSlider.setMinorTickCount(0);
+        player.playerZoomSlider.setSnapToTicks(true);
+        player.playerZoomSlider.setBlockIncrement(0.05);
+        player.playerZoomSlider.setPrefWidth(90);
+        HBox.setHgrow(player.playerZoomSlider, Priority.ALWAYS);
+        Icons.tooltip(player.playerZoomSlider, "Player view zoom for this map (saved with the map). 0 = calibrated tile size; "
                 + "lower zooms out, higher zooms in. Double-click to reset (also via the Reset button in the player view box on the map).");
         panel.playerZoomValue = new Label(ControlsPanel.formatPlayerZoom(0));
         panel.playerZoomValue.getStyleClass().add("value-label");
-        panel.playerZoomSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
+        player.playerZoomSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
             panel.playerZoomValue.setText(ControlsPanel.formatPlayerZoom(newValue.doubleValue()));
             if (!panel.controlsSync.active) {
                 app.state.getProject().getViews().setPlayerZoomStep(newValue.doubleValue());
-                if (!panel.playerZoomSlider.isValueChanging()) LOG.info("Player view zoom step set to {}", ControlsPanel.formatPlayerZoom(newValue.doubleValue()));
+                if (!player.playerZoomSlider.isValueChanging()) LOG.info("Player view zoom step set to {}", ControlsPanel.formatPlayerZoom(newValue.doubleValue()));
             }
         });
-        panel.playerZoomSlider.valueChangingProperty().addListener((obs, was, changing) -> {
-            if (!changing && !panel.controlsSync.active) LOG.info("Player view zoom step set to {}", ControlsPanel.formatPlayerZoom(panel.playerZoomSlider.getValue()));
+        player.playerZoomSlider.valueChangingProperty().addListener((obs, was, changing) -> {
+            if (!changing && !panel.controlsSync.active) LOG.info("Player view zoom step set to {}", ControlsPanel.formatPlayerZoom(player.playerZoomSlider.getValue()));
         });
-        panel.playerZoomSlider.setOnMouseClicked(e -> {
+        player.playerZoomSlider.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2) {
-                panel.playerZoomSlider.setValue(0);
+                player.playerZoomSlider.setValue(0);
             }
         });
-        HBox playerZoomRow = panel.row(Icons.icon(MaterialDesignM.MAGNIFY), panel.playerZoomSlider, panel.playerZoomValue);
+        HBox playerZoomRow = panel.row(Icons.icon(MaterialDesignM.MAGNIFY), player.playerZoomSlider, panel.playerZoomValue);
         HBox.setHgrow(playerZoomRow, Priority.ALWAYS);
         return playerZoomRow;
     }

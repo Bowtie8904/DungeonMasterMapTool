@@ -248,7 +248,7 @@ class ContextualBrushSizeTest {
             assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.tool("SELECT");
             Slider playerZoom = new Slider(-2, 2, 0);
-            f.app.controls.playerZoomSlider = playerZoom;
+            f.app.playerControls.playerZoomSlider = playerZoom;
             f.scroll(40, true, true);
             assertTrue(playerZoom.getValue() > 0);
             assertEquals(300, light.getRange());
@@ -316,7 +316,7 @@ class ContextualBrushSizeTest {
             Fixture f = fixture();
             f.tool("AOE_LINE");
             Slider playerZoom = new Slider(-2, 2, 0);
-            f.app.controls.playerZoomSlider = playerZoom;
+            f.app.playerControls.playerZoomSlider = playerZoom;
             double size = f.size.get();
             double zoom = f.project.getViews().getDmCamera().getZoom();
             f.scroll(40, true, true);

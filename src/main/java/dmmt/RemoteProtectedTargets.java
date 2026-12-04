@@ -41,7 +41,7 @@ final class RemoteProtectedTargets {
         if (app.fogEditing.fogDragging) {
             targets.add("fog:geometry");
         }
-        if (app.playerViewport.draggingPlayerViewport || (app.controls.playerZoomSlider != null && app.controls.playerZoomSlider.isValueChanging())) {
+        if (app.playerViewport.draggingPlayerViewport || (app.playerControls.playerZoomSlider != null && app.playerControls.playerZoomSlider.isValueChanging())) {
             targets.add("views:playerCamera");
             targets.add("views:playerZoomStep");
         }

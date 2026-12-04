@@ -3169,8 +3169,8 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
     - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
     (678 further dependencies have been omitted...)\
@@ -3927,8 +3927,8 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
     - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
     (678 further dependencies have been omitted...)\
@@ -6875,8 +6875,8 @@ Cycle detected: Slice remote -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
     - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
     (678 further dependencies have been omitted...)\
@@ -6970,8 +6970,8 @@ Cycle detected: Slice render -> \
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelListDialog$Row.<init>(dmmt.service.MultiLevelService$Source, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.service.MultiLevelService$Source> in (LevelListDialog.java:0)\
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
+    - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
     - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
     (678 further dependencies have been omitted...)\

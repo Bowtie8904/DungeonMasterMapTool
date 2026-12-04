@@ -186,7 +186,7 @@ final class PlayerViewportDragging {
     }
 
     void resetPlayerZoom() {
-        app.controls.playerZoomSlider.setValue(0);
+        app.playerControls.playerZoomSlider.setValue(0);
         app.status("Player view zoom reset to normal (100%).");
     }
 

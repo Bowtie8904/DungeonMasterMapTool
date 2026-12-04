@@ -627,8 +627,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         boolean wasSyncing = controlsSync.active;
         controlsSync.active = true;
         try {
-            if (controls.screenInchesSpinner != null) controls.screenInchesSpinner.getValueFactory().setValue(playerWindow.loadScreenDiagonal());
-            if (controls.tileInchesSpinner != null) controls.tileInchesSpinner.getValueFactory().setValue(
+            if (playerControls.screenInchesSpinner != null) playerControls.screenInchesSpinner.getValueFactory().setValue(playerWindow.loadScreenDiagonal());
+            if (playerControls.tileInchesSpinner != null) playerControls.tileInchesSpinner.getValueFactory().setValue(
                     prefs.get(AppPreferences.TILE_INCHES));
         } finally {
             controlsSync.active = wasSyncing;

@@ -222,14 +222,6 @@ public class MapBrowser extends VBox
         }
     }
 
-    /**
-     * Callbacks into the application. The callbacks are declared in {@link MapBrowserHost}; the application implements
-     * this type.
-     */
-    public interface Host extends MapBrowserHost
-    {
-    }
-
     @FunctionalInterface
     public interface LibraryOperation
     {
@@ -276,7 +268,7 @@ public class MapBrowser extends VBox
     }
 
     final MapLibraryService library;
-    final Host host;
+    final MapBrowserHost host;
     final TreeView<Entry> tree = new TreeView<>();
     final Set<Path> expandedFolders = new HashSet<>();
     private final Label currentMapName = new Label();
@@ -289,7 +281,7 @@ public class MapBrowser extends VBox
     Entry scannedRoot;
     ContextMenu openMenu;
 
-    public MapBrowser(MapLibraryService library, Host host, RecentMaps recentMaps)
+    public MapBrowser(MapLibraryService library, MapBrowserHost host, RecentMaps recentMaps)
     {
         this.library = library;
         this.host = host;
