@@ -148,4 +148,20 @@ These rules apply to all new and changed code. Existing code is brought in line 
    row with `dmControlVisibility`; a new control id also needs an entry in `AppSettings.SIDEBAR_CONTROLS`.
 5. Cover the tool's gestures with a test that drives the canvas handlers, like `MapBuildingToolsTest`.
 
+
+### Add a server message type
+
+1. Add the variant to `ServerMessage` in `web/src/protocol.ts` (and the Java side that sends it).
+2. `npx tsc --noEmit` now fails in `web/src/app/app.ts`: `MessageHandlers` needs a handler for every message type.
+   Add the handler to the module in `web/src/app/handlers/` that serves the feature (`session`, `map`, `chat`, `sheet`),
+   or start a new module there and spread it into `App.handlers`. A message the player page does not act on gets
+   `ignoreMessage`, with a comment saying why.
+3. A handler reaches the page only through its module's host interface (`MapHandlersHost`, ...); add what it needs there
+   and on the part of `web/src/app` that owns it.
+4. State the handler keeps per connection belongs in `SheetSession` (`web/src/core/session.ts`), not in a module-level
+   variable.
+5. Test the handler through `routeMessage` with a small host, like `app/token-moves.test.ts`.
+
+Removing a message type is the reverse: delete the variant and its one handler line.
+
 ---

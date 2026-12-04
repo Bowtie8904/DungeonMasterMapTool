@@ -5,7 +5,7 @@ This is a short reference to durable project structure and cross-cutting contrac
 ## Project structure
 
 - `src/main/java/dmmt` contains the JavaFX desktop application. Packages separate models, services, rendering, lighting, audio, local API, Online Play and DM Link.
-- `web/src` contains the TypeScript browser client for Online Play. It is built into the resources served by the desktop host. `web/src/core` holds the shared primitives (DOM helpers, JSON guards, text templates); `web/src/test-support` holds test fixtures and helpers, which production code never imports.
+- `web/src` contains the TypeScript browser client for Online Play. It is built into the resources served by the desktop host; see "Browser client" below.
 - `dmmap-daggerheart/<category>/` contains the editable Daggerheart catalogs, one JSON file per entry plus `_category.json` (envelope fields and entry order). The host (`CatalogFolders`, `HostCatalog`) reads each folder once, caches it and serves each category as one combined envelope, so the browser and HTTP formats are those of the former single files; old single `<category>.json` files are converted on first read. `docs/DAGGERHEART_DATA.md` defines the layout, envelope and automation metadata.
 - `docs/SETTINGS.md` is the settings reference; `docs/API.md` documents the local DM control API.
 
@@ -48,6 +48,32 @@ Everything in the editor runs on the JavaFX application thread. Background work 
 sets `EditorState#isIoBusy()` while it runs; edits and local API actions wait while it is set. Ending gestures before
 an undo or redo follows a fixed order: the wall draft, the arrow-key nudge, the player viewport drag, then the text
 edit. A map switch requested through the local API does not count as user input.
+
+## Browser client
+
+`web/src/main.ts` picks the page from the URL: the player page (`App`), a pop-out character sheet (`sheet.ts`), the DM
+chat and compendium pages, or a tool pop-out.
+
+- `web/src/core`: shared primitives with no feature knowledge: `dom.ts` (`el`, `button`, `openDialog`), `util/` (JSON
+  guards, number formatting, text templates) and `session.ts`.
+- `core/session.ts`: a `SheetSession` holds the client state of one connection: the DM page's bearer token, the sheet
+  versions and patch baselines, the GM's Fear, the disabled actors, the after-roll claims and the used ally reactions.
+  Each page calls `startSession` when it connects (the App when it is created, a DM sheet or DM chat page with its token).
+  The App keeps its session and writes Fear and disabled actors into it; the sheet, roll and request code reads it
+  through `currentSession()`. Tests start a fresh session instead of resetting module state.
+- `web/src/app`: the player page. `app.ts` creates the parts and wires them together; each part takes a small host
+  interface instead of the whole App:
+  - map: `tools-panel` (tool rail, drawing and measuring options), `drawing-history` (drawing commands and undo),
+    `token-moves` (move commands until the host's state catches up), `fog-sync`, `token-conditions` (the token menu and
+    the condition effects on sheets), `status-overlays` (roster, Fear, countdowns, pause banner), `effects-overlay`;
+  - sidebar: `sidebar` (section rail), `player-chat`, `actors-panel`, `settings-panel`;
+  - sheets: `sheet-host` (loading, autosave and windows of the player's sheets, Quick Access);
+  - `player-shortcuts` (keyboard shortcuts).
+- Server messages: `app/message-router.ts` defines `MessageHandlers`, a map with one handler per `ServerMessage` type,
+  so the compiler rejects a message type without a handler. The handlers live with the feature they serve in
+  `app/handlers/` (`session`, `map`, `chat`, `sheet`); a message the page does not act on is listed with
+  `ignoreMessage`. State messages of one frame arrive as a batch, and the App updates the page once after it.
+- `web/src/test-support`: test fixtures and helpers, which production code never imports.
 
 ## Contracts to preserve
 
