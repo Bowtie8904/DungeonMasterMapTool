@@ -1,17 +1,9 @@
-import { FogState, FogVisibilityArea } from '../fogstate';
+import { FogState } from '../fogstate';
 import { TokenMotion } from '../motion';
 import { stopAtObstacle } from '../movement';
 import { Door, GameState, Measurement, Overlay, Token } from '../protocol';
 import { DrawMode, DrawingStyle, MapTool, drawingBounds, drawingHit, drawingId, measurementBounds, measurementHit, measurementLabel, measurementPath, ownsDrawing, resizeDrawing, translateDrawing } from '../tools';
-import {
-  blockingSegments,
-  cellsInPolygons,
-  computeVisibility,
-  computeVisibleCells,
-  fillPolygonCells,
-  Grid,
-  Polygon,
-} from '../vision';
+import { blockingSegments, Polygon } from '../vision';
 import { applyWeatherConfig, flashStyle, lightningFlash, weatherKind } from '../weather';
 import type { TokenResources } from '../token-resources';
 import { isAnyKey, isKey, keyOf } from '../keys';
@@ -28,15 +20,9 @@ import { drawTexts } from './layers/texts';
 import { drawOwnTokenResources, drawTokens, drawTokenSelection } from './layers/tokens';
 import { WeatherLayer } from './layers/weather';
 import { HEAVY_MOVE_INTERVAL_MS, MIN_FRAME_MS } from './timing';
+import { liveLights, MapVision } from './vision';
 
-const AMBIENT_SIGHT_TILES = 40;
 const MOVE_TICK_MS = 50;
-
-function attachedLightTokenId(lightId: string): string | null {
-  if (lightId.startsWith('token-light-')) return lightId.slice('token-light-'.length);
-  if (lightId.startsWith('equipment-torch-')) return lightId.slice('equipment-torch-'.length);
-  return null;
-}
 
 export interface MoveCommit {
   tokenId: string;
@@ -125,7 +111,6 @@ export class MapView {
   private inFlight = 0;
   private lastFrame = 0;
   private lastVision = 0;
-  private movingPolys = new Map<string, { time: number; range: number; castsShadows?: boolean; poly: Polygon }>();
   private readonly images = new ImageCache(() => {
     this.mapImages.invalidate();
     this.dirty = true;
@@ -135,10 +120,9 @@ export class MapView {
   private readonly weather: WeatherLayer;
   private readonly lighting: LightingLayer;
   private get glowCache(): LightingLayer['glowCache'] { return this.lighting.glowCache; }
-  private lightPolys = new Map<string, Polygon>();
-  private sights: Array<{ token: Token; sight: Polygon }> = [];
-  private fogVisibilityAreas: FogVisibilityArea[] = [];
-  private segmentsCache: number[] = [];
+  private readonly vision = new MapVision();
+  protected get sights(): MapVision['sights'] { return this.vision.sights; }
+  protected get movingPolys(): MapVision['movingPolys'] { return this.vision.movingPolys; }
   private movementSegments: number[] = [];
   private fitted = '';
   private drag: { kind: 'pan' | 'token'; moved?: boolean; token?: Token; originX?: number; originY?: number; startX: number; startY: number; prevX: number; prevY: number; camX: number; camY: number } | null = null;
@@ -273,8 +257,7 @@ export class MapView {
         this.viewport.fit(state.images);
       }
     }
-    this.lightPolys.clear();
-    this.movingPolys.clear();
+    this.vision.clearLights();
     this.lighting.resetTint();
     this.invalidateVision();
   }
@@ -838,25 +821,10 @@ export class MapView {
     this.invalidate();
   }
 
-  private fogGridOf(s: GameState): Grid | null {
-    const g = s.fogGrid ?? s.dmFog;
-    return g ? { originX: g.originX, originY: g.originY, cellSize: g.cellSize, cols: g.cols, rows: g.rows } : null;
-  }
-
-  /**
-   * Token lights follow reconciled token positions even after release while published light positions still lag.
-   * When drawing (`shown`), they also follow the token's interpolated position.
-   */
+  /** Lights with token lights at their tokens' current (or, with {@code shown}, drawn) positions. */
   private liveLights(s: GameState, shown = false): GameState['lights'] {
     const d = this.drag;
-    const dragged = d?.kind === 'token' && d.token ? d.token : null;
-    const tokens = new Map(s.tokens.map(t => [t.id, t]));
-    return s.lights.map((l) => {
-      const id = attachedLightTokenId(l.id);
-      if (id === null) return l;
-      const p = dragged?.id === id ? dragged : (shown ? this.shown.get(id) : undefined) ?? tokens.get(id);
-      return p && (p.x !== l.x || p.y !== l.y) ? { ...l, x: p.x, y: p.y } : l;
-    });
+    return liveLights(s, d?.kind === 'token' && d.token ? d.token : null, shown ? this.shown : undefined);
   }
 
   /** Interpolated draw positions for this frame; sets {@link moving} while any token is still gliding. */
@@ -877,21 +845,7 @@ export class MapView {
   }
 
   private lightPolygon(l: { id: string; x: number; y: number; range: number; castsShadows?: boolean }): Polygon {
-    const castsShadows = l.castsShadows !== false;
-    const key = `${l.id}:${l.x},${l.y},${l.range},${castsShadows}`;
-    let p = this.lightPolys.get(key);
-    if (!p) {
-      // A token light changes position every frame while it moves; recompute its shadows only at a reduced rate.
-      const recent = attachedLightTokenId(l.id) !== null && this.motionActive() ? this.movingPolys.get(l.id) : undefined;
-      const now = performance.now();
-      if (recent && recent.range === l.range && (recent.castsShadows !== false) === castsShadows
-          && now - recent.time < HEAVY_MOVE_INTERVAL_MS) return recent.poly;
-      if (this.lightPolys.size > 400) this.lightPolys.clear();
-      p = computeVisibility(l.x, l.y, l.range, castsShadows ? this.segmentsCache : []);
-      this.lightPolys.set(key, p);
-      this.movingPolys.set(l.id, { time: now, range: l.range, castsShadows, poly: p });
-    }
-    return p;
+    return this.vision.lightPolygon(l, this.motionActive());
   }
 
   /** True while a token is being dragged, gliding or awaiting its move acknowledgement. */
@@ -899,66 +853,9 @@ export class MapView {
     return this.moving || this.tentative();
   }
 
-  /** Recomputes sight polygons, visible cells and queues explored cells. */
   private recomputeVision(s: GameState): void {
-    this.fogVisibilityAreas = [];
-    this.segmentsCache = blockingSegments(s.walls, s.doors);
-    const ppc = s.grid.pixelsPerCell;
-    const mine = s.tokens.filter((t) => this.isMine(t));
-    const configuredSight = s.view?.actorSightTiles;
-    const actorSightTiles = typeof configuredSight === 'number' && Number.isFinite(configuredSight)
-      ? Math.max(1, Math.min(100, configuredSight)) : AMBIENT_SIGHT_TILES;
-    const actorSights = new Map<string, Polygon>();
-    this.sights = mine.map((token) => {
-      const tiles = token.actorId ? Math.min(actorSightTiles, AMBIENT_SIGHT_TILES) : AMBIENT_SIGHT_TILES;
-      const sight = computeVisibility(token.x, token.y, tiles * ppc, this.segmentsCache);
-      if (token.actorId) actorSights.set(token.id, tiles === actorSightTiles ? sight
-        : computeVisibility(token.x, token.y, actorSightTiles * ppc, this.segmentsCache));
-      return { token, sight };
-    });
-    const grid = this.fogGridOf(s);
-    this.fog.configure(grid);
-    if (this.fog.dmControlled !== !!s.dmFog) {
-      this.fog.dmControlled = !!s.dmFog;
-      this.fog.bitmapDirty = true;
-    }
-    if (grid) {
-      const dmControlled = !!s.dmFog;
-      const dark = s.lighting.ambient < 0.5;
-      const mineIds = new Set(mine.map((t) => t.id));
-      // Lights attached to another player's token must not clear fog for this player.
-      const revealsForMe = (id: string): boolean => {
-        const tokenId = attachedLightTokenId(id);
-        return tokenId === null || mineIds.has(tokenId);
-      };
-      const polygons = this.liveLights(s)
-        .filter((l) => l.on && (dmControlled ? l.revealMode === 'WHILE_LIT' && revealsForMe(l.id) : dark))
-        .map((l) => this.lightPolygon(l));
-      if (dmControlled) {
-        this.fogVisibilityAreas.push(...polygons.map((polygon) => ({ polygons: [polygon] })));
-      } else if (dark) {
-        this.fogVisibilityAreas.push(...this.sights.map(({ sight }) => ({ clip: sight, polygons })));
-      } else {
-        this.fogVisibilityAreas.push(...this.sights.map(({ sight }) => ({ polygons: [sight] })));
-      }
-      const exploredVisible = dmControlled
-        ? cellsInPolygons(grid, polygons)
-        : computeVisibleCells({
-          grid,
-          sources: this.sights.map((x) => ({ x: x.token.x, y: x.token.y, sight: x.sight })),
-          // In the dark only lights show anything; the token itself emits no light.
-          darkVisionRadius: dark ? 0 : null,
-          lightPolygons: polygons,
-        });
-      const visible = dmControlled ? exploredVisible : exploredVisible.slice();
-      for (const sight of actorSights.values()) {
-        fillPolygonCells(grid, sight, visible);
-        if (dark || dmControlled || !this.sights.some((source) => source.sight === sight)) {
-          this.fogVisibilityAreas.push({ polygons: [sight] });
-        }
-      }
-      if (this.fog.setVisible(visible, !dmControlled && !this.tentative(), exploredVisible)) this.onExplored();
-    }
+    this.vision.recompute(s, { fog: this.fog, isMine: (t) => this.isMine(t), lights: this.liveLights(s),
+      tentative: this.tentative(), onExplored: () => this.onExplored() }, (l) => this.lightPolygon(l));
   }
 
   private frame(time: number): void {
@@ -1210,6 +1107,6 @@ export class MapView {
   }
 
   private drawFog(ctx: CanvasRenderingContext2D, s: GameState): void {
-    drawFog(ctx, s, this.viewport, this.fog, this.fogVisibilityAreas);
+    drawFog(ctx, s, this.viewport, this.fog, this.vision.fogVisibilityAreas);
   }
 }
