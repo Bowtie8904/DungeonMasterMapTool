@@ -7,14 +7,15 @@
 import { isObject } from '../automation-v2/diagnostics';
 import { parseSyntax } from './expression-syntax';
 import {
-  buildNumber, describeCondition, describeFormula, describeNumber, offeredQuantities, parseNumber,
+  buildCharacter, buildCharacterList, buildNumber, describeCondition, parseCharacter, parseCharacterList, describeFormula, describeNumber, offeredQuantities, parseNumber,
   type FormulaNames, type FormulaPlace, type Namer, type NumberPattern, type Quantity,
 } from './expressions';
-import { NUMBER_KINDS } from './expression-words';
+import { CHARACTER_WORDS, NUMBER_KINDS } from './expression-words';
+import { characterScope } from './characters';
 import { DURATION_OPTIONS, PERIOD_OPTIONS, SHAPES, STARTER_TEXTS, TRACK_OPTIONS, TRIGGERS, VALUE_WORDS } from './descriptors';
 import { EDITOR_WORDS, words } from './editor-words';
 import { placementProblem, type StepPlace } from './contexts';
-import { childPointer, type EntryModel, type Json } from './model';
+import { childPointer, splitPointer, type EntryModel, type Json } from './model';
 import { rollTarget, type SummaryNames } from './summary';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
 import { button, el, focusKey, row, select } from './ui';
@@ -589,11 +590,69 @@ function typeControl(ctx: FieldContext, pointer: string, field: FieldDescriptor)
   return choiceControl(ctx, pointer, field, [{ value: 'number', label: 'a number' }, { value: 'boolean', label: 'yes or no' }, { value: 'string', label: 'a text' }]);
 }
 
+// ------------------------------------------------------------------------------------------------------------ characters
+
+/** A custom character formula: as written in expert view, a chip otherwise (kept untouched). */
+function customCharacter(ctx: FieldContext, pointer: string, field: FieldDescriptor): HTMLElement {
+  if (ctx.expert) return formulaInput(ctx, pointer, field.name);
+  const expr = formulaText(ctx.model.get(pointer));
+  return customChip(ctx, pointer, field.name, expr !== undefined ? formulaWords(expr, ctx.names) : VALUE_WORDS.custom);
+}
+
+/** With the expert formula next to it in expert view. */
+const withFormula = (ctx: FieldContext, pointer: string, field: FieldDescriptor, control: HTMLElement): HTMLElement =>
+  ctx.expert ? el('div', { class: 'ee-inline' }, control, formulaInput(ctx, pointer, field.name)) : control;
+
+/**
+ * Task CE7: "Whose" (and "To", "From"): you, the character picked in an earlier step, or each picked character inside a "For
+ * each…" over that pick (`parseCharacter`). A formula that is none of these, or names a pick this step cannot read, stays custom.
+ */
+export function characterControl(ctx: FieldContext, pointer: string, field: FieldDescriptor): HTMLElement {
+  const formula = parseCharacter(ctx.model.get(pointer));
+  const pattern = formula.pattern;
+  const scope = characterScope(ctx.model, splitPointer(pointer)[0]);
+  const options = [
+    { value: 'you', label: CHARACTER_WORDS.you },
+    ...scope.picks.map(pick => ({ value: `picked:${pick.name}`,
+      label: scope.picks.length === 1 ? CHARACTER_WORDS.picked : words(CHARACTER_WORDS.pickedIn, { n: pick.step }) })),
+    ...scope.loops.map(loop => ({ value: `each:${loop.item}`,
+      label: scope.loops.length === 1 ? CHARACTER_WORDS.each : words(CHARACTER_WORDS.eachIn, { n: loop.step }) })),
+  ];
+  const current = pattern.kind === 'you' ? 'you' : pattern.kind === 'picked' ? `picked:${pattern.name}` : pattern.kind === 'each' ? `each:${pattern.item}` : undefined;
+  if (current === undefined || !options.some(option => option.value === current)) return customCharacter(ctx, pointer, field);
+  const control = focusKey(select(options, current, field.name), `${pointer}#who`);
+  control.addEventListener('change', () => {
+    const value = control.value;
+    const name = value.slice(value.indexOf(':') + 1);
+    const next = value === 'you' ? { kind: 'you' as const } : value.startsWith('picked:') ? { kind: 'picked' as const, name } : { kind: 'each' as const, item: name };
+    ctx.model.set(pointer, buildCharacter({ pattern: next, form: formula.form === 'text' ? 'text' : 'expr' }), true);
+  });
+  return withFormula(ctx, pointer, field, control);
+}
+
+/** Task CE7: the "List" of a "For each…": the characters picked in an earlier step; any other list stays custom. */
+export function characterListControl(ctx: FieldContext, pointer: string, field: FieldDescriptor): HTMLElement {
+  const value = ctx.model.get(pointer);
+  const formula = parseCharacterList(value);
+  const pattern = formula.pattern;
+  const scope = characterScope(ctx.model, splitPointer(pointer)[0]);
+  const options = scope.picks.map(pick => ({ value: pick.name, label: words(CHARACTER_WORDS.list, { n: pick.step }) }));
+  const known = pattern.kind === 'picked' && options.some(option => option.value === pattern.name);
+  if (value !== undefined && !known) return customCharacter(ctx, pointer, field);
+  if (!options.length) return ctx.expert ? formulaInput(ctx, pointer, field.name) : el('span', { class: 'ee-muted' }, EDITOR_WORDS.notSet);
+  const list = value === undefined ? [{ value: '', label: EDITOR_WORDS.notSet }, ...options] : options;
+  const control = focusKey(select(list, value !== undefined && pattern.kind === 'picked' ? pattern.name : '', field.name), `${pointer}#list`);
+  control.addEventListener('change', () => {
+    if (control.value) ctx.model.set(pointer, buildCharacterList({ pattern: { kind: 'picked', name: control.value }, form: formula.form === 'text' ? 'text' : 'expr' }), true);
+  });
+  return withFormula(ctx, pointer, field, control);
+}
+
 // ------------------------------------------------------------------------------------------------------------ dispatch
 
 /** Whether a field shows only under "More settings" in the normal view (internal names, formulas, rare settings). */
 export function isAdvanced(key: string, field: FieldDescriptor): boolean {
-  return !!field.advanced || key === 'id' || field.kind === 'resultName' || field.kind === 'formula' || field.kind === 'type';
+  return !!field.advanced || key === 'id' || field.kind === 'resultName' || field.kind === 'formula' && !field.character || field.kind === 'type';
 }
 
 /** The control of one field, by its kind. */
@@ -613,6 +672,8 @@ export function fieldControl(ctx: FieldContext, pointer: string, field: FieldDes
     case 'toggle': return toggleControl(ctx, pointer, field);
     case 'condition': return ctx.condition(pointer, field.name);
     case 'formula': {
+      if (field.character === 'one') return characterControl(ctx, pointer, field);
+      if (field.character === 'list') return characterListControl(ctx, pointer, field);
       const value = ctx.model.get(pointer);
       if (ctx.expert) return formulaInput(ctx, pointer, field.name);
       if (value === undefined) return el('span', { class: 'ee-muted' }, EDITOR_WORDS.notSet);

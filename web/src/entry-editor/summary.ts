@@ -7,7 +7,8 @@
 import { isObject } from '../automation-v2/diagnostics';
 import { AUDIENCE_SUBJECT, EVENTS, PERIOD_SHORT, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, TRACK_OPTIONS, VALUE_WORDS, WHEN_PHRASES }
   from './descriptors';
-import { describeFormula } from './expressions';
+import { describeFormula, parseCharacter, parseCharacterList } from './expressions';
+import { CHARACTER_WORDS } from './expression-words';
 import type { FieldDescriptor, IdRef, StepDescriptor } from './types';
 
 export interface SummaryLine {
@@ -53,7 +54,12 @@ export interface SummaryOptions {
   describeExpression?: (expr: string) => string;
   /** The declarations of the automation the behaviour belongs to (`summaryNames`). */
   names?: Partial<SummaryNames>;
+  /** Task CE7: words for the current item of the "For each…" steps around (`locals.<item>`), such as "that character". */
+  locals?: Record<string, string>;
 }
+
+/** Task CE7: whether a result is the pick of an "Ask the player to pick characters" step. */
+const isCharacterPick = (name: string, names: Partial<SummaryNames> | undefined) => names?.results?.[name] === STEPS.selectTargets.name;
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -153,6 +159,8 @@ class Words {
   /** A value in words by its field descriptor; undefined when it is not set. */
   value(value: unknown, descriptor: FieldDescriptor | undefined): string | undefined {
     if (value === undefined || value === null) return undefined;
+    const character = descriptor?.character ? this.character(value, descriptor.character) : undefined;
+    if (character !== undefined) return character;
     const expression = this.expression(value);
     if (expression !== undefined) return expression;
     const label = (item: unknown) => descriptor?.options?.find(option => option.value === item)?.label;
@@ -197,6 +205,18 @@ class Words {
           : fill(VALUE_WORDS.list, { count: String(value.length) });
         return VALUE_WORDS.custom;
     }
+  }
+
+  /** Task CE7: a character field in words ("the picked character", "that character"), or undefined for the usual words. */
+  character(value: unknown, kind: 'one' | 'list'): string | undefined {
+    if (kind === 'list') {
+      const pattern = parseCharacterList(value).pattern;
+      return pattern.kind === 'picked' && isCharacterPick(pattern.name, this.options.names) ? CHARACTER_WORDS.summaryList : undefined;
+    }
+    const pattern = parseCharacter(value).pattern;
+    if (pattern.kind === 'picked' && isCharacterPick(pattern.name, this.options.names)) return CHARACTER_WORDS.summaryPicked;
+    if (pattern.kind === 'each') return this.options.locals?.[pattern.item];
+    return undefined;
   }
 
   private join(items: Array<string | undefined>, last: string): string {
@@ -302,7 +322,16 @@ function stepLines(step: unknown, words: Words, options: SummaryOptions): Summar
       if (Array.isArray(step.else) && step.else.length) return [line, { text: VALUE_WORDS.otherwise, children: nested(step.else) }];
       break;
     }
-    case 'forEach': case 'generatedWeapon': line.children = nested(step.steps); break;
+    case 'forEach': {
+      // Task CE7: "For each picked character:", whose steps name the current one "that character".
+      const pattern = step.type === 'forEach' ? parseCharacterList(step.collection).pattern : undefined;
+      if (pattern?.kind === 'picked' && isCharacterPick(pattern.name, options.names) && typeof step.item === 'string') {
+        line.text = CHARACTER_WORDS.forEachPicked;
+        line.children = summarizeSteps(step.steps, { ...options, locals: { ...options.locals, [step.item]: CHARACTER_WORDS.summaryEach } });
+      } else line.children = nested(step.steps);
+      break;
+    }
+    case 'generatedWeapon': line.children = nested(step.steps); break;
     case 'table':
       if (Array.isArray(step.outcomes)) line.children = step.outcomes.map(outcome => {
         if (!isObject(outcome)) return { text: capitalize(VALUE_WORDS.custom) };

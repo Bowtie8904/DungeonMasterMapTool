@@ -567,6 +567,8 @@ button.share-icon:disabled { opacity: .25; }
 .ee-automation.nested { padding-left: 8px; border-left: 2px solid var(--accent-border); }
 .ee-add-behaviour { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .ee-add-behaviour h4 { width: 100%; margin: 0; }
+.ee-presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; margin-top: 4px; }
+.ee-presets h5 { width: 100%; margin: 0; font-weight: 600; }
 .ee-plain-box { border-top: 1px solid var(--border); margin-top: 8px; }
 .ee-rule.collapsed .ee-plain-box { border-top: none; margin-top: 4px; padding-left: 34px; }
 .ee-rule-toggle { min-width: 28px; }

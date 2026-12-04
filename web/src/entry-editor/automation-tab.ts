@@ -9,13 +9,14 @@ import { placeOf, ruleContext } from './contexts';
 import { duplicateProblem } from './checks';
 import { conditionEditor } from './condition-editor';
 import { SHAPES, STEPS, TRIGGERS } from './descriptors';
-import { BEHAVIOUR_KINDS, EDITOR_WORDS, LIMIT_BEHAVIOUR, PLACEHOLDER_OTHER, PLACEHOLDER_WORDS, words } from './editor-words';
+import { BEHAVIOUR_KINDS, EDITOR_WORDS, LIMIT_BEHAVIOUR, PLACEHOLDER_OTHER, PLACEHOLDER_WORDS, PRESET_WORDS, words } from './editor-words';
 import { fieldRows, textControl, type FieldContext } from './field-controls';
 import {
   addRule, addStep, automationSources, childPointer, duplicateRule, knownStep, nestedTextNames, renameRule, ruleOfStep, splitPointer,
   stepType, textsNaming, type AutomationSource, type EntryModel, type OpenSet,
 } from './model';
 import { requiredTextFields, type RequiredTextField } from './player-texts';
+import { addPreset, PRESETS, presetFits } from './presets';
 import { openStepPicker } from './step-picker';
 import { summarizeSteps, summaryLines, summaryNames, type SummaryNames } from './summary';
 import type { FieldTable } from './types';
@@ -329,6 +330,22 @@ function automationView(env: AutomationEnv, automationPointer: string, nested: b
       env.expanded.add(rule);
       env.refresh();
     }, { class: 'ee-kind', title: LIMIT_BEHAVIOUR.example, ariaLabel: `${EDITOR_WORDS.addBehaviourTitle}: ${LIMIT_BEHAVIOUR.name}. ${LIMIT_BEHAVIOUR.example}` }));
+  }
+  // Task CE7: "Start from a common pattern": only the presets whose behaviour would be valid here are offered.
+  const names = nestedTextNames(model, automationPointer);
+  const presets = PRESETS.filter(preset => presetFits(model, automationPointer, preset, names));
+  if (presets.length) {
+    const row = el('div', { class: 'ee-presets', role: 'group' });
+    row.setAttribute('aria-label', PRESET_WORDS.title);
+    row.append(el('h5', {}, PRESET_WORDS.title));
+    for (const preset of presets) {
+      const { name, example } = PRESET_WORDS[preset];
+      row.append(button(name, () => {
+        env.expanded.add(addPreset(model, automationPointer, preset, nestedTextNames(model, automationPointer)));
+        env.refresh();
+      }, { class: 'ee-kind ee-preset', title: example, ariaLabel: `${PRESET_WORDS.title}: ${name}. ${example}` }));
+    }
+    menu.append(row);
   }
   box.append(menu);
   return box;

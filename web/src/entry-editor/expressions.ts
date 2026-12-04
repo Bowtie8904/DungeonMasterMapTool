@@ -626,6 +626,69 @@ export function buildNumber(formula: Formula<NumberPattern>): unknown {
   return form === 'text' ? text : { expr: text };
 }
 
+// ------------------------------------------------------------------------------------------------------------ characters
+
+/**
+ * Task CE7: whose track or effect a step changes ("Whose", "To", "From"): you (no value), the character picked in an earlier
+ * "Ask the player to pick characters" step (`coalesce(first(results.<name>), actor)`: the validator wants one character, and the
+ * pick's first one is optional), or the current one inside a "For each…" over such a pick (`locals.<item>`). Anything else is a
+ * custom formula, kept verbatim. Same round-trip guarantee as `parseNumber`.
+ */
+export type CharacterPattern = { kind: 'you' } | { kind: 'picked'; name: string } | { kind: 'each'; item: string } | { kind: 'custom'; expr: string };
+/** The list a "For each…" goes through: the characters picked in an earlier step (`results.<name>`), or a custom formula. */
+export type CharacterListPattern = { kind: 'picked'; name: string } | { kind: 'custom'; expr: string };
+
+const BINDING = '([A-Za-z_][A-Za-z0-9_]*)';
+const PICKED_CHARACTER = new RegExp(`^coalesce\\(first\\(results\\.${BINDING}\\), actor\\)$`);
+const EACH_CHARACTER = new RegExp(`^locals\\.${BINDING}$`);
+const PICKED_LIST = new RegExp(`^results\\.${BINDING}$`);
+
+export function characterText(pattern: Exclude<CharacterPattern, { kind: 'you' }>): string {
+  switch (pattern.kind) {
+    case 'picked': return `coalesce(first(results.${pattern.name}), actor)`;
+    case 'each': return `locals.${pattern.item}`;
+    case 'custom': return pattern.expr;
+  }
+}
+
+export function characterListText(pattern: CharacterListPattern): string {
+  return pattern.kind === 'picked' ? `results.${pattern.name}` : pattern.expr;
+}
+
+/** The pattern of a character field; an unset field is "you". */
+export function parseCharacter(value: unknown): Formula<CharacterPattern> {
+  if (value === undefined) return { pattern: { kind: 'you' }, form: 'expr' };
+  const { text, form } = formOf(value);
+  if (text === undefined) return { pattern: { kind: 'custom', expr: '' }, form, original: value };
+  const picked = PICKED_CHARACTER.exec(text);
+  const each = EACH_CHARACTER.exec(text);
+  const pattern: CharacterPattern = picked ? { kind: 'picked', name: picked[1] } : each ? { kind: 'each', item: each[1] } : { kind: 'custom', expr: text };
+  return { pattern, form };
+}
+
+/** A character pattern stored the way it was (`{expr}` or a bare text); "you" removes the field (undefined). */
+export function buildCharacter(formula: Formula<CharacterPattern>): unknown {
+  const { pattern, form } = formula;
+  if (pattern.kind === 'custom' && formula.original !== undefined) return formula.original;
+  if (pattern.kind === 'you') return undefined;
+  const text = characterText(pattern);
+  return form === 'text' ? text : { expr: text };
+}
+
+export function parseCharacterList(value: unknown): Formula<CharacterListPattern> {
+  const { text, form } = formOf(value);
+  if (text === undefined) return { pattern: { kind: 'custom', expr: '' }, form, original: value };
+  const picked = PICKED_LIST.exec(text);
+  return { pattern: picked ? { kind: 'picked', name: picked[1] } : { kind: 'custom', expr: text }, form };
+}
+
+export function buildCharacterList(formula: Formula<CharacterListPattern>): unknown {
+  const { pattern, form } = formula;
+  if (pattern.kind === 'custom' && formula.original !== undefined) return formula.original;
+  const text = characterListText(pattern);
+  return form === 'text' ? text : { expr: text };
+}
+
 // ---------------------------------------------------------------------------------------------------------- plain words
 
 /**
