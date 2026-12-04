@@ -1062,12 +1062,12 @@ class CanvasMapRendererTest {
     void gridOpacityInvalidatesCachedBase() {
         DmProject project = DmProject.builder().build();
         DmProject.CameraState camera = DmProject.CameraState.builder().build();
-        long before = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long before = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.OVERLAY);
 
         Tuning.apply(key -> key.equals(Tuning.GRID_OPACITY.key()) ? "0.5" : null);
 
-        assertNotEquals(before, CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        assertNotEquals(before, BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.OVERLAY));
     }
 
@@ -1076,17 +1076,17 @@ class CanvasMapRendererTest {
         DmProject project = DmProject.builder().build();
         DmProject.CameraState camera = DmProject.CameraState.builder().build();
 
-        long hidden = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long hidden = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.HIDDEN);
-        long overlay = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long overlay = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.OVERLAY);
-        long background = CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        long background = BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.BACKGROUND);
 
         assertNotEquals(hidden, overlay);
         assertNotEquals(background, overlay);
         assertNotEquals(background, hidden);
-        assertEquals(hidden, CanvasMapRenderer.baseSignature(project, null, 800, 600, camera,
+        assertEquals(hidden, BasePass.baseSignature(project, null, 800, 600, camera,
                 CanvasMapRenderer.GridMode.HIDDEN));
     }
 }
