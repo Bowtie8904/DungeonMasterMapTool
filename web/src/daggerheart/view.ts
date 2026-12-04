@@ -2,15 +2,15 @@
 // sheet live in ./sheet (see docs/ARCHITECTURE.md, "Browser client"); this module creates the sheet's SheetCtx, connects
 // it to the host's options and bus, and rebuilds the page on every render.
 import { el } from '../core/dom';
-import { rollLocal, syncDerived, withDerivedValues, isTransformationEffect, transformationLabel } from './engine';
+import { rollLocal, syncDerived, withDerivedValues } from './engine';
 import { syncPairedEquipment } from './compendium';
 import { assignInstanceIds, hasUnassignedV2Row } from './automation-state';
-import { resolveBonded, companionRules } from './companion';
+import { resolveBonded } from './companion';
 import { sharedText } from './text-catalog';
 import { formatActionReport } from './action-summary';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { v2AllyDamageReactions, v2Claim, v2FollowUp, v2RestRerolls, v2WatchRules, type V2SheetOptions } from './v2-sheet';
-import { initialViewState, sheetReady, type SheetCtx, type Page } from './sheet/context';
+import { initialViewState, sheetReady, type SheetCtx } from './sheet/context';
 import { SheetLayout, sizeBackgroundArea } from './sheet/layout';
 import { SheetRolls } from './sheet/rolls';
 import { SheetDialogs } from './sheet/dialogs';
@@ -18,17 +18,9 @@ import type { SheetCore, SheetViewOptions } from './sheet/options';
 import { applyReadOnlyControls, editSwitch } from './sheet/edit-controls';
 import { ancestryBanner, header, startBanner } from './sheet/header';
 import { miniStrip, traits } from './sheet/vitals';
-import { updateCardPage, cardsPage, dcard } from './sheet/pages/cards';
-import { dicePoolEffectKeys, isPoolDie } from './dice-pool-v2';
-import { equipPage, weaponSlot } from './sheet/pages/equipment';
-import { lootPage, itemActions } from './sheet/pages/loot';
-import { charPage, characterFeatureCard } from './sheet/pages/character';
-import { companionPage } from './sheet/pages/companion';
-import { beastformPage } from './sheet/pages/beastform';
-import { effectsPage } from './sheet/pages/effects';
-import { bgPage } from './sheet/pages/background';
-import { quickAccessEntries } from './quick-access';
-import { quickEntry } from './sheet/quick-entry';
+import { pages, tabs } from './sheet/page-tabs';
+import { quickAccess } from './sheet/quick-access-panel';
+import { updateCardPage } from './sheet/pages/cards';
 
 export { SheetBus, type RollRequest, type RollUpdate, type WeaponDamageAction } from './sheet/sheet-bus';
 export { openRollDialog, type DamageDialogHooks, type RollDialogOptions, type V2Pending } from './sheet/roll-dialog';
@@ -200,70 +192,4 @@ function renderPage(ctx: SheetCtx, ready: boolean, readOnly: boolean, save: bool
   ctx.layout.schedule();
 }
 
-const PAGES: Array<[Page, string]> = [
-  ['char', 'Character'], ['companion', 'Companion'], ['beastform', 'Beastform'], ['cards', 'Domain Cards'], ['equip', 'Equipment'], ['loot', 'Loot'], ['bg', 'Background'], ['effects', 'Effects'],
-];
 
-export function tabs(ctx: SheetCtx): HTMLElement {
-  const { c } = ctx;
-  const nav = el('nav', { class: 'tabs' });
-  nav.setAttribute('role', 'tablist');
-  for (const [id, label] of PAGES) {
-    if (id === 'companion' && !companionRules(c)) continue;
-    // The transformation page is named by its form's label.
-    if (id === 'beastform' && !c.effects.some(isTransformationEffect)) continue;
-    const poolKeys = dicePoolEffectKeys(c);
-    const effectCount = c.effects.filter(e => !isPoolDie(e, poolKeys)).length;
-    const count = id === 'effects' && effectCount ? ` (${effectCount})` : '';
-    const b = el('button', { class: 'tab', type: 'button' }, (id === 'beastform' ? transformationLabel(c)! : label) + count);
-    b.setAttribute('role', 'tab');
-    b.setAttribute('aria-selected', String(id === ctx.state.page));
-    b.addEventListener('click', () => { ctx.state.page = id; ctx.render(false); });
-    nav.append(b);
-  }
-  return nav;
-}
-
-export function pages(ctx: SheetCtx): HTMLElement {
-  const { c } = ctx;
-  const wrap = el('div', { class: 'pages' });
-  // Dragover fires continuously while dragging, so scroll when the pointer is near the top or bottom edge.
-  wrap.addEventListener('dragover', (e) => {
-    const r = wrap.getBoundingClientRect();
-    const zone = Math.min(70, r.height / 4);
-    if (e.clientY < r.top + zone) wrap.scrollTop -= Math.ceil((r.top + zone - e.clientY) / 4);
-    else if (e.clientY > r.bottom - zone) wrap.scrollTop += Math.ceil((e.clientY - (r.bottom - zone)) / 4);
-  });
-  if (ctx.state.page === 'beastform' && !c.effects.some(isTransformationEffect)) ctx.state.page = 'char';
-  if (ctx.state.page === 'companion' && !companionRules(c)) ctx.state.page = 'char';
-  wrap.append(ctx.state.page === 'char' ? charPage(ctx) : ctx.state.page === 'companion' ? companionPage(ctx) : ctx.state.page === 'beastform' ? beastformPage(ctx) : ctx.state.page === 'effects' ? effectsPage(ctx) : ctx.state.page === 'equip' ? equipPage(ctx) : ctx.state.page === 'loot' ? lootPage(ctx) : ctx.state.page === 'cards' ? cardsPage(ctx) : bgPage(ctx));
-  return wrap;
-}
-
-export function quickAccess(ctx: SheetCtx): HTMLElement {
-  const { c } = ctx;
-  return withDerivedValues(c, () => buildQuickAccess(ctx));
-}
-
-export function buildQuickAccess(ctx: SheetCtx): HTMLElement {
-  const { c, opts } = ctx;
-  const entries = quickAccessEntries(c);
-  const sections: HTMLElement[] = [];
-  const section = (name: string, rows: HTMLElement[]) => {
-    if (rows.length) sections.push(el('section', { class: 'quick-section', ariaLabel: name }, el('h3', {}, name), ...rows));
-  };
-  section('Weapons', entries.weapons.map(w => weaponSlot(ctx, w, true)));
-  section('Domain Cards', entries.cards.map(d => dcard(ctx, d, true, false, true)));
-  section('Character Features', entries.features.map(({ feature, children }) => characterFeatureCard(ctx, feature, children, true)));
-  section('Items', entries.items.map(i => quickEntry(ctx, 'item', i, `${i.type} \u00b7 \u00d7${i.qty}`,
-    [el('p', {}, i.note || 'No description.')], [itemActions(ctx, i, true)])));
-  const content = el('div', { class: 'quick-content' }, ...(sections.length ? sections : [
-    el('p', { class: 'muted' }, 'No active favorites. Star entries on your sheet; weapons must be equipped and domain cards in your loadout.'),
-  ]));
-  if (opts.readOnly?.()) {
-    content.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('button, input, select').forEach(control => {
-      if (!control.matches('.quick-description-toggle')) control.disabled = true;
-    });
-  }
-  return content;
-}
