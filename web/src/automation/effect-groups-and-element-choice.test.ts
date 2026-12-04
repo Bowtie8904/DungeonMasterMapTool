@@ -1,5 +1,5 @@
 // Named effect groups (`Effect.group`, Druid channels) and the Sorcerer Elementalist's element choice. The effect-group cases of
-// the shared fixture effect-group-parity.json (also asserted by the host, EffectGroupParityTest) run through the v2 runtime with
+// the shared fixture effect-group-parity.json (also asserted by the host, EffectGroupParityTest) run through the runtime with
 // the grouped action frozen in test-support/fixtures/automation/effect-groups-and-element-choice.json; the element choice covers creation, the saved choice and
 // the sheet field of the maintained entry.
 import { readFileSync } from 'node:fs';
@@ -31,7 +31,7 @@ function sheet(effects: ActiveEffect[]): CharacterSheet {
   return c;
 }
 
-/** The fixture's grouped sheet action as a v2 automation. */
+/** The fixture's grouped sheet action as an automation. */
 const channelAction = (): Automation => structuredClone(FIXTURES.channelAction) as unknown as Automation;
 
 describe('effect groups (effect-group-parity.json)', () => {

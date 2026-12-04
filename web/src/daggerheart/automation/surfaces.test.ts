@@ -276,7 +276,7 @@ describe('v2 surfaces: after-roll fold', () => {
     const before = commitRun(ctx, source({ rules: [rule] }), rule, result, labels, { phase: 'before', roll: ref });
     expect(before.result.operations.map(item => item.type)).toEqual(['spend']);
     expect(before.roll).toBeUndefined();
-    // G2b: every after-roll run names its roll so that the host records the rule's per-roll claim, even with nothing to change.
+    // Every after-roll run names its roll so that the host records the rule's per-roll claim, even with nothing to change.
     const plain = commitRun(ctx, source({ rules: [rule] }), rule, { ...result, operations: [op('spend', { amount: 1 })] }, labels, { phase: 'after', roll: ref });
     expect(plain.roll).toEqual(ref);
     const empty = commitRun(ctx, source({ rules: [rule] }), rule, { ...result, operations: [duality('repeat')] }, labels, { phase: 'after', roll: ref });

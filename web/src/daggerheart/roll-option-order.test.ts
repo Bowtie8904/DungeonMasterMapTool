@@ -1,4 +1,4 @@
-// The sheet order a roll lists its v2 options in (rollOptionSourceIndex): armor, weapons, features, heritage, cards, items, effects;
+// The sheet order a roll lists its automation options in (rollOptionSourceIndex): armor, weapons, features, heritage, cards, items, effects;
 // a name listed twice matches its own automation first.
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, type CharacterSheet } from './data';

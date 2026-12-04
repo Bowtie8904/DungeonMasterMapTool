@@ -1,4 +1,4 @@
-// Death moves in v2. The death resolution stays code-owned (`death.ts`, `death-view.ts`, the host's `DeathMoves`); the sources
+// Death moves as automation. The death resolution stays code-owned (`death.ts`, `death-view.ts`, the host's `DeathMoves`); the sources
 // configure it with a `deathMove` declaration, a death-move action opens the core dialog, the Doomsday Potion runs on primitives and
 // Life Ward gives a ward effect that declares `deathMove {kind: "lifeWard"}`. The results are pinned as literals and snapshots.
 // The batches are pinned in `rd4-death-batches.json`, which `AutomationBatchRD4Test` replays against the host.
@@ -169,7 +169,7 @@ describe('death-move declarations', () => {
     return c;
   }
 
-  /** The drinker's state after a v2 drink. */
+  /** The drinker's state after a drink. */
   function after(result: Awaited<ReturnType<typeof v2Drink>>['result']) {
     const actor = result.state.actors[Object.keys(result.state.actors)[0]] as ActorSnapshot;
     return { hp: actor.tracks.hp.marked, stress: actor.tracks.stress.marked, scars: actor.tracks.scars!.marked,

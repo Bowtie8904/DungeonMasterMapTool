@@ -54,7 +54,7 @@ function stored(op: { id: string; source: string; effect: unknown; params: unkno
   return { ...definition, id: op.id, until: duration, source: name, sourceActorId: 'a1', sourceKey: `feat:${name}`, params: op.params };
 }
 
-/** The v2 channel effect of the element, as the batch stores it from the channel action. */
+/** The channel effect of the element, as the batch stores it from the channel action. */
 async function channelEffect(element: 'Fire' | 'Earth'): Promise<ActiveEffect> {
   const name = `Elemental Incarnation: ${element}` as const;
   const c = sheet([{ name, automation: frozen(name) }]);

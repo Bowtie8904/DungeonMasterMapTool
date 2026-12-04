@@ -22,7 +22,7 @@ it('migrates legacy benefits once without adding HP or Stress twice, as a v2 per
 });
 
 /**
- * Task M5: the instance the browser records is pinned by a fixture the host's SpecialCardActions.migrateVitality must write
+ * The instance the browser records is pinned by a fixture the host's SpecialCardActions.migrateVitality must write
  * exactly (SpecialCardActionsTest.migrateVitalityWritesTheBrowsersV2InstanceAndItsThresholdsApply), with the +2 thresholds applied.
  */
 it('records the v2 instance pinned for the host (vitality-migration.json) and applies its thresholds', () => {

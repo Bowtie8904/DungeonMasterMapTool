@@ -18,8 +18,7 @@ function hero(...ids: string[]): CharacterSheet {
   return c;
 }
 
-// The v1 weapon roll options, triggers, modifiers, mitigations and damage pools were retired; v2 weapon features are
-// covered by the v2 suites (v2-sheet, catalog, surfaces).
+// Weapon feature automation is covered by the sheet automation, catalog and surfaces suites.
 describe('weapon catalog automation', () => {
   it('declares alternate profiles for every Versatile and Stockpiled weapon', () => {
     const entries = [...featured('Versatile'), ...featured('Stockpiled')];

@@ -1,4 +1,4 @@
-// What a posted roll's reward claim offers from v2 sources on the rendered sheet, with live class features: an extra reward on a
+// What a posted roll's reward claim offers from automation sources on the rendered sheet, with live class features: an extra reward on a
 // critical melee attack (Pummeljoy) and a reward taken instead of Hope (the Warlock's Favor).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';

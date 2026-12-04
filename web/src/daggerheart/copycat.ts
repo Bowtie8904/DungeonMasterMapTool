@@ -51,13 +51,13 @@ export function activeCardSources(c: CharacterSheet): Array<{ key: string; name:
  */
 export const borrowedGroup = (prefix: string, group: string): string => `${prefix}_${group}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128);
 
-/** Whether `key` is the v2 source key of the Copycat row `copycat`'s borrowed card or of one of its spells. */
+/** Whether `key` is the source key of the Copycat row `copycat`'s borrowed card or of one of its spells. */
 export const isBorrowedCardKey = (copycat: DomainCard, key: string): boolean =>
   !!copycat.instanceId && (key === `${copycat.instanceId}/borrowed` || key.startsWith(`${copycat.instanceId}/borrowed/`));
 
 /**
- * Keep the borrowed card's effects, roll tags and v2 effect groups separate from owned cards. Its resources and pools need no
- * renaming: a v2 borrowed source runs scoped by its `poolScope` (dispatch.ts).
+ * Keep the borrowed card's effects, roll tags and effect groups separate from owned cards. Its resources and pools need no
+ * renaming: a borrowed source runs scoped by its `poolScope` (dispatch.ts).
  */
 export function prepareBorrowedCard(card: DomainCard): DomainCard {
   const borrowed = structuredClone(card);

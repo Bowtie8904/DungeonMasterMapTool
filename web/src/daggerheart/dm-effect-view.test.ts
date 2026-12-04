@@ -1,4 +1,4 @@
-// DM-managed effects on the rendered sheet (v2 instances of the shared fixture dm-custom-effects.json): the effects page badges
+// DM-managed effects on the rendered sheet (effect instances of the shared fixture dm-custom-effects.json): the effects page badges
 // and the roll dialog's DM options. test-support/fixtures/daggerheart/dm-effect-view.json holds a Blessing instance with two options.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';

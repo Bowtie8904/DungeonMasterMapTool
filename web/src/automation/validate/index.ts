@@ -1,4 +1,4 @@
-// Automation v2 catalog validation: the JSON Schema shape first, then the semantic checks of the `Validator`. Strict and
+// Automation catalog validation: the JSON Schema shape first, then the semantic checks of the `Validator`. Strict and
 // non-mutating; a problem throws a `CatalogValidationError` with its diagnostics.
 //
 // Layout: shapes.ts (JSON Schema), scope.ts (expression scopes), contexts.ts (placement rules and rule classes),

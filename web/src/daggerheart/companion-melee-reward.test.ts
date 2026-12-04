@@ -1,4 +1,4 @@
-// The critical Melee reward of Pummeljoy (a v2 roll reward bonus) on a companion's attack (asserted as literals): granted only
+// The critical Melee reward of Pummeljoy (a roll reward bonus) on a companion's attack (asserted as literals): granted only
 // while the companion is available and its attack is Melee.
 import { describe, expect, it } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';

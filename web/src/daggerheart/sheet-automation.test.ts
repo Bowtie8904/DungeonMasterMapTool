@@ -17,7 +17,7 @@ import { renderLogEntry } from '../chat';
 import { withTexts } from '../test-support/automation-texts';
 import { postedRoll } from './sheet/posted-roll';
 
-// One configured feature from the reviewed v2 fixture, rendered by the generic v2 surfaces. The v2 path has no feature-specific
+// One configured feature from the reviewed fixture, rendered by the generic automation surfaces. The path has no feature-specific
 // view code.
 
 const fixture = (name: string) => JSON.parse(readFileSync(
@@ -46,7 +46,7 @@ function render(c: CharacterSheet, options: Partial<SheetViewOptions> = {}) {
 const resolveRow = (root: FakeElement) =>
   root.querySelectorAll('div.row.actions').find(row => row.buttons().some(button => button.text().startsWith('Mend')))!;
 
-/** Structure, classes, text and control state; v2 resource inputs are additionally read-only. */
+/** Structure, classes, text and control state; automation resource inputs are additionally read-only. */
 function shape(node: FakeElement | string): unknown {
   if (typeof node === 'string') return node;
   return { tag: node.tag, class: node.className, ...node.ariaLabel && { label: node.ariaLabel },
@@ -248,7 +248,7 @@ describe('configured v2 roll option in the roll dialog', () => {
   });
 });
 
-/** A sheet with one feature carrying the given v2 rules. */
+/** A sheet with one feature carrying the given rules. */
 function customSheet(rules: Rule[], setup: (c: CharacterSheet) => void = () => undefined): CharacterSheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };

@@ -245,7 +245,7 @@ export function sourceOf(pointer: string): string | undefined {
   return match?.[0];
 }
 
-/** The names a source's texts are prefilled with (the converter's own rule, `catalogTextNames`). */
+/** The names a source's texts are prefilled with (`catalogTextNames`). */
 export function textNamesFor(model: EntryModel, source: AutomationSource | string): TextNames {
   const owner = typeof source === 'string' ? source : source.owner;
   const holder = owner ? model.get(owner) : model.entry;

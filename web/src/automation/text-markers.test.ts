@@ -1,4 +1,4 @@
-// Task TX2a: machine markers are separate from shown text, and display data never changes a rule's classification.
+// Machine markers are separate from shown text, and display data never changes a rule's classification.
 import { describe, expect, it } from 'vitest';
 import { isPassiveRollModifier } from './runtime';
 import type { Rule } from './schema';

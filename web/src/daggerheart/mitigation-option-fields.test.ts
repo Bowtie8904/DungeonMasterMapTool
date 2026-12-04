@@ -1,4 +1,4 @@
-// The remaining mitigation option fields of automation v2 sources (report, reportRoll, hiddenRoll, destroyResourceOnMax, giveFear,
+// The remaining mitigation option fields of automation sources (report, reportRoll, hiddenRoll, destroyResourceOnMax, giveFear,
 // clearStress, gainTokens, gainHope, markStress, loadoutDomain, patronDice, reflectHp, recoveryChoice, consumeItem and quantity).
 // The option fields (FIXTURES.fields, FIXTURES.item) and the catalog sources that use them (FIXTURES.catalog) are resolved through
 // their `damage.before` rules over randomized damage, sheets, pools, quantities, recovery choices, dice and selections; the
@@ -16,7 +16,7 @@ import { sheetSources } from './automation/dispatch';
 
 import FIXTURES from '../test-support/fixtures/daggerheart/mitigation-option-fields.json';
 
-/** A mitigation source: its v2 automation and the IDs of the pools it declares (they hold a random amount before the damage). */
+/** A mitigation source: its automation and the IDs of the pools it declares (they hold a random amount before the damage). */
 type Source = { automation: unknown; pools: string[] };
 
 /**

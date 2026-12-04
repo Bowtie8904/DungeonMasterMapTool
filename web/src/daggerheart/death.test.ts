@@ -25,7 +25,6 @@ describe('death moves and scars', () => {
     c.permanentHp = 0;
     expect(canMakeDeathMove(c)).toBe(true);
   });
-  // (The v1 action-healing half of this test was retired with the v1 engine, task M2.)
   it('preserves permanent HP through manual clipping and repeated long rests', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6; c.permanentHp = 2;
@@ -51,7 +50,6 @@ describe('death moves and scars', () => {
     expect(c.hp.on).toBe(2);
   });
 
-  // (The v1 mitigation gated on Spectral Form was retired with v1 mitigation, task M2.)
   it('ends the Spectral form on further recovery or full HP', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = 5; c.hp.slots = 6;

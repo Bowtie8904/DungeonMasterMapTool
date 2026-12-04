@@ -1,4 +1,4 @@
-// Automation v2 workflow runtime. Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
+// Automation workflow runtime. Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 // Executes statically validated rules against a staged copy of the workflow state. Nothing is written to the caller's state:
 // a completed run returns the staged state and an operation log for the owner to commit.
 //

@@ -1,5 +1,5 @@
-// Generic source-namespaced automation state (automation v2 backlog task B).
-// A v2 source's record receives the slots it declares once from the sheet's own fields (`usage`, `resources`, the known
+// Generic source-namespaced automation state.
+// A source's record receives the slots it declares once from the sheet's own fields (`usage`, `resources`, the known
 // stances, the unarmed trait...) on normalize/save; automation without rules runs nowhere and gets no record.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
@@ -192,8 +192,8 @@ function stateInstanceIds(value: unknown): string[] {
 }
 
 /**
- * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid `instanceId` yet: the
- * v2 dispatch skips such a source until `assignInstanceIds` runs.
+ * Whether a top-level row holding a source (its own automation or a spell's) has no valid `instanceId` yet: the
+ * dispatch skips such a source until `assignInstanceIds` runs.
  */
 export function hasUnassignedSourceRow(c: CharacterSheet): boolean {
   const sheet = c as unknown as Record<RowField, unknown>;
@@ -402,7 +402,7 @@ function counterIds(entry: UsageCounter): string[] {
   return [`action-${entry.id}`, `trigger-${entry.id}`];
 }
 
-/** The sheet's own fields a v2 source's declared slots are seeded from (a migrated sheet keeps its uses, pools and choices there). */
+/** The sheet's own fields a source's declared slots are seeded from (a migrated sheet keeps its uses, pools and choices there). */
 class SheetFields {
   private readonly counters = new Map<string, UsageCounter[]>();
   private readonly resources: Json;
@@ -479,7 +479,7 @@ function stringArray(value: unknown): string[] | undefined {
     ? [...value as string[]] : undefined;
 }
 
-/** Only the slots a v2 source declares, read from the sheet's fields. */
+/** Only the slots a source declares, read from the sheet's fields. */
 function declaredSlots(fields: SheetFields, instance: SourceInstance, declared: Declared): Slots {
   const slots: Slots = { resources: {}, counters: {}, state: {} };
   const counters = fields.counterMap(instance);
@@ -544,7 +544,7 @@ export function resetPeriods(event: ResetEvent): ReadonlySet<Reset> {
 }
 
 /**
- * Refreshes every saved v2 counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
+ * Refreshes every saved counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
  * is removed, as its `usage` entry is, so the source reads it as unused. A record without counters is left
  * to the following `syncAutomationState`, which drops it. Invalid or newer saved state is left unchanged. Returns the number
  * of counters refreshed.
@@ -565,11 +565,11 @@ export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState
   return refreshed;
 }
 
-/** A v2 source whose saved `resources` value cannot be used. */
+/** A source whose saved `resources` value cannot be used. */
 export interface MigrationProblem { source: string; name: string; message: string }
 
 /**
- * v2 sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` :
+ * Sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` :
  * a shared pool, which lives in that map, or a local resource whose record does not hold the value yet and would be
  * seeded from it. The value is kept unchanged; callers report these and do not run the source until the saved value is
  * repaired, rather than run it from its initial value. Call after `syncAutomationState`.
@@ -605,7 +605,7 @@ function describeSaved(value: unknown): string {
 
 /**
  * Whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
- * form effect carries `transformation` and `group`, and a `form` of that group a v2 source of the sheet declares has the feature.
+ * form effect carries `transformation` and `group`, and a `form` of that group a source of the sheet declares has the feature.
  */
 function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], instance: SourceInstance): boolean {
   const id = /^effect:([^/]+)\/feature:\d+$/.exec(instance.key)?.[1];
@@ -629,7 +629,7 @@ function declaredOnly(record: SourceState, declared: Declared): SourceState {
 
 /**
  * Assigns row instance IDs and refreshes the generic state: sources keep their records and receive absent declared slots once
- * from the sheet's fields. A source whose automation is not a v2 block runs nowhere and keeps only a record it already had. Invalid or newer stored state is left untouched, and so is the
+ * from the sheet's fields. A source whose automation is not a rule block runs nowhere and keeps only a record it already had. Invalid or newer stored state is left untouched, and so is the
  * whole state when the refresh would need more than `MAX_STATE_SOURCES` records; both return an actionable problem for the
  * caller to show. `copyRows` must be set when rows may be shared with stored input.
  */

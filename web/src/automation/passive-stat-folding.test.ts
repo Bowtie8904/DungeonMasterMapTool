@@ -1,4 +1,4 @@
-// Passive v2 stat modifiers folded into the sheet's derived stats: modifiers inside branches and loops, a modifier that depends on
+// Passive stat modifiers folded into the sheet's derived stats: modifiers inside branches and loops, a modifier that depends on
 // its own total, and a source whose modifiers fail to evaluate.
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';

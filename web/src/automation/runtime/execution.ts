@@ -125,7 +125,7 @@ export class Execution {
         // The snapshot carries `effectTags` of each held instance (the committed sheet's derivation, dispatch.ts); an effect
         // applied in the run carries its definition's tags, which `effectTags` keeps as they are.
         hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, key: effect.key }).includes(tag)),
-        // A held v2 effect's state as the run has staged it; otherwise (an effect without a runtime source) the sheet's query.
+        // A held effect's state as the run has staged it; otherwise (an effect without a runtime source) the sheet's query.
         // An effect applied earlier in the run is read from its applyEffect operation. As the host (SheetQueries.effectStateOf):
         // the staged value, else the literal initial of an unconditional passive number state declaration.
         effectState: (key, state) => {

@@ -1,6 +1,6 @@
 // Warlock Patron Dice and Favor spending (also on a roll trigger), with the level-based Patron Die. `warlockRules` below states the
 // Warlock rules as plain code; the runtime's staged results must equal it. The feature automation is frozen in
-// test-support/fixtures/automation/warlock-patron-dice.json. The batches the v2 runtime builds are pinned in a fixture that `AutomationBatchI2Test` replays against
+// test-support/fixtures/automation/warlock-patron-dice.json. The batches the runtime builds are pinned in a fixture that `AutomationBatchI2Test` replays against
 // the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -202,7 +202,7 @@ describe('Diminish My Foes roll trigger', () => {
 });
 
 // ---- the real host path ---------------------------------------------------------------------------------------------------------
-// The batches the v2 runtime produces (built by `buildBatch`, as the sheet sends them) are written to a fixture that
+// The batches the runtime produces (built by `buildBatch`, as the sheet sends them) are written to a fixture that
 // `AutomationBatchI2Test` replays against the host: a batch it rejects, or a sheet it stores differently from the runtime's staged
 // state, fails there. `ACTOR` stands for the character ID.
 describe('batches for the host (read by AutomationBatchI2Test)', () => {

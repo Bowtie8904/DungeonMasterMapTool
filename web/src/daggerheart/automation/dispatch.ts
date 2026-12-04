@@ -38,9 +38,9 @@ export interface SourceProblem {
 }
 
 export interface SheetSources {
-  /** Valid v2 sources in canonical sheet order. */
+  /** Valid sources in canonical sheet order. */
   sources: RuntimeSource[];
-  /** v2 sources that cannot run, with the reason. They are reported, never silently skipped. */
+  /** Sources that cannot run, with the reason. They are reported, never silently skipped. */
   problems: SourceProblem[];
 }
 
@@ -94,7 +94,7 @@ function validationProblem(automation: object, category: Category, name: string,
   return result === true ? undefined : result;
 }
 
-/** The application-time bindings a v2 effect instance saved (its `params`); anything but plain scalars is ignored. */
+/** The application-time bindings an effect instance saved (its `params`); anything but plain scalars is ignored. */
 function effectParams(effect: Record<string, unknown> | undefined): { params?: Record<string, number | boolean | string> } {
   const saved = effect?.params;
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {};
@@ -104,7 +104,7 @@ function effectParams(effect: Record<string, unknown> | undefined): { params?: R
   return Object.keys(params).length ? { params } : {};
 }
 
-/** v2 sources of a sheet. Call `syncAutomationState` first so rows carry instance IDs. */
+/** The automation sources of a sheet. Call `syncAutomationState` first so rows carry instance IDs. */
 export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): SheetSources {
   const sources: RuntimeSource[] = [];
   const problems: SourceProblem[] = [];
@@ -198,9 +198,9 @@ export function materializeSharedPools(c: CharacterSheet): void {
 }
 
 /**
- * Applies a reset event's v2 resource resets to the sheet (`periodResourceResets`, the rest rules for `resetOn` and
+ * Applies a reset event's resource resets to the sheet (`periodResourceResets`, the rest rules for `resetOn` and
  * `longRestLoss`): shared pools in the character-level `resources` map, local resources in their source's saved record.
- * Does nothing while the saved automation state is invalid or newer (no v2 source can run then).
+ * Does nothing while the saved automation state is invalid or newer (no source can run then).
  */
 export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySet<Reset>, longRest: boolean): void {
   const all = sheetSources(c);
@@ -225,7 +225,7 @@ export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySe
 }
 
 /**
- * Whether the v2 source `automation` of the sheet declares a
+ * Whether the source `automation` of the sheet declares a
  * Spellcast roll counter that has no use left, so the card's prose Spellcast roll button is blocked. False for a
  * source without the field or a counter that cannot be read.
  */
@@ -489,7 +489,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
   };
 }
 
-/** A v2 source's folded passive contribution to some stats; `problem` is set when it could not be evaluated. */
+/** A source's folded passive contribution to some stats; `problem` is set when it could not be evaluated. */
 export interface PassiveStatValue { value: number; problem?: string }
 
 /**
@@ -506,7 +506,7 @@ interface FoldFrame { key: string; taint: Set<string> }
 interface FoldResult { values: Map<object, PassiveStatValue>; taint: ReadonlySet<string> }
 
 /**
- * Folds v2 passive stat operations for one unchanged sheet. Results are memoized per stat set, so a session must
+ * Folds passive stat operations for one unchanged sheet. Results are memoized per stat set, so a session must
  * end before the sheet changes; the sheet engine opens one per outermost derived-value computation.
  *
  * Cycle handling is order-independent: a fold re-entered while it is running fails the source that led back to it,
@@ -514,10 +514,10 @@ interface FoldResult { values: Map<object, PassiveStatValue>; taint: ReadonlySet
  * every fold that reads it), so reading it from inside one of those stats reports the cycle there too.
  */
 export interface PassiveFoldSession {
-  /** `stats` are v2 stat names; `automations` are the active v2 automation blocks, keyed in the result by object. */
+  /** `stats` are automation stat names; `automations` are the active automation blocks, keyed in the result by object. */
   values(automations: readonly object[], stats: readonly string[]): Map<object, PassiveStatValue>;
   /**
-   * Passive roll modifiers (see `isPassiveRollModifier`) of the active v2 automation blocks that apply to one roll,
+   * Passive roll modifiers (see `isPassiveRollModifier`) of the active automation blocks that apply to one roll,
    * keyed in the result by object. Roll modifiers are not stats, so they take no part in cycle detection; they read
    * derived stats lazily through the same actor as the stat fold.
    */
@@ -527,7 +527,7 @@ export interface PassiveFoldSession {
 /** A passive roll modifier contribution: a whole flat value and/or dice text such as `1d4`, labelled by its rule's `texts.applied`. */
 export interface PassiveRollTerm { label: string; value: number; dice?: string }
 
-/** A v2 source's passive roll modifiers for one roll; `problem` is set when they could not be evaluated (no terms). */
+/** A source's passive roll modifiers for one roll; `problem` is set when they could not be evaluated (no terms). */
 export interface PassiveRollValue { terms: PassiveRollTerm[]; problem?: string }
 
 /** Subtracted dice (a penalty die) lead with a minus (`-1d6`), which the roll writes as a negative dice term. */
@@ -654,7 +654,7 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
 }
 
 /**
- * The passive roll modifiers of the given active v2 automation blocks that apply to a roll, keyed by automation
+ * The passive roll modifiers of the given active automation blocks that apply to a roll, keyed by automation
  * object. The sheet engine's `rollBonus` folds them beside its own roll modifiers, so both share one
  * activity, ordering and labelling model. A source that cannot be evaluated contributes nothing and reports why.
  */
@@ -680,7 +680,7 @@ export function sheetActions(c: CharacterSheet, options: DispatchOptions = {}):
   return { actions, problems, diagnostics };
 }
 
-/** Runs one v2 rule of a sheet source. The sheet is not modified; the caller commits a completed result. */
+/** Runs one rule of a sheet source. The sheet is not modified; the caller commits a completed result. */
 export async function runSheetRule(c: CharacterSheet, sourceKey: string, ruleId: string,
   options: Parameters<typeof sheetContext>[1] & { event?: Record<string, unknown> } = {}): Promise<RuntimeResult> {
   const { sources, problems } = sheetSources(c, options);

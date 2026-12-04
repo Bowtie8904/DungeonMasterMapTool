@@ -1,6 +1,5 @@
-// Transformation forms (v1 Wildshape: `Automation.beastforms`, `ActionDef.beastform`/`evolution`/`assumeBeastform`,
-// `beastformFree`; druid.ts `buildBeastform`). A source declares the forms of a form family (`form` steps); a `transform` step
-// composes the chosen form into one effect: the form's attack as the effect's replacement weapon, its trait and Evasion bonuses as
+// Transformation forms (such as the Druid's Beastform). A source declares the forms of a form family (`form` steps); a `transform`
+// step composes the chosen form into one effect: the form's attack as the effect's replacement weapon, its trait and Evasion bonuses as
 // passive modifiers, its advantages and features as features the effect grants, and the transformation marker. Nothing here is
 // keyed to a family or feature name: the family, the label and every number come from the declarations and the step.
 import { TRAITS, type Automation, type Duration, type Effect, type EffectEnd, type EffectFeature, type FormStep, type Rule,
@@ -8,11 +7,11 @@ import { TRAITS, type Automation, type Duration, type Effect, type EffectEnd, ty
 import { fillEffectTexts } from './required-texts';
 import { walkSteps } from './step-tree';
 
-/** The form family v1 Beastform data converts into, and the label v1 names its effects, page and messages with. */
+/** The Beastform form family, and the label its effects, page and messages are named with. */
 export const V1_FORM_GROUP = 'beastform';
 export const V1_FORM_LABEL = 'Beastform';
 
-/** The player's choice of a form (v1 `BeastformChoice`): the form, and for evolved and hybrid forms their parts. */
+/** The player's choice of a form: the form, and for evolved and hybrid forms their parts. */
 export interface TransformChoice {
   form: string;
   /** An evolved form: the ordinary form it builds on. */
@@ -26,7 +25,7 @@ export interface TransformChoice {
 }
 
 /**
- * The `transform` interaction (v1's Beastform dialog): `forms` are every form of the family the step offers (the dialog lists those
+ * The `transform` interaction (the Beastform dialog): `forms` are every form of the family the step offers (the dialog lists those
  * of at most `tier`, and offers the others as parts of evolved and hybrid forms); `evolution` also asks for a trait.
  */
 export interface TransformRequest {
@@ -37,7 +36,7 @@ export interface TransformRequest {
   forms: FormStep[];
 }
 
-/** A form's advantages and features, deduplicated across the parts of a hybrid (v1 `beastformParts`). */
+/** A form's advantages and features, deduplicated across the parts of a hybrid. */
 export function formParts(catalog: readonly FormStep[], categories: readonly string[]): { advantages: string[]; features: EffectFeature[] } {
   const forms = catalog.filter(form => categories.includes(form.name));
   return {
@@ -52,8 +51,8 @@ const isDamageRulesRule = (rule: Rule) => rule.trigger.type === 'passive' && rul
   && rule.steps.length > 0 && rule.steps.every(step => step.type === 'damageRules');
 
 /**
- * The features a form effect grants, as nested sources: v1 links what a feature's sheet action applies to the form (the applied
- * effect requires the form effect, engine.ts `runActionDetailed`), so each such effect lasts only while the form effect `formKey`
+ * The features a form effect grants, as nested sources: what a feature's sheet action applies is linked to the form (the
+ * applied effect requires the form effect), so each such effect lasts only while the form effect `formKey`
  * is held. A form feature's `ends` belong to the form effect, not to the feature.
  */
 export function linkFormFeatures(features: readonly EffectFeature[], formKey: string): EffectFeature[] {
@@ -89,7 +88,7 @@ function firstDamageRules(features: readonly EffectFeature[]): EffectFeature[] {
 export interface ComposeOptions {
   group: string;
   label: string;
-  /** The character's tier: the form must be of at most this tier unless `anyTier` (a fixed form, v1 `assumeBeastform`). */
+  /** The character's tier: the form must be of at most this tier unless `anyTier` (a fixed form). */
   tier: number;
   anyTier?: boolean;
   evolution?: boolean;
@@ -97,8 +96,8 @@ export interface ComposeOptions {
 }
 
 /**
- * The form effect of `choice` (v1 `buildBeastform`, with v1's messages, the label in place of "Beastform"), and the Stress its form
- * adds (a hybrid's). Throws an Error with the message the player sees for a choice that is not allowed.
+ * The form effect of `choice` (its messages name it by the label), and the Stress its form adds (a hybrid's). Throws an Error
+ * with the message the player sees for a choice that is not allowed.
  */
 export function composeForm(catalog: readonly FormStep[], choice: TransformChoice, options: ComposeOptions): {
   effect: Effect; stress: number; form: FormStep; base: FormStep } {
@@ -175,7 +174,7 @@ export function composeForm(catalog: readonly FormStep[], choice: TransformChoic
   return { effect, stress: form.hybrid?.stress ?? 0, form, base };
 }
 
-/** The report line of a transformation (v1 `transformBeastform` and `assumeBeastform`). */
+/** The report line of a transformation. */
 export function transformedLine(effect: Effect, label: string, options: { fixed?: string; duration?: Duration; trait?: Trait }): string {
   if (options.fixed !== undefined) return `Transformed into ${options.fixed}${options.duration === 'scene' ? ' for the scene' : ''}.`;
   return `Transformed into ${effect.name.slice(`${label}: `.length)}${options.trait ? `; Evolution: +1 ${options.trait}` : ''}.`;

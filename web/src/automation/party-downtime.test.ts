@@ -73,7 +73,7 @@ describe('The Slayer mastery entry', () => {
   it('is v2 in the maintained catalog, as is the foundation it shares the Slayer Dice pool with', () => {
     const live = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === ENTRY)!;
     expect(Object.hasOwn(live.features![0].automation as object, 'rules')).toBe(true);
-    // The foundation is v2 too, so the fallback's pool step has a v2 definer on a live sheet.
+    // The foundation has rules too, so the fallback's pool step has a definer on a live sheet.
     const foundation = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === 'warrior-call-of-the-slayer-foundation')!;
     expect(Object.hasOwn(foundation.features![0].automation as object, 'rules')).toBe(true);
   });
@@ -87,7 +87,7 @@ describe('The Slayer mastery entry', () => {
         + 'copy K2\'s LinkedGrants stores on a party sheet, as the browser\'s rest reads it. Asserted by K4HostTest.',
       automation, grant: grantOf(automation), copy: linkedCopy(),
     };
-    // `v1` is the host test's own input for its v1 path; this test does not produce it.
+    // `v1` is the pinned fixture's own input for the host test; this test does not produce it.
     expect(pinned).toEqual(JSON.parse(JSON.stringify({ ...out, v1: pinned.v1 })));
   });
 });

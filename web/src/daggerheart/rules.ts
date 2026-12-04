@@ -254,9 +254,8 @@ function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
 }
 
 /**
- * The creation element choices a feature's automation offers: the values of the v2 source's passive enum state
+ * The creation element choices a feature's automation offers: the values of the source's passive enum state
  * `element`, the state the sheet's `element` field maps to (see the schema reference's reserved state slots), which seeds it.
- * v1 `elementChoice` is read by no live path.
  */
 export function elementChoices(automation: unknown): string[] {
   if (!automation || typeof automation !== 'object') return [];
@@ -425,7 +424,7 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
     { format: 'dmmap-daggerheart', version: 1, category: 'items', label: 'Items', entries: d.items },
     { format: 'dmmap-daggerheart', version: 1, category: 'weapons', label: 'Weapons', entries: d.weapons },
   ]);
-  // v2 sources (the catalog entries R3 rewrote) fold into derived values only once their rows have instance IDs and state.
+  // Automation sources fold into derived values only once their rows have instance IDs and state.
   // A rebuild of an existing sheet (`prev`) leaves the rows without IDs: its caller first carries the IDs of retained rows
   // (applyTestingBuild's carryInstanceIds) or replaces the sheet (the Mancer), then syncs against the previous sheet's
   // state and ID sequence. Assigning fresh IDs here would make carried state skip retained rows and let a new row take
@@ -470,7 +469,7 @@ export function subclassStageOf(c: CharacterSheet): Stage {
   return STAGES[Math.min(n, 2)];
 }
 
-/** Whether a feature's automation offers a Combo Strike option: a v2 rule with a Combo `outgoingDamage` step. */
+/** Whether a feature's automation offers a Combo Strike option: a rule with a Combo `outgoingDamage` step. */
 function offersCombo(automation: unknown): boolean {
   const source = automation as { rules?: Array<{ steps?: Array<{ type?: string; combo?: boolean }> }> } | undefined;
   return !!source?.rules?.some(rule => rule.steps?.some(step => step.type === 'outgoingDamage' && step.combo === true));
@@ -633,7 +632,7 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
   }
   (c.levelUps ??= []).push(structuredClone(rec));
   syncBackgroundDetails(d.classes, c, rec.backgroundDetails);
-  // New v2 rows (cards, features) need instance IDs and state before their passive modifiers fold into derived values.
+  // New automation rows (cards, features) need instance IDs and state before their passive modifiers fold into derived values.
   syncAutomationState(c);
   syncDerived(c);
 }

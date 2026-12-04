@@ -1,4 +1,4 @@
-// The dice pools a v2 source shows on the sheet (`presentation.dicePools`): each die with its face and its actions.
+// The dice pools a source shows on the sheet (`presentation.dicePools`): each die with its face and its actions.
 import { el } from '../../core/dom';
 import { sharedText } from '../text-catalog';
 import { inlineMessage } from '../automation/widgets';
@@ -8,8 +8,8 @@ import type { Automation } from '../../automation/schema';
 import type { SheetCtx } from './context';
 
 /**
- * The boxes of a v2 source's dice pools (`presentation.dicePools`): each die shows its face and the die
- * effect's own sheet actions as its buttons (`texts.button`, titled by the description), committed like any v2 action.
+ * The boxes of a source's dice pools (`presentation.dicePools`): each die shows its face and the die
+ * effect's own sheet actions as its buttons (`texts.button`, titled by the description), committed like any action.
  */
 export function dicePoolBoxes(ctx: SheetCtx, automation: unknown): { label: string; box: HTMLElement }[] {
   const { c, opts } = ctx;

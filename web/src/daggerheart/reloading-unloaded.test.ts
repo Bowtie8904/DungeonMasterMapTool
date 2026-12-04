@@ -1,4 +1,4 @@
-// The host's Unloaded effect of a reloading weapon is a v2 effect instance (OnlineSessionServer.unloadedEffect). The
+// The host's Unloaded effect of a reloading weapon is an effect instance (OnlineSessionServer.unloadedEffect). The
 // weapon row offers its Reload action beside Attack and Damage, the attack stays blocked while it is
 // held, and the Reload batch (1 Stress, the effect removed) is pinned in `unloaded-effect.json`, which
 // `ReloadingUnloadedEffectTest` compares with the host's effect and applies on the host.

@@ -1,5 +1,5 @@
 // The trait of a source-granted weapon (the Brawler's "I Am The Weapon" from the live classes catalog) is chosen on its weapon row
-// and committed as the granting source's declared v2 state.
+// and committed as the granting source's declared automation state.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import type { CommitRequest } from './automation/surfaces';

@@ -1,4 +1,4 @@
-// Task TX3b: the generators' defaults for missing required texts are identical in the browser and the host (the host's
+// The generators' defaults for missing required texts are identical in the browser and the host (the host's
 // RequiredTextDefaultsTest reads the same fixture), and a bound effect names its source by placeholder.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

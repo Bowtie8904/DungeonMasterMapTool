@@ -87,7 +87,7 @@ function summoner(text: string): CharacterSheet {
 
 const flush = async () => { for (let i = 0; i < 40; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
 const groupsOf = (root: Element) => root.querySelectorAll('div').filter(d => d.className === 'dh-resource-group');
-/** v1's circular widget structure: each `label.dh-resource-slot` holds a visually hidden `span.dh-resource-slot-label` and the input. */
+/** The circular widget structure: each `label.dh-resource-slot` holds a visually hidden `span.dh-resource-slot-label` and the input. */
 const slots = (widget: Element) => widget.children.map(child => {
   const slot = child as Element;
   const [label, input] = slot.children as Element[];
@@ -95,7 +95,7 @@ const slots = (widget: Element) => widget.children.map(child => {
     aria: input.ariaLabel, value: input.value };
 });
 
-// v1's header circles (v1 resources) were retired; the v2 widget keeps v1's structure, asserted as literals.
+// A Summoner's header circles are the circular resource widget, its structure asserted as literals.
 it('renders a v2 Summoner\'s circles in the header as the same circular widget as v1', async () => {
   stubDom();
   const v2 = renderSheetView({ character: summoner(liveCatalogText('classes')), onRoll: () => true, onCommit: async () => true }) as unknown as Element;

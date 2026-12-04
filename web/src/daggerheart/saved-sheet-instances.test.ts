@@ -21,7 +21,7 @@ describe('a Copycat card borrowing a v2 card', () => {
     expect(hasUnassignedSourceRow(c)).toBe(true);
     assignInstanceIds(c);
     expect(hasUnassignedSourceRow(c)).toBe(false);
-    // A borrowed card without v2 automation is no such row.
+    // A borrowed card without rules automation is no such row.
     const plain = entry(liveFiles, 'domain-cards', 'full-surge');
     delete plain.automation;
     c.loadout[0].borrowedCard!.card = cardFrom(plain, c);
@@ -44,7 +44,7 @@ describe('reapplying a testing build on the live catalogs', () => {
     const rows = () => [...c.features, ...c.heritage, ...c.loadout];
     const v2Rows = rows().filter(row => isV2(row.automation));
     expect(v2Rows.length).toBeGreaterThan(1);
-    // Mark state on every v2 source of the first build: a probe counter each retained record must keep.
+    // Mark state on every automation source of the first build: a probe counter each retained record must keep.
     const state = readAutomationState(c) ?? { version: 1, sources: {} };
     // A sheet with history: its rows hold IDs from a later point of the sequence, in another order.
     rows().forEach((row, i) => {

@@ -1,6 +1,6 @@
-// Rest-coupled entries on live v2 sheets: Armorer (an ally repair the rest request carries), Recovery (an ally's effect chosen in
+// Rest-coupled entries on live sheets: Armorer (an ally repair the rest request carries), Recovery (an ally's effect chosen in
 // the dialog, its long-rest move in a short rest), Safe Haven (a cast before the rest, its effect's extra move), Cockerel Claw Tea
-// (refreshUses) and Duneborne's Oasis (a rest report reroll). Contract: "Cross-actor rest operations, casts and rerolls (Z2)" in
+// (refreshUses) and Duneborne's Oasis (a rest report reroll). Contract: "Cross-actor rest operations, casts and rerolls" in
 // docs/AUTOMATION_V2_SCHEMA.md.
 import { describe, expect, it, vi } from 'vitest';
 import { restRerollButtons } from './sheet/sheet-actions';
@@ -31,7 +31,7 @@ const STRESS = 'Clear Stress (1d4+Tier)';
 const linked = (id: string, name: string, armor: number, effects: LinkedActor['effects'] = []): LinkedActor => ({ id, name, level: 3,
   hp: { on: 2, slots: 6 }, stress: { on: 1, slots: 6 }, hope: { on: 2, slots: 6 }, armorTrack: { on: armor, slots: 4 }, permanentHp: 0,
   lockedHp: 0, effects });
-/** Saves v2 counters of a source on the sheet, as a run would have spent them. */
+/** Saves automation counters of a source on the sheet, as a run would have spent them. */
 function setCounters(c: CharacterSheet, key: string, counters: Record<string, { used: number; per: string }>) {
   const state = (c.automationState ??= { version: 1, sources: {} } as never) as unknown as { sources: Record<string, Record<string, unknown>> };
   const kind = sheetSources(c).sources.find(source => source.key === key)!;
@@ -156,7 +156,7 @@ describe('Safe Haven: the spell cast before the rest and its extra move', () => 
 
   it('casts the action the choice names: 2 Hope and the effect whose extra move the rest then reads, hiding the switch', async () => {
     const v2 = sheet([SAFE_HAVEN], c => { c.hope.on = 3; });
-    // The v2 cast: the action rule the choice names, run as the sheet runs it.
+    // The cast: the action rule the choice names, run as the sheet runs it.
     const choice = restChoices(v2, 'long')[0];
     const sources = sheetSources(v2).sources;
     const source = sources.find(item => item.key === choice.source.key)!;

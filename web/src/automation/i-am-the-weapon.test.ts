@@ -1,4 +1,4 @@
-// "I Am The Weapon": the v2 feature gives the generated weapon's +1 Evasion as the generatedWeapon step's own modifier, and the
+// "I Am The Weapon": the feature gives the generated weapon's +1 Evasion as the generatedWeapon step's own modifier, and the
 // sheet shows that modifier as a display-only buff named and worded like the held buff the stored character carries. The sheet
 // is a copy of an affected character as stored; its held buff (source "Brawler unarmed weapon") is removed, so the buff shown is
 // the one the generated weapon gives.

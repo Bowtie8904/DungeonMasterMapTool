@@ -34,7 +34,7 @@ describe('flat variant fields of v2 automation (review)', () => {
     expect(writeField(entry, dice, '1d1')).toBe(false);
     expect(writeField(entry, dice, '1d1001')).toBe(false);
     expect(readPath(entry, dice.path)).toEqual({ count: 1, sides: 6 });
-    // A copy whose v2 block no longer validates (here a hand-broken label) is refused with the field and reason.
+    // A copy whose automation block does not validate (here a hand-broken label) is refused with the field and reason.
     (readPath(entry, dice.path.slice(0, -1)) as CatalogObject).diceText = '1d4';
     expect(variantAutomationProblem('classes', entry)).toMatch(/cannot be saved: .*diceText: Experience refund dice and label/);
   });
@@ -50,7 +50,7 @@ describe('flat variant fields', () => {
     expect(fields.every(field => !/\b(id|op|name)\b/i.test(field.label))).toBe(true);
     expect(writeField(potion, dice, '2d6+1')).toBe(true);
     expect(writeField(potion, dice, 'banana')).toBe(false);
-    // Since R3 the maintained potion is v2: its dice are a `{count, sides, bonus?}` object, edited as one formula.
+    // The maintained potion is an automation source: its dice are a `{count, sides, bonus?}` object, edited as one formula.
     expect(readPath(potion, dice.path)).toEqual({ count: 2, sides: 6, bonus: 1 });
     expect(writeField(potion, dice, 'd8')).toBe(true);
     expect(readPath(potion, dice.path)).toEqual({ count: 1, sides: 8 });

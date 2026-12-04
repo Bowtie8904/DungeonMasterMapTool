@@ -1,4 +1,4 @@
-// Task TX2c: Node-only installer of the shared texts file for tests (vitest setup) and the command-line tools (catalog rewrite,
+// Node-only installer of the shared texts file for tests (vitest setup) and the command-line tools (catalog rewrite,
 // inventory, data migration). The browser loads the same file from the host instead (`installHostTexts`).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

@@ -145,7 +145,7 @@ describe('runtime: the continuation posts the roll again without the chosen die'
   });
 });
 
-/** A sheet holding the card's run effect, as the host batch stores an applied v2 effect. */
+/** A sheet holding the card's run effect, as the host batch stores an applied effect. */
 function runner(proficiency: number, modifier = 0): CharacterSheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
@@ -252,7 +252,7 @@ describe('the first roll of a run on the sheet', () => {
   });
 });
 
-/** The reuse fixture: a differently named v2 card with other parameters (two dice per target, its own label). */
+/** The reuse fixture: a differently named card with other parameters (two dice per target, its own label). */
 describe('reuse of repostRoll by another feature', () => {
   const chain: V2Automation = { rules: [{ id: 'arc', label: 'Arc to the next target',
     texts: { chatButton: 'Arc to the next target', roll: 'Arc to the next target' },

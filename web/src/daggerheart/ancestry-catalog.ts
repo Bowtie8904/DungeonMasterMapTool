@@ -1,5 +1,5 @@
-// Task I6: the served ancestry catalog as automation v2 reads it (`ancestries()`, `ancestryFeatures(name)` and the core-owned
-// `replaceAncestry` step). Contract: "I6: ancestry choice" in docs/AUTOMATION_V2_SCHEMA.md.
+// The served ancestry catalog as automation reads it (`ancestries()`, `ancestryFeatures(name)` and the core-owned
+// `replaceAncestry` step). Contract: "Ancestry choice" in docs/AUTOMATION_V2_SCHEMA.md.
 
 import type { Rule } from '../automation/schema';
 import { fetchCompendiumCategory, type CompendiumEntry } from './compendium';
@@ -25,7 +25,7 @@ export function readsAncestryCatalog(rule: Rule): boolean {
 }
 
 /**
- * The names of the features of `ancestry` a character may keep, as v1's `ancestryFeatureChoices` (rules.ts) lists them: every
+ * The names of the features of `ancestry` a character may keep, as `ancestryFeatureChoices` (rules.ts) lists them: every
  * feature of a single ancestry, and for a mixed "A / B" the first feature of A and the second of B. Empty when not served.
  */
 export function ancestryFeatureNames(entries: readonly AncestryCatalogEntry[], ancestry: string): string[] {

@@ -1,4 +1,4 @@
-// Task CE5: the ready-made sample characters of the "Test it" tab and their starting values, in one place (the text rule: names
+// The ready-made sample characters of the "Test it" tab and their starting values, in one place (the text rule: names
 // and setup values live in one data module). Each sample is built from the real catalogs (`daggerheart/testing.ts`,
 // `applyTestingBuild`) by class, subclass, level, ancestry and community; its weapon and armor are catalog entries by name. The
 // entry under test is placed on it where it belongs (test-run.ts). A name the catalogs do not have falls back to the first fitting

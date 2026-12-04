@@ -80,9 +80,9 @@ const catalogs = new WeakMap<CompendiumFetch, Map<string, CatalogCache>>();
 const CATEGORY_URL = '/api/compendium/';
 
 /**
- * Every category file goes through the catalog loader once per download: v2 sources are validated and run in the v2 runtime.
- * Automation that is not a v2 block runs nowhere, on the host or here, and is reported with the `v1-source` diagnostic. A
- * source that is invalid or not v2 never fails the rest of the category: the sheet reports it on that source (v2 dispatch),
+ * Every category file goes through the catalog loader once per download: sources with `rules` are validated and run in the
+ * runtime. Automation without `rules` runs nowhere, on the host or here, and is reported with the `v1-source` diagnostic. A
+ * source that is invalid or has no rules never fails the rest of the category: the sheet reports it on that source (dispatch),
  * and its attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in
  * `compendiumProblems`.
  */
@@ -331,9 +331,9 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
     }
     for (const weapon of weapons(c)) {
       weapon.pairedItem = itemEntry.id;
-      // A v2 row keeps its own rules.
+      // A row keeps its own rules.
       if (weapon.automation && Object.hasOwn(weapon.automation, "rules")) continue;
-      // A row without automation takes the catalog copy (including its tokenLight rule). A row whose automation is not a v2
+      // A row without automation takes the catalog copy (including its tokenLight rule). A row whose automation is not a rule
       // block keeps its data and runs nowhere (the sheet reports it).
       if (weaponEntry.automation && Object.hasOwn(weaponEntry.automation, "rules") && blankAutomation(weapon.automation))
         weapon.automation = structuredClone(weaponEntry.automation);

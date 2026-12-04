@@ -46,17 +46,17 @@ export interface SheetViewOptions {
   onQuickAccess?: (content: HTMLElement | null) => void;
   onEditControl?: (control: HTMLElement) => void;
   /**
-   * Applies staged automation v2 results (Online Play: `hostCommit`, one atomic host batch per request). Without it the
+   * Applies staged automation results (Online Play: `hostCommit`, one atomic host batch per request). Without it the
    * sheet shows an in-app notice instead and applies nothing.
    */
   onCommit?: SheetCommit;
   /** `onCommit` posts each request's chat reports itself, with the commit; the sheet then does not log them. */
   commitPostsReports?: boolean;
-  /** The party v2 `selectTargets` steps offer beside this character. */
+  /** The party `selectTargets` steps offer beside this character. */
   partyMembers?: () => readonly PartyMember[];
-  /** Snapshots of the party members a v2 workflow can act on (their host-linked copies), by actor ID. */
+  /** Snapshots of the party members a workflow can act on (their host-linked copies), by actor ID. */
   partyActors?: () => Record<string, import('../../automation/evaluate').ActorSnapshot>;
-  /** This character's spent limited uses as its host-linked copy lists them (a v2 `restoreUse` offers them). */
+  /** This character's spent limited uses as its host-linked copy lists them (a `restoreUse` offers them). */
   selfSpentUses?: () => readonly import('../../automation/schema').SpentUse[];
   /**
    * Registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
@@ -72,7 +72,7 @@ export interface SheetCore {
   readonly opts: SheetViewOptions;
   /** The sheet's root element, which dialogs opened from the sheet attach to. */
   readonly root: HTMLElement;
-  /** The automation v2 options of this sheet (commit path, roll performers, read-only state). */
+  /** The automation options of this sheet (commit path, roll performers, read-only state). */
   readonly v2: AutomationSheetOptions;
   /** Rebuilds the sheet; `save` (default true) also reports a change to the host. */
   render(save?: boolean): void;

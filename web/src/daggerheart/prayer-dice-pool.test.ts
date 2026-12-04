@@ -1,4 +1,4 @@
-// Dice pools (the Seraph's Prayer Dice) as automation v2. The live Seraph class entry is v2: its Prayer Dice action rolls the pool
+// Dice pools (the Seraph's Prayer Dice) as automation. The live Seraph class entry has rules: its Prayer Dice action rolls the pool
 // (`highest`, a `forEach` with `index`) and applies one die effect per kept face, whose name and rule labels are filled from its
 // bindings and whose rules end only the die itself (`removeEffect self`): the ally roll trigger, the mitigation option and the pool
 // display's controls (spend for Hope, remove). Each behaviour is checked against the expected result on the same sheet and dice
@@ -86,7 +86,7 @@ function applyOperations(c: CharacterSheet, operations: readonly Operation[]): v
   }
 }
 
-/** Rolls the pool on the v2 sheet with the given faces; returns the run's report lines. */
+/** Rolls the pool on the sheet with the given faces; returns the run's report lines. */
 async function rollV2(c: CharacterSheet, faces: number[]): Promise<{ lines: string[]; operations: Operation[] }> {
   const sources = sheetSources(c).sources;
   const source = sources.find(item => item.name === PRAYER)!;

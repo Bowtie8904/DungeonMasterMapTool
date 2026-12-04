@@ -5,8 +5,8 @@
 //   <catalog root>/<category>/<stem>.json      one entry object; <stem> is derived from the entry id (`entryStem`)
 //
 // The host (CatalogFolders.java) reads a folder once, caches it and serves the category as one combined envelope
-// ({...envelope fields, entries}), exactly the format the single `<category>.json` file had. This module is the Node side
-// used by the tooling (migrate-data, the split command) and by the tests. The naming and order rules are
+// ({...envelope fields, entries}), the format of a single `<category>.json` file. This module is the Node side, used by
+// the tests. The naming and order rules are
 // shared with the host and pinned by `src/test/resources/daggerheart/catalog-entry-file-names.json`.
 //
 // Order: the stems listed in `order` that exist, in that order (a stem listed twice counts once, a missing one is ignored),
@@ -18,7 +18,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isObject, sameJson } from '../core/util/json';
 
-/** The maintained catalogs (`dmmap-daggerheart/`), the source of truth for the shipped content (user decision 2026-12-04). */
+/** The maintained catalogs (`dmmap-daggerheart/`), the source of truth for the shipped content. */
 export const CATALOG_DIRECTORY = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 export const CATEGORY_FILE = '_category.json';
 export const ORDER_FIELD = 'order';
@@ -132,7 +132,7 @@ export const combine = (folder: CategoryFolder): Row => ({ ...folder.header, ent
 /**
  * The combined envelope as text built from the entry files' own texts (each at column 0, joined by `,` and a line break), as
  * the host serves it. `entryTexts(combinedText(folder), eol)` gives each entry's text back, so a tool can edit entries inside
- * the combined text (migrate-data) and write back only the entry files whose text changed.
+ * the combined text and write back only the entry files whose text changed.
  */
 export function combinedText(folder: CategoryFolder, eol = '\n'): string {
   const head = JSON.stringify(folder.header);

@@ -1,7 +1,7 @@
 // Card vaulting (`moveCard`) and chosen effects: the Sorcerer's Channel Raw Power and Transcendence, the Codex swap, Counterspell
 // and the Vitality card on primitives (a `moveCard` step: vault or swap, the source's own card or a chosen one; `choose`, `branch`
 // and `applyEffect`). The Sorcerer's feature rows, the cards' automation and Transcendence's expected effects are frozen in
-// test-support/fixtures/automation/card-vaulting.json. The batches the v2 runtime builds are pinned in `j4-card-batches.json`, which
+// test-support/fixtures/automation/card-vaulting.json. The batches the runtime builds are pinned in `j4-card-batches.json`, which
 // `AutomationBatchJ4Test` replays on the host. Reuse fixtures ("Stone Pact", "Mirror Gate", "Primal Boon", "Mirror Ward") show
 // differently named sources using the same primitives with other values.
 import { readFileSync, writeFileSync } from 'node:fs';

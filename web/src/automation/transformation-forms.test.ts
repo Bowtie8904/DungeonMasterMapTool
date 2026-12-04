@@ -73,7 +73,7 @@ function wearer(): CharacterSheet {
   return c;
 }
 
-/** The served class catalog: the maintained (v2) class catalog, whose Druid declares every category as a `form` step. */
+/** The served class catalog: the maintained class catalog, whose Druid declares every category as a `form` step. */
 const served = JSON.parse(liveCatalogText('classes')) as CompendiumFile;
 
 function v2(c: CharacterSheet, answer?: TransformChoice | ((request: TransformRequest) => TransformChoice | typeof CANCELLED)) {

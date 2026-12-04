@@ -7,7 +7,7 @@ import FIXTURES from '../test-support/fixtures/daggerheart/card-action-buttons.j
 import { favoriteKey } from './quick-access';
 import { renderSheetView } from './view';
 
-// A v2 action rule replaces the card's prose control, so no card gets a second control for the same action.
+// An action rule replaces the card's prose control, so no card gets a second control for the same action.
 
 /** Square Up: a Hope feature whose action spends 3 Hope; Quiet Ward: a spell whose action makes the Spellcast roll its text asks for. */
 const automation = (name: keyof typeof FIXTURES) => structuredClone(FIXTURES[name]) as unknown as Automation;

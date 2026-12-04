@@ -1,6 +1,7 @@
 // Runs in the "Test it" sandbox (docs/CATALOG_EDITOR.md, "Test it"): action buttons, rolls with their options, and after-roll
 // buttons, through the real runtime and sheet surfaces: `sheetSources`/`sheetContext` (dispatch.ts), `ruleBlocker`, `runRule`,
-// `commitRuns`/`actionReport`, `rollModifierParts`, `foldBeforeRoll` (surfaces.ts), `postedRoll` and `chatReport` (v2-sheet.ts).
+// `commitRuns`/`actionReport`, `rollModifierParts`, `foldBeforeRoll` (surfaces.ts), `postedRoll` (sheet/posted-roll.ts) and
+// `chatReport` (sheet/automation-context.ts).
 // Nothing goes to the host: what a run would commit stays in the sandbox (the next run starts from it until the test is reset), its
 // chat report and rolls become chat entries for `renderLogEntry`, and the dice are the GM's fixed faces ("roll as") or local random
 // ones. What only the host does during play (applying a change to a roll in chat, event rules, claims) is said in a note instead of

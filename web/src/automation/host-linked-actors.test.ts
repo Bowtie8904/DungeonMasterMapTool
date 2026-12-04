@@ -1,5 +1,5 @@
 /// Host-linked actor data. The sheet stages another character from its host-linked copy (`linkedActors`, the host's
-// `LinkedActors.snapshot`), so a target action, a Hope transfer or distribution and the Splendor healing kinds run as v2 rules and
+// `LinkedActors.snapshot`), so a target action, a Hope transfer or distribution and the Splendor healing kinds run as rules and
 // commit one batch that changes the other character's live sheet. `hostClear` below restates the host's track clear. The batches
 // are pinned in `k7-host-linked-batches.json`, which `AutomationBatchK7Test` replays against the host. The sources whose
 // automation the pinned batches carry and that differ from the maintained catalog are frozen in test-support/fixtures/automation/host-linked-actors.json
@@ -340,7 +340,7 @@ describe('Shared uses and configured report texts', () => {
   it('replaces the title and lines with configured texts', async () => {
     const report = await closeKnit(true);
     expect(report.title).toBe('Giver shares warmth');
-    // The v2 report keeps its leading cost line ("spent 3 Hope") before the configured lines.
+    // The report keeps its leading cost line ("spent 3 Hope") before the configured lines.
     expect(report.lines.slice(0, 2)).toEqual(['spent 3 Hope', 'Giver gave Close-Knit']);
     // The escaped braces are kept as literal braces.
     expect(report.lines.at(-1)).toBe('{kept}');

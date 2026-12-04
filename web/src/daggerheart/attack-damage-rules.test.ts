@@ -1,4 +1,4 @@
-// Damage and follow-up rules a roll in chat runs on the rendered sheet, with live catalog entries: an attack a v2 action requests
+// Damage and follow-up rules a roll in chat runs on the rendered sheet, with live catalog entries: an attack an automation action requests
 // names its damage rule (Ribbet's Long Tongue) or the damage rule of the effect it applies (Dragonbloom Tea), and the chat Damage
 // button runs exactly that rule; a chat-only follow-up action (Thought Delver) is offered from the report of the action before it.
 import { afterEach, describe, expect, it, vi } from 'vitest';

@@ -1,5 +1,5 @@
 // The sheet header: portrait, name and identity, rest, death-move and Help an Ally buttons, level and tier, Hope,
-// Proficiency and the header resources of v2 sources; and the banners shown instead of the pages before the sheet is ready.
+// Proficiency and the header resources of automation sources; and the banners shown instead of the pages before the sheet is ready.
 import { el } from '../../core/dom';
 import { sharedText } from '../text-catalog';
 import { editTokenArtwork } from '../../token-artwork';
@@ -82,7 +82,7 @@ export function header(ctx: SheetCtx): HTMLElement {
       vital(sharedText('sheet.vital.hope'), el('div', {}, hopePips(ctx), scars)),
       vital(sharedText('sheet.header.proficiency'), proficiencyPips(ctx)),
       v2HeaderResources(ctx),
-      // A v2 source's dice pools (presentation.dicePools), in the same vital box.
+      // A source's dice pools (presentation.dicePools), in the same vital box.
       ...activeFeatures(c).flatMap(f => dicePoolBoxes(ctx, f.automation).map(pool => vital(pool.label, pool.box))),
     ),
   );
@@ -188,7 +188,7 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
 }
 
 /**
- * The header resources and counters of the sheet's v2 sources, filled once they are evaluated: single resources, resource
+ * The header resources and counters of the sheet's sources, filled once they are evaluated: single resources, resource
  * groups (a circular widget in one vital box) and effect counters of features.
  */
 function v2HeaderResources(ctx: SheetCtx): HTMLElement {
@@ -211,7 +211,7 @@ function v2HeaderResources(ctx: SheetCtx): HTMLElement {
       groups.set(key, [...groups.get(key) ?? [], entry]);
     }
     const grouped = new Set([...groups.values()].flat());
-    // Set by hand, committed through the v2 commit path; read-only without one.
+    // Set by hand, committed through the commit path; read-only without one.
     const adjust = (sourceKey: string) => opts.onCommit && !opts.readOnly?.() ? async (resource: { id: string }, value: number) => {
       await adjustSourceResource(c, ctx.v2, sourceKey, resource.id, value);
       ctx.render(false);

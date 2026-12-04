@@ -1,4 +1,4 @@
-// Before-roll v2 options in the sheet's roll dialog, with live catalog entries where one exists: an Experience cost replacement
+// Before-roll automation options in the sheet's roll dialog, with live catalog entries where one exists: an Experience cost replacement
 // (Adept) with an Experience refund (Honed Expertise), an item an option uses up (Attune Potion), an inline amount (Know the Tide)
 // and an option whose table runs after the send (retried when the host declines its commit).
 import { afterEach, describe, expect, it, vi } from 'vitest';

@@ -1,5 +1,5 @@
 // Help an Ally (`host-roll-modifier`): help actions, help dice, Experiences and helper armor Evasion are the `helpAlly` step and the
-// `helpDie`/`helpExperiences`/`helpEvasion` declarations; the host builds the ally's help as a v2 effect whose option adds a
+// `helpDie`/`helpExperiences`/`helpEvasion` declarations; the host builds the ally's help as an effect whose option adds a
 // `helperDie`, rolled in the ordinary roll (sent first) and pooled by the host. The host half is K1HelpAllyTest, which builds the help
 // effects of the shared fixture `k1-help-ally.json` that these tests put on the sheet.
 import { readFileSync } from 'node:fs';
@@ -66,7 +66,7 @@ async function offered(c: CharacterSheet) {
 }
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k1-help-ally.json', import.meta.url));
-/** The v2 help effects the host builds (the fixture's `v2`): the standard help (a d6 from Helper), Enchanted Aid (a Spellcast-only d8)
+/** The help effects the host builds (the fixture's `v2`): the standard help (a d6 from Helper), Enchanted Aid (a Spellcast-only d8)
  * and a Tactician help (a d10 with the helper's Experiences). */
 const CASES = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { cases: Array<{ name: string; v2: { automation?: Automation } }> }).cases;
 type HelpEffect = { automation: Automation };
@@ -180,7 +180,7 @@ describe('the roll dialog with a help effect (sent first)', () => {
     ['help declined (a Normal roll)', async (dialog: FakeElement) => { await button(dialog, 'Normal').click(); }, '2d12+3', false],
   ] as const)('%s', async (_name, choose, expression, advantage) => {
     const modern = await roll(choose);
-    // The v2 roll carries the help die itself (the host pools it), and removes the help once sent.
+    // The roll carries the help die itself (the host pools it), and removes the help once sent.
     expect(modern.request.expression).toBe(advantage ? `${expression}+1d6` : expression);
     expect(modern.request.hostOptions).toBeUndefined();
     expect(modern.request.advantagePool).toEqual({ labels: ['Help from Helper'], sourceKeys: ['effect:help-1'] });

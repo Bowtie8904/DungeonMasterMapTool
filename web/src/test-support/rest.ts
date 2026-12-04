@@ -70,7 +70,7 @@ export function restView(c: CharacterSheet, kind: RestKind): { slots: string[]; 
 export const dice = (...faces: number[]) => { let i = 0; return () => faces[i++ % faces.length]; };
 
 /**
- * The limited uses a sheet holds, by usage key: the sheet's `usage` and the v2 counters of its automation state (each mapped onto
+ * The limited uses a sheet holds, by usage key: the sheet's `usage` and the counters of its automation state (each mapped onto
  * the source's usage key, `<source key>:<counter>`), so both read as one list.
  */
 export function uses(c: CharacterSheet): Record<string, number> {
@@ -86,7 +86,7 @@ export function uses(c: CharacterSheet): Record<string, number> {
   return out;
 }
 
-/** The v2 local resources (not shared pools) of the sheet's sources, by source name. */
+/** The local resources (not shared pools) of the sheet's sources, by source name. */
 export function localResources(c: CharacterSheet): Record<string, Record<string, number>> {
   const out: Record<string, Record<string, number>> = {};
   for (const source of sheetSources(c).sources) {

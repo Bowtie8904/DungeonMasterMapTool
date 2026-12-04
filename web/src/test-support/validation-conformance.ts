@@ -7,7 +7,7 @@ export const CONFORMANCE_DIRECTORY = new URL('../../../src/test/resources/dagger
 
 /**
  * The browser's wording of the two envelope messages the host words differently: the fixture keeps the host's wording until the
- * host loader is v2-only too (then the fixture takes these messages and this mapping goes).
+ * host loader accepts version-2 catalogs only too (then the fixture takes these messages and this mapping goes).
  */
 export function browserMessage(message: string): string {
   const version = /^Supported catalog versions are 1 and 2; received (.*)$/.exec(message);

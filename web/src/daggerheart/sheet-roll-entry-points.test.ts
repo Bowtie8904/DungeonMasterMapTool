@@ -1,6 +1,6 @@
-// Rolls and stat sources the rendered sheet offers for v2 sources: a v2 card's Spellcast roll with its Spellcast Difficulty, the
+// Rolls and stat sources the rendered sheet offers for automation sources: a card's Spellcast roll with its Spellcast Difficulty, the
 // reaction roll a chat prompt opens, spell damage counted by the Spellcast trait, a resource roll paid in gold, and the stat source
-// tooltip with a passive v2 modifier the sheet cannot fold.
+// tooltip with a passive modifier the sheet cannot fold.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from './automation/dispatch';

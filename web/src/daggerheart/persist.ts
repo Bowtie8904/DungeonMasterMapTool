@@ -28,7 +28,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
     }
   };
   // Class, heritage, transformation and domain card rules are shared content and follow the compendium on every load.
-  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. V1 rest and
+  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium.
   const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation/schema').Automation }>) => {
     for (const item of items) {
       if ('catalog' in item) continue;
@@ -107,7 +107,7 @@ export interface FeatureSheetState {
   effects?: CharacterSheet['effects'];
   usage?: CharacterSheet['usage'];
   resources?: CharacterSheet['resources'];
-  /** v2 sources' saved state (their use counters among it), host-authoritative like `usage`. */
+  /** Automation sources' saved state (their use counters among it), host-authoritative like `usage`. */
   automationState?: CharacterSheet['automationState'];
 }
 

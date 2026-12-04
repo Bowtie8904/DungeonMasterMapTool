@@ -1,6 +1,6 @@
-// Creation, burden and martial stances from v2 sources. The maintained catalogs hold the entries that declare `creation`,
-// `ignoreWeaponBurden` and martial stances as v2; creation, level-up, the known-stance list and the hands check are compared with the
-// expected results recorded in `rd5-v1-oracle.json`.
+// Creation, burden and martial stances from automation sources. The maintained catalogs hold the entries that declare
+// `creation`, `ignoreWeaponBurden` and martial stances as rules; creation, level-up, the known-stance list and the hands check
+// are compared with the expected results recorded in `rd5-v1-oracle.json`.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -179,7 +179,7 @@ describe('martial stances from v2 sources', () => {
     const x = oracle<{ knownStances: string[]; martialStances: string[] }>('brawler');
     expect(y.knownStances).toEqual(['Quick', 'Favored']);
     expect(y.knownStances).toEqual(x.knownStances);
-    // The v2 source's own state holds the list the shift action reads.
+    // The source's own state holds the list the shift action reads.
     const source = y.features.find(f => stanceCatalog(f.automation).length && isV2(f.automation))!;
     expect(readAutomationState(y)?.sources[source.instanceId!]?.state?.knownStances).toEqual(['Quick', 'Favored']);
     expect(martialStances(y).map(s => s.name)).toEqual(x.martialStances);

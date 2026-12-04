@@ -1,4 +1,4 @@
-/// Zone of Protection and Invigoration on live v2 sheets.
+/// Zone of Protection and Invigoration on live sheets.
 // - Zone of Protection: the cast sets the caster's pool of remaining steps, the claimed zone binds it (`bindPool {actor: "source"}`)
 //   and its damage.before rule reduces by the Protection value (`7 - steps`) and spends one step; the zone ends with the last step.
 // - Invigoration: a plain chat roll of the Hope spent, read by the card's own trigger (`containsDie`), and a `restoreUse` step that

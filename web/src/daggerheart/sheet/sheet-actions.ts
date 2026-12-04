@@ -1,4 +1,4 @@
-// Sheet actions of automation v2: the automation rows of the sheet's sources, running an action rule (with its requested
+// Sheet actions of automation: the automation rows of the sheet's sources, running an action rule (with its requested
 // rolls and damage) and committing it, resource and state edits, watch rules, chat follow-ups, claims of chat benefits,
 // Help an Ally and rest-report rerolls. Staged results go to the sheet's commit callback; without one, nothing is applied.
 import type { HelpChoice } from '../help-ally';
@@ -42,7 +42,7 @@ export async function adjustSourceResource(c: CharacterSheet, opts: AutomationSh
 }
 
 /**
- * Sets a declared state of the v2 source whose automation is `automation`, like a sheet field (the trait choice of a
+ * Sets a declared state of the source whose automation is `automation`, like a sheet field (the trait choice of a
  * source-granted weapon): one silent `setState` run through the commit path, as a state field edit commits. Resolves undefined once
  * applied, else the message to show.
  */
@@ -175,9 +175,9 @@ export function automationSourceRow(c: CharacterSheet, opts: AutomationSheetOpti
 }
 
 /**
- * The v2 damage rule a requested attack carried as its weapon (`requestRoll.weapon`). With `weapon` (the roll's
+ * The damage rule a requested attack carried as its weapon (`requestRoll.weapon`). With `weapon` (the roll's
  * `v2weapon:` tag) it is exactly that source instance's rule, if it still has it; without (a roll made before the tag existed) it
- * is the first v2 source named like the weapon whose requested roll names a damage rule.
+ * is the first source named like the weapon whose requested roll names a damage rule.
  */
 export function weaponDamageRule(c: CharacterSheet, name: string, weapon?: { source: string; rule: string; effect?: string }): { sourceKey: string; ruleId: string } | undefined {
   const sources = sheetSources(c).sources;
@@ -226,7 +226,7 @@ export async function followUpButton(c: CharacterSheet, opts: AutomationSheetOpt
 }
 
 /**
- * The actions of this character's active v2 sources offered on another character's incoming-damage report (trigger
+ * The actions of this character's active sources offered on another character's incoming-damage report (trigger
  * `offer: "allyDamage"`), each titled by its chat button text, disabled by its blocker, and
  * run as from its row.
  */
@@ -274,10 +274,10 @@ async function openClaimed(c: CharacterSheet, opts: AutomationSheetOptions, open
 }
 
 /**
- * The v2 benefit `optionId` of a chat report, claimed by this sheet's character: the claim rule of the inviting
+ * The benefit `optionId` of a chat report, claimed by this sheet's character: the claim rule of the inviting
  * character's source that the report carries (`actionBenefits.sources`), run for this character. The claimant pays and receives
  * it; the commit carries the claim, which the host checks (eligibility, one claim per player, exclusive and `maxClaims`) and records
- * in the same transaction. Undefined when the option is not a v2 claim the report can run.
+ * in the same transaction. Undefined when the option is not a claim the report can run.
  */
 export async function claimButton(c: CharacterSheet, opts: AutomationSheetOptions, message: ClaimMessage, optionId: string): Promise<ClaimButton | undefined> {
   const option = message.claims.options.find(item => item.id === optionId);
@@ -337,7 +337,7 @@ export function helpStep(rule: Rule): Extract<Step, { type: 'helpAlly' }> | unde
 }
 
 /**
- * The help rules of the sheet's active v2 sources (action rules with a `helpAlly` step), in sheet order, with their cost and
+ * The help rules of the sheet's active sources (action rules with a `helpAlly` step), in sheet order, with their cost and
  * why they cannot run now, for the core Help an Ally dialog.
  */
 export async function helpChoices(c: CharacterSheet, opts: AutomationSheetOptions): Promise<HelpChoice[]> {
@@ -358,7 +358,7 @@ export async function helpChoices(c: CharacterSheet, opts: AutomationSheetOption
 }
 
 /**
- * The largest helper die the sheet's active v2 sources declare (`helpDie` of a passive rule whose condition holds), or 0. The
+ * The largest helper die the sheet's active sources declare (`helpDie` of a passive rule whose condition holds), or 0. The
  * host reads the same declarations when it gives the help.
  */
 export async function largestHelpDie(c: CharacterSheet, opts: AutomationSheetOptions): Promise<number> {
@@ -395,7 +395,7 @@ export async function runHelpAlly(c: CharacterSheet, opts: AutomationSheetOption
 
 
 /**
- * The `rest.reported` rules of the sheet's active v2 sources for a die of the rest report `message` (every
+ * The `rest.reported` rules of the sheet's active sources for a die of the rest report `message` (every
  * character holding the source is offered each die of a public short-rest report). A run rolls the die on the sheet and commits it
  * through the batch, its `rerollRestDie` operation naming the report; the host applies the kept value to the report and to the
  * resting character's track (see "Cross-actor rest operations" in docs/AUTOMATION_V2_SCHEMA.md).
@@ -433,7 +433,7 @@ export async function restRerollButtons(c: CharacterSheet, opts: AutomationSheet
   return out;
 }
 
-/** A sheet action of a v2 source to run (`runSourceAction`). */
+/** A sheet action of a source to run (`runSourceAction`). */
 export interface ActionRunInput {
   sourceKey: string;
   ruleId: string;
@@ -451,7 +451,7 @@ export interface ActionRunInput {
 }
 
 /**
- * Runs a v2 sheet action and commits it (from its source row, or from a chat card's Damage button). Resolves the message to show
+ * Runs a sheet action and commits it (from its source row, or from a chat card's Damage button). Resolves the message to show
  * beside the action, or "" when there is none; failures after a roll was posted are told in a notice instead.
  */
 export async function runSourceAction(c: CharacterSheet, opts: AutomationSheetOptions, input: ActionRunInput): Promise<string> {

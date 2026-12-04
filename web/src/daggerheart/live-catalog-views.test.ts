@@ -1,7 +1,6 @@
-// follow-up: live-catalog counterparts of the DOM tests in domain-card-view, sorcerer-view and witch-view that read the
-// pre-R3 v1 catalogs (those keep testing the v1 engine). Here the same entries come from the maintained catalogs as served, where
-// R3 rewrote them as v2 `rules`, and the same user-visible behaviour is checked through the v2 sheet: v2 rows fill
-// asynchronously (`settle`), v2 uses and state live in `c.automationState`, and v2 costs reach the host through `onCommit`.
+// Domain cards, Sorcerer and Witch entries from the maintained catalogs as served, checked through the rendered sheet:
+// automation rows fill asynchronously (`settle`), uses and state live in `c.automationState`, and costs reach the host
+// through `onCommit`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { Operation } from '../automation/runtime';
@@ -65,8 +64,8 @@ async function openCards(root: FakeElement): Promise<void> {
 }
 
 describe('Domain cards from the live catalog', () => {
-  // Tempest's three casts are card-level v2 actions ("Blizzard: Spellcast roll", ...) with `hideProseControls`; `dcard` renders
-  // a v2 grimoire's own action row (R3 fix), since `spellBlock` hides each spell's plain "Spellcast roll" button.
+  // Tempest's three casts are card-level actions ("Blizzard: Spellcast roll", ...) with `hideProseControls`; `dcard` renders
+  // a grimoire's own action row, since `spellBlock` hides each spell's plain "Spellcast roll" button.
   it.each(['card', 'list'] as const)('shows the shared Tempest instructions and three Spellcast controls in %s view', async view => {
     const { body } = installFakeDom();
     const tempest = entry('domain-cards', 'tempest');
@@ -82,7 +81,7 @@ describe('Domain cards from the live catalog', () => {
       save: async () => {},
     };
     const commit = hostCommit(c);
-    // The sheet bus (always present in live play) carries v2 requested rolls into the roll dialog.
+    // The sheet bus (always present in live play) carries requested rolls into the roll dialog.
     const root = renderSheetView({ character: c, cardPreferences, bus: new SheetBus(), onRoll: request => { requests.push(request); return true; },
       onCommit: commit }) as unknown as FakeElement;
     await openCards(root);
@@ -92,7 +91,7 @@ describe('Domain cards from the live catalog', () => {
     expect(card.text()).toContain('Choose one of the following tempests');
     expect(card.text()).toContain('until the GM spends a Fear on their turn to end this spell');
     expect(card.text().indexOf('Choose one')).toBeLessThan(card.text().indexOf('Blizzard'));
-    // One cast control per tempest: v1's plain "Spellcast roll" in each spell, or the v2 action ("Blizzard: Spellcast roll").
+    // One cast control per tempest: a plain "Spellcast roll" in each spell, or the card's action ("Blizzard: Spellcast roll").
     const casts = card.buttons().filter(button => /Spellcast roll$/.test(button.text()));
     expect(casts).toHaveLength(3);
     for (const [index, name] of ['Blizzard', 'Hurricane', 'Sandstorm'].entries()) {
@@ -103,8 +102,8 @@ describe('Domain cards from the live catalog', () => {
       await body.buttons('Roll to chat').at(-1)!.click();
       await settle();
       expect(requests.at(-1)?.label).toContain(name);
-      // v2: the roll's source is the card (Tempest), and the cast is identified by its action (the rule's requestRoll
-      // `action`), where v1 named the spell as the source.
+      // The roll's source is the card (Tempest), and the cast is identified by its action (the rule's requestRoll
+      // `action`).
       expect(requests.at(-1)?.rollSource?.name).toBe('Tempest');
       // The card's own after-roll rule (`trigger-<tempest>`, on `source:featureAction:card:Tempest:<tempest>`) offers the damage.
       expect(requests.at(-1)?.source).toContain(`featureAction:card:Tempest:${name.toLowerCase()}`);
@@ -124,7 +123,7 @@ describe('Domain cards from the live catalog', () => {
     expect(root.text()).toContain('1/1 per rest');
     expect(root.buttons('Encase in shadow (1 Stress)')).toHaveLength(1);
     const key = sourceInstances(c).find(instance => instance.name === 'Umbral Veil')!.key;
-    // v2 keeps the use in the source's state record (what a host batch writes), not in `c.usage`.
+    // The use is kept in the source's state record (what a host batch writes), not in `c.usage`.
     c.automationState = { version: 1, sources: { [key]: { source: { kind: 'card', name: 'Umbral Veil' }, counters: { source: { used: 1, per: 'rest' } } } } };
     bus.notify(false);
     await settle();
@@ -150,7 +149,7 @@ describe('Domain cards from the live catalog', () => {
     const commit = hostCommit(c);
     renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: commit });
     await settle();
-    // The v2 option rows live in the sheet's roll dialog (opened as the weapon's damage roll), not in `openRollDialog` alone.
+    // The option rows live in the sheet's roll dialog (opened as the weapon's damage roll), not in `openRollDialog` alone.
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
@@ -201,8 +200,7 @@ describe('Domain cards from the live catalog', () => {
     input.value = '3';
     void dialog.buttons('Spend Hope and roll')[0].click();
     await settle();
-    // v2 difference: an unsent chat roll closes the amount dialog and offers "Try again" in a notice, instead of leaving the
-    // amount dialog open. Nothing is committed.
+    // An unsent chat roll closes the amount dialog and offers "Try again" in a notice. Nothing is committed.
     const notice = openDialog(body)!;
     expect(notice.text()).toContain('Nothing was spent.');
     expect(commit).not.toHaveBeenCalled();
@@ -233,13 +231,13 @@ describe('Domain cards from the live catalog', () => {
     const requests: RollRequest[] = [];
     let connected = false;
     const commit = vi.fn(async (_request: CommitRequest) => true);
-    // The sheet bus (always present in live play) carries v2 requested rolls into the roll dialog.
+    // The sheet bus (always present in live play) carries requested rolls into the roll dialog.
     const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { if (connected) requests.push(request); return connected; },
       onCommit: commit }) as unknown as FakeElement;
     await openCards(root);
     expect(root.buttons('Spellcast roll')).toHaveLength(0);
     const cast = root.buttons().filter(button => button.text().startsWith('Bloodbath ('));
-    // v2 wording: the button carries its cost like other v2 actions.
+    // The button carries its cost like other automation actions.
     expect(cast.map(button => button.text())).toEqual(['Bloodbath (1 Hope)']);
     void cast[0].click();
     await settle();
@@ -294,7 +292,7 @@ describe('Domain cards from the live catalog', () => {
     expect(isV2(banish.automation)).toBe(true);
     const c = caster();
     c.loadout = [{ ...cardFrom(banish, c), banishDifficulty: 18 }];
-    // The saved v1 field moves into the card's v2 state on load.
+    // A saved `banishDifficulty` row field moves into the card's automation state on load.
     expect(syncAutomationState(c)).toBeUndefined();
     const key = sourceInstances(c).find(instance => instance.name === 'Banish')!.key;
     expect(c.automationState!.sources[key].state).toEqual({ banishDifficulty: 18 });
@@ -311,7 +309,7 @@ describe('Domain cards from the live catalog', () => {
     input.value = '';
     await input.dispatch('change');
     await settle();
-    // v2: each edit commits one setState of the card's state (the host writes it), instead of editing the row field.
+    // Each edit commits one setState of the card's state (the host writes it); the row field is not edited.
     expect(committed(commit)).toEqual([
       [{ type: 'setState', source: key, state: 'banishDifficulty', value: 17 }],
       [{ type: 'setState', source: key, state: 'banishDifficulty', clear: true }],
@@ -321,7 +319,7 @@ describe('Domain cards from the live catalog', () => {
 
 describe('Automatic Duality dice from live consumable effects', () => {
   const consumables = live('consumables');
-  /** The sheet effect a host stores for the consumable's v2 `applyEffect`. */
+  /** The sheet effect a host stores for the consumable's `applyEffect`. */
   function addConsumableEffect(c: CharacterSheet, name: string): void {
     const found = consumables.entries.find(item => item.name === name)!;
     expect(isV2(found.automation)).toBe(true);
@@ -393,7 +391,7 @@ describe('Automatic Duality dice from live consumable effects', () => {
     await settle();
     expect(ui.requests).toHaveLength(1);
     expect(ui.requests[0].expression).toBe('2d12+3+1d8');
-    // The v2 option ends the effect once it is used: one commit that removes it.
+    // The option ends the effect once it is used: one commit that removes it.
     expect(committed(ui.commit).flat().filter(op => op.type === 'removeEffect')).toHaveLength(1);
   });
 });
@@ -446,7 +444,7 @@ describe('Witch controls from the live catalog', () => {
     expect(requests[0].rollSource?.text).toContain('psychically experience');
     expect(requests[0].actorId).toBe('witch');
     expect(commit).not.toHaveBeenCalled();
-    // v2 says so in a notice (with "Try again"); close it and use the button again, as the v1 test does.
+    // A notice says so (with "Try again"); close it and use the button again.
     expect(logs).toEqual(['Not connected. The roll was not sent and nothing was spent.']);
     expect(root.buttons('Commune')[0].disabled).toBe(false);
     connected = true;

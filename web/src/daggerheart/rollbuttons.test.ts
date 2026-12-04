@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-// The v1 post-roll chat flows (roll triggers, chat benefits, follow-ups, rest rerolls) were retired (task M2); the v2 chat
-// actions and the core reward, death-move, damage and reroll buttons remain.
+// Chat roll buttons: the automation chat actions and the core reward, death-move, damage and reroll buttons.
 import { rerollRequestFor, rollButtons, rollContext, type RollButtonHost } from './rollbuttons';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { ChatMessage, RollMessage } from '../protocol';
@@ -138,13 +137,13 @@ describe('automation v2 chat-card triggers', () => {
 
     const own = rollButtons(original, { ...host, playerId: 'player-b' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
-    // Task K8: the viewing player decides the otherPlayer audience.
+    // The viewing player decides the otherPlayer audience.
     expect(rollActions).toHaveBeenCalledWith(original, 'player-b');
     const group = own.queryAll('div').find(node => node.className === 'roll-action-group feature')!;
     expect(group.children).toContain(control);
     expect(own.hidden).toBe(false);
 
-    // Another player's client asks its own sheets too: their ally and any rules react to this roll (G2b); the sheet selects
+    // Another player's client asks its own sheets too: their ally and any rules react to this roll; the sheet selects
     // its rules by audience, so a sheet without such rules returns none.
     rollActions.mockClear();
     rollActions.mockResolvedValueOnce([]);
@@ -478,7 +477,7 @@ describe('cross-player roll buttons', () => {
     const { host } = hostFor({ forager: c });
     host.sheet = async () => ({ character: c, bus: new SheetBus(), save: Object.assign(() => undefined, { flush: async () => undefined, action }) });
     const message: ChatMessage = { id: 2, ts: 7, fromId: 'player', from: 'Player', actorId: 'forager', text: 'LONG REST\nForager: 1d6 = 6.',
-      // Task TX2b: the host's own option carries its button and report title, as a claim rule does.
+      // The host's own option carries its button and report title, as a claim rule does.
       actionBenefits: { options: [{ id: 'foraged-rune', label: 'Forager: Arcane Rune', sourceOnly: true, exclusiveClaim: true,
         texts: { chatButton: 'Forager: Arcane Rune', reportTitle: 'Forager: Arcane Rune' },
         steps: [{ op: 'inventory', itemId: 'foraged-rune' }] }], actorIds: ['forager'], claimedBy: [], sessionId: 'session', allowSourceOwner: true } };

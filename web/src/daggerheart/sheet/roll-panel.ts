@@ -1,4 +1,4 @@
-// The v2 roll options of a roll dialog: the rows of a roll's before-roll rules, their preview, costs and blockers, and
+// The roll options of a roll dialog: the rows of a roll's before-roll rules, their preview, costs and blockers, and
 // staging and committing the selected options once the roll was sent.
 import { walkSteps } from '../../automation/step-tree';
 import { confirmDialog, noticeDialog } from '../../dialogs';
@@ -41,9 +41,9 @@ export interface RollPanel {
   outgoing(): OutgoingDamageSetting[];
   /** Refills the Damage die controls of options that maximize a die with the dice of the damage expression being built. */
   refreshMaximizable(dice: ReadonlyArray<{ index: number; sides: number }>): void;
-  /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
+  /** Extra damage pools of passive `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
-  /** True when an active passive v2 `damageRules typeChoice` offers the physical/magic damage type choice. */
+  /** True when an active passive `damageRules typeChoice` offers the physical/magic damage type choice. */
   damageTypeChoice(): boolean;
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
   onToggle(listener: (advantage: boolean) => void): void;
@@ -155,7 +155,7 @@ export function addRollParts(request: { expression: string; contributions?: Roll
 }
 
 /**
- * v2 roll options for a roll about to be made, or undefined when the sheet has no v2 sources. `nested` is the workflow that
+ * Roll options for a roll about to be made, or undefined when the sheet has no automation sources. `nested` is the workflow that
  * requested the roll: options are previewed and staged from its staged state and join it instead of committing separately.
  */
 export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, input: SheetRollInput, nested?: NestedRuns): RollPanel | undefined {

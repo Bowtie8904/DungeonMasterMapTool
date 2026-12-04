@@ -1,6 +1,6 @@
 // Copycat's card borrowing as the reusable `borrowCard` step. The browser half: the maintained Copycat entry (cost,
 // once-per-long-rest limit, report), the step's closed operation and batch, a reuse fixture with another source, name and
-// parameters, and the namespacing and clearing of a borrowed v2 card. The host half is `CopycatBorrowingV2Test` and
+// parameters, and the namespacing and clearing of a borrowed card. The host half is `CopycatBorrowingV2Test` and
 // `OnlineSessionServerTest` (the `/api/copycat` list and the batch).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

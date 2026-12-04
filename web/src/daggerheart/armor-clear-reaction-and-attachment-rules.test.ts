@@ -1,7 +1,7 @@
-// Remaining v2 entries on live sheets, each checked against its expected result (restated here, e.g. `expectedOverflow`):
+// Automation entries on live sheets, each checked against its expected result (restated here, e.g. `expectedOverflow`):
 // - Reservoir Plate (an `armor.cleared` rule): every Armor clear (the code-owned damage rewards and rest repair through
-//   `armorOverflowHope`, and the v2 runtime's `change clear`) gains the Hope and reports its line.
-// - Valorstone (an attachment's mitigation): the v2 attachment's rules merge into the featureless armor, whose damage dialog then
+//   `armorOverflowHope`, and the runtime's `change clear`) gains the Hope and reports its line.
+// - Valorstone (an attachment's mitigation): the attachment's rules merge into the featureless armor, whose damage dialog then
 //   offers Resilient and resolves it.
 // - Hideous Retribution (an action trigger `offer: "allyDamage"`): see also domain-card-view.test.ts and rollbuttons.test.ts for the
 //   chat card and the reaction roll; here the live entry and the damage rule's batch.
@@ -112,13 +112,13 @@ describe('Reservoir Plate: overflowHope is an armor.cleared rule run by every Ar
   it('names an Armor-clear rule that cannot run instead of dropping it', () => {
     const c = baseSheet(random(1));
     c.hope.on = 2;
-    // A v2 armor row without an instance ID (never synced) is not a runnable source.
+    // An automation armor row without an instance ID (never synced) is not a runnable source.
     c.activeArmor = { name: live.name, score: 6, major: 15, severe: 35, tier: 4, feature: live.feature, automation: structuredClone(live.automation) } as never;
     expect(armorOverflowHope(c, 3, 1)).toMatch(/^Overflowing: its Armor-clear rule did not run \(.*instance ID/);
     expect(c.hope.on).toBe(2);
   });
 
-  // The v2 runtime's clear is covered below.
+  // The runtime's clear is covered below.
   it('applies on rest repair', () => {
     let gained = 0;
     for (let run = 0; run < 60; run++) {
@@ -160,7 +160,7 @@ describe('Reservoir Plate: overflowHope is an armor.cleared rule run by every Ar
     expect(overflowed).toBeGreaterThan(5);
   });
 
-  /** A v2 action of a feature clearing Armor, run by the runtime on a sheet wearing the live armor. */
+  /** An action of a feature clearing Armor, run by the runtime on a sheet wearing the live armor. */
   async function runtimeClear(seed: number, amount: number) {
     // A Mend action clearing `amount` Armor.
     const mend = structuredClone(FIXTURES.mend);
@@ -342,7 +342,7 @@ describe('Valorstone: a v2 attachment carries its mitigation into the armor', ()
     const gear = leather()!;
     expect(attachBlocker(gear, def)).toBeNull();
     expect(attachBlocker({ ...gear, automation: { modifiers: [{ stat: 'evasion', value: 1 }] } } as never, def)).toMatch(/different automation formats/);
-    // An empty block without rules is no automation: the stone joins it and the armor's block becomes the stone's v2 block.
+    // An empty block without rules is no automation: the stone joins it and the armor's block becomes the stone's block.
     for (const empty of [{}, { modifiers: [] }]) {
       const armor = { ...leather()!, automation: empty } as never as NonNullable<CharacterSheet['activeArmor']>;
       expect(attachBlocker(armor, def)).toBeNull();
@@ -354,7 +354,7 @@ describe('Valorstone: a v2 attachment carries its mitigation into the armor', ()
     }
     expect(attachBlocker({ ...gear, automation: { rules: [{ id: 'mitigation-resilient', trigger: { type: 'passive' }, steps: [] }] } } as never, def))
       .toMatch(/"mitigation-resilient"/);
-    // Attaching gives the featureless armor the feature and the v2 rules; detaching restores it and returns the stone.
+    // Attaching gives the featureless armor the feature and the stone's rules; detaching restores it and returns the stone.
     const c = baseSheet(random(3));
     c.activeArmor = leather();
     c.inventory = [stone(live)];

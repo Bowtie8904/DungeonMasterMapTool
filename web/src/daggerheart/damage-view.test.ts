@@ -61,7 +61,7 @@ it('recomputes a host-backed damage result against a refreshed sheet using the o
   c.resources = {};
   c.effects = [];
   c.stress.on = 2; c.stress.slots = 6;
-  // A host-settled v2 option (it clears Stress through the host commit).
+  // A host-settled automation option (it clears Stress through the host commit).
   c.features = [{ source: 'Test', name: 'Rise', text: '', automation: fixture('Rise') }];
   expect(syncAutomationState(c)).toBeUndefined();
   const commit = vi.fn(async (

@@ -3,7 +3,7 @@
 export interface RestReport { kind: 'short' | 'long'; subtitle: string; lines: string[] }
 
 /**
- * Task TX2a: machine markers (protocol) on the first line of a rest report message, matched by every client and the host (a
+ * Machine markers (protocol) on the first line of a rest report message, matched by every client and the host (a
  * short-rest report's downtime dice). Never shown (the chat renders its own banner) and not configurable texts.
  */
 export const REST_REPORT_MARKERS: Readonly<Record<RestReport['kind'], string>> = { short: 'SHORT REST', long: 'LONG REST' };

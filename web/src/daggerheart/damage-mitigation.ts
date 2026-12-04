@@ -1,7 +1,7 @@
-// Incoming-damage mitigation of automation v2 sources. A v2 source's `damage.before` rules are its mitigation
-// options. Damage resolution stays code-owned (damage.ts): it reads each rule's steps as declarations in v1's stages, so
-// a converted option resolves through exactly the arithmetic of its v1 original. Contract: "Incoming damage and
-// mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
+// Incoming-damage mitigation of automation sources. A source's `damage.before` rules are its mitigation options.
+// Damage resolution stays code-owned (damage.ts): it reads each rule's steps as declarations of its fixed stages and
+// resolves every option through the same arithmetic. Contract: "Incoming damage and mitigation" in
+// docs/AUTOMATION_V2_SCHEMA.md.
 
 import { randomId } from '../random-id';
 import { formatText } from '../core/util/text-template';
@@ -16,7 +16,7 @@ import { counterUses, fillBoundTexts, isSourcePoolKey, plainRoll, poolDeclaratio
 import type { RuntimeValue } from '../automation/evaluate';
 import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automation/schema';
 
-/** The core tracks a v1 mitigation cost names directly; every other key is a character pool. */
+/** The core tracks a mitigation cost names directly; every other key is a character pool. */
 const CORE_COSTS = ['hp', 'stress', 'hope', 'armor'] as const;
 
 /** The damage a mitigation is evaluated against: the `event.damage` scope of a `damage.before` rule. */
@@ -24,10 +24,10 @@ export interface DamageEvent { amount: number; severity: number; markedHp: numbe
   /** The HP the damage would mark without the option; 0 until the damage is resolved (see `AppliedDamage`). */
   markedHpWithout: number }
 
-/** A v2 mitigation option: the source and its `damage.before` rule, or why the source's rules cannot be read. */
+/** A mitigation option: the source and its `damage.before` rule, or why the source's rules cannot be read. */
 export interface SourceMitigation { source?: RuntimeSource; rule?: Rule; problem?: string }
 
-/** The v2 sources of one sheet and a runtime context over them, built once per damage computation. */
+/** The automation sources of one sheet and a runtime context over them, built once per damage computation. */
 export interface MitigationScope { ctx: RuntimeContext; sources: RuntimeSource[]; byAutomation: Map<unknown, RuntimeSource> }
 
 export function mitigationScope(c: CharacterSheet): MitigationScope {
@@ -42,7 +42,7 @@ const eventData = (damage: object) => ({ damage: { ...damage } });
 const STATIC = (type: DamageEvent['type'] = 'physical', amount = 0): DamageEvent => ({ amount, severity: 0, markedHp: 0, type, markedHpWithout: 0 });
 
 /**
- * The mitigation options of a v2 source: its `damage.before` rules whose condition holds (the condition is read when the dialog
+ * The mitigation options of a source: its `damage.before` rules whose condition holds (the condition is read when the dialog
  * opens, before the damage is known). A source the sheet cannot run, or a condition that cannot be evaluated, still lists one
  * option that carries the problem as its blocker, so the dialog shows it instead of silently dropping the mitigation.
  */
@@ -91,9 +91,9 @@ function resourceKey(scope: MitigationScope, source: RuntimeSource, ref: Resourc
 type Adjust = Extract<Step, { type: 'adjustDamage' }>;
 
 /**
- * The option in v1's shape for the code-owned arithmetic of `computeDamage`: the stage gates (`damageGate`) and the
+ * The option as a `ListedOption` for the code-owned arithmetic of `computeDamage`: the stage gates (`damageGate`) and the
  * adjustments (`adjustDamage`) evaluated against `damage`. Costs are left out (see `mitigationCosts`). The dialog controls
- * (`requestAmount` is v1's `quantity`, `choose` its `recoveryChoice`), the dice flags (`hidden`, `post`), the Fear the host grants
+ * (`requestAmount` sets `quantity`, `choose` sets `recoveryChoice`), the dice flags (`hidden`, `post`), the Fear the host grants
  * (`changeFear`) and the item to consume are read here too; `quantity` is the amount the player chose for a rule that asks for one.
  * Throws an `Error` naming the problem when a value cannot be evaluated or the rule declares an adjustment twice.
  */
@@ -125,7 +125,7 @@ export function mitigationOption(scope: MitigationScope, v2: SourceMitigation, d
     const unreadable = consequenceProblem(step);
     if (unreadable) throw new Error(`${option.label}: ${unreadable}`);
     if (step.type === 'requestAmount') {
-      // V1 `quantity`. The player picks 1 to `max` uses; costs, reductions and dice scale with the amount.
+      // The option's `quantity`: the player picks 1 to `max` uses; costs, reductions and dice scale with the amount.
       once('requestAmount');
       if (step.min !== 1 || typeof step.max !== 'number')
         throw new Error(`${option.label}: the damage dialog asks for a quantity from 1 to a fixed maximum`);
@@ -137,7 +137,7 @@ export function mitigationOption(scope: MitigationScope, v2: SourceMitigation, d
       return;
     }
     if (step.type === 'choose') {
-      // V1 `recoveryChoice`. The dialog offers the options and passes the selection (`DamageInput.recovery`) on.
+      // The option's `recoveryChoice`: the dialog offers the options and passes the selection (`DamageInput.recovery`) on.
       once('choose');
       if (!step.options?.length || step.min !== 1 || step.max !== 1 || !step.inline)
         throw new Error(`${option.label}: the damage dialog offers an inline choice of explicit options with exactly one selection`);
@@ -171,7 +171,7 @@ export function mitigationOption(scope: MitigationScope, v2: SourceMitigation, d
     }
     if (step.type === 'damageDice') {
       once('damageDice');
-      // V1 `roll`. The resolution rolls the dice at its stage (computeDamage `hits`); the count is read there with the
+      // The option's `roll`: the resolution rolls the dice at its stage (computeDamage `hits`); the count is read there with the
       // HP that stage counts as `event.damage.markedHp`.
       const count = (markedHp: number) => number(scope, v2, step.dice.count, index, 'dice/count', { ...damage, markedHp }, results);
       count(damage.markedHp);
@@ -228,7 +228,7 @@ export function mitigationOption(scope: MitigationScope, v2: SourceMitigation, d
 }
 
 /**
- * The step types the damage resolution reads as declarations at its stages (L1's, L2a's dice and L2b's dialog controls, Fear and
+ * The step types the damage resolution reads as declarations at its stages (the mitigation fields, stored dice, dialog controls, Fear and
  * item), before the consequences below.
  */
 const DECLARATIONS = new Set<Step['type']>(['use', 'require', 'spend', 'damageGate', 'adjustDamage', 'damageDice', 'requestAmount',
@@ -270,8 +270,8 @@ export function hasMitigationConsequences(v2: SourceMitigation): boolean {
 }
 
 /**
- * Whether the option changes something the host settles from the option's fields when it resolves the damage (v1
- * `clearStress`: the host recomputes Stress and Hope), so the dialog commits through the host (see `MitigationRules.legacyOption`).
+ * Whether the option changes something the host settles from the option's fields when it resolves the damage (clearing
+ * Stress: the host recomputes Stress and Hope), so the dialog commits through the host (see `MitigationRules.legacyOption`).
  */
 export function mitigationClearsStress(v2: SourceMitigation): boolean {
   return !!v2.rule?.steps.some(step => step.type === 'change' && 'track' in step.resource && step.resource.track === 'stress');
@@ -293,10 +293,10 @@ export interface AppliedDamage { amount: number; severity: number; markedHp: num
   markedHpWithout?: number }
 
 /**
- * Applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
+ * Applies the consequence steps of an applied mitigation to the sheet after the damage, in step order, and returns the
  * report lines.
  * `event.damage` is the resolved damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` the
- * HP the damage marks (after replacements, as the `damage.after` event reads it, v1's `hp`) and `type`. A `damageDice`
+ * HP the damage marks (after replacements, as the `damage.after` event reads it) and `type`. A `damageDice`
  * step's `as` is the dice the resolution counted; a `roll` step rolls with the dialog's dice; `requestAmount` and `choose` bind the
  * dialog's quantity and selection. Throws an `Error` naming the problem when a value cannot be evaluated; `damage.ts` checks that on
  * a copy of the sheet before it applies anything.
@@ -362,7 +362,7 @@ export function applyMitigationConsequences(c: CharacterSheet, v2: SourceMitigat
         };
         c.effects = c.effects.filter(effect => !replaced(effect));
         // The instance the host's batch stores for an applied effect (AutomationBatch.apply), without an applying actor ID, as
-        // v1 stores a locally added effect.
+        // for a locally added effect.
         c.effects.push({ ...definition, id: randomId(), until: duration, source: source.name, sourceKey: source.key,
           params } as unknown as CharacterSheet['effects'][number]);
         syncEffectDependencies(c);
@@ -388,13 +388,13 @@ export function applyMitigationConsequences(c: CharacterSheet, v2: SourceMitigat
           throw new Error(`${label}: a change is a whole number that is not negative`);
         let actual: number;
         if ('track' in step.resource) {
-          // v1 gained Hope up to the Hope slots and cleared at most the marked Stress.
+          // Hope is gained up to the Hope slots and at most the marked Stress is cleared.
           if (step.resource.track === 'hope') {
             actual = Math.min(requested as number, Math.max(0, c.hope.slots - c.hope.on));
             c.hope.on += actual;
           } else if (step.resource.track === 'armor') {
-            // V1's Armor clear (Valor-Touched): at most the marked slots; the equipped armor's Overflowing (v1
-            // `overflowHope`) gains Hope when the clear asks for more, as every v1 Armor clear does.
+            // An Armor clear (Valor-Touched): at most the marked slots; the equipped armor's Overflowing gains Hope when the
+            // clear asks for more, as every Armor clear does.
             actual = requested === 'all' ? c.armorTrack.on : Math.min(requested, c.armorTrack.on);
             c.armorTrack.on -= actual;
             overflow.push(armorOverflowHope(c, requested === 'all' ? actual : requested, actual));
@@ -403,11 +403,11 @@ export function applyMitigationConsequences(c: CharacterSheet, v2: SourceMitigat
             c.stress.on -= actual;
           }
         } else {
-          // v1 `storeDamage`/`gainTokens`/`destroyResourceOnMax` changed a character pool the source declares (a bound or
-          // source-local resource is not read); a maximum clamps a gain as v1 clamped a gained token.
+          // A character pool the source declares (stored damage, tokens; a bound or source-local resource is not read); a
+          // maximum clamps a gain.
           const id = (step.resource as { resource: string }).resource;
-          // A mirror of the applying character's pool can only be cleared (v1 `destroyResourceOnMax` of a talisman's
-          // tokens); the host applies the drop to that character's pool.
+          // A mirror of the applying character's pool can only be cleared (a talisman's tokens destroyed at their maximum);
+          // the host applies the drop to that character's pool.
           const sourceBound = poolDeclarations(source.automation).bound.find(binding => binding.id === id && binding.actor === 'source'
             && binding.access === 'write');
           if (sourceBound) {
@@ -482,8 +482,8 @@ export function applyMitigationConsequences(c: CharacterSheet, v2: SourceMitigat
 }
 
 /**
- * Applies the `damage.after` rules of a v2 loadout card after the damage (v1 `conditionalDamageRewards`, applied by
- * `applyDamage` in card order after the costs): each automatic rule whose condition holds against the resolved damage
+ * Applies the `damage.after` rules of a loadout card after the damage (applied by `applyDamage` in card order after the
+ * costs): each automatic rule whose condition holds against the resolved damage
  * (`event.damage {amount, severity, markedHp, type, armorMarked}`, as the effect lifecycle's damage.after) applies its steps as
  * mitigation consequences do (`applyMitigationConsequences`). A rule that cannot be applied (a value or condition that cannot be evaluated,
  * a step the resolution cannot apply) changes nothing and adds a line naming the problem, so it is never dropped silently.
@@ -531,9 +531,9 @@ const effectKey = (effect: CharacterSheet['effects'][number]) => {
 const isProtected = (effect: CharacterSheet['effects'][number]) => !!effect.dmManaged || (effect.until as string | undefined) === 'permanent';
 
 /**
- * The option's costs against `damage` (whose `markedHp` is the HP the damage marks before replacements, v1's `@hp`): `cost` from
- * its `spend` steps, `armorCost` (per Armor Slot the damage marks) from its `adjustDamage armorCost` steps, keyed like v1 (a core
- * track or a character pool ID), in step order.
+ * The option's costs against `damage` (whose `markedHp` is the HP the damage marks before replacements): `cost` from
+ * its `spend` steps, `armorCost` (per Armor Slot the damage marks) from its `adjustDamage armorCost` steps, keyed by a core
+ * track or a character pool ID, in step order.
  */
 export function mitigationCosts(scope: MitigationScope, v2: SourceMitigation, damage: DamageEvent): { cost: Record<string, number>; armorCost: Record<string, number> } {
   const cost: Record<string, number> = {};
@@ -578,7 +578,7 @@ export function mitigationRuleBlocker(scope: MitigationScope, v2: SourceMitigati
         if (!result.ok) return result.diagnostic.message;
         if (!result.value) return formatText(step.unavailable, { source: v2.source!.name });
       } else if (step.type === 'consumeItem') {
-        // V1 blocks the option without an item with quantity ("None left").
+        // Without an item with quantity the option is blocked ("None left").
         if (!item || item.qty <= 0) return sharedText('blocked.noneLeft');
       } else if (step.type === 'spend') {
         const key = resourceKey(scope, v2.source!, step.resource);
@@ -593,7 +593,7 @@ export function mitigationRuleBlocker(scope: MitigationScope, v2: SourceMitigati
   return null;
 }
 
-/** The label of a character pool an active v2 source shares (`resource {pool}`), for cost lines and blockers. */
+/** The label of a character pool an active source shares (`resource {pool}`), for cost lines and blockers. */
 export function mitigationPoolLabel(scope: MitigationScope, pool: string): string | undefined {
   // The holder's mirror of the applying character's pool is named by its binding.
   if (isSourcePoolKey(pool)) return sourcePoolLabel(scope.sources.filter(source => !source.inactive), pool);
@@ -606,7 +606,7 @@ export function mitigationPoolLabel(scope: MitigationScope, pool: string): strin
   return undefined;
 }
 
-/** Spends one use of each counter, writing the source's saved v2 state as the runtime's `use` step does. */
+/** Spends one use of each counter, writing the source's saved automation state as the runtime's `use` step does. */
 export function spendMitigationUse(c: CharacterSheet, source: RuntimeSource, counter: string, used: number, per: string): void {
   const state = c.automationState ??= { version: 1, sources: {} };
   const record = state.sources[source.key] ??= { source: { kind: source.kind, name: source.name.slice(0, 1024) } };

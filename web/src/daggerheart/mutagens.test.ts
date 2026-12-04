@@ -14,7 +14,7 @@ import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { openRestDialog } from './rest-view';
 import type { Automation, Rule, Step } from '../automation/schema';
 
-// Blood Hunter's Mutagens as a v2 downtime action with `choose`, `branch`, `applyEffect` and `spend` steps, and `lockedHp` as a
+// Blood Hunter's Mutagens as a downtime action with `choose`, `branch`, `applyEffect` and `spend` steps, and `lockedHp` as a
 // generic effect field. The live catalog entry is rested with fixed picks and dice and the sheet compared with the expected results
 // (EXPECTED_RESTS, the shared fixture), including the rest order: the previous brew's HP lock is released before the healing, the
 // brew comes after the rest's refresh (its effects survive it, its HP cost is no recovery change) and the move has a slot of its own
@@ -267,7 +267,7 @@ describe('the HP lock is a generic effect field', () => {
 });
 
 // The host reads the sheets of a brewed rest (OnlineSessionServerTest, AutomationBatchJ5Test on the same file): the host stat totals
-// from the v2 trait effect's saved params, the healing floor, and the lock holds on a save.
+// from the trait effect's saved params, the healing floor, and the lock holds on a save.
 describe('the sheets of a brewed rest (shared fixture)', () => {
   const FIXTURE = new URL('../../../src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json', import.meta.url);
   // The live brew builds the fixture's sheet and derives its `expected` totals.

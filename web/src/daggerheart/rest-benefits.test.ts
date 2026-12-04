@@ -9,9 +9,9 @@ import FIXTURES from '../test-support/fixtures/daggerheart/rest-benefits.json';
 
 // Rest benefit gates and item use (a consumed item, a minimum Hope, the requirement steps) and the move modifiers. The live
 // catalog entries are rested and their dialog, report lines and sheet are pinned by snapshot. The gates are checked on hand-built
-// v2 sources, each in the state that meets it and the state that does not.
+// automation sources, each in the state that meets it and the state that does not.
 
-/** Rests the live (v2) sheet with the picks and dice and pins its dialog, report lines and state by snapshot. */
+/** Rests the live sheet with the picks and dice and pins its dialog, report lines and state by snapshot. */
 function compare(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
   allies?: boolean[]; setup?: (c: CharacterSheet) => void } = {}) {
   const v2 = sheet(picks, options.setup);
@@ -151,7 +151,7 @@ describe('the live Soothing Speech move modifier matches v1', () => {
   });
 });
 
-/** A feature (or, for `items`, an inventory item) holding a copy of the hand-built v2 `automation`, and the sheet resting with it. */
+/** A feature (or, for `items`, an inventory item) holding a copy of the hand-built `automation`, and the sheet resting with it. */
 function inline(automation: unknown, setup: (c: CharacterSheet) => void = () => undefined, category: 'classes' | 'items' = 'classes') {
   const converted = structuredClone(automation) as { rules: Rule[] };
   const c = emptyCharacter('Inline');

@@ -26,7 +26,7 @@ import type { Automation } from '../automation/schema';
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/beastform-page-batches.json', import.meta.url));
 
 type Entry = { id: string; features?: Array<{ name: string; automation?: Automation }> };
-/** The class catalog as it is served (the released v2 Druid). */
+/** The class catalog as it is served (the released Druid). */
 const catalog = JSON.parse(liveCatalogText('classes')) as { entries: Entry[] };
 const beastform = () => catalog.entries.find(entry => entry.id === 'druid')!.features!.find(f => f.name === 'Beastform')!;
 

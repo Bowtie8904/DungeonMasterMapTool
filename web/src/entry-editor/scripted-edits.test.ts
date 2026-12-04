@@ -417,7 +417,7 @@ describe('adding steps and behaviours', () => {
   });
 
   it('starts a new "Only continue if" step with a message, so the entry validates the moment it is added', () => {
-    // Regression (CE6): the step's defaults had an empty message, which the validator refuses, so the first thing a GM saw was an error.
+    // Regression: the step's defaults had an empty message, which the validator refuses, so the first thing a GM saw was an error.
     const file = catalogFiles().find(item => item.category === 'domain-cards')!;
     const m = model(file);
     const names = textNamesFor(m, '');

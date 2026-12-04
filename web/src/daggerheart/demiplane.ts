@@ -42,8 +42,8 @@ export class DemiplaneAncestryChoiceRequired extends Error {
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
 const normalize = (value: string): string => value.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
 /**
- * Equipment matches its exact name first, then the `aliases` its catalog entry lists (task RD5: the other spellings Demiplane uses).
- * Until the catalog lists its aliases, the one spelling v1 hard-coded ("50ft of rope") still reads "50 feet of rope".
+ * Equipment matches its exact name first, then the `aliases` its catalog entry lists (the other spellings Demiplane uses).
+ * Until the catalog lists its aliases, the one hard-coded spelling "50ft of rope" reads "50 feet of rope".
  */
 const itemMatches = (entries: CompendiumEntry[], name: string): CompendiumEntry[] => {
   const exact = entries.filter(e => normalize(e.name) === normalize(name));
@@ -442,7 +442,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     if (!Number.isSafeInteger(total)) throw new Error('The saved gold amount is too large to import safely. Nothing was imported.');
     return total;
   }, 0);
-  // v2 catalog sources fold into derived values (track maximums below) only once their rows have instance IDs and state.
+  // Catalog automation sources fold into derived values (track maximums below) only once their rows have instance IDs and state.
   syncAutomationState(c);
   syncDerived(c);
   for (const [field, track, maximum] of [

@@ -335,7 +335,10 @@ export class TestDice {
 
 // ------------------------------------------------------------------------------------------------------------ context
 
-/** The runtime context of the sample, as the sheet builds it (v2-sheet.ts), starting from what earlier test runs left. */
+/**
+ * The runtime context of the sample, as the sheet builds it (sheet/automation-context.ts), starting from what earlier test runs
+ * left.
+ */
 export function sandboxContext(box: Sandbox, interactions?: Interactions, dice?: TestDice): RuntimeContext {
   const c = box.character;
   // The sample's party: its ally, connected, so "pick an ally" steps have someone to pick (the real sheet's linked party members).

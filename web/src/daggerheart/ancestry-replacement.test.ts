@@ -1,5 +1,5 @@
 // The Shapeshifter's Change Shape and Only Skin Deep: `choose` steps over the ancestry catalog collections (`ancestries()`,
-// `ancestryFeatures()`) and the core-owned `replaceAncestry` step, as a sheet action and a downtime move. The tests run the v2 runtime
+// `ancestryFeatures()`) and the core-owned `replaceAncestry` step, as a sheet action and a downtime move. The tests run the automation runtime
 // and rest and compare the choices offered, the report lines and the sheet each leaves with the rules' own `replaceAncestry` on the
 // same character; the sheet buttons and rest moves offered are kept as literals. The host batches are pinned in
 // `i6-ancestry-batches.json` with the sheet `replaceAncestry` leaves, which `AncestryReplacementTest` replays on the host. A reuse
@@ -32,7 +32,7 @@ const rulesData = (text: (name: string) => string): RulesData => {
 };
 const live = rulesData(liveCatalogText);
 
-/** A Shapeshifter of `ancestry` keeping `feature`, from the live (v2) catalogs. */
+/** A Shapeshifter of `ancestry` keeping `feature`, from the live catalogs. */
 function shifter(data: RulesData, ancestry: string, feature: string): CharacterSheet {
   const c = emptyCharacter('Shifter');
   c.className = 'Warrior';
@@ -273,7 +273,7 @@ describe('host batches', () => {
       c.effects.push({ id: 'held', name: 'Held', kind: 'buff', until: 'rest', source: kept, modifiers: [] } as never);
       const start = structuredClone(c);
       const run = await runSheet(c, rule === 'action-change-ancestry' ? 'Change Shape' : 'Only Skin Deep', rule, answers.map(answer => [...answer]));
-      // replaceAncestry alone: the host then gives a new v2 row its instance ID (AncestryReplacementTest checks it).
+      // replaceAncestry alone: the host then gives a new automation row its instance ID (AncestryReplacementTest checks it).
       const expected = structuredClone(start);
       for (const op of run.batch!.operations.filter(item => item.type === 'replaceAncestry'))
         replaceAncestry(live.ancestries, expected, op.ancestry as string, op.feature as string);

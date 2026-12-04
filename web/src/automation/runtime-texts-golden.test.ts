@@ -1,5 +1,5 @@
-// Golden of the user-visible texts the v2 runtime generates for every maintained catalog entry (the v2 replacement of
-// the retired v1 `texts-golden`): sheet action buttons with their costs and blockers, limited-use counters, resource labels,
+// Golden of the user-visible texts the runtime generates for every maintained catalog entry: sheet
+// action buttons with their costs and blockers, limited-use counters, resource labels,
 // before-roll option and after-roll trigger labels, chat buttons and costs, and the labels of the other labeled rules (damage
 // mitigation, rest choices, claims). The snapshot is generated from the current runtime; a change to it is a visible change of
 // what players see, so review it and update the snapshot (`npx vitest run -u <this file>`) only when the change is intended.
@@ -24,7 +24,7 @@ const KIND: Record<string, RuntimeSource['kind']> = {
 
 interface Owner { path: string; name: string; automation: Automation; spell: boolean }
 
-/** Every v2 automation source of an entry: its own, its features' and its spells', depth first (the loader's order). */
+/** Every automation source of an entry: its own, its features' and its spells', depth first (the loader's order). */
 function sourcesOf(entry: Record<string, unknown>, path: string, out: Owner[] = [], spell = false): Owner[] {
   const automation = entry.automation as Automation | undefined;
   if (automation && typeof automation === 'object' && Array.isArray(automation.rules))
@@ -40,7 +40,7 @@ function sourcesOf(entry: Record<string, unknown>, path: string, out: Owner[] = 
 
 /**
  * Rules whose label no surface of this golden shows (a watch rule and the automatic events the sheet applies itself). Every
- * rule that runs has a label since, as the name of its run; the golden keeps listing the labels players see on these surfaces.
+ * rule that runs has a label, as the name of its run; the golden keeps listing the labels players see on these surfaces.
  */
 const UNSHOWN_LABEL = (trigger: Rule['trigger']) => trigger.type === 'watch' || trigger.type === 'event'
   && ['armor.cleared', 'damage.after', 'effect.expired', 'entities.summoned'].includes(trigger.event);

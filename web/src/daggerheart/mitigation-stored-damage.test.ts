@@ -1,8 +1,8 @@
-// The remaining mitigation options of automation v2 sources: stored rolls, stored halved damage (which adds to the stored value of
+// The remaining mitigation options of automation sources: stored rolls, stored halved damage (which adds to the stored value of
 // the effect already held) and the counterfactual end (an effect that ends when the option kept every HP unmarked). The option
 // fields (FIXTURES.fields) and the catalog sources that use them (Sparkleweave, Claws of Yifang, Shield Aura's effect) are resolved
 // through their `damage.before` rules over randomized damage, sheets, held effects, dice and selections, several hits in a row, and
-// the applied effect instance must be a runnable v2 source (its rules read its typed saved bindings). The arithmetic, dice,
+// the applied effect instance must be a runnable automation source (its rules read its typed saved bindings). The arithmetic, dice,
 // blockers, costs, the stored, kept and ended effects, the stored values and the report are pinned as a digest of that trace or as
 // literals. The host half is MitigationRulesTest and the validation and evaluation conformance fixtures.
 import { describe, expect, it } from 'vitest';
@@ -123,7 +123,7 @@ function hits(name: string, c: CharacterSheet, seed: number, run: number, attemp
     trace.push(normalized(r, options.map(m => m.id)));
     if (r.error || base.damage <= 0) continue;
     trace.push(applyDamage(c, r, type, d), state(c));
-    // The stored effect instance reads its typed saved bindings (`params.stored`), so it must be a runnable v2 source.
+    // The stored effect instance reads its typed saved bindings (`params.stored`), so it must be a runnable automation source.
     expect(sheetSources(c).problems, `${name} sources`).toEqual([]);
     applied++;
   }
@@ -152,7 +152,7 @@ function walk<T>(value: unknown, test: (item: Record<string, unknown>) => boolea
   return out;
 }
 
-/** The stored instance the host's batch builds for an applied v2 effect (AutomationBatch.apply). */
+/** The stored instance the host's batch builds for an applied effect (AutomationBatch.apply). */
 function v2Instance(effect: Effect, source: string, id: string): CharacterSheet['effects'][number] {
   const { duration, bindings: _bindings, ...definition } = structuredClone(effect);
   return { ...definition, id, until: duration, source, sourceKey: '', params: {} } as unknown as CharacterSheet['effects'][number];

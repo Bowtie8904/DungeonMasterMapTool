@@ -61,7 +61,7 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   };
   const base = buildCharacter(d, choices, c);
   base.level = b.level;
-  // Task TX4: each row says where it comes from (`origin`); `source` is only shown.
+  // Each row says where it comes from (`origin`); `source` is only shown.
   const addEntry = (entry: CompendiumEntry | undefined, source: string, origin: FeatureOrigin) => {
     if (!entry) return;
     if (entry.automation) base.features.push({ source, origin, name: entry.name, text: entry.text ?? '', automation: entry.automation });

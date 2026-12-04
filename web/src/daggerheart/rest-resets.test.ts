@@ -9,9 +9,9 @@ import { applyRest, syncDerived } from './engine';
 import FIXTURES from '../test-support/fixtures/daggerheart/rest-resets.json';
 import { type CounterState } from '../automation/state';
 
-// v2 use counters and v2 resource resets: a rest refreshes rest, shortRest and scene limits (a long rest also longRest ones) and
+// Automation use counters and resource resets: a rest refreshes rest, shortRest and scene limits (a long rest also longRest ones) and
 // resets resources by their declared reset and loss; the host's scene end refreshes scene limits and its new session scene and
-// session ones. The sheet holds live v2 catalog sources with every limit spent and the pools holding values: the `v2` sheet of
+// session ones. The sheet holds live catalog sources with every limit spent and the pools holding values: the `v2` sheet of
 // the shared period-reset fixture. Scene ends and new sessions run on the host: their expected results are in that fixture,
 // which the host's real `resetPeriod` is checked against
 // (OnlineSessionServerTest.sceneEndAndNewSessionMatchTheSharedPeriodResetFixture, HostPeriodResetsTest).
@@ -22,7 +22,7 @@ const POOLS = { twilight: 3, poison: 4, feedTokens: 5, tide: 3, 'slayer-dice': 4
 const rows = (c: CharacterSheet): Array<{ name: string; automation?: unknown }> =>
   [...c.heritage, ...c.features, ...c.loadout, ...c.activeArmor ? [c.activeArmor] : [], ...c.carriedArmor, ...c.inventory];
 
-/** v2 counters of the sheet: source name, counter ID and the use count of every spent one. */
+/** Automation counters of the sheet: source name, counter ID and the use count of every spent one. */
 function spentCounters(c: CharacterSheet): string[] {
   const state = readAutomationState(c);
   return Object.values(state?.sources ?? {})
@@ -50,7 +50,7 @@ type HostEvent = 'scene' | 'session';
 interface PeriodFixture {
   description: string;
   v2: CharacterSheet;
-  /** What the host's `resetPeriod` leaves on the sheet: `usage` and the v2 counters. */
+  /** What the host's `resetPeriod` leaves on the sheet: `usage` and the automation counters. */
   after: Record<HostEvent, { usage: CharacterSheet['usage']; counters: Record<string, Record<string, CounterState>>;
     /** The pools of POOLS and the Hope the host leaves (session resources and the session Hope rule). */
     pools: Record<string, number>; hope: number }>;
@@ -105,7 +105,7 @@ describe('v2 limits and resources reset by their periods', () => {
   });
 
   it('recovers a sheet saved by a rest taken before this fix: the next rest refreshes its spent counters', () => {
-    // The broken state: the saved usage was cleared by a rest, but the v2 counters stayed spent.
+    // The broken state: the saved usage was cleared by a rest, but the automation counters stayed spent.
     const broken = structuredClone(v2);
     for (const key of Object.keys(broken.usage)) if (broken.usage[key].per !== 'session') delete broken.usage[key];
     const saved = normalizeSheet(JSON.parse(JSON.stringify(broken)), broken.name);

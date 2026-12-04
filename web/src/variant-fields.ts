@@ -53,7 +53,7 @@ function sectionOf(chain: CatalogObject[]): string {
   return 'Passive effects';
 }
 
-/** The formula of a v2 automation dice object with constant whole numbers (`{count: 1, sides: 4}` is `1d4`), if it is one. */
+/** The formula of an automation dice object with constant whole numbers (`{count: 1, sides: 4}` is `1d4`), if it is one. */
 function v2DiceFormula(value: CatalogObject): string | undefined {
   const keys = Object.keys(value);
   if (!keys.includes('count') || !keys.includes('sides') || keys.some(key => !['count', 'sides', 'bonus'].includes(key))) return undefined;
@@ -134,7 +134,7 @@ export function variantFields(entry: CatalogObject): VariantField[] {
           : typeof child === 'string' && (key === 'text' || key === 'description') ? 'long'
             : typeof child === 'string' && key !== 'name' && DICE.test(child) ? 'dice' : '';
         if (!kind || key === 'version') continue;
-        // A v2 step's `diceText` restates its `dice` object (Experience refund); it follows the dice field, never on its own.
+        // A step's `diceText` restates its `dice` object (Experience refund); it follows the dice field, never on its own.
         if (key === 'diceText' && isCatalogObject(value.dice) && v2DiceFormula(value.dice) !== undefined) continue;
         const section = sectionOf(here);
         const who = describe(value);
@@ -173,7 +173,7 @@ export function writeField(entry: CatalogObject, field: VariantField, raw: strin
     value = raw.trim();
     const current = readPath(entry, field.path);
     if (isCatalogObject(current)) {
-      // A v2 dice object: write the formula back as its parts, within the v2 bounds (1-1000 dice of 2-1000 sides).
+      // An automation dice object: write the formula back as its parts, within the schema bounds (1-1000 dice of 2-1000 sides).
       const [, count, sides, sign, bonus] = /^\s*(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(value)!;
       const parts = { count: count ? Number(count) : 1, sides: Number(sides), bonus: bonus ? (sign === '-' ? -1 : 1) * Number(bonus) : 0 };
       if (parts.count < 1 || parts.count > 1000 || parts.sides < 2 || parts.sides > 1000 || Math.abs(parts.bonus) > 1000) return false;

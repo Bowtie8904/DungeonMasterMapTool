@@ -8,13 +8,13 @@ export interface ActionReport {
 }
 
 /**
- * Task TX2a: machine marker (protocol) on the first line of an action report message, matched by every client and the host.
+ * Machine marker (protocol) on the first line of an action report message, matched by every client and the host.
  * It is never shown (the chat renders its own banner) and is not a configurable text: changing it breaks older peers.
  */
 export const ACTION_REPORT_MARKER = 'ACTION USED';
 
 /**
- * The title prefix of death-move reports in messages from hosts before task TX2a, which do not set `deathMoveReport`. Read only to
+ * The title prefix of death-move reports in stored messages that do not set `deathMoveReport`. Read only to
  * recognise such messages; the shown title comes from the message.
  */
 export const LEGACY_DEATH_MOVE_TITLE_PREFIX = 'Death move - ';

@@ -99,7 +99,7 @@ export function ruleValue(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
 }
 
 /**
- * Public expression-evaluation API: evaluates a v2 value (a literal, an `{expr}` or a record of them) in the scope of `source` on
+ * Public expression-evaluation API: evaluates a value (a literal, an `{expr}` or a record of them) in the scope of `source` on
  * the sheet `ctx` describes, as a step of that source would, and returns it as JSON (handles are tagged identities). Synchronous and
  * read-only: nothing is staged or committed and no interaction runs. `trigger` and `event` give the scope of a rule (default: an
  * `action` trigger without event); `lets` are earlier `let` steps whose results the value may read. A value that cannot be

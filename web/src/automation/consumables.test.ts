@@ -1,4 +1,4 @@
-// Consumables and tokens: Boomberry Jam's portions and Confusing Aura's layer roll run through the v2 runtime and the host's
+// Consumables and tokens: Boomberry Jam's portions and Confusing Aura's layer roll run through the runtime and the host's
 // commit (`AutomationBatch.apply`, mirrored in `commit` below). The entries are frozen in test-support/fixtures/automation/consumables.json; the
 // batches they produce are pinned in a fixture `OnlineSessionServerTest` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -64,7 +64,7 @@ describe('portions (Boomberry Jam)', () => {
     return row;
   }
 
-  // A v2 pool nobody wrote yet holds the initial value its resource declares.
+  // A pool nobody wrote yet holds the initial value its resource declares.
   const state = (c: CharacterSheet) => ({ qty: c.inventory[0]?.qty ?? 0, pool: c.resources!.jam_portions ?? 5 });
 
   it.each([[2], [1]])('eats every portion and throws the jar with %i jars', async qty => {
@@ -156,7 +156,7 @@ describe('layer roll (Confusing Aura)', () => {
 });
 
 // ---- the real host path -------------------------------------------------------------------------------------------------------------
-// The batches the v2 runtime produces for the entries (built by `buildBatch`, as the sheet sends them) are written to a
+// The batches the runtime produces for the entries (built by `buildBatch`, as the sheet sends them) are written to a
 // fixture that `OnlineSessionServerTest` replays against the host, so a batch the host rejects, or a sheet it stores differently from
 // the runtime's staged state, fails there. `ACTOR` stands for the Online Play character ID.
 describe('batches for the host (read by OnlineSessionServerTest)', () => {

@@ -1,4 +1,4 @@
-// The fold of v2 passive roll modifiers into roll bonuses reports invalid dice and non-numeric values
+// The fold of passive roll modifiers into roll bonuses reports invalid dice and non-numeric values
 // as problems, never as a silent zero.
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from './automation-state';

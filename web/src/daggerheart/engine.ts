@@ -123,7 +123,7 @@ export interface ActiveEffect extends Partial<Omit<V2Effect, 'duration' | 'name'
   lockedHp?: number;
   weapon?: Weapon;
   features?: Feature[];
-  /** Application-time bindings of a v2 effect (evaluated for the applying actor), read as `params`. */
+  /** Application-time bindings of an automation effect (evaluated for the applying actor), read as `params`. */
   params?: Record<string, number | boolean | string>;
   hpMaintenance?: number;
   onlineCondition?: { tokenId?: string; id: string; iconId?: string };
@@ -158,9 +158,9 @@ export function hasFeature(c: CharacterSheet, name: string): boolean {
   return [...activeFeatures(c), ...c.heritage].some(f => f.name === name);
 }
 
-/** Overflowing: a v2 armor's `armor.cleared` rules, run on every Armor clear; their report lines, if any. */
+/** Overflowing: an armor's `armor.cleared` rules, run on every Armor clear; their report lines, if any. */
 export function armorOverflowHope(c: CharacterSheet, requested: number, cleared: number): string | null {
-  // A v2 armor's armor.cleared rules (the converted overflowHope), applied on the same Armor clears.
+  // An armor's armor.cleared rules (Overflowing), applied on the same Armor clears.
   if (!isAutomation(c.activeArmor?.automation)) return null;
   const lines = armorCleared(c, requested, cleared);
   return lines.length ? lines.join('\n') : null;
@@ -179,7 +179,7 @@ export function automationSources(c: CharacterSheet): Automation[] {
   return out;
 }
 
-/** Stores the initial values of the v2 shared pools the sheet's sources define and clamps them. */
+/** Stores the initial values of the shared pools the sheet's sources define and clamps them. */
 export function syncResources(c: CharacterSheet): void {
   c.resources ??= {};
   materializeSharedPools(c);
@@ -306,7 +306,7 @@ export function derivedStats(c: CharacterSheet): DerivedStats {
 }
 
 /**
- * The Proficiency without the sheet's floor of 1 (never below 0): base plus modifiers. A v2 damage option with `outgoingDamage
+ * The Proficiency without the sheet's floor of 1 (never below 0): base plus modifiers. A damage option with `outgoingDamage
  * minimumProficiency: 0` scales by it.
  */
 export function unflooredProficiency(c: CharacterSheet): number {
@@ -314,7 +314,7 @@ export function unflooredProficiency(c: CharacterSheet): number {
 }
 
 /**
- * A v2 source's declarations of one step type: the top-level steps of its unconditional passive rules (where the validator
+ * A source's declarations of one step type: the top-level steps of its unconditional passive rules (where the validator
  * allows weapon and loadout declarations such as `weaponProfile`, `weaponRestriction` and `unarmoredBase`).
  */
 function passiveDeclarations<T extends V2Step['type']>(automation: unknown, type: T): Array<Extract<V2Step, { type: T }>> {
@@ -323,7 +323,7 @@ function passiveDeclarations<T extends V2Step['type']>(automation: unknown, type
     ? rule.steps.filter((step): step is Extract<V2Step, { type: T }> => step.type === type) : []);
 }
 
-/** A loadout card's unarmored base: its v2 `unarmoredBase` declaration (the validator allows one per source). */
+/** A loadout card's unarmored base: its `unarmoredBase` declaration (the validator allows one per source). */
 function cardUnarmoredBase(automation: unknown): { score: number; trait: TraitName; thresholdsByTier: Record<string, [number, number]> } | undefined {
   const step = passiveDeclarations(automation, 'unarmoredBase')[0];
   return step && { score: step.score, trait: step.trait as TraitName, thresholdsByTier: step.thresholdsByTier as Record<string, [number, number]> };
@@ -342,7 +342,7 @@ function unarmoredBase(c: CharacterSheet): { name: string; score: number; thresh
 export interface StatSource {
   label: string;
   value: number;
-  /** Set on breakdown rows of a v2 source whose passive modifiers could not be evaluated (value 0). */
+  /** Set on breakdown rows of an automation source whose passive modifiers could not be evaluated (value 0). */
   problem?: string;
 }
 
@@ -368,7 +368,7 @@ export function statSources(c: CharacterSheet, ...stats: string[]): StatSource[]
   return withDerivedValues(c, () => sourceStats(c, stats)).filter(s => s.value).map(({ label, value }) => ({ label, value }));
 }
 
-/** Breakdown rows of v2 sources whose passive modifiers for these stats could not be evaluated. */
+/** Breakdown rows of automation sources whose passive modifiers for these stats could not be evaluated. */
 export function statProblems(c: CharacterSheet, ...stats: string[]): StatSource[] {
   return withDerivedValues(c, () => sourceStats(c, stats)).filter(s => s.problem).map(({ label, problem }) => ({ label, value: 0, problem }));
 }
@@ -462,7 +462,7 @@ function manualOverride(c: CharacterSheet): ActiveEffect {
 
 type ManualRules = { rules: Array<{ id: string; trigger: { type: string }; steps: Array<{ type: string; stat?: unknown; value?: unknown }> }> };
 
-/** The Manual override's Armor adjustment: the passive `modify` of armorScore of its v2 automation. */
+/** The Manual override's Armor adjustment: the passive `modify` of armorScore of its automation. */
 function manualArmor(effect: ActiveEffect): number {
   const automation = (effect as { automation?: ManualRules }).automation;
   return (automation?.rules ?? []).flatMap(rule => rule.trigger.type === 'passive' ? rule.steps : [])
@@ -543,7 +543,7 @@ export interface RollBonus {
   dice: string[];
   names: string[];
   contributions: RollContribution[];
-  /** v2 sources whose passive roll modifiers could not be evaluated; they contribute nothing and are shown to the roller. */
+  /** Automation sources whose passive roll modifiers could not be evaluated; they contribute nothing and are shown to the roller. */
   problems?: Array<{ label: string; problem: string }>;
 }
 
@@ -563,7 +563,7 @@ export function rollBonus(c: CharacterSheet, targets: string[], weapon?: Charact
       rollSource: rollSourceFor(c, key) });
   };
   const sources = namedSources(c);
-  // v2 passive roll modifiers of every active source, evaluated for this roll with the same fold session as stats.
+  // The passive roll modifiers of every active source, evaluated for this roll with the same fold session as stats.
   const v2 = sources.flatMap(s => isAutomation(s.auto) ? [s.auto] : []);
   const folded = v2.length ? withDerivedValues(c, () => {
     const roll = sheetRollEvent(c, { tags: event?.tags ?? targets, ...weapon && { weapon }, ...event?.rollSource && { rollSource: event.rollSource } });
@@ -586,13 +586,13 @@ export function sameWeapon(a: Weapon | undefined, b: Weapon | undefined): boolea
   return !!a && !!b && (a === b || a.name === b.name && a.slot === b.slot);
 }
 
-/** A weapon's alternate statistics: the `weaponProfile` declarations of its v2 automation (Versatile). */
+/** A weapon's alternate statistics: the `weaponProfile` declarations of its automation (Versatile). */
 export function weaponProfiles(w: Weapon): WeaponProfile[] {
   return passiveDeclarations(w.automation, 'weaponProfile').map(step => ({ label: step.label, trait: step.trait as TraitName,
     range: step.range, damage: diceText(step.damage), ...step.damageType && { damageType: step.damageType } }));
 }
 
-/** Weapon damage text of a literal v2 dice value (`{count: 1, sides: 8, bonus: 3}` is `d8+3`). */
+/** Weapon damage text of a literal automation dice value (`{count: 1, sides: 8, bonus: 3}` is `d8+3`). */
 function diceText(dice: { count: unknown; sides: unknown; bonus?: unknown }): string {
   const count = Number(dice.count), bonus = Number(dice.bonus ?? 0);
   return `${count === 1 ? '' : count}d${Number(dice.sides)}${bonus > 0 ? `+${bonus}` : bonus < 0 ? bonus : ''}`;
@@ -605,7 +605,7 @@ export function weaponWithProfile(w: Weapon, label?: string): Weapon {
     damageType: profile.damageType ?? w.damageType, profile: profile.label } : w;
 }
 
-/** Why the weapon cannot attack right now: the host's Unloaded effect (Reloading), a v2 `weaponRestriction` (Pompous). */
+/** Why the weapon cannot attack right now: the host's Unloaded effect (Reloading), a `weaponRestriction` (Pompous). */
 export function weaponAttackBlocker(c: CharacterSheet, w: Weapon): string | null {
   const unloaded = c.effects.find(e => e.unloadedWeapon === w.name);
   if (unloaded) return sharedText('blocked.unloaded', { weapon: w.name });
@@ -619,7 +619,7 @@ export function weaponAttackBlocker(c: CharacterSheet, w: Weapon): string | null
 
 /**
  * The sheet order of roll sources (equipped armor, weapons, features, heritage, cards, items with quantity, then effects): the
- * order a roll lists its v2 options and contributions in. A source listed twice matches its own automation first.
+ * order a roll lists its automation options and contributions in. A source listed twice matches its own automation first.
  */
 export function rollOptionSourceIndex(c: CharacterSheet, _targets: readonly string[], candidate: { key: string; automation?: object }): number {
   const sources: Array<{ key: string; auto?: unknown }> = [
@@ -676,7 +676,7 @@ export function blockedTitle(action: { texts?: ActionTexts }, blocker: string, v
 }
 
 /**
- * Doubles the damage roll for the selected v2 doubling options (`outgoingDamage multiplier: 2`): `label` is each option's applied
+ * Doubles the damage roll for the selected doubling options (`outgoingDamage multiplier: 2`): `label` is each option's applied
  * label, `doubled` its doubling entry's label (`texts.doubled`). Every contribution carries the doubling marker
  * (`RollContribution.doublingOption`) the host resolves the doubled roll by.
  */
@@ -746,7 +746,7 @@ export function experienceModifier(mod: number, replacements: readonly Experienc
 
 /**
  * Why the roll's own costs cannot be paid: the Experience spend (1 Hope, or Stress with a replacement) plus the track costs of
- * the selected v2 options; null when they can.
+ * the selected automation options; null when they can.
  */
 export function rollCostBlocker(c: CharacterSheet, costs: Readonly<Record<string, number>>, experience: boolean,
   replacements: readonly ExperienceCost[] = []): string | null {
@@ -830,24 +830,24 @@ export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['a
 export type RestKind = 'short' | 'long';
 
 /** Expires effects and refreshes limited-use abilities for a rest. */
-/** Returns the report lines of the effect.expired consequences of the v2 effects the rest ended. */
+/** Returns the report lines of the effect.expired consequences of the effects the rest ended. */
 export function applyRest(c: CharacterSheet, kind: RestKind, keep?: ReadonlySet<string>): string[] {
   for (const card of [...c.loadout, ...c.vault]) clearBorrowedCard(c, card);
   if (kind === 'long') returnCompanion(c);
   syncResources(c);
-  // v2 resources' `loss` first: before the rest ends effects (Wild Surge's zeroing, effect.expired consequences).
+  // Automation resources' `loss` first: before the rest ends effects (Wild Surge's zeroing, effect.expired consequences).
   if (kind === 'long') applyPeriodResourceResets(c, new Set(), true);
   const expiring: Until[] = kind === 'long' ? ['rest', 'shortRest', 'longRest', 'scene'] : ['shortRest', 'rest', 'scene'];
-  // The v2 effects this rest ends by their duration run their effect.expired consequences first (Wild Surge).
+  // The effects this rest ends by their duration run their effect.expired consequences first (Wild Surge).
   // Effects the rest itself created (`keep`, a rest move's) last until the next rest: neither expired nor ended now.
   const reports = expireForRest(c, expiring, keep);
   c.effects = c.effects.filter((e) => keep?.has(e.id) || !expiring.includes(e.until ?? 'manual'));
   reconcileCapacity(c);
-  // v2 sources: their resources' `reset`, then their counters.
+  // Automation sources: their resources' `reset`, then their counters.
   const periods = resetPeriods(kind === 'long' ? 'longRest' : 'shortRest');
   applyPeriodResourceResets(c, periods, false);
   resetAutomationCounters(c, periods);
-  // The saved `usage` entries of the refreshed periods go too: a migrated sheet keeps them, and the state sync seeds v2 counters
+  // The saved `usage` entries of the refreshed periods go too: a migrated sheet keeps them, and the state sync seeds automation counters
   // from them (automation-state.ts), so a left entry would spend the refreshed counter again (the host clears them alike).
   for (const key of Object.keys(c.usage)) {
     const per = c.usage[key].per;
@@ -886,7 +886,7 @@ export const rollLocal: DiceRoll = (expression) => {
   return total;
 };
 
-/** A weapon's damage dice pool: the v2 `damageRules` that apply to it (`ExtraDamagePool`) and a feature weapon's own extra dice. */
+/** A weapon's damage dice pool: the `damageRules` that apply to it (`ExtraDamagePool`) and a feature weapon's own extra dice. */
 export interface DamagePool { extraDice: number; dropLowest: number; maximumOnes?: boolean; proficiencyOnly?: boolean;
   /** The label of the damage rules that set `maximumOnes`, which the host's breakdown note names. */
   maximumOnesLabel?: string;
@@ -913,18 +913,18 @@ export function damageExpression(damage: string, proficiency: number, extra: Rol
   return e;
 }
 
-/** A damage pool contributed by another automation format (v2 `damageRules`), labelled for the breakdown. */
+/** A damage pool contributed by automation `damageRules`, labelled for the breakdown. */
 export type ExtraDamagePool = DamagePool & { label: string; rollSource?: RollSource };
 
 /**
- * The extra dice of a feature weapon the sheet builds for a v2 `requestDamage` (`generated: "feature"`, an in-memory weapon that is
+ * The extra dice of a feature weapon the sheet builds for a `requestDamage` (`generated: "feature"`, an in-memory weapon that is
  * never saved): its `featureExtraDice` ride on the built weapon.
  */
 function featureWeaponPool(weapon: Weapon): DamagePool | undefined {
   return weapon.generated === 'feature' && weapon.featureExtraDice ? { extraDice: weapon.featureExtraDice, dropLowest: 0 } : undefined;
 }
 
-/** The weapon's combined damage pool: a feature weapon's own extra dice and the v2 `damageRules` pools that apply to it (`extra`). */
+/** The weapon's combined damage pool: a feature weapon's own extra dice and the `damageRules` pools that apply to it (`extra`). */
 export function damagePool(weapon: CharacterSheet['activeWeapons'][number], extra: readonly ExtraDamagePool[] = []): DamagePool | undefined {
   const own = featureWeaponPool(weapon);
   const pools = [...own ? [own] : [], ...extra].filter(p => !p.proficiencyOnly || !weapon.fixedDice);

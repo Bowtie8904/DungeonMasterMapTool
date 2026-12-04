@@ -16,7 +16,7 @@ export function rollSourceFor(c: CharacterSheet, key: string): RollSource | unde
   const companion = companionWeapon(c);
   if (companion && (key === 'companion' || key === `weapon:${companion.name}`)) return {
     name: companion.name, source: `Companion - ${companion.trait} - ${companion.range} - ${companion.damage} ${companion.damageType}`,
-    // Task TX3c: the companion declaration's command text.
+    // The companion declaration's command text.
     text: companionCommandText(c) ?? '',
   };
   for (const f of [...activeFeatures(c), ...c.heritage]) {

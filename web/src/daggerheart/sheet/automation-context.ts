@@ -1,5 +1,5 @@
-// Shared parts of automation v2 on the character sheet: the sheet's v2 options, the runtime context its rules run in,
-// the interactions they use, roll tags of requested rolls and v2 options, and the chat reports of runs.
+// Shared parts of automation on the character sheet: the sheet's options, the runtime context its rules run in,
+// the interactions they use, roll tags of requested rolls and options, and the chat reports of runs.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 import { loadedAncestryCatalog } from '../ancestry-catalog';
 import type { RollMessage, RollSource } from '../../protocol';
@@ -74,7 +74,7 @@ export interface AutomationSheetOptions {
   holdRollTriggers?: (until: Promise<unknown>) => void;
   /** Settles once the holds `holdRollTriggers` registered so far settled; a clicked after-roll trigger waits for it. */
   rollTriggersReady?: () => Promise<void>;
-  /** Read-only sheets render v2 controls disabled and never run them. */
+  /** Read-only sheets render controls disabled and never run them. */
   readOnly?: () => boolean;
   /**
    * Posts a roll trigger's repeat of the roll in chat `m` (`dualityDice repeat`), before the run commits, and resolves
@@ -111,7 +111,7 @@ function readsOptionTag(automation: Automation, optionId: string): boolean {
 }
 
 /**
- * The `option:` roll tag the roll owner writes for the v2 before-roll option `optionId` of the source with instance key
+ * The `option:` roll tag the roll owner writes for the before-roll option `optionId` of the source with instance key
  * `sourceKey` (the selector of `optionTag`); undefined when the source has no such option or writes no tag for it.
  * Options of cards, items and effects are tagged; an option of another source (a feature) only when a rule of the source
  * reads its tag, so no other roll carries extra tags.
@@ -124,7 +124,7 @@ export function rollOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'ke
   return `option:${key}${rule.presentation?.optionOwnUses ? `:roll:${optionId}` : ''}:${optionId}`;
 }
 
-/** The option tag a v2 option's roll contribution carries: only an option whose tag a rule of its source reads. */
+/** The option tag an option's roll contribution carries: only an option whose tag a rule of its source reads. */
 export function contributionOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key' | 'automation'>, optionId: string | undefined): string | undefined {
   return optionId && readsOptionTag(source.automation, optionId) ? rollOptionTag(c, source, optionId) : undefined;
 }

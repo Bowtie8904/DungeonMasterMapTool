@@ -4,7 +4,7 @@ import { pips } from './view';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('permanent pips', () => {
-  // The v1 death-action routing test was retired with the v1 engine (task M2); death-moves.test.ts runs the live v2 actions.
+  // death-moves.test.ts covers the death-move actions.
   it('locks distinct permanent marks and permits only nonpermanent HP pip recovery', () => {
     class Element {
       disabled = false;

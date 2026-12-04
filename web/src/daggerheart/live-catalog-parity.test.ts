@@ -16,7 +16,7 @@ import { classEntries, loadRulesData, STAGES, subclassesOf, type RulesData } fro
 import { applyTestingBuild } from './testing';
 import { renderSheetView } from './view';
 
-// End to end through the live loaders: every category is served as it is; a v2 source runs in the v2 runtime and the host
+// End to end through the live loaders: every category is served as it is; an automation source runs in the runtime and the host
 // commit path, and automation without rules runs nowhere. The derived values of the maintained content are pinned in this
 // file's snapshot.
 
@@ -61,7 +61,7 @@ function derived(c: CharacterSheet) {
   };
 }
 
-/** The v2 sources of a sheet run in the v2 runtime without problems. */
+/** The automation sources of a sheet run in the runtime without problems. */
 function routedOnce(c: CharacterSheet) {
   const { sources, problems } = sheetSources(c);
   expect(problems).toEqual([]);
@@ -199,7 +199,7 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
   const v2Card = { id: 'quiet-ward', name: 'Quiet Ward', domain: 'Arcana', level: 1, cardType: 'Ability', text: 'Ward yourself.',
     automation: { rules: [
       { id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] },
-      // An authored v2 source sets its texts.
+      // An authored automation source sets its texts.
       { id: 'mend', label: 'Mend', texts: { button: 'Mend', reportTitle: 'Quiet Ward - Mend' }, trigger: { type: 'action' }, steps: [
         { type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'report', text: 'Mended.' }] },
     ] } };
@@ -210,7 +210,7 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
   async function sheet() {
     serve({ 'domain-cards': catalog });
     const file = await fetchCompendiumCategory('domain-cards');
-    // The v2 card is served as authored; the card without rules is served verbatim and runs nowhere.
+    // The automation card is served as authored; the card without rules is served verbatim and runs nowhere.
     expect(file.entries[1]).toEqual(v2Card);
     expect(file.entries[0].automation).toEqual(noRulesCard.automation);
     const c = emptyCharacter('Hero');

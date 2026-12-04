@@ -5,7 +5,7 @@ import { availableMoves, resolveRest, restPassives, restSlots } from './rest';
 import { restStart } from './rest-rules';
 import { syncAutomationState } from './automation-state';
 
-// v2 rest choices and downtime actions in the rest dialog. The live catalog entries are rested and their dialog, report lines and
+// Automation rest choices and downtime actions in the rest dialog. The live catalog entries are rested and their dialog, report lines and
 // sheet are pinned by snapshot. The rest's order (extra-move benefits, moves and their benefits, the other benefits, the rest's own
 // loss, expiry and resets, then the noRecovery benefits) is checked on one sheet holding a benefit of every point.
 
@@ -14,7 +14,7 @@ import { withTexts } from '../test-support/automation-texts';
 
 const warlock = { slot: 'feature', category: 'classes', id: 'warlock', feature: 'Favor' } as const;
 
-/** Rests the live (v2) sheet with the picks and dice and returns the sheet, the result and what the snapshot pins. */
+/** Rests the live sheet with the picks and dice and returns the sheet, the result and what the snapshot pins. */
 function rest(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
   setup?: (c: CharacterSheet) => void } = {}) {
   const c = sheet(picks, options.setup);
@@ -25,7 +25,7 @@ function rest(picks: Pick[], kind: RestKind, moves: string[], options: { switche
   return { c, r, snapshot: { view, slots, lines: r.lines, dice: r.dice, state: state(c) } };
 }
 
-/** A v2 instance of an effect a source applied. */
+/** An instance of an effect a source applied. */
 const pushEffect = (c: CharacterSheet, name: string, source: string, text: string, automation?: unknown) => {
   c.effects.push({ id: `e-${name}`, key: name, name, kind: 'debuff', stacking: 'replaceKey', until: 'manual', text, source,
     ...automation ? { automation } : {} } as never);

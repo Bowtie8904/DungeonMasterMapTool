@@ -1,4 +1,4 @@
-// Stored rolls and effect-coupled mitigation options of automation v2 sources. The option fields (FIXTURES.fields) and the catalog
+// Stored rolls and effect-coupled mitigation options of automation sources. The option fields (FIXTURES.fields) and the catalog
 // sources that use them (FIXTURES.catalog) are resolved through their `damage.before` rules over randomized damage, sheets, held
 // effects, dice and selections: the arithmetic, the dice the dialog rolls and shows, blockers, costs, the applied, stored and ended
 // effects, pools and the report are pinned as a digest of the outcomes (DIGEST). The host half is MitigationRulesTest (the host
@@ -105,7 +105,7 @@ const state = (c: CharacterSheet) => {
     evasion: d.evasion, major: d.major, severe: d.severe };
 };
 
-/** Every v2 source of the sheet, applied effects included, can run (an applied instance must be a valid v2 source). */
+/** Every automation source of the sheet, applied effects included, can run (an applied instance must be a valid source). */
 const runnable = (c: CharacterSheet) => sheetSources(c).problems;
 
 /** Resolves the options of `v2`, collecting into `outcomes` the rows, blockers, resolution, report, sheet and the next offers. */

@@ -1,4 +1,4 @@
-// After-roll triggers of automation v2: the chat-card buttons of optional triggers, the automatic triggers of the sheet's
+// After-roll triggers of automation: the chat-card buttons of optional triggers, the automatic triggers of the sheet's
 // own rolls, roll reward bonuses, and posting a roll again (`dualityDice repeat`) before the run commits.
 import { actionPreview } from '../../chat';
 import { confirmDialog, noticeDialog } from '../../dialogs';
@@ -35,8 +35,8 @@ function repeatBlocker(opts: AutomationSheetOptions, operations: readonly Operat
 }
 
 /**
- * Advantage and disadvantage die sizes that v2 sources add to a repeat of `m`: the advantage die of
- * the v2 options selected on the roll (by their `option:` tag) and the disadvantage die of automatic, unconditional before-roll rules
+ * Advantage and disadvantage die sizes that sources add to a repeat of `m`: the advantage die of
+ * the options selected on the roll (by their `option:` tag) and the disadvantage die of automatic, unconditional before-roll rules
  * (an effect's converted `disadvantageDie`).
  */
 function repeatDice(c: CharacterSheet, m: RollMessage): Pick<RerollSpec, 'advantageDie' | 'disadvantageDie'> {
@@ -179,7 +179,7 @@ async function triggerViews(c: CharacterSheet, opts: AutomationSheetOptions, pos
 }
 
 /**
- * The v2 roll reward bonuses of this sheet that apply to its own posted roll (`rollRewardBonus`). The roll reward claim
+ * The roll reward bonuses of this sheet that apply to its own posted roll (`rollRewardBonus`). The roll reward claim
  * adds their amounts and names their rules, so the roll keeps one claim.
  */
 export function sourceRollRewardBonus(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll): RollRewardBonus {

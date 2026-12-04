@@ -1,8 +1,8 @@
-// Entry-level mitigation of automation v2 sources. An effect's own mitigation options (with the options that keep the effect from
+// Entry-level mitigation of automation sources. An effect's own mitigation options (with the options that keep the effect from
 // its ends), a loadout card's damage rewards and its unarmored base are resolved through the live entries over randomized damage,
 // sheets and selections; the dialog's options, the arithmetic, blockers, costs, the kept and ended effects, Hope, Armor Slots,
 // derived stats and the report are pinned as a digest of that trace. The host half is MitigationRulesTest and
-// OnlineSessionServerTest (live v2 sheets).
+// OnlineSessionServerTest (live sheets).
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
@@ -19,7 +19,7 @@ type Holder = { id?: string; name: string; automation?: Automation; features?: H
 /** A digest of everything a resolution showed and applied. */
 const digest = (trace: unknown[]) => createHash('sha1').update(JSON.stringify(trace)).digest('hex');
 
-/** A held v2 effect instance without rules. */
+/** A held effect instance without rules. */
 const heldEffect = (id: string, name: string) =>
   ({ key: name, name, kind: 'buff', stacking: 'replaceKey', automation: { rules: [] }, id, until: 'manual' }) as unknown as CharacterSheet['effects'][number];
 
@@ -85,7 +85,7 @@ function heldPairs(): HeldPair[] {
   });
 }
 
-/** The stored instance the host's batch builds for an applied v2 effect (AutomationBatch.apply). */
+/** The stored instance the host's batch builds for an applied effect (AutomationBatch.apply). */
 function v2Instance(effect: Effect, source: string, id: string): CharacterSheet['effects'][number] {
   const { duration, bindings: _bindings, ...definition } = structuredClone(effect);
   return { ...definition, id, until: duration, source, sourceKey: '', params: {} } as unknown as CharacterSheet['effects'][number];
@@ -125,7 +125,7 @@ const listing = (c: CharacterSheet) => availableMitigations(c).map(m => [m.sourc
   !!m.option.defaultOn, m.option.description]);
 
 /**
- * Resolves damage on a sheet holding the v2 instance, several hits in a row (so kept, preserved and ended effects carry
+ * Resolves damage on a sheet holding the instance, several hits in a row (so kept, preserved and ended effects carry
  * over); returns the applied count and the digest of everything the player sees and the sheet keeps.
  */
 function resolveHeld(pair: HeldPair, seed: number, runs: number): { applied: number; digest: string } {
@@ -133,7 +133,7 @@ function resolveHeld(pair: HeldPair, seed: number, runs: number): { applied: num
   let applied = 0;
   for (let run = 0; run < runs; run++) {
     const c = baseSheet(random(seed * 1000 + run));
-    // A held v2 channel effect (its stored tags name the channel).
+    // A held channel effect (its stored tags name the channel).
     for (const [i, name] of pair.held.entries())
       c.effects.push({ ...heldEffect(`held-${i}`, name),
         ...name.startsWith('Channeling: ') && { group: 'channel', tags: ['channel', `channel:${name.replace('Channeling: ', '')}`] } } as never);

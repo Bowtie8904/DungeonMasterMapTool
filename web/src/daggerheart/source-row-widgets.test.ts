@@ -1,4 +1,4 @@
-// Controls of a v2 source's sheet row, with live catalog entries where one exists: the Unstoppable Die counter of an active effect
+// Controls of an automation source's sheet row, with live catalog entries where one exists: the Unstoppable Die counter of an active effect
 // (Guardian), the editable Banish difficulty (Banish), and an action that asks for confirmation first.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';

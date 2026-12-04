@@ -9,7 +9,7 @@ import {
 } from './catalog-folders';
 import { CATALOG_DIRECTORY } from './catalog-folders';
 
-// Task C1: the catalog folder layout's naming and order rules (shared with the host through the fixture), the split of an old
+// The catalog folder layout's naming and order rules (shared with the host through the fixture), the split of an old
 // single file, and the edit-in-combined-text path the tooling uses.
 
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/catalog-entry-file-names.json', import.meta.url)),
@@ -47,7 +47,7 @@ describe('the maintained catalogs', () => {
       expect(readdirSync(source.path).filter(name => !name.endsWith('.json')), source.category).toEqual([]);
       entries += folder.entries.length;
     }
-    // Catalog files are the source of truth (2026-12-04): the GM adds entries; none of the 1,232 R3 shipped may go missing.
+    // Catalog files are the source of truth: the GM adds entries; none of the 1,232 shipped entries may go missing.
     expect(entries).toBeGreaterThanOrEqual(1232);
   });
 });

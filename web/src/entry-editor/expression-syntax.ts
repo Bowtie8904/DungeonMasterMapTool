@@ -1,4 +1,4 @@
-// Task CE2: the layout of a formula as written, for the two-way formula patterns (expressions.ts). The automation parser
+// The layout of a formula as written, for the two-way formula patterns (expressions.ts). The automation parser
 // (`parseExpression`) gives the tree but drops parentheses; this module finds, for every node of that tree, how many pairs of
 // parentheses the author put around it and the exact text it covers, and prints a tree back with the same parentheses. A pattern
 // keeps those counts, so building it reproduces the formula character for character.

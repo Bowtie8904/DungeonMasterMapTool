@@ -63,9 +63,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       else renderPage(ctx, ready, readOnly, save);
     },
   };
-  // A v2 help rule's button opens the core Help an Ally dialog with it selected.
+  // A help rule's button opens the core Help an Ally dialog with it selected.
   v2.helpAlly = choice => { void ctx.dialogs.help(choice).catch((e: Error) => opts.onLog?.(sharedText('sheet.error.helpAlly', { problem: e.message }))); };
-  // A v2 death-move action opens the core death-move dialog with its move chosen.
+  // A death-move action opens the core death-move dialog with its move chosen.
   v2.deathMove = move => ctx.dialogs.death(move);
   opts.watchSaves?.(previous => { void runWatchRules(c, v2, previous).catch(error => console.warn('Watch rules:', error)); });
   ctx.rolls.connect();
@@ -104,7 +104,7 @@ function blockReadOnlyInput(root: HTMLElement, opts: SheetViewOptions): void {
   }
 }
 
-/** The bus hooks that are not rolls: damage from a minimised sheet, the chat's v2 follow-ups, claims and rerolls, and refreshes. */
+/** The bus hooks that are not rolls: damage from a minimised sheet, the chat's follow-ups, claims and rerolls, and refreshes. */
 function connectBus(ctx: SheetCtx, bus: NonNullable<SheetViewOptions['bus']>): void {
   const { c, v2 } = ctx;
   bus.takeDamage = () => {

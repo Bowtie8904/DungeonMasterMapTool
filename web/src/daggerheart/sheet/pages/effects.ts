@@ -29,7 +29,7 @@ export function effectsPage(ctx: SheetCtx): HTMLElement {
   const rows = c.effects.filter(e => !isPoolDie(e, poolKeys)).map((e) => {
     const dismiss = el('button', { class: 'small', type: 'button' }, sharedText('effects.remove'));
     const manual = isManualOverride(e);
-    // A Vitality effect and any v2 permanent effect are removed only in edit mode, which reverses their grants.
+    // A Vitality effect and any permanent automation effect are removed only in edit mode, which reverses their grants.
     const vitality = isVitalityEffect(e) || isPermanentEffect(e);
     const weaponBuff = e.id === GENERATED_WEAPON_EFFECT;
     const partyGrant = !!e.partyGrantFrom || !!e.earthAuraGrant;
@@ -81,7 +81,7 @@ export function effectsPage(ctx: SheetCtx): HTMLElement {
   const add = el('button', { class: 'small', type: 'button' }, sharedText('effects.add.button'));
   add.addEventListener('click', () => {
     if (!name.value.trim()) return;
-    // A plain v2 effect instance: no automation, kept until it is dismissed.
+    // A plain effect instance: no automation, kept until it is dismissed.
     const effectName = name.value.trim();
     c.effects = c.effects.filter(effect => effect.dmManaged || effect.name !== effectName);
     c.effects.push({ id: `e${randomId()}`, key: effectName, name: effectName, kind: kind.value as 'buff' | 'debuff', stacking: 'replaceKey',

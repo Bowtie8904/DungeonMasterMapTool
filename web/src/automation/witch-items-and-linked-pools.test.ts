@@ -109,7 +109,7 @@ function linkedCopy(grant: Effect, holder: string, grantId: string, sourceKey: s
     linkedFrom: `${holder}:${grantId}` } as never;
 }
 
-/** The holder of a v2 copy (mirror `source:witch:<pool>`) holding `tokens`. */
+/** The holder of a copy (mirror `source:witch:<pool>`) holding `tokens`. */
 function holdingCopy(copy: CharacterSheet['effects'][number], pool: string | undefined, tokens: number): CharacterSheet {
   const v2 = bare('Holder');
   v2.effects.push(copy);

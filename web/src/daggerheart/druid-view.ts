@@ -3,7 +3,7 @@ import { TRAIT_ORDER, TraitName } from './data';
 import type { BeastformChoice } from './druid';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 
-/** A transformation form as the form dialog shows it: the v2 `form` step. */
+/** A transformation form as the form dialog shows it: the `form` step. */
 export interface FormView {
   name: string;
   tier: number;
@@ -28,7 +28,7 @@ export interface FormDialogOptions {
   label: string;
 }
 
-/** A form's advantages and features across the parts of a hybrid, each once (v1 `beastformParts`). */
+/** A form's advantages and features across the parts of a hybrid, each once. */
 function parts(forms: readonly FormView[], categories: readonly string[]): { advantages: string[]; features: Array<{ name: string; text: string }> } {
   const chosen = forms.filter(form => categories.includes(form.name));
   return {
@@ -38,7 +38,7 @@ function parts(forms: readonly FormView[], categories: readonly string[]): { adv
 }
 
 /**
- * The form dialog (v1's Beastform dialog). `submit` receives the choice and may throw to show its message and keep the dialog open;
+ * The form dialog (Beastform). `submit` receives the choice and may throw to show its message and keep the dialog open;
  * `cancel` runs when the player closes the dialog without a choice.
  */
 export function chooseForm(options: FormDialogOptions, submit: (choice: BeastformChoice) => void, cancel?: () => void): void {
@@ -113,8 +113,8 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
 }
 
 /**
- * The dialog of a v2 `transform` step. It checks the choice as the step composes it (`check` throws v1's message) and keeps
- * the dialog open on a problem, as v1's dialog does; it resolves undefined when the player cancels.
+ * The dialog of a `transform` step. It checks the choice as the step composes it (`check` throws the message to show) and
+ * keeps the dialog open on a problem; it resolves undefined when the player cancels.
  */
 export function formDialog(options: FormDialogOptions, check: (choice: BeastformChoice) => void): Promise<BeastformChoice | undefined> {
   return new Promise(resolve => chooseForm(options, choice => { check(choice); resolve(choice); }, () => resolve(undefined)));

@@ -33,7 +33,7 @@ function reject(fn: () => unknown): { path: string; code: string; message: strin
   throw new Error('accepted');
 }
 
-// A v2 automation carries its required texts, as the row shows them.
+// An automation carries its required texts, as the row shows them.
 const feature = (name: string, automation: Automation): Feature => ({ name, text: '', automation: withTexts(automation, name) } as Feature);
 
 describe('counterMax', () => {

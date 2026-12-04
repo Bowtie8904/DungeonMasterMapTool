@@ -1,6 +1,6 @@
-// The sheet surface of automation v2 dice pools (`presentation.dicePools`). A pool's dice are
+// The sheet surface of automation dice pools (`presentation.dicePools`). A pool's dice are
 // effects of one key (the die effects a pool roll applies); each shows its saved binding `face`, and the die effect's own sheet
-// action rules are its controls (spend for Hope, remove), run and committed like any v2 action.
+// action rules are its controls (spend for Hope, remove), run and committed like any action.
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { isAutomation, type Automation, type Rule } from '../automation/schema';
 import { isSheetAction, ruleBlocker } from './automation/surfaces';
@@ -19,7 +19,7 @@ export interface PoolView { label: string; dice: PoolDie[] }
 const presentationOf = (automation: unknown): DicePool[] =>
   isAutomation(automation) ? automation.presentation?.dicePools ?? [] : [];
 
-/** The effect keys the sheet's v2 sources show as dice pools (their `presentation.dicePools`). */
+/** The effect keys the sheet's sources show as dice pools (their `presentation.dicePools`). */
 export function dicePoolEffectKeys(c: CharacterSheet): Set<string> {
   return new Set(sourceInstances(c).flatMap(instance => instance.effect ? [] : presentationOf(instance.automation).map(pool => pool.effect)));
 }
@@ -33,13 +33,13 @@ export function isPoolDie(effect: CharacterSheet['effects'][number], keys: Reado
   return typeof key === 'string' && keys.has(key);
 }
 
-/** Whether the automation declares a v2 dice-pool display. */
+/** Whether the automation declares a dice-pool display. */
 export function hasDicePools(automation: unknown): boolean {
   return presentationOf(automation).length > 0;
 }
 
 /**
- * The dice-pool displays of a v2 source automation, read synchronously from the sheet: each pool's held die effects in effect order
+ * The dice-pool displays of a source automation, read synchronously from the sheet: each pool's held die effects in effect order
  *, with the face each saved and the die effect's sheet actions, each marked `pending` until
  * {@link dicePoolViews} has read its blocker. A die whose automation the sheet cannot run shows no controls.
  */

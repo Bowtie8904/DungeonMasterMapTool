@@ -1,6 +1,6 @@
 // Generic entities and summons: the Summoner's `entityPool` declarations, `summonEntities` step and `entities.summoned` rules
 // run on Summoner sheets whose feature rows are frozen in test-support/fixtures/automation/summoned-entities.json; the expected pools, limits, problems,
-// blockers, results and report lines are literals. The batches the v2 runtime builds are pinned in `j0-summon-batches.json`, which
+// blockers, results and report lines are literals. The batches the runtime builds are pinned in `j0-summon-batches.json`, which
 // `AutomationBatchJ0Test` replays against the host. A reuse fixture ("Beast Caller") shows a differently named feature using the
 // primitives with its own resource, names and limits.
 import { readFileSync, writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// Task CE2: formulas as menus (docs/CATALOG_EDITOR.md, "Formulas as menus"). Conditions ("Only if…") and number sources are
+// Formulas as menus (docs/CATALOG_EDITOR.md, "Formulas as menus"). Conditions ("Only if…") and number sources are
 // formulas; this module turns the common shapes the maintained catalogs use into patterns the editor shows as plain controls
 // ("Your tier is at least 2", "the roll is with Hope", "your Agility × 2"), builds a pattern back into its formula, words it for
 // the summary, and says which patterns a rule may offer (only what the validator's scope for that rule accepts).
@@ -64,7 +64,7 @@ export type NumberPattern = Wrapped & (
   | { kind: 'choice'; when: ConditionPattern; then: NumberPattern; otherwise: NumberPattern }
   /**
    * The value of the option the player picked in an earlier "Ask the player to pick" step (`results.<name>`): one number per
-   * option, the last option's as `otherwise`. Written as the converter writes it:
+   * option, the last option's as `otherwise`. Written as the shipped catalogs write it:
    * `coalesce(first(results.x), "A") == "A" ? <a> : (coalesce(first(results.x), "A") == "B" ? <b> : (<c>))`.
    */
   | { kind: 'pick'; name: string; fallback: string; cases: Array<{ option: string; value: NumberPattern }>; otherwise: NumberPattern }
@@ -449,7 +449,7 @@ function pickValue(text: string): NumberPattern | undefined {
   return (parsed.kind === 'fixed' || parsed.kind === 'based') && numberText(parsed) === text ? parsed : undefined;
 }
 
-/** The text of a pick pattern, as the converter writes it. */
+/** The text of a pick pattern, as the shipped catalogs write it. */
 export function pickText(pattern: Extract<NumberPattern, { kind: 'pick' }>): string {
   const head = (option: string) => `coalesce(first(results.${pattern.name}), ${JSON.stringify(pattern.fallback)}) == ${JSON.stringify(option)}`;
   let tail = numberText(pattern.otherwise);
@@ -629,7 +629,7 @@ export function buildNumber(formula: Formula<NumberPattern>): unknown {
 // ------------------------------------------------------------------------------------------------------------ characters
 
 /**
- * Task CE7: whose track or effect a step changes ("Whose", "To", "From"): you (no value), the character picked in an earlier
+ * Whose track or effect a step changes ("Whose", "To", "From"): you (no value), the character picked in an earlier
  * "Ask the player to pick characters" step (`coalesce(first(results.<name>), actor)`: the validator wants one character, and the
  * pick's first one is optional), or the current one inside a "For each…" over such a pick (`locals.<item>`). Anything else is a
  * custom formula, kept verbatim. Same round-trip guarantee as `parseNumber`.

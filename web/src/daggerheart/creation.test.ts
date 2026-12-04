@@ -7,7 +7,7 @@ import { applyTestingBuild } from './testing';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 
 type Creation = { hp?: number; stress?: number; evasion?: number; domainCards?: number; domains?: string[]; experienceBonus?: number };
-/** A v2 source declaring a creation grant (the `creation` step of an unconditional passive rule). */
+/** An automation source declaring a creation grant (the `creation` step of an unconditional passive rule). */
 const grant = (creation: Creation) => ({ rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', ...creation }] }] }) as never;
 const feature = (name: string, creation: Creation) => ({ name, text: '', automation: grant(creation) });
 const data = (): RulesData => ({

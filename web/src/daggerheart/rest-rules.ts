@@ -1,7 +1,6 @@
-// Automation v2 rest choices and downtime actions in the rest dialog. The rest resolution stays code-owned (rest.ts): it
+// Automation rest choices and downtime actions in the rest dialog. The rest resolution stays code-owned (rest.ts): it
 // reads each rule's `restConfig` as a declaration and runs the rule's steps on the rest's copy of the sheet at the point of the rest its
-// event (or downtime timing) names, as v1's `resolveRestOnSheet` runs a v1 rest benefit or downtime action there. The whole rest is
-// then saved like any v1 rest (or committed through the host's rest request). Contract: "Rest and downtime actions (RD1)" in
+// event (or downtime timing) names. The whole rest is then saved like any rest (or committed through the host's rest request). Contract: "Rest and downtime actions" in
 // docs/AUTOMATION_V2_SCHEMA.md.
 
 import { formatText } from '../core/util/text-template';
@@ -28,7 +27,7 @@ export interface RestStart { hp: number; stress: number; armor: number; hope: nu
 export type RestEvent = (typeof REST_EVENTS)[number];
 export type RestConfig = Extract<Step, { type: 'restConfig' }>;
 
-/** A v2 rule the rest reads: its active source, the rule and its `restConfig` (the first top-level one). */
+/** A rule the rest reads: its active source, the rule and its `restConfig` (the first top-level one). */
 export interface RestRule { source: RuntimeSource; rule: Rule; config: RestConfig; label: string }
 
 export const restStart = (c: CharacterSheet): RestStart => ({ hp: c.hp.on, stress: c.stress.on, armor: c.armorTrack.on, hope: c.hope.on });
@@ -46,7 +45,7 @@ function activeSources(c: CharacterSheet): RuntimeSource[] {
     syncAutomationState(copy);
     c = copy;
   }
-  // v1's rest reads its sources in this order (rest.ts `sources`): features, heritage, effects, cards, items, weapons, armor.
+  // The rest reads its sources in this order (rest.ts `sources`): features, heritage, effects, cards, items, weapons, armor.
   return sheetSources(c).sources.filter(source => !source.inactive)
     .map((source, index) => ({ source, index })).sort((a, b) => rank(a.source) - rank(b.source) || a.index - b.index).map(({ source }) => source);
 }
@@ -72,7 +71,7 @@ export function restChoices(c: CharacterSheet, kind: RestKind, roll?: DiceRoll):
   return activeSources(c).flatMap(source => source.automation.rules
     .filter(rule => rule.trigger.type === 'event' && (REST_EVENTS as readonly string[]).includes(rule.trigger.event))
     .map(rule => ({ source, rule, config: configOf(rule), label: label(source, rule) }))
-    // v1 offers a benefit of the rest it names whose costs, uses and requirements are met (its condition is read as it applies).
+    // A benefit of the rest it names is offered when its costs, uses and requirements are met (its condition is read as it applies).
     .filter(choice => (!choice.config.rest || choice.config.rest === kind)
       && !restRuleBlocker(c, choice, { rest: { kind, start, ...choice.rule.trigger.type === 'event' && choice.rule.trigger.event === 'rest.move' && { move: '', ally: false } } }, roll)));
 }
@@ -89,7 +88,7 @@ export function downtimeActionRules(c: CharacterSheet, kind: RestKind, additiona
       && !restRuleBlocker(c, move, undefined)));
 }
 
-/** Finds the v2 rule a rest move or choice ID names (`<source key>|<rule ID>`), on the sheet as it is now. */
+/** Finds the rule a rest move or choice ID names (`<source key>|<rule ID>`), on the sheet as it is now. */
 export function findRestRule(c: CharacterSheet, id: string): RestRule | undefined {
   const bar = id.lastIndexOf('|');
   const key = id.slice(0, bar);
@@ -132,7 +131,7 @@ function restQuestion(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, st
 }
 
 /**
- * The questions of a v2 downtime move for the rest dialog: its top-level `choose` steps in order, each read with the answers
+ * The questions of a downtime move for the rest dialog: its top-level `choose` steps in order, each read with the answers
  * to the ones before it. Nothing else of the rule runs. A question another step's answer made impossible is reported by the rest.
  */
 export function restQuestions(c: CharacterSheet, entry: RestRule, answers: RestAnswers = {}, ancestries?: CompendiumEntry[]): RestQuestion[] {
@@ -221,9 +220,8 @@ function restCandidates(step: Extract<Step, { type: 'selectTargets' }>, actors: 
 }
 
 /**
- * Runs a v2 rest rule's steps on the sheet (the rest's copy) and returns its rest report line, as v1's `runAction` reports a rest
- * benefit or downtime action (`<source>: <label>: <what it did>`), or null when its condition (a rest choice's v1 `condition`) skips
- * it. Throws an Error naming the source when the rule is blocked or uses a step the rest cannot apply.
+ * Runs a rest rule's steps on the sheet (the rest's copy) and returns its rest report line (`<source>: <label>: <what it did>`),
+ * or null when its condition skips it. Throws an Error naming the source when the rule is blocked or uses a step the rest cannot apply.
  */
 export function runRestRule(c: CharacterSheet, entry: RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
   options: { skipCondition: boolean; quiet?: boolean; answers?: RestAnswers; ancestries?: CompendiumEntry[] } & RestTargets = { skipCondition: false }): string | null {
@@ -236,9 +234,9 @@ export function runRestRule(c: CharacterSheet, entry: RestRule, event: Record<st
       options.allyRuns.push({ source: entry.source.key, kind: entry.source.kind, name: entry.source.name, rule: entry.rule.id,
         label: ruleText(entry.rule, 'label'), operations });
     }
-    // V1 reports a move benefit only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
+    // A move benefit is reported only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
     if (options.quiet && !lines.length) return null;
-    // v1 titles a rest move's line by its source and label (its switch or move shows the button text instead).
+    // A rest move's line is titled by its source and label (its switch or move shows the button text instead).
     const title = sharedText('rest.ruleTitle', { source: entry.source.name, label: ruleText(entry.rule, 'label') });
     const reported = applyReportLines(entry.rule.texts, lines, { actor: c.name, source: title, label: ruleText(entry.rule, 'label') }, leadingCost);
     return sharedText('rest.ruleLine', { title, lines: reported.join(sharedJoin('rest.lineJoin')) || sharedText('report.used') });
@@ -249,7 +247,7 @@ export function runRestRule(c: CharacterSheet, entry: RestRule, event: Record<st
 }
 
 
-/** The rest's dice text of a v2 dice spec, rolled through the rest's roller (so its rest dice and reroll apply). */
+/** The rest's dice text of a dice spec, rolled through the rest's roller (so its rest dice and reroll apply). */
 function diceText(count: number, sides: number, bonus: number): string {
   return `${count}d${sides}${bonus ? `+${bonus}` : ''}`;
 }
@@ -290,7 +288,7 @@ function runSteps(c: CharacterSheet, entry: RestRule, event: Record<string, unkn
   const spent: string[] = [];
   /** The first report line is a "spent..." cost line (structural, for `applyReportLines`). */
   let leadingCost = false;
-  /** A run of `spend` steps is one "spent..." line, as v1 reports an action's cost. */
+  /** A run of `spend` steps is one "spent..." line, as an action's cost is reported. */
   const flushCost = () => {
     if (!spent.length) return;
     if (!lines.length) leadingCost = true;
@@ -632,7 +630,7 @@ function runSteps(c: CharacterSheet, entry: RestRule, event: Record<string, unkn
         return;
       }
       case 'replaceAncestry': {
-        // The core-owned ancestry replacement on the rest's copy of the sheet, as v1's rest replaces it.
+        // The core-owned ancestry replacement on the rest's copy of the sheet.
         const text = (value: typeof step.ancestry, at: string): string => {
           if (typeof value === 'string') return value;
           const result = ruleValue(current().ctx, source, rule, value, at, 'string', event, results);
@@ -660,7 +658,7 @@ function runSteps(c: CharacterSheet, entry: RestRule, event: Record<string, unkn
         const bonus = step.dice.bonus === undefined ? 0 : num(step.dice.bonus, `${path}/dice/bonus`);
         if (!Number.isInteger(count) || count < 0 || count > 1000 || !Number.isInteger(sides) || sides < 2 || sides > 1000)
           throw new Error(`${entry.source.name}: a roll needs 0-1000 dice of 2-1000 sides`);
-        // A single die whose total alone is cleared from a track is recorded with that track, as v1 records it.
+        // A single die whose total alone is cleared from a track is recorded with that track.
         const next = steps[i + 1];
         const clearing = count === 1 && bonus === 0 && next?.type === 'change' && next.operation === 'clear' && 'track' in next.resource
           && (next.resource.track === 'hp' || next.resource.track === 'stress' || next.resource.track === 'armor')
@@ -696,9 +694,9 @@ const effectKey = (effect: CharacterSheet['effects'][number]) => {
 const isProtected = (effect: CharacterSheet['effects'][number]) => !!effect.dmManaged || (effect.until as string | undefined) === 'permanent';
 
 /**
- * A downtime move's result table (`restConfig.table`, v1 `downtime.table`), rolled after the move's steps: the repeat
+ * A downtime move's result table (`restConfig.table`), rolled after the move's steps: the repeat
  * roll (when declared) gives the number of results, then each result rolls the table's dice and reads `outcomes[total - 1]` clamped
- * to the list. Each of v1's report lines is pushed as its roll is made (the rest records a die with the line it belongs to).
+ * to the list. Each report line is pushed as its roll is made (the rest records a die with the line it belongs to).
  */
 export function rollRestTable(c: CharacterSheet, entry: RestRule, dice: (expression: string) => { value: number; text: string },
   push: (line: string) => void): void {

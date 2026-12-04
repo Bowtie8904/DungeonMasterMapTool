@@ -4,7 +4,7 @@ import { isTransformationEffect, transformationLabel } from './engine';
 import { formSteps } from '../automation/runtime';
 import { isAutomation, type FormStep } from '../automation/schema';
 
-/** The player's choice of a transformation form (the form dialog's result, read by the v2 `transform` step). */
+/** The player's choice of a transformation form (the form dialog's result, read by the `transform` step). */
 export interface BeastformChoice {
   form: string;
   base?: string;
@@ -15,8 +15,8 @@ export interface BeastformChoice {
 }
 
 /**
- * The forms of `group` the class catalog declares, for a v2 `transform` with `catalog`: the `form`
- * steps of v2 class features. Automation without rules declares no form.
+ * The forms of `group` the class catalog declares, for a `transform` with `catalog`: the `form`
+ * steps of class features. Automation without rules declares no form.
  */
 export function catalogFormSteps(classes: CompendiumFile, group: string): FormStep[] {
   return classes.entries.flatMap(e => (e.features ?? []).flatMap(f => {

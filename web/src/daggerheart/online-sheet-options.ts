@@ -1,6 +1,6 @@
-// Online Play wiring of the sheet's automation v2 commit path: every commit request becomes one atomic host
-// batch that also posts the request's chat reports, and the party is offered to v2 target selection.
-// Contract: docs/AUTOMATION_V2_SCHEMA.md, "Host batch transactions (G1)" and "Sheet UI surfaces".
+// Online Play wiring of the sheet's automation commit path: every commit request becomes one atomic host
+// batch that also posts the request's chat reports, and the party is offered to target selection.
+// Contract: docs/AUTOMATION_V2_SCHEMA.md, "Host batch transactions" and "Sheet UI surfaces".
 
 import type { CommittedSheetState } from '../api';
 import { confirmDialog, noticeDialog } from '../dialogs';
@@ -23,7 +23,7 @@ export function applyLinkedActors(linked: LinkedActors, message: LinkedActorsMes
 }
 
 /**
- * Sheet options that commit v2 runs of character `actorId` through the host. `save` is the sheet's synchronizer (pending edits
+ * Sheet options that commit runs of character `actorId` through the host. `save` is the sheet's synchronizer (pending edits
  * are saved before a batch, and the committed sheet is shown after it or after a conflict). The party is every other active
  * player character; `connected` tells whether its player is online.
  */

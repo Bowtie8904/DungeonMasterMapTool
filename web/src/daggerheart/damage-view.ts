@@ -11,7 +11,7 @@ import {
 import { mitigationClearsStress, mitigationScope, mitigationUses } from './damage-mitigation';
 import { isKey } from '../keys';
 
-/** The recovery control v1's `recoveryChoice` shows; a v2 rule's `choose` declares its own. */
+/** The default recovery control (Hope or Stress) of a `recoveryChoice` option; a rule's `choose` declares its own. */
 const v1Recovery = () => ({ prompt: sharedText('damageDialog.v1Recovery.prompt'), ariaLabel: sharedText('damageDialog.v1Recovery.ariaLabel'),
   options: [{ id: 'hope', label: sharedText('damageDialog.v1Recovery.hope') }, { id: 'stress', label: sharedText('damageDialog.v1Recovery.stress') }] });
 
@@ -59,7 +59,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   };
   const limits = (m: AvailableMitigation): string[] => {
     const bits: string[] = [];
-    // A v2 option's uses are the counters its rule spends (`N/M left`).
+    // An automation option's uses are the counters its rule spends (`N/M left`).
     if (m.v2?.source && !m.v2.problem) {
       try {
         for (const use of mitigationUses(mitigationScope(c), m.v2)) bits.push(sharedText('damageDialog.usesLeft', { left: Math.max(0, use.max - use.used), max: use.max }));
@@ -77,7 +77,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     recoveryControls.replaceChildren();
     recoveryControls.hidden = !r.applied.some(m => m.option.recoveryChoice);
     if (r.applied.some(m => m.option.recoveryChoice)) {
-      // One selection serves every applied option that offers a recovery (v1 `input.recovery`); a v2 rule declares its options.
+      // One selection serves every applied option that offers a recovery (`input.recovery`); a rule declares its options.
       const choice = r.applied.find(m => m.option.choice)?.option.choice ?? v1Recovery();
       const recovery = el('select', { ariaLabel: choice.ariaLabel ?? choice.prompt },
         ...choice.options.map(option => el('option', { value: option.id }, option.label)));
@@ -201,7 +201,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         const built = buildDamage(c);
         let reportResolved = built.resolved;
         const zoneDamage = built.resolved.applied.some(m => m.option.protectionZone);
-        // A v2 option that clears Stress is settled by the host as v1's `clearStress` is.
+        // An automation option that clears Stress is settled by the host as a `clearStress` option is.
         const hostDamage = zoneDamage || built.resolved.applied.some(m => m.option.giveFear || m.option.hiddenRoll || m.option.clearStress
           || m.v2 && mitigationClearsStress(m.v2));
         const toRequest = (sheet: CharacterSheet) => {

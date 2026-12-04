@@ -1,4 +1,4 @@
-// Incoming-damage mitigation of automation v2 sources (`damage.before` rules read by the code-owned damage resolution). Every
+// Incoming-damage mitigation of automation sources (`damage.before` rules read by the code-owned damage resolution). Every
 // mitigation field (FIXTURES.fields) and the mitigation sources of the catalogs (FIXTURES.catalog) are resolved over randomized
 // damage, sheets and selections, and everything a resolution shows and leaves (arithmetic, thresholds, Armor Slot use, costs, uses,
 // blockers, order and report) is pinned as a digest of the outcomes (DIGEST). The host half is MitigationV2Test /
@@ -17,7 +17,7 @@ import FIXTURES from '../test-support/fixtures/daggerheart/mitigation-framework.
 
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
-/** A mitigation source: its v2 automation, and the keys of the texts each option set itself (by rule ID), which the dialog rows
+/** A mitigation source: its automation, and the keys of the texts each option set itself (by rule ID), which the dialog rows
  * compare; the other required texts are compared through the rendered rows. */
 type Source = { automation: unknown; ownTexts: Record<string, string[]> };
 /** Every mitigation field, in combinations resolved in different stages (FIXTURES.fields), and a `source` use without a source limit,
