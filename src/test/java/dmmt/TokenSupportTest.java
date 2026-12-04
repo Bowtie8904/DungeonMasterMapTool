@@ -705,7 +705,7 @@ class TokenSupportTest
         for (String field : List.of("dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",
                                     "dmFogMaskCanvas", "dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas"))
         {
-            set(app, field, new Canvas(400, 300));
+            set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
         }
         Stage owner = new Stage();
         var panel = (javafx.scene.Node)invoke(app, "createControlsPanel", owner);

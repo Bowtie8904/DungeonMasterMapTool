@@ -457,7 +457,7 @@ class ContextualBrushSizeTest {
         set(app, "dmBrightCoreCanvas", new Canvas(400, 300));
         set(app, "dmAmbientCanvas", new Canvas(400, 300));
         for (String field : new String[]{"dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas", "dmFogMaskCanvas"}) {
-            set(app, field, new Canvas(400, 300));
+            set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
         }
         Canvas fogCanvas = new Canvas(400, 300);
         fogCanvas.setMouseTransparent(true);
@@ -682,9 +682,9 @@ class ContextualBrushSizeTest {
                     case "draftWall" -> DmProject.WallSegment.builder().build();
                     default -> DmProject.TextBox.builder().build();
                 };
-                set(f.app, draft, value);
+                set(FxTestSupport.fieldOwner(f.app, draft), draft, value);
                 assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
-                set(f.app, draft, null);
+                set(FxTestSupport.fieldOwner(f.app, draft), draft, null);
             }
             for (Node control : new Node[]{f.fogSlider, new TextArea(), new javafx.scene.control.ComboBox<>(),
                     new javafx.scene.control.TreeView<>()}) {

@@ -321,7 +321,7 @@ class RemoteEditorIntegrationTest {
             for (String name : java.util.List.of("remoteSessionWorker", "remoteHostingController",
                     "remoteConnectionController", "remoteWorkspaceHost", "remoteWorkspaceReplica",
                     "remoteHandoutHost", "remoteHandoutLibrary", "remoteSettingsLink", "remoteViewStamp", "remoteSaveLink")) {
-                assertNull(get(app, name), name + " must remain uninitialized in standalone mode.");
+                assertNull(get(FxTestSupport.fieldOwner(app, name), name), name + " must remain uninitialized in standalone mode.");
             }
             assertFalse((boolean) get(app, "remoteCommitPending"));
             assertFalse((boolean) get(app, "remoteCommitScheduled"));
@@ -363,7 +363,7 @@ class RemoteEditorIntegrationTest {
                 invoke(f.app, "handoutsChanged");
                 for (String name : java.util.List.of("remoteWorkspaceHost", "remoteHandoutHost",
                         "remoteHandoutLibrary", "remotePlayerHost", "remoteViewStamp")) {
-                    assertNull(get(f.app, name), name + " must be detached on stop.");
+                    assertNull(get(FxTestSupport.fieldOwner(f.app, name), name), name + " must be detached on stop.");
                 }
                 assertFalse((boolean) get(f.app, "remoteCommitPending"));
                 f.app.state.setProject(f.project);

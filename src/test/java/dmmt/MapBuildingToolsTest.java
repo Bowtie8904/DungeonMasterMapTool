@@ -465,7 +465,7 @@ class MapBuildingToolsTest {
             assertEquals(f.project.getWalls(), new ProjectService().load(file).getWalls());
             f.api.execute("tools.undo", Map.of());
             assertEquals(java.util.List.of(first, second), f.project.getWalls());
-            assertNull(get(f.app, "draftWall"));
+            assertNull(f.app.wallEditing.draftWall);
             f.api.execute("tools.redo", Map.of());
             assertEquals(java.util.List.of(first, second, third), f.project.getWalls());
             f.click(50, 50, MouseButton.PRIMARY, false);
@@ -488,24 +488,24 @@ class MapBuildingToolsTest {
             assertTrue(previewPixel(f, 150, 100).getOpacity() > 0);
             f.canvas.getOnMouseExited().handle(f.mouse(MouseEvent.MOUSE_EXITED, 400, 150, MouseButton.NONE, false));
             assertEquals(0, previewPixel(f, 150, 100).getOpacity());
-            assertNotNull(get(f.app, "draftWall"), "leaving the canvas preserves the anchor");
+            assertNotNull(f.app.wallEditing.draftWall, "leaving the canvas preserves the anchor");
             f.move(150, 150);
             f.click(150, 150, MouseButton.SECONDARY, false);
             assertEquals("SELECT", f.app.state.getActiveTool().toString());
-            assertNull(get(f.app, "draftWall"));
+            assertNull(f.app.wallEditing.draftWall);
             assertEquals(1, f.project.getWalls().size());
             for (String tool : new String[]{"building.drawDoor", "tools.ping", "tools.select"}) {
                 f.api.execute("building.drawWall", Map.of());
                 f.click(50, 50, MouseButton.PRIMARY, false);
                 f.api.execute(tool, Map.of());
-                assertNull(get(f.app, "draftWall"), tool);
+                assertNull(f.app.wallEditing.draftWall, tool);
                 assertEquals(1, f.project.getWalls().size());
                 invoke(f.app, "cancelActiveTool");
             }
             f.api.execute("building.drawWall", Map.of());
             f.click(50, 50, MouseButton.PRIMARY, false);
             invoke(f.app, "cancelActiveTool");
-            assertNull(get(f.app, "draftWall"));
+            assertNull(f.app.wallEditing.draftWall);
             assertEquals(1, f.project.getWalls().size());
         });
     }
@@ -563,7 +563,7 @@ class MapBuildingToolsTest {
                     javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
                     javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0,
                     new PickResult(f.canvas, 200, 150)));
-            assertNotNull(get(f.app, "draftWall"));
+            assertNotNull(f.app.wallEditing.draftWall);
             f.press(200, 150, MouseButton.SECONDARY, false);
             f.canvas.getOnMouseDragged().handle(f.mouse(
                     MouseEvent.MOUSE_DRAGGED, 250, 150, MouseButton.SECONDARY, false));
@@ -586,7 +586,7 @@ class MapBuildingToolsTest {
             assertEquals(0, player.snapshot(transparent, null).getPixelReader().getColor(200, 150).getOpacity());
             DmProject next = DmProject.builder().build();
             invoke(f.app, "switchProject", next, null);
-            assertNull(get(f.app, "draftWall"));
+            assertNull(f.app.wallEditing.draftWall);
             f.click(50, 50, MouseButton.PRIMARY, false);
             assertTrue(next.getWalls().isEmpty(), "first click on the new map starts a fresh chain");
             assertEquals(1, f.project.getWalls().size());
@@ -731,7 +731,7 @@ class MapBuildingToolsTest {
             f.project.getInteractables().add(portal);
             DmProject.Interactable before = new ObjectMapper().readValue(
                     new ObjectMapper().writeValueAsBytes(portal), DmProject.Interactable.class);
-            invoke(f.app, "changeInteractableType", portal, "window");
+            f.app.wallEditing.changeInteractableType(portal, "window");
             assertEquals("window", portal.getType());
             portal.setType("door");
             assertEquals(before, portal, "only the type may change");
@@ -1111,8 +1111,8 @@ class MapBuildingToolsTest {
             assertEquals(1, f.project.getInteractables().size());
             f.api.execute("building.wallLayer", Map.of());
             f.project.getViews().getDmCamera().setZoom(2);
-            assertNull(invoke(f.app, "pickEraseTarget", 50.0, 106.0, 2.0), "line pick radius is screen-scaled");
-            assertNotNull(invoke(f.app, "pickEraseTarget", 50.0, 102.0, 2.0));
+            assertNull(f.app.wallEditing.pickEraseTarget(50.0, 106.0, 2.0), "line pick radius is screen-scaled");
+            assertNotNull(f.app.wallEditing.pickEraseTarget(50.0, 102.0, 2.0));
             f.move(10, 10);
             assertEquals(0, previewPixel(f, 50, 100).getOpacity());
         });
@@ -1140,7 +1140,7 @@ class MapBuildingToolsTest {
                 assertFalse(mask.isRevealedCell(behind));
                 FogMask.Snapshot before = mask.snapshot();
                 if (!type.equals("wall")) {
-                    invoke(f.app, "eraseWallAt", 150.0, 150.0, 1.0);
+                    f.app.wallEditing.eraseWallAt(150.0, 150.0, 1.0);
                     assertFalse(mask.isRevealedCell(behind), type + " removal leaves a wall in its place");
                     assertTrue(f.project.getInteractables().isEmpty());
                     DmProject.WallSegment replacement = f.project.getWalls().getFirst();
@@ -1156,7 +1156,7 @@ class MapBuildingToolsTest {
                     f.project.getWalls().clear();
                     f.project.getWalls().add(boundary);
                 }
-                invoke(f.app, "eraseWallAt", 150.0, 150.0, 1.0);
+                f.app.wallEditing.eraseWallAt(150.0, 150.0, 1.0);
                 assertTrue(mask.isRevealedCell(behind), type + " removal updates persistent lights immediately");
                 FogMask.Snapshot after = mask.snapshot();
                 assertEquals(1, f.app.editorHistory.undoEntries().size());
@@ -1216,7 +1216,7 @@ class MapBuildingToolsTest {
                     f.api.execute("tools.redo", Map.of());
                     assertEquals(java.util.List.of(before, after), f.project.getInteractables());
                     assertEquals(4, f.project.getWalls().size());
-                    invoke(f.app, "eraseWallAt", 30.0, 100.0, 1.0);
+                    f.app.wallEditing.eraseWallAt(30.0, 100.0, 1.0);
                     assertTrue(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked(),
                             "erasing the replacement wall opens the room");
                 } finally {
@@ -1307,7 +1307,7 @@ class MapBuildingToolsTest {
                     assertFalse(portal.isLocked());
                     f.api.execute("tools.redo", Map.of());
                     assertTrue(portal.isLocked());
-                    invoke(f.app, "toggleInteractable", portal);
+                    f.app.wallEditing.toggleInteractable(portal);
                     assertEquals("open", portal.getState());
                     assertTrue(portal.isLocked());
                     f.api.execute("tools.undo", Map.of());
@@ -1619,7 +1619,7 @@ class MapBuildingToolsTest {
             set(app, "dmCanvas", canvas);
             for (String field : new String[]{"dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",
                     "dmFogMaskCanvas", "dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas"}) {
-                set(app, field, new Canvas(400, 300));
+                set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
             }
             Stage owner = new Stage();
             javafx.scene.Node panel = (javafx.scene.Node) invoke(app, "createControlsPanel", owner);
