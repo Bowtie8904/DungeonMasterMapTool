@@ -33,7 +33,7 @@ export type V2RollSetup = V2RollPanelFactory & { rollInput: (tags: string[]) => 
 export interface DamageDialogHooks { onClose?: () => void; pending?: V2Pending; nested?: NestedRuns }
 
 /**
- * A v2 action a damage dialog pays for once its roll is sent: the cost v1 charges beside the selected options', and why the action can
+ * A v2 action a damage dialog pays for once its roll is sent: the action's cost beside the selected options', and why the action can
  * no longer run. `recheck` re-reads the sheet (the dialog stays open while it changes) and refreshes `cost` and `blocker`.
  */
 export interface V2Pending { cost(): Record<string, number>; blocker(): string | undefined; recheck(): Promise<string | undefined>;
@@ -172,7 +172,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   };
   const blocker = () => {
     if (combos() > 1) return sharedText('rollDialog.blocked.oneCombo');
-    // A half-Proficiency roll (Glancing Blow) cannot start a multi-target run: v1's host refused its Deathrun option there,
+    // A half-Proficiency roll (Glancing Blow) cannot start a multi-target run: the host refuses its Deathrun option there,
     // and the run's tag and unfloored Proficiency do not survive the half-Proficiency damage path.
     const halfRun = halfProficiency ? v2Outgoing().find(s => s.minimumProficiency === 0 || s.tag) : undefined;
     if (halfRun) return sharedText('rollDialog.blocked.halfProficiency', { label: halfRun.label });
@@ -238,7 +238,7 @@ export function openRollDialog(options: RollDialogOptions): void {
           // The note names the option that maximized the die (its shown name), with the shared impact.
           const maximizer = v2Outgoing().find(s => s.maximizeDie);
           part.notes = [...(part.notes ?? []), { label: maximizer?.maximizeLabel ?? '', impact: sharedText('damage.note.maximizedDie') }];
-          // On dice an option tags, the maximized die stays a die of the roll (at its maximum), as v1's Deathrun kept it.
+          // On dice an option tags, the maximized die stays a die of the roll (at its maximum).
           if (part.option && sides) part.maximized = [...part.maximized ?? [], sides];
           break;
         }
@@ -351,7 +351,7 @@ export function openRollDialog(options: RollDialogOptions): void {
       const request: RollRequest = weapon ? {
         label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly() ? `${label} (${damageType.value})`.slice(0, 80) : label,
         ...(magicDamage() || damageOptionTags().length ? { source: ['damage', ...(magicDamage() || weapon.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : []),
-          // The tags of the selected v2 options whose source reads them (the weapon damage roll's tags are otherwise v1's).
+          // The tags of the selected v2 options whose source reads them (beside the weapon damage roll's own tags).
           ...damageOptionTags()].join(',') } : {}),
         ...(combos() > 0 || v2Outgoing().some(s => s.matchingDice) || staged?.rerollBelow !== undefined || damagePool(weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(v2Outgoing().some(s => s.matchingDice) ? { matchingDice: true } : {}),

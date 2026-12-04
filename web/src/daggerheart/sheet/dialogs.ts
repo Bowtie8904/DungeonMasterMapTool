@@ -1,0 +1,53 @@
+// The core dialogs a sheet opens from several places (header buttons, v2 actions, chat): death moves, Help an Ally and
+// incoming damage.
+import { openDeathDialog } from '../death-view';
+import { openHelpAlly, type V2HelpChoice } from '../help-ally';
+import { openDamageDialog } from '../damage-view';
+import { sheetSources } from '../../automation-v2/dispatch';
+import { v2HelpAlly, v2HelpChoices, v2HelpDie } from '../v2-sheet';
+import type { SheetCore } from './options';
+
+export class SheetDialogs {
+  constructor(private readonly sheet: SheetCore) {}
+
+  /** The death-move dialog, with the move `initial` chosen (a v2 death-move action). */
+  death(initial?: string): void {
+    const { c, opts } = this.sheet;
+    openDeathDialog(document.body, c, async (move, extras) => {
+      if (!opts.onDeathMove) throw new Error('Not connected. The death move was not made.');
+      await opts.onDeathMove(move, extras);
+    }, opts.onDeathOptions, initial);
+  }
+
+  /**
+   * The core Help an Ally dialog. It also lists the sheet's v2 help rules and reads its v2 helper dice, loaded before it opens
+   * (the sheet's own state, no host request); a v2 help commits through the v2 commit path with the chosen ally.
+   */
+  help(choice?: Pick<V2HelpChoice, 'source' | 'rule'>): Promise<void> {
+    const { c, opts, root, v2 } = this.sheet;
+    const open = (choices: V2HelpChoice[], die: number) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help) => {
+      if (!opts.onHelpAlly) throw new Error('Not connected. The ally was not helped.');
+      await opts.onHelpAlly(target, help);
+    }, choice, { choices, die, send: async (target, selected) => {
+      const message = await v2HelpAlly(c, v2, selected, target);
+      if (message) throw new Error(message);
+      this.sheet.render();
+    } });
+    // A sheet without v2 sources opens the dialog at once.
+    if (!sheetSources(c).sources.length) { open([], 0); return Promise.resolve(); }
+    return Promise.all([v2HelpChoices(c, v2), v2HelpDie(c, v2)]).then(([choices, die]) => open(choices, die));
+  }
+
+  /** The incoming-damage dialog, attached to `host` (the sheet, or the page body for a minimised sheet). */
+  damage(host: HTMLElement = this.sheet.root): void {
+    const { c, opts } = this.sheet;
+    openDamageDialog(host, c, (summary, severity, incomingDamage) => {
+      opts.onLog?.(summary, undefined, undefined, incomingDamage);
+      opts.onChange?.();
+      this.sheet.render();
+      if (severity >= 3 && opts.onDamageTaken) {
+        void opts.onDamageTaken(severity).catch((e: Error) => opts.onLog?.(`Could not expire damage-linked effects: ${e.message}`));
+      }
+    }, undefined, opts.onIncomingDamage, (label, value) => opts.onLog?.(`${label}\nWard Die: 1d8 = ${value}\nIncoming damage reduced by ${value}.${value === 8 ? ' The Rune Ward trinket is destroyed.' : ''}`));
+  }
+}
