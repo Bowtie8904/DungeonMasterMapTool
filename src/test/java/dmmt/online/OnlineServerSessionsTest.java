@@ -331,13 +331,11 @@ class OnlineServerSessionsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void rosterExposesHostMeasuredLatencyAndToolsAreOptionalForOlderHosts() throws Exception {
+    void rosterExposesHostMeasuredLatency() throws Exception {
         server.publish(state("m1", 0), "m1/l1");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
-        JsonNode hello = inbox.next("hello");
-        assertFalse(hello.path("drawingTools").asBoolean());
-        assertTrue(hello.path("measurementTools").asBoolean());
+        inbox.next("hello");
         JsonNode roster = inbox.next("roster").path("players").get(0);
         assertEquals(playerId(), roster.path("playerId").asText());
         assertEquals(-1, roster.path("pingMs").asLong());

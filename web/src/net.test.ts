@@ -3,7 +3,7 @@ import { Connection } from './net';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-it('negotiates death option capability additively and clears it on reconnect to older hosts', () => {
+it('reads chat action reports from each hello and clears them on reconnect', () => {
   vi.useFakeTimers();
   const sockets: FakeSocket[] = [];
   class FakeSocket {
@@ -16,8 +16,8 @@ it('negotiates death option capability additively and clears it on reconnect to 
     constructor() { sockets.push(this); }
     send(): void {}
     close(): void {}
-    hello(expanded?: boolean, domainV3 = expanded): void {
-      this.onmessage?.({ data: JSON.stringify({ type: 'hello', serverTime: 0, deathMoves: true, deathMoveOptions: expanded, brawlerRolls: expanded, druidAutomation: expanded, guardianRolls: expanded, warlockAutomation: expanded, witchAutomation: expanded, domainCardAutomation: expanded, domainCardAutomationV2: expanded, domainCardAutomationV3: domainV3, bloodAutomation: expanded, splendorAutomation: expanded }) });
+    hello(chatActionReports?: boolean): void {
+      this.onmessage?.({ data: JSON.stringify({ type: 'hello', serverTime: 0, chatActionReports }) });
     }
   }
   vi.stubGlobal('WebSocket', FakeSocket);
@@ -25,38 +25,16 @@ it('negotiates death option capability additively and clears it on reconnect to 
   const conn = new Connection({ onOpen: () => {}, onStatus: () => {}, onMessage: () => {} }, () => 0);
   conn.start();
   expect(conn.chatActionReports).toBe(false);
-  sockets[0].onmessage?.({ data: JSON.stringify({ type: 'hello', serverTime: 0, chatActionReports: true }) });
-  expect(conn.chatActionReports).toBe(true);
-  expect(conn.deathMoveOptions).toBe(false);
-  expect(conn.brawlerRolls).toBe(false);
-  expect(conn.druidAutomation).toBe(false);
-  expect(conn.domainCardAutomation).toBe(false);
   sockets[0].hello(true);
-  expect(conn.deathMoves).toBe(true);
-  expect(conn.deathMoveOptions).toBe(true);
-  expect(conn.brawlerRolls).toBe(true);
-  expect(conn.druidAutomation).toBe(true);
-  expect(conn.domainCardAutomation).toBe(true);
-  sockets[0].hello(true, false);
-  expect(conn.domainCardAutomation).toBe(false);
+  expect(conn.chatActionReports).toBe(true);
   sockets[0].hello();
   expect(conn.chatActionReports).toBe(false);
-  expect(conn.deathMoveOptions).toBe(false);
-  expect(conn.brawlerRolls).toBe(false);
-  expect(conn.druidAutomation).toBe(false);
-  expect(conn.domainCardAutomation).toBe(false);
   sockets[0].hello(true);
-  sockets[0].onmessage?.({ data: JSON.stringify({ type: 'hello', serverTime: 0, chatActionReports: true }) });
   conn.stop();
   conn.start();
   expect(conn.chatActionReports).toBe(false);
-  expect(conn.deathMoveOptions).toBe(false);
-  expect(conn.brawlerRolls).toBe(false);
-  expect(conn.druidAutomation).toBe(false);
-  expect(conn.domainCardAutomation).toBe(false);
-  sockets[1].hello();
-  expect(conn.deathMoves).toBe(true);
-  expect(conn.deathMoveOptions).toBe(false);
+  sockets[1].hello(true);
+  expect(conn.chatActionReports).toBe(true);
   conn.stop();
 });
 

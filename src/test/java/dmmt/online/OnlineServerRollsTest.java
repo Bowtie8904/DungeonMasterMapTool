@@ -256,7 +256,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
-            assertTrue(inbox.next("hello").path("seraphAutomation").asBoolean());
+            inbox.next("hello");
             ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d1+1d1+9+0").put("source", "damage");
             msg.putObject("damageRules").put("matchingDice", true);
             var contributions = msg.putArray("contributions");
@@ -509,7 +509,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
-            assertTrue(inbox.next("hello").path("brawlerRolls").asBoolean());
+            inbox.next("hello");
             diceSeed(42);
             ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d8+2d6+3+0").put("source", "damage");
             // The browser names the maximum-ones note by the damage rules that set it.
@@ -544,7 +544,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
-            assertTrue(inbox.next("hello").path("weaponAutomation").asBoolean());
+            inbox.next("hello");
             String attack = """
                     {"type":"roll","kind":"duality","expression":"2d12","source":"attack,trait:Finesse,action","actorId":"gunner","weapon":"Blunderbuss"}
                     """;
@@ -706,7 +706,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
-            assertTrue(inbox.next("hello").path("rollRewards").asBoolean());
+            inbox.next("hello");
             ws.sendText("""
                     {"type":"roll","kind":"duality","expression":"2d12","source":"trait:Agility,reaction","actorId":"reward-actor"}
                     """, true).join();
@@ -803,7 +803,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         server.publish(state("m1", 0), "m1/l1");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
-        assertTrue(inbox.next("hello").path("keptDice").asBoolean());
+        inbox.next("hello");
         inbox.next("snapshot");
         try {
             ws.sendText("""

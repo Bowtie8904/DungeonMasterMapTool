@@ -8,10 +8,9 @@ import { iconButton } from './icons';
 import { noticeDialog } from './dialogs';
 import { LogEntry, renderLogEntry } from './chat';
 import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from './chat-panel';
-import { applyFeatureState, applyInventory, autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
+import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { applyImportedPortrait } from './token-artwork';
-import { basicDeathOptions } from './daggerheart/death';
-import { INVENTORY_DRAG, postCard, postCompendiumCard, transferable, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from './shared-cards';
+import { INVENTORY_DRAG, postCard, postCompendiumCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from './shared-cards';
 import { SheetWindow, ToolWindow } from './daggerheart/window';
 import { SheetBus } from './daggerheart/view';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
@@ -56,12 +55,6 @@ export class App {
   private connectedPlayers = new Set<string>();
   /** Task K7: host-linked copies of the party members' sheets, which v2 workflows act on. */
   private linkedActors: LinkedActors = new Map();
-  private playerWhispers = false;
-  private chatCards = false;
-  private compendiumChat = false;
-  private transferOffers = false;
-  private goldTransfers = false;
-  private grabQuantity = false;
   private drawingHistory: DrawingEdit[] = [];
   private pendingDrawings = new Map<string, { inverse: DrawingEdit; undo: boolean; after?: Overlay; record: boolean }>();
   private historyMap = '';
@@ -83,9 +76,8 @@ export class App {
   private textureSelect = el('select', { id: 'effect-texture' });
   private colorInput = el('input', { type: 'color', id: 'drawing-color', value: '#55aa33' });
   private drawingColor = '#55aa33';
-  private measureColorInput = el('input', { type: 'color', id: 'measurement-color', value: '#80d8ff' });
+  private measureColorInput = el('input', { type: 'color', id: 'measurement-color', value: '#80d8ff', title: 'Color for new measurements' });
   private accountColorKey = '';
-  private measurementColors = false;
   private colorEditing = false;
   private colorSelection: string | null = null;
   private colorTimer: number | null = null;
@@ -109,7 +101,7 @@ export class App {
       (target.isContentEditable || target.closest('textarea, select')
         || target instanceof HTMLInputElement && !['range', 'color', 'checkbox', 'button'].includes(target.type))) return;
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && isKey(e, 'p')
-      && !document.querySelector('dialog[open]') && !this.view.paused && this.view.canPing) {
+      && !document.querySelector('dialog[open]') && !this.view.paused) {
       e.preventDefault(); this.toolButtons.get('ping')!.click();
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && isKey(e, 'z')) {
       e.preventDefault(); this.undoDrawing();
@@ -205,7 +197,6 @@ export class App {
     },
     toast: (t) => this.toast(t),
     link: async (category, entry) => {
-      if (!this.compendiumChat) throw new Error('Update the host to support compendium chat links.');
       if (!this.conn.isOpen) throw new Error('Not connected. Your link was not posted.');
       if (this.chatRecipient.selectedOptions[0]?.disabled) throw new Error('That player is offline. Choose a recipient before sharing.');
       await postCompendiumCard(category, entry.id, this.chatRecipient.value || undefined);
@@ -290,7 +281,6 @@ export class App {
         kind: 'rotateToken', tokenId, rotationDeg, mapId: state.mapId, levelId: state.levelId });
     };
     this.view.onTokenContext = (token, x, y) => {
-      if (!this.view.canEditConditions) return false;
       this.showTokenConditionMenu(token, x, y);
       return true;
     };
@@ -300,7 +290,7 @@ export class App {
     };
     this.view.onMeasurement = (m, remove) => {
       const state = this.store.state;
-      if (state) this.sendTool({ ...m, color: this.measurementColors ? m.color : undefined,
+      if (state) this.sendTool({ ...m, color: m.color,
         type: 'measurement', action: remove ? 'delete' : 'upsert', mapKey: `${state.mapId}/${state.levelId}` });
     };
     this.view.onSelection = (shape, measurement, count) => this.selectionChanged(shape, measurement, count);
@@ -509,10 +499,6 @@ export class App {
       return;
     }
     const toId = this.chatRecipient.value || undefined;
-    if (toId && toId !== 'dm' && !this.playerWhispers) {
-      this.toast('This host does not support player whispers. Choose Everyone or Gamemaster.');
-      return;
-    }
     const whisper = toId === 'dm';
     const identity = this.myActors.find(actor => !actor.disabled);
     const emote = emoteCommand(text, this.myActors);
@@ -564,9 +550,6 @@ export class App {
   }
 
   private async shareEntry(actorId: string, entry: SharedEntry, offerQuantity?: number): Promise<void> {
-    if (!this.chatCards) throw new Error('This host does not support shared chat cards. Update the host to share cards.');
-    if (transferable(entry) && !this.transferOffers) throw new Error('Update the host to support safe inventory links and transfer offers.');
-    if (entry.category === 'gold' && !this.goldTransfers) throw new Error('Update the host to transfer gold.');
     if (!this.conn.isOpen) throw new Error('Not connected. Your card was not posted.');
     if (this.chatRecipient.selectedOptions[0]?.disabled) throw new Error('That player is offline. Choose a recipient before sharing.');
     const handle = this.sheetHandles.get(actorId);
@@ -576,7 +559,6 @@ export class App {
   }
 
   private async grabCard(card: SharedCard, quantity: GrabQuantity): Promise<void> {
-    if (quantity !== 'all' && quantity !== 1 && !this.grabQuantity) throw new Error('Update the host to grab a chosen quantity.');
     const actors = this.myActors.filter(a => !a.disabled && a.id !== card.actorId);
     if (!actors.length) throw new Error(`You need a different owned character to receive this ${card.category === 'gold' ? 'gold' : 'item'}.`);
     const picked = await pickActor(actors, `Receive ${card.item.name}`, quantity === 'all' ? 'Grab all' : 'Grab');
@@ -937,7 +919,7 @@ export class App {
       this.readStyle();
     }
     this.deleteButton.disabled = !shape && !measurement;
-    this.selectionHint.textContent = count ? `${count} owned object${count === 1 ? '' : 's'} selected. Drag to move; arrows move tokens by half a tile.${this.view.canRotateTokens ? ' Drag a token handle to rotate.' : ''} Delete removes drawings and measurements, not tokens.`
+    this.selectionHint.textContent = count ? `${count} owned object${count === 1 ? '' : 's'} selected. Drag to move; arrows move tokens by half a tile. Drag a token handle to rotate. Delete removes drawings and measurements, not tokens.`
       : shape ? 'Your drawing selected. Drag to move; corner handle to resize. Open Areas & effects to change style.'
       : measurement ? 'Your measurement selected. Drag to move or delete.' : 'Select your controlled tokens, drawings or measurements.';
     if (shape) {
@@ -1118,40 +1100,16 @@ export class App {
         this.refreshInventoryRarities();
         this.playerId = msg.playerId;
         this.setAccountColor(msg.campaignId ?? '', msg.playerId, msg.accountColor);
-        this.measurementColors = msg.measurementColors === true;
-        this.measureColorInput.disabled = !this.measurementColors;
-        this.measureColorInput.title = this.measurementColors ? 'Color for new measurements'
-          : 'Update the host to choose measurement colors.';
-        this.notes.setSession(msg.notes === true, msg.campaignId ?? '', msg.playerId);
+        this.notes.setSession(msg.campaignId ?? '', msg.playerId);
         if (this.section === 'notes') void this.notes.open();
         this.handouts.closeAll();
-        this.sectionButtons.get('files')?.classList.toggle('hidden', msg.handouts !== true);
-        if (msg.handouts !== true && this.section === 'files') this.showSection('chat');
-        this.playerWhispers = msg.playerWhispers === true;
-        this.chatCards = msg.chatCards === true;
-        this.compendiumChat = msg.compendiumChat === true;
-        this.transferOffers = msg.transferOffers === true;
-        this.goldTransfers = msg.goldTransfers === true;
-        this.grabQuantity = msg.grabQuantity === true;
+        this.sectionButtons.get('files')?.classList.remove('hidden');
         for (const handle of this.sheetHandles.values()) {
           void handle.save.refresh().catch((e: Error) => this.toast(e.message));
         }
         this.view.playerId = msg.playerId;
         this.view.campaignId = msg.campaignId ?? '';
-        this.view.canRotateTokens = msg.tokenRotation === true;
-        this.view.canEditConditions = msg.tokenConditions === true;
-        this.view.canControlPortals = msg.portalControls === true;
-        this.view.canPing = msg.mapPings === true;
-        this.toolButtons.get('ping')!.disabled = !this.view.canPing;
-        this.toolButtons.get('ink')!.disabled = !msg.drawingTools;
-        this.toolButtons.get('effects')!.disabled = !msg.drawingTools;
-        this.toolButtons.get('measure')!.disabled = !msg.measurementTools;
-        if (this.view.tool === 'draw' && !msg.drawingTools || this.view.tool === 'measure' && !msg.measurementTools
-          || this.view.tool === 'ping' && !this.view.canPing) {
-          this.view.setTool('navigate');
-          this.selectTool();
-          this.closeTools();
-        }
+        this.toolButtons.forEach(button => button.disabled = false);
         this.setPaused(msg.paused);
         break;
       case 'linkedActors':
@@ -1276,25 +1234,6 @@ export class App {
         if (handle) void handle.save.refresh(msg.version).catch((error: Error) => this.toast(error.message));
         break;
       }
-      case 'sheetInventory': {
-        if (this.conn.sheetSync) break;
-        const handle = this.sheetHandles.get(msg.actorId);
-        if (handle && applyInventory(handle.character, msg.inventory)) {
-          handle.bus.notify();
-          this.ensureInventoryRarities(handle.character);
-        }
-        break;
-      }
-      case 'sheetFeature': {
-        if (this.conn.sheetSync) break;
-        const handle = this.sheetHandles.get(msg.actorId);
-        if (handle && applyFeatureState(handle.character, msg)) {
-          handle.bus.notify();
-          handle.save();
-          this.scheduleRollActions();
-        }
-        break;
-      }
       case 'rollUpdate': {
         this.store.applyRollUpdate(msg);
         const entry = this.log.find(e => e.kind === 'roll' && e.m.id === msg.id && e.m.ts === msg.ts);
@@ -1409,7 +1348,6 @@ export class App {
         setDisabledCopycatSources(s.actors.filter(a => a.disabled).map(a => a.id));
         for (const handle of this.sheetHandles.values()) {
           handle.bus.notify(false);
-          if (!this.conn.sheetSync) void handle.save.refresh().catch((error: Error) => this.toast(error.message));
         }
       }
       this.renderActors(s);
@@ -1533,13 +1471,7 @@ export class App {
   private rollActions(m: RollMessage | import('./protocol').ChatMessage): HTMLElement | null {
     return rollButtons(m, {
       playerId: this.playerId,
-      supportsRollRewards: () => this.conn.rollRewards,
-      supportsPartyFeatures: () => this.conn.partyFeatures,
-      supportsSeraphAutomation: () => this.conn.seraphAutomation,
-      supportsDomainCardAutomation: () => this.conn.domainCardAutomation,
-      supportsWeaponAutomation: () => this.conn.weaponAutomation,
       sessionId: () => this.conn.sessionId,
-      supportsDeathMoveOptions: () => this.conn.deathMoveOptions,
       actorIds: () => this.myActors.filter(a => !a.disabled).map(a => a.id),
       targetActors: () => (this.store.state?.actors ?? []).filter(a => !a.disabled),
       isActorActive: id => this.store.state?.actors.find(a => a.id === id)?.disabled !== true,
@@ -1563,7 +1495,7 @@ export class App {
   }
 
   private updateRecipients(players: Array<{ playerId: string; playerName: string }>): void {
-    this.chat.setRecipients(players.filter(p => this.playerWhispers && p.playerId !== this.playerId)
+    this.chat.setRecipients(players.filter(p => p.playerId !== this.playerId)
       .sort((a, b) => a.playerName.localeCompare(b.playerName))
       .map(p => ({ value: p.playerId, label: p.playerName })));
   }
@@ -1643,7 +1575,7 @@ export class App {
   private async sendMissingConditionEffects(actorId: string, character: CharacterSheet): Promise<void> {
     const state = this.store.state;
     const handle = this.sheetHandles.get(actorId);
-    if (!state || !handle || !this.view.canEditConditions) return;
+    if (!state || !handle) return;
     const { mapId, levelId } = state;
     const removals = [];
     for (const token of state.tokens.filter(candidate => candidate.actorId === actorId)) {
@@ -1722,16 +1654,13 @@ export class App {
               this.scheduleRollActions();
               return result.warning;
             },
-            supportsHelpAlly: () => this.conn.helpAlly,
             onHelpAlly: async (targetActorId, helpAlly) => {
               if (!this.conn.isOpen) throw new Error('Not connected. The ally was not helped.');
-              if (!this.conn.helpAlly) throw new Error('Update the host to use Help an Ally.');
               await changed.flush();
               await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'help', targetActorId, helpAlly });
             },
             restActors: () => (this.store.state?.actors ?? []).filter(actor => !actor.disabled && actor.id !== a.id && !!actor.ownerId),
             onRest: async (rest, rebase) => {
-              if (!this.conn.boneValorAutomation) throw new Error('Update the host to resolve Bone/Valor rest benefits.');
               await changed.flush();
               await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'rest', rest },
                 rebase ? sheet => ({ actorId: a.id, key: '', actionId: 'rest', rest: rebase(sheet) }) : undefined);
@@ -1742,7 +1671,6 @@ export class App {
               await damageTaken(a.id, severity);
             },
             onIncomingDamage: async (incomingDamage, rebase) => {
-              if (!this.conn.boneValorAutomation) throw new Error('Update the host to resolve Bone/Valor damage benefits.');
               await changed.flush();
               await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'damage', incomingDamage },
                 rebase ? sheet => ({ actorId: a.id, key: '', actionId: 'damage', incomingDamage: rebase(sheet) }) : undefined);
@@ -1750,12 +1678,10 @@ export class App {
             onDeathOptions: async () => {
               await changed.flush();
               if (!this.conn.isOpen) throw new Error('Not connected. Cannot load death-move options.');
-              return this.conn.deathMoveOptions ? getDeathOptions(a.id) : basicDeathOptions();
+              return getDeathOptions(a.id);
             },
             onDeathMove: async (move, extras) => {
               if (!this.conn.isOpen) throw new Error('Not connected. The death move was not made.');
-              if (!this.conn.deathMoves) throw new Error('This host does not support death moves. Update the host.');
-              if (!this.conn.deathMoveOptions && (extras || !['blaze', 'avoid', 'risk'].includes(move))) throw new Error('This host does not support expanded death moves. Update the host.');
               await changed.flush();
               await takeDeathMove(a.id, move, extras);
             },
@@ -1768,20 +1694,9 @@ export class App {
               else send();
             },
             artwork: a.artwork,
-            supportsKeptDice: () => this.conn.keptDice,
-            supportsZeroKeptDice: () => this.conn.zeroKeptDice,
-            supportsBrawlerRolls: () => this.conn.brawlerRolls,
-            supportsDruidAutomation: () => this.conn.druidAutomation,
-            supportsSeraphAutomation: () => this.conn.seraphAutomation,
-            supportsDomainCardAutomation: () => this.conn.domainCardAutomation,
-            supportsWeaponAutomation: () => this.conn.weaponAutomation,
-            supportsRollMultipliers: () => this.conn.rollMultipliers,
-            supportsPartyFeatures: () => this.conn.partyFeatures,
             onRoll: (r) => {
               if (r.hostOptions?.length || r.hostAction) {
                 return (async () => {
-                  if (r.helpAdvantage !== undefined && !this.conn.helpAlly) throw new Error('Update the host to roll with Help an Ally.');
-                  if (!this.conn.boneValorAutomation) throw new Error('Update the host to resolve this Bone/Valor card roll.');
                   await changed.flush();
                   await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'roll', transactionalRoll: r });
                   return true;

@@ -360,8 +360,6 @@ export async function commitBatch(batch: AutomationBatch, transport: Transport =
     headers: { 'Content-Type': 'application/json', 'X-DMMT-Sheet-Response': '1' },
     body: JSON.stringify(batch),
   });
-  if (response.status === 404 || response.status === 405)
-    throw new AutomationBatchError('This host does not support automation batches. Ask the DM to update the host.', response.status);
   if (!response.ok) {
     const error = await responseError(response);
     if (error.status === 409 && error.version && error.latestSheet)

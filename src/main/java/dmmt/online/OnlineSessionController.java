@@ -667,11 +667,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     }
 
     @Override
-    public boolean supportsDrawing() {
-        return true;
-    }
-
-    @Override
     public boolean supportsMapPings() {
         return true;
     }

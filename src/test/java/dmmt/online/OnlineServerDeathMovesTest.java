@@ -83,7 +83,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         Inbox first = new Inbox(), second = new Inbox();
         WebSocket ws = connect(cookie, first), other = connect(cookie, second);
         try {
-            assertTrue(first.next("hello").path("deathMoveOptions").asBoolean());
+            first.next("hello");
             diceSeed(0);
             var response = deathRequest(cookie, "/api/death-move", MAPPER.createObjectNode().put("actorId", "dying")
                     .put("move", "risk").put("blessedHope", 3));

@@ -158,9 +158,9 @@ describe('the roll dialog with a help effect (sent first)', () => {
     const rolls: RollRequest[] = [];
     const commit = vi.fn(async (_request: V2CommitRequest) => true);
     const v2 = Object.assign((tags: string[]) => v2RollPanel(c, { commit }, { tags }), { rollInput: (tags: string[]) => ({ tags }) });
-    openRollDialog(body as unknown as HTMLElement, c, 'Agility', [{ label: 'Agility', expression: '3' }], rollBonus(c, ['action', 'trait:Agility']),
-      request => { rolls.push(request); return true; }, () => {}, ['action', 'trait:Agility'], undefined, undefined, undefined, false,
-      undefined, undefined, undefined, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => true, v2);
+    openRollDialog({ host: body as unknown as HTMLElement, character: c, label: 'Agility', trait: [{ label: 'Agility', expression: '3' }],
+      bonus: rollBonus(c, ['action', 'trait:Agility']), onRoll: request => { rolls.push(request); return true; }, onSent: () => {},
+      targets: ['action', 'trait:Agility'], v2 });
     await settle();
     const dialog = backdrop(body)!;
     await choose(dialog);

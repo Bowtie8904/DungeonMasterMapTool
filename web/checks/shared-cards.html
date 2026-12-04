@@ -102,8 +102,6 @@ try {
   preview.append(appRoot);
   const app = new App(appRoot, () => {});
   app.conn = { isOpen: true, send: () => true };
-  app.chatCards = true;
-  app.transferOffers = true;
   app.sheetHandles.set('source', { character: c, save: { flush: async () => { saves++; } } });
   app.chatRecipient.value = 'dm';
   const chat = appRoot.querySelector('.chat-section');
@@ -120,9 +118,6 @@ try {
   [...picker.querySelectorAll('button')].find(button => button.textContent === 'Grab').click();
   await grabbing;
   assert(requests.some(request => request.url.endsWith('/card/grab') && request.body.actorId === 'two' && request.body.quantity === 1), 'Grab targets the chosen owned character');
-  let oldHost = false;
-  try { await app.grabCard({ ...common, ...entries[4] }, 2); } catch { oldHost = true; }
-  assert(oldHost, 'Older hosts reject quantity grabs instead of grabbing one');
   const goldCard = renderSharedCard({ cardId: 'gold', actorId: '', actorName: 'DM', available: 500, offerQuantity: 500, fromDm: true, category: 'gold', item: { name: 'Gold' } }, async (_card, quantity) => { goldGrab = quantity; });
   let goldGrab;
   preview.append(goldCard);
@@ -134,10 +129,6 @@ try {
   quantityDialog.querySelector('button[type=submit]').click();
   await until(() => goldGrab === 120);
   assert(goldGrab === 120, 'Grab dialog passes the chosen quantity');
-  app.chatCards = false;
-  let unsupported = false;
-  try { await app.shareEntry('source', entries[4]); } catch { unsupported = true; }
-  assert(unsupported, 'Older hosts explicitly reject sharing instead of publishing a fallback');
   appRoot.remove();
 
   const frame = document.createElement('iframe');

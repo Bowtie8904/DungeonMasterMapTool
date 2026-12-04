@@ -564,7 +564,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const c = customSheet([{ id: 'brutal', trigger: { type: 'passive' }, steps: [{ type: 'damageRules', extraDice: 1, onesAs: 2, label: 'Brutal' }] }],
       sheet => { sheet.activeWeapons = [{ name: 'Sword', slot: 'Primary', trait: 'Agility', range: 'Melee', damage: 'd8', damageType: 'phys', hands: 1, tier: 1 }]; });
     const commit = vi.fn(async () => true);
-    const v2 = render(c, { onV2Commit: commit, supportsWeaponAutomation: () => true });
+    const v2 = render(c, { onV2Commit: commit });
     await v2.root.buttons('Equipment')[0].click();
     await v2.root.buttons('Damage')[0].click();
     await settle();

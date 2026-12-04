@@ -31,7 +31,6 @@ function fixture() {
     conditions: [{ id: 'restrained', type: 'restrained', name: 'Restrained', iconId: 'cond_restrained' }] }];
   const context = {
     store: { state: { mapId: 'map', levelId: 'level', tokens } },
-    view: { canEditConditions: true },
     sheetHandles: new Map([['actor', { character, bus, save }]]),
     pendingConditionRemovals: new Set<string>(),
     sendTokenCondition: vi.fn(() => true),

@@ -121,7 +121,6 @@ public final class OnlineSessionServer {
             return CompletableFuture.completedFuture(MoveResult.rejected("Map pings are unavailable on this host"));
         }
 
-        default boolean supportsDrawing() { return false; }
         default boolean supportsTokenRotation() { return false; }
         default boolean supportsPortalControls() { return false; }
 
@@ -6211,56 +6210,13 @@ public final class OnlineSessionServer {
             hello.put("type", "hello").put("protocol", OnlineProtocol.VERSION);
             hello.put("playerId", playerId).put("playerName", player.getName());
             hello.put("accountColor", client.dmActorId == null ? player.getColor() : c.getDmColor());
-            hello.put("measurementColors", true);
             hello.put("serverTime", System.currentTimeMillis());
             hello.put("sessionName", config.sessionName());
             hello.put("campaignName", c.getName());
             hello.put("paused", paused);
             hello.put("sessionId", sessionId);
-            hello.put("campaignId", c.getId()).put("drawingTools", host.supportsDrawing()).put("measurementTools", true);
-            hello.put("tokenRotation", host.supportsTokenRotation());
-            hello.put("tokenConditions", host.supportsTokenConditions());
-            hello.put("portalControls", host.supportsPortalControls());
-            hello.put("mapPings", host.supportsMapPings());
-            hello.put("playerWhispers", true);
-            hello.put("chatCards", true);
-            hello.put("compendiumChat", true);
-            hello.put("transferOffers", true);
-            hello.put("goldTransfers", true);
-            hello.put("grabQuantity", true);
-            hello.put("notes", true);
-            hello.put("keptDice", true);
-            hello.put("zeroKeptDice", true);
-            hello.put("glancingBlowDamage", true);
-            hello.put("brawlerRolls", true);
-            hello.put("druidAutomation", true);
-            hello.put("rollMultipliers", true);
-            hello.put("rollRewards", true);
+            hello.put("campaignId", c.getId());
             hello.put("chatActionReports", client.dmActorId == null);
-            hello.put("partyFeatures", true);
-            hello.put("warriorAutomation", true);
-            hello.put("guardianRolls", true);
-            hello.put("dualityDieBonus", true);
-            hello.put("seraphAutomation", true);
-            hello.put("sorcererAutomation", true);
-            hello.put("warlockAutomation", true);
-            hello.put("witchAutomation", true);
-            hello.put("domainCardAutomation", true);
-            hello.put("domainCardAutomationV2", true);
-            hello.put("domainCardAutomationV3", true);
-            hello.put("boneValorAutomation", true);
-            hello.put("bloodAutomation", true);
-            hello.put("specialCardActions", true);
-            hello.put("splendorAutomation", true);
-            hello.put("weaponAutomation", true);
-            hello.put("deathMoves", true);
-            hello.put("deathMoveOptions", true);
-            hello.put("helpAlly", true);
-            hello.put("sheetSync", true);
-            hello.put("sheetActionResponses", true);
-            hello.put("sheetPatches", true);
-            hello.put("sheetActionRebase", true);
-            hello.put("handouts", true);
             sendTo(ctx, hello.toString());
             sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage(client.playerId));
             sendHandouts(handouts(), client);

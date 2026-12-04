@@ -82,11 +82,6 @@ abstract class OnlineServerTestBase {
                     }
 
                     @Override
-                    public boolean supportsDrawing() {
-                        return drawingSupported;
-                    }
-
-                    @Override
                     public boolean supportsTokenRotation() { return rotationSupported; }
 
                     @Override

@@ -32,13 +32,7 @@ export interface RollButtonHost {
   log(text: string, rollSource?: RollSource): void;
   toast(message: string): void;
   playerId?: string;
-  supportsRollRewards?: () => boolean;
-  supportsPartyFeatures?: () => boolean;
-  supportsSeraphAutomation?: () => boolean;
-  supportsDomainCardAutomation?: () => boolean;
-  supportsWeaponAutomation?: () => boolean;
   sessionId?: () => string;
-  supportsDeathMoveOptions?: () => boolean;
 }
 
 /**
@@ -152,7 +146,7 @@ export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: Ro
 
 function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTMLElement | null {
   const claims = m.actionBenefits;
-  if (!claims || !host.supportsPartyFeatures?.() || !host.playerId || m.fromId === host.playerId && !claims.allowSourceOwner
+  if (!claims || !host.playerId || m.fromId === host.playerId && !claims.allowSourceOwner
       || claims.sessionId !== host.sessionId?.()) return null;
   const box = el('div', { class: 'roll-actions' });
   let pending = false;
@@ -226,7 +220,7 @@ function hostOption(sheet: RollButtonSheet, actorId: string, m: ChatMessage | Ro
 }
 
 function chatDamageButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
-  if (!m.actionDamage || !m.actorId || m.fromId !== host.playerId || !host.supportsDomainCardAutomation?.()) return null;
+  if (!m.actionDamage || !m.actorId || m.fromId !== host.playerId) return null;
   const box = el('div', { class: 'roll-actions' });
   const button = el('button', { class: 'small primary', type: 'button' }, m.actionDamage.label);
   button.addEventListener('click', async () => {
@@ -245,7 +239,7 @@ function chatDamageButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | 
 
 function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
   const action = m.actionFollowUp;
-  if (!action || !m.actorId || m.fromId !== host.playerId || !host.supportsDomainCardAutomation?.()) return null;
+  if (!action || !m.actorId || m.fromId !== host.playerId) return null;
   const box = el('div', { class: 'roll-actions' });
   const paint = async () => {
     box.replaceChildren();
@@ -317,7 +311,7 @@ function restButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
 }
 
 function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null {
-  if (m.deathMove !== 'risk' || !m.deathResult || !m.actorId || m.fromId !== host.playerId || !host.supportsDeathMoveOptions?.()) return null;
+  if (m.deathMove !== 'risk' || !m.deathResult || !m.actorId || m.fromId !== host.playerId) return null;
   const box = el('div', { class: 'roll-actions' });
   let pending = false;
   const paint = async () => {
@@ -428,7 +422,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     const critical = !!ctx && ctx.kind !== 'damage' && ctx.hope === ctx.fear;
     const withHope = !!ctx && ctx.kind !== 'damage' && !ctx.source.split(',').includes('reaction')
       && (critical || (ctx.outcome ?? (ctx.hope > ctx.fear ? 'hope' : 'fear')) === 'hope');
-    if (rolledActor && withHope && m.fromId === host.playerId && host.supportsRollRewards?.() && m.rewardClaimed === false) {
+    if (rolledActor && withHope && m.fromId === host.playerId && m.rewardClaimed === false) {
       const { character: c, save } = rolledActor.sheet;
       // Task F4: v2 roll reward bonuses join the same claim; the host reads their amounts from the named rules.
       let bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };

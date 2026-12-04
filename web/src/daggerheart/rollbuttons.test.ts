@@ -249,7 +249,7 @@ describe('cross-player roll buttons', () => {
     bus.v2RollReward = () => ({ hope: 0, stress: 0, rules: [], problems: [{ source: 'feat-f4', message: 'Crushing Joy: broken' }] });
     const { host } = hostFor({ 'actor-b': c });
     const toast = vi.fn();
-    const supported: RollButtonHost = { ...host, playerId: 'player-b', supportsRollRewards: () => true, toast,
+    const supported: RollButtonHost = { ...host, playerId: 'player-b', toast,
       sheet: async () => ({ character: c, bus, save: Object.assign(() => undefined, { flush: async () => undefined }) }) };
     for (const id of [9101, 9102]) {
       const box = rollButtons({ ...original, id, source: 'attack,action', rolls: [7, 7], rewardClaimed: false }, supported) as unknown as FakeElement;
@@ -275,11 +275,10 @@ describe('cross-player roll buttons', () => {
       deathResult: { outcome: 'hope', hope: 3, fear: 4, adjustedHope: 4, bonus: 1, budget: 4, claimed: false, undying: false } };
     const { host } = hostFor({ 'actor-b': c });
     const sheet = await host.sheet('actor-b');
-    const supported = { ...host, playerId: original.fromId, supportsDeathMoveOptions: () => true,
+    const supported = { ...host, playerId: original.fromId,
       sheet: async () => ({ ...sheet!, save: Object.assign(() => {}, { flush: async () => { order.push('flush'); } }) }) };
     expect(rollContext(message)).toBeNull();
     expect(rollButtons(message, { ...supported, playerId: 'other' })).toBeNull();
-    expect(rollButtons(message, { ...supported, supportsDeathMoveOptions: () => false })).toBeNull();
     const box = rollButtons(message, supported) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(box.queryAll('button').map(b => b.text)).toEqual(['Apply recovery']);
@@ -305,7 +304,7 @@ describe('cross-player roll buttons', () => {
     const message: RollMessage = { ...original, kind: 'dice', deathMove: 'risk',
       deathResult: { outcome: 'fear', hope: 3, fear: 9, adjustedHope: 3, bonus: 0, budget: 3, claimed: false, undying: true } };
     const { host } = hostFor({ 'actor-b': c });
-    const box = rollButtons(message, { ...host, playerId: original.fromId, supportsDeathMoveOptions: () => true }) as unknown as FakeElement;
+    const box = rollButtons(message, { ...host, playerId: original.fromId }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     await box.queryAll('button')[0].click();
     expect(fetch).not.toHaveBeenCalled();
@@ -379,7 +378,7 @@ describe('cross-player roll buttons', () => {
     const c = character('Bob', undefined);
     const { host } = hostFor({ 'actor-b': c });
     const box = rollButtons({ ...original, rolls: [9, 3], rewardClaimed: false }, {
-      ...host, playerId: 'player-b', supportsRollRewards: () => true,
+      ...host, playerId: 'player-b',
     } as never) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     const reward = box.queryAll('button')[0];
@@ -399,7 +398,7 @@ describe('cross-player roll buttons', () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const { host } = hostFor({ 'actor-b': character('Bob', undefined) });
     const box = rollButtons({ ...original, source: 'trait:Agility,reaction', rolls: [hope, fear], rewardClaimed: false }, {
-      ...host, playerId: 'player-b', supportsRollRewards: () => true,
+      ...host, playerId: 'player-b',
     } as never) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(box.queryAll('button')).toHaveLength(0);
@@ -411,7 +410,7 @@ describe('cross-player roll buttons', () => {
     c.hope.on = c.hope.slots;
     const { host } = hostFor({ 'actor-b': c });
     const box = rollButtons({ ...original, rolls: [8, 8], rewardClaimed: false }, {
-      ...host, playerId: 'player-b', supportsRollRewards: () => true,
+      ...host, playerId: 'player-b',
     } as never) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(box.queryAll('button')[0].text).toBe('Gain 1 Hope / Clear 1 Stress');
@@ -430,7 +429,7 @@ describe('cross-player roll buttons', () => {
     const { host } = hostFor({ 'actor-b': c });
     const roll = { ...original, rolls: [9, 3], rewardClaimed: false };
     const box = rollButtons(roll, {
-      ...host, playerId: 'player-b', supportsRollRewards: () => true,
+      ...host, playerId: 'player-b',
     } as never) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     await box.queryAll('button')[0].click();
@@ -442,16 +441,15 @@ describe('cross-player roll buttons', () => {
   });
 
   it.each([
-    ['Fear', [3, 9], false, 'player-b', true],
-    ['already claimed', [9, 3], true, 'player-b', true],
-    ['legacy roll', [9, 3], undefined, 'player-b', true],
-    ['other roller', [9, 3], false, 'player-a', true],
-    ['older host', [9, 3], false, 'player-b', false],
-  ] as const)('does not offer reward for %s', async (_name, rolls, rewardClaimed, playerId, supported) => {
+    ['Fear', [3, 9], false, 'player-b'],
+    ['already claimed', [9, 3], true, 'player-b'],
+    ['legacy roll', [9, 3], undefined, 'player-b'],
+    ['other roller', [9, 3], false, 'player-a'],
+  ] as const)('does not offer reward for %s', async (_name, rolls, rewardClaimed, playerId) => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const { host } = hostFor({ 'actor-b': character('Bob', undefined) });
     const box = rollButtons({ ...original, rolls: [...rolls], rewardClaimed }, {
-      ...host, playerId, supportsRollRewards: () => supported,
+      ...host, playerId,
     } as never) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(box.queryAll('button')).toHaveLength(0);
@@ -463,7 +461,7 @@ describe('cross-player roll buttons', () => {
     c.hope.on = c.hope.slots;
     const { host } = hostFor({ 'actor-b': c });
     const box = rollButtons({ ...original, outcome: 'hope', rewardClaimed: false }, {
-      ...host, playerId: 'player-b', supportsRollRewards: () => true,
+      ...host, playerId: 'player-b',
     } as never) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(box.queryAll('button')[0].disabled).toBe(true);
@@ -484,7 +482,7 @@ describe('cross-player roll buttons', () => {
       actionBenefits: { options: [{ id: 'foraged-rune', label: 'Forager: Arcane Rune', sourceOnly: true, exclusiveClaim: true,
         texts: { chatButton: 'Forager: Arcane Rune', reportTitle: 'Forager: Arcane Rune' },
         steps: [{ op: 'inventory', itemId: 'foraged-rune' }] }], actorIds: ['forager'], claimedBy: [], sessionId: 'session', allowSourceOwner: true } };
-    const box = rollButtons(message, { ...host, playerId: 'player', sessionId: () => 'session', supportsPartyFeatures: () => true }) as unknown as FakeElement;
+    const box = rollButtons(message, { ...host, playerId: 'player', sessionId: () => 'session' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     const [button] = box.queryAll('button');
     expect(button.text).toBe('Forager: Arcane Rune');

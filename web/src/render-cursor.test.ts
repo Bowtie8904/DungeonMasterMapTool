@@ -533,7 +533,7 @@ describe('map interaction cursors', () => {
 
   it('places one tool ping at world coordinates and restores Select and its cursor', () => {
     const ping = vi.fn(), select = vi.fn();
-    view.canPing = true; view.onPing = ping; view.onSelectTool = select;
+    view.onPing = ping; view.onSelectTool = select;
     view.setTool('ping');
     canvas.pointer('pointermove', 100, 100);
     expect(canvas.style.cursor).toBe('crosshair');
@@ -550,7 +550,7 @@ describe('map interaction cursors', () => {
   it.each([[800, 800], [100, 100], [250, 250], [450, 400]])('pings once after a stationary 600 ms Select hold at %s,%s', (x, y) => {
     vi.useFakeTimers();
     const ping = vi.fn(), move = vi.fn(), drawing = vi.fn(), measurement = vi.fn();
-    view.canPing = true; view.onPing = ping; view.onMove = move;
+    view.onPing = ping; view.onMove = move;
     view.onDrawing = drawing; view.onMeasurement = measurement;
     canvas.pointer('pointerdown', x, y);
     canvas.pointer('pointermove', x + 2, y);
@@ -573,7 +573,7 @@ describe('map interaction cursors', () => {
   it('cancels the hold beyond four screen pixels while preserving token dragging', () => {
     vi.useFakeTimers();
     const ping = vi.fn(), move = vi.fn();
-    view.canPing = true; view.onPing = ping; view.onMove = move;
+    view.onPing = ping; view.onMove = move;
     canvas.pointer('pointerdown', 100, 100);
     canvas.pointer('pointermove', 104, 100);
     expect(current.tokens[0].x).toBe(100);
@@ -585,10 +585,10 @@ describe('map interaction cursors', () => {
     expect(move).toHaveBeenCalled();
   });
 
-  it.each(['release', 'cancel', 'blur', 'tool', 'map', 'level', 'pause', 'destroy', 'unsupported'])('cancels pending holds on %s', reason => {
+  it.each(['release', 'cancel', 'blur', 'tool', 'map', 'level', 'pause', 'destroy'])('cancels pending holds on %s', reason => {
     vi.useFakeTimers();
     const ping = vi.fn();
-    view.canPing = true; view.onPing = ping;
+    view.onPing = ping;
     canvas.pointer('pointerdown', 800, 800);
     if (reason === 'release') canvas.pointer('pointerup', 800, 800);
     if (reason === 'cancel') canvas.pointer('pointercancel', 800, 800);
@@ -598,13 +598,11 @@ describe('map interaction cursors', () => {
     if (reason === 'level') view.setState({ ...current, levelId: 'next' });
     if (reason === 'pause') { view.paused = true; view.invalidate(); }
     if (reason === 'destroy') view.destroy();
-    if (reason === 'unsupported') { view.canPing = false; view.invalidate(); }
     vi.advanceTimersByTime(1000);
     expect(ping).not.toHaveBeenCalled();
   });
 
   it('opens the token menu only after canceling the browser context menu', () => {
-    view.canEditConditions = true;
     const open = vi.fn(() => true);
     view.onTokenContext = open;
     canvas.pointer('pointerdown', 100, 100, 2);
@@ -616,11 +614,9 @@ describe('map interaction cursors', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it('suppresses native menus without exposing uncontrolled tokens or unsupported controls', () => {
+  it('suppresses native menus without exposing uncontrolled tokens', () => {
     const open = vi.fn(() => true);
     view.onTokenContext = open;
-    expect(canvas.pointer('contextmenu', 100, 100, 2).defaultPrevented).toBe(true);
-    view.canEditConditions = true;
     expect(canvas.pointer('contextmenu', 600, 100, 2).defaultPrevented).toBe(true);
     expect(open).not.toHaveBeenCalled();
   });
@@ -706,11 +702,12 @@ describe('map interaction cursors', () => {
   });
 
   it('resets panning and cancelled gestures without another pointer move', () => {
-    canvas.pointer('pointermove', 100, 100);
-    canvas.pointer('pointerdown', 100, 100, 2);
+    canvas.pointer('pointermove', 800, 800);
+    canvas.pointer('pointerdown', 800, 800, 2);
     expect(canvas.style.cursor).toBe('grabbing');
-    canvas.pointer('pointercancel', 100, 100, 2);
-    expect(canvas.style.cursor).toBe('grab');
+    canvas.pointer('pointercancel', 800, 800, 2);
+    expect(canvas.style.cursor).toBe('default');
+    canvas.pointer('pointermove', 250, 250);
     canvas.pointer('pointerdown', 250, 250);
     expect(canvas.style.cursor).toBe('grabbing');
     canvas.pointer('pointercancel', 250, 250);
@@ -767,9 +764,9 @@ describe('map interaction cursors', () => {
     for (const modifier of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
       expect(canvas.key('ArrowRight', modifier).defaultPrevented).toBe(false);
     }
-    canvas.pointer('pointerdown', 125, 100, 2);
+    canvas.pointer('pointerdown', 800, 800, 2);
     expect(canvas.key('ArrowRight').defaultPrevented).toBe(false);
-    canvas.pointer('pointercancel', 125, 100, 2);
+    canvas.pointer('pointercancel', 800, 800, 2);
     current.tokens.forEach(t => t.controlledBy = []);
     view.setState(current);
     expect(canvas.key('ArrowRight').defaultPrevented).toBe(false);
@@ -789,7 +786,6 @@ describe('map interaction cursors', () => {
   });
 
   it('previews rotation from a selected handle and commits only on release without changing position', () => {
-    view.canRotateTokens = true;
     view.onRotate = vi.fn();
     view.onMove = vi.fn();
     canvas.pointer('pointerdown', 100, 100);
@@ -815,18 +811,12 @@ describe('map interaction cursors', () => {
     expect(vi.mocked(view.onRotate).mock.lastCall?.[1]).toBeCloseTo(180);
   });
 
-  it('does not rotate on older hosts, cancellation, focus loss, pause, revoked control or map switch', () => {
+  it('does not rotate on cancellation, focus loss, pause, revoked control or map switch', () => {
     view.onRotate = vi.fn();
     const select = () => {
       canvas.pointer('pointerdown', 100, 100);
       canvas.pointer('pointerup', 100, 100);
     };
-    select();
-    canvas.pointer('pointerdown', 100, 51);
-    canvas.pointer('pointermove', 149, 100);
-    canvas.pointer('pointerup', 149, 100);
-    expect(view.onRotate).not.toHaveBeenCalled();
-    view.canRotateTokens = true;
     for (const cancel of [
       () => canvas.pointer('pointercancel', 149, 100),
       () => canvas.key('Escape'),
@@ -852,7 +842,6 @@ describe('map interaction cursors', () => {
       stroke: vi.fn(), fill: vi.fn(), arc: vi.fn(),
     });
     view.setMeasurements([]);
-    view.canRotateTokens = true;
     for (const select of [
       () => { canvas.pointer('pointerdown', 100, 100); canvas.pointer('pointerup', 100, 100); },
       () => { canvas.pointer('pointerdown', 50, 50); canvas.pointer('pointermove', 150, 150); canvas.pointer('pointerup', 150, 150); },
@@ -907,7 +896,6 @@ describe('map interaction cursors', () => {
     current.doors = [{ id: 'portal', x1: 10, y1: 20, x2: 30, y2: 20, kind, open: false }];
     view.fog.configure({ originX: 0, originY: 0, cellSize: 10, cols: 8, rows: 8 });
     view.fog.bitmap();
-    view.canControlPortals = true;
     const toggle = vi.fn();
     view.onPortal = toggle;
     const badge = vi.spyOn(view, 'drawBadge' as never).mockImplementation(() => {});
@@ -985,14 +973,11 @@ describe('map interaction cursors', () => {
     expect(ctx.strokeText).not.toHaveBeenCalled();
   });
 
-  it.each(['door', 'window'])('only toggles unlocked %s badges in unpaused Select on supporting hosts', kind => {
+  it.each(['door', 'window'])('only toggles unlocked %s badges in unpaused Select', kind => {
     current.doors = [{ id: 'portal', x1: 650, y1: 700, x2: 750, y2: 700, kind, open: false }];
     view.setState(current);
     const toggle = vi.fn();
     view.onPortal = toggle;
-    canvas.pointer('pointerdown', 700, 700); canvas.pointer('pointerup', 700, 700);
-    expect(toggle).not.toHaveBeenCalled();
-    view.canControlPortals = true;
     canvas.pointer('pointermove', 700, 700);
     expect(canvas.style.cursor).toBe('pointer');
     canvas.pointer('pointerdown', 700, 700); canvas.pointer('pointerup', 700, 700);

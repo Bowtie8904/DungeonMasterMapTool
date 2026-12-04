@@ -161,7 +161,7 @@ describe('claim chat buttons', () => {
     bus.v2Claim = vi.fn(async () => claim);
     return { bus, host: { actorIds: () => ['ally'], sheet: async () => ({ character: sheet(2, 3), bus,
       save: Object.assign(() => undefined, { flush: async () => undefined }) }), send: () => true, log: () => undefined, toast: vi.fn(),
-    playerId: 'ally-player', supportsPartyFeatures: () => true, sessionId: () => 'session' } };
+    playerId: 'ally-player', sessionId: () => 'session' } };
   }
 
   it('runs a v2 option through the claimant\'s sheet', async () => {

@@ -22,7 +22,7 @@ try {
   };
   const errors = [];
   const host = {
-    playerId: 'player', supportsRollRewards: () => true,
+    playerId: 'player',
     actorIds: () => ['hero'],
     sheet: async () => ({ character: c, bus: {}, save: Object.assign(() => {}, { flush: async () => {} }) }),
     send: () => true, log: () => {}, toast: message => errors.push(message),

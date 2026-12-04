@@ -168,16 +168,10 @@ export interface WeaponDamageAction {
 }
 
 export interface SheetViewOptions {
-  supportsHelpAlly?: () => boolean;
   onHelpAlly?: (targetActorId: string, help: HelpAllyRequest) => Promise<void>;
   /** Hidden windows retain their live model and dialog handlers without building sheet DOM. */
   visible?: () => boolean;
   gmFear?: () => number;
-  supportsDomainCardAutomation?: () => boolean;
-  supportsWeaponAutomation?: () => boolean;
-  supportsSeraphAutomation?: () => boolean;
-  supportsDruidAutomation?: () => boolean;
-  supportsBrawlerRolls?: () => boolean;
   character: CharacterSheet;
   readOnly?: () => boolean;
   cardPreferences?: CardPreferences;
@@ -201,10 +195,6 @@ export interface SheetViewOptions {
   /** Called after anything on the sheet may have changed (the host debounces and saves). */
   onChange?: () => void;
   onImport?: (character: CharacterSheet, portrait?: string) => Promise<string | void>;
-  supportsKeptDice?: () => boolean;
-  supportsZeroKeptDice?: () => boolean;
-  supportsRollMultipliers?: () => boolean;
-  supportsPartyFeatures?: () => boolean;
   /** Receives a compact Evasion and traits strip after every render (the floating window shows it on its minimised bar). */
   onMiniStrip?: (strip: HTMLElement | null) => void;
   miniVisible?: () => boolean;
@@ -341,7 +331,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }, true);
   }
   const deathDialog = (initial?: string) => openDeathDialog(document.body, c, async (move, extras) => {
-    if (!opts.onDeathMove) throw new Error('This host does not support death moves. Update the host.');
+    if (!opts.onDeathMove) throw new Error('Not connected. The death move was not made.');
     await opts.onDeathMove(move, extras);
   }, opts.onDeathOptions, initial);
   /**
@@ -350,10 +340,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
    */
   const helpDialog = (choice?: Pick<V2HelpChoice, 'source' | 'rule'>): Promise<void> => {
     const open = (choices: V2HelpChoice[], die: number) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help) => {
-      if (!opts.supportsHelpAlly?.() || !opts.onHelpAlly) throw new Error('Update the host to use Help an Ally.');
+      if (!opts.onHelpAlly) throw new Error('Not connected. The ally was not helped.');
       await opts.onHelpAlly(target, help);
     }, choice, { choices, die, send: async (target, selected) => {
-      if (!opts.supportsHelpAlly?.()) throw new Error('Update the host to use Help an Ally.');
       const message = await v2HelpAlly(c, v2Options, selected, target);
       if (message) throw new Error(message);
       render();
@@ -773,8 +762,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const v2 = v2Roll({ ...(weapon ? { weapon } : {}), ...(source ? { rollSource: source } : {}) });
     const bonus = rollBonus(c, allTargets, weapon, false, v2.rollInput(allTargets));
     const send = sendRoll(allTargets.join(','), weapon?.name, source, undefined, { tags: allTargets, ...(weapon && { weapon }), ...(source && { rollSource: source }) });
-    openRollDialog(root, c, label, trait ? traitContributions(c, trait) : [], bonus, request => send(request.difficulty !== undefined || difficulty === undefined ? request : { ...request, difficulty }), () => { render(); }, allTargets, undefined, undefined, weapon, false, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-      v2);
+    openRollDialog({ host: root, character: c, label, trait: trait ? traitContributions(c, trait) : [], bonus,
+      onRoll: request => send(request.difficulty !== undefined || difficulty === undefined ? request : { ...request, difficulty }),
+      onSent: () => { render(); }, targets: allTargets, actionWeapon: weapon, v2 });
   };
   if (opts.bus) opts.bus.reactionRoll = (label, trait) => {
     rollDuality(label, trait, ['reaction']);
@@ -881,8 +871,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         }
       };
       // The dialog closes once its options joined the run (a local step), so the run's prefix commit starts with them.
-      openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { render(); }, targets, undefined, undefined, weapon, false, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-        v2, () => { if (sent) nested?.posted?.(); dialogSettled(); if (!sent) finish(undefined); }, true);
+      openRollDialog({ host: root, character: c, label: title, trait: trait ? traitContributions(c, trait as TraitName) : [], bonus,
+        onRoll: roll, onSent: () => { render(); }, targets, actionWeapon: weapon, v2,
+        onClose: () => { if (sent) nested?.posted?.(); dialogSettled(); if (!sent) finish(undefined); }, lockRequestedReaction: true });
     });
   };
   if (opts.bus) {
@@ -948,9 +939,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     const sendDamage = sendRoll(tags.join(','), w.name, source, undefined, { tags, weapon: w, ...(source && { rollSource: source }) },
       action ? request => action.submit(request) : opts.onRoll);
-    openRollDialog(root, c, w.generated === 'feature' ? damageRollLabel(title) : `${title} damage`, [], bonus, sendDamage,
-      () => { after?.(); render(); }, targets, w, opts.supportsKeptDice, undefined, critical, opts.supportsRollMultipliers, attackFear, opts.supportsBrawlerRolls, proficiencyBonus, opts.supportsDruidAutomation, opts.supportsSeraphAutomation, opts.supportsDomainCardAutomation, opts.supportsZeroKeptDice, !!action, outcome, opts.supportsWeaponAutomation, opts.supportsHelpAlly,
-      v2, hooks?.onClose, false, hooks?.pending);
+    openRollDialog({ host: root, character: c, label: w.generated === 'feature' ? damageRollLabel(title) : `${title} damage`, trait: [], bonus,
+      onRoll: sendDamage, onSent: () => { after?.(); render(); }, targets, weapon: w, critical, proficiencyBonus, halfProficiency: !!action,
+      v2, onClose: hooks?.onClose, v2Pending: hooks?.pending });
   };
   if (opts.bus) opts.bus.spellDamage = (label, spec, critical, onSent, rollSource) => {
     const spell = featureWeapon(label, { ...spec, type: spec.type ?? 'magic' });
@@ -1246,8 +1237,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         }),
       death,
     );
-    const help = el('button', { class: 'small', type: 'button', disabled: !opts.supportsHelpAlly?.(),
-      title: opts.supportsHelpAlly?.() ? 'Spend 1 Hope to help an ally make an action roll' : 'Update the host to use Help an Ally' }, 'Help an Ally');
+    const help = el('button', { class: 'small', type: 'button', disabled: !opts.onHelpAlly,
+      title: 'Spend 1 Hope to help an ally make an action roll' }, 'Help an Ally');
     help.addEventListener('click', () => { void helpDialog().catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); });
     return el(
       'header', { class: 'ident' },
@@ -2565,9 +2556,34 @@ function experienceLabelText(name: string, companion: boolean, adept: boolean): 
   return adept ? sharedText('roll.breakdown.adeptDoubled', { label }) : label;
 }
 
+/** What {@link openRollDialog} rolls and where the roll goes. */
+export interface RollDialogOptions {
+  /** The element the dialog is appended to. */
+  host: HTMLElement;
+  character: CharacterSheet;
+  label: string;
+  trait: RollContribution[];
+  bonus: RollBonus;
+  onRoll: (r: RollRequest) => boolean | Promise<boolean>;
+  onSent: () => void;
+  targets: string[];
+  /** Makes it a damage roll of this weapon. */
+  weapon?: Weapon;
+  actionWeapon?: Weapon;
+  critical?: boolean;
+  proficiencyBonus?: number;
+  halfProficiency?: boolean;
+  v2?: V2RollPanelFactory;
+  onClose?: () => void;
+  lockRequestedReaction?: boolean;
+  v2Pending?: V2Pending;
+}
+
 /** Small modal: advantage and Experience spend; posts the duality roll to the chat. */
-export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: string, trait: RollContribution[], bonus: RollBonus, onRoll: (r: RollRequest) => boolean | Promise<boolean>, onSent: () => void, targets: string[], weapon?: Weapon, supportsKeptDice?: () => boolean, actionWeapon?: Weapon, critical = false, supportsRollMultipliers?: () => boolean, _attackFear?: number, supportsBrawlerRolls?: () => boolean, proficiencyBonus = 0, supportsDruidAutomation?: () => boolean, supportsSeraphAutomation?: () => boolean, _supportsDomainCardAutomation?: () => boolean, supportsZeroKeptDice?: () => boolean, halfProficiency = false, _outcome?: 'hope' | 'fear' | 'critical', supportsWeaponAutomation?: () => boolean, _supportsHelpAlly?: () => boolean,
-  v2?: V2RollPanelFactory, onClose?: () => void, lockRequestedReaction = false, v2Pending?: V2Pending): void {
+export function openRollDialog(options: RollDialogOptions): void {
+  const { host, character: c, label, trait, onRoll, onSent, targets, weapon, actionWeapon, critical = false,
+    proficiencyBonus = 0, halfProficiency = false, v2, onClose, lockRequestedReaction = false, v2Pending } = options;
+  let bonus = options.bonus;
   const mod = trait.reduce((n, s) => n + Number(s.expression), 0);
   let reaction = targets.includes('reaction');
   const canChooseReaction = !lockRequestedReaction && !weapon && !targets.includes('attack') && targets.some((target) => target.startsWith('trait:'));
@@ -2663,17 +2679,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     if (halfRun) return sharedText('rollDialog.blocked.halfProficiency', { label: halfRun.label });
     const v2Blocker = v2Panel?.blocker([]);
     if (v2Blocker) return v2Blocker;
-    if (weapon && damagePool(weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return sharedText('rollDialog.blocked.hostKeptDice');
-    if (v2Outgoing().some(s => s.rerollBelow) && !supportsDruidAutomation?.()) return sharedText('rollDialog.blocked.hostRerollBelow');
-    if (v2Outgoing().some(s => s.matchingDice) && !supportsSeraphAutomation?.()) return sharedText('rollDialog.blocked.hostMatchingDice');
-    if (weapon && (damagePool(weapon, v2Pools())?.maximumOnes || combos() > 0) && !supportsBrawlerRolls?.()) return sharedText('rollDialog.blocked.hostBrawlerRolls');
-    if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return sharedText('rollDialog.blocked.hostWeaponRules', { label: weaponDamageRules(c, weapon, v2Pools())!.label });
-    if (v2Outgoing().some(s => s.multiplier) && !supportsRollMultipliers?.()) return sharedText('rollDialog.blocked.hostMultipliers');
     if (weapon && maximizing() && !maximizableDamageDice(damageText(combined()).text).length)
       return sharedText('rollDialog.blocked.noMaximizable');
-    if (weapon && maximizing()
-        && /kh0\b/i.test(maximizeDamageDie(damageText(combined()).text, maximizedDie()))
-        && !supportsZeroKeptDice?.()) return sharedText('rollDialog.blocked.hostZeroKept');
     if (v2Pending) {
       const changed = v2Pending.blocker();
       if (changed) return changed;
