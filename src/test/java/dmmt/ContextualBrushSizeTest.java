@@ -184,11 +184,11 @@ class ContextualBrushSizeTest {
             f.project.getImageLayers().add(layer);
             for (var light : java.util.List.of(small, large)) {
                 f.app.state.setSelectedLight(light);
-                invoke(f.app, "seedGroupFromSingleSelection");
+                f.app.groupSelection.seedGroupFromSingleSelection();
             }
             f.app.state.setSelectedLayer(layer);
-            invoke(f.app, "seedGroupFromSingleSelection");
-            invoke(f.app, "clearSingleSelection");
+            f.app.groupSelection.seedGroupFromSingleSelection();
+            f.app.groupSelection.clearSingleSelection();
             var selection = java.util.Set.copyOf((java.util.Set<?>) f.app.state.getGroupKeys());
             var dmBefore = copy(f.project.getViews().getDmCamera());
             var playerBefore = copy(f.project.getViews().getPlayerCamera());
@@ -218,7 +218,7 @@ class ContextualBrushSizeTest {
             assertEquals(dmBefore, f.project.getViews().getDmCamera());
             assertEquals(playerBefore, f.project.getViews().getPlayerCamera());
             assertEquals(brushBefore, f.size.get());
-            set(f.app, "draggingGroup", true);
+            f.app.groupSelection.draggingGroup = true;
             int historySize = f.app.editorHistory.undoEntries().size();
             f.scroll(40, false, true);
             assertEquals(75, small.getRange());
@@ -281,10 +281,10 @@ class ContextualBrushSizeTest {
                     .revealMode(DmProject.RevealMode.PERSISTENT).build();
             f.project.getLighting().getLights().addAll(java.util.List.of(light, second));
             f.app.state.setSelectedLight(light);
-            invoke(f.app, "seedGroupFromSingleSelection");
+            f.app.groupSelection.seedGroupFromSingleSelection();
             f.app.state.setSelectedLight(second);
-            invoke(f.app, "seedGroupFromSingleSelection");
-            invoke(f.app, "clearSingleSelection");
+            f.app.groupSelection.seedGroupFromSingleSelection();
+            f.app.groupSelection.clearSingleSelection();
             LightingEngine engine = (LightingEngine) get(f.app, "lightingEngine");
             engine.update(f.project);
             FogMask mask = f.project.getFog().getMask();
@@ -558,7 +558,7 @@ class ContextualBrushSizeTest {
             f.project.getLighting().getLights().add(light);
             f.project.getTextBoxes().add(text);
             for (String kind : new String[]{"layer", "light", "text", "circle", "rect", "brush", "pen", "line"}) {
-                invoke(f.app, "clearSingleSelection");
+                f.app.groupSelection.clearSingleSelection();
                 DmProject.OverlayShape shape = null;
                 if (kind.equals("layer")) {
                     f.app.state.setSelectedLayer(layer);
@@ -578,16 +578,16 @@ class ContextualBrushSizeTest {
                     f.project.getMap().setRotationQuarterTurns(rotation);
                     assertTrue(f.press(KeyCode.UP, false).isConsumed());
                     f.release(KeyCode.UP);
-                    double[] position = (double[]) invoke(f.app, "groupPosition", new Class<?>[]{String.class}, key);
+                    double[] position = (double[]) f.app.groupSelection.groupPosition(key);
                     assertArrayEquals(new double[]{13, 9.5}, position, 1e-9);
                     f.app.editorHistory.undo();
                     assertArrayEquals(new double[]{13, 17},
-                            (double[]) invoke(f.app, "groupPosition", new Class<?>[]{String.class}, key), 1e-9);
+                            (double[]) f.app.groupSelection.groupPosition(key), 1e-9);
                 }
                 f.press(KeyCode.RIGHT, true);
                 f.release(KeyCode.RIGHT);
                 assertArrayEquals(new double[]{88, 17},
-                        (double[]) invoke(f.app, "groupPosition", new Class<?>[]{String.class}, key), 1e-9);
+                        (double[]) f.app.groupSelection.groupPosition(key), 1e-9);
                 f.app.editorHistory.undo();
                 if (shape != null) {
                     assertEquals(java.util.List.of(13.0, 17.0, 43.0, 47.0), shape.getPoints());
@@ -609,12 +609,12 @@ class ContextualBrushSizeTest {
             f.project.getLighting().getLights().add(light);
             f.project.getOverlays().add(shape);
             f.app.state.setSelectedLayer(layer);
-            invoke(f.app, "seedGroupFromSingleSelection");
+            f.app.groupSelection.seedGroupFromSingleSelection();
             f.app.state.setSelectedLight(light);
-            invoke(f.app, "seedGroupFromSingleSelection");
+            f.app.groupSelection.seedGroupFromSingleSelection();
             f.app.state.setSelectedOverlayId(shape.getId());
-            invoke(f.app, "seedGroupFromSingleSelection");
-            invoke(f.app, "clearSingleSelection");
+            f.app.groupSelection.seedGroupFromSingleSelection();
+            f.app.groupSelection.clearSingleSelection();
             var keys = java.util.Set.copyOf((java.util.Set<?>) f.app.state.getGroupKeys());
             for (int i = 0; i < 3; i++) {
                 f.press(KeyCode.RIGHT, false);
@@ -725,7 +725,7 @@ class ContextualBrushSizeTest {
             f.app.editorHistory.undo();
             assertEquals(50, second.getX());
             assertEquals(20, first.getX());
-            assertNull(get(f.app, "nudgeStartPositions"));
+            assertNull(f.app.groupSelection.nudgeStartPositions);
             f.app.editorHistory.undo();
             assertEquals(10, first.getX());
         });
@@ -779,8 +779,8 @@ class ContextualBrushSizeTest {
             f.project.getLighting().getLights().add(light);
             f.app.state.setSelectedLayer(layer);
             f.app.state.setSelectedLight(light);
-            invoke(f.app, "seedGroupFromSingleSelection");
-            invoke(f.app, "clearSingleSelection");
+            f.app.groupSelection.seedGroupFromSingleSelection();
+            f.app.groupSelection.clearSingleSelection();
             invoke(f.app, "setImageLayerLocked", new Class<?>[]{boolean.class}, true);
             var rotations = new dmmt.service.MapRotationService();
             for (int turn = 0; turn < 4; turn++) {

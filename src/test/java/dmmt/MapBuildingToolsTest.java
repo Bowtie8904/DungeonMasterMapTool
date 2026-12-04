@@ -821,8 +821,8 @@ class MapBuildingToolsTest {
             f.api.execute("tools.undo", Map.of());
             assertEquals(50, f.project.getTextBoxes().getFirst().getX());
             f.api.execute("tools.redo", Map.of());
-            assertTrue((boolean) invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            assertTrue((boolean) f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             assertEquals(2, f.project.getTextBoxes().size());
             DmProject.TextBox pasted = f.project.getTextBoxes().getLast();
             assertNotEquals("name", pasted.getId());
@@ -1469,12 +1469,12 @@ class MapBuildingToolsTest {
             keys.add("text:" + box.getId());
             f.project.getTextBoxes().add(DmProject.TextBox.builder().id("other").x(200).y(150).width(80).height(40).build());
             keys.add("text:other");
-            invoke(f.app, "pressGroupSelection", 100.0, 100.0, 1.0, false);
-            invoke(f.app, "moveGroupBy", 0.0, 0.0);
+            f.app.groupSelection.pressGroupSelection(100.0, 100.0, 1.0, false);
+            f.app.groupSelection.moveGroupBy(0.0, 0.0);
             assertTrue(box.isRoomLabelAnchored());
-            invoke(f.app, "moveGroupBy", 20.0, 10.0);
+            f.app.groupSelection.moveGroupBy(20.0, 10.0);
             assertFalse(box.isRoomLabelAnchored());
-            invoke(f.app, "finishGroupDrag");
+            f.app.groupSelection.finishGroupDrag();
             f.api.execute("tools.undo", Map.of());
             assertTrue(box.isRoomLabelAnchored());
             assertCentered(box, 100, 100);
@@ -1482,7 +1482,7 @@ class MapBuildingToolsTest {
             f.api.execute("tools.redo", Map.of());
             assertFalse(box.isRoomLabelAnchored());
             f.api.execute("tools.undo", Map.of());
-            invoke(f.app, "clearGroup");
+            f.app.groupSelection.clearGroup();
             f.app.state.setSelectedTextId(box.getId());
             f.canvas.requestFocus();
             for (javafx.scene.input.KeyCode code : new javafx.scene.input.KeyCode[]{
@@ -1492,7 +1492,7 @@ class MapBuildingToolsTest {
             }
             assertFalse(box.isRoomLabelAnchored(), "translation detaches even if gesture returns to initial position");
             assertCentered(box, 100, 100);
-            invoke(f.app, "finishNudge");
+            f.app.groupSelection.finishNudge();
             f.api.execute("tools.undo", Map.of());
             assertTrue(box.isRoomLabelAnchored());
             f.api.execute("tools.redo", Map.of());
@@ -1519,8 +1519,8 @@ class MapBuildingToolsTest {
             ((CanvasMapRenderer) get(f.app, "renderer")).fitTextBox(rotated, 1200, 18);
             assertCentered(rotated, 190, 30);
             f.app.state.setSelectedTextId(label.getId());
-            assertTrue((boolean) invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            assertTrue((boolean) f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             DmProject.TextBox pasted = f.project.getTextBoxes().getLast();
             assertFalse(pasted.isRoomLabelAnchored());
             assertTrue(pasted.isRoomLabel());

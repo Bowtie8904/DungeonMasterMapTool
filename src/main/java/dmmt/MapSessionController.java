@@ -177,7 +177,7 @@ final class MapSessionController {
     }
 
     void handleSave() {
-        app.finishNudge();
+        app.groupSelection.finishNudge();
         if (app.remoteWorkspaceReplica != null) {
             app.textEditing.commitTextEdit();
             if (app.remoteSaveLink == null) {
@@ -454,7 +454,7 @@ final class MapSessionController {
             return;
         }
         if (!autoSaveEnabled() || app.state.getProjectFile() == null || app.state.isIoBusy() || app.interactionInProgress()
-                || app.nudgeStartPositions != null || !hasUnsavedChanges()) {
+                || app.groupSelection.nudgeStartPositions != null || !hasUnsavedChanges()) {
             return;
         }
         lastAutoSaveNanos = System.nanoTime();
@@ -758,7 +758,7 @@ final class MapSessionController {
                 .zIndex(app.state.getProject().getImageLayers().size())
                 .build();
         app.state.getProject().getImageLayers().add(layer);
-        app.clearGroup();
+        app.groupSelection.clearGroup();
         app.state.setSelectedLayer(layer);
         app.state.setSelectedLight(null);
         app.editorHistory.execute(

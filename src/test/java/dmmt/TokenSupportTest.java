@@ -313,8 +313,8 @@ class TokenSupportTest
             assertEquals(33.45, token(f, id).getRotationDeg(), 1e-9);
             f.canvas.getOnScroll().handle(wheel(f.canvas, 350, 250, 40, false, false));
             assertNotEquals(dmBefore.getZoom(), f.project.getViews().getDmCamera().getZoom(), "Wheel elsewhere still zooms");
-            invoke(f.app, "copySelection");
-            invoke(f.app, "pasteSelection");
+            f.app.groupSelection.copySelection();
+            f.app.groupSelection.pasteSelection();
             assertEquals(33.45, f.project.getTokens().getLast().getRotationDeg(), 1e-9);
         });
     }
@@ -382,7 +382,7 @@ class TokenSupportTest
             token.setRotationDeg(45);
             assertNull(f.app.tokenEditing.pickToken(195.0, 145.0), "Rotated-away corners are not selectable");
             assertSame(token, f.app.tokenEditing.pickToken(215.0, 100.0), "Rotated square extends beyond its unrotated bounds");
-            double[] bounds = (double[])invoke(f.app, "groupBounds", "token:" + token.getId());
+            double[] bounds = (double[])f.app.groupSelection.groupBounds("token:" + token.getId());
             assertEquals(150 + 50 * Math.sqrt(2), bounds[2], 1e-9);
             var handle = dmmt.render.TokenGeometry.toWorld(token, 50, 50);
             var target = dmmt.render.TokenGeometry.toWorld(token, 100, 100);
@@ -459,17 +459,17 @@ class TokenSupportTest
             f.api.execute("tools.undo", Map.of());
             assertEquals(100, token(f, first).getX());
             assertEquals(250, token(f, second).getX());
-            assertTrue((boolean)invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            assertTrue((boolean)f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             assertEquals(4, f.project.getTokens().size());
             assertEquals(4, f.project.getTokens().stream().map(DmProject.TokenInstance::getId).distinct().count());
             f.api.execute("tools.undo", Map.of());
             assertEquals(2, f.project.getTokens().size());
-            invoke(f.app, "clearGroup");
-            invoke(f.app, "clearSingleSelection");
+            f.app.groupSelection.clearGroup();
+            f.app.groupSelection.clearSingleSelection();
             f.drag(20, 20, 350, 250, false);
             assertEquals(2, group.size());
-            invoke(f.app, "deleteGroup");
+            f.app.groupSelection.deleteGroup();
             assertTrue(f.project.getTokens().isEmpty());
             f.api.execute("tools.undo", Map.of());
             assertEquals(2, f.project.getTokens().size());
@@ -494,8 +494,8 @@ class TokenSupportTest
             assertEquals(154, second.getX() - first.getX());
             assertEquals(54, second.getY() - first.getY());
             assertTrue(f.project.getTokens().stream().anyMatch(t -> t.getX() % 50 == 0 && t.getY() % 50 == 0));
-            assertTrue((boolean)invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            assertTrue((boolean)f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             assertEquals(4, f.project.getTokens().size());
             var pastedFirst = f.project.getTokens().get(2);
             var pastedSecond = f.project.getTokens().get(3);

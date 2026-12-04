@@ -58,8 +58,8 @@ final class TokenEditing {
             app.editorHistory.bumpVersion();
             app.requestRemoteWorkspaceCommit();
         }
-        if (app.CopiedItems != null && app.CopiedItems.definitions.containsKey(definition.getId())) {
-            app.CopiedItems.definitions.put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
+        if (app.groupSelection.copiedItems != null && app.groupSelection.copiedItems.definitions.containsKey(definition.getId())) {
+            app.groupSelection.copiedItems.definitions.put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
         }
         app.renderDm();
         app.playerWindow.renderPlayer();
@@ -186,7 +186,7 @@ final class TokenEditing {
 
     void addToken(DmProject.TokenDefinition definition, double x, double y) {
         app.setActiveTool(EditorTool.SELECT);
-        app.clearSingleSelection();
+        app.groupSelection.clearSingleSelection();
         DmProject.TokenDefinition placed = dmmt.service.TokenLibraryService.copy(definition);
         if (placed.getAdversary() != null)
             placed.setId("adversary:" + UUID.randomUUID());
@@ -271,8 +271,8 @@ final class TokenEditing {
     /** True when moving these group keys can change persistent light reveals (free lights or tokens with a light). */
     boolean movesFogLight(java.util.Collection<String> keys) {
         return keys.stream().anyMatch(key -> key.startsWith("light:")
-                || key.startsWith("token:") && findToken(DungeonMasterMapToolApplication.keyId(key)) != null
-                && (findToken(DungeonMasterMapToolApplication.keyId(key)).getLight() != null || findToken(DungeonMasterMapToolApplication.keyId(key)).getEquipmentLight() != null));
+                || key.startsWith("token:") && findToken(GroupSelection.keyId(key)) != null
+                && (findToken(GroupSelection.keyId(key)).getLight() != null || findToken(GroupSelection.keyId(key)).getEquipmentLight() != null));
     }
 
     void finishTokenDrag() {
@@ -563,7 +563,7 @@ final class TokenEditing {
             parkedAdversaryDefinitions.remove(definitionId);
         });
         app.state.setSelectedTokenId(token.getId());
-        app.clearGroup();
+        app.groupSelection.clearGroup();
         app.status("Pasted " + imported.adversary().getName() + ".");
         if (imported.imageUrl() != null && !imported.imageUrl().isBlank()) {
             Thread.startVirtualThread(() -> {
@@ -660,7 +660,7 @@ final class TokenEditing {
     void focusTokenOnMap(String tokenId) {
         DmProject.TokenInstance token = findToken(tokenId);
         if (token == null || app.state.getProject() == null) return;
-        app.clearSingleSelection();
+        app.groupSelection.clearSingleSelection();
         app.state.setSelectedTokenId(token.getId());
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
         camera.setX(token.getX());

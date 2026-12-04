@@ -274,11 +274,11 @@ final class LightEditing {
     }
 
     java.util.List<String> selectedLightIds() {
-        app.pruneGroup();
+        app.groupSelection.pruneGroup();
         java.util.List<String> ids = new java.util.ArrayList<>();
         for (String key : app.state.getGroupKeys()) {
             if (key.startsWith("light:")) {
-                ids.add(DungeonMasterMapToolApplication.keyId(key));
+                ids.add(GroupSelection.keyId(key));
             }
         }
         if (ids.isEmpty() && app.state.getSelectedLight() != null && findLightById(app.state.getSelectedLight().getId()) != null) {
