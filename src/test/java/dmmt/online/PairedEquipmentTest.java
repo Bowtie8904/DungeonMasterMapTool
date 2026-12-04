@@ -13,9 +13,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class PairedEquipmentTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    /** The maintained items and weapons catalogs. */
     private List<ObjectNode> files() throws Exception {
-        // The v1 catalogs (the maintained Torch weapon is v2; the v2 cases below set it from the v2 fixture).
-        return List.of(V1Catalogs.catalog("items.json"), V1Catalogs.catalog("weapons.json"));
+        return List.of(LiveCatalogs.read("items"), LiveCatalogs.read("weapons"));
+    }
+
+    /** The Torch entry of the weapons file of {@code files}. */
+    private static ObjectNode torch(List<ObjectNode> files) {
+        for (JsonNode entry : files.get(1).path("entries"))
+            if ("torch".equals(entry.path("id").asText())) return (ObjectNode) entry;
+        throw new AssertionError("Missing torch weapon");
     }
 
     private ObjectNode hero(int count) throws Exception {
@@ -39,17 +46,20 @@ class PairedEquipmentTest {
         assertEquals("Presence", weapon.path("trait").asText());
         assertEquals("Secondary", weapon.path("slot").asText());
         assertEquals("phys", weapon.path("damageType").asText());
-        assertEquals("torch", weapon.path("automation").path("tokenLight").asText());
+        assertEquals(torch(files()).path("automation"), weapon.path("automation"));
     }
 
+    /** A catalog Torch still holding the leftover version-1 light keys never writes them into a weapon row with rules. */
     @Test
-    void theV1LightBackfillNeverWritesIntoAV2WeaponRow() throws Exception {
+    void aLegacyCatalogLightNeverWritesIntoAnAutomatedWeaponRow() throws Exception {
+        List<ObjectNode> files = files();
+        torch(files).set("automation", MAPPER.readTree("{\"tokenLight\":\"torch\",\"tokenLightSettings\":{\"rangeTiles\":6}}"));
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"inventory":[{"name":"Torch","type":"gear","qty":1}],"activeWeapons":[],
                  "carriedWeapons":[{"name":"Torch","automation":{"rules":[{"id":"x","trigger":{"type":"passive"},
                    "steps":[{"type":"tokenLight","preset":"torch"}]}]}}]}
                 """);
-        CatalogSheets.refresh(sheet, files());
+        CatalogSheets.refresh(sheet, files);
         var automation = sheet.path("carriedWeapons").get(0).path("automation");
         if (automation.has("rules")) {
             assertFalse(automation.has("tokenLight"));
@@ -57,20 +67,19 @@ class PairedEquipmentTest {
         }
     }
 
-    /** The files with the Torch weapon entry replaced by its converter output (shared with paired-equipment.test.ts). */
-    private List<ObjectNode> v2Files() throws Exception {
+    /** The files with the Torch weapon automation of the fixture shared with paired-equipment.test.ts. */
+    private List<ObjectNode> sharedTorchFiles() throws Exception {
         List<ObjectNode> files = files();
         JsonNode automation = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "paired-torch-v2.json").toFile())
                 .path("automation");
-        for (JsonNode entry : files.get(1).path("entries"))
-            if ("torch".equals(entry.path("id").asText())) ((ObjectNode) entry).set("automation", automation.deepCopy());
+        torch(files).set("automation", automation.deepCopy());
         return files;
     }
 
     @Test
-    void aV2CatalogWeaponCarriesItsV2AutomationAndNeverTheV1LightKeys() throws Exception {
-        List<ObjectNode> files = v2Files();
-        JsonNode expected = files.get(1).path("entries").get(0).path("automation");
+    void aCatalogWeaponCarriesItsAutomationAndNeverTheLegacyLightKeys() throws Exception {
+        List<ObjectNode> files = sharedTorchFiles();
+        JsonNode expected = torch(files).path("automation");
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"inventory":[{"name":"Torch","type":"gear","qty":3}],"activeWeapons":[],"carriedWeapons":[]}
                 """);
@@ -84,9 +93,9 @@ class PairedEquipmentTest {
     }
 
     @Test
-    void v1RowsHoldingOnlyTheCatalogLightAreRepairedAndExplicitOverridesStay() throws Exception {
-        List<ObjectNode> files = v2Files();
-        JsonNode expected = files.get(1).path("entries").get(0).path("automation");
+    void legacyLightRowsHoldingOnlyTheCatalogLightAreRepairedAndExplicitOverridesStay() throws Exception {
+        List<ObjectNode> files = sharedTorchFiles();
+        JsonNode expected = torch(files).path("automation");
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"inventory":[{"name":"Torch","type":"gear","qty":4}],
                  "activeWeapons":[{"name":"Torch"},{"name":"Torch","automation":{"tokenLight":"torch","tokenLightSettings":
@@ -104,9 +113,9 @@ class PairedEquipmentTest {
     }
 
     @Test
-    void aV2RowIsLeftUntouchedAndNonObjectAutomationIsReplaced() throws Exception {
-        List<ObjectNode> files = v2Files();
-        JsonNode expected = files.get(1).path("entries").get(0).path("automation");
+    void aRowWithRulesIsLeftUntouchedAndNonObjectAutomationIsReplaced() throws Exception {
+        List<ObjectNode> files = sharedTorchFiles();
+        JsonNode expected = torch(files).path("automation");
         String own = "{\"rules\":[{\"id\":\"mine\",\"trigger\":{\"type\":\"passive\"},\"steps\":[]}]}";
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"inventory":[{"name":"Torch","type":"gear","qty":3}],"activeWeapons":[],
@@ -119,12 +128,10 @@ class PairedEquipmentTest {
     }
 
     @Test
-    void aV2CatalogWeaponWithoutATokenLightStepKeepsV1LightRows() throws Exception {
-        List<ObjectNode> files = v2Files();
-        for (JsonNode entry : files.get(1).path("entries"))
-            if ("torch".equals(entry.path("id").asText()))
-                ((ObjectNode) entry).set("automation", MAPPER.readTree("{\"rules\":[{\"id\":\"other\",\"trigger\":{\"type\":\"passive\"},\"steps\":[]}]}"));
-        JsonNode other = files.get(1).path("entries").get(0).path("automation");
+    void aCatalogWeaponWithoutATokenLightStepKeepsLegacyLightRows() throws Exception {
+        List<ObjectNode> files = sharedTorchFiles();
+        torch(files).set("automation", MAPPER.readTree("{\"rules\":[{\"id\":\"other\",\"trigger\":{\"type\":\"passive\"},\"steps\":[]}]}"));
+        JsonNode other = torch(files).path("automation");
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"inventory":[{"name":"Torch","type":"gear","qty":2}],"activeWeapons":[],
                  "carriedWeapons":[{"name":"Torch","automation":{"tokenLight":"torch"}},{"name":"Torch"}]}

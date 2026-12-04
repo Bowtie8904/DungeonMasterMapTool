@@ -108,8 +108,8 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
             assertEquals(3, saved.path("hp").path("on").asInt());
             assertEquals(1, saved.path("stress").path("on").asInt());
             assertEquals(2, saved.path("hope").path("on").asInt());
-            // The live Hallowed Heroplate is v2, so Blessed's use is its source counter (v1 kept it in usage).
-            assertEquals(1, v2Uses(saved, saved.path("activeArmor")));
+            // Blessed's use is the Hallowed Heroplate's source counter, not an entry of usage.
+            assertEquals(1, sourceUses(saved, saved.path("activeArmor")));
             assertFalse(saved.path("usage").has("armor:Hallowed Heroplate"));
             assertEquals(1, store.historyTail(campaign.getId(), 10).size());
             assertFalse(saved.has("pendingDeathRoll"));
@@ -162,12 +162,12 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     }
 
     /**
-     * The live Life Ward is v2 (the v1 test above is pinned to the v1 catalog): its batch gives an offline ally the ward
-     * (stacking replaceSourceEverywhere, so a recast moves it), the caster's long rest ends every ward the caster gave, and at the
-     * ally's full-HP death trigger the ward clears 1 HP instead of a death move, as v1's host did with its lifeWard flag.
+     * The maintained Life Ward: its batch gives an offline ally the ward (stacking replaceSourceEverywhere, so a recast moves it),
+     * the caster's long rest ends every ward the caster gave, and at the ally's full-HP death trigger the ward clears 1 HP instead
+     * of a death move.
      */
     @Test
-    void liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp() throws Exception {
+    void lifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp() throws Exception {
         splendorActor("caster", "Life Ward");
         ObjectNode caster = k8Card("caster", "ward");
         JsonNode effect = k8Effect(caster.path("loadout").path(0).path("automation"), "action-use");
@@ -214,27 +214,26 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     }
 
     /**
-     * A character saved with v1 copies (its Battle-Hardened and Hallowed Heroplate rows hold the v1 copies, without instance
-     * IDs) while the host's catalog holds the v2 copies: every death move still works, and the sources' uses still count once.
+     * A character whose Battle-Hardened and Hallowed Heroplate rows hold leftover version-1 automation copies, without instance
+     * IDs, while the host's catalog holds the current copies: every death move still works, and the sources' uses still count once.
      */
     @Test
-    void aSheetSavedBeforeRd4StillTakesEveryDeathMove() throws Exception {
+    void aSheetWithLeftoverVersion1RowCopiesStillTakesEveryDeathMove() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("old").name("Old").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet("Seaborne");
         ((ObjectNode) sheet.path("hp")).put("on", 6);
         ((ObjectNode) sheet.path("hope")).put("on", 4).put("total", 6);
         sheet.putArray("effects");
         for (String field : List.of("features", "heritage", "inventory")) sheet.putArray(field);
-        JsonNode card = null, armor = null;
-        for (JsonNode entry : LiveCatalogs.read(V1Catalogs.directory(), "domain-cards.json").path("entries"))
-            if ("battle-hardened".equals(entry.path("id").asText())) card = entry;
-        for (JsonNode entry : LiveCatalogs.read(V1Catalogs.directory(), "armor.json").path("entries"))
-            if ("hallowed-heroplate".equals(entry.path("id").asText())) armor = entry;
-        assertNotNull(card);
-        assertNotNull(armor);
-        sheet.putArray("loadout").add(MAPPER.createObjectNode().put("name", "Battle-Hardened").set("automation", card.path("automation").deepCopy()));
+        JsonNode card = MAPPER.readTree("""
+                {"deathMove":{"kind":"battleHardened"},"uses":{"max":1,"per":"longRest"},
+                 "actions":[{"id":"use","label":"Instead of death move: clear HP","deathMove":"battleHardened"}]}""");
+        JsonNode armor = MAPPER.readTree("""
+                {"deathMove":{"kind":"hopeSpend","moves":["risk"]},"uses":{"max":1,"per":"longRest"},
+                 "actions":[{"id":"use","label":"Blessed","deathMove":"risk"}]}""");
+        sheet.putArray("loadout").add(MAPPER.createObjectNode().put("name", "Battle-Hardened").set("automation", card));
         sheet.set("activeArmor", MAPPER.createObjectNode().put("name", "Hallowed Heroplate").put("score", 7).put("major", 13).put("severe", 35)
-                .set("automation", armor.path("automation").deepCopy()));
+                .set("automation", armor));
         store.saveSheet(campaign.getId(), "old", sheet.toString());
         String cookie = cookie();
         var options = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/death-move/old"))
@@ -252,14 +251,14 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         assertEquals(200, blaze.statusCode(), blaze.body());
     }
 
-    /** The uses a v2 death-move source has spent (its saved {@code source} counter), by its row's instance. */
-    private static int v2Uses(JsonNode sheet, JsonNode row) {
+    /** The uses a death-move source has spent (its saved {@code source} counter), by its row's instance. */
+    private static int sourceUses(JsonNode sheet, JsonNode row) {
         assertFalse(row.path("instanceId").asText().isEmpty(), row.path("name").asText() + " has an instance");
         return sheet.path("automationState").path("sources").path(row.path("instanceId").asText()).path("counters").path("source").path("used").asInt();
     }
 
     private JsonNode deathFeature(JsonNode node, String name) {
-        // A v1 automation.deathMove or a v2 death-move declaration.
+        // A leftover version-1 automation.deathMove or a death-move declaration.
         if (name.equals(node.path("name").asText()) && (node.path("automation").path("deathMove").isObject()
                 || node.path("automation").toString().contains("\"type\":\"deathMove\"")))
             return node.deepCopy();
@@ -308,8 +307,8 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
         assertEquals(5, saved.path("hp").path("on").asInt());
         assertEquals(4, saved.path("hope").path("on").asInt());
-        // The live Battle-Hardened is v2, so its use is its source counter (v1 kept it in usage).
-        assertEquals(1, v2Uses(saved, saved.path("loadout").get(0)));
+        // Battle-Hardened's use is its source counter, not an entry of usage.
+        assertEquals(1, sourceUses(saved, saved.path("loadout").get(0)));
         assertFalse(saved.path("usage").has("card:Battle-Hardened"));
         ((ObjectNode) saved.path("hp")).put("on", 6);
         assertEquals(200, saveDeathSheet(cookie, "hero", saved).statusCode());
