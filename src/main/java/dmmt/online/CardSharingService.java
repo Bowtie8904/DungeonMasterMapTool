@@ -74,7 +74,7 @@ final class CardSharingService extends SessionService {
                         throw new IllegalArgumentException("Compendium links cannot offer inventory for transfer.");
                     JsonNode reference = request.path("compendium");
                     String name = reference.path("category").asText();
-                    item = ChatCards.compendiumItem(server().compendiumDocument(name), reference.path("entryId").asText());
+                    item = ChatCards.compendiumItem(catalog().compendiumDocument(name), reference.path("entryId").asText());
                     actorId = "";
                     actorName = "Compendium - " + item.path("source").asText();
                     category = "feature";

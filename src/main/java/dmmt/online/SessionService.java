@@ -118,6 +118,10 @@ abstract class SessionService {
         return session.batches;
     }
 
+    final CatalogEndpoints catalog() {
+        return session.catalog;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }
