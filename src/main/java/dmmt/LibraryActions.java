@@ -79,28 +79,28 @@ final class LibraryActions {
         mapBrowserToggle.setGraphic(Icons.icon(MaterialDesignM.MAP_OUTLINE));
         tokenBrowserToggle = new ToggleButton("Tokens");
         tokenBrowserToggle.setGraphic(Icons.icon(MaterialDesignA.ACCOUNT_CIRCLE_OUTLINE));
-        app.controls.sessionToggle = new ToggleButton("DM Link");
-        app.controls.sessionToggle.setGraphic(Icons.icon(MaterialDesignL.LAN_CONNECT));
-        app.controls.sessionToggle.getProperties().put("remote.lifecycle", true);
+        app.sidebarTabs.sessionToggle = new ToggleButton("DM Link");
+        app.sidebarTabs.sessionToggle.setGraphic(Icons.icon(MaterialDesignL.LAN_CONNECT));
+        app.sidebarTabs.sessionToggle.getProperties().put("remote.lifecycle", true);
         createSessionPanel();
-        app.controls.onlineToggle = new ToggleButton("Online Play");
-        app.controls.onlineToggle.setGraphic(Icons.icon(MaterialDesignE.EARTH));
+        app.sidebarTabs.onlineToggle = new ToggleButton("Online Play");
+        app.sidebarTabs.onlineToggle.setGraphic(Icons.icon(MaterialDesignE.EARTH));
         app.onlinePlay.createOnlinePlay();
         ToggleGroup libraryTabs = new ToggleGroup();
         mapBrowserToggle.setToggleGroup(libraryTabs);
         tokenBrowserToggle.setToggleGroup(libraryTabs);
-        app.controls.sessionToggle.setToggleGroup(libraryTabs);
-        app.controls.onlineToggle.setToggleGroup(libraryTabs);
+        app.sidebarTabs.sessionToggle.setToggleGroup(libraryTabs);
+        app.sidebarTabs.onlineToggle.setToggleGroup(libraryTabs);
         mapBrowserToggle.setSelected(true);
-        HBox tabs = new HBox(mapBrowserToggle, tokenBrowserToggle, app.controls.sessionToggle, app.controls.onlineToggle);
+        HBox tabs = new HBox(mapBrowserToggle, tokenBrowserToggle, app.sidebarTabs.sessionToggle, app.sidebarTabs.onlineToggle);
         for (ToggleButton tab : List.of(mapBrowserToggle, tokenBrowserToggle)) {
             tab.setMaxWidth(Double.MAX_VALUE);
             tab.setMinWidth(Region.USE_PREF_SIZE);
             HBox.setHgrow(tab, Priority.ALWAYS);
         }
-        app.controls.sessionToggle.setTooltip(new Tooltip("DM Link: let another DM control this app over the LAN"));
-        app.controls.onlineToggle.setTooltip(new Tooltip("Online Play: campaigns, players and the browser session"));
-        for (ToggleButton tab : List.of(app.controls.sessionToggle, app.controls.onlineToggle)) {
+        app.sidebarTabs.sessionToggle.setTooltip(new Tooltip("DM Link: let another DM control this app over the LAN"));
+        app.sidebarTabs.onlineToggle.setTooltip(new Tooltip("Online Play: campaigns, players and the browser session"));
+        for (ToggleButton tab : List.of(app.sidebarTabs.sessionToggle, app.sidebarTabs.onlineToggle)) {
             tab.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             tab.getStyleClass().add("library-icon-tab");
             tab.setMinWidth(Region.USE_PREF_SIZE);
@@ -120,10 +120,10 @@ final class LibraryActions {
             if (selected == mapBrowserToggle || selected == tokenBrowserToggle) {
                 app.prefs.set(AppPreferences.LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
             }
-            if (selected == app.controls.onlineToggle) app.onlinePanel.show();
+            if (selected == app.sidebarTabs.onlineToggle) app.onlinePanel.show();
             librarySidebar.getChildren().set(1, selected == tokenBrowserToggle ? app.tokenBrowser
-                    : selected == app.controls.sessionToggle ? app.sessionScroll
-                    : selected == app.controls.onlineToggle ? app.onlineScroll : app.mapBrowser);
+                    : selected == app.sidebarTabs.sessionToggle ? app.sessionScroll
+                    : selected == app.sidebarTabs.onlineToggle ? app.onlineScroll : app.mapBrowser);
         });
         libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.prefs.get(AppPreferences.LIBRARY_LAST_TAB))
                 ? tokenBrowserToggle : mapBrowserToggle);
@@ -162,8 +162,8 @@ final class LibraryActions {
      */
     private void registerSidebarControls() {
         app.dmControlVisibility.register("tokens.browser", tokenBrowserToggle);
-        app.dmControlVisibility.register("session.browser", app.controls.sessionToggle);
-        app.dmControlVisibility.register("online.browser", app.controls.onlineToggle);
+        app.dmControlVisibility.register("session.browser", app.sidebarTabs.sessionToggle);
+        app.dmControlVisibility.register("online.browser", app.sidebarTabs.onlineToggle);
         app.dmControlVisibility.register("online.chat", app.chatSection.railButton());
         app.dmControlVisibility.register("online.measure", app.controls.dmSections.get("measure").railButton());
         app.dmControlVisibility.register("online.compendium", app.controls.compendiumButton);

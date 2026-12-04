@@ -217,6 +217,25 @@ final class GroupSelection {
         return false;
     }
 
+    /**
+     * Drops the parts of the selection that the open map no longer has, after the map changed underneath the editor
+     * (a DM Link commit). The selected image layer and light are replaced by the map's objects with the same id.
+     */
+    void forgetRemovedSelection() {
+        state.setSelectedLayer(state.getSelectedLayer() == null ? null : imageLayers.findLayerById(state.getSelectedLayer().getId()));
+        state.setSelectedLight(state.getSelectedLight() == null ? null : lightEditing.findLightById(state.getSelectedLight().getId()));
+        if (tokenEditing.findToken(state.getSelectedTokenId()) == null) {
+            state.setSelectedTokenId(null);
+        }
+        if (overlayEditing.findOverlay(state.getSelectedOverlayId()) == null) {
+            state.setSelectedOverlayId(null);
+        }
+        if (textEditing.findTextBox(state.getSelectedTextId()) == null) {
+            state.setSelectedTextId(null);
+        }
+        state.getGroupKeys().removeIf(key -> groupPosition(key) == null);
+    }
+
     static String keyId(String key) {
         return key.substring(key.indexOf(':') + 1);
     }

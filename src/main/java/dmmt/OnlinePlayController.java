@@ -52,6 +52,8 @@ final class OnlinePlayController {
     final ActorTokenResources.Reader actorResourceReader = new ActorTokenResources.Reader();
     Map<String, ActorTokenResources> actorResourceCache = Map.of();
     String actorResourceCampaignId;
+    /** The online play pause key, shown in the paused banner; null until the banner is built. */
+    Label onlinePausedHint;
     Stage chatStage;
     final Map<String, CompendiumWindow> characterSheets = new LinkedHashMap<>();
 
@@ -181,13 +183,13 @@ final class OnlinePlayController {
     HBox createOnlinePausedBanner() {
         Label label = new Label("Online game paused — players can't move tokens.");
         label.getStyleClass().add("image-unlock-banner-label");
-        app.controls.onlinePausedHint = new Label();
-        app.controls.onlinePausedHint.getStyleClass().add("tool-chip-hint");
+        onlinePausedHint = new Label();
+        onlinePausedHint.getStyleClass().add("tool-chip-hint");
         Button resume = new Button("Resume", Icons.icon(MaterialDesignP.PLAY));
         resume.setOnAction(e -> {
             if (app.onlineController != null) app.onlineController.setPaused(false);
         });
-        HBox banner = new HBox(new FontIcon(MaterialDesignP.PAUSE_CIRCLE_OUTLINE), label, app.controls.onlinePausedHint, resume);
+        HBox banner = new HBox(new FontIcon(MaterialDesignP.PAUSE_CIRCLE_OUTLINE), label, onlinePausedHint, resume);
         banner.getStyleClass().addAll("image-unlock-banner", "online-paused-banner");
         banner.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         banner.setVisible(false);
@@ -199,7 +201,7 @@ final class OnlinePlayController {
         boolean paused = app.onlineController != null && app.onlineController.running() && app.onlineController.paused();
         app.onlinePausedBanner.setVisible(paused);
         KeyCode key = onlinePauseKey();
-        app.controls.onlinePausedHint.setText(key == null ? "" : "(" + key.getName() + ")");
+        onlinePausedHint.setText(key == null ? "" : "(" + key.getName() + ")");
     }
 
     /** Shows the GM's Fear count only while a campaign is actively hosted. */
@@ -263,7 +265,7 @@ final class OnlinePlayController {
         @Override public String levelId() {
             return app.state.getMultiLevelManifest() != null && app.state.getCurrentLevelId() != null ? app.state.getCurrentLevelId() : app.state.getProject().getId();
         }
-        @Override public boolean showGrid() { return app.showPlayerGrid; }
+        @Override public boolean showGrid() { return app.playerWindow.showPlayerGrid; }
         @Override public String mapName() {
             return app.state.getProjectFile() == null ? "" : MapBrowser.displayName(app.state.getMultiLevelFile() != null ? app.state.getMultiLevelFile() : app.state.getProjectFile());
         }

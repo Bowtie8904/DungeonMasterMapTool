@@ -143,13 +143,6 @@ final class MapActivation {
         if (app.onlineController != null && app.onlineController.running()) app.onlineController.publishNow();
         app.mapSession.updateWindowTitle();
         app.mapSession.scheduleAdjacentPrefetch();
-        RemoteWorkspaceCoordinator remote = app.remoteWorkspace;
-        if (remote.remoteWorkspaceHost != null) {
-            app.playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
-            app.state.getProject().getViews().setPlayerFrozen(app.playerWindow.frozenPlayerProject != null);
-            remote.remoteCommitPending = false;
-            remote.remoteWorkspaceHost.switchedContext();
-            remote.remoteViewStamp = remote.remoteViewStamp();
-        }
+        app.remoteHosting.mapSwitched();
     }
 }

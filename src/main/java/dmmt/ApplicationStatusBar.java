@@ -53,9 +53,9 @@ final class ApplicationStatusBar {
         }
         ToggleButton performanceToggle = createPerformanceToggle();
         ToggleButton diagnosticsToggle = app.diagnostics.createToggle();
-        app.playerOutputLabel = new Label();
-        app.playerOutputLabel.setMinWidth(Region.USE_PREF_SIZE);
-        app.playerOutputLabel.getStyleClass().add("player-output-status");
+        app.playerControls.outputLabel = new Label();
+        app.playerControls.outputLabel.setMinWidth(Region.USE_PREF_SIZE);
+        app.playerControls.outputLabel.getStyleClass().add("player-output-status");
         app.playerWindow.updatePlayerOutputStatus();
         Label activityHeading = new Label("Activity");
         activityHeading.getStyleClass().add("status-heading");
@@ -65,7 +65,7 @@ final class ApplicationStatusBar {
         app.extraApiControls.put("ui.diagnostics", diagnosticsToggle);
         app.extraApiControls.put("ui.settings", settingsButton);
         HBox statusBar = new HBox(app.sidebarToggle, performanceToggle, diagnosticsToggle, settingsButton, activityHeading,
-                statusLabel, app.playerOutputLabel);
+                statusLabel, app.playerControls.outputLabel);
         HBox.setHgrow(statusLabel, Priority.ALWAYS);
         return statusBar;
     }

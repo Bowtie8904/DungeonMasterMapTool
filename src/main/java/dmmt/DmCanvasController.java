@@ -638,12 +638,12 @@ final class DmCanvasController {
     }
 
     void addPing(double worldX, double worldY) {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null && (app.remotePlayerLink == null || !app.remotePlayerLink.ping(
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null && (app.replicaLinks.player == null || !app.replicaLinks.player.ping(
                 app.remoteWorkspace.remoteDisplayedContext, worldX, worldY, Tuning.PING_DURATION_MS.get()))) {
             app.status("The player ping was not sent; wait for the host connection.");
             return;
         }
-        if (app.remotePlayerHost != null && app.remoteWorkspace.remoteWorkspaceHost.ready()) {
+        if (app.remotePlayerHost != null && app.remoteHosting.remoteWorkspaceHost.ready()) {
             app.remotePlayerHost.ping(new RemotePlayerSession.Point(worldX, worldY), Tuning.PING_DURATION_MS.get());
         }
         if (app.state.getProject().getActivePings().size() >= 256) app.state.getProject().getActivePings().removeFirst();
@@ -662,8 +662,8 @@ final class DmCanvasController {
             setActiveTool(EditorTool.SELECT);
         }
         pointer.laserToolActive = active;
-        if (app.controls.laserToggle != null && app.controls.laserToggle.isSelected() != active) {
-            app.controls.laserToggle.setSelected(active);
+        if (app.toolToggles.laserToggle != null && app.toolToggles.laserToggle.isSelected() != active) {
+            app.toolToggles.laserToggle.setSelected(active);
         }
         if (active) {
             app.status("Laser pointer: move the mouse to point at the map.");
@@ -688,8 +688,8 @@ final class DmCanvasController {
             app.measuring.setMeasureMode(null);
         }
         pointer.pingArmed = armed;
-        if (app.controls.pingToggle != null && app.controls.pingToggle.isSelected() != armed) {
-            app.controls.pingToggle.setSelected(armed);
+        if (app.toolToggles.pingToggle != null && app.toolToggles.pingToggle.isSelected() != armed) {
+            app.toolToggles.pingToggle.setSelected(armed);
         }
         if (armed) {
             app.status("Ping mode: click the map to ping players.");
