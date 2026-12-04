@@ -283,7 +283,7 @@ public final class TokenEditor
             if (remote && (!Double.isFinite(image.getWidth()) || !Double.isFinite(image.getHeight())
                     || image.getWidth() < 1 || image.getHeight() < 1
                     || image.getWidth() > 16384 || image.getHeight() > 16384
-                    || image.getWidth() * image.getHeight() > dmmt.remote.RemoteHandouts.MAX_IMAGE_PIXELS))
+                    || image.getWidth() * image.getHeight() > RemoteImages.MAX_IMAGE_PIXELS))
                 throw new IOException("Image exceeds the remote artwork pixel limit.");
             imageRequest++;
             loadingImage = false;

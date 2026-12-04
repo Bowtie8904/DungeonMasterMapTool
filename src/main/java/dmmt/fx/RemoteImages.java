@@ -1,7 +1,6 @@
 package dmmt.fx;
 
 import dmmt.log.Log;
-import dmmt.remote.RemoteHandouts;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
@@ -17,6 +16,8 @@ public final class RemoteImages
 {
     private static final Log LOG = Log.of(RemoteImages.class);
     public static final long MAX_BYTES = 64L * 1024 * 1024;
+    /** Most pixels a decoded image may have (16 megapixels). */
+    public static final long MAX_IMAGE_PIXELS = 16_777_216;
 
     private RemoteImages() {}
 
@@ -101,7 +102,7 @@ public final class RemoteImages
         }
         int width = reader.getWidth(0), height = reader.getHeight(0);
         if (width < 1 || height < 1 || width > 16384 || height > 16384
-                || (long)width * height > RemoteHandouts.MAX_IMAGE_PIXELS)
+                || (long)width * height > MAX_IMAGE_PIXELS)
         {
             LOG.warn("Rejected image over the pixel limit ({}x{})", width, height);
             throw new IOException("Image exceeds the remote artwork pixel limit.");
