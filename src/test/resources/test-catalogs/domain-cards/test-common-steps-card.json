@@ -1,0 +1,63 @@
+{
+ "id": "test-common-steps-card",
+ "name": "Test Common Steps Card",
+ "cardType": "Ability",
+ "domain": "Arcana",
+ "level": 2,
+ "recall": 1,
+ "text": "Permanent +1 to Evasion and +1 to your damage thresholds. Before a roll, spend a Hope to roll with advantage and add 1 to the roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     },
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "option-advantage",
+    "label": "Test Steady Hand",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "name": "Test Steady Hand",
+     "option": "Spend a Hope to roll with advantage and +1",
+     "applied": "Test Steady Hand"
+    }
+   }
+  ]
+ }
+}

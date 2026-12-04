@@ -4,6 +4,7 @@ import { DmChatPage, dmCommand, startDmChat, type DmChatHostBridge, type DmServe
 import { ChatPanel } from './chat-panel';
 import { renderLogEntry, setSourcePreviewHost } from './chat';
 import type { ChatMessage, RollMessage } from './protocol';
+import { sharedText } from './daggerheart/text-catalog';
 
 class FakeSocket implements SocketLike {
   readyState = 0;
@@ -90,8 +91,8 @@ describe('DM chat page', () => {
     const card = cardOf(1)!;
     expect(card.querySelector('.roll-total strong')!.text()).toBe('19');
     expect(card.querySelector('.roll-die strong')!.text()).toBe('17');
-    expect(card.querySelector('.roll-title')!.text()).toBe('Secret roll');
-    expect(card.querySelector('.roll-secret-note')!.text()).toContain('players see ? instead of the numbers');
+    expect(card.querySelector('.roll-title')!.text()).toBe(sharedText('roll.title.secret'));
+    expect(card.querySelector('.roll-secret-note')!.text()).toContain(sharedText('chat.roll.secretNote'));
     expect(card.querySelector('.roll-formula')!.text()).toBe('1d20+2');
     // What players get (no secretReal) stays masked.
     const masked = renderLogEntry({ kind: 'roll', m: roll(2, { secret: true, rolls: [0], total: 0 }) }, 'p1') as unknown as FakeElement;

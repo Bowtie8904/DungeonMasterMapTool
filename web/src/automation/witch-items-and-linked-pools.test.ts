@@ -1,14 +1,15 @@
-/// Witch items and linked pools: the Enchanted Talisman, Lifeblood Talisman and Rune Ward grants reach the holder of a transferable
+// Witch items and linked pools: the Enchanted Talisman, Lifeblood Talisman and Rune Ward grants reach the holder of a transferable
 // item the host creates (`Effect.linked {to: "itemHolder", item}`), Forest Sprites' effect every party sheet, and every recipient
 // spends the caster's token pool through a binding of the applying character's pool (`bindPool {actor: "source"}`), whose mirror
 // (`source:<caster>:<pool>`) the host keeps and settles (`LinkedGrants`); Invisibility's recipient spends the caster's pool in its
-// roll. The batches are pinned in z1-witch-linked.json, which `Z1HostTest` replays against the host. The sources whose automation
-// the pinned batches carry and that differ from the maintained catalog are frozen in test-support/fixtures/automation/witch-items-and-linked-pools.json (keyed
-// `<category>:<entry id>[:<feature>]`).
+// roll. The batches are pinned in z1-witch-linked.json, which the host tests (WitchItemsAndLinkedPoolsTest, OffLoadoutPoolsTest,
+// OnlineServerFeaturesTest) replay against the host. Every source the pinned batches carry is frozen in
+// test-support/fixtures/automation/witch-items-and-linked-pools.json: its automation keyed `<category>:<entry id>[:<feature>]`, the entry
+// fields the sheet rows copy keyed `entry:<category>:<entry id>`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testCatalog } from '../test-support/test-catalogs';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage, type DamageInput } from '../daggerheart/damage';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
@@ -29,14 +30,16 @@ const ALLY = 'pc-2';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-/** The automation of an entry (or of its feature): the frozen copy when there is one, else the maintained catalog's. */
-const automationOf = (file: string, id: string, feature?: string): Automation => {
-  const frozen = (FIXTURES as Record<string, unknown>)[feature === undefined ? `${file}:${id}` : `${file}:${id}:${feature}`];
-  if (frozen !== undefined) return structuredClone(frozen) as Automation;
-  const e = entry(file, id);
-  return structuredClone(feature === undefined ? e.automation : e.features!.find(item => item.name === feature)!.automation)!;
+const frozen = (key: string): unknown => {
+  const value = (FIXTURES as Record<string, unknown>)[key];
+  if (value === undefined) throw new Error(`No frozen ${key}`);
+  return structuredClone(value);
 };
+/** The frozen entry fields the sheet rows copy. */
+const entry = (file: string, id: string): Entry => frozen(`entry:${file}:${id}`) as Entry;
+/** The frozen automation of an entry (or of its feature). */
+const automationOf = (file: string, id: string, feature?: string): Automation =>
+  frozen(feature === undefined ? `${file}:${id}` : `${file}:${id}:${feature}`) as Automation;
 
 function bare(name: string): CharacterSheet {
   const c = mockCharacter();
@@ -134,15 +137,6 @@ function damage(c: CharacterSheet, label: string, input: Omit<DamageInput, 'sele
 const SCENARIOS: Record<string, unknown>[] = [];
 
 describe('Witch item and linked sources', () => {
-  it('the live catalog holds the five entries as v2', () => {
-    const live = (file: string) => liveCatalog(file);
-    for (const [file, id] of [['classes', 'witch-hedge-foundation'], ['domain-cards', 'lifeblood-talisman'], ['domain-cards', 'forest-sprites'],
-      ['domain-cards', 'rune-ward'], ['domain-cards', 'invisibility']] as const) {
-      const served = live(file).entries.find((item: { id: string }) => item.id === id);
-      expect(JSON.stringify(served)).toContain('"rules"');
-    }
-  });
-
   it('gives the item-held kinds their item and the mirrored kinds a binding of the applying character\'s pool', () => {
     const talisman = applied(automationOf('classes', 'witch-hedge-foundation', 'Enchanted Talisman'))[0];
     expect(talisman).toMatchObject({ key: 'Enchanted Talisman source', duration: 'rest', stacking: 'replaceKey', while: { expr: 'resources["enchanted-talisman"] > 0' },
@@ -182,8 +176,10 @@ describe('Enchanted Talisman and Lifeblood Talisman', () => {
     const broke = talismanWitch();
     broke.hope.on = 0;
     const brokeSource = sourceOf(broke, source => source.name === 'Enchanted Talisman');
-    expect(await ruleBlocker(sheetContext(broke, { sources: sheetSources(broke).sources }), brokeSource,
-      brokeSource.automation.rules.find(rule => rule.id === 'action-use')!)).toBe('Not enough Hope');
+    const imbue = brokeSource.automation.rules.find(rule => rule.id === 'action-use')!;
+    // The Hope amount's own unavailable text.
+    const asked = imbue.steps.find(step => step.type === 'requestAmount') as { unavailable?: string };
+    expect(await ruleBlocker(sheetContext(broke, { sources: sheetSources(broke).sources }), brokeSource, imbue)).toBe(asked.unavailable);
   });
 
   it('casts Lifeblood Talisman for one marked HP and a grant that lasts while the caster has marked HP', async () => {
@@ -235,9 +231,10 @@ describe('Enchanted Talisman and Lifeblood Talisman', () => {
 
 describe('The linked item on load', () => {
   it('loading, normalizing and refreshing a sheet leaves the host-owned item row (marker, name, quantity) as stored', () => {
-    const live = (file: string) => liveCatalog(file);
-    const files = ['classes', 'domain-cards', 'items', 'consumables', 'weapons', 'armor', 'ancestries', 'communities', 'transformations'].map(live);
-    for (const name of ['Enchanted Talisman', 'Lifeblood Talisman', 'Rune Ward']) {
+    const files = ['classes', 'domain-cards', 'items', 'consumables', 'weapons', 'armor', 'ancestries', 'communities', 'transformations'].map(name => testCatalog(name));
+    // A catalog item of the row's name has automation; the row never takes it.
+    for (const name of ['Test Linked Grant Item']) {
+      expect(files.flatMap(file => file.entries).find(item => item.name === name)?.automation).toBeDefined();
       // The row LinkedGrants.synchronizeItems writes.
       const row = { name, qty: 1, type: 'gear', image: '/item-icons/lorc/rune-stone.svg', note: 'Host note.',
         linkedItem: { sourceActorId: CASTER, grantId: 'grant-1' } };

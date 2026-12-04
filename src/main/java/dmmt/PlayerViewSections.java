@@ -1,11 +1,11 @@
 package dmmt;
 
 import dmmt.app.AppPreferences;
+import dmmt.model.Tuning;
 import dmmt.remote.RemotePlayerSession;
 import dmmt.render.WeatherType;
-import dmmt.service.Tuning;
 import dmmt.ui.ControlSection;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;

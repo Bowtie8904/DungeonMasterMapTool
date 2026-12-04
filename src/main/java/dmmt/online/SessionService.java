@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.protocol.ServerMessage;
+import dmmt.online.text.TextCatalog;
 import dmmt.service.JsonMappers;
 import io.javalin.Javalin;
 import io.javalin.http.Context;

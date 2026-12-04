@@ -1,11 +1,11 @@
 package dmmt.remote;
 
 import java.time.Duration;
+import dmmt.model.Tuning;
 import dmmt.testkit.Await;
 import dmmt.model.DmProject;
 import dmmt.render.OverlayTextures;
 import dmmt.service.AppSettings;
-import dmmt.service.Tuning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

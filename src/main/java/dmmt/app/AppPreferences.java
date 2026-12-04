@@ -12,7 +12,7 @@ import dmmt.service.FogService;
  * {@link #get} and {@link #set}.
  * <p>{@link AppSettings} stores the values. The keys, their sections and comments in the settings file are defined
  * there and must not change: users keep their {@code dmmt-settings.ini} across versions. Configurable behaviour with
- * ranges and descriptions lives in {@link dmmt.service.Tuning} instead.
+ * ranges and descriptions lives in {@link dmmt.model.Tuning} instead.
  */
 public final class AppPreferences {
     /** One remembered value: its settings-file key and the value used while the file has none. */

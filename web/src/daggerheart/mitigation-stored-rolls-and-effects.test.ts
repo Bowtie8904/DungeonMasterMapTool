@@ -5,7 +5,6 @@
 // reads none of these fields).
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { Automation, Category } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
@@ -144,11 +143,9 @@ const RESIDUE = [{ name: 'Psychic Residue', kind: 'debuff', until: 'manual', tex
 const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
 /** The digests of the outcomes. */
 const DIGEST = {
-  fields: 'a3c8dad5b19e921cb429845b448030cf20c44d007ecc557d5a4823c160f0f9e3',
-  catalog: '3287366a836a323481d339b53b27da5a46220794311574336f08a92cac61ff53',
+  fields: '49ff518829a07ffa51895afc010816e174ee5b32d780452e18ae3f3ea5493368',
+  catalog: 'd884bcc3db1f25881916ea2ac2b1375e2b8b9df95e0db6975ba785b5cda66ee1',
 };
-
-type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[] };
 
 /** Catalog sources with a stored-roll or effect-coupled option, with the effects they name (held at random). */
 const catalogSources = () => FIXTURES.catalog as Array<{ name: string; category: Category; automation: unknown; held: string[] }>;
@@ -171,18 +168,6 @@ describe('stored rolls and effect-coupled mitigation options', () => {
     });
     expect(digest(outcomes)).toBe(DIGEST.catalog);
   }, 120_000);
-
-  it('ships every entry with these option fields as v2', () => {
-    for (const id of ['galapa', 'harrowbone-armor', 'resonant-harness', 'witherroot-charm', 'circle-forged-dreadplate', 'sorcerer-primal-origin-mastery',
-      'rogue-syndicate-mastery', 'shrug-it-off', 'lightning-scarab', 'werewolf']) {
-      const category = ['ancestries', 'armor', 'classes', 'domain-cards', 'items', 'transformations']
-        .find(name => (JSON.parse(liveCatalogText(name)).entries as Holder[]).some(entry => entry.id === id))!;
-      const entry = (JSON.parse(liveCatalogText(category)).entries as Holder[]).find(item => item.id === id)!;
-      const automations = [entry, ...entry.features ?? []].map(holder => holder.automation).filter(Boolean);
-      expect(automations.some(a => Object.hasOwn(a!, 'rules') && JSON.stringify(a).includes('damage.before')), id).toBe(true);
-      expect(JSON.stringify(automations).includes('"mitigation"'), id).toBe(false);
-    }
-  });
 
   it('offers an applied effect\'s roll options on the next roll', async () => {
     // Witherroot Charm's Psychic Residue: disadvantage on Presence Reaction Rolls.

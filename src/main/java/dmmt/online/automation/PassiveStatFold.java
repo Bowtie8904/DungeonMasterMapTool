@@ -3,8 +3,8 @@ package dmmt.online.automation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import dmmt.online.TextCatalog;
-import dmmt.online.TextTemplates;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 
 import java.util.ArrayList;
 import java.util.Collections;

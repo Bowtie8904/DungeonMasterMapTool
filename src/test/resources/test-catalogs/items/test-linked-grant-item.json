@@ -1,0 +1,32 @@
+{
+ "id": "test-linked-grant-item",
+ "name": "Test Linked Grant Item",
+ "text": "An item with automation whose name a host-created linked item row shares; the row never takes this automation.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Linked Grant Item",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Linked Grant Item",
+     "chatButton": "Test Linked Grant Item",
+     "roll": "Test Linked Grant Item",
+     "reportTitle": "{source} - Test Linked Grant Item"
+    }
+   }
+  ]
+ }
+}

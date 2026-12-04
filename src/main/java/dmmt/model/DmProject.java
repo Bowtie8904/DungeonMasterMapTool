@@ -2,9 +2,6 @@ package dmmt.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import dmmt.lighting.TimeOfDayPreset;
-import dmmt.service.MapTagService;
-import dmmt.service.Tuning;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -235,12 +232,12 @@ public class DmProject {
         private List<String> tags = new ArrayList<>();
 
         public List<String> getTags() {
-            tags = MapTagService.normalize(tags);
+            tags = MapTags.normalize(tags);
             return tags;
         }
 
         public void setTags(List<String> tags) {
-            this.tags = MapTagService.normalize(tags);
+            this.tags = MapTags.normalize(tags);
         }
 
         public boolean imageLayersLockedOrDefault() {
@@ -404,12 +401,24 @@ public class DmProject {
         @Builder.Default
         private Map<String, Double> ambientBrightness = new TreeMap<>();
 
+        /** Ambient brightness adjustment range; 0 means the preset's default darkness. */
+        public static final double MIN_BRIGHTNESS = -0.5;
+        public static final double MAX_BRIGHTNESS = 1.0;
+
+        /** {@code brightness} limited to the adjustment range; NaN counts as 0. */
+        public static double clampBrightness(double brightness) {
+            if (Double.isNaN(brightness)) {
+                return 0.0;
+            }
+            return Math.max(MIN_BRIGHTNESS, Math.min(MAX_BRIGHTNESS, brightness));
+        }
+
         public double ambientBrightnessFor(String presetName) {
             if (ambientBrightness == null || presetName == null) {
                 return 0.0;
             }
             Double value = ambientBrightness.get(presetName.trim().toUpperCase(Locale.ROOT));
-            return value == null ? 0.0 : TimeOfDayPreset.clampBrightness(value);
+            return value == null ? 0.0 : clampBrightness(value);
         }
 
         public void putAmbientBrightness(String presetName, double brightness) {
@@ -420,7 +429,7 @@ public class DmProject {
                 ambientBrightness = new TreeMap<>();
             }
             String key = presetName.trim().toUpperCase(Locale.ROOT);
-            double value = TimeOfDayPreset.clampBrightness(brightness);
+            double value = clampBrightness(brightness);
             if (Math.abs(value) < 1e-9) {
                 ambientBrightness.remove(key);
             } else {

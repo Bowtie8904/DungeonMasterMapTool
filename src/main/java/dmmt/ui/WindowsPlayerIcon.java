@@ -7,6 +7,7 @@ import com.sun.jna.platform.win32.WinDef.HICON;
 import com.sun.jna.platform.win32.WinDef.HWND;
 import com.sun.jna.platform.win32.WinDef.LPARAM;
 import com.sun.jna.platform.win32.WinDef.WPARAM;
+import dmmt.fx.Icons;
 import javafx.scene.image.Image;
 
 import java.io.IOException;

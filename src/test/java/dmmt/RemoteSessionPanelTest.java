@@ -412,7 +412,7 @@ class RemoteSessionPanelTest {
         stage = new Stage();
         stage.setTitle("Session panel test");
         var scene = new javafx.scene.Scene(panel, 300, 700);
-        scene.getStylesheets().add(dmmt.ui.Icons.STYLESHEET);
+        scene.getStylesheets().add(dmmt.fx.Icons.STYLESHEET);
         stage.setScene(scene);
         stage.show();
         return panel;

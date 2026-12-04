@@ -8,6 +8,8 @@ import dmmt.lighting.IndoorLighting;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.TokenConditionIcons;
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.ImagePyramidBuilder;
 import dmmt.render.ImagePyramidStore;
@@ -15,7 +17,6 @@ import dmmt.render.OverlayTextures;
 import dmmt.render.PerformanceMode;
 import dmmt.render.WeatherType;
 import dmmt.service.JsonMappers;
-import dmmt.service.Tuning;
 
 import java.net.URI;
 import java.nio.file.Path;
@@ -434,7 +435,7 @@ public final class OnlineStateBuilder {
                             || condition.getName() == null) continue;
                     conditions.addObject().put("id", condition.getId())
                             .put("type", condition.getType()).put("name", condition.getName())
-                            .put("iconId", OnlineTokenConditions.iconId(condition.getType(), condition.getIconId()));
+                            .put("iconId", TokenConditionIcons.iconId(condition.getType(), condition.getIconId()));
                 }
             }
         }

@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.service.RecentMaps;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;

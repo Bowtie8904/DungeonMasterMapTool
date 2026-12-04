@@ -1,0 +1,256 @@
+{
+ "id": "test-claimed-ward-card",
+ "name": "Test Claimed Ward",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Spend a Hope (or succeed on an attack) to ward yourself; allies can claim the ward too.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Claimed Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Shared Ward",
+       "name": "Test Shared Ward",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "text": "Halve physical damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "label": "Test Shared Ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "texts": {
+           "option": "Halve physical damage",
+           "name": "Test Shared Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Claimed Ward",
+     "chatButton": "Test Claimed Ward",
+     "roll": "Test Claimed Ward",
+     "reportTitle": "Test Claimed Ward"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-ward"
+     ]
+    }
+   },
+   {
+    "id": "action-use-claim-ward",
+    "label": "Gain the ward",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Shared Ward",
+       "name": "Test Shared Ward",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "text": "Halve physical damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "label": "Test Shared Ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "texts": {
+           "option": "Halve physical damage",
+           "name": "Test Shared Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Gain the ward",
+     "reportTitle": "Gain the ward"
+    }
+   },
+   {
+    "id": "trigger-use",
+    "label": "Successful attack: Test Claimed Ward",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Shared Ward",
+       "name": "Test Shared Ward",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Halve physical damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "label": "Test Shared Ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "texts": {
+           "option": "Halve physical damage",
+           "name": "Test Shared Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Successful attack: Test Claimed Ward",
+     "reportTitle": "{source} - Successful attack"
+    },
+    "invite": {
+     "rules": [
+      "trigger-use-claim-ward"
+     ]
+    }
+   },
+   {
+    "id": "trigger-use-claim-ward",
+    "label": "Within the ward: gain it",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Shared Ward",
+       "name": "Test Shared Ward",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "text": "Halve physical damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "label": "Test Shared Ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "texts": {
+           "option": "Halve physical damage",
+           "name": "Test Shared Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Within the ward: gain it",
+     "reportTitle": "Within the ward: gain it"
+    }
+   }
+  ]
+ }
+}

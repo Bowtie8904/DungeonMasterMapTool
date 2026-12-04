@@ -1,6 +1,7 @@
 package dmmt.ui;
 
 import java.time.Duration;
+import dmmt.fx.Icons;
 import dmmt.testkit.Fx;
 import dmmt.api.DmControlApi;
 import dmmt.model.DmProject.TokenDefinition;

@@ -1,10 +1,11 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.log.Log;
+import dmmt.model.Tuning;
 import dmmt.service.AppSettings;
 import dmmt.service.AppSettings.SettingInfo;
 import dmmt.service.AppSettings.SidebarSection;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;

@@ -2,10 +2,10 @@ package dmmt;
 
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.online.OnlineMeasurement;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.FrameProfiler;
-import dmmt.service.Tuning;
 import dmmt.ui.OnlineMeasurementOverlay;
 import dmmt.ui.TextBoxEditor;
 import java.util.ArrayList;

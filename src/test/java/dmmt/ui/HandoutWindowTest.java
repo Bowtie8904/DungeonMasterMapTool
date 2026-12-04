@@ -1,5 +1,7 @@
 package dmmt.ui;
 
+import dmmt.handout.HandoutSnapshot;
+import dmmt.handout.RecentHandouts;
 import dmmt.testkit.Fx;
 import dmmt.DungeonMasterMapToolApplication;
 import javafx.application.Platform;
@@ -64,7 +66,7 @@ class HandoutWindowTest {
             var window = new HandoutWindow(null, List.of(), () -> true, changes::incrementAndGet, closed::incrementAndGet);
             try {
                 Image first = new WritableImage(20, 30), second = new WritableImage(10, 10);
-                var snapshot = new HandoutWindow.Snapshot(List.of(first, second), 270, true, true, List.of(1));
+                var snapshot = new HandoutSnapshot(List.of(first, second), 270, true, true, List.of(1));
                 window.applySnapshot(snapshot);
                 assertEquals(0, changes.get());
                 invoke(window, "click", new Class<?>[]{int.class, boolean.class}, 0, false);

@@ -1,8 +1,7 @@
 package dmmt.render;
 
 import dmmt.model.DmProject;
-import dmmt.online.ActorTokenResources;
-import dmmt.online.OnlineTokenConditions;
+import dmmt.model.TokenConditionIcons;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
@@ -27,24 +26,24 @@ final class TokenDecorations {
     private final CanvasMapRenderer renderer;
     static final Map<String, Image> CONDITION_ICONS = new ConcurrentHashMap<>();
     String resourceCampaignId;
-    Map<String, ActorTokenResources> actorResources = Map.of();
+    Map<String, TokenResources> actorResources = Map.of();
 
     TokenDecorations(CanvasMapRenderer renderer) {
         this.renderer = renderer;
     }
 
-    void setActorResources(String campaignId, Map<String, ActorTokenResources> values) {
+    void setActorResources(String campaignId, Map<String, ? extends TokenResources> values) {
         resourceCampaignId = campaignId;
         actorResources = Map.copyOf(values);
     }
 
-    ActorTokenResources resourcesOf(DmProject.TokenInstance token) {
+    TokenResources resourcesOf(DmProject.TokenInstance token) {
         return token.getActorId() != null && resourceCampaignId != null && resourceCampaignId.equals(token.getCampaignId())
                 ? actorResources.get(token.getActorId()) : null;
     }
 
     /** HUD data for the DM canvas: player actor resources, or the adversary's marked HP/Stress and Difficulty. */
-    ActorTokenResources hudOf(DmProject project, DmProject.TokenInstance token) {
+    TokenResources hudOf(DmProject project, DmProject.TokenInstance token) {
         var resources = resourcesOf(token);
         if (resources != null) return resources;
         DmProject.TokenDefinition definition = project.getTokenDefinitions().get(token.getDefinitionId());
@@ -53,7 +52,7 @@ final class TokenDecorations {
 
     record TokenDecorationState(double x, double y, double size, double rotation, DmProject.TokenShape shape,
                                 boolean playerVisible, boolean nameVisible, String name,
-                                ActorTokenResources resources) {
+                                TokenResources resources) {
     }
 
     record TokenState(String id, double x, double y, double size, double rotation, String image, String color,
@@ -154,14 +153,14 @@ final class TokenDecorations {
     }
 
     /** DM-only HUD data for adversary tokens: marked HP/Stress slots and Difficulty in the shield. */
-    static ActorTokenResources adversaryResources(DmProject.TokenDefinition definition,
+    static TokenResources adversaryResources(DmProject.TokenDefinition definition,
                                                   DmProject.TokenInstance token) {
         var adversary = definition.getAdversary();
         if (adversary == null) return null;
         var state = token.getAdversaryState();
         int hp = Math.max(0, adversary.getMaxHp());
         int stress = Math.max(0, adversary.getMaxStress());
-        return new ActorTokenResources(
+        return new TokenResources.Values(
                 state == null ? 0 : Math.min(hp, Math.max(0, state.getMarkedHp())), hp,
                 state == null ? 0 : Math.min(stress, Math.max(0, state.getMarkedStress())), stress,
                 adversary.getDifficulty(), null);
@@ -238,7 +237,7 @@ final class TokenDecorations {
             String type = condition.getType();
             double bx = x + radius - badge / 2;
             double by = y - radius + badge / 2 + i * badge * .9;
-            String iconId = OnlineTokenConditions.iconId(type, condition.getIconId());
+            String iconId = TokenConditionIcons.iconId(type, condition.getIconId());
             gc.drawImage(conditionIcon(iconId), bx - badge / 2, by - badge / 2, badge, badge);
         }
     }

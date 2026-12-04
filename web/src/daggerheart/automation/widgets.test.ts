@@ -10,6 +10,17 @@ import { runRule } from '../../automation/runtime';
 import { FakeElement, installFakeDom, openDialog } from '../../test-support/fake-dom';
 import { amountDialog, inlineMessage, optionRowText, reportView, resourceReadOnly, rollOptionRow, rollTriggerButton,
   diceSelectionDialog, selectionDialog, sourceRow } from './widgets';
+import { sharedText } from '../text-catalog';
+import { noUsesLeftText, notEnoughTrackText, periodText, trackCountText } from '../texts';
+
+// The shown texts, built from the texts in use.
+const withCost = (text: string, cost: string) => sharedText('cost.withCost', { text, cost });
+const hope = trackCountText('hope', 1);
+const charge = (amount: number) => sharedText('cost.part', { amount, resource: 'Charge' });
+const counterText = (uses: number, usesMax: number, per: Reset) => sharedText('counter.text', { uses, usesMax, period: periodText(per) });
+const usesLeft = (uses: number, usesMax: number) => sharedText('option.usesLeft', { uses, usesMax });
+const spentPrefixed = (reason: string) => sharedText('blocked.withPrefix', { prefix: 'Spent:', reason });
+const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 const spark: Automation = { rules: [
   { id: 'setup', trigger: { type: 'passive' }, steps: [
@@ -75,9 +86,9 @@ describe('v2 source rows', () => {
     const input = resource.querySelector('input')!;
     expect([resource.text(), input.value, input.max, input.readOnly, input.title, input.ariaLabel])
       .toEqual(['Charge', '2', '3', true, resourceReadOnly(), 'Charge']);
-    expect([focus.tag, focus.className, focus.text(), focus.disabled]).toEqual(['button', 'small primary', 'Focus (1 Hope)', false]);
-    expect(group.ariaLabel).toBe('Spark limited actions');
-    expect(texts(group)).toEqual(['Unleash Burst (2 Charge)', '1/1 per long rest']);
+    expect([focus.tag, focus.className, focus.text(), focus.disabled]).toEqual(['button', 'small primary', withCost('Focus', hope), false]);
+    expect(group.ariaLabel).toBe(sharedText('widgets.limitedActionsAria', { label: 'Spark' }));
+    expect(texts(group)).toEqual([withCost('Unleash Burst', charge(2)), counterText(1, 1, 'longRest')]);
     expect((group.children[1] as FakeElement).className).toBe('muted usage-counter');
   });
 
@@ -89,7 +100,7 @@ describe('v2 source rows', () => {
       { id: 'b', label: 'Parry', trigger: { type: 'action' }, steps: [{ type: 'use', counter: 'source' }] },
     ] });
     const row = sourceRow(await sourceView(ctx, source, { actor: c.name }), 'Spark', async () => {}) as unknown as FakeElement;
-    expect(texts(row)).toEqual(['Strike', 'Parry', '2/2 per short rest']);
+    expect(texts(row)).toEqual(['Strike', 'Parry', counterText(2, 2, 'shortRest')]);
   });
 
   it('returns null without touching the row when a source has nothing for the sheet', async () => {
@@ -109,15 +120,15 @@ describe('v2 source rows', () => {
     });
     const view = await sourceView(ctx, source, { actor: c.name });
     expect(view.actions.map(action => [action.text, action.blocker, action.title])).toEqual([
-      ['Focus (1 Hope)', 'Not enough Hope', 'Not enough Hope'],
-      ['Unleash Burst (2 Charge)', 'No uses left until a long rest', 'Spent: No uses left until a long rest'],
+      [withCost('Focus', hope), notEnoughTrackText('hope'), notEnoughTrackText('hope')],
+      [withCost('Unleash Burst', charge(2)), noUsesLeftText('longRest'), spentPrefixed(noUsesLeftText('longRest'))],
     ]);
     const run = vi.fn(async () => {});
     const row = sourceRow(view, 'Spark', run) as unknown as FakeElement;
     const buttons = row.buttons();
     expect(buttons.map(button => [button.disabled, button.title])).toEqual([
-      [true, 'Not enough Hope'], [true, 'Spent: No uses left until a long rest']]);
-    expect(texts(row.querySelector('span')!)).toContain('0/1 per long rest');
+      [true, notEnoughTrackText('hope')], [true, spentPrefixed(noUsesLeftText('longRest'))]]);
+    expect(texts(row.querySelector('span')!)).toContain(counterText(0, 1, 'longRest'));
     buttons[0].disabled = false;
     await buttons[0].click();
     expect(run).not.toHaveBeenCalled();
@@ -129,13 +140,13 @@ describe('v2 source rows', () => {
     let release!: () => void;
     const run = vi.fn(() => new Promise<void>(resolve => { release = resolve; }));
     const row = sourceRow(await sourceView(ctx, source, { actor: c.name }), 'Spark', run) as unknown as FakeElement;
-    const focus = row.buttons('Focus (1 Hope)')[0];
+    const focus = row.buttons(withCost('Focus', hope))[0];
     const first = focus.click();
     expect(focus.disabled).toBe(true);
     focus.disabled = false;
     void focus.click();
     expect(run).toHaveBeenCalledOnce();
-    expect(run.mock.calls[0]).toEqual([expect.objectContaining({ text: 'Focus (1 Hope)' })]);
+    expect(run.mock.calls[0]).toEqual([expect.objectContaining({ text: withCost('Focus', hope) })]);
     release();
     await first;
     expect(focus.disabled).toBe(false);
@@ -150,15 +161,15 @@ describe('v2 roll rows', () => {
     const { c, ctx, sources } = setup();
     const views = await rollOptionViews(ctx, sources, event(), { actor: ctx.actor }, () => ({ actor: c.name }));
     expect(views.map(view => [view.name, optionRowText(view), view.detail, view.checked, view.disabled])).toEqual([
-      ['Spark', ' - Boost (+2) +1d4 (1 Charge)', 'When it matters. (2/2 left)', true, false],
-      ['Steady', ' - Hold firm (-1)', 'Required', true, true],
+      ['Spark', ` - Boost (+2) +1d4 (${charge(1)})`, `When it matters. ${usesLeft(2, 2)}`, true, false],
+      ['Steady', ' - Hold firm (-1)', sentence(sharedText('option.note.required')), true, true],
     ]);
     const changes: boolean[] = [];
     const { row, input } = rollOptionRow(views[0], checked => changes.push(checked));
     const fake = row as unknown as FakeElement;
     expect(fake.className).toBe('dh-roll-option-row');
     expect(fake.querySelector('b')!.text()).toBe('Spark');
-    expect(fake.querySelector('small')!.text()).toBe('When it matters. (2/2 left)');
+    expect(fake.querySelector('small')!.text()).toBe(`When it matters. ${usesLeft(2, 2)}`);
     await (input as unknown as FakeElement).toggle(false);
     expect(changes).toEqual([false]);
     expect((rollOptionRow(views[1]).input as unknown as FakeElement).disabled).toBe(true);
@@ -168,10 +179,10 @@ describe('v2 roll rows', () => {
     installFakeDom();
     const { c, ctx, sources } = setup(spark, sheet => setUsed(sheet, 'boost', 2, 'session'));
     const [boost] = await rollOptionViews(ctx, sources, event(), { actor: ctx.actor }, () => ({ actor: c.name }));
-    expect([boost.checked, boost.disabled, boost.blocker, boost.detail]).toEqual([false, true, 'No uses left this session', 'When it matters. (0/2 left)']);
+    expect([boost.checked, boost.disabled, boost.blocker, boost.detail]).toEqual([false, true, noUsesLeftText('session'), `When it matters. ${usesLeft(0, 2)}`]);
     const row = rollOptionRow(boost).row as unknown as FakeElement;
     expect(row.querySelectorAll('small').map(node => [node.className, node.text()])).toEqual([
-      ['muted', 'When it matters. (0/2 left)'], ['error', 'No uses left this session']]);
+      ['muted', `When it matters. ${usesLeft(0, 2)}`], ['error', noUsesLeftText('session')]]);
   });
 
   it('renders after-roll triggers as section-styled buttons with costs', async () => {
@@ -181,7 +192,7 @@ describe('v2 roll rows', () => {
     const views = await rollTriggerViews(ctx, sources, roll, { actor: ctx.actor }, () => ({ actor: c.name }));
     const run = vi.fn(async () => {});
     const buttons = views.map(view => rollTriggerButton(view, run) as unknown as FakeElement);
-    expect(buttons.map(button => [button.className, button.text()])).toEqual([['small primary', 'Recover (1 Hope)'], ['small related', 'Echo']]);
+    expect(buttons.map(button => [button.className, button.text()])).toEqual([['small primary', withCost('Recover', hope)], ['small related', 'Echo']]);
     await buttons[0].click();
     expect(run).toHaveBeenCalledWith(views[0]);
   });
@@ -206,7 +217,7 @@ describe('v2 dialogs and messages', () => {
     expect(dialog.querySelectorAll('input').map(input => [input.type, input.checked])).toEqual([['radio', true], ['radio', false], ['radio', false]]);
     dialog.querySelectorAll('input')[0].checked = false;
     dialog.querySelectorAll('input')[1].checked = true;
-    await dialog.buttons('Continue')[0].click();
+    await dialog.buttons(sharedText('dialog.continue'))[0].click();
     expect(await single).toEqual(['b']);
     expect(openDialog(body)).toBeUndefined();
 
@@ -215,23 +226,23 @@ describe('v2 dialogs and messages', () => {
     const inputs = dialog.querySelectorAll('input');
     expect(inputs.map(input => input.type)).toEqual(['checkbox', 'checkbox', 'checkbox']);
     inputs[0].checked = true;
-    await dialog.buttons('Continue')[0].click();
-    expect(dialog.querySelector('[role="alert"]')!.text()).toBe('Select exactly 2.');
+    await dialog.buttons(sharedText('dialog.continue'))[0].click();
+    expect(dialog.querySelector('[role="alert"]')!.text()).toBe(sharedText('widgets.select.count', { count: sharedText('widgets.count.exactly', { min: 2 }) }));
     expect(dialog.open).toBe(true);
     inputs[2].checked = true;
-    await dialog.buttons('Continue')[0].click();
+    await dialog.buttons(sharedText('dialog.continue'))[0].click();
     expect(await several).toEqual(['a', 'c']);
   });
 
   it('resolves undefined when a selection is cancelled and blocks impossible selections', async () => {
     const { body } = installFakeDom();
     const cancelled = selectionDialog({ title: 'Pick', prompt: 'Choose', items: [{ id: 'a', label: 'Ash' }], min: 1, max: 1 });
-    await openDialog(body)!.buttons('Cancel')[0].click();
+    await openDialog(body)!.buttons(sharedText('dialog.cancel'))[0].click();
     expect(await cancelled).toBeUndefined();
     const empty = selectionDialog({ title: 'Pick', prompt: 'Choose', items: [], min: 1, max: 1 });
     const dialog = openDialog(body)!;
-    expect(dialog.text()).toContain('Nothing is available to choose.');
-    expect(dialog.buttons('Continue')[0].disabled).toBe(true);
+    expect(dialog.text()).toContain(sharedText('widgets.select.nothing'));
+    expect(dialog.buttons(sharedText('dialog.continue'))[0].disabled).toBe(true);
     dialog.close();
     expect(await empty).toBeUndefined();
   });
@@ -244,14 +255,14 @@ describe('v2 dialogs and messages', () => {
     expect([input.value, input.min, input.max, input.ariaLabel]).toEqual(['1', '1', '3', 'How many tokens?']);
     for (const value of ['4', '1.5', '']) {
       input.value = value;
-      await dialog.buttons('Continue')[0].click();
-      expect(dialog.querySelector('[role="alert"]')!.text()).toBe('Enter a whole number from 1 to 3.');
+      await dialog.buttons(sharedText('dialog.continue'))[0].click();
+      expect(dialog.querySelector('[role="alert"]')!.text()).toBe(sharedText('widgets.amount.range', { min: 1, max: 3 }));
     }
     input.value = '3';
-    await dialog.buttons('Continue')[0].click();
+    await dialog.buttons(sharedText('dialog.continue'))[0].click();
     expect(await amount).toBe(3);
     const cancelled = amountDialog({ title: 'Spend', prompt: 'How many?', min: 0, max: 0 });
-    await openDialog(body)!.buttons('Cancel')[0].click();
+    await openDialog(body)!.buttons(sharedText('dialog.cancel'))[0].click();
     expect(await cancelled).toBeUndefined();
   });
 
@@ -264,11 +275,11 @@ describe('v2 dialogs and messages', () => {
     let buttons = dialog.querySelectorAll('button.roll-die');
     expect(buttons.map(button => button.ariaLabel)).toEqual(['Hope, die 1: d12, rolled 3', 'Fear, die 2: d12, rolled 9',
       'Advantage, die 3: d6, rolled 2, discarded']);
-    expect(dialog.buttons('Apply')[0].disabled).toBe(true);
+    expect(dialog.buttons(sharedText('dialog.apply'))[0].disabled).toBe(true);
     await buttons[0].click();
     await buttons[1].click();
     expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
-    await dialog.buttons('Apply')[0].click();
+    await dialog.buttons(sharedText('dialog.apply'))[0].click();
     expect(await single).toEqual([1]);
 
     const several = diceSelectionDialog({ title: 'Reroll', prompt: 'Pick two', dice, min: 2, max: 2 });
@@ -279,13 +290,13 @@ describe('v2 dialogs and messages', () => {
     await buttons[1].click();
     expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true']);
     await buttons[2].click();
-    expect(dialog.buttons('Apply')[0].disabled).toBe(true);
+    expect(dialog.buttons(sharedText('dialog.apply'))[0].disabled).toBe(true);
     await buttons[1].click();
-    await dialog.buttons('Apply')[0].click();
+    await dialog.buttons(sharedText('dialog.apply'))[0].click();
     expect(await several).toEqual([0, 1]);
 
     const cancelled = diceSelectionDialog({ title: 'Reroll', prompt: 'Pick', dice, min: 1, max: 1 });
-    await openDialog(body)!.buttons('Cancel')[0].click();
+    await openDialog(body)!.buttons(sharedText('dialog.cancel'))[0].click();
     expect(await cancelled).toBeUndefined();
   });
 });
@@ -319,7 +330,7 @@ describe('v2 mode display and mode reports', () => {
     expect(field.text()).toBe('Elemental formBlazing Form');
     expect(field.querySelectorAll('output')[0].ariaLabel).toBe('Elemental form');
     expect(actionReport(ctx, source, attunement.rules[0], result, { actor: c.name }).lines)
-      .toEqual(['spent 1 Hope', 'entered Blazing Form']);
+      .toEqual([sharedText('report.spent', { cost: hope }), sharedText('report.mode.entered', { effect: 'Blazing Form' })]);
   });
 
   it('reports leaving the previous mode when switching and when cleared', async () => {
@@ -333,9 +344,10 @@ describe('v2 mode display and mode reports', () => {
     const fire = await run(ctx.state, 'attune', 'Fire');
     const frost = await run(fire.state, 'attune', 'Frost');
     expect(actionReport({ ...ctx, state: fire.state }, source, attunement.rules[0], frost, { actor: c.name }).lines)
-      .toEqual(['spent 1 Hope', 'left Blazing Form', 'entered Rime Form']);
+      .toEqual([sharedText('report.spent', { cost: hope }), sharedText('report.effect.left', { effect: 'Blazing Form' }),
+        sharedText('report.mode.entered', { effect: 'Rime Form' })]);
     const released = await run(frost.state, 'release');
-    expect(actionReport({ ...ctx, state: frost.state }, source, attunement.rules[1], released, { actor: c.name }).lines).toEqual(['left Rime Form']);
+    expect(actionReport({ ...ctx, state: frost.state }, source, attunement.rules[1], released, { actor: c.name }).lines).toEqual([sharedText('report.effect.left', { effect: 'Rime Form' })]);
     expect(released.state.sources[source.key].modes).toEqual({});
     expect(await sourceView({ ...ctx, state: released.state }, source, { actor: c.name })).toMatchObject({ modes: [] });
   });
@@ -346,6 +358,6 @@ describe('v2 mode display and mode reports', () => {
     const { c, source, ctx } = setup(explicit);
     const result = await runRule({ ...ctx, createId: () => 'fx', interactions: { choose: () => ['Frost'] } }, source, 'attune');
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    expect(actionReport(ctx, source, explicit.rules[0], result, { actor: c.name }).lines).toEqual(['spent 1 Hope', 'Attuned to Frost']);
+    expect(actionReport(ctx, source, explicit.rules[0], result, { actor: c.name }).lines).toEqual([sharedText('report.spent', { cost: hope }), 'Attuned to Frost']);
   });
 });

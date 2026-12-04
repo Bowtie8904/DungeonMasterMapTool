@@ -8,6 +8,7 @@ import type { Automation, Step } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { sharedText } from './text-catalog';
 
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '1d8', hands: 1, tier: 1 };
 
@@ -32,7 +33,7 @@ async function damageRequest(automation: Automation): Promise<RollRequest> {
   const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
   for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input[type="checkbox"]')!.toggle(true);
   await settle();
-  await dialog.buttons('Roll to chat')[0].click();
+  await dialog.buttons(sharedText('rollDialog.go'))[0].click();
   await settle();
   expect(rolls).toHaveLength(1);
   return rolls[0];

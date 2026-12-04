@@ -5,6 +5,7 @@
  "label": "Ancestries",
  "order": [
   "test-ancestry",
-  "test-other-ancestry"
+  "test-other-ancestry",
+  "test-step-zoo-ancestry"
  ]
 }

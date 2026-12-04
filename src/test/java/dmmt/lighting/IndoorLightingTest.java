@@ -1,9 +1,9 @@
 package dmmt.lighting;
 
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.service.FogService;
 import dmmt.render.PerformanceMode;
-import dmmt.service.Tuning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

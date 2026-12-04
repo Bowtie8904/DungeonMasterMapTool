@@ -1,6 +1,6 @@
 package dmmt;
 
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import javafx.application.Platform;
 import javafx.scene.image.Image;
 import javafx.stage.Modality;

@@ -5,7 +5,7 @@ import { duplicateProblem, entryChecks, hostChecks, stepChain, validateEntry } f
 import {
   addRule, addStep, automationSources, duplicateRule, EntryModel, freshIds, getAt, removeAt, renameRule, setAt, textNamesFor, textsNaming,
 } from './model';
-import { catalogFiles } from '../test-support/entry-catalog';
+import { testCatalogFiles as catalogFiles } from '../test-support/test-catalogs';
 
 const card = () => ({
   id: 'test-card', name: 'Test Card', cardType: 'Ability', domain: 'Bone', level: 1, recall: 0, text: 'Spend Hope.',
@@ -87,7 +87,7 @@ describe('editor model', () => {
     expect(model.get('/automation/rules/0/steps/1/text')).toBe('Bone Trick helps.');
   });
 
-  it('duplicates every maintained behaviour into an entry the validator accepts, with its own internal names', () => {
+  it('duplicates every test catalog behaviour (the step zoo has every step type) into an entry the validator accepts, with its own internal names', () => {
     const failed: string[] = [];
     const blocked: string[] = [];
     let count = 0;
@@ -106,10 +106,10 @@ describe('editor model', () => {
         });
       }
     }
-    expect(count).toBeGreaterThan(1500);
     expect(failed).toEqual([]);
-    console.log(`CE4 duplicate: ${count - blocked.length} of ${count} maintained behaviours can be copied; ${blocked.length} set up something an entry has once`);
-    expect(blocked.length).toBeLessThan(count / 10);
+    // Both paths run: most behaviours copy, and the ones that set up something an entry has once are refused.
+    expect(blocked.length).toBeGreaterThan(0);
+    expect(count - blocked.length).toBeGreaterThan(blocked.length);
   }, 120_000);
 
   it('gives a copied behaviour fresh declarations and makes its own references follow', () => {
@@ -139,7 +139,7 @@ describe('editor model', () => {
       '/steps/1/then/0/text', '/steps/2/unavailable', '/steps/3/effect/text']);
   });
 
-  it('renames every maintained behaviour, updating every suggested text, into a valid entry with every formula unchanged', () => {
+  it('renames every test catalog behaviour, updating every suggested text, into a valid entry with every formula unchanged', () => {
     /** Every formula (`expr`) and every string a formula may find things by (effect names and keys, option ids) of an entry. */
     const identities = (value: unknown, at = '', out: string[] = []): string[] => {
       if (Array.isArray(value)) value.forEach((item, i) => identities(item, `${at}/${i}`, out));
@@ -169,7 +169,7 @@ describe('editor model', () => {
         });
       }
     }
-    expect(renamed).toBeGreaterThan(500);
+    expect(renamed).toBeGreaterThan(0);
     expect(failed).toEqual([]);
   }, 120_000);
 

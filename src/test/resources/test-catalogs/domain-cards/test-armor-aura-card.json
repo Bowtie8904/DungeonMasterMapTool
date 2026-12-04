@@ -1,0 +1,86 @@
+{
+ "id": "test-armor-aura-card",
+ "name": "Test Armor Aura",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Mark a Stress: the target reduces severity by one more threshold when marking armor; ends when it prevents all HP marking.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Armor Aura",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Armor Aura",
+       "name": "Test Armor Aura",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSourceEverywhere",
+       "text": "Reduce severity by one more threshold when you mark an Armor Slot.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-aura",
+          "label": "Test Armor Aura",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "steps": [
+           {
+            "type": "damageGate",
+            "gate": "armorMarked"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "armorSeverity",
+            "amount": 1
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
+            },
+            "then": [
+             {
+              "type": "removeEffect",
+              "key": "Test Armor Aura"
+             }
+            ]
+           }
+          ],
+          "texts": {
+           "option": "Reduce severity by one more threshold",
+           "name": "Test Armor Aura"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Armor Aura",
+     "chatButton": "Test Armor Aura",
+     "roll": "Test Armor Aura",
+     "reportTitle": "Test Armor Aura"
+    }
+   }
+  ]
+ }
+}

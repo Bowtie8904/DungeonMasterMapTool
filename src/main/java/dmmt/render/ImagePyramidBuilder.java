@@ -1,7 +1,7 @@
 package dmmt.render;
 
 import dmmt.log.Log;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import dmmt.service.WorkScheduler;
 
 import java.awt.image.BufferedImage;

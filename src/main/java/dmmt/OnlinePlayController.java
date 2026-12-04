@@ -2,8 +2,8 @@ package dmmt;
 
 import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
-import dmmt.ui.Icons;
+import dmmt.model.Tuning;
+import dmmt.fx.Icons;
 import dmmt.ui.MapBrowser;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;

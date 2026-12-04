@@ -1,0 +1,45 @@
+{
+ "id": "test-armor-given-watch",
+ "name": "Test Armor Given Watch",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 12,
+  "severe": 30
+ },
+ "feature": {
+  "name": "Test Given Watch",
+  "text": "When your Hope drops to 0 while you wear this armor, clear an Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "zero-hope-clear-armor",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "actor.tracks.hope.current == 0"
+     },
+     "edge": "enter",
+     "given": {
+      "expr": "equipped(\"armor\", source.id)"
+     }
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "armor"
+      },
+      "operation": "clear",
+      "amount": 1
+     }
+    ],
+    "label": "Test Armor Given Watch",
+    "texts": {
+     "reportTitle": "Test Armor Given Watch"
+    }
+   }
+  ]
+ }
+}

@@ -1,8 +1,8 @@
 package dmmt.online;
 
+import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;

@@ -400,7 +400,7 @@ class RemoteEditorIntegrationTest {
                 var f = fixture.get();
                 var window = (dmmt.ui.HandoutWindow) f.client.handoutWindow;
                 assertNull(get(window, "recents"), "Remote board must not open the standalone client recent library.");
-                window.applySnapshot(new dmmt.ui.HandoutWindow.Snapshot(
+                window.applySnapshot(new dmmt.handout.HandoutSnapshot(
                         java.util.List.of(new javafx.scene.image.WritableImage(12, 8)), 90, true, true, java.util.List.of(0)));
                 f.client.handoutsChanged();
             });
@@ -524,7 +524,7 @@ class RemoteEditorIntegrationTest {
             assertEquals(80, ((dmmt.render.CanvasMapRenderer.LaserPoint) receivedClient.getLast()).x());
             assertEquals(1, ((java.util.List<?>) f.host.app.playerWindow.laserTrail).size());
             var hostSettings = (AppSettings) f.host.app.preferences;
-            int priorTrail = dmmt.service.Tuning.LASER_TRAIL_MS.get();
+            int priorTrail = dmmt.model.Tuning.LASER_TRAIL_MS.get();
             try {
                 hostSettings.applyEdit("laser.trailMs", "0");
                 Thread.sleep(2);
@@ -774,7 +774,7 @@ class RemoteEditorIntegrationTest {
         };
         if (includeHandouts) {
             var localHandout = new dmmt.ui.HandoutWindow(null, java.util.List.of(), () -> true, () -> {}, () -> {});
-            localHandout.applySnapshot(new dmmt.ui.HandoutWindow.Snapshot(
+            localHandout.applySnapshot(new dmmt.handout.HandoutSnapshot(
                     java.util.List.of(new javafx.scene.image.WritableImage(7, 5)), 0, false, false, null));
             client.handoutWindow = localHandout;
         }

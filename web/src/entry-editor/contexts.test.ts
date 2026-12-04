@@ -1,6 +1,6 @@
 // The descriptors' placements (which rule kinds a step may appear in, directly or nested, with or without an "Only if"
-// condition, in which categories) agree with the validator. The validator runs on maintained steps (each with the declarations its
-// entry makes and the steps before it) and on every step's new-step default, placed in a rule of every kind; a context rejection
+// condition, in which categories) agree with the validator. The validator runs on the test catalogs' steps (each with the declarations
+// its entry makes and the steps before it; the test-step-zoo entries hold a sample of every step type) and on every step's new-step default, placed in a rule of every kind; a context rejection
 // at the step means "not allowed there", a fully valid rule means "allowed there".
 import { describe, expect, it } from 'vitest';
 import { fillRuleTexts, fillStepTexts } from '../automation/required-texts';
@@ -9,7 +9,8 @@ import { REST_EVENTS, TRIGGER_EVENTS, type Category, type Rule, type Trigger } f
 import { validateCatalog } from '../automation/validate';
 import { stepUnavailable, placeOf, ruleContext } from './contexts';
 import { STEPS } from './descriptors';
-import { catalogFiles, rulesOf, stepsIn } from '../test-support/entry-catalog';
+import { rulesOf, stepsIn } from '../test-support/catalog-rules';
+import { testCatalogFiles } from '../test-support/test-catalogs';
 import type { Placement, RuleContext } from './types';
 
 type Json = Record<string, unknown>;
@@ -56,7 +57,7 @@ function supportOf(automation: Json, sample: Json): Json[] {
 const MAX_SAMPLES = 10;
 const samples = new Map<string, Sample[]>();
 const seen = new Set<string>();
-for (const file of catalogFiles())
+for (const file of testCatalogFiles())
   for (const { automation, rule } of rulesOf(file))
     stepsIn(rule.steps, (step, topLevel, index) => {
       const type = step.type as string;
@@ -195,9 +196,9 @@ describe('step picker availability', () => {
     expect(stepUnavailable('consumeItem', placeOf({ trigger: { type: 'action' } }, false, 'consumables'))).toBeUndefined();
   });
 
-  it('keeps the steps of the validator\'s own example consistent: a maintained step is never disabled where it is', () => {
+  it('never disables a test catalog step where it is (the step zoo holds every step type)', () => {
     const problems: string[] = [];
-    for (const file of catalogFiles())
+    for (const file of testCatalogFiles())
       for (const { rule, nested } of rulesOf(file)) {
         if (nested) continue;
         const r = rule as unknown as Rule;

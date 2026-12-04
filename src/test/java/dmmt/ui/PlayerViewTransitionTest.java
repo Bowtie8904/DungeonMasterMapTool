@@ -1,12 +1,12 @@
 package dmmt.ui;
 
+import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
 import dmmt.DungeonMasterMapToolApplication;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.service.ProjectService;
 import dmmt.service.AppSettings;
-import dmmt.service.Tuning;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;

@@ -1,6 +1,6 @@
 package dmmt.lighting;
 
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 
 import java.util.Arrays;
 

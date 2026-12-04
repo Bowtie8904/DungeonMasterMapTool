@@ -1,8 +1,8 @@
 package dmmt.remote;
 
+import dmmt.model.Tuning;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
-import dmmt.service.Tuning;
 import dmmt.render.OverlayTextures;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

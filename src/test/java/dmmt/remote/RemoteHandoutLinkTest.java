@@ -1,7 +1,7 @@
 package dmmt.remote;
 
+import dmmt.handout.HandoutSnapshot;
 import dmmt.testkit.Fx;
-import dmmt.ui.HandoutWindow;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class RemoteHandoutLinkTest
     {
         try (var f = new Fixture())
         {
-            var recents = new dmmt.ui.RecentHandouts(directory.resolve("recents"));
+            var recents = new dmmt.handout.RecentHandouts(directory.resolve("recents"));
             String id = recents.add(new WritableImage(300, 200), 100);
             f.host.configureLibrary(new RemoteHandoutLibrary(() -> recents, f.hostStore, directory.resolve("library")), () -> 100);
             var displayed = new AtomicReference<java.util.Map<String, javafx.scene.image.Image>>();
@@ -102,7 +102,7 @@ class RemoteHandoutLinkTest
             f.link.tick();
             f.drain();
             f.duringUpload = () -> {
-                f.hostBoard.set(new HandoutWindow.Snapshot(List.of(), 270, false, false, null));
+                f.hostBoard.set(new HandoutSnapshot(List.of(), 270, false, false, null));
                 f.host.changed();
             };
             f.link.changed(imageSnapshot());
@@ -131,7 +131,7 @@ class RemoteHandoutLinkTest
             assertEquals(0, f.applied);
             assertTrue(f.sent.isEmpty());
             assertTrue(f.notices.stream().anyMatch(s -> s.contains("upload failed")));
-            f.hostBoard.set(new HandoutWindow.Snapshot(List.of(new WritableImage(4, 4)), 0, false, true, null));
+            f.hostBoard.set(new HandoutSnapshot(List.of(new WritableImage(4, 4)), 0, false, true, null));
             f.host.changed();
             f.drain();
             f.link.tick();
@@ -167,9 +167,9 @@ class RemoteHandoutLinkTest
         }
     }
 
-    private static HandoutWindow.Snapshot imageSnapshot()
+    private static HandoutSnapshot imageSnapshot()
     {
-        return new HandoutWindow.Snapshot(List.of(new WritableImage(8, 6)), 90, true, true, List.of(0));
+        return new HandoutSnapshot(List.of(new WritableImage(8, 6)), 90, true, true, List.of(0));
     }
 
     private final class Fixture implements AutoCloseable
@@ -179,9 +179,9 @@ class RemoteHandoutLinkTest
         final List<String> notices = new ArrayList<>();
         final List<RemoteHandouts.Request> sent = new ArrayList<>();
         final List<RemoteAssetStore.AssetDescriptor> downloads = new ArrayList<>();
-        final AtomicReference<HandoutWindow.Snapshot> hostBoard = new AtomicReference<>(
-                new HandoutWindow.Snapshot(List.of(), 0, false, false, null));
-        final AtomicReference<HandoutWindow.Snapshot> clientBoard = new AtomicReference<>(hostBoard.get());
+        final AtomicReference<HandoutSnapshot> hostBoard = new AtomicReference<>(
+                new HandoutSnapshot(List.of(), 0, false, false, null));
+        final AtomicReference<HandoutSnapshot> clientBoard = new AtomicReference<>(hostBoard.get());
         final RemoteAssetStore hostStore = new RemoteAssetStore(directory.resolve("host"), 1_048_576, 16_777_216, 1_048_576);
         final RemoteAssetStore clientStore = new RemoteAssetStore(directory.resolve("client"), 1_048_576, 16_777_216, 1_048_576);
         int applied, uploads;

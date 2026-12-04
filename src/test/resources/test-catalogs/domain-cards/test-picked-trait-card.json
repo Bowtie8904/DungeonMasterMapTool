@@ -1,0 +1,78 @@
+{
+ "id": "test-picked-trait-card",
+ "name": "Test Picked Trait",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 2,
+ "recall": 1,
+ "text": "When you make a successful attack with a weapon, add your Finesse or your Agility to the damage roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-finesse",
+    "label": "Test Picked Trait",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Damage bonus trait",
+      "as": "trait",
+      "min": 1,
+      "max": 1,
+      "options": [
+       {
+        "id": "Finesse",
+        "label": "Finesse",
+        "detail": {
+         "expr": "actor.stats.traits.Finesse"
+        }
+       },
+       {
+        "id": "Agility",
+        "label": "Agility",
+        "detail": {
+         "expr": "actor.stats.traits.Agility"
+        }
+       }
+      ],
+      "inline": {
+       "default": {
+        "expr": "(actor.stats.traits.Finesse >= actor.stats.traits.Agility) ? \"Finesse\" : (\"Agility\")"
+       },
+       "ariaLabel": "Damage bonus trait"
+      }
+     },
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "coalesce(first(results.trait), \"Finesse\") == \"Finesse\" ? actor.stats.traits.Finesse : (actor.stats.traits.Agility)"
+      }
+     }
+    ],
+    "description": "Successful attack with a weapon.",
+    "texts": {
+     "option": "Add your Finesse or Agility to damage",
+     "name": "Test Picked Trait",
+     "applied": "Test Picked Trait"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "finesse",
+     "optionValue": 0,
+     "selectionGroup": "test-picked-trait"
+    },
+    "condition": {
+     "expr": "event.roll.weapon && !contains(event.roll.tags, \"spelldamage\")"
+    }
+   }
+  ]
+ }
+}

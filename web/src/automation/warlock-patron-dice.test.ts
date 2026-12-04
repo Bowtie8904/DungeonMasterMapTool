@@ -15,6 +15,11 @@ import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 import FIXTURES from '../test-support/fixtures/automation/warlock-patron-dice.json';
+import { sharedText } from '../daggerheart/text-catalog';
+import { noUsesLeftText } from '../daggerheart/texts';
+
+/** The generated cost line of `amount` Favor. */
+const spentFavor = (amount: number) => sharedText('report.spent', { cost: sharedText('cost.part', { amount, resource: 'Favor' }) });
 
 const rule = (automation: Automation, id: string) => automation.rules.find(item => item.id === id)!;
 
@@ -126,7 +131,7 @@ describe('the staged result follows the Warlock rules', () => {
     expect(result.state.actors.self.tracks.hp.marked).toBe(expected.hpOn);
     // The cost line is generated ("spent N Favor"); the rest of the lines are the rule's own.
     expect(report.lines.slice(1)).toEqual(expected.lines);
-    expect(report.lines[0]).toBe(`spent ${mode === 'vengeance' ? 1 : amount} Favor`);
+    expect(report.lines[0]).toBe(spentFavor(mode === 'vengeance' ? 1 : amount));
   });
 
   it('heal stops at the healing floor of permanently marked HP and locked HP', async () => {
@@ -153,7 +158,7 @@ describe('the staged result follows the Warlock rules', () => {
     const again = source(used, 'Deathless Embrace');
     const v2 = await ruleBlocker(sheetContext(used, { sources: sheetSources(used).sources }), again, rule(again.automation, 'action-use'));
     // The blocker of a spent once-per-rest use.
-    expect(v2).toBe('No uses left until a rest');
+    expect(v2).toBe(noUsesLeftText('rest'));
   });
 
   it('rejects an amount outside 1..max (the dialog bounds), without paying anything', async () => {
@@ -197,7 +202,7 @@ describe('Diminish My Foes roll trigger', () => {
     const posted = rollEventData(rollEventContext({ kind: 'action', tags: ['action'] }), { total: 15, duality: { hope: 10, fear: 3 } });
     const { result, report } = await run(c, 'Diminish My Foes', 'trigger-use', 2, [], posted);
     expect(result.state.pools?.favor).toBe(10);
-    expect(report.lines).toEqual(['spent 2 Favor', 'After a successful action roll with Hope, the target marks 2 Stress.']);
+    expect(report.lines).toEqual([spentFavor(2), 'After a successful action roll with Hope, the target marks 2 Stress.']);
   });
 });
 

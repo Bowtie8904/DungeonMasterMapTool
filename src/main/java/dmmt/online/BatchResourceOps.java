@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.CompanionDeclarations;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.text.TextTemplates;
 
 import java.util.ArrayList;
 import java.util.List;

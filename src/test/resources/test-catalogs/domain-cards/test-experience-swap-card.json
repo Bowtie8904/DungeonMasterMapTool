@@ -1,0 +1,46 @@
+{
+ "id": "test-experience-swap-card",
+ "name": "Test Experience Swap",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "When you use an Experience, mark a Stress instead of spending Hope and double the Experience.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-swap",
+    "label": "Test Experience Swap",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "experienceCost",
+      "resource": "stress",
+      "multiplier": 2
+     }
+    ],
+    "description": "Requires an Experience.",
+    "texts": {
+     "option": "Mark a Stress instead of spending Hope; double the Experience",
+     "name": "Test Experience Swap",
+     "applied": "Test Experience Swap"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "swap"
+    }
+   }
+  ]
+ }
+}

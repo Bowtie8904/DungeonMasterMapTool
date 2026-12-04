@@ -9,7 +9,7 @@ import dmmt.service.MapLibraryService;
 import dmmt.service.MultiLevelService;
 import dmmt.service.ProjectService;
 import dmmt.ui.Dialogs;
-import dmmt.ui.Icons;
+import dmmt.fx.Icons;
 import dmmt.ui.LevelListDialog;
 import dmmt.ui.LevelPreviewCache;
 import dmmt.ui.MapBrowser;

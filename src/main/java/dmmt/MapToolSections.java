@@ -2,11 +2,11 @@ package dmmt;
 
 import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorTool;
+import dmmt.fx.Icons;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.ui.ControlSection;
-import dmmt.ui.Icons;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;

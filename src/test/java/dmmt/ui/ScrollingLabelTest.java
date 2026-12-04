@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.testkit.Fx;
 import javafx.animation.Animation;
 import javafx.animation.Timeline;

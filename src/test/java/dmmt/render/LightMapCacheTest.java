@@ -1,10 +1,10 @@
 package dmmt.render;
 
+import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
 import java.time.Duration;
 import dmmt.lighting.LightingEngine;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;

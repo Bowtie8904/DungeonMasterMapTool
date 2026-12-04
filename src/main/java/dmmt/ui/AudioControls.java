@@ -1,14 +1,16 @@
 package dmmt.ui;
 
-import dmmt.api.ControlTooltips;
 import dmmt.audio.AudioCategory;
 import dmmt.audio.AudioEngine;
 import dmmt.audio.AudioKind;
 import dmmt.audio.AudioLibraryService;
 import dmmt.audio.AudioTrack;
 import dmmt.audio.JavaFxAudioOutput;
+import dmmt.fx.ControlTooltips;
+import dmmt.fx.Icons;
+import dmmt.model.Tuning;
+import dmmt.remote.RemoteAudio;
 import dmmt.service.AppSettings;
-import dmmt.service.Tuning;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -36,7 +38,7 @@ import java.util.function.Supplier;
  * the {@link AudioOverlay} and their shared update loop. Everything audio-related hangs off this one class so the
  * feature can be left out entirely when {@code audio.enabled} is false.
  */
-public final class AudioControls {
+public final class AudioControls implements RemoteAudio.Controls {
     private static final dmmt.log.Log LOG = dmmt.log.Log.of(AudioControls.class);
     private final AppSettings settings;
     private final Supplier<Window> owner;
@@ -115,10 +117,12 @@ public final class AudioControls {
         return AppSettings.resolveConfiguredFolder(AppSettings.resolveFile(), Tuning.AUDIO_FOLDER.get(), "dmmap-audio");
     }
 
+    @Override
     public AudioLibraryService library() {
         return library;
     }
 
+    @Override
     public AudioEngine engine() {
         return engine;
     }
@@ -371,6 +375,7 @@ public final class AudioControls {
     // ---- Library and playback state ----
 
     /** Rebuilds the overlay rings and the per-entry API endpoints after the library changed. */
+    @Override
     public void refreshLibraryChoices() {
         engine.refreshEffectLooping();
         overlay.refreshLibrary();

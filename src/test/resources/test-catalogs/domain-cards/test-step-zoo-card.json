@@ -1,0 +1,1590 @@
+{
+ "id": "test-step-zoo-card",
+ "name": "Test Step Zoo Card",
+ "cardType": "Ability",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 0,
+ "text": "One behaviour per step type, each in the first rule kind the step may appear in, for the entry editor tests.",
+ "automation": {
+  "rules": [
+   {
+    "id": "support-passive",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "uses",
+      "max": 1,
+      "per": "longRest"
+     },
+     {
+      "type": "state",
+      "id": "value",
+      "valueType": "number",
+      "initial": 0
+     },
+     {
+      "type": "resource",
+      "id": "points",
+      "label": "Points",
+      "initial": 0
+     }
+    ]
+   },
+   {
+    "id": "support-action",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "setMode",
+      "group": "stance",
+      "mode": "mode",
+      "effect": {
+       "key": "mode",
+       "name": "Mode",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource"
+      }
+     }
+    ],
+    "label": "Test Step Zoo Card",
+    "texts": {
+     "button": "Test Step Zoo Card",
+     "reportTitle": "Test Step Zoo Card"
+    }
+   },
+   {
+    "id": "zoo-spend",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-change",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "uses"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-changeFear",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-setState",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "setState",
+      "state": "value",
+      "value": 0
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-grant",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "grant",
+      "stat": "evasion",
+      "amount": 1,
+      "lifetime": "source"
+     }
+    ]
+   },
+   {
+    "id": "zoo-modify",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "zoo-rollModifier",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo",
+     "applied": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-dualityDice",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-rollOutcome",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "rollOutcome",
+      "outcome": "hope"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "chatButton": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-rollTrait",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "rollTrait",
+      "trait": "Agility"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-rollDifficulty",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "rollDifficulty",
+      "value": 10
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-experienceCost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "experienceCost",
+      "resource": "stress",
+      "multiplier": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-outgoingDamage",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "outgoingDamage",
+      "proficiency": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo",
+     "applied": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-editDice",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "roll"
+     },
+     {
+      "type": "editDice",
+      "roll": {
+       "expr": "results.roll"
+      },
+      "operation": "reroll",
+      "where": true
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-repostRoll",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "any",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "repostRoll",
+      "where": true,
+      "count": 1,
+      "prompt": "Choose a die to remove",
+      "unavailable": "blocked.noDiceToRemove Test Step Zoo"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "chatButton": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo",
+     "roll": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-requestRoll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "trait": "Agility",
+      "as": "roll"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo",
+     "roll": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-requestChatRoll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Roll",
+      "count": 1,
+      "sides": 6
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo",
+     "roll": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-requestDamage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      },
+      "damageType": "physical"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo",
+     "roll": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-chatRoll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "chatRoll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "label": "Roll"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "roll"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-damageRoll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "damageRoll",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      }
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-table",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "table",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "outcomes": [
+       {
+        "min": 1,
+        "max": 6,
+        "text": ""
+       }
+      ]
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-selectDice",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "roll"
+     },
+     {
+      "type": "selectDice",
+      "prompt": "Choose dice",
+      "roll": {
+       "expr": "results.roll"
+      },
+      "min": 1,
+      "max": 1,
+      "as": "dice"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-applyEffect",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Zoo Glow",
+       "name": "Test Zoo Glow",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource"
+      }
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-removeEffect",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Test Zoo Glow"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-setMode",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "setMode",
+      "group": "stance",
+      "mode": "mode",
+      "effect": {
+       "key": "mode",
+       "name": "Mode",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource"
+      }
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-clearMode",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "clearMode",
+      "group": "stance"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-report",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "report",
+      "text": ""
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-startCountdown",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "startCountdown",
+      "name": "Countdown",
+      "start": 3
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-choose",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Choose one",
+      "options": [
+       {
+        "id": "a",
+        "label": "A"
+       },
+       {
+        "id": "b",
+        "label": "B"
+       }
+      ],
+      "min": 1,
+      "max": 1,
+      "as": "choice"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-requestAmount",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "How many?",
+      "min": 1,
+      "max": 1,
+      "as": "amount",
+      "unavailable": "blocked.notEnoughAvailable How many?"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-selectTargets",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "selectTargets",
+      "prompt": "Choose allies",
+      "from": "connectedParty",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-selectEntities",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "selectEntities",
+      "prompt": "Choose",
+      "kind": "entity",
+      "min": 1,
+      "max": 1,
+      "as": "entities"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-borrowCard",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "borrowCard",
+      "prompt": "Choose a card",
+      "maxLevel": 1,
+      "as": "card"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-require",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": true,
+      "unavailable": "This is not possible right now."
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-branch",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "branch",
+      "condition": true,
+      "then": []
+     }
+    ]
+   },
+   {
+    "id": "zoo-forEach",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "value": [
+       1,
+       2
+      ],
+      "as": "list"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.list"
+      },
+      "item": "target",
+      "maxIterations": 10,
+      "steps": []
+     }
+    ]
+   },
+   {
+    "id": "zoo-let",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "value": 0,
+      "as": "value"
+     }
+    ]
+   },
+   {
+    "id": "zoo-counter",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "zoo-uses",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "zoo-resource",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "zoo-points",
+      "label": "Points",
+      "initial": 0
+     }
+    ]
+   },
+   {
+    "id": "zoo-bindPool",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "bindPool",
+      "id": "pool",
+      "pool": "pool",
+      "access": "read"
+     }
+    ]
+   },
+   {
+    "id": "zoo-state",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "state",
+      "id": "zoo-value",
+      "valueType": "number",
+      "initial": 0
+     }
+    ]
+   },
+   {
+    "id": "zoo-counterMax",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counterMax",
+      "source": "feat:Name",
+      "counter": "uses",
+      "max": 2
+     }
+    ]
+   },
+   {
+    "id": "zoo-entityPool",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "entityPool",
+      "resource": "points",
+      "name": "Creature"
+     }
+    ]
+   },
+   {
+    "id": "zoo-adjustDamage",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-damageGate",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-damageDice",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      }
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-damageRules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 1,
+      "label": "Test Step Zoo"
+     }
+    ]
+   },
+   {
+    "id": "zoo-companionIntercept",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "companionIntercept",
+      "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "name": "Test Step Zoo",
+     "option": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-weaponProfile",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponProfile",
+      "label": "Profile",
+      "trait": "Agility",
+      "range": "Melee",
+      "damage": {
+       "count": 1,
+       "sides": 8
+      }
+     }
+    ]
+   },
+   {
+    "id": "zoo-generatedWeapon",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "generatedWeapon",
+      "name": "Unarmed",
+      "slot": "Primary",
+      "range": "Melee",
+      "damage": "d6",
+      "damageType": "phys",
+      "hands": 1,
+      "tier": 1,
+      "trait": "Strength"
+     }
+    ]
+   },
+   {
+    "id": "zoo-weaponRestriction",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponRestriction",
+      "trait": "Agility",
+      "max": 0
+     }
+    ]
+   },
+   {
+    "id": "zoo-reloading",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "reloading",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "fail": 1
+     }
+    ]
+   },
+   {
+    "id": "zoo-attach",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "weapon",
+      "trait": "Agility"
+     }
+    ]
+   },
+   {
+    "id": "zoo-tokenLight",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tokenLight",
+      "preset": "torch"
+     }
+    ]
+   },
+   {
+    "id": "zoo-tokenMovement",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tokenMovement",
+      "blocked": true
+     }
+    ]
+   },
+   {
+    "id": "zoo-unarmoredBase",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "unarmoredBase",
+      "score": 3,
+      "trait": "Strength",
+      "thresholdsByTier": {
+       "1": [
+        9,
+        19
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "zoo-restConfig",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "extraMoves": 1
+     }
+    ]
+   },
+   {
+    "id": "zoo-refreshUses",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "refreshUses",
+      "through": "short"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-restoreUse",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "restoreUse",
+      "prompt": "Choose a feature"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-rerollRestDie",
+    "trigger": {
+     "type": "event",
+     "event": "rest.reported",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "rerollRestDie",
+      "keep": "higher"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-deathMove",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "hopeBonus"
+     }
+    ]
+   },
+   {
+    "id": "zoo-form",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "form",
+      "group": "beastform",
+      "name": "Form",
+      "tier": 1
+     }
+    ]
+   },
+   {
+    "id": "zoo-formWaiver",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "formWaiver",
+      "group": "beastform",
+      "forms": [
+       "Form"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "zoo-transform",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "transform",
+      "group": "beastform",
+      "label": "Transform"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-companion",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "companion",
+      "evasion": 10,
+      "stress": 0,
+      "maxStress": 3,
+      "damage": "d6",
+      "range": "Melee",
+      "dice": [
+       "d6"
+      ],
+      "ranges": [
+       "Melee"
+      ],
+      "options": [],
+      "texts": {
+       "weaponFeature": "Companion",
+       "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
+       "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+      }
+     }
+    ]
+   },
+   {
+    "id": "zoo-companionTraining",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "companionTraining",
+      "count": 1
+     }
+    ]
+   },
+   {
+    "id": "zoo-summonEntities",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "summonEntities",
+      "count": 1,
+      "unavailable": "blocked.entityLimit"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-helpAlly",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "helpAlly",
+      "die": 6
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-helpDie",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpDie",
+      "die": 8
+     }
+    ]
+   },
+   {
+    "id": "zoo-helpExperiences",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpExperiences"
+     }
+    ]
+   },
+   {
+    "id": "zoo-helpEvasion",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpEvasion",
+      "amount": 1,
+      "counter": "uses"
+     }
+    ]
+   },
+   {
+    "id": "zoo-experienceRefund",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "experienceRefund",
+      "dice": {
+       "count": 1,
+       "sides": 20
+      },
+      "diceText": "1d20",
+      "min": 10
+     }
+    ]
+   },
+   {
+    "id": "zoo-moveCard",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "moveCard",
+      "operation": "vault"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-replaceAncestry",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "replaceAncestry",
+      "ancestry": "Human",
+      "feature": "Feature"
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   },
+   {
+    "id": "zoo-restConfig-downtime",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long",
+      "additional": true
+     }
+    ],
+    "label": "Test Step Zoo Card",
+    "texts": {
+     "button": "Test Step Zoo Card"
+    }
+   },
+   {
+    "id": "zoo-restConfig-move",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "short",
+      "move": "clearStress",
+      "bonus": 1
+     }
+    ],
+    "label": "Test Step Zoo Card",
+    "texts": {
+     "button": "Test Step Zoo Card"
+    }
+   },
+   {
+    "id": "zoo-restConfig-completed",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long"
+     }
+    ],
+    "label": "Test Step Zoo Card",
+    "texts": {
+     "button": "Test Step Zoo Card"
+    }
+   },
+   {
+    "id": "zoo-restConfig-ended",
+    "trigger": {
+     "type": "event",
+     "event": "rest.ended",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "short"
+     }
+    ],
+    "label": "Test Step Zoo Card",
+    "texts": {
+     "button": "Test Step Zoo Card"
+    }
+   },
+   {
+    "id": "zoo-deathMove-action",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "move": "avoid"
+     }
+    ],
+    "label": "Test Step Zoo Card",
+    "texts": {
+     "button": "Test Step Zoo Card",
+     "reportTitle": "Test Step Zoo Card"
+    }
+   },
+   {
+    "id": "zoo-creatures",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "createEntity",
+      "kind": "entity",
+      "name": "Creature",
+      "stats": {
+       "hp": 1
+      },
+      "as": "creature"
+     },
+     {
+      "type": "updateEntity",
+      "entity": {
+       "expr": "results.creature"
+      },
+      "operation": "add",
+      "stats": {
+       "hp": 1
+      }
+     },
+     {
+      "type": "removeEntity",
+      "entity": {
+       "expr": "results.creature"
+      }
+     }
+    ],
+    "label": "Test Step Zoo Card",
+    "texts": {
+     "button": "Test Step Zoo Card",
+     "reportTitle": "Test Step Zoo Card"
+    }
+   },
+   {
+    "id": "zoo-rollReward",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "action",
+     "activation": "automatic"
+    },
+    "steps": [
+     {
+      "type": "rollReward",
+      "hope": 1
+     }
+    ],
+    "label": "Zoo reward"
+   }
+  ]
+ }
+}

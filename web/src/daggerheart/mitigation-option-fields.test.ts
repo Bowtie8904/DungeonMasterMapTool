@@ -140,18 +140,18 @@ function resolve(name: string, source: Source, category: Category, seed: number,
 
 /** The trace digests of the catalog options. */
 const CATALOG_DIGESTS: Record<string, string> = {
-  'Resonant Aegis': '80ede670c67f30ec9f3118636ab75739a23774ea', 'Prismhide Armor': '0e88f36b27fc514747a0e43d7ee5c5e9cdb7fcf5',
-  'Briarforged Armor': '311998c420f83ca8d0bbd9d194403b32d86dcbf8', 'Ruinwake Aegis': 'caefaeef9b35277330b77e010256e19160ee92f0',
-  'Brightnerv Vest': '2345a880f668508ef28850067b7e1149a80d4728', 'Gravefaith Harness': 'ed1686d8cd4883aabe3d53a28863aa31bd332b7c',
-  'Banded Armor': '555312c419785e7d0baf7f1a54c7b5519cbcdaed', 'Improved Banded Armor': '9dcd651cf55b1caa661a691bffb20b019864a898',
-  'Advanced Banded Armor': '10399167463699014aafafa6e87676d0787c6553', 'Legendary Banded Armor': '3a904730ccb884aa94a3fc67f0e60784c7002ffa',
-  'Godbound Laminar': '3c9ffc017f9f8a98eae9c0ecc80b53b2341929b6', 'Knightly Bulwark': '8f40505a3ca5193b9c05637a81f514a52fce7b37',
-  'Not Done Yet': 'a14f1ce63d3f7d5e5cbdaa9553f9c2e7b4a7197b', 'Eye for an Eye': '64456b18565dc194cea17ecb1b32c2d6730c52e2',
-  'Deadly Vengeance': 'b3f7cf64ec030577b934ca1f71d58e50bf0084a3', 'Mirror of Marigold': 'efb6d8f01282df926026c46602959a098a0275aa',
-  'Dark Army': 'ad1fe0c4f6054aae05e133661c90ce5698eef3f2', 'Never Upstaged': '7a663f7d6f00e354ae996d9e883cc3c19a1abb1f',
-  'Octarine Brace': '067d1993346b80955e82258c394f39874d6cc93e', 'Rise Up': '27df7a687d4091d3d33d26058e6596da193f4ee6',
-  'Spellcharge': '390151f5846954b4a01b500118973e0783a342ed', 'Splendor-Touched': '2be395092e3b8439ae881d4118a41da97278e9e5',
-  'Thorn Skin': 'e05b4176d62956800d5dab6ba6c54b7a4b271e5b', 'Unyielding Armor': 'a6216ea8202a6d53ab74a4111154325a9e7f60d7',
+  'Resonant Aegis': '1c74dbf72445e204348af6574c2d4a8b66e06792', 'Prismhide Armor': 'b7a0725d56286ae21430a42b665bbb622339242d',
+  'Briarforged Armor': '2f7101e7e35b227a95217222d8db13944aa1cda6', 'Ruinwake Aegis': 'cf792d632e0d0650f57ab18f1f6f06d252af261e',
+  'Brightnerv Vest': '6591ebb70510244d1f4aba534968673f297ba058', 'Gravefaith Harness': '0120a0882aee311361ea92fee74cc22ea6d2aa3c',
+  'Banded Armor': 'ce74836b1998b7406635e2275e54ddce3e37882e', 'Improved Banded Armor': '6b6036d1b512ed0df9de9ca591a7e00679d5a119',
+  'Advanced Banded Armor': '6c73f82efce4fdbd728f4391908b6d3fe5192334', 'Legendary Banded Armor': '6564afdfaac4dced970b204d090f6add09c3f4f8',
+  'Godbound Laminar': 'c4ae5e55b5e46dd1f9c0c0083bcd441aab30d3bf', 'Knightly Bulwark': 'fc35732ce4ee01791d6562ee7dae07995439d31d',
+  'Not Done Yet': '2ca426a819116e8c7214c0a57d93310a4ad8c965', 'Eye for an Eye': '04657c8d4960350df7273e8eabf3d2b7bd662f73',
+  'Deadly Vengeance': 'bdf4e3eb5dac6f5a5d25904e0ef7db19115118da', 'Mirror of Marigold': '4081c4fa30cf47377bce847278d435edef800d49',
+  'Dark Army': '756a944b9cad8a25003b861dc2fde3d478ddd5b7', 'Never Upstaged': 'd569da0a29dbe04d2c05be47767e484ce65f0623',
+  'Octarine Brace': 'f535ecc20b150a5ed6fe20219318a89e734f34ca', 'Rise Up': '7c6b99bd1605b9bbc11155840c945f59a9d1c74c',
+  'Spellcharge': 'e48f28a701e9762910b66a180427674284982f98', 'Splendor-Touched': 'b15a4e13938ff3096019c704fb516ceef63bdc4c',
+  'Thorn Skin': '4683da23bbd032bdf1f0eaf4568769a431732801', 'Unyielding Armor': '26d8b11ecee271c13165abaa71a1d5c26c945236',
 };
 
 /** Catalog sources with one of these option fields. */
@@ -164,8 +164,8 @@ describe('the remaining mitigation options', () => {
     expect(fields.applied).toBeGreaterThan(50);
     expect(armor.applied).toBeGreaterThan(10);
     expect(item.applied).toBeGreaterThan(30);
-    expect([fields.digest, armor.digest, item.digest]).toEqual(['70a30a798d15d30d852500c7e2498fe24fab4cee',
-      'cb6fa776baa56e563c5a3678a5caea82c1817743', '76f8713246223a9624dd9ac5ce2c36b1118a8e61']);
+    expect([fields.digest, armor.digest, item.digest]).toEqual(['04a62ae2b9b4b01b60dcb9d24a326dfd60957ce8',
+      'c172d486ecb2a1332d7f8fa770ba87e3481d0935', '68508d114ebdbda976c0d1ff5610c5fd573bd0f2']);
   }, 240_000);
 
   it('resolves every catalog option with these fields', () => {

@@ -1,9 +1,8 @@
 package dmmt.render;
 
+import dmmt.fx.RemoteImages;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject.TokenShape;
-import dmmt.remote.RemoteImages;
-import dmmt.remote.RemoteTokens;
 import dmmt.service.TokenAssets;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
@@ -63,6 +62,21 @@ public final class TokenArt
         return TokenAssets.store(out.toByteArray());
     }
 
+    /** The local file a {@code file:} token artwork reference names. */
+    public static Path localArtwork(String reference) throws IOException
+    {
+        try
+        {
+            if (!reference.startsWith("file:"))
+                throw new IOException("Token artwork must be a local immutable PNG.");
+            return Path.of(URI.create(reference));
+        }
+        catch (IllegalArgumentException invalid)
+        {
+            throw new IOException("Unsupported token artwork reference.", invalid);
+        }
+    }
+
     private static Image croppedImage(String reference)
     {
         Image image = IMAGES.get(reference);
@@ -75,7 +89,7 @@ public final class TokenArt
                 image = CompletableFuture.supplyAsync(() -> {
                     try
                     {
-                        return RemoteImages.read(RemoteTokens.localArtwork(reference), true, 256);
+                        return RemoteImages.read(localArtwork(reference), true, 256);
                     }
                     catch (IOException error)
                     {

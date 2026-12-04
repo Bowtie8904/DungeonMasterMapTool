@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorMath;
@@ -7,7 +8,6 @@ import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.render.OverlayTextures;
-import dmmt.service.Tuning;
 import javafx.beans.property.DoubleProperty;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.CheckMenuItem;

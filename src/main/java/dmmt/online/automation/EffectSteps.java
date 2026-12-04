@@ -3,10 +3,10 @@ package dmmt.online.automation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import dmmt.online.TextTemplates;
 import dmmt.online.automation.Scope.Context;
 import dmmt.online.automation.Scope.Declarations;
 import dmmt.online.automation.Scope.StepPlace;
+import dmmt.online.text.TextTemplates;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

@@ -8,7 +8,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { sharedText } from '../daggerheart/text-catalog';
+import { notEnoughTrackText, trackCountText } from '../daggerheart/texts';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import type { CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet, type Feature, type InventoryItem } from '../daggerheart/data';
@@ -73,8 +74,11 @@ function wearer(): CharacterSheet {
   return c;
 }
 
-/** The served class catalog: the maintained class catalog, whose Druid declares every category as a `form` step. */
-const served = JSON.parse(liveCatalogText('classes')) as CompendiumFile;
+/** The served class catalog: one class whose feature declares every Beastform category as a `form` step (the frozen Beastform). */
+const served = { format: 'dmmap-daggerheart', version: 2, category: 'classes',
+  entries: [{ id: 'test-form-class', name: 'Test Form Class', features: [{ name: 'Beastform', text: '', automation: structuredClone(FEATURES.Beastform) }] }] } as unknown as CompendiumFile;
+/** The run's generated cost line ("spent <cost>"). */
+const spent = (track: string, amount: number) => sharedText('report.spent', { cost: trackCountText(track, amount) });
 
 function v2(c: CharacterSheet, answer?: TransformChoice | ((request: TransformRequest) => TransformChoice | typeof CANCELLED)) {
   const { sources, problems } = sheetSources(c);
@@ -130,7 +134,7 @@ describe('transformations (Druid Beastform)', () => {
   it.each(formNames(form => !form.evolved && !form.hybrid).map(name => [name]))('composes %s', async name => {
     // The transformation pays the Stress and adds the form's effect.
     const built = expectedBuilt({ sheet: 'druid', choice: { form: name }, evolution: false });
-    const lines = [`spent ${1 + built.stress!} Stress`, `Transformed into ${name}.`];
+    const lines = [spent('stress', 1 + built.stress!), `Transformed into ${name}.`];
     const two = druid();
     const { result, ctx, sources, source, rule } = await run(two, 'Beastform', 'action-use', { form: name });
     expect(result.status).toBe('completed');
@@ -179,7 +183,7 @@ describe('transformations (Druid Beastform)', () => {
     expect(effect.features!.map(feature => [feature.name, feature.text])).toEqual(built.features);
     const stress = 1 + built.stress!;
     expect(actionReport(ctx, source, rule, result, { actor: two.name }).lines)
-      .toEqual([`spent ${stress} Stress`, `Transformed into ${built.name!.slice('Beastform: '.length)}.`]);
+      .toEqual([spent('stress', stress), `Transformed into ${built.name!.slice('Beastform: '.length)}.`]);
     two.effects.push(stored(op, 'Beastform', source.key));
     two.stress.on = stress;
     expect(syncAutomationState(two)).toBeUndefined();
@@ -203,7 +207,7 @@ describe('transformations (Druid Beastform)', () => {
 
   it('raises the chosen trait with Evolution, paying 3 Hope and no Stress', async () => {
     const choice: BeastformChoice = { form: 'Pouncing Predator', trait: 'Presence' };
-    const lines = ['spent 3 Hope', 'Transformed into Pouncing Predator; Evolution: +1 Presence.'];
+    const lines = [spent('hope', 3), 'Transformed into Pouncing Predator; Evolution: +1 Presence.'];
     const two = druid();
     const { result, ctx, source, rule, requests } = await run(two, 'Evolution', 'action-use', choice);
     expect(requests[0]).toMatchObject({ prompt: 'Evolution', evolution: true });
@@ -230,25 +234,25 @@ describe('transformations (Druid Beastform)', () => {
     const evolution = await run(c, 'Evolution', 'action-use', { form: 'Aquatic Scout', trait: 'Agility' });
     if (evolution.result.status !== 'completed') throw new Error('not completed');
     expect(actionReport(evolution.ctx, evolution.source, evolution.rule, evolution.result, { actor: c.name }).lines)
-      .toEqual(['spent 3 Hope', 'Transformed into Aquatic Scout; Evolution: +1 Agility.']);
+      .toEqual([spent('hope', 3), 'Transformed into Aquatic Scout; Evolution: +1 Agility.']);
   });
 
   it('blocks and prices the Beastform button (the waiver does not lift the blocker)', async () => {
     // The cost check refuses a Stress past the last slot.
-    for (const [stress, blocked] of [[0, null], [5, null], [6, 'Not enough free Stress']] as const) {
+    for (const [stress, blocked] of [[0, null], [5, null], [6, notEnoughTrackText('stress')]] as const) {
       const two = druid(10, ['puddleducks-fins']);
       two.stress.on = stress;
       const { ctx, sources } = v2(two);
       const source = sources.find(item => item.name === 'Beastform')!;
       const rule = source.automation.rules.find(item => item.id === 'action-use')!;
       expect(await ruleBlocker(ctx, source, rule) ?? null).toBe(blocked);
-      expect((await ruleCost(ctx, source, rule)).map(part => `${part.amount} ${part.label}`)).toEqual(['1 Stress']);
+      expect(await ruleCost(ctx, source, rule)).toMatchObject([{ amount: 1, pool: { track: 'stress' } }]);
     }
   });
 
   it('transforms the Yeti Coat\'s wearer into the class catalog\'s Powerful Beast for the scene', async () => {
     // The item adds the class catalog's form for the scene.
-    const lines = ['spent 3 Stress', 'Transformed into Powerful Beast for the scene.'];
+    const lines = [spent('stress', 3), 'Transformed into Powerful Beast for the scene.'];
     const two = wearer();
     const { result, ctx, source, rule, requests } = await run(two, 'Yeti Coat', 'action-use');
     expect(requests).toEqual([]);

@@ -1,9 +1,9 @@
 package dmmt;
 
 import dmmt.app.editor.EditorTool;
+import dmmt.fx.Icons;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
-import dmmt.ui.Icons;
 import java.util.Locale;
 import javafx.scene.input.MouseEvent;
 

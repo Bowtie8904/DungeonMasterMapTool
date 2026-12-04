@@ -1,0 +1,69 @@
+{
+ "id": "test-grimoire-card",
+ "name": "Test Grimoire Card",
+ "cardType": "Grimoire",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "***Test Spark Spell:*** Spend a Hope to clear a Stress.\n\n***Test Ward Spell:*** +1 to your Evasion.",
+ "spells": [
+  {
+   "name": "Test Spark Spell",
+   "text": "Spend a Hope to clear a Stress.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Spark Spell",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Spark Spell",
+       "chatButton": "Test Spark Spell",
+       "reportTitle": "Test Spark Spell"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Ward Spell",
+   "text": "+1 to your Evasion.",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

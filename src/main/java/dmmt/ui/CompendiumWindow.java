@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.online.OnlineSessionServer;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;

@@ -1,0 +1,163 @@
+{
+ "id": "test-class-linked-path-foundation",
+ "name": "Test Class: Linked Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass with a grant linked to the party and an effect that ends on the applying actor's Severe damage.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Test Linked Grant",
+   "text": "Allies gain +2 thresholds, +2 Evasion and +2 on attack rolls until the next rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Linked Grant",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Linked Grant",
+         "name": "Test Linked Grant",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Grants the party the linked benefits.",
+         "linked": {
+          "to": "party",
+          "effect": {
+           "key": "Test Linked Benefits",
+           "name": "Test Linked Benefits",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "+2 thresholds, +2 Evasion and +2 on attack rolls.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "thresholds",
+                "value": 2
+               }
+              ]
+             },
+             {
+              "id": "modifiers-1",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 2
+               }
+              ]
+             },
+             {
+              "id": "option-linked",
+              "label": "Test Linked Option",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "attack",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 2
+               }
+              ],
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "linked"
+              },
+              "texts": {
+               "name": "Test Linked Benefits",
+               "option": "Test Linked Option",
+               "applied": "Test Linked Benefits - Test Linked Option"
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Linked Grant",
+       "chatButton": "Test Linked Grant",
+       "roll": "Test Linked Grant",
+       "reportTitle": "{source} - Test Linked Grant"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Source Severe Mark",
+   "text": "Mark a target; the mark ends when you take Severe damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Source Severe Mark",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Source Severe Mark",
+         "name": "Test Source Severe Mark",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Ends when the applying actor takes Severe damage.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "actor": "source",
+           "when": {
+            "expr": "event.damage.severity >= 3"
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Source Severe Mark",
+       "chatButton": "Test Source Severe Mark",
+       "roll": "Test Source Severe Mark",
+       "reportTitle": "{source} - Test Source Severe Mark"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

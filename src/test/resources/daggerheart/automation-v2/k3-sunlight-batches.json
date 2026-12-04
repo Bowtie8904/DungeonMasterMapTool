@@ -26,21 +26,21 @@
       },
       "loadout": [
         {
-          "name": "Stunning Sunlight",
-          "domain": "Splendor",
-          "level": 8,
+          "name": "Test Hope Burst Card",
+          "domain": "Valor",
+          "level": 6,
           "type": "Spell",
           "recall": 2,
-          "text": "Make a **Spellcast Roll** to unleash powerful rays of burning sunlight against all adversaries in front of you within Far range. On a success, **spend any number of Hope** and force that many targets you succeeded against to make a Reaction Roll (14).\n\nTargets who succeed take **3d20+3** magic damage. Targets who fail take **4d20+5** magic damage and are temporarily *Stunned*. While *Stunned*, they can’t use reactions and can’t take any other actions until they clear this condition.",
+          "text": "After a successful Spellcast Roll with this card, spend any number of Hope: that many targets react, and both damage results are rolled.",
           "automation": {
             "rules": [
               {
                 "id": "trigger-damage",
-                "label": "Stunning Sunlight: spend Hope and roll damage",
+                "label": "Test Hope Burst",
                 "trigger": {
                   "type": "roll",
                   "phase": "after",
-                  "on": "source:card:Stunning Sunlight",
+                  "on": "source:card:Test Hope Burst Card",
                   "activation": "optional",
                   "audience": "self",
                   "scope": "any",
@@ -49,15 +49,15 @@
                 "steps": [
                   {
                     "type": "requestAmount",
-                    "prompt": "Hope to spend (one per target)",
+                    "prompt": "Test: Hope to spend",
                     "min": 1,
                     "max": {
                       "expr": "actor.tracks.hope.current"
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "Not enough Hope",
-                    "submit": "Spend Hope and roll"
+                    "unavailable": "Test: no Hope to spend",
+                    "submit": "Test: spend and roll"
                   },
                   {
                     "type": "spend",
@@ -70,73 +70,73 @@
                   },
                   {
                     "type": "report",
-                    "text": "That many targets make a Reaction Roll (14)."
+                    "text": "Test: that many targets react."
+                  },
+                  {
+                    "type": "roll",
+                    "dice": {
+                      "count": 2,
+                      "sides": 20,
+                      "bonus": 1
+                    },
+                    "as": "burstSuccess"
                   },
                   {
                     "type": "roll",
                     "dice": {
                       "count": 3,
                       "sides": 20,
-                      "bonus": 3
+                      "bonus": 2
                     },
-                    "as": "sunSuccess"
-                  },
-                  {
-                    "type": "roll",
-                    "dice": {
-                      "count": 4,
-                      "sides": 20,
-                      "bonus": 5
-                    },
-                    "as": "sunFailure"
+                    "as": "burstFailure"
                   },
                   {
                     "type": "forEach",
                     "collection": {
-                      "expr": "results.sunSuccess.dice"
+                      "expr": "results.burstSuccess.dice"
                     },
-                    "item": "sunDie",
+                    "item": "burstDie",
                     "maxIterations": 20,
                     "steps": [],
                     "collect": {
-                      "expr": "locals.sunDie.face"
+                      "expr": "locals.burstDie.face"
                     },
-                    "as": "sunSuccessFaces"
+                    "as": "burstSuccessFaces"
                   },
                   {
                     "type": "forEach",
                     "collection": {
-                      "expr": "results.sunFailure.dice"
+                      "expr": "results.burstFailure.dice"
                     },
-                    "item": "sunDie",
+                    "item": "burstDie",
                     "maxIterations": 20,
                     "steps": [],
                     "collect": {
-                      "expr": "locals.sunDie.face"
+                      "expr": "locals.burstDie.face"
                     },
-                    "as": "sunFailureFaces"
+                    "as": "burstFailureFaces"
                   },
                   {
                     "type": "report",
-                    "text": "Successful reaction: 3d20+3 [{faces}] + 3 = {total} magic damage.",
+                    "text": "Test success: [{faces}] = {total}.",
                     "values": {
                       "faces": {
-                        "expr": "results.sunSuccessFaces"
+                        "expr": "results.burstSuccessFaces"
                       },
                       "total": {
-                        "expr": "results.sunSuccess.total"
+                        "expr": "results.burstSuccess.total"
                       }
                     }
                   },
                   {
                     "type": "report",
-                    "text": "Failed reaction: 4d20+5 [{faces}] + 5 = {total} magic damage; temporarily Stunned.",
+                    "text": "Test failure: [{faces}] = {total}.",
                     "values": {
                       "faces": {
-                        "expr": "results.sunFailureFaces"
+                        "expr": "results.burstFailureFaces"
                       },
                       "total": {
-                        "expr": "results.sunFailure.total"
+                        "expr": "results.burstFailure.total"
                       }
                     }
                   }
@@ -145,8 +145,8 @@
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
                 },
                 "texts": {
-                  "chatButton": "Stunning Sunlight: spend Hope and roll damage",
-                  "reportTitle": "{source} - Stunning Sunlight: spend Hope and roll damage"
+                  "chatButton": "Test Hope Burst",
+                  "reportTitle": "{source} - Test Hope Burst"
                 }
               }
             ]
@@ -160,14 +160,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "card-1",
-        "name": "Stunning Sunlight"
+        "name": "Test Hope Burst Card"
       },
       "rule": "trigger-damage",
       "sources": {
         "card-1": {
           "expected": null,
           "kind": "card",
-          "name": "Stunning Sunlight"
+          "name": "Test Hope Burst Card"
         }
       },
       "operations": [
@@ -186,7 +186,7 @@
         {
           "type": "report",
           "source": "card-1",
-          "text": "That many targets make a Reaction Roll (14)."
+          "text": "Test: that many targets react."
         },
         {
           "type": "roll",
@@ -203,7 +203,7 @@
               "spellCard": "",
               "spellDomain": "",
               "attackOutcome": "",
-              "total": 31,
+              "total": 22,
               "hasDuality": false,
               "hope": 0,
               "fear": 0,
@@ -217,21 +217,14 @@
                   "face": 20,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 },
                 {
                   "face": 1,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
-                  "pool": "dice"
-                },
-                {
-                  "face": 7,
-                  "sides": 20,
-                  "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 }
               ]
@@ -253,7 +246,7 @@
               "spellCard": "",
               "spellDomain": "",
               "attackOutcome": "",
-              "total": 23,
+              "total": 16,
               "hasDuality": false,
               "hope": 0,
               "fear": 0,
@@ -264,31 +257,24 @@
               "difficulty": 0,
               "dice": [
                 {
+                  "face": 7,
+                  "sides": 20,
+                  "kept": true,
+                  "source": "Test Hope Burst Card",
+                  "pool": "dice"
+                },
+                {
                   "face": 3,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 },
                 {
                   "face": 4,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
-                  "pool": "dice"
-                },
-                {
-                  "face": 5,
-                  "sides": 20,
-                  "kept": true,
-                  "source": "Stunning Sunlight",
-                  "pool": "dice"
-                },
-                {
-                  "face": 6,
-                  "sides": 20,
-                  "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 }
               ]
@@ -298,12 +284,12 @@
         {
           "type": "report",
           "source": "card-1",
-          "text": "Successful reaction: 3d20+3 [20, 1, 7] + 3 = 31 magic damage."
+          "text": "Test success: [20, 1] = 22."
         },
         {
           "type": "report",
           "source": "card-1",
-          "text": "Failed reaction: 4d20+5 [3, 4, 5, 6] + 5 = 23 magic damage; temporarily Stunned."
+          "text": "Test failure: [7, 3, 4] = 16."
         }
       ]
     },
@@ -351,21 +337,21 @@
       },
       "loadout": [
         {
-          "name": "Stunning Sunlight",
-          "domain": "Splendor",
-          "level": 8,
+          "name": "Test Hope Burst Card",
+          "domain": "Valor",
+          "level": 6,
           "type": "Spell",
           "recall": 2,
-          "text": "Make a **Spellcast Roll** to unleash powerful rays of burning sunlight against all adversaries in front of you within Far range. On a success, **spend any number of Hope** and force that many targets you succeeded against to make a Reaction Roll (14).\n\nTargets who succeed take **3d20+3** magic damage. Targets who fail take **4d20+5** magic damage and are temporarily *Stunned*. While *Stunned*, they can’t use reactions and can’t take any other actions until they clear this condition.",
+          "text": "After a successful Spellcast Roll with this card, spend any number of Hope: that many targets react, and both damage results are rolled.",
           "automation": {
             "rules": [
               {
                 "id": "trigger-damage",
-                "label": "Stunning Sunlight: spend Hope and roll damage",
+                "label": "Test Hope Burst",
                 "trigger": {
                   "type": "roll",
                   "phase": "after",
-                  "on": "source:card:Stunning Sunlight",
+                  "on": "source:card:Test Hope Burst Card",
                   "activation": "optional",
                   "audience": "self",
                   "scope": "any",
@@ -374,15 +360,15 @@
                 "steps": [
                   {
                     "type": "requestAmount",
-                    "prompt": "Hope to spend (one per target)",
+                    "prompt": "Test: Hope to spend",
                     "min": 1,
                     "max": {
                       "expr": "actor.tracks.hope.current"
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "Not enough Hope",
-                    "submit": "Spend Hope and roll"
+                    "unavailable": "Test: no Hope to spend",
+                    "submit": "Test: spend and roll"
                   },
                   {
                     "type": "spend",
@@ -395,73 +381,73 @@
                   },
                   {
                     "type": "report",
-                    "text": "That many targets make a Reaction Roll (14)."
+                    "text": "Test: that many targets react."
+                  },
+                  {
+                    "type": "roll",
+                    "dice": {
+                      "count": 2,
+                      "sides": 20,
+                      "bonus": 1
+                    },
+                    "as": "burstSuccess"
                   },
                   {
                     "type": "roll",
                     "dice": {
                       "count": 3,
                       "sides": 20,
-                      "bonus": 3
+                      "bonus": 2
                     },
-                    "as": "sunSuccess"
-                  },
-                  {
-                    "type": "roll",
-                    "dice": {
-                      "count": 4,
-                      "sides": 20,
-                      "bonus": 5
-                    },
-                    "as": "sunFailure"
+                    "as": "burstFailure"
                   },
                   {
                     "type": "forEach",
                     "collection": {
-                      "expr": "results.sunSuccess.dice"
+                      "expr": "results.burstSuccess.dice"
                     },
-                    "item": "sunDie",
+                    "item": "burstDie",
                     "maxIterations": 20,
                     "steps": [],
                     "collect": {
-                      "expr": "locals.sunDie.face"
+                      "expr": "locals.burstDie.face"
                     },
-                    "as": "sunSuccessFaces"
+                    "as": "burstSuccessFaces"
                   },
                   {
                     "type": "forEach",
                     "collection": {
-                      "expr": "results.sunFailure.dice"
+                      "expr": "results.burstFailure.dice"
                     },
-                    "item": "sunDie",
+                    "item": "burstDie",
                     "maxIterations": 20,
                     "steps": [],
                     "collect": {
-                      "expr": "locals.sunDie.face"
+                      "expr": "locals.burstDie.face"
                     },
-                    "as": "sunFailureFaces"
+                    "as": "burstFailureFaces"
                   },
                   {
                     "type": "report",
-                    "text": "Successful reaction: 3d20+3 [{faces}] + 3 = {total} magic damage.",
+                    "text": "Test success: [{faces}] = {total}.",
                     "values": {
                       "faces": {
-                        "expr": "results.sunSuccessFaces"
+                        "expr": "results.burstSuccessFaces"
                       },
                       "total": {
-                        "expr": "results.sunSuccess.total"
+                        "expr": "results.burstSuccess.total"
                       }
                     }
                   },
                   {
                     "type": "report",
-                    "text": "Failed reaction: 4d20+5 [{faces}] + 5 = {total} magic damage; temporarily Stunned.",
+                    "text": "Test failure: [{faces}] = {total}.",
                     "values": {
                       "faces": {
-                        "expr": "results.sunFailureFaces"
+                        "expr": "results.burstFailureFaces"
                       },
                       "total": {
-                        "expr": "results.sunFailure.total"
+                        "expr": "results.burstFailure.total"
                       }
                     }
                   }
@@ -470,8 +456,8 @@
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
                 },
                 "texts": {
-                  "chatButton": "Stunning Sunlight: spend Hope and roll damage",
-                  "reportTitle": "{source} - Stunning Sunlight: spend Hope and roll damage"
+                  "chatButton": "Test Hope Burst",
+                  "reportTitle": "{source} - Test Hope Burst"
                 }
               }
             ]
@@ -485,14 +471,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "card-1",
-        "name": "Stunning Sunlight"
+        "name": "Test Hope Burst Card"
       },
       "rule": "trigger-damage",
       "sources": {
         "card-1": {
           "expected": null,
           "kind": "card",
-          "name": "Stunning Sunlight"
+          "name": "Test Hope Burst Card"
         }
       },
       "operations": [
@@ -511,7 +497,7 @@
         {
           "type": "report",
           "source": "card-1",
-          "text": "That many targets make a Reaction Roll (14)."
+          "text": "Test: that many targets react."
         },
         {
           "type": "roll",
@@ -528,7 +514,7 @@
               "spellCard": "",
               "spellDomain": "",
               "attackOutcome": "",
-              "total": 9,
+              "total": 4,
               "hasDuality": false,
               "hope": 0,
               "fear": 0,
@@ -542,21 +528,14 @@
                   "face": 1,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 },
                 {
                   "face": 2,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
-                  "pool": "dice"
-                },
-                {
-                  "face": 3,
-                  "sides": 20,
-                  "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 }
               ]
@@ -578,7 +557,7 @@
               "spellCard": "",
               "spellDomain": "",
               "attackOutcome": "",
-              "total": 27,
+              "total": 14,
               "hasDuality": false,
               "hope": 0,
               "fear": 0,
@@ -589,31 +568,24 @@
               "difficulty": 0,
               "dice": [
                 {
+                  "face": 3,
+                  "sides": 20,
+                  "kept": true,
+                  "source": "Test Hope Burst Card",
+                  "pool": "dice"
+                },
+                {
                   "face": 4,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 },
                 {
                   "face": 5,
                   "sides": 20,
                   "kept": true,
-                  "source": "Stunning Sunlight",
-                  "pool": "dice"
-                },
-                {
-                  "face": 6,
-                  "sides": 20,
-                  "kept": true,
-                  "source": "Stunning Sunlight",
-                  "pool": "dice"
-                },
-                {
-                  "face": 7,
-                  "sides": 20,
-                  "kept": true,
-                  "source": "Stunning Sunlight",
+                  "source": "Test Hope Burst Card",
                   "pool": "dice"
                 }
               ]
@@ -623,12 +595,12 @@
         {
           "type": "report",
           "source": "card-1",
-          "text": "Successful reaction: 3d20+3 [1, 2, 3] + 3 = 9 magic damage."
+          "text": "Test success: [1, 2] = 4."
         },
         {
           "type": "report",
           "source": "card-1",
-          "text": "Failed reaction: 4d20+5 [4, 5, 6, 7] + 5 = 27 magic damage; temporarily Stunned."
+          "text": "Test failure: [3, 4, 5] = 14."
         }
       ]
     },

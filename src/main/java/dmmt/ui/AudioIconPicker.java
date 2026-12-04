@@ -1,6 +1,7 @@
 package dmmt.ui;
 
 import dmmt.audio.AudioCategory;
+import dmmt.fx.Icons;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
