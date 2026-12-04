@@ -52,12 +52,12 @@ class PlayerLayerRetentionTest {
                     "playerCanvas", "playerLightningCanvas", "playerWeatherCanvas", "playerForegroundCanvas",
                     "playerFogMaskCanvas", "playerFogCanvas")) {
                 Canvas canvas = new Canvas(128, 96);
-                set(app, name, canvas);
+                set(app.playerWindow, name, canvas);
                 root.getChildren().add(canvas);
             }
             PlayerViewTransition transition = new PlayerViewTransition(root);
-            set(app, "playerTransition", transition);
-            set(app, "playerStage", stage);
+            app.playerWindow.playerTransition = transition;
+            app.playerWindow.playerStage = stage;
             HandoutWindow handout = new HandoutWindow(stage, List.of(),
                     () -> true, () -> {}, () -> {});
             try {
@@ -65,11 +65,11 @@ class PlayerLayerRetentionTest {
                 List<Image> images = (List<Image>) get(handout, "images");
                 images.add(new WritableImage(20, 20));
                 invoke(handout, "afterImagesChanged", new Class<?>[]{});
-                Canvas effects = (Canvas) get(app, "playerCanvas");
-                Canvas pointers = (Canvas) get(app, "playerFogCanvas");
+                Canvas effects = (Canvas) app.playerWindow.playerCanvas;
+                Canvas pointers = (Canvas) app.playerWindow.playerFogCanvas;
                 render(app);
                 assertTrue(effects.isVisible());
-                assertTrue(((Canvas)get(app, "playerTokenCanvas")).isVisible());
+                assertTrue(((Canvas)app.playerWindow.playerTokenCanvas).isVisible());
                 assertFalse(pointers.isVisible());
                 project.getActivePings().add(DmProject.PingEvent.builder().x(64).y(48)
                         .createdAtMillis(System.currentTimeMillis()).durationMillis(10000).build());
@@ -83,25 +83,25 @@ class PlayerLayerRetentionTest {
                 parameters.setFill(Color.TRANSPARENT);
                 assertEquals(0, pointers.snapshot(parameters, null).getPixelReader().getArgb(64, 48));
 
-                invoke(app, "addLaserPoint", new Class<?>[]{double.class, double.class}, 64.0, 48.0);
+                app.playerWindow.addLaserPoint(64.0, 48.0);
                 render(app);
                 assertTrue(pointers.isVisible());
                 DmProject frozen = new dmmt.service.ProjectService().copy(project);
                 frozen.getTokens().getFirst().setPlayerVisible(false);
-                set(app, "frozenPlayerProject", frozen);
-                ((LightingEngine) get(app, "playerLightingEngine")).update(frozen);
+                app.playerWindow.frozenPlayerProject = frozen;
+                ((LightingEngine) app.playerWindow.playerLightingEngine).update(frozen);
                 render(app);
                 assertFalse(pointers.isVisible(), "Frozen output does not show the live laser");
-                assertFalse(((Canvas) get(app, "playerTokenCanvas")).isVisible(), "Frozen token visibility is independent");
+                assertFalse(((Canvas) app.playerWindow.playerTokenCanvas).isVisible(), "Frozen token visibility is independent");
                 assertTrue(effects.isVisible(), "Switching renderer repopulates effects");
-                set(app, "frozenPlayerProject", null);
+                app.playerWindow.frozenPlayerProject = null;
                 render(app);
                 assertTrue(pointers.isVisible());
-                assertTrue(((Canvas) get(app, "playerTokenCanvas")).isVisible(), "Unfreezing restores live token artwork");
+                assertTrue(((Canvas) app.playerWindow.playerTokenCanvas).isVisible(), "Unfreezing restores live token artwork");
                 @SuppressWarnings("unchecked")
-                List<CanvasMapRenderer.LaserPoint> trail = (List<CanvasMapRenderer.LaserPoint>) get(app, "laserTrail");
+                List<CanvasMapRenderer.LaserPoint> trail = (List<CanvasMapRenderer.LaserPoint>) app.playerWindow.laserTrail;
                 trail.set(0, new CanvasMapRenderer.LaserPoint(64, 48, 0));
-                invoke(app, "pruneLaserTrail", new Class<?>[]{});
+                app.playerWindow.pruneLaserTrail();
                 render(app);
                 assertFalse(pointers.isVisible());
                 set(app, "showScaleTestSquare", true);
@@ -112,17 +112,17 @@ class PlayerLayerRetentionTest {
                 set(app, "handoutWindow", handout);
                 ((ToggleButton) get(handout, "showToggle")).fire();
                 render(app);
-                assertFalse(((Canvas) get(app, "playerBaseCanvas")).isVisible());
-                assertFalse(((Canvas) get(app, "playerTokenCanvas")).isVisible());
+                assertFalse(((Canvas) app.playerWindow.playerBaseCanvas).isVisible());
+                assertFalse(((Canvas) app.playerWindow.playerTokenCanvas).isVisible());
                 assertFalse(pointers.isVisible());
                 assertTrue(effects.isVisible(), "The handout uses the effects canvas");
                 ((ToggleButton) get(handout, "showToggle")).fire();
                 render(app);
-                assertTrue(((Canvas) get(app, "playerBaseCanvas")).isVisible());
-                assertTrue(((Canvas) get(app, "playerTokenCanvas")).isVisible());
+                assertTrue(((Canvas) app.playerWindow.playerBaseCanvas).isVisible());
+                assertTrue(((Canvas) app.playerWindow.playerTokenCanvas).isVisible());
                 assertTrue(effects.isVisible());
                 assertFalse(pointers.isVisible());
-                assertFalse(((Canvas) get(app, "playerWeatherCanvas")).isVisible());
+                assertFalse(((Canvas) app.playerWindow.playerWeatherCanvas).isVisible());
                 return null;
             } finally {
                 handout.close();
@@ -135,7 +135,7 @@ class PlayerLayerRetentionTest {
     }
 
     private static void render(DungeonMasterMapToolApplication app) throws Exception {
-        invoke(app, "renderPlayer", new Class<?>[]{});
+        app.playerWindow.renderPlayer();
     }
 
     private static Object invoke(Object target, String name, Class<?>[] types, Object... values) throws Exception {

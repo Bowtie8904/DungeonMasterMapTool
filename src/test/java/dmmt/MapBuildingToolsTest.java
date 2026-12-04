@@ -334,11 +334,11 @@ class MapBuildingToolsTest {
             } finally {
                 dmmt.service.Tuning.reset();
             }
-            invoke(f.app, "addLaserPoint", 200.0, 200.0);
+            f.app.playerWindow.addLaserPoint(200.0, 200.0);
             invoke(f.app, "renderDmPointerOverlay");
             @SuppressWarnings("unchecked")
             java.util.List<CanvasMapRenderer.LaserPoint> trail =
-                    (java.util.List<CanvasMapRenderer.LaserPoint>) get(f.app, "laserTrail");
+                    (java.util.List<CanvasMapRenderer.LaserPoint>) f.app.playerWindow.laserTrail;
             trail.set(0, new CanvasMapRenderer.LaserPoint(200, 200, 0));
             invoke(f.app, "renderDmPointerOverlay");
             count += 2;
@@ -412,7 +412,7 @@ class MapBuildingToolsTest {
         onFx(() -> {
             Fixture f = fixture();
             reference.set(f);
-            set(f.app, "frozenPlayerProject", frozen);
+            f.app.playerWindow.frozenPlayerProject = frozen;
             set(f.app, "statusLabel", new javafx.scene.control.Label());
             set(f.app, "mapCenter", new javafx.scene.layout.StackPane());
             invoke(f.app, "switchToMap", map, null);
@@ -427,7 +427,7 @@ class MapBuildingToolsTest {
             Fixture f = reference.get();
             assertFalse(busy.get(), "Preparation must settle");
             assertSame(f.project, f.app.state.getProject());
-            assertSame(frozen, get(f.app, "frozenPlayerProject"));
+            assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertTrue(((javafx.scene.control.Label) get(f.app, "statusLabel")).getText().contains("Could not switch map"));
             assertFalse(((javafx.scene.layout.StackPane) get(f.app, "loadingOverlay")).isVisible());
         });

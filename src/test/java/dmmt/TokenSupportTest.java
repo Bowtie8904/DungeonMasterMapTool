@@ -330,10 +330,10 @@ class TokenSupportTest
             double zoom = camera.getZoom();
             for (String state : new String[]{"draggingToken", "resizingToken", "rotatingToken", "draggingGroup", "marqueeActive"})
             {
-                set(f.app, state, true);
+                set(FxTestSupport.fieldOwner(f.app, state), state, true);
                 f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, false, false));
                 assertEquals(0, token.getRotationDeg(), state + " must block wheel rotation");
-                set(f.app, state, false);
+                set(FxTestSupport.fieldOwner(f.app, state), state, false);
             }
             f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, true, false));
             f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, false, true));
@@ -341,10 +341,10 @@ class TokenSupportTest
             assertEquals(zoom, camera.getZoom());
             for (String state : new String[]{"pingArmed", "laserActive", "laserToolActive"})
             {
-                set(f.app, state, true);
+                set(FxTestSupport.fieldOwner(f.app, state), state, true);
                 f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, false, false));
                 assertEquals(0, token.getRotationDeg(), state + " must not rotate a token");
-                set(f.app, state, false);
+                set(FxTestSupport.fieldOwner(f.app, state), state, false);
             }
         });
     }

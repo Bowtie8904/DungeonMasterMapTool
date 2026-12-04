@@ -169,12 +169,12 @@ import dmmt.log.Log;
 import dmmt.service.AppSettings;
 
 public class DungeonMasterMapToolApplication extends Application {
-    private static final Log LOG = Log.of(DungeonMasterMapToolApplication.class);
+    static final Log LOG = Log.of(DungeonMasterMapToolApplication.class);
     private static final String PREF_LAST_IMPORT_DIRECTORY = "import.lastDirectory";
-    private static final String PREF_PLAYER_SCREEN_INDEX = "player.screenIndex";
-    private static final String PREF_SCREEN_DIAGONAL_PREFIX = "player.screenDiagonalInches.";
+    static final String PREF_PLAYER_SCREEN_INDEX = "player.screenIndex";
+    static final String PREF_SCREEN_DIAGONAL_PREFIX = "player.screenDiagonalInches.";
     private static final String PREF_TILE_INCHES = "player.tileInches";
-    private static final String PREF_PLAYER_SHOW_GRID = "player.showGrid";
+    static final String PREF_PLAYER_SHOW_GRID = "player.showGrid";
     private static final String PREF_FPS_TARGET = "render.targetFps";
     private static final String PREF_FPS_ANIMATION = "render.animationFps";
     private static final String PREF_FPS_IDLE = "render.idleFps";
@@ -199,14 +199,14 @@ public class DungeonMasterMapToolApplication extends Application {
     private static List<Image> appIcons;
 
     /** Loaded first: it applies the tuning values that the field initializers below already read. */
-    private final AppSettings preferences = AppSettings.load();
-    private final ProjectService projectService = new ProjectService();
+    final AppSettings preferences = AppSettings.load();
+    final ProjectService projectService = new ProjectService();
     /** The open map, its files, the active tool and the selection; package-private for tests. */
     final EditorState state = new EditorState();
     private LocalApiServer localApiServer;
     private DmControlApi controlApi;
     private RemoteWorkspaceHost remoteWorkspaceHost;
-    private RemoteWorkspaceReplica remoteWorkspaceReplica;
+    RemoteWorkspaceReplica remoteWorkspaceReplica;
     private dmmt.remote.RemoteOperationLink remoteOperationLink;
     private dmmt.remote.RemoteMaps remoteMapsHost;
     private HBox applicationStatusBar;
@@ -218,15 +218,11 @@ public class DungeonMasterMapToolApplication extends Application {
     private boolean preparingRemoteMapOperation;
     private String remoteLevelStamp;
     private RemoteSettingsLink remoteSettingsLink;
-    private RemotePlayerLink remotePlayerLink;
-    private RemotePlayerSession remotePlayerHost;
-    private ToggleButton scaleTestToggle;
-    private final java.util.ArrayList<CanvasMapRenderer.LaserPoint> remoteLaserTrail = new java.util.ArrayList<>();
-    private boolean remoteLaserActive;
-    private long remoteLaserReceivedMillis;
-    private UUID remotePointerContext;
+    RemotePlayerLink remotePlayerLink;
+    RemotePlayerSession remotePlayerHost;
+    ToggleButton scaleTestToggle;
     private LocalWorkspace retainedLocalWorkspace;
-    private UUID remoteDisplayedContext;
+    UUID remoteDisplayedContext;
     private boolean applyingReplica;
     private String remoteEditLabel;
     private Button undoButton;
@@ -267,7 +263,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private DuplicateCheckService duplicateCheckService;
     private final MapRotationService rotationService = new MapRotationService();
     private final LightingEngine lightingEngine = new LightingEngine();
-    private final CanvasMapRenderer renderer = new CanvasMapRenderer(lightingEngine);
+    final CanvasMapRenderer renderer = new CanvasMapRenderer(lightingEngine);
 
     private String startupProjectId;
     /** Maps online players are on other than the open DM map, keyed by {@link OnlinePlayerMap#key()}. */
@@ -307,49 +303,28 @@ public class DungeonMasterMapToolApplication extends Application {
     private final dmmt.ui.LevelPreviewCache levelPreviews = new dmmt.ui.LevelPreviewCache(projectService);
     private AdjacentLevelPrefetch<ImagePyramidStore.PreparedImages> adjacentPrefetch;
     private long prefetchGeneration;
-    private boolean stopping;
+    boolean stopping;
     private final java.util.ArrayDeque<Path> pendingImageAdds = new java.util.ArrayDeque<>();
     private java.util.concurrent.Future<?> imageAddTask;
     private long imageAddGeneration;
 
     private Canvas dmBaseCanvas;
     private Canvas dmFloorEffectsCanvas;
-    private Canvas playerFloorEffectsCanvas;
     private Canvas dmTokenCanvas = new Canvas(1280, 800);
     private final CanvasMapRenderer.TokenLayerState dmTokenState = new CanvasMapRenderer.TokenLayerState();
-    private Canvas playerTokenCanvas;
-    private CanvasMapRenderer.TokenLayerState playerTokenState = new CanvasMapRenderer.TokenLayerState();
     private final CanvasMapRenderer.BaseLayerState dmBaseState = new CanvasMapRenderer.BaseLayerState();
-    private Canvas playerBaseCanvas;
-    private CanvasMapRenderer.BaseLayerState playerBaseState = new CanvasMapRenderer.BaseLayerState();
     private Canvas dmBrightCoreCanvas;
-    private Canvas playerBrightCoreCanvas;
     private Canvas dmAmbientCanvas;
-    private Canvas playerAmbientCanvas;
     private Canvas dmCanvas;
     private Canvas dmWeatherCanvas;
     private Canvas dmLightningCanvas;
     private Canvas dmForegroundCanvas;
     private Canvas dmFogMaskCanvas;
     private Canvas dmFogCanvas;
-    private Canvas playerCanvas;
-    private Canvas playerWeatherCanvas;
-    private Canvas playerLightningCanvas;
-    private Canvas playerForegroundCanvas;
-    private Canvas playerFogMaskCanvas;
-    private Canvas playerFogCanvas;
-    private Stage playerStage;
-    private PlayerViewTransition playerTransition;
-    private CanvasMapRenderer lastPlayerLayerRenderer;
     private Label statusLabel;
-    private Label playerOutputLabel;
+    Label playerOutputLabel;
     private javafx.scene.control.Tooltip statusTooltip;
-    private ComboBox<String> playerScreenSelector;
-    private DmProject.CameraState frozenPlayerCamera;
-    private DmProject frozenPlayerProject;
-    private Path frozenPlayerProjectFile;
-    private final LightingEngine playerLightingEngine = new LightingEngine();
-    private final CanvasMapRenderer playerRenderer = new CanvasMapRenderer(playerLightingEngine);
+    ComboBox<String> playerScreenSelector;
     private Stage primaryStage;
     private MapLibraryService mapLibrary;
     private MapBrowser mapBrowser;
@@ -487,9 +462,9 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
     private Label onlinePausedHint;
-    private ToggleButton playerWindowToggle;
-    private ToggleButton playerGridToggle;
-    private Slider gridOpacitySlider;
+    ToggleButton playerWindowToggle;
+    ToggleButton playerGridToggle;
+    Slider gridOpacitySlider;
     private HBox toolChip;
     private FontIcon toolChipIcon;
     private Label toolChipLabel;
@@ -501,14 +476,14 @@ public class DungeonMasterMapToolApplication extends Application {
     private final PauseTransition brushSizeLabelTimeout = new PauseTransition(Duration.millis(900));
     private double brushLabelCursorX;
     private double brushLabelCursorY;
-    private Spinner<Double> screenInchesSpinner;
-    private Spinner<Double> tileInchesSpinner;
-    private boolean showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
-    private boolean showScaleTestSquare;
-    private HandoutWindow handoutWindow;
+    Spinner<Double> screenInchesSpinner;
+    Spinner<Double> tileInchesSpinner;
+    boolean showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
+    boolean showScaleTestSquare;
+    HandoutWindow handoutWindow;
     private HandoutWindow retainedLocalHandoutWindow;
     private RemoteHandoutSession remoteHandoutHost;
-    private RemoteHandoutLink remoteHandoutLink;
+    RemoteHandoutLink remoteHandoutLink;
     private RemoteSaveLink remoteSaveLink;
     private boolean remoteSaveQueued;
     private java.util.UUID remoteSaveContext;
@@ -525,7 +500,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private StackPane loadingOverlay;
     private String savedFingerprint;
     private long lastAutoSaveNanos = System.nanoTime();
-    private long lastInputNanos = System.nanoTime();
+    long lastInputNanos = System.nanoTime();
     private volatile int targetFps = DEFAULT_FPS_TARGET;
     private volatile int animationFps = DEFAULT_FPS_ANIMATION;
     private volatile int idleFps = DEFAULT_FPS_IDLE;
@@ -556,13 +531,13 @@ public class DungeonMasterMapToolApplication extends Application {
     private long roomBarrierSignature;
     private RoomFillService.Result roomPreview;
     private boolean roomHidePreview;
-    private boolean hoverInsideCanvas;
+    boolean hoverInsideCanvas;
     private boolean geometryPreviewHover;
     private String lastDoorToggleId;
     private long lastDoorToggleNanos;
     private double hoverWorldX;
     private double hoverWorldY;
-    private boolean syncingControls;
+    boolean syncingControls;
     private ContextMenu activeLightMenu;
     private String overlayColor = Tuning.EFFECT_DEFAULT_COLOR.get();
     private double overlayAlpha = Tuning.EFFECT_DEFAULT_OPACITY.get();
@@ -678,9 +653,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private boolean panningDmCamera;
     private boolean draggingPlayerViewport;
     private boolean pingArmed;
-    private final java.util.ArrayList<CanvasMapRenderer.LaserPoint> laserTrail = new java.util.ArrayList<>();
-    private boolean laserActive;
-    private boolean laserToolActive;
+    boolean laserToolActive;
     private double dragOffsetX;
     private double dragOffsetY;
     private double lastMouseX;
@@ -820,7 +793,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
         @Override
         public boolean playerFrozen() {
-            return frozenPlayerProject != null;
+            return playerWindow.frozenPlayerProject != null;
         }
 
         @Override
@@ -1043,7 +1016,7 @@ public class DungeonMasterMapToolApplication extends Application {
         playerOutputLabel = new Label();
         playerOutputLabel.setMinWidth(Region.USE_PREF_SIZE);
         playerOutputLabel.getStyleClass().add("player-output-status");
-        updatePlayerOutputStatus();
+        playerWindow.updatePlayerOutputStatus();
         Label activityHeading = new Label("Activity");
         activityHeading.getStyleClass().add("status-heading");
         Button settingsButton = Icons.button(MaterialDesignC.COG_OUTLINE, "Settings", this::openSettings);
@@ -1246,7 +1219,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (audioControls != null) {
                 audioControls.shutdown();
             }
-            closePlayerWindow();
+            playerWindow.closePlayerWindow();
             stopRemoteSessions().whenComplete((unused, failure) -> Platform.runLater(() -> {
                 if (failure != null) {
                     LOG.warn("Remote session cleanup failed while closing the application.", failure);
@@ -1268,7 +1241,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } else if (preferences.pollExternalChange()) {
                 // The reload already applied tuning values and texture settings edited by hand.
                 applySectionVisibility();
-                applyPlayerGridSetting();
+                playerWindow.applyPlayerGridSetting();
                 syncWeatherIndoorsToggle();
                 applyApiUrlOptionVisibility();
                 synchronizeAudioControls();
@@ -1291,7 +1264,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     viewportScrollNanos = 0;
                 }
                 // Frame rates are configurable: target while interacting, animation for moving effects, idle otherwise.
-                boolean fogFading = renderer.isFogAnimating() || playerRenderer.isFogAnimating();
+                boolean fogFading = renderer.isFogAnimating() || playerWindow.playerRenderer.isFogAnimating();
                 int fps = renderFps(now, fogFading, viewportScrolling);
                 // 10% slack so vsync jitter does not push a frame to the next tick.
                 long minInterval = (long) (900_000_000L / fps);
@@ -1305,15 +1278,15 @@ public class DungeonMasterMapToolApplication extends Application {
                 long frameStart = System.nanoTime();
                 long section = FrameProfiler.start();
                 updateWorkspaceLighting();
-                applyPlayerScale();
+                playerWindow.applyPlayerScale();
                 updatePlayerViewportDrag(now);
                 remoteFrameBoundary();
-                if (frozenPlayerProject != null) {
-                    playerLightingEngine.update(frozenPlayerProject);
+                if (playerWindow.frozenPlayerProject != null) {
+                    playerWindow.playerLightingEngine.update(playerWindow.frozenPlayerProject);
                 }
                 FrameProfiler.lap("light engine", section);
                 renderDm();
-                FrameProfiler.measure("player overhead", () -> renderPlayer());
+                FrameProfiler.measure("player overhead", () -> playerWindow.renderPlayer());
                 recordFrame(System.nanoTime() - frameStart, now, fps);
             }
         };
@@ -1322,9 +1295,9 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private int renderFps(long now, boolean fogFading, boolean viewportScrolling) {
         boolean animated = hasAnimation(state.getProject())
-                || (frozenPlayerProject != null && hasAnimation(frozenPlayerProject));
+                || (playerWindow.frozenPlayerProject != null && hasAnimation(playerWindow.frozenPlayerProject));
         boolean recentInput = now - lastInputNanos < Tuning.RECENT_INPUT_MS.get() * 1_000_000L
-                || laserActive || laserToolActive || !laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()
+                || playerWindow.laserActive || laserToolActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
                 || fogFading || editorHistory.feedback().active(now) || viewportScrolling;
         return PerformanceMode.isEnabled()
                 ? recentInput ? Math.min(PerformanceMode.interactionFps(), targetFps)
@@ -1506,7 +1479,7 @@ public class DungeonMasterMapToolApplication extends Application {
             preferences.putBoolean(PREF_LIGHT_FLICKER, on);
             status(on ? "Light flicker on." : "Light flicker off.");
             renderDm();
-            renderPlayer();
+            playerWindow.renderPlayer();
         });
         Label revealLabel = new Label("Fog reveal");
         revealLabel.getStyleClass().add("muted");
@@ -1705,7 +1678,7 @@ public class DungeonMasterMapToolApplication extends Application {
             preferences.putBoolean(PREF_EFFECT_ANIMATIONS, on);
             status(on ? "Effect animations on." : "Effect animations off.");
             renderDm();
-            renderPlayer();
+            playerWindow.renderPlayer();
         });
         HBox effectTextureRow = row(overlayTextureBox, overlayBorderToggle, overlayLightToggle, overlayAboveToggle, effectAnimationsToggle);
         HBox effectBrushRow = row(brushSlider());
@@ -1832,15 +1805,15 @@ public class DungeonMasterMapToolApplication extends Application {
                 "Player window on / off (borderless fullscreen on the selected screen)");
         playerWindowToggle.setOnAction(e -> {
             if (playerWindowToggle.isSelected()) {
-                openPlayerWindow();
+                playerWindow.openPlayerWindow();
             } else {
-                closePlayerWindow();
+                playerWindow.closePlayerWindow();
             }
         });
         freezePlayerButton = Icons.toggle(MaterialDesignS.SNOWFLAKE,
                 "Freeze — players keep seeing the current view while you prepare or switch maps");
         freezePlayerButton.setOnAction(e -> {
-            setPlayerFrozen(freezePlayerButton.isSelected());
+            playerWindow.setPlayerFrozen(freezePlayerButton.isSelected());
             status(freezePlayerButton.isSelected()
                     ? "Player view frozen. DM viewport can still be moved."
                     : "Player view unfrozen.");
@@ -1850,7 +1823,7 @@ public class DungeonMasterMapToolApplication extends Application {
         scaleTestToggle = scaleTest;
         scaleTest.setOnAction(e -> {
             if (remoteWorkspaceReplica != null) {
-                controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, scaleTest.isSelected(), 0);
+                playerWindow.controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, scaleTest.isSelected(), 0);
                 return;
             }
             showScaleTestSquare = scaleTest.isSelected();
@@ -1892,14 +1865,14 @@ public class DungeonMasterMapToolApplication extends Application {
         playerScreenSelector.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(playerScreenSelector, Priority.ALWAYS);
         Icons.tooltip(playerScreenSelector, "Screen used for the player window");
-        refreshPlayerScreenSelector();
+        playerWindow.refreshPlayerScreenSelector();
         playerScreenSelector.setOnAction(e -> {
             if (syncingControls) return;
-            rememberSelectedPlayerScreenIndex();
+            playerWindow.rememberSelectedPlayerScreenIndex();
             if (screenInchesSpinner != null) {
                 syncingControls = true;
                 try {
-                    screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
+                    screenInchesSpinner.getValueFactory().setValue(playerWindow.loadScreenDiagonal());
                 } finally {
                     syncingControls = false;
                 }
@@ -1907,11 +1880,11 @@ public class DungeonMasterMapToolApplication extends Application {
         });
         HBox screenRow = row(Icons.icon(MaterialDesignM.MONITOR_SHARE), playerScreenSelector);
 
-        screenInchesSpinner = createDoubleSpinner(diagonalMin(), diagonalMax(), loadScreenDiagonal(), 0.5, 84);
+        screenInchesSpinner = createDoubleSpinner(PlayerWindowController.diagonalMin(), PlayerWindowController.diagonalMax(), playerWindow.loadScreenDiagonal(), 0.5, 84);
         Icons.tooltip(screenInchesSpinner, "Diagonal of the player screen in inches (used for the 1-inch grid)");
         screenInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (!syncingControls && newValue != null) {
-                preferences.putDouble(PREF_SCREEN_DIAGONAL_PREFIX + selectedScreenIndex(), newValue);
+                preferences.putDouble(PREF_SCREEN_DIAGONAL_PREFIX + playerWindow.selectedScreenIndex(), newValue);
                 LOG.info("Player screen diagonal set to {} in", newValue);
             }
         });
@@ -2278,7 +2251,7 @@ public class DungeonMasterMapToolApplication extends Application {
         SettingsWindow.show(primaryStage, preferences, () -> {
             LOG.info("Settings applied from the settings window");
             applySectionVisibility();
-            applyPlayerGridSetting();
+            playerWindow.applyPlayerGridSetting();
             syncWeatherIndoorsToggle();
             applyApiUrlOptionVisibility();
             applyLocalApiSettings();
@@ -2296,22 +2269,6 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         if (mapBrowser != null) {
             mapBrowser.setApiUrlOptionsVisible(visible);
-        }
-    }
-
-    private void applyPlayerGridSetting() {
-        showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
-        if (playerGridToggle != null) {
-            playerGridToggle.setSelected(showPlayerGrid);
-        }
-        if (gridOpacitySlider != null) {
-            boolean wasSyncing = syncingControls;
-            syncingControls = true;
-            try {
-                gridOpacitySlider.setValue(Tuning.GRID_OPACITY.get());
-            } finally {
-                syncingControls = wasSyncing;
-            }
         }
     }
 
@@ -3018,10 +2975,10 @@ public class DungeonMasterMapToolApplication extends Application {
         if (active) {
             status("Laser pointer: move the mouse to point at the map.");
             if (hoverInsideCanvas) {
-                addLaserPoint(hoverWorldX, hoverWorldY);
+                playerWindow.addLaserPoint(hoverWorldX, hoverWorldY);
             }
         } else {
-            laserTrail.clear();
+            playerWindow.laserTrail.clear();
         }
         updateToolChip();
         updateCanvasCursor();
@@ -3621,7 +3578,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (event.isAltDown()) {
                 event.consume();
                 if (event.getDeltaY() == 0 || fogDragging
-                        || draftOverlay != null || pingArmed || laserActive || laserToolActive) {
+                        || draftOverlay != null || pingArmed || playerWindow.laserActive || laserToolActive) {
                     return;
                 }
                 if (state.getActiveTool() == EditorTool.SELECT) {
@@ -3681,7 +3638,7 @@ public class DungeonMasterMapToolApplication extends Application {
             CanvasMapRenderer.WorldPoint wheelPoint = renderer.screenToWorld(
                     event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
             if (!event.isShiftDown() && state.getActiveTool() == EditorTool.SELECT && state.getGroupKeys().isEmpty()
-                    && !pingArmed && !laserActive && !laserToolActive && selectedToken != null
+                    && !pingArmed && !playerWindow.laserActive && !laserToolActive && selectedToken != null
                     && dmmt.render.TokenGeometry.contains(state.getProject(), selectedToken, wheelPoint.x(), wheelPoint.y())) {
                 event.consume();
                 if (event.getDeltaY() != 0 && !interactionInProgress() && !draggingGroup && !marqueeActive) {
@@ -3717,7 +3674,7 @@ public class DungeonMasterMapToolApplication extends Application {
             brushLabelCursorY = event.getY();
             positionBrushSizeLabel();
             if (laserToolActive) {
-                addLaserPoint(hoverWorldX, hoverWorldY);
+                playerWindow.addLaserPoint(hoverWorldX, hoverWorldY);
             }
             updateCanvasCursor();
             mapHoverChanged(previousPortal);
@@ -3730,7 +3687,7 @@ public class DungeonMasterMapToolApplication extends Application {
             roomPreview = null;
             hideBrushSizeLabel();
             if (laserToolActive && !event.isPrimaryButtonDown()) {
-                laserTrail.clear();
+                playerWindow.laserTrail.clear();
             }
             dmHoverPending = true;
             mapHoverChanged(previousPortal);
@@ -3808,8 +3765,8 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (event.getButton() == MouseButton.MIDDLE) {
-                laserActive = true;
-                addLaserPoint(world.x(), world.y());
+                playerWindow.laserActive = true;
+                playerWindow.addLaserPoint(world.x(), world.y());
                 return;
             }
 
@@ -3818,7 +3775,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (laserToolActive) {
-                addLaserPoint(world.x(), world.y());
+                playerWindow.addLaserPoint(world.x(), world.y());
                 return;
             }
 
@@ -4060,13 +4017,13 @@ public class DungeonMasterMapToolApplication extends Application {
                     event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
 
             if (laserToolActive && !panningDmCamera) {
-                addLaserPoint(world.x(), world.y());
+                playerWindow.addLaserPoint(world.x(), world.y());
                 return;
             }
 
-            if (laserActive) {
+            if (playerWindow.laserActive) {
                 if (event.isMiddleButtonDown()) {
-                    addLaserPoint(world.x(), world.y());
+                    playerWindow.addLaserPoint(world.x(), world.y());
                 }
                 return;
             }
@@ -4222,7 +4179,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 finishPlayerViewportDrag();
             }
             if (event.getButton() == MouseButton.MIDDLE) {
-                laserActive = false;
+                playerWindow.laserActive = false;
                 return;
             }
             if (event.getButton() == MouseButton.SECONDARY && rightClickCancelCandidate) {
@@ -4405,102 +4362,6 @@ public class DungeonMasterMapToolApplication extends Application {
         });
     }
 
-    private void openPlayerWindow() {
-        if (remoteWorkspaceReplica != null) {
-            controlRemotePlayer(RemotePlayerSession.Action.WINDOW, true, 0);
-            return;
-        }
-        refreshPlayerScreenSelector();
-        if (playerStage != null) {
-            LOG.debug("Player window already open; bringing it to the front.");
-            playerStage.toFront();
-            return;
-        }
-        LOG.info("Opening player window.");
-        playerBaseCanvas = new Canvas(1280, 720);
-        playerTokenCanvas = new Canvas(1280, 720);
-        playerTokenState = new CanvasMapRenderer.TokenLayerState();
-        lastPlayerLayerRenderer = null;
-        playerBaseCanvas.setMouseTransparent(true);
-        playerFloorEffectsCanvas = new Canvas(1280, 720);
-        playerBaseState = new CanvasMapRenderer.BaseLayerState();
-        playerBrightCoreCanvas = new Canvas(1280, 720);
-        playerBrightCoreCanvas.setMouseTransparent(true);
-        playerBrightCoreCanvas.setBlendMode(BlendMode.ADD);
-        playerAmbientCanvas = new Canvas(1280, 720);
-        playerAmbientCanvas.setMouseTransparent(true);
-        playerAmbientCanvas.setBlendMode(BlendMode.MULTIPLY);
-        playerCanvas = new Canvas(1280, 720);
-        playerWeatherCanvas = new Canvas(1280, 720);
-        playerLightningCanvas = new Canvas(1280, 720);
-        playerForegroundCanvas = new Canvas(1280, 720);
-        playerFogMaskCanvas = new Canvas(1280, 720);
-        playerFogMaskCanvas.setMouseTransparent(true);
-        playerFogCanvas = new Canvas(1280, 720);
-        playerFogCanvas.setMouseTransparent(true);
-        StackPane root = new StackPane(playerBaseCanvas, playerFloorEffectsCanvas, playerTokenCanvas, playerBrightCoreCanvas, playerAmbientCanvas,
-                playerCanvas, playerLightningCanvas, playerWeatherCanvas, playerForegroundCanvas,
-                playerFogMaskCanvas, playerFogCanvas);
-        for (Canvas layer : List.of(playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas, playerForegroundCanvas)) {
-            layer.setMouseTransparent(true);
-            layer.widthProperty().bind(root.widthProperty());
-            layer.heightProperty().bind(root.heightProperty());
-        }
-        playerBaseCanvas.widthProperty().bind(root.widthProperty());
-        playerBaseCanvas.heightProperty().bind(root.heightProperty());
-        playerBrightCoreCanvas.widthProperty().bind(root.widthProperty());
-        playerBrightCoreCanvas.heightProperty().bind(root.heightProperty());
-        playerAmbientCanvas.widthProperty().bind(root.widthProperty());
-        playerAmbientCanvas.heightProperty().bind(root.heightProperty());
-        playerCanvas.widthProperty().bind(root.widthProperty());
-        playerCanvas.heightProperty().bind(root.heightProperty());
-        playerFogMaskCanvas.widthProperty().bind(root.widthProperty());
-        playerFogMaskCanvas.heightProperty().bind(root.heightProperty());
-        playerFogCanvas.widthProperty().bind(root.widthProperty());
-        playerFogCanvas.heightProperty().bind(root.heightProperty());
-        playerTransition = new PlayerViewTransition(root);
-        Scene scene = new Scene(root, 1280, 720, Color.BLACK);
-
-        playerStage = new Stage(StageStyle.UNDECORATED);
-        playerStage.setTitle("Player View");
-        playerStage.getIcons().setAll(Icons.playerWindowIcons());
-        playerStage.setScene(scene);
-        playerStage.setOnHidden(event -> {
-            finishPlayerViewportDrag();
-            playerTransition.cancel();
-            playerTransition = null;
-            playerStage = null;
-            playerCanvas = null;
-            playerWeatherCanvas = null;
-            playerLightningCanvas = null;
-            playerForegroundCanvas = null;
-            playerBaseCanvas = null;
-            playerTokenCanvas = null;
-            playerTokenState = new CanvasMapRenderer.TokenLayerState();
-            playerBrightCoreCanvas = null;
-            playerAmbientCanvas = null;
-            playerFogMaskCanvas = null;
-            playerFogCanvas = null;
-            if (remotePlayerHost != null) remotePlayerHost.outputChanged();
-            syncPlayerWindowToggle();
-            updatePlayerOutputStatus();
-        });
-
-        Screen target = resolveSelectedPlayerScreen();
-        Rectangle2D bounds = target.getBounds();
-        playerStage.setX(bounds.getMinX());
-        playerStage.setY(bounds.getMinY());
-        playerStage.setWidth(bounds.getWidth());
-        playerStage.setHeight(bounds.getHeight());
-        playerStage.show();
-        if (remotePlayerHost != null) remotePlayerHost.outputChanged();
-        boolean windowsIntegrationReady = WindowsPlayerWindow.configure(playerStage);
-        syncPlayerWindowToggle();
-        updatePlayerOutputStatus();
-        status(windowsIntegrationReady ? "Player window opened."
-                : "Player window opened, but Windows taskbar/Peek integration failed; see error output.");
-    }
-
     private void openHandoutWindow(Stage owner) {
         if (remoteHandoutLibrary != null && remoteHandoutLibrary.store() == null) {
             status("Preparing host recent handouts; open the board again when preparation finishes.");
@@ -4514,7 +4375,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void ensureHandoutWindow(Stage owner) {
         if (handoutWindow == null) {
-            handoutWindow = new HandoutWindow(owner, appIcons(), this::playerOutputVisible,
+            handoutWindow = new HandoutWindow(owner, appIcons(), playerWindow::playerOutputVisible,
                     this::handoutsChanged, this::handoutsChanged,
                     remoteWorkspaceReplica != null ? null : remoteHandoutLibrary != null
                             ? remoteHandoutLibrary.store() : RecentHandouts.open(preferences.getFile()));
@@ -4532,157 +4393,6 @@ public class DungeonMasterMapToolApplication extends Application {
         lastInputNanos = System.nanoTime();
         if (remoteHandoutHost != null) remoteHandoutHost.changed();
         if (remoteHandoutLink != null && !handoutWindow.isRemoteReadOnly()) remoteHandoutLink.changed(handoutWindow.snapshot());
-    }
-
-    private void syncPlayerWindowToggle() {
-        if (handoutWindow != null) {
-            if (remoteHandoutLink == null) handoutWindow.playerWindowChanged();
-            else handoutWindow.refreshPlayerAvailability();
-        }
-        if (playerWindowToggle != null) {
-            playerWindowToggle.setSelected(playerOutputVisible());
-        }
-        updatePlayerOutputStatus();
-    }
-
-    private void closePlayerWindow() {
-        if (remoteWorkspaceReplica != null && !stopping) {
-            finishPlayerViewportDrag();
-            controlRemotePlayer(RemotePlayerSession.Action.WINDOW, false, 0);
-            return;
-        }
-        finishPlayerViewportDrag();
-        if (playerStage != null) {
-            LOG.info("Closing player window.");
-            playerStage.close();
-            playerStage = null;
-            playerCanvas = null;
-            playerWeatherCanvas = null;
-            playerLightningCanvas = null;
-            playerForegroundCanvas = null;
-            playerBaseCanvas = null;
-            playerTokenCanvas = null;
-            playerTokenState = new CanvasMapRenderer.TokenLayerState();
-            playerBrightCoreCanvas = null;
-            playerAmbientCanvas = null;
-            playerFogMaskCanvas = null;
-            playerFogCanvas = null;
-            if (remotePlayerHost != null) remotePlayerHost.outputChanged();
-        }
-        syncPlayerWindowToggle();
-    }
-
-    private void addLaserPoint(double worldX, double worldY) {
-        laserTrail.add(new CanvasMapRenderer.LaserPoint(worldX, worldY, System.currentTimeMillis()));
-    }
-
-    private RemotePlayerSession.Output remotePlayerOutput() {
-        return remotePlayerLink == null || remotePlayerLink.state() == null
-                || !java.util.Objects.equals(remoteDisplayedContext, remotePlayerLink.state().contextId())
-                ? null : remotePlayerLink.state().output();
-    }
-
-    private boolean playerOutputVisible() {
-        return remoteWorkspaceReplica == null ? playerStage != null
-                : remotePlayerOutput() != null && remotePlayerOutput().visible();
-    }
-
-    private void controlRemotePlayer(RemotePlayerSession.Action action, boolean enabled, int screenIndex) {
-        if (remotePlayerLink == null) status("The host player-output controls are not available yet.");
-        else remotePlayerLink.control(action, enabled, screenIndex);
-        syncPlayerWindowToggle();
-        if (scaleTestToggle != null) scaleTestToggle.setSelected(
-                remotePlayerOutput() != null && remotePlayerOutput().scaleTest());
-        refreshPlayerScreenSelector();
-    }
-
-    private void displayRemotePlayer(RemotePlayerSession.State state) {
-        showScaleTestSquare = state.output().scaleTest();
-        syncPlayerWindowToggle();
-        refreshPlayerScreenSelector();
-        if (scaleTestToggle != null) scaleTestToggle.setSelected(showScaleTestSquare);
-        if (screenInchesSpinner != null) {
-            boolean wasSyncing = syncingControls;
-            syncingControls = true;
-            try {
-                screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
-            } finally {
-                syncingControls = wasSyncing;
-            }
-        }
-    }
-
-    private RemotePlayerSession.Output capturePlayerOutput() {
-        var screens = Screen.getScreens();
-        var monitors = screens.stream().map(screen -> {
-            var bounds = screen.getBounds();
-            String label = "Screen " + (screens.indexOf(screen) + 1) + " (" + (int) bounds.getWidth()
-                    + "x" + (int) bounds.getHeight() + " at " + (int) bounds.getMinX() + "," + (int) bounds.getMinY() + ")";
-            return new RemotePlayerSession.Monitor(label, Math.max(1, bounds.getWidth()), Math.max(1, bounds.getHeight()),
-                    validScale(screen.getOutputScaleX()), validScale(screen.getOutputScaleY()),
-                    screen.getDpi() > 0 && screen.getDpi() <= 10_000 ? screen.getDpi() : 96);
-        }).toList();
-        return new RemotePlayerSession.Output(playerStage != null, showScaleTestSquare,
-                playerCanvas == null ? 0 : playerCanvas.getWidth(), playerCanvas == null ? 0 : playerCanvas.getHeight(),
-                Math.clamp(selectedScreenIndex(), 0, monitors.size() - 1), monitors);
-    }
-
-    private static double validScale(double scale) {
-        return scale > 0 && scale <= 32 ? scale : 1;
-    }
-
-    private RemotePlayerSession.Point localLaserPoint() {
-        if (!(laserActive || laserToolActive) || !hoverInsideCanvas || laserTrail.isEmpty()) return null;
-        var point = laserTrail.getLast();
-        return new RemotePlayerSession.Point(point.x(), point.y());
-    }
-
-    private void receiveRemotePointer(RemotePlayerSession.Pointer pointer) {
-        long now = System.currentTimeMillis();
-        if (!java.util.Objects.equals(remotePointerContext, pointer.contextId())) remoteLaserTrail.clear();
-        remotePointerContext = pointer.contextId();
-        remoteLaserActive = pointer.laser() != null;
-        remoteLaserReceivedMillis = now;
-        if (pointer.contextId() == null) remoteLaserTrail.clear();
-        if (pointer.laser() != null) {
-            if (remoteLaserTrail.size() >= 256) remoteLaserTrail.removeFirst();
-            remoteLaserTrail.add(new CanvasMapRenderer.LaserPoint(pointer.laser().x(), pointer.laser().y(), now));
-        }
-        for (var ping : pointer.pings()) {
-            if (state.getProject().getActivePings().size() >= 256) state.getProject().getActivePings().removeFirst();
-            state.getProject().getActivePings().add(DmProject.PingEvent.builder().x(ping.point().x()).y(ping.point().y())
-                    .createdAtMillis(now).durationMillis(ping.remainingMillis()).build());
-        }
-        if (remoteLaserActive || !pointer.pings().isEmpty()) lastInputNanos = System.nanoTime();
-    }
-
-    /** Drops expired trail points; while the button is held the newest point stays so the dot remains visible. */
-    private void pruneLaserTrail() {
-        long now = System.currentTimeMillis();
-        if (!remoteLaserTrail.isEmpty()) {
-            if (now - remoteLaserReceivedMillis > 500) remoteLaserActive = false;
-            var remoteHead = remoteLaserActive ? remoteLaserTrail.getLast() : null;
-            remoteLaserTrail.removeIf(p -> p != remoteHead && now - p.millis() > CanvasMapRenderer.laserTrailMillis());
-        }
-        if ((laserActive || laserToolActive) && !laserTrail.isEmpty()) {
-            CanvasMapRenderer.LaserPoint last = laserTrail.getLast();
-            if (now - last.millis() > 50) {
-                laserTrail.set(laserTrail.size() - 1,
-                        new CanvasMapRenderer.LaserPoint(last.x(), last.y(), now));
-            }
-        }
-        laserTrail.removeIf(p -> now - p.millis() > CanvasMapRenderer.laserTrailMillis());
-    }
-
-    private void drawLaser(GraphicsContext gc, Canvas canvas, DmProject.CameraState camera, double dotRadius) {
-        if (!remoteLaserTrail.isEmpty()) {
-            renderer.drawLaser(gc, remoteLaserTrail, remoteLaserActive, dotRadius,
-                    canvas.getWidth(), canvas.getHeight(), camera);
-        }
-        if (!laserTrail.isEmpty()) {
-            renderer.drawLaser(gc, laserTrail, laserActive || laserToolActive, dotRadius,
-                    canvas.getWidth(), canvas.getHeight(), camera);
-        }
     }
 
     private void renderDm() {
@@ -4735,7 +4445,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void renderDmPointerOverlay() {
         dmHoverPending = false;
-        pruneLaserTrail();
+        playerWindow.pruneLaserTrail();
         long now = System.currentTimeMillis();
         state.getProject().getActivePings().removeIf(p -> now - p.getCreatedAtMillis() > p.getDurationMillis());
         String hoveredPortal = hoveredInteractableId();
@@ -4769,7 +4479,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         key = java.util.Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
         boolean dynamic = state.getActiveTool() != EditorTool.SELECT || resizingToken || rotatingToken || draftOverlay != null || draftWall != null
-                || draftText != null || fogDragging || marqueeActive || !laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()
+                || draftText != null || fogDragging || marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
                 || !state.getProject().getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
         if (!dynamic && key.equals(dmOverlayKey)) {
             return;
@@ -4784,7 +4494,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
                 hoveredPortal
         );
-        drawLaser(fogGc, dmFogCanvas, state.getProject().getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
+        playerWindow.drawLaser(fogGc, dmFogCanvas, state.getProject().getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
         drawSelectionHandle(fogGc);
         drawOverlaySelection(fogGc);
         drawTextSelection(fogGc);
@@ -4795,97 +4505,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getMap().getGrid().getPixelsPerCell(), state.getSelectedMeasurementId());
         editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
                 state.getProject().getViews().getDmCamera(), System.nanoTime());
-    }
-
-    private void renderPlayer() {
-        if (playerCanvas == null || playerStage == null) {
-            return;
-        }
-        GraphicsContext gc = playerCanvas.getGraphicsContext2D();
-        if (handoutWindow != null && handoutWindow.isShownToPlayers()) {
-            playerTransition.cancel();
-            renderer.invalidatePlayerLayerCaches();
-            playerRenderer.invalidatePlayerLayerCaches();
-            for (Canvas layer : List.of(playerBaseCanvas, playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas,
-                    playerForegroundCanvas, playerFogMaskCanvas, playerFogCanvas, playerBrightCoreCanvas, playerAmbientCanvas)) {
-                layer.setVisible(false);
-            }
-            playerCanvas.setVisible(true);
-            gc.setFill(Color.BLACK);
-            gc.fillRect(0, 0, playerCanvas.getWidth(), playerCanvas.getHeight());
-            HandoutWindow.drawBoard(gc, handoutWindow.getImages(), handoutWindow.getRotation(),
-                    playerCanvas.getWidth(), playerCanvas.getHeight(), handoutWindow.isMirrored());
-            return;
-        }
-        boolean frozen = frozenPlayerProject != null;
-        playerBaseCanvas.setVisible(true);
-        DmProject shown = frozen ? frozenPlayerProject : state.getProject();
-        CanvasMapRenderer playerView = frozen ? playerRenderer : renderer;
-        if (lastPlayerLayerRenderer != playerView) {
-            playerView.invalidatePlayerLayerCaches();
-            lastPlayerLayerRenderer = playerView;
-        }
-        playerView.beginWeatherFrame();
-        playerView.renderBase(playerBaseCanvas.getGraphicsContext2D(), playerBaseState, shown,
-                frozen ? frozenPlayerProjectFile : state.getProjectFile(), playerCanvas.getWidth(), playerCanvas.getHeight(),
-                getEffectivePlayerCamera(), showPlayerGrid
-                        ? CanvasMapRenderer.GridMode.OVERLAY : CanvasMapRenderer.GridMode.HIDDEN);
-        playerView.renderFloorEffectsLayer(playerFloorEffectsCanvas.getGraphicsContext2D(), shown,
-                playerCanvas.getWidth(), playerCanvas.getHeight(), getEffectivePlayerCamera(), true);
-        playerView.renderTokenLayer(playerTokenCanvas.getGraphicsContext2D(), playerTokenState, shown,
-                playerCanvas.getWidth(), playerCanvas.getHeight(), getEffectivePlayerCamera(), true);
-        long section = FrameProfiler.start();
-        playerView.renderBrightCore(playerBrightCoreCanvas.getGraphicsContext2D(), shown, playerCanvas.getWidth(),
-                playerCanvas.getHeight(), getEffectivePlayerCamera(), true);
-        FrameProfiler.lap("player bright-core", section);
-        section = FrameProfiler.start();
-        playerView.renderAmbientLight(playerAmbientCanvas.getGraphicsContext2D(), shown, playerCanvas.getWidth(),
-                playerCanvas.getHeight(), getEffectivePlayerCamera(), true);
-        FrameProfiler.lap("player ambient/light-map", section);
-        playerView.renderEffectsLayer(gc, shown, playerCanvas.getWidth(), playerCanvas.getHeight(),
-                getEffectivePlayerCamera(), true);
-        section = FrameProfiler.start();
-        playerView.renderWeatherLayer(playerWeatherCanvas, playerLightningCanvas, shown,
-                playerCanvas.getWidth(), playerCanvas.getHeight(), getEffectivePlayerCamera(), true);
-        FrameProfiler.lap("player weather", section);
-        playerView.renderForegroundLayer(playerForegroundCanvas.getGraphicsContext2D(), shown,
-                playerCanvas.getWidth(), playerCanvas.getHeight(), getEffectivePlayerCamera(), true);
-        section = FrameProfiler.start();
-        playerView.renderFogMaskLayer(
-                playerFogMaskCanvas.getGraphicsContext2D(),
-                shown,
-                playerFogMaskCanvas.getWidth(),
-                playerFogMaskCanvas.getHeight(),
-                getEffectivePlayerCamera(),
-                true
-        );
-        FrameProfiler.lap("player fog", section);
-        long pointerTime = System.currentTimeMillis();
-        shown.getActivePings().removeIf(p -> pointerTime - p.getCreatedAtMillis() > p.getDurationMillis());
-        boolean pointers = showScaleTestSquare || (!frozen && (!laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()))
-                || !shown.getActivePings().isEmpty();
-        if (pointers || playerFogCanvas.isVisible()) {
-            playerView.renderFogOverlayLayer(
-                    playerFogCanvas.getGraphicsContext2D(), shown,
-                    playerFogCanvas.getWidth(), playerFogCanvas.getHeight(),
-                    getEffectivePlayerCamera(), true, null, null, null);
-            if (!frozen) {
-                drawLaser(playerFogCanvas.getGraphicsContext2D(), playerFogCanvas, getEffectivePlayerCamera(),
-                        Math.max(Tuning.LASER_PLAYER_DOT_MIN.get(), Tuning.LASER_PLAYER_DOT_INCHES.get() * playerPixelsPerInch()));
-            }
-            if (showScaleTestSquare) {
-                drawScaleTestSquare(playerFogCanvas.getGraphicsContext2D());
-            }
-        }
-        playerFogCanvas.setVisible(pointers);
-        playerTransition.frameRendered();
-    }
-
-    private void capturePlayerTransition() {
-        if (playerTransition != null && (handoutWindow == null || !handoutWindow.isShownToPlayers())) {
-            playerTransition.capture();
-            lastInputNanos = System.nanoTime();
-        }
     }
 
     private void drawSelectionHandle(GraphicsContext gc) {
@@ -5080,7 +4699,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             ImagePyramidStore.Viewport dm = imageViewport(dmBaseCanvas);
-            ImagePyramidStore.Viewport player = imageViewport(playerBaseCanvas);
+            ImagePyramidStore.Viewport player = imageViewport(playerWindow.playerBaseCanvas);
             setMapLoading(true, "Importing " + sourceName + "...");
             runInBackground("Importing " + sourceName + "...", "Import failed: ", () -> {
                 Path targetPath = mapLibrary.newMapFile(target.folder(), target.name());
@@ -5703,10 +5322,10 @@ public class DungeonMasterMapToolApplication extends Application {
                     status("The open map was deleted.");
                 }
             }
-            if (frozenPlayerProjectFile != null) {
-                Path frozenMoved = movedLocation(outcome.result(), frozenPlayerProjectFile.toAbsolutePath().normalize());
+            if (playerWindow.frozenPlayerProjectFile != null) {
+                Path frozenMoved = movedLocation(outcome.result(), playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
                 if (frozenMoved != null) {
-                    frozenPlayerProjectFile = frozenMoved;
+                    playerWindow.frozenPlayerProjectFile = frozenMoved;
                 }
             }
             onDone.accept(outcome.result());
@@ -6117,7 +5736,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private javafx.geometry.Point2D playerViewportScrollVelocity() {
-        if (!draggingPlayerViewport || !playerOutputVisible() || state.getActiveTool() != EditorTool.SELECT
+        if (!draggingPlayerViewport || !playerWindow.playerOutputVisible() || state.getActiveTool() != EditorTool.SELECT
                 || !Tuning.PLAYER_VIEWPORT_EDGE_SCROLL.get() || state.isIoBusy()
                 || (primaryStage != null && !primaryStage.isFocused())) {
             return javafx.geometry.Point2D.ZERO;
@@ -6144,7 +5763,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void updatePlayerViewportDrag(long now) {
-        if (!draggingPlayerViewport || !playerOutputVisible()) {
+        if (!draggingPlayerViewport || !playerWindow.playerOutputVisible()) {
             viewportScrollNanos = 0;
             return;
         }
@@ -6175,7 +5794,7 @@ public class DungeonMasterMapToolApplication extends Application {
         playerCamera.setY(hoverWorldY - viewportDragOffsetY + rect.height() / 2.0);
     }
 
-    private void finishPlayerViewportDrag() {
+    void finishPlayerViewportDrag() {
         viewportScrollNanos = 0;
         if (!draggingPlayerViewport) {
             return;
@@ -6201,19 +5820,19 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private CanvasMapRenderer.WorldRect getPlayerViewportRect() {
         if (remoteWorkspaceReplica != null) {
-            var output = remotePlayerOutput();
+            var output = playerWindow.remotePlayerOutput();
             if (output == null || !output.visible()) return null;
             var camera = state.getProject().getViews().getPlayerCamera();
             double zoom = Math.max(camera.getZoom(), 0.01);
             return new CanvasMapRenderer.WorldRect(camera.getX() - output.width() / zoom / 2,
                     camera.getY() - output.height() / zoom / 2, output.width() / zoom, output.height() / zoom);
         }
-        if (playerCanvas == null || playerStage == null) {
+        if (playerWindow.playerCanvas == null || playerWindow.playerStage == null) {
             return null;
         }
         DmProject.CameraState playerCamera = state.getProject().getViews().getPlayerCamera();
-        double worldWidth = playerCanvas.getWidth() / Math.max(playerCamera.getZoom(), 0.01);
-        double worldHeight = playerCanvas.getHeight() / Math.max(playerCamera.getZoom(), 0.01);
+        double worldWidth = playerWindow.playerCanvas.getWidth() / Math.max(playerCamera.getZoom(), 0.01);
+        double worldHeight = playerWindow.playerCanvas.getHeight() / Math.max(playerCamera.getZoom(), 0.01);
         return new CanvasMapRenderer.WorldRect(
                 playerCamera.getX() - worldWidth / 2.0,
                 playerCamera.getY() - worldHeight / 2.0,
@@ -6224,7 +5843,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private boolean isOnPlayerViewportResetButton(double worldX, double worldY) {
         CanvasMapRenderer.WorldRect rect = getPlayerViewportRect();
-        if (!playerOutputVisible() || rect == null || dmCanvas == null) {
+        if (!playerWindow.playerOutputVisible() || rect == null || dmCanvas == null) {
             return false;
         }
         DmProject.CameraState dmCamera = state.getProject().getViews().getDmCamera();
@@ -6243,7 +5862,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** True if the world point is on the player viewport's grab bar (only when the player window is open). */
     private boolean isOnPlayerViewportTitleBar(double worldX, double worldY) {
         CanvasMapRenderer.WorldRect rect = getPlayerViewportRect();
-        if (!playerOutputVisible() || rect == null || dmCanvas == null) {
+        if (!playerWindow.playerOutputVisible() || rect == null || dmCanvas == null) {
             return false;
         }
         DmProject.CameraState dmCamera = state.getProject().getViews().getDmCamera();
@@ -7223,8 +6842,8 @@ public class DungeonMasterMapToolApplication extends Application {
         finishNudge();
         finishPlayerViewportDrag();
         commitTextEdit();
-        if (frozenPlayerProject == null) {
-            capturePlayerTransition();
+        if (playerWindow.frozenPlayerProject == null) {
+            playerWindow.capturePlayerTransition();
         }
         state.setProject(next);
         if (onlinePanel != null && onlinePanel.selectedCampaign() != null) {
@@ -7276,8 +6895,8 @@ public class DungeonMasterMapToolApplication extends Application {
         updateWindowTitle();
         scheduleAdjacentPrefetch();
         if (remoteWorkspaceHost != null) {
-            receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
-            state.getProject().getViews().setPlayerFrozen(frozenPlayerProject != null);
+            playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
+            state.getProject().getViews().setPlayerFrozen(playerWindow.frozenPlayerProject != null);
             remoteCommitPending = false;
             remoteWorkspaceHost.switchedContext();
             remoteViewStamp = remoteViewStamp();
@@ -7306,7 +6925,7 @@ public class DungeonMasterMapToolApplication extends Application {
         List<MultiLevelManifest.Level> levels = List.copyOf(state.getMultiLevelManifest().getLevels());
         DmProject expectedProject = state.getProject();
         ImagePyramidStore.Viewport dm = imageViewport(dmBaseCanvas);
-        ImagePyramidStore.Viewport player = imageViewport(playerBaseCanvas);
+        ImagePyramidStore.Viewport player = imageViewport(playerWindow.playerBaseCanvas);
         adjacentPrefetch = new AdjacentLevelPrefetch<>((file, cancelled) -> {
             String id = levels.stream().filter(level -> MultiLevelService.levelFile(manifestFile, level).equals(file))
                     .map(MultiLevelManifest.Level::getId).findFirst().orElseThrow();
@@ -7334,7 +6953,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void syncControlsFromProject() {
+    void syncControlsFromProject() {
         syncingControls = true;
         try {
             if (fogToggleButton != null) {
@@ -7355,7 +6974,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             if (freezePlayerButton != null) {
                 freezePlayerButton.setSelected(remoteWorkspaceReplica == null
-                        ? frozenPlayerProject != null : state.getProject().getViews().isPlayerFrozen());
+                        ? playerWindow.frozenPlayerProject != null : state.getProject().getViews().isPlayerFrozen());
             }
             updateImageLockToggle();
             if (weatherBox != null) {
@@ -7742,104 +7361,8 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Player scale (1 inch per tile) ----
 
-    private int selectedScreenIndex() {
-        if (remoteWorkspaceReplica != null) {
-            return remotePlayerOutput() == null ? preferences.getInt(PREF_PLAYER_SCREEN_INDEX, 0)
-                    : remotePlayerOutput().screenIndex();
-        }
-        int index = playerScreenSelector == null ? -1 : playerScreenSelector.getSelectionModel().getSelectedIndex();
-        return index >= 0 ? index : preferences.getInt(PREF_PLAYER_SCREEN_INDEX, 0);
-    }
-
-    /** Stored diagonal for the selected screen, or an estimate from the OS-reported DPI. */
-    private double loadScreenDiagonal() {
-        if (remoteWorkspaceReplica != null) {
-            var output = remotePlayerOutput();
-            int index = output == null ? preferences.getInt(PREF_PLAYER_SCREEN_INDEX, 0) : output.screenIndex();
-            double stored = preferences.getDouble(PREF_SCREEN_DIAGONAL_PREFIX + index, 0);
-            if (stored >= diagonalMin()) return stored;
-            if (output == null) return Tuning.PLAYER_DIAGONAL_FALLBACK.get();
-            var screen = output.monitors().get(index);
-            double guess = Math.hypot(screen.width() * screen.scaleX(), screen.height() * screen.scaleY())
-                    / Math.max(48, screen.dpi());
-            return Math.clamp(Math.round(guess * 2) / 2.0, diagonalMin(), diagonalMax());
-        }
-        List<Screen> screens = Screen.getScreens();
-        int index = Math.max(0, Math.min(selectedScreenIndex(), screens.size() - 1));
-        double stored = preferences.getDouble(PREF_SCREEN_DIAGONAL_PREFIX + index, 0);
-        if (stored >= diagonalMin()) {
-            return stored;
-        }
-        Screen screen = screens.isEmpty() ? Screen.getPrimary() : screens.get(index);
-        Rectangle2D bounds = screen.getBounds();
-        double physicalWidth = bounds.getWidth() * screen.getOutputScaleX();
-        double physicalHeight = bounds.getHeight() * screen.getOutputScaleY();
-        double dpi = Math.max(48, screen.getDpi());
-        double guess = Math.hypot(physicalWidth, physicalHeight) / dpi;
-        return Math.max(diagonalMin(), Math.min(diagonalMax(), Math.round(guess * 2) / 2.0));
-    }
-
-    /** Player-canvas pixels (device-independent) per physical inch on the selected screen. */
-    private double playerPixelsPerInch() {
-        if (remoteWorkspaceReplica != null) {
-            var output = remotePlayerOutput();
-            if (output == null) return 0;
-            var monitor = output.monitors().get(output.screenIndex());
-            return Math.hypot(monitor.width(), monitor.height()) / Math.max(1, loadScreenDiagonal());
-        }
-        Screen screen = resolveSelectedPlayerScreen();
-        Rectangle2D bounds = screen.getBounds();
-        double diagonal = screenInchesSpinner == null || screenInchesSpinner.getValue() == null
-                ? Tuning.PLAYER_DIAGONAL_FALLBACK.get() : screenInchesSpinner.getValue();
-        return Math.hypot(bounds.getWidth(), bounds.getHeight()) / Math.max(1, diagonal);
-    }
-
-    /** Keeps the player camera zoom so that one map tile measures the configured number of inches. */
-    private void applyPlayerScale() {
-        if (remoteWorkspaceReplica != null || playerStage == null
-                || tileInchesSpinner == null || tileInchesSpinner.getValue() == null) {
-            return;
-        }
-        double ppi = playerPixelsPerInch();
-        applyScaleTo(state.getProject().getViews().getPlayerCamera(), state.getProject(), ppi);
-        if (frozenPlayerProject != null && frozenPlayerCamera != null) {
-            applyScaleTo(frozenPlayerCamera, frozenPlayerProject, ppi);
-        }
-    }
-
-    private void applyScaleTo(DmProject.CameraState camera, DmProject target, double ppi) {
-        double cell = Math.max(1, target.getMap().getGrid().getPixelsPerCell());
-        double step = clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
-        double zoom = clamp(ppi * tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
-                Math.min(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()), Math.max(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()));
-        if (Math.abs(camera.getZoom() - zoom) > 1e-4) {
-            camera.setZoom(zoom);
-        }
-    }
-
-    private void drawScaleTestSquare(GraphicsContext gc) {
-        double size = playerPixelsPerInch();
-        double x = (playerFogCanvas.getWidth() - size) / 2.0;
-        double y = (playerFogCanvas.getHeight() - size) / 2.0;
-        gc.setFill(Color.color(1, 1, 1, 0.85));
-        gc.fillRect(x, y, size, size);
-        gc.setStroke(Color.RED);
-        gc.setLineWidth(2);
-        gc.strokeRect(x, y, size, size);
-        gc.setFill(Color.BLACK);
-        gc.fillText("1 inch", x + size / 2.0 - 16, y + size / 2.0 + 4);
-    }
-
     private static int clampFps(int fps) {
         return Math.max(1, Math.min(Tuning.MAX_FPS.get(), fps));
-    }
-
-    private static double diagonalMin() {
-        return Math.min(Tuning.PLAYER_DIAGONAL_MIN.get(), Tuning.PLAYER_DIAGONAL_MAX.get());
-    }
-
-    private static double diagonalMax() {
-        return Math.max(Tuning.PLAYER_DIAGONAL_MIN.get(), Tuning.PLAYER_DIAGONAL_MAX.get());
     }
 
     private static int textMinFont() {
@@ -7976,7 +7499,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         levelPreviews.clear();
         ImagePyramidStore.Viewport dmViewport = imageViewport(dmBaseCanvas);
-        ImagePyramidStore.Viewport playerViewport = imageViewport(playerBaseCanvas);
+        ImagePyramidStore.Viewport playerViewport = imageViewport(playerWindow.playerBaseCanvas);
         String loadingName = wanted != null ? wanted.getName() : MapBrowser.displayName(file);
         setMapLoading(true, "Loading " + loadingName + "...");
         runInBackground(sameMultiLevel ? "Switching level..." : "Loading map...", "Could not switch map: ", () -> {
@@ -8008,7 +7531,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
                 ImagePyramidStore.shared().adopt(loaded.images());
                 switchProject(loaded.project(), loaded.file(), loaded.level());
-                String frozenNote = frozenPlayerProject != null
+                String frozenNote = playerWindow.frozenPlayerProject != null
                         ? ". Player view is still frozen on the previous " + (sameMultiLevel ? "level." : "map.") : ".";
                 if (sameMultiLevel) {
                     MultiLevelManifest.Level level = currentLevel();
@@ -8480,7 +8003,7 @@ public class DungeonMasterMapToolApplication extends Application {
         DmProject toSave = snapshot;
         // The open map may be moved or replaced, so it must not be edited while the change runs.
         ImagePyramidStore.Viewport dm = imageViewport(dmBaseCanvas);
-        ImagePyramidStore.Viewport player = imageViewport(playerBaseCanvas);
+        ImagePyramidStore.Viewport player = imageViewport(playerWindow.playerBaseCanvas);
         prefetchGeneration++;
         if (adjacentPrefetch != null) {
             adjacentPrefetch.clear();
@@ -8540,11 +8063,11 @@ public class DungeonMasterMapToolApplication extends Application {
                     mapBrowser.updateCurrentMap();
                     scheduleAdjacentPrefetch();
                 }
-                if (frozenPlayerProjectFile != null) {
+                if (playerWindow.frozenPlayerProjectFile != null) {
                     Path frozenMoved = movedLocation(new MapLibraryService.Result(result.movedMaps(), null),
-                            frozenPlayerProjectFile.toAbsolutePath().normalize());
+                            playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
                     if (frozenMoved != null) {
-                        frozenPlayerProjectFile = frozenMoved;
+                        playerWindow.frozenPlayerProjectFile = frozenMoved;
                     }
                 }
                 mapBrowser.refresh();
@@ -9990,7 +9513,7 @@ public class DungeonMasterMapToolApplication extends Application {
             CopiedItems.definitions.put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
         }
         renderDm();
-        renderPlayer();
+        playerWindow.renderPlayer();
     }
 
     private DmProject.TokenInstance findToken(String id) {
@@ -10748,7 +10271,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 || editingTextId != null
                 || (textEditor != null && textEditor.isShowing())
                 || interactionInProgress() || draggingGroup || marqueeActive || canvasMouseDown
-                || pingArmed || laserActive || laserToolActive) {
+                || pingArmed || playerWindow.laserActive || laserToolActive) {
             return;
         }
         java.util.Set<String> keys = selectedMovementKeys();
@@ -10777,7 +10300,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         lastInputNanos = System.nanoTime();
         renderDm();
-        renderPlayer();
+        playerWindow.renderPlayer();
         event.consume();
     }
 
@@ -11429,83 +10952,16 @@ public class DungeonMasterMapToolApplication extends Application {
         preferences.put(PREF_LAST_IMPORT_DIRECTORY, directory.toAbsolutePath().normalize().toString());
     }
 
-    private void refreshPlayerScreenSelector() {
-        if (playerScreenSelector == null) {
-            return;
-        }
-        if (remoteWorkspaceReplica != null) {
-            var output = remotePlayerOutput();
-            boolean wasSyncing = syncingControls;
-            syncingControls = true;
-            try {
-                playerScreenSelector.getItems().setAll(output == null ? List.of("Loading host monitors...")
-                        : output.monitors().stream().map(m -> "Host " + m.label()).toList());
-                playerScreenSelector.setDisable(output == null);
-                if (output != null) playerScreenSelector.getSelectionModel().select(output.screenIndex());
-            } finally {
-                syncingControls = wasSyncing;
-            }
-            return;
-        }
-        playerScreenSelector.setDisable(false);
-        List<Screen> screens = Screen.getScreens();
-        playerScreenSelector.getItems().clear();
-        for (int i = 0; i < screens.size(); i++) {
-            Rectangle2D bounds = screens.get(i).getVisualBounds();
-            String label = "Screen " + (i + 1) + " (" + (int) bounds.getWidth() + "x" + (int) bounds.getHeight()
-                    + " at " + (int) bounds.getMinX() + "," + (int) bounds.getMinY() + ")";
-            playerScreenSelector.getItems().add(label);
-        }
-
-        int preferredIndex = preferences.getInt(PREF_PLAYER_SCREEN_INDEX, 0);
-        int safeIndex = Math.max(0, Math.min(preferredIndex, Math.max(0, screens.size() - 1)));
-        if (!playerScreenSelector.getItems().isEmpty()) {
-            playerScreenSelector.getSelectionModel().select(safeIndex);
-        }
-    }
-
-    private void rememberSelectedPlayerScreenIndex() {
-        if (playerScreenSelector == null || syncingControls) {
-            return;
-        }
-        int selected = playerScreenSelector.getSelectionModel().getSelectedIndex();
-        if (selected >= 0) {
-            if (remoteWorkspaceReplica != null) controlRemotePlayer(RemotePlayerSession.Action.SCREEN, false, selected);
-            else {
-                if (remotePlayerHost != null && preferences.getInt(PREF_PLAYER_SCREEN_INDEX, 0) != selected) {
-                    remotePlayerHost.outputChanged();
-                }
-                preferences.putInt(PREF_PLAYER_SCREEN_INDEX, selected);
-            }
-        }
-    }
-
-    private Screen resolveSelectedPlayerScreen() {
-        List<Screen> screens = Screen.getScreens();
-        if (screens.isEmpty()) {
-            return Screen.getPrimary();
-        }
-        int preferred = preferences.getInt(PREF_PLAYER_SCREEN_INDEX, 0);
-        if (playerScreenSelector != null) {
-            int selected = playerScreenSelector.getSelectionModel().getSelectedIndex();
-            if (selected >= 0) {
-                preferred = selected;
-            }
-        }
-        int safe = Math.max(0, Math.min(preferred, screens.size() - 1));
-        return screens.get(safe);
-    }
-
-    private double clamp(double value, double min, double max) {
+    double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
     }
 
-    private void status(String text) {
+    void status(String text) {
         LOG.info("{}", text);
         showStatus(text);
     }
 
-    private void statusFailure(String text, Throwable failure) {
+    void statusFailure(String text, Throwable failure) {
         LOG.warn("{}", text, failure);
         showStatus(text);
     }
@@ -11517,83 +10973,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 statusTooltip.setText("Current activity: " + text);
             }
             statusLabel.setAccessibleText("Current activity: " + text);
-        }
-    }
-
-    private void updatePlayerOutputStatus() {
-        if (playerOutputLabel == null) {
-            return;
-        }
-        String text;
-        String tooltip;
-        String stateClass;
-        if (frozenPlayerProject != null || remoteWorkspaceReplica != null && state.getProject().getViews().isPlayerFrozen()) {
-            text = !playerOutputVisible() ? "Player view: Frozen (window off)" : "Player view: Frozen";
-            tooltip = !playerOutputVisible()
-                    ? "The player window is closed. Its frozen snapshot is retained for when it is reopened."
-                    : "Players see a frozen snapshot while you prepare changes in the DM view.";
-            stateClass = "player-output-frozen";
-        } else if (!playerOutputVisible()) {
-            text = "Player view: Off";
-            tooltip = "The player window is closed; no player output is currently visible.";
-            stateClass = "player-output-off";
-        } else {
-            text = "Player view: Live";
-            tooltip = "The player window is open and follows the current DM player view.";
-            stateClass = "player-output-live";
-        }
-        playerOutputLabel.setText(text);
-        playerOutputLabel.setAccessibleText(text);
-        playerOutputLabel.setTooltip(Icons.tooltip(tooltip));
-        playerOutputLabel.getStyleClass().removeAll(
-                "player-output-off", "player-output-frozen", "player-output-live");
-        playerOutputLabel.getStyleClass().add(stateClass);
-    }
-
-    /**
-     * Freezing snapshots the whole project (map, fog, lights, effects, camera) for the player view,
-     * so the DM can edit or switch maps without the players seeing any of it until unfreezing.
-     */
-    private void setPlayerFrozen(boolean frozen) {
-        if (remoteWorkspaceReplica != null) {
-            state.getProject().getViews().setPlayerFrozen(frozen);
-            requestReplicaCommit("Change player freeze");
-            return;
-        }
-        if (!frozen) {
-            if (frozenPlayerProject != null && PlayerViewTransition.contentChanged(
-                    frozenPlayerProject, frozenPlayerProjectFile, frozenPlayerCamera,
-                    state.getProject(), state.getProjectFile(), state.getProject().getViews().getPlayerCamera())) {
-                capturePlayerTransition();
-            }
-            LOG.info("Unfreezing player view.");
-            frozenPlayerProject = null;
-            frozenPlayerProjectFile = null;
-            frozenPlayerCamera = null;
-            playerRenderer.setWeatherFrozen(false);
-            playerLightingEngine.reset();
-            state.getProject().getViews().setPlayerFrozen(false);
-            requestRemoteWorkspaceCommit();
-            updatePlayerOutputStatus();
-            return;
-        }
-        LOG.info("Freezing player view.");
-        try {
-            frozenPlayerProject = projectService.copy(state.getProject());
-            frozenPlayerProjectFile = state.getProjectFile();
-            frozenPlayerCamera = copyCamera(state.getProject().getViews().getPlayerCamera());
-            playerRenderer.setWeatherFrozen(true);
-            playerLightingEngine.reset();
-            state.getProject().getViews().setPlayerFrozen(true);
-            requestRemoteWorkspaceCommit();
-            updatePlayerOutputStatus();
-        } catch (IOException ex) {
-            frozenPlayerProject = null;
-            state.getProject().getViews().setPlayerFrozen(false);
-            requestRemoteWorkspaceCommit();
-            updatePlayerOutputStatus();
-            statusFailure("Could not freeze player view: " + ex.getMessage(), ex);
-            syncControlsFromProject();
         }
     }
 
@@ -11918,12 +11297,12 @@ public class DungeonMasterMapToolApplication extends Application {
             @Override public void applyMove(String tokenId, double x, double y) {
                 DungeonMasterMapToolApplication.this.applyPlayerMove(tokenId, x, y);
                 renderDm();
-                renderPlayer();
+                playerWindow.renderPlayer();
             }
             @Override public void applyRotation(String tokenId, double rotationDeg) {
                 changeToken(tokenId, "Rotate player token", token -> token.setRotationDeg(rotationDeg));
                 renderDm();
-                renderPlayer();
+                playerWindow.renderPlayer();
             }
             @Override public void togglePortal(DmProject.Interactable portal) {
                 toggleInteractable(portal);
@@ -11933,7 +11312,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 applyOverlayState(id, shape);
                 recordOverlayChange("Player drawing", id, before, shape);
                 renderDm();
-                renderPlayer();
+                playerWindow.renderPlayer();
             }
             private ParkedOnlineMap requireParked(DmProject target) {
                 ParkedOnlineMap entry = parkedOnlineMap(target);
@@ -12244,7 +11623,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 () -> doomed.forEach(t -> applyTokenState(t.getId(), t)));
         status("Removed " + doomed.size() + " actor token(s) of other campaigns.");
         renderDm();
-        renderPlayer();
+        playerWindow.renderPlayer();
     }
 
     /** Brings the Session tab to the front, re-showing the sidebar if it was collapsed. */
@@ -12303,9 +11682,9 @@ public class DungeonMasterMapToolApplication extends Application {
         retainedLocalWorkspace = new LocalWorkspace(state.getProject(), state.getProjectFile(), state.getMultiLevelFile(), state.getMultiLevelManifest(),
                 state.getCurrentLevelId(), editorHistory.undoEntries(), editorHistory.redoEntries(), editorHistory.version(), savedFingerprint,
                 state.getActiveTool(), state.getSelectedTokenId(), state.getSelectedLayer(), state.getSelectedLight(), state.getSelectedOverlayId(), state.getSelectedTextId(),
-                Set.copyOf(state.getGroupKeys()), frozenPlayerProject, frozenPlayerProjectFile, frozenPlayerCamera,
+                Set.copyOf(state.getGroupKeys()), playerWindow.frozenPlayerProject, playerWindow.frozenPlayerProjectFile, playerWindow.frozenPlayerCamera,
                 showScaleTestSquare, laserToolActive, pingArmed);
-        closePlayerWindow();
+        playerWindow.closePlayerWindow();
         if (handoutWindow != null) {
             handoutWindow.close();
         }
@@ -12328,9 +11707,9 @@ public class DungeonMasterMapToolApplication extends Application {
         // Keep the original object exclusively in the retained local context, even before assets finish loading.
         try {
             state.setProject(projectService.copy(state.getProject()));
-            frozenPlayerProject = null;
-            frozenPlayerProjectFile = null;
-            frozenPlayerCamera = null;
+            playerWindow.frozenPlayerProject = null;
+            playerWindow.frozenPlayerProjectFile = null;
+            playerWindow.frozenPlayerCamera = null;
             state.setProjectFile(null);
             state.setMultiLevelFile(null);
             state.setMultiLevelManifest(null);
@@ -12369,8 +11748,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 remoteSaveLink = new RemoteSaveLink(saves, Platform::runLater, this::status);
             }
             if (player != null) {
-                remotePlayerLink = new RemotePlayerLink(player, this::displayRemotePlayer,
-                        this::receiveRemotePointer, this::status, Platform::runLater);
+                remotePlayerLink = new RemotePlayerLink(player, playerWindow::displayRemotePlayer,
+                        playerWindow::receiveRemotePointer, this::status, Platform::runLater);
             }
             var handouts = connection.handouts();
             if (handouts != null) {
@@ -12384,9 +11763,9 @@ public class DungeonMasterMapToolApplication extends Application {
                         }, this::status);
                 remoteHandoutLink.configureLibrary((library, thumbnails) -> handoutWindow.applyRemoteRecents(thumbnails, library.max()));
             }
-            laserTrail.clear();
-            receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
-            refreshPlayerScreenSelector();
+            playerWindow.laserTrail.clear();
+            playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
+            playerWindow.refreshPlayerScreenSelector();
             remoteViewStamp = remoteViewStamp();
             remoteWorkspaceReplica.tick();
             return remoteWorkspaceReplica;
@@ -12457,9 +11836,9 @@ public class DungeonMasterMapToolApplication extends Application {
         var local = retainedLocalWorkspace;
         retainedLocalWorkspace = null;
         state.setProject(local.project());
-        frozenPlayerProject = local.frozenProject();
-        frozenPlayerProjectFile = local.frozenFile();
-        frozenPlayerCamera = local.frozenCamera();
+        playerWindow.frozenPlayerProject = local.frozenProject();
+        playerWindow.frozenPlayerProjectFile = local.frozenFile();
+        playerWindow.frozenPlayerCamera = local.frozenCamera();
         showScaleTestSquare = local.scaleTest();
         state.setProjectFile(local.file());
         state.setMultiLevelFile(local.manifestFile());
@@ -12493,8 +11872,8 @@ public class DungeonMasterMapToolApplication extends Application {
         lightingEngine.reset();
         editorHistory.feedback().clear();
         syncControlsFromProject();
-        refreshPlayerScreenSelector();
-        syncPlayerWindowToggle();
+        playerWindow.refreshPlayerScreenSelector();
+        playerWindow.syncPlayerWindowToggle();
         if (scaleTestToggle != null) scaleTestToggle.setSelected(showScaleTestSquare);
         updateLevelSwitcher();
         updateWindowTitle();
@@ -12513,14 +11892,14 @@ public class DungeonMasterMapToolApplication extends Application {
     private void refreshRemoteSettings() {
         SettingsWindow.refresh(preferences);
         applySectionVisibility();
-        applyPlayerGridSetting();
+        playerWindow.applyPlayerGridSetting();
         syncWeatherIndoorsToggle();
         applyApiUrlOptionVisibility();
-        refreshPlayerScreenSelector();
+        playerWindow.refreshPlayerScreenSelector();
         boolean wasSyncing = syncingControls;
         syncingControls = true;
         try {
-            if (screenInchesSpinner != null) screenInchesSpinner.getValueFactory().setValue(loadScreenDiagonal());
+            if (screenInchesSpinner != null) screenInchesSpinner.getValueFactory().setValue(playerWindow.loadScreenDiagonal());
             if (tileInchesSpinner != null) tileInchesSpinner.getValueFactory().setValue(
                     preferences.getDouble(PREF_TILE_INCHES, 1.0));
         } finally {
@@ -12618,10 +11997,10 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void cancelReplicaGesture() {
-        laserActive = false;
-        laserTrail.clear();
-        remoteLaserActive = false;
-        remoteLaserTrail.clear();
+        playerWindow.laserActive = false;
+        playerWindow.laserTrail.clear();
+        playerWindow.remoteLaserActive = false;
+        playerWindow.remoteLaserTrail.clear();
         draggingToken = resizingToken = rotatingToken = false;
         draggingLayer = resizingLayer = draggingLight = false;
         draggingOverlay = resizingOverlay = draggingText = false;
@@ -12718,7 +12097,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
-    private void requestReplicaCommit(String label) {
+    void requestReplicaCommit(String label) {
         if (applyingReplica) {
             return;
         }
@@ -12772,7 +12151,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         remoteWorkspaceReplica.tick();
         if (remotePlayerLink != null) remotePlayerLink.tick(remoteDisplayedContext,
-                remoteEditsReady() ? localLaserPoint() : null);
+                remoteEditsReady() ? playerWindow.localLaserPoint() : null);
         if (remoteHandoutLink != null) remoteHandoutLink.tick();
         if (remoteSaveLink != null) {
             remoteSaveLink.tick();
@@ -13111,7 +12490,7 @@ public class DungeonMasterMapToolApplication extends Application {
             long version = editorHistory.version();
             DmProject snapshot = saveTarget != null && (touches || leaving) ? service.copy(this.state.getProject()) : null;
             var dmViewport = imageViewport(dmBaseCanvas);
-            var playerViewport = imageViewport(playerBaseCanvas);
+            var playerViewport = imageViewport(playerWindow.playerBaseCanvas);
             if (adjacentPrefetch != null && touches) {
                 prefetchGeneration++;
                 adjacentPrefetch.clear();
@@ -13223,9 +12602,9 @@ public class DungeonMasterMapToolApplication extends Application {
                             requestRemoteWorkspaceCommit();
                         }
                     }
-                    if (frozenPlayerProjectFile != null) {
-                        Path moved = movedLocation(outcome.result(), frozenPlayerProjectFile.toAbsolutePath().normalize());
-                        if (moved != null) frozenPlayerProjectFile = moved;
+                    if (playerWindow.frozenPlayerProjectFile != null) {
+                        Path moved = movedLocation(outcome.result(), playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
+                        if (moved != null) playerWindow.frozenPlayerProjectFile = moved;
                     }
                     if (remoteMapsHost != null) remoteMapsHost.invalidate();
                     if (mapBrowser != null) {
@@ -13262,7 +12641,7 @@ public class DungeonMasterMapToolApplication extends Application {
             throw new IllegalStateException("Finish the current edit before starting remote hosting.");
         }
         lightingEngine.update(state.getProject());
-        state.getProject().getViews().setPlayerFrozen(frozenPlayerProject != null);
+        state.getProject().getViews().setPlayerFrozen(playerWindow.frozenPlayerProject != null);
         remoteViewStamp = remoteViewStamp();
         remoteCommitPending = false;
         remoteWorkspaceHost = new RemoteWorkspaceHost(() -> state.getProject(), () -> state.getProjectFile(),
@@ -13285,17 +12664,17 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         });
         remotePlayerHost = new RemotePlayerSession(() -> remoteWorkspaceHost.state().contextId(),
-                this::capturePlayerOutput, this::localLaserPoint, this::receiveRemotePointer,
+                playerWindow::capturePlayerOutput, playerWindow::localLaserPoint, playerWindow::receiveRemotePointer,
                 request -> {
                     switch (request.action()) {
-                        case WINDOW -> { if (request.enabled()) openPlayerWindow(); else closePlayerWindow(); }
+                        case WINDOW -> { if (request.enabled()) playerWindow.openPlayerWindow(); else playerWindow.closePlayerWindow(); }
                         case SCALE_TEST -> {
                             showScaleTestSquare = request.enabled();
                             if (scaleTestToggle != null) scaleTestToggle.setSelected(showScaleTestSquare);
                         }
                         case SCREEN -> {
                             preferences.putInt(PREF_PLAYER_SCREEN_INDEX, request.screenIndex());
-                            refreshPlayerScreenSelector();
+                            playerWindow.refreshPlayerScreenSelector();
                         }
                     }
                     lastInputNanos = System.nanoTime();
@@ -13305,7 +12684,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 () -> handoutWindow == null
                         ? new HandoutWindow.Snapshot(List.of(), 0, false, false, null) : handoutWindow.snapshot(),
                 snapshot -> {
-                    if (snapshot.shown() && !playerOutputVisible()) {
+                    if (snapshot.shown() && !playerWindow.playerOutputVisible()) {
                         throw new IllegalStateException("Open the host player window before showing handouts.");
                     }
                     ensureHandoutWindow(primaryStage);
@@ -13391,7 +12770,7 @@ public class DungeonMasterMapToolApplication extends Application {
         remoteHandoutHost = null;
         remoteHandoutLibrary = null;
         remotePlayerHost = null;
-        receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
+        playerWindow.receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
         if (remoteWorkspaceHost != null) {
             remoteWorkspaceHost.close();
             remoteWorkspaceHost = null;
@@ -13401,7 +12780,7 @@ public class DungeonMasterMapToolApplication extends Application {
         remoteViewStamp = null;
     }
 
-    private void requestRemoteWorkspaceCommit() {
+    void requestRemoteWorkspaceCommit() {
         if (remoteWorkspaceReplica != null) {
             requestReplicaCommit("Change workspace");
             return;
@@ -13454,7 +12833,7 @@ public class DungeonMasterMapToolApplication extends Application {
         var mask = state.getProject().getFog().getMask();
         return new RemoteViewStamp(mask, mask == null ? 0 : mask.getVersion(), camera.getX(), camera.getY(),
                 camera.getZoom(), view.getPlayerZoomStep(), remoteWorkspaceReplica == null
-                ? frozenPlayerProject != null : view.isPlayerFrozen());
+                ? playerWindow.frozenPlayerProject != null : view.isPlayerFrozen());
     }
 
     private record RemoteViewStamp(FogMask mask, long fogVersion, double x, double y, double zoom,
@@ -13558,7 +12937,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void applyRemoteWorkspaceState(DmProject state, Set<String> targets) {
         DmProject freezeSnapshot = null;
         boolean freezeChanged = targets.contains("views:playerFrozen")
-                && state.getViews().isPlayerFrozen() != (frozenPlayerProject != null);
+                && state.getViews().isPlayerFrozen() != (playerWindow.frozenPlayerProject != null);
         if (freezeChanged && state.getViews().isPlayerFrozen()) {
             try {
                 freezeSnapshot = projectService.copy(state);
@@ -13569,14 +12948,14 @@ public class DungeonMasterMapToolApplication extends Application {
         RemoteProjectChanges.apply(this.state.getProject(), state, targets);
         if (freezeChanged) {
             if (freezeSnapshot == null) {
-                setPlayerFrozen(false);
+                playerWindow.setPlayerFrozen(false);
             } else {
-                frozenPlayerProject = freezeSnapshot;
-                frozenPlayerProjectFile = this.state.getProjectFile();
-                frozenPlayerCamera = copyCamera(state.getViews().getPlayerCamera());
-                playerRenderer.setWeatherFrozen(true);
-                playerLightingEngine.reset();
-                updatePlayerOutputStatus();
+                playerWindow.frozenPlayerProject = freezeSnapshot;
+                playerWindow.frozenPlayerProjectFile = this.state.getProjectFile();
+                playerWindow.frozenPlayerCamera = playerWindow.copyCamera(state.getViews().getPlayerCamera());
+                playerWindow.playerRenderer.setWeatherFrozen(true);
+                playerWindow.playerLightingEngine.reset();
+                playerWindow.updatePlayerOutputStatus();
             }
         }
         if (targets.stream().anyMatch(target -> target.startsWith("fog:") || target.startsWith("fogBits:"))) {
@@ -13597,7 +12976,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         this.state.getGroupKeys().removeIf(key -> groupPosition(key) == null);
         renderer.invalidatePlayerLayerCaches();
-        playerRenderer.invalidatePlayerLayerCaches();
+        playerWindow.playerRenderer.invalidatePlayerLayerCaches();
         if (remoteWorkspaceGestureInProgress()) {
             remoteControlsPending = true;
         } else {
@@ -13724,19 +13103,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return Math.abs(a - b) < 0.00001;
     }
 
-    private DmProject.CameraState getEffectivePlayerCamera() {
-        if (frozenPlayerProject == null || frozenPlayerCamera == null) {
-            return state.getProject().getViews().getPlayerCamera();
-        }
-        return frozenPlayerCamera;
-    }
 
-    private DmProject.CameraState copyCamera(DmProject.CameraState source) {
-        return DmProject.CameraState.builder()
-                .x(source.getX())
-                .y(source.getY())
-                .zoom(source.getZoom())
-                .build();
-    }
-
+    // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
+    final PlayerWindowController playerWindow = new PlayerWindowController(this);
 }

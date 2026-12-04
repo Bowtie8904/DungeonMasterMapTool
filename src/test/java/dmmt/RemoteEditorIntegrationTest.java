@@ -386,8 +386,8 @@ class RemoteEditorIntegrationTest {
         onFx(() -> {
             var f = clientFixture(true, true);
             fixture.set(f);
-            set(f.host.app, "playerStage", new javafx.stage.Stage());
-            set(f.host.app, "playerCanvas", new javafx.scene.canvas.Canvas(1920, 1080));
+            f.host.app.playerWindow.playerStage = new javafx.stage.Stage();
+            f.host.app.playerWindow.playerCanvas = new javafx.scene.canvas.Canvas(1920, 1080);
         });
         try {
             awaitFx(() -> {
@@ -424,7 +424,7 @@ class RemoteEditorIntegrationTest {
                 assertTrue(host.isShownToPlayers(), "Disconnect must leave A's handout output running.");
                 assertSame(local, get(f.client, "handoutWindow"));
                 assertEquals(7, ((dmmt.ui.HandoutWindow) local).getImages().getFirst().getWidth());
-                assertNull(get(f.client, "playerStage"));
+                assertNull(f.client.playerWindow.playerStage);
             });
         } finally {
             onFx(() -> {
@@ -433,7 +433,7 @@ class RemoteEditorIntegrationTest {
                 f.client.endRemoteReplica();
                 f.settings.close();
                 f.host.app.endRemoteWorkspace();
-                invoke(f.host.app, "closePlayerWindow");
+                f.host.app.playerWindow.closePlayerWindow();
                 var hostWindow = (dmmt.ui.HandoutWindow) get(f.host.app, "handoutWindow");
                 if (hostWindow != null) hostWindow.close();
                 var local = (dmmt.ui.HandoutWindow) get(f.client, "handoutWindow");
@@ -482,8 +482,8 @@ class RemoteEditorIntegrationTest {
             var f = clientFixture(true);
             fixture.set(f);
             assertFalse(f.replica.canEdit());
-            set(f.host.app, "playerStage", new javafx.stage.Stage());
-            set(f.host.app, "playerCanvas", new javafx.scene.canvas.Canvas(1920, 1080));
+            f.host.app.playerWindow.playerStage = new javafx.stage.Stage();
+            f.host.app.playerWindow.playerCanvas = new javafx.scene.canvas.Canvas(1920, 1080);
             invoke(f.client, "remoteReplicaFrameBoundary");
             invoke(f.client, "remoteReplicaFrameBoundary");
             assertTrue(f.replica.canEdit());
@@ -491,10 +491,10 @@ class RemoteEditorIntegrationTest {
             double zoom = (f.client.state.getProject()).getViews().getPlayerCamera().getZoom();
             assertEquals(1920 / zoom, rect.width());
             assertEquals(1080 / zoom, rect.height());
-            assertTrue((boolean) invoke(f.client, "playerOutputVisible"));
-            assertNull(get(f.client, "playerCanvas"));
-            assertNull(get(f.client, "playerStage"));
-            invoke(f.client, "controlRemotePlayer", RemotePlayerSession.Action.SCALE_TEST, true, 0);
+            assertTrue((boolean) f.client.playerWindow.playerOutputVisible());
+            assertNull(f.client.playerWindow.playerCanvas);
+            assertNull(f.client.playerWindow.playerStage);
+            f.client.playerWindow.controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, true, 0);
             assertTrue((boolean) get(f.host.app, "showScaleTestSquare"));
         });
         onFx(() -> {
@@ -513,33 +513,33 @@ class RemoteEditorIntegrationTest {
 
             set(f.client, "hoverInsideCanvas", true);
             set(f.client, "laserToolActive", true);
-            invoke(f.client, "addLaserPoint", 40.0, 50.0);
+            f.client.playerWindow.addLaserPoint(40.0, 50.0);
             set(f.host.app, "hoverInsideCanvas", true);
             set(f.host.app, "laserToolActive", true);
-            invoke(f.host.app, "addLaserPoint", 80.0, 90.0);
+            f.host.app.playerWindow.addLaserPoint(80.0, 90.0);
             invoke(f.client, "remoteReplicaFrameBoundary");
-            var receivedHost = (java.util.List<?>) get(f.host.app, "remoteLaserTrail");
-            var receivedClient = (java.util.List<?>) get(f.client, "remoteLaserTrail");
+            var receivedHost = (java.util.List<?>) f.host.app.playerWindow.remoteLaserTrail;
+            var receivedClient = (java.util.List<?>) f.client.playerWindow.remoteLaserTrail;
             assertEquals(40, ((dmmt.render.CanvasMapRenderer.LaserPoint) receivedHost.getLast()).x());
             assertEquals(80, ((dmmt.render.CanvasMapRenderer.LaserPoint) receivedClient.getLast()).x());
-            assertEquals(1, ((java.util.List<?>) get(f.host.app, "laserTrail")).size());
+            assertEquals(1, ((java.util.List<?>) f.host.app.playerWindow.laserTrail).size());
             var hostSettings = (AppSettings) get(f.host.app, "preferences");
             int priorTrail = dmmt.service.Tuning.LASER_TRAIL_MS.get();
             try {
                 hostSettings.applyEdit("laser.trailMs", "0");
                 Thread.sleep(2);
-                invoke(f.client, "pruneLaserTrail");
-                assertFalse(((java.util.List<?>) get(f.client, "remoteLaserTrail")).isEmpty());
-                set(f.client, "remoteLaserReceivedMillis", System.currentTimeMillis() - 600);
-                invoke(f.client, "pruneLaserTrail");
-                assertFalse((boolean) get(f.client, "remoteLaserActive"));
-                assertTrue(((java.util.List<?>) get(f.client, "remoteLaserTrail")).isEmpty());
+                f.client.playerWindow.pruneLaserTrail();
+                assertFalse(((java.util.List<?>) f.client.playerWindow.remoteLaserTrail).isEmpty());
+                f.client.playerWindow.remoteLaserReceivedMillis = System.currentTimeMillis() - 600;
+                f.client.playerWindow.pruneLaserTrail();
+                assertFalse((boolean) f.client.playerWindow.remoteLaserActive);
+                assertTrue(((java.util.List<?>) f.client.playerWindow.remoteLaserTrail).isEmpty());
             } finally {
                 hostSettings.applyEdit("laser.trailMs", String.valueOf(priorTrail));
             }
-            invoke(f.client, "closePlayerWindow");
-            assertNull(get(f.host.app, "playerStage"));
-            assertNull(get(f.client, "playerStage"));
+            f.client.playerWindow.closePlayerWindow();
+            assertNull(f.host.app.playerWindow.playerStage);
+            assertNull(f.client.playerWindow.playerStage);
         });
         onFx(() -> {
             var f = fixture.get();
@@ -548,13 +548,13 @@ class RemoteEditorIntegrationTest {
                 assertNull(invoke(f.client, "getPlayerViewportRect"));
                 f.connected.set(false);
                 invoke(f.client, "remoteReplicaFrameBoundary");
-                assertTrue(((java.util.List<?>) get(f.client, "remoteLaserTrail")).isEmpty());
+                assertTrue(((java.util.List<?>) f.client.playerWindow.remoteLaserTrail).isEmpty());
             } finally {
                 set(f.client, "stopping", true);
                 f.client.endRemoteReplica();
                 f.settings.close();
                 f.host.app.endRemoteWorkspace();
-                invoke(f.host.app, "closePlayerWindow");
+                f.host.app.playerWindow.closePlayerWindow();
             }
         });
     }
@@ -617,10 +617,10 @@ class RemoteEditorIntegrationTest {
                         .revealMode(DmProject.RevealMode.PERSISTENT).build());
                 invoke(f.client, "updateWorkspaceLighting");
                 assertEquals(before, mask.copyBits());
-                invoke(f.client, "setPlayerFrozen", true);
-                assertNull(get(f.client, "frozenPlayerProject"));
-                invoke(f.client, "openPlayerWindow");
-                assertNull(get(f.client, "playerStage"));
+                f.client.playerWindow.setPlayerFrozen(true);
+                assertNull(f.client.playerWindow.frozenPlayerProject);
+                f.client.playerWindow.openPlayerWindow();
+                assertNull(f.client.playerWindow.playerStage);
                 // The accepted freeze request is delivered asynchronously. Do not start a second edit while pending.
                 set(f.client, "draggingToken", true);
                 live.getTokens().getFirst().setX(999);
@@ -981,13 +981,13 @@ class RemoteEditorIntegrationTest {
                 client.getViews().setPlayerFrozen(true);
                 assertEquals(RemoteWorkspaceAuthority.Status.ACCEPTED, f.host.execute(RemoteWorkspaceAuthority.diff(
                         baseline, RemoteProjectDocument.capture(client), "Freeze player view")).status());
-                assertNotNull(get(f.app, "frozenPlayerProject"));
-                assertNull(get(f.app, "playerStage"));
+                assertNotNull(f.app.playerWindow.frozenPlayerProject);
+                assertNull(f.app.playerWindow.playerStage);
                 f.app.editorHistory.undo();
-                assertNull(get(f.app, "frozenPlayerProject"));
+                assertNull(f.app.playerWindow.frozenPlayerProject);
                 assertFalse(f.project.getViews().isPlayerFrozen());
                 f.app.editorHistory.redo();
-                assertNotNull(get(f.app, "frozenPlayerProject"));
+                assertNotNull(f.app.playerWindow.frozenPlayerProject);
             } finally {
                 f.app.endRemoteWorkspace();
             }

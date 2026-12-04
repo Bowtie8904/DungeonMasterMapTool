@@ -237,11 +237,11 @@ class ContextualBrushSizeTest {
             f.app.state.setSelectedLight(light);
             for (String flag : new String[]{"draggingLight", "draggingGroup", "marqueeActive", "fogDragging",
                     "panningDmCamera", "pingArmed", "laserActive", "laserToolActive"}) {
-                set(f.app, flag, true);
+                set(FxTestSupport.fieldOwner(f.app, flag), flag, true);
                 assertTrue(f.scroll(40, false, true).isConsumed());
                 assertEquals(300, light.getRange());
                 assertFalse(f.label.isVisible());
-                set(f.app, flag, false);
+                set(FxTestSupport.fieldOwner(f.app, flag), flag, false);
             }
             f.scroll(0, false, true);
             f.tool("LIGHT_ADD");
@@ -292,7 +292,7 @@ class ContextualBrushSizeTest {
             DmProject frozen = DmProject.builder().build();
             var frozenLight = DmProject.LightSource.builder().id("selected").range(100).build();
             frozen.getLighting().getLights().add(frozenLight);
-            set(f.app, "frozenPlayerProject", frozen);
+            f.app.playerWindow.frozenPlayerProject = frozen;
             f.scroll(40, false, true);
             var after = mask.copyBits();
             assertTrue(after.cardinality() > before.cardinality());
@@ -307,7 +307,7 @@ class ContextualBrushSizeTest {
             assertEquals(150, light.getRange());
             assertEquals(100, second.getRange());
             assertEquals(after, mask.copyBits());
-            assertSame(frozen, get(f.app, "frozenPlayerProject"));
+            assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertEquals(100, frozenLight.getRange());
         });
     }
@@ -376,7 +376,7 @@ class ContextualBrushSizeTest {
             f.app.state.setSelectedLayer(layer);
             DmProject frozen = DmProject.builder().build();
             frozen.getImageLayers().add(DmProject.ImageLayer.builder().id("frozen").x(-40).width(20).height(20).build());
-            set(f.app, "frozenPlayerProject", frozen);
+            f.app.playerWindow.frozenPlayerProject = frozen;
             f.app.editorHistory.execute("Move layer", (Runnable) () -> layer.setX(100), (Runnable) () -> layer.setX(0));
             HistoryFeedback feedback = f.app.editorHistory.feedback();
             assertFalse(feedback.active(System.nanoTime()));
@@ -388,7 +388,7 @@ class ContextualBrushSizeTest {
             assertEquals("Redid: Move layer", status.getText());
             assertEquals(100, layer.getX());
             assertSame(layer, f.app.state.getSelectedLayer());
-            assertSame(frozen, get(f.app, "frozenPlayerProject"));
+            assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertEquals(-40, frozen.getImageLayers().getFirst().getX());
             assertEquals(1, f.app.editorHistory.undoEntries().size());
             assertTrue(f.app.editorHistory.redoEntries().isEmpty());
@@ -665,10 +665,10 @@ class ContextualBrushSizeTest {
                     "resizingOverlay", "draggingText", "draggingPlayerViewport", "panningDmCamera",
                     "draggingGroup", "marqueeActive", "fogDragging", "canvasMouseDown",
                     "pingArmed", "laserActive", "laserToolActive"}) {
-                set(f.app, flag, true);
+                set(FxTestSupport.fieldOwner(f.app, flag), flag, true);
                 assertFalse(f.press(KeyCode.RIGHT, false).isConsumed(), flag);
                 assertEquals(0, light.getX(), flag);
-                set(f.app, flag, false);
+                set(FxTestSupport.fieldOwner(f.app, flag), flag, false);
             }
             set(f.app, "resizingTextHandle", 0);
             assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
@@ -748,7 +748,7 @@ class ContextualBrushSizeTest {
             FogMask mask = f.project.getFog().getMask();
             var before = mask.copyBits();
             DmProject frozen = DmProject.builder().build();
-            set(f.app, "frozenPlayerProject", frozen);
+            f.app.playerWindow.frozenPlayerProject = frozen;
             f.press(KeyCode.RIGHT, true);
             var after = mask.copyBits();
             assertTrue(after.cardinality() > before.cardinality());
@@ -763,7 +763,7 @@ class ContextualBrushSizeTest {
             assertEquals(before, mask.copyBits());
             f.app.editorHistory.redo();
             assertEquals(after, mask.copyBits());
-            assertSame(frozen, get(f.app, "frozenPlayerProject"));
+            assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertTrue(frozen.getLighting().getLights().isEmpty());
         });
     }
@@ -835,8 +835,8 @@ class ContextualBrushSizeTest {
                     beginViewportDrag(f);
                     DmProject frozen = DmProject.builder().build();
                     var frozenCamera = copy(frozen.getViews().getPlayerCamera());
-                    set(f.app, "frozenPlayerProject", frozen);
-                    set(f.app, "frozenPlayerCamera", frozenCamera);
+                    f.app.playerWindow.frozenPlayerProject = frozen;
+                    f.app.playerWindow.frozenPlayerCamera = frozenCamera;
                     f.canvas.getOnMouseDragged().handle(mouse(f.canvas, MouseEvent.MOUSE_DRAGGED, 400, 150, true));
                     tickViewport(f, 1_000_000_000L);
                     double playerStart = f.project.getViews().getPlayerCamera().getX();
@@ -850,7 +850,7 @@ class ContextualBrushSizeTest {
                     assertEquals(zoom, f.project.getViews().getDmCamera().getZoom());
                     assertEquals(1, f.project.getViews().getPlayerCamera().getZoom());
                     assertEquals(1, f.project.getMap().getRotationQuarterTurns());
-                    assertSame(frozen, get(f.app, "frozenPlayerProject"));
+                    assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
                     assertEquals(copy(DmProject.builder().build().getViews().getPlayerCamera()), frozenCamera);
                     assertEquals(frozenCamera, frozen.getViews().getPlayerCamera());
                     assertTrue(f.app.editorHistory.undoEntries().isEmpty());
@@ -929,9 +929,9 @@ class ContextualBrushSizeTest {
             assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
             f.canvas.requestFocus();
             beginViewportDrag(f);
-            invoke(f.app, "closePlayerWindow");
+            f.app.playerWindow.closePlayerWindow();
             assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
-            assertNull(get(f.app, "playerStage"));
+            assertNull(f.app.playerWindow.playerStage);
             assertEquals(0L, get(f.app, "viewportScrollNanos"));
         });
     }
@@ -973,7 +973,7 @@ class ContextualBrushSizeTest {
             next.getViews().getDmCamera().setX(50);
             next.getViews().getPlayerCamera().setX(60);
             DmProject frozen = DmProject.builder().build();
-            set(f.app, "frozenPlayerProject", frozen);
+            f.app.playerWindow.frozenPlayerProject = frozen;
             invoke(f.app, "switchProject", new Class<?>[]{DmProject.class, Path.class}, next, null);
             assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
             assertEquals(0L, get(f.app, "viewportScrollNanos"));
@@ -981,7 +981,7 @@ class ContextualBrushSizeTest {
             tickViewport(f, 30_000_000_000L);
             assertEquals(50, next.getViews().getDmCamera().getX());
             assertEquals(60, next.getViews().getPlayerCamera().getX());
-            assertSame(frozen, get(f.app, "frozenPlayerProject"));
+            assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
         });
     }
 
@@ -1016,8 +1016,8 @@ class ContextualBrushSizeTest {
     private static void beginViewportDrag(Fixture f) throws Exception {
         f.project.getViews().getPlayerCamera().setX(0);
         f.project.getViews().getPlayerCamera().setY(0);
-        set(f.app, "playerStage", new Stage());
-        set(f.app, "playerCanvas", new Canvas(160, 100));
+        f.app.playerWindow.playerStage = new Stage();
+        f.app.playerWindow.playerCanvas = new Canvas(160, 100);
         var camera = f.project.getViews().getDmCamera();
         double x = 180 - camera.getX() * camera.getZoom();
         double y = 150 - (50 + camera.getY()) * camera.getZoom() - 10;
