@@ -516,7 +516,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   8. Dependencies of Slice online\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioEngine> in (OnlineAudioSync.java:0)\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioLibraryService> in (OnlineAudioSync.java:0)\
@@ -715,7 +715,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   7. Dependencies of Slice online\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioEngine> in (OnlineAudioSync.java:0)\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioLibraryService> in (OnlineAudioSync.java:0)\
@@ -826,7 +826,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   7. Dependencies of Slice remote\
     - Class <dmmt.remote.RemoteAudio$Client> implements interface <dmmt.audio.AudioRemoteBackend> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteAudio$Catalog.<init>(long, int, java.util.List, java.util.List, java.util.List)> has generic parameter type <java.util.List<dmmt.audio.AudioCategory>> with type argument depending on <dmmt.audio.AudioCategory> in (RemoteAudio.java:0)\
@@ -938,7 +938,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   7. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -1328,7 +1328,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   6. Dependencies of Slice online\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioEngine> in (OnlineAudioSync.java:0)\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioLibraryService> in (OnlineAudioSync.java:0)\
@@ -1473,7 +1473,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   5. Dependencies of Slice online\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioEngine> in (OnlineAudioSync.java:0)\
     - Constructor <dmmt.online.OnlineAudioSync.<init>(dmmt.audio.AudioEngine, dmmt.audio.AudioLibraryService, dmmt.online.AssetRegistry)> has parameter of type <dmmt.audio.AudioLibraryService> in (OnlineAudioSync.java:0)\
@@ -1557,7 +1557,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Class <dmmt.remote.RemoteAudio$Client> implements interface <dmmt.audio.AudioRemoteBackend> in (RemoteAudio.java:0)\
     - Constructor <dmmt.remote.RemoteAudio$Catalog.<init>(long, int, java.util.List, java.util.List, java.util.List)> has generic parameter type <java.util.List<dmmt.audio.AudioCategory>> with type argument depending on <dmmt.audio.AudioCategory> in (RemoteAudio.java:0)\
@@ -1642,7 +1642,7 @@ Cycle detected: Slice audio -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -1749,27 +1749,27 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
     - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
   4. Dependencies of Slice render\
+    - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine, dmmt.render.RenderSettings)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
-    - Constructor <dmmt.render.LightingPass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Constructor <dmmt.render.LightingPass$EnvironmentKey.<init>(dmmt.render.CanvasMapRenderer$LightViewKey, dmmt.lighting.IndoorLighting, long, boolean, boolean)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Field <dmmt.render.BrightCorePass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Field <dmmt.render.CanvasMapRenderer.lightingEngine> has type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
     - Field <dmmt.render.LightBuffer.polygons> has generic type <java.util.Map<dmmt.lighting.VisibilityService$Polygon, dmmt.render.LightingPass$ScreenPolygon>> with type argument depending on <dmmt.lighting.VisibilityService$Polygon> in (LightBuffer.java:0)\
-    - Field <dmmt.render.LightingPass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Field <dmmt.render.LightingPass$EnvironmentKey.indoors> has type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
-    - Method <dmmt.render.LightingPass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.BrightCorePass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.drawCores(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, double, double, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.lightKeys(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Method <dmmt.render.LightingPass$EnvironmentKey.indoors()> has return type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.composeLightImages(dmmt.render.LightBuffer, dmmt.lighting.TimeOfDayPreset, double, double, boolean, double, int, int, boolean)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Method <dmmt.render.LightingPass.ensureLightComposite(dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.lighting.TimeOfDayPreset, double, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
-    - Method <dmmt.render.WeatherPass.drawWeather(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.IndoorLighting.version()> in (WeatherPass.java:40)\
-    - Method <dmmt.render.WeatherPass.drawWeather(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.LightingEngine.getIndoorLighting()> in (WeatherPass.java:40)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (WeatherPass.java:58)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (WeatherPass.java:59)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (WeatherPass.java:60)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (LightingPass.java:78)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (LightingPass.java:79)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (LightingPass.java:80)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.IndoorLighting.hasIndoorDarkness(dmmt.lighting.TimeOfDayPreset)> in (LightingPass.java:81)\
-    (79 further dependencies have been omitted...)
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    (88 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice model -> \
                 Slice service -> \
@@ -2040,7 +2040,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   7. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
@@ -2140,7 +2140,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   6. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
@@ -2241,7 +2241,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   6. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -2277,27 +2277,27 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.IndoorLighting.lightActive(dmmt.lighting.TimeOfDayPreset, double, double)> calls method <dmmt.render.PerformanceMode.indoorDarkness()> in (IndoorLighting.java:60)\
     - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.render.PerformanceMode.daylightThroughOpenings()> in (IndoorLighting.java:71)\
   2. Dependencies of Slice render\
+    - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine, dmmt.render.RenderSettings)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
-    - Constructor <dmmt.render.LightingPass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Constructor <dmmt.render.LightingPass$EnvironmentKey.<init>(dmmt.render.CanvasMapRenderer$LightViewKey, dmmt.lighting.IndoorLighting, long, boolean, boolean)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Field <dmmt.render.BrightCorePass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Field <dmmt.render.CanvasMapRenderer.lightingEngine> has type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
     - Field <dmmt.render.LightBuffer.polygons> has generic type <java.util.Map<dmmt.lighting.VisibilityService$Polygon, dmmt.render.LightingPass$ScreenPolygon>> with type argument depending on <dmmt.lighting.VisibilityService$Polygon> in (LightBuffer.java:0)\
-    - Field <dmmt.render.LightingPass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Field <dmmt.render.LightingPass$EnvironmentKey.indoors> has type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
-    - Method <dmmt.render.LightingPass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.BrightCorePass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.drawCores(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, double, double, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.lightKeys(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Method <dmmt.render.LightingPass$EnvironmentKey.indoors()> has return type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.composeLightImages(dmmt.render.LightBuffer, dmmt.lighting.TimeOfDayPreset, double, double, boolean, double, int, int, boolean)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Method <dmmt.render.LightingPass.ensureLightComposite(dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.lighting.TimeOfDayPreset, double, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
-    - Method <dmmt.render.WeatherPass.drawWeather(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.IndoorLighting.version()> in (WeatherPass.java:40)\
-    - Method <dmmt.render.WeatherPass.drawWeather(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.LightingEngine.getIndoorLighting()> in (WeatherPass.java:40)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (WeatherPass.java:58)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (WeatherPass.java:59)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (WeatherPass.java:60)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (LightingPass.java:78)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (LightingPass.java:79)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (LightingPass.java:80)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.IndoorLighting.hasIndoorDarkness(dmmt.lighting.TimeOfDayPreset)> in (LightingPass.java:81)\
-    (79 further dependencies have been omitted...)
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    (88 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice render -> \
                 Slice model -> \
@@ -2327,8 +2327,8 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.render.TokenDecorations$TokenState.shape> has type <dmmt.model.DmProject$TokenShape> in (TokenDecorations.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.clipProject> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.project> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
-    - Method <dmmt.render.CanvasMapRenderer$DmForegroundKey.project()> has return type <dmmt.model.DmProject> in (CanvasMapRenderer.java:0)\
-    (971 further dependencies have been omitted...)\
+    - Method <dmmt.render.BasePass.baseSignature(dmmt.model.DmProject, java.nio.file.Path, double, double, dmmt.model.DmProject$CameraState, dmmt.render.CanvasMapRenderer$GridMode)> has parameter of type <dmmt.model.DmProject$CameraState> in (BasePass.java:0)\
+    (987 further dependencies have been omitted...)\
   3. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -2897,7 +2897,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   5. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
@@ -2978,7 +2978,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   5. Dependencies of Slice online\
     - Constructor <dmmt.online.Campaign$ActorLightSettings.<init>(double, java.lang.String, double, boolean, boolean, dmmt.model.DmProject$RevealMode, double, double)> has parameter of type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Constructor <dmmt.online.OnlineSessionController$EquipmentLightUpdate.<init>(dmmt.model.DmProject, dmmt.model.DmProject$TokenInstance, dmmt.model.DmProject$LightSource)> has parameter of type <dmmt.model.DmProject$LightSource> in (OnlineSessionController.java:0)\
@@ -3065,7 +3065,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   5. Dependencies of Slice online\
     - Static Initializer <dmmt.online.ActorTokenResources.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (ActorTokenResources.java:14)\
     - Static Initializer <dmmt.online.ChatActionReports.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (ChatActionReports.java:16)\
@@ -3156,10 +3156,9 @@ Cycle detected: Slice lighting -> \
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
     - Class <dmmt.ui.LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LibraryCell.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLevelTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteLevelTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$2> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -3172,8 +3171,9 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
-    (670 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
+    - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
+    (678 further dependencies have been omitted...)\
   5. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
     - Constructor <dmmt.service.MultiLevelService$LoadedLevel.<init>(dmmt.model.MultiLevelManifest, dmmt.model.MultiLevelManifest$Level, java.nio.file.Path, dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (MultiLevelService.java:0)\
@@ -3338,7 +3338,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   4. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
@@ -3398,7 +3398,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   4. Dependencies of Slice online\
     - Constructor <dmmt.online.Campaign$ActorLightSettings.<init>(double, java.lang.String, double, boolean, boolean, dmmt.model.DmProject$RevealMode, double, double)> has parameter of type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Constructor <dmmt.online.OnlineSessionController$EquipmentLightUpdate.<init>(dmmt.model.DmProject, dmmt.model.DmProject$TokenInstance, dmmt.model.DmProject$LightSource)> has parameter of type <dmmt.model.DmProject$LightSource> in (OnlineSessionController.java:0)\
@@ -3464,7 +3464,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   4. Dependencies of Slice online\
     - Static Initializer <dmmt.online.ActorTokenResources.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (ActorTokenResources.java:14)\
     - Static Initializer <dmmt.online.ChatActionReports.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (ChatActionReports.java:16)\
@@ -3551,7 +3551,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor)> has parameter of type <dmmt.model.DmProject$TokenShape> in (RemoteTokens.java:0)\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.model.DaggerheartAdversary)> has parameter of type <dmmt.model.DaggerheartAdversary> in (RemoteTokens.java:0)\
@@ -3616,7 +3616,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -3681,7 +3681,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -3752,7 +3752,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -3844,7 +3844,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Class <dmmt.remote.RemoteMaps$1> extends class <dmmt.service.MapLibraryService> in (RemoteMaps.java:0)\
     - Constructor <dmmt.remote.RemoteHostSession.<init>(dmmt.service.AppSettings)> has parameter of type <dmmt.service.AppSettings> in (RemoteHostSession.java:0)\
@@ -3914,10 +3914,9 @@ Cycle detected: Slice lighting -> \
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
     - Class <dmmt.ui.LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LibraryCell.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLevelTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteLevelTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$2> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -3930,8 +3929,9 @@ Cycle detected: Slice lighting -> \
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
-    (670 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
+    - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
+    (678 further dependencies have been omitted...)\
   4. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
     - Constructor <dmmt.service.MultiLevelService$LoadedLevel.<init>(dmmt.model.MultiLevelManifest, dmmt.model.MultiLevelManifest$Level, java.nio.file.Path, dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (MultiLevelService.java:0)\
@@ -4046,27 +4046,27 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1038)\
     - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1283)\
   3. Dependencies of Slice render\
+    - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine, dmmt.render.RenderSettings)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
-    - Constructor <dmmt.render.LightingPass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Constructor <dmmt.render.LightingPass$EnvironmentKey.<init>(dmmt.render.CanvasMapRenderer$LightViewKey, dmmt.lighting.IndoorLighting, long, boolean, boolean)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Field <dmmt.render.BrightCorePass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Field <dmmt.render.CanvasMapRenderer.lightingEngine> has type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
     - Field <dmmt.render.LightBuffer.polygons> has generic type <java.util.Map<dmmt.lighting.VisibilityService$Polygon, dmmt.render.LightingPass$ScreenPolygon>> with type argument depending on <dmmt.lighting.VisibilityService$Polygon> in (LightBuffer.java:0)\
-    - Field <dmmt.render.LightingPass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Field <dmmt.render.LightingPass$EnvironmentKey.indoors> has type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
-    - Method <dmmt.render.LightingPass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.BrightCorePass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.drawCores(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, double, double, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.lightKeys(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Method <dmmt.render.LightingPass$EnvironmentKey.indoors()> has return type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.composeLightImages(dmmt.render.LightBuffer, dmmt.lighting.TimeOfDayPreset, double, double, boolean, double, int, int, boolean)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
     - Method <dmmt.render.LightingPass.ensureLightComposite(dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.lighting.TimeOfDayPreset, double, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
-    - Method <dmmt.render.WeatherPass.drawWeather(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.IndoorLighting.version()> in (WeatherPass.java:40)\
-    - Method <dmmt.render.WeatherPass.drawWeather(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.LightingEngine.getIndoorLighting()> in (WeatherPass.java:40)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (WeatherPass.java:58)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (WeatherPass.java:59)\
-    - Method <dmmt.render.WeatherPass.drawWeatherFlash(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.render.WeatherType, dmmt.model.DmProject$WeatherState, double)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (WeatherPass.java:60)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (LightingPass.java:78)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (LightingPass.java:79)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (LightingPass.java:80)\
-    - Method <dmmt.render.LightingPass.drawLighting(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean)> calls method <dmmt.lighting.IndoorLighting.hasIndoorDarkness(dmmt.lighting.TimeOfDayPreset)> in (LightingPass.java:81)\
-    (79 further dependencies have been omitted...)
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    (88 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice service -> \
                 Slice render -> \
@@ -4121,8 +4121,8 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.render.TokenDecorations$TokenState.shape> has type <dmmt.model.DmProject$TokenShape> in (TokenDecorations.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.clipProject> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.project> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
-    - Method <dmmt.render.CanvasMapRenderer$DmForegroundKey.project()> has return type <dmmt.model.DmProject> in (CanvasMapRenderer.java:0)\
-    (971 further dependencies have been omitted...)\
+    - Method <dmmt.render.BasePass.baseSignature(dmmt.model.DmProject, java.nio.file.Path, double, double, dmmt.model.DmProject$CameraState, dmmt.render.CanvasMapRenderer$GridMode)> has parameter of type <dmmt.model.DmProject$CameraState> in (BasePass.java:0)\
+    (987 further dependencies have been omitted...)\
   4. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -4655,7 +4655,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   6. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
@@ -4761,7 +4761,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   6. Dependencies of Slice online\
     - Constructor <dmmt.online.Campaign$ActorLightSettings.<init>(double, java.lang.String, double, boolean, boolean, dmmt.model.DmProject$RevealMode, double, double)> has parameter of type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Constructor <dmmt.online.OnlineSessionController$EquipmentLightUpdate.<init>(dmmt.model.DmProject, dmmt.model.DmProject$TokenInstance, dmmt.model.DmProject$LightSource)> has parameter of type <dmmt.model.DmProject$LightSource> in (OnlineSessionController.java:0)\
@@ -4917,7 +4917,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   5. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
@@ -5002,7 +5002,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   5. Dependencies of Slice online\
     - Constructor <dmmt.online.Campaign$ActorLightSettings.<init>(double, java.lang.String, double, boolean, boolean, dmmt.model.DmProject$RevealMode, double, double)> has parameter of type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Constructor <dmmt.online.OnlineSessionController$EquipmentLightUpdate.<init>(dmmt.model.DmProject, dmmt.model.DmProject$TokenInstance, dmmt.model.DmProject$LightSource)> has parameter of type <dmmt.model.DmProject$LightSource> in (OnlineSessionController.java:0)\
@@ -5092,7 +5092,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor)> has parameter of type <dmmt.model.DmProject$TokenShape> in (RemoteTokens.java:0)\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.model.DaggerheartAdversary)> has parameter of type <dmmt.model.DaggerheartAdversary> in (RemoteTokens.java:0)\
@@ -5182,7 +5182,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -5272,7 +5272,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -5390,8 +5390,8 @@ Cycle detected: Slice model -> \
     - Field <dmmt.render.TokenDecorations$TokenState.shape> has type <dmmt.model.DmProject$TokenShape> in (TokenDecorations.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.clipProject> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.project> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
-    - Method <dmmt.render.CanvasMapRenderer$DmForegroundKey.project()> has return type <dmmt.model.DmProject> in (CanvasMapRenderer.java:0)\
-    (971 further dependencies have been omitted...)
+    - Method <dmmt.render.BasePass.baseSignature(dmmt.model.DmProject, java.nio.file.Path, double, double, dmmt.model.DmProject$CameraState, dmmt.render.CanvasMapRenderer$GridMode)> has parameter of type <dmmt.model.DmProject$CameraState> in (BasePass.java:0)\
+    (987 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
@@ -5720,7 +5720,7 @@ Cycle detected: Slice model -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   6. Dependencies of Slice online\
     - Constructor <dmmt.online.Campaign$ActorLightSettings.<init>(double, java.lang.String, double, boolean, boolean, dmmt.model.DmProject$RevealMode, double, double)> has parameter of type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Constructor <dmmt.online.OnlineSessionController$EquipmentLightUpdate.<init>(dmmt.model.DmProject, dmmt.model.DmProject$TokenInstance, dmmt.model.DmProject$LightSource)> has parameter of type <dmmt.model.DmProject$LightSource> in (OnlineSessionController.java:0)\
@@ -5851,7 +5851,7 @@ Cycle detected: Slice model -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)\
+    (556 further dependencies have been omitted...)\
   5. Dependencies of Slice online\
     - Constructor <dmmt.online.Campaign$ActorLightSettings.<init>(double, java.lang.String, double, boolean, boolean, dmmt.model.DmProject$RevealMode, double, double)> has parameter of type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Constructor <dmmt.online.OnlineSessionController$EquipmentLightUpdate.<init>(dmmt.model.DmProject, dmmt.model.DmProject$TokenInstance, dmmt.model.DmProject$LightSource)> has parameter of type <dmmt.model.DmProject$LightSource> in (OnlineSessionController.java:0)\
@@ -5928,7 +5928,7 @@ Cycle detected: Slice model -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor)> has parameter of type <dmmt.model.DmProject$TokenShape> in (RemoteTokens.java:0)\
     - Constructor <dmmt.remote.RemoteTokens$Definition.<init>(java.lang.String, java.lang.String, java.lang.String, double, dmmt.model.DmProject$TokenShape, boolean, double, double, double, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.remote.RemoteAssetStore$AssetDescriptor, dmmt.model.DaggerheartAdversary)> has parameter of type <dmmt.model.DaggerheartAdversary> in (RemoteTokens.java:0)\
@@ -6006,7 +6006,7 @@ Cycle detected: Slice model -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -6184,7 +6184,7 @@ Cycle detected: Slice online -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)
+    (556 further dependencies have been omitted...)
 Cycle detected: Slice online -> \
                 Slice render -> \
                 Slice ui -> \
@@ -6237,7 +6237,7 @@ Cycle detected: Slice online -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)
+    (556 further dependencies have been omitted...)
 Cycle detected: Slice online -> \
                 Slice render -> \
                 Slice ui -> \
@@ -6291,7 +6291,7 @@ Cycle detected: Slice online -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -6471,7 +6471,7 @@ Cycle detected: Slice online -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)
+    (556 further dependencies have been omitted...)
 Cycle detected: Slice online -> \
                 Slice service -> \
                 Slice render -> \
@@ -6532,7 +6532,7 @@ Cycle detected: Slice online -> \
     - Field <dmmt.ui.OnlinePlayPanel.controller> has type <dmmt.online.OnlineSessionController> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.current> has type <dmmt.online.Campaign> in (OnlinePlayPanel.java:0)\
     - Field <dmmt.ui.OnlinePlayPanel.playerTable> has generic type <javafx.scene.control.TableView<dmmt.online.Campaign$Player>> with type argument depending on <dmmt.online.Campaign$Player> in (OnlinePlayPanel.java:0)\
-    (549 further dependencies have been omitted...)
+    (556 further dependencies have been omitted...)
 Cycle detected: Slice online -> \
                 Slice service -> \
                 Slice render -> \
@@ -6594,7 +6594,7 @@ Cycle detected: Slice online -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)\
+    (462 further dependencies have been omitted...)\
   5. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
     - Method <dmmt.remote.RemoteActorLights.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> references class object <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:43)\
@@ -6643,7 +6643,7 @@ Cycle detected: Slice remote -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)
+    (462 further dependencies have been omitted...)
 Cycle detected: Slice remote -> \
                 Slice service -> \
                 Slice render -> \
@@ -6740,7 +6740,7 @@ Cycle detected: Slice remote -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)
+    (462 further dependencies have been omitted...)
 Cycle detected: Slice remote -> \
                 Slice ui -> \
                 Slice remote\
@@ -6787,7 +6787,7 @@ Cycle detected: Slice remote -> \
     - Field <dmmt.ui.RemoteLibrarySource.catalogWork> has generic type <java.util.concurrent.CompletableFuture<dmmt.remote.RemoteMapCatalog$Listing>> with type argument depending on <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedCatalog> has type <dmmt.remote.RemoteMapCatalog$Listing> in (RemoteLibrarySource.java:0)\
     - Field <dmmt.ui.RemoteLibrarySource.displayedRemoteNodes> has generic type <java.util.List<dmmt.remote.RemoteMaps$Node>> with type argument depending on <dmmt.remote.RemoteMaps$Node> in (RemoteLibrarySource.java:0)\
-    (456 further dependencies have been omitted...)
+    (462 further dependencies have been omitted...)
 Cycle detected: Slice remote -> \
                 Slice ui -> \
                 Slice render -> \
@@ -6815,6 +6815,8 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.remote.RemoteHandouts$Artwork.appendFiles(dmmt.ui.HandoutWindow$Snapshot, java.util.List)> has return type <dmmt.ui.HandoutWindow$Snapshot> in (RemoteHandouts.java:0)\
     (36 further dependencies have been omitted...)\
   2. Dependencies of Slice ui\
+    - Method <dmmt.ui.ActorAvatar.draw(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean, java.lang.String)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (ActorAvatar.java:49)\
+    - Method <dmmt.ui.ActorAvatar.draw(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean, java.lang.String)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (ActorAvatar.java:52)\
     - Constructor <dmmt.ui.TokenEditor.<init>(dmmt.model.DmProject$TokenDefinition, boolean, javafx.scene.image.Image)> calls method <dmmt.render.TokenArt.decode(java.lang.String)> in (TokenEditor.java:55)\
     - Method <dmmt.ui.TokenEditor.dialog(javafx.stage.Window)> calls method <dmmt.render.TokenArt.cropSide(javafx.scene.image.Image, double)> in (TokenEditor.java:215)\
     - Method <dmmt.ui.TokenEditor.dialog(javafx.stage.Window)> calls method <dmmt.render.TokenArt.drawCrop(javafx.scene.canvas.GraphicsContext, javafx.scene.image.Image, dmmt.model.DmProject$TokenDefinition, double)> in (TokenEditor.java:262)\
@@ -6826,8 +6828,6 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.applySource(dmmt.model.DmProject$TokenDefinition, javafx.scene.image.Image, java.lang.String)> in (TokenBrowser.java:520)\
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.decode(java.lang.String)> in (TokenBrowser.java:520)\
     - Method <dmmt.ui.TokenBrowser$TokenCell.updateItem(dmmt.ui.TokenBrowser$Item, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (TokenBrowser.java:808)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:859)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:862)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)
@@ -6862,10 +6862,9 @@ Cycle detected: Slice remote -> \
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
     - Class <dmmt.ui.LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LibraryCell.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLevelTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteLevelTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$2> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -6878,8 +6877,9 @@ Cycle detected: Slice remote -> \
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
-    (670 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
+    - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
+    (678 further dependencies have been omitted...)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -6931,6 +6931,8 @@ Cycle detected: Slice render -> \
     - Method <dmmt.render.MarkupPass.drawInteractableBadges(javafx.scene.canvas.GraphicsContext, java.util.List, double, double, dmmt.model.DmProject$CameraState, java.lang.String)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (MarkupPass.java:149)\
     - Method <dmmt.render.OverlayPass.drawHiddenBadge(javafx.scene.canvas.GraphicsContext, double, double)> calls method <dmmt.ui.Icons.image(org.kordamp.ikonli.Ikon, int, javafx.scene.paint.Color)> in (OverlayPass.java:276)\
   2. Dependencies of Slice ui\
+    - Method <dmmt.ui.ActorAvatar.draw(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean, java.lang.String)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (ActorAvatar.java:49)\
+    - Method <dmmt.ui.ActorAvatar.draw(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean, java.lang.String)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (ActorAvatar.java:52)\
     - Constructor <dmmt.ui.TokenEditor.<init>(dmmt.model.DmProject$TokenDefinition, boolean, javafx.scene.image.Image)> calls method <dmmt.render.TokenArt.decode(java.lang.String)> in (TokenEditor.java:55)\
     - Method <dmmt.ui.TokenEditor.dialog(javafx.stage.Window)> calls method <dmmt.render.TokenArt.cropSide(javafx.scene.image.Image, double)> in (TokenEditor.java:215)\
     - Method <dmmt.ui.TokenEditor.dialog(javafx.stage.Window)> calls method <dmmt.render.TokenArt.drawCrop(javafx.scene.canvas.GraphicsContext, javafx.scene.image.Image, dmmt.model.DmProject$TokenDefinition, double)> in (TokenEditor.java:262)\
@@ -6941,9 +6943,7 @@ Cycle detected: Slice render -> \
     - Method <dmmt.ui.TokenEditor.redraw()> calls method <dmmt.render.TokenArt.drawCrop(javafx.scene.canvas.GraphicsContext, javafx.scene.image.Image, dmmt.model.DmProject$TokenDefinition, double)> in (TokenEditor.java:330)\
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.applySource(dmmt.model.DmProject$TokenDefinition, javafx.scene.image.Image, java.lang.String)> in (TokenBrowser.java:520)\
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.decode(java.lang.String)> in (TokenBrowser.java:520)\
-    - Method <dmmt.ui.TokenBrowser$TokenCell.updateItem(dmmt.ui.TokenBrowser$Item, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (TokenBrowser.java:808)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:859)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:862)
+    - Method <dmmt.ui.TokenBrowser$TokenCell.updateItem(dmmt.ui.TokenBrowser$Item, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (TokenBrowser.java:808)
 Cycle detected: Slice render -> \
                 Slice ui -> \
                 Slice service -> \
@@ -6957,10 +6957,9 @@ Cycle detected: Slice render -> \
     - Class <dmmt.ui.LevelListDialog$LibraryMapPicker$1> has generic superclass <javafx.scene.control.ListCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LevelListDialog.java:0)\
     - Class <dmmt.ui.LibraryCell> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (LibraryCell.java:0)\
     - Class <dmmt.ui.MapLocationDialog$1> has generic superclass <javafx.scene.control.TreeCell<dmmt.service.MapLibraryService$Entry>> with type argument depending on <dmmt.service.MapLibraryService$Entry> in (MapLocationDialog.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$1> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$2> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$3> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
-    - Class <dmmt.ui.RemoteLibrarySource$4> extends class <dmmt.service.MapLibraryService> in (RemoteLibrarySource.java:0)\
+    - Class <dmmt.ui.RemoteLevelTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteLevelTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$1> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
+    - Class <dmmt.ui.RemoteMapTransfers$2> extends class <dmmt.service.MapLibraryService> in (RemoteMapTransfers.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioControls.<init>(dmmt.service.AppSettings, java.util.function.Supplier, dmmt.audio.AudioLibraryService, dmmt.audio.AudioOutput)> has parameter of type <dmmt.service.AppSettings> in (AudioControls.java:0)\
     - Constructor <dmmt.ui.AudioLibraryWindow.<init>(javafx.stage.Window, dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings, java.lang.Runnable)> has parameter of type <dmmt.service.AppSettings> in (AudioLibraryWindow.java:0)\
@@ -6973,8 +6972,9 @@ Cycle detected: Slice render -> \
     - Constructor <dmmt.ui.LevelPreviewCache.<init>(dmmt.service.ProjectService)> has parameter of type <dmmt.service.ProjectService> in (LevelPreviewCache.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.MapLibraryService> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowser$Host, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
-    - Constructor <dmmt.ui.RemoteLibrarySource$1.<init>(dmmt.ui.RemoteLibrarySource, java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLibrarySource.java:0)\
-    (670 further dependencies have been omitted...)\
+    - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
+    - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
+    (678 further dependencies have been omitted...)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
