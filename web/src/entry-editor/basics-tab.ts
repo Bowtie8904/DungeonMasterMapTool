@@ -9,7 +9,7 @@ import { BASICS_FIELDS, CATEGORY_KIND, EDITOR_WORDS, LINK_WORDS, META_WORDS, PAR
 import type { EntryItem } from './host-api';
 import { childPointer, type EntryModel } from './model';
 import {
-  addPart, addSingleFeature, hasSingleFeature, movePart, partLists, removable, removePart, removeSingleFeature, renamePart, type PartList,
+  addPart, addSingleFeature, hasSingleFeature, movePart, partLists, removable, removePart, removeSingleFeature, renamePart, savedFeature, type PartList,
 } from './parts';
 import { ask, el, focusKey, row, select, button } from './ui';
 
@@ -195,7 +195,6 @@ function partGroup(model: EntryModel, key: PartList): HTMLElement | undefined {
   const features = key === 'features';
   const box = el('fieldset', { class: 'ee-group' }, el('legend', {}, features ? EDITOR_WORDS.features : EDITOR_WORDS.spells));
   const classKind = features && model.category === 'classes' && model.entry.kind === 'class';
-  let held = false;
   items.forEach((item, i) => {
     if (!isObject(item)) return;
     const at = `/${key}/${i}`;
@@ -207,17 +206,17 @@ function partGroup(model: EntryModel, key: PartList): HTMLElement | undefined {
         () => i + 2 < items.length ? `/${key}/${i + 1}#down` : `/${key}/${i + 1}#up`, () => movePart(model, key, i, 1), i === items.length - 1));
     if (removable(model, key, i)) {
       tools.append(partButton(EDITOR_WORDS.remove, words(PART_WORDS.removeLabel, { name }), `${at}#remove`, () => `/${key}#add`, async () => {
-        const consequence = features ? PART_WORDS.removeNew : PART_WORDS.removeSpell;
+        const consequence = !features ? PART_WORDS.removeSpell
+          : savedFeature(model, i) ? words(PART_WORDS.removeSaved, { name }) : PART_WORDS.removeNew;
         if (await ask(words(PART_WORDS.removeTitle, { name }), consequence, PART_WORDS.removeYes, PART_WORDS.removeNo)) removePart(model, key, i);
       }));
-    } else held = true;
+    }
     const part = el('div', { class: 'ee-part' }, el('div', { class: 'ee-part-head' }, el('strong', {}, name), tools),
       row(EDITOR_WORDS.partName, partInput(model, `${at}/name`, `${EDITOR_WORDS.partName}: ${name}`, value => renamePart(model, key, i, value))));
     if (classKind) part.append(row(PART_WORDS.kind, kindSelect(model, at, name)));
     part.append(row(EDITOR_WORDS.partText, cardText(model, `${at}/text`, `${EDITOR_WORDS.partText}: ${name}`)));
     box.append(part);
   });
-  if (held && allowed) box.append(el('small', { class: 'ee-help' }, PART_WORDS.removeHeld));
   if (allowed) {
     const add = partButton(features ? PART_WORDS.addFeature : PART_WORDS.addSpell, features ? PART_WORDS.addFeature : PART_WORDS.addSpell,
       `/${key}#add`, () => `/${key}/${items.length}/name`, () => addPart(model, key));

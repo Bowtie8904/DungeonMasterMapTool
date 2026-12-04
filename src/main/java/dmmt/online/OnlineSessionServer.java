@@ -769,18 +769,18 @@ public final class OnlineSessionServer {
         }
     }
 
-    private void refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
+    /** Refreshes the sheet's catalog rows; returns the learned features it lost because the GM removed them from their entry. */
+    private List<RemovedFeatures.Removed> refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
         // Task Q2: saved v1 DM effects that convert become their v2 instances in every hydrated copy and in every saved sheet
         // (a compact save patches the raw stored sheet), so the host, the browser (which loads the hydrated sheet) and the DM
         // effect protection always see the same instance. Deterministic and cached; the stored file converges on its next save.
         DmCustomEffects.migrateStored(sheet);
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || !java.nio.file.Files.isDirectory(directory)) {
-            SheetReferences.resolve(sheet, List.of());
-            return;
+            return SheetReferences.resolve(sheet, List.of());
         }
         HostCatalog.Snapshot snapshot = catalogs();
-        snapshot.refresh(sheet, previous);
+        List<RemovedFeatures.Removed> removed = snapshot.refresh(sheet, previous);
         preferCatalogCopies(sheet, snapshot);
         // Task TX3c: an effect applied before its definition declared its party grant takes it from the catalog copy.
         PartyGrants.migrateStored(sheet, snapshot::automation);
@@ -799,6 +799,28 @@ public final class OnlineSessionServer {
                 borrowed.set("card", canonical);
             }
         assignMissingInstanceIds(sheet);
+        return removed;
+    }
+
+    /** Removals already told about, by actor and feature (a sheet is hydrated many times before its next save drops the row). */
+    private final Set<String> reportedRemovals = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * A character lost learned features the GM removed from their catalog entries: logged once, and the player who owns the
+     * character (and the GM) get a whisper in chat saying so, once per host run.
+     */
+    private void reportRemovedFeatures(String actorId, List<RemovedFeatures.Removed> removed) {
+        Campaign c = campaign;
+        Campaign.Actor actor = c == null ? null : c.actor(actorId);
+        for (RemovedFeatures.Removed feature : removed) {
+            if (!reportedRemovals.add(actorId + "/" + feature.key())) continue;
+            LOG.info("Character " + actorId + " lost the feature \"" + feature.feature() + "\" of " + feature.category() + "/"
+                    + feature.entryId() + ": the catalog entry no longer has it.");
+            if (actor == null || actor.getOwnerId() == null || c.player(actor.getOwnerId()) == null) continue;
+            String text = TextCatalog.sharedText("notice.featureRemoved", Map.of("character", actor.getName(),
+                    "feature", feature.feature(), "entry", feature.entryName()));
+            deliver(chatMessage("dm", "DM", actor.getOwnerId(), clip(text)), actor.getOwnerId());
+        }
     }
 
     /**
@@ -5634,7 +5656,7 @@ public final class OnlineSessionServer {
         // Task TX4 (legacy reads of sheets stored before it): feature rows get their origins, a named Vulnerable effect its marker.
         FeatureOrigins.fillLegacy(object);
         OnlineTokenConditions.markLegacyVulnerable(object);
-        refreshCatalogSheet(object);
+        reportRemovedFeatures(actorId, refreshCatalogSheet(object, null));
         SpecialCardActions.migrateVitality(object);
         if (operation != null) {
             operation.hydrations++;

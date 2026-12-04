@@ -414,6 +414,7 @@ export const TEXT_KEYS: Readonly<Record<string, TextKeySpec>> = {
   'mancer.companion.identityProblem': { kind: 'template', placeholders: [] },
   'mancer.companion.identityTitle': { kind: 'template', placeholders: [] },
   'notice.couldNotUse': { kind: 'template', placeholders: ['label', 'error'] },
+  'notice.featureRemoved': { kind: 'template', placeholders: ['character', 'feature', 'entry'] },
   'notice.notAvailableNow': { kind: 'template', placeholders: ['label'] },
   'option.note.automatic': { kind: 'template', placeholders: [] },
   'option.note.consumes': { kind: 'template', placeholders: ['item', 'qty'] },

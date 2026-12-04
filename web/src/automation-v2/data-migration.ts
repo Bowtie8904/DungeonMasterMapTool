@@ -54,7 +54,7 @@ import { dmEffectUses } from '../daggerheart/dm-effects';
 import { referenceDerivedStats, referenceSyncDerived, referenceTraitTotal } from './migration-v1-reference';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertStoredCopies } from '../daggerheart/stored-copies';
-import { sourceInstances, syncAutomationState, type CounterState, type SourceInstance, type StateValue } from '../daggerheart/automation-state';
+import { isInstanceId, sourceInstances, syncAutomationState, type CounterState, type SourceInstance, type StateValue } from '../daggerheart/automation-state';
 import { poolDieFace } from '../daggerheart/dice-pool-v2';
 import { legacyFeatureOrigin } from '../daggerheart/feature-origin';
 
@@ -415,12 +415,42 @@ function readSheets(campaigns: string): { sheets: SheetFile[]; blockers: string[
   return { sheets, blockers };
 }
 
-/** Storage-only references resolved as the host does before it sends a sheet (`SheetReferences.resolve`). Throws when one is missing. */
-export function resolveReferences(sheet: Row, catalogs: readonly CatalogFile[]): void {
+/**
+ * A learned feature the GM removed from its catalog entry leaves the character, as on the host (`RemovedFeatures.drop`): the row,
+ * its saved state under its instance key (and the keys below it), and, when no other feature or heritage row has its name, its
+ * uses (`usage` under `feat:<name>`) and v1 pools (`resources` under `<name>/`).
+ */
+export function dropRemovedFeature(sheet: Row, list: string, row: Row): void {
+  if (Array.isArray(sheet[list])) sheet[list] = (sheet[list] as Json[]).filter(item => item !== row);
+  const sources = isObject(sheet.automationState) ? sheet.automationState.sources : undefined;
+  if (isInstanceId(row.instanceId) && isObject(sources))
+    for (const key of Object.keys(sources)) if (key === row.instanceId || key.startsWith(`${row.instanceId}/`)) delete sources[key];
+  const name = typeof row.name === 'string' ? row.name : '';
+  if (!name || ['features', 'heritage'].some(other => rowsOf(sheet, other).some(item => item.name === name))) return;
+  const usage = `feat:${name}`;
+  if (isObject(sheet.usage))
+    for (const key of Object.keys(sheet.usage))
+      if (key === usage || key.startsWith(`${usage}:`) || key.startsWith(`${usage}/`)) delete sheet.usage[key];
+  if (isObject(sheet.resources))
+    for (const key of Object.keys(sheet.resources)) if (key.startsWith(`${name}/`)) delete sheet.resources[key];
+}
+
+/**
+ * Storage-only references resolved as the host does before it sends a sheet (`SheetReferences.resolve`). Throws when a whole
+ * catalog entry is missing; a learned feature its entry no longer has leaves the character (`dropRemovedFeature`). Returns the
+ * names of the features removed so.
+ */
+export function resolveReferences(sheet: Row, catalogs: readonly CatalogFile[]): string[] {
+  const dropped: Array<[string, Row]> = [];
   for (const list of ['features', 'heritage', 'loadout', 'vault']) for (const row of rowsOf(sheet, list)) {
     const link = row.catalog;
     if (!isObject(link) || !Array.isArray(link._storedFields) && !Array.isArray(link._storedBaselines)) continue;
     const definition = linkedDefinition(catalogs, link);
+    if (!definition && (list === 'features' || list === 'heritage') && (link.featureId !== undefined || link.feature !== undefined)
+      && linkedDefinition(catalogs, { category: link.category, id: link.id })) {
+      dropped.push([list, row]);
+      continue;
+    }
     if (!definition) throw new Error(`Missing catalog reference ${String(link.category)}/${String(link.id)} for ${String(row.name)}`);
     const values: Row = isObject(link.values) ? link.values : (link.values = {});
     for (const [fields, replace] of [[link._storedFields, true], [link._storedBaselines, false]] as const)
@@ -436,6 +466,8 @@ export function resolveReferences(sheet: Row, catalogs: readonly CatalogFile[]):
     delete link._storedFields;
     delete link._storedBaselines;
   }
+  for (const [list, row] of dropped) dropRemovedFeature(sheet, list, row);
+  return dropped.map(([, row]) => String(row.name));
 }
 
 /** A row's display location in findings. */

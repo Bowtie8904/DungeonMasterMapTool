@@ -647,6 +647,12 @@ domain for a domain card; damage, trait and range for a weapon; thresholds for a
 picture and the id. The id is created from the name and stays the same when you rename the entry, so characters that hold
 the entry keep it. A live preview shows the card as players see it.
 
+**Features and spells.** A class, subclass, ancestry, community or transformation lists its features, and a grimoire its
+spells: add, rename, move (up and down) and remove them here. Renaming or moving a feature is safe: characters keep it. Removing
+one asks first and names it. Characters who have a saved feature you remove lose it the next time their sheet loads, together
+with its uses and anything else saved for it, and their player gets a note in chat. (A character only fails to open when the
+whole entry it comes from is gone.)
+
 **Linked item and weapon.** An item can come with a weapon (a Torch is both a piece of gear and something to swing):
 pick it in the item's **Linked weapon** list, or the item in the weapon's **Linked item** list. Each one a character owns then
 also gives them the weapon to equip. The two entries must point at each other, so when you save, the editor also updates the
