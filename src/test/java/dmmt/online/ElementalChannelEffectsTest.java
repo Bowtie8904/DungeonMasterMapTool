@@ -19,10 +19,10 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Druid channel effects on the host, from the shared fixture {@code i7-parity.json} (written by i7-tags-weapons.test.ts from the converter and
- * v1's real druid.ts): the Elemental Dominion benefit as a host watch rule on a channel tag, the aura benefit replacing the aura
- * request, the v1 benefits a v2 channel effect links ({@link DruidEffects#linkLegacyChannelBenefits}), and their ends, each
- * against the effects v1's {@code channelElement}/{@code activateAura} and its dependency sync left.
+ * Druid channel effects on the host, from the fixture {@code i7-parity.json} (frozen v2 automation and the effects the browser's
+ * channel and aura actions leave): the Elemental Dominion benefit as a host watch rule on a channel tag, the aura benefit
+ * replacing the aura request, the benefits a v2 channel effect links ({@link DruidEffects#linkLegacyChannelBenefits}), and
+ * their ends, each against the effects the browser's actions left.
  */
 class ElementalChannelEffectsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
