@@ -114,8 +114,8 @@ Every new or changed behavior must:
 
 ## Current implementation references
 
-- Runtime and sheet dispatch: `web/src/automation-v2/evaluate.ts`, `runtime/`, `dispatch.ts`; validation: `validate/`; catalog loading: `catalog.ts` and `web/src/daggerheart/catalog-loader.ts`.
-- UI surfaces: read models, widgets, interaction providers and roll-event producer in `web/src/automation-v2/surfaces.ts`, `widgets.ts`, `interactions.ts`, `roll-event.ts`; live-sheet and roll-dialog integration with the injected commit callback in `web/src/daggerheart/v2-sheet.ts`.
+- Runtime and sheet dispatch: `web/src/automation/evaluate.ts`, `runtime/`, `web/src/daggerheart/automation/dispatch.ts`; validation: `validate/`; catalog loading: `catalog.ts` and `web/src/daggerheart/catalog-loader.ts`.
+- UI surfaces: read models, widgets, interaction providers and roll-event producer in `web/src/daggerheart/automation/surfaces.ts`, `widgets.ts`, `interactions.ts` and `web/src/automation/roll-event.ts`; live-sheet and roll-dialog integration with the injected commit callback in `web/src/daggerheart/sheet/` (`automation-context.ts`, `sheet-actions.ts`, `roll-panel.ts`, `posted-roll.ts`, `roll-triggers.ts`).
 - Character data and persisted feature state: `web/src/daggerheart/data.ts`, `web/src/daggerheart/persist.ts`; source-namespaced state: `web/src/daggerheart/automation-state.ts`.
 - Sheet and specialized workflow views: `web/src/daggerheart/view.ts` and adjacent `*-view.ts` / feature modules.
 - Java host: `src/main/java/dmmt/online/automation` (validator, evaluator) and the rule classes in `src/main/java/dmmt/online/`.

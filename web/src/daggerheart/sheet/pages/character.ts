@@ -4,7 +4,7 @@ import { sharedText } from '../../text-catalog';
 import { Feature } from '../../data';
 import { actionButtonText } from '../../engine';
 import { characterFeatureGroups } from '../../feature-groups';
-import { isAutomation } from '../../../automation-v2/schema';
+import { isAutomation } from '../../../automation/schema';
 import { openTransformation } from '../../mancer';
 import { rich } from '../../rich';
 import { openTestingEditor } from '../../testing-view';

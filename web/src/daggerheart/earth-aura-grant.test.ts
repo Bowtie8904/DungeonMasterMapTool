@@ -1,7 +1,7 @@
 // Task M2: the host's Earth aura grant (task TX3c: PartyGrants' copy of the aura effect's partyGrant) is a v2 effect instance: an
 // optional +1 on Strength rolls in the selection group `earth-aura`. The browser reads it as an ordinary v2 source (no v1 roll option is interpreted any more).
 import { describe, expect, it } from 'vitest';
-import { sheetSources } from '../automation-v2/dispatch';
+import { sheetSources } from './automation/dispatch';
 import { emptyCharacter } from './data';
 import { syncDerived, type ActiveEffect } from './engine';
 

@@ -14,7 +14,7 @@ import type { AdvantageDie, CharacterSheet } from './data';
 import { rollSourceFor } from './roll-source';
 import { actionButtonText, type RollActionSection, type RollContext } from './engine';
 import type { RollRequest, SheetBus, V2ChatAction } from './sheet/sheet-bus';
-import { DICE_RESOURCE_NOTE, type RollRewardBonus } from '../automation-v2/surfaces';
+import { DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces';
 import type { Actor } from '../protocol';
 
 export interface RollButtonSheet {

@@ -4,7 +4,7 @@
 // validator, and only what was targeted may change: the whole entry is compared with the original edited by hand
 // (same keys, same order, same values elsewhere), plus the JSON Pointers that differ.
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, type Category, type Trigger } from '../automation-v2/schema';
+import { CATEGORIES, type Category, type Trigger } from '../automation/schema';
 import { entryChecks, validateEntry } from './checks';
 import { COMMON_STEPS, SHAPES, STEPS, TRIGGERS } from './descriptors';
 import { placeOf, stepUnavailable } from './contexts';

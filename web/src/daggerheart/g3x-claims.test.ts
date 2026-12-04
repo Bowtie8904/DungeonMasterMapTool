@@ -3,14 +3,14 @@
 // character (`claim:<actor>:<key>`), so its stacking removes only the same caster's claimed effect.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { Automation, Category, Effect, FormStep, Rule } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { sheetSources } from './automation/dispatch';
+import type { Automation, Category, Effect, FormStep, Rule } from '../automation/schema';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom } from '../test-support/fake-dom';
 import type { ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { v2Claim } from './v2-sheet';
+import { v2Claim } from './sheet/sheet-actions';
 
 type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
 const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file.replace('.json', '')).entries.find(item => item.id === id)!;

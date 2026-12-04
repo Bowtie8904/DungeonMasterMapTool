@@ -5,7 +5,7 @@ import { currentSession, startSession } from '../core/session';
 import { updateCharacterAutomation } from './persist';
 import type { CompendiumFile } from './compendium';
 
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 
 /** A catalog automation block told apart by its note. */
 const block = (note: string): Automation => ({ rules: [], notes: [note] });

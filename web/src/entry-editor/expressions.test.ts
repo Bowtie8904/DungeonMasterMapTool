@@ -2,10 +2,10 @@
 // exactly the same formula, or stays a custom formula; the coverage is printed. Patterns read as plain words, and a rule offers a
 // pattern exactly where the validator accepts its formula.
 import { describe, expect, it } from 'vitest';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
-import { fillRuleTexts, fillStepTexts } from '../automation-v2/required-texts';
-import { REST_EVENTS, TRIGGER_EVENTS, type Rule, type Trigger, type ValueType } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { CatalogValidationError } from '../automation/diagnostics';
+import { fillRuleTexts, fillStepTexts } from '../automation/required-texts';
+import { REST_EVENTS, TRIGGER_EVENTS, type Rule, type Trigger, type ValueType } from '../automation/schema';
+import { validateCatalog } from '../automation/validate';
 import { STEPS } from './descriptors';
 import { EVENT_FIELD_WORDS, QUANTITY_WORDS } from './expression-words';
 import {

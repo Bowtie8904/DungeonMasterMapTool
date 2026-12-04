@@ -5,7 +5,7 @@ import { sharedText } from '../text-catalog';
 import type { Armor, Feature, Track, Weapon } from '../data';
 import { actionButtonText } from '../engine';
 import { rich } from '../rich';
-import { isAutomation, type Automation } from '../../automation-v2/schema';
+import { isAutomation, type Automation } from '../../automation/schema';
 
 export function pips(track: Track, kind: string, color: string, round = false, onChange?: () => void, scars = 0, permanent = 0, temporary = 0, onSlotEdit?: (slots: number) => void, interactive = true, availableOnly = false): HTMLElement {
   const box = el('div', { class: 'pips' });

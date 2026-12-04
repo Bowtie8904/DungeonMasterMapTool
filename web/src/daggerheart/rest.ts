@@ -9,7 +9,7 @@ import { clearCompanionStress, returnCompanion } from './companion';
 import { sharedText } from './text-catalog';
 import { restStart, rollRestTable, runV2RestRule, v2ConditionHolds, v2DowntimeActions, v2RestChoices, v2RestId, v2RestPassives, v2RestRule,
   type RestAllyRun, type V2RestRule } from './rest-v2';
-import type { ActorSnapshot } from '../automation-v2/evaluate';
+import type { ActorSnapshot } from '../automation/evaluate';
 
 export interface RestMove { id: string; label: string; /** the move can be aimed at an ally (chat only) */ ally?: boolean; hint?: string }
 export interface RestSlot { label: string; moves: RestMove[] }

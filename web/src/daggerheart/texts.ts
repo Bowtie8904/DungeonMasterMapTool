@@ -1,5 +1,7 @@
+import { trackNoun } from '../automation/text-source';
+import { validateTexts } from '../automation/validate/texts';
 import { sharedPlural, sharedText } from './text-catalog';
-import { formatText, templatePlaceholders, type TextVars } from '../core/util/text-template';
+import { formatText, type TextVars } from '../core/util/text-template';
 
 // Configurable automation texts. Catalog entries may carry an optional `texts` object; every field replaces only the
 // displayed wording at one site. Costs are never part of a template: the app keeps appending them itself.
@@ -34,12 +36,6 @@ export interface ActionTexts {
   combo?: string;
 }
 
-export const TEXT_FIELDS: ReadonlyArray<keyof ActionTexts> =
-  ['button', 'blocked', 'chatButton', 'roll', 'reportTitle', 'report', 'name', 'option', 'optionNote', 'applied', 'doubled', 'combo'];
-
-export const TEXT_PLACEHOLDERS: readonly string[] = ['actor', 'target', 'source', 'origin', 'label', 'amount', 'dice', 'result',
-  'trait', 'traitValue', 'effect', 'item', 'qty', 'uses', 'usesMax', 'effects'];
-
 export function damageRollLabel(label: string): string {
   return /\bdamage\b/i.test(label) ? label : `${label} damage`;
 }
@@ -54,24 +50,6 @@ export function plural(n: number, one: string, many: string): string {
 /** "1 die" / "2 dice". */
 export function countText(n: number, one: string, many: string): string {
   return `${n} ${plural(n, one, many)}`;
-}
-
-/** English plural of a name by the regular rules ("Fate Spirit" -> "Fate Spirits", "Entity" -> "Entities", "Lynx" -> "Lynxes"). */
-export function pluralName(name: string): string {
-  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
-  if (/(s|x|z|ch|sh)$/i.test(name)) return `${name}es`;
-  return `${name}s`;
-}
-
-/** The core tracks with a noun in texts.json (`track.<id>`, plural). */
-const TRACKS: readonly string[] = ['hope', 'stress', 'armor', 'hp', 'scars', 'permanentHp', 'gold', 'companionStress'];
-
-/**
- * The noun of a core track for `n` (texts.json `track.<id>`: "Armor Slot" for 1, "Armor Slots" otherwise); an unknown track is
- * named by its key.
- */
-export function trackNoun(track: string, n: number): string {
-  return TRACKS.includes(track) ? sharedPlural(`track.${track}`, n) : track;
 }
 
 /** "2 Armor Slots", "1 Hope" (texts.json `cost.part`). */
@@ -94,25 +72,6 @@ export function noUsesLeftText(per: string | undefined): string {
 /** The name of a refresh period in counter texts ("long rest"; texts.json `period.<id>`). */
 export function periodText(per: string): string {
   return sharedText(`period.${per}`);
-}
-
-/** Diagnostics for a texts object: unknown placeholders, wrong types and unknown fields. */
-export function validateTexts(texts: unknown, where: string): string[] {
-  if (texts === undefined) return [];
-  if (!texts || typeof texts !== 'object' || Array.isArray(texts)) return [`${where}: texts must be an object`];
-  const problems: string[] = [];
-  for (const [field, value] of Object.entries(texts)) {
-    if (!(TEXT_FIELDS as readonly string[]).includes(field)) { problems.push(`${where}: unknown texts field "${field}"`); continue; }
-    const templates = field === 'report' ? Array.isArray(value) && value.every(v => typeof v === 'string') ? value as string[] : null
-      : typeof value === 'string' ? [value] : null;
-    if (!templates) { problems.push(`${where}: texts.${field} must be ${field === 'report' ? 'an array of strings' : 'a string'}`); continue; }
-    for (const name of templates.flatMap(templatePlaceholders)) {
-      if (!TEXT_PLACEHOLDERS.includes(name) || name === 'effects' && field !== 'report') {
-        problems.push(`${where}: texts.${field} uses unknown placeholder {${name}}`);
-      }
-    }
-  }
-  return problems;
 }
 
 /** Diagnostics for every `texts` object found anywhere in a catalog document, naming the entry and field path. */

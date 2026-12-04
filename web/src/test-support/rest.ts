@@ -7,7 +7,7 @@ import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncDerived, type RestKind } from '../daggerheart/engine';
 import { restSlots, restPassives, type RestOptions } from '../daggerheart/rest';
 import { syncAutomationState } from '../daggerheart/automation-state';
-import { sheetSources } from '../automation-v2/dispatch';
+import { sheetSources } from '../daggerheart/automation/dispatch';
 
 export const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'weapons'];
 export const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);

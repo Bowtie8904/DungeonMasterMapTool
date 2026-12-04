@@ -1,8 +1,8 @@
 import { CharacterSheet, TraitName } from './data';
 import type { CompendiumFile } from './compendium';
 import { isTransformationEffect, transformationLabel } from './engine';
-import { formSteps } from '../automation-v2/runtime';
-import { isAutomation, type FormStep } from '../automation-v2/schema';
+import { formSteps } from '../automation/runtime';
+import { isAutomation, type FormStep } from '../automation/schema';
 
 /** The player's choice of a transformation form (the form dialog's result, read by the v2 `transform` step). */
 export interface BeastformChoice {

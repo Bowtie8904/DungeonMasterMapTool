@@ -6,16 +6,17 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import { sheetSources } from '../automation-v2/dispatch';
-import { emptyBeforeRollFold, foldBeforeRoll, rollVotes, type V2CommitRequest } from '../automation-v2/surfaces';
-import type { Automation } from '../automation-v2/schema';
+import { sheetSources } from './automation/dispatch';
+import { emptyBeforeRollFold, foldBeforeRoll, rollVotes, type V2CommitRequest } from './automation/surfaces';
+import type { Automation } from '../automation/schema';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { rollBonus, type ActiveEffect } from './engine';
 import { addHelperDice, helpAllyDie } from './help-ally';
-import { v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollPanel } from './v2-sheet';
+import { v2RollPanel } from './sheet/roll-panel';
 import { openRollDialog, type RollRequest } from './view';
+import { v2HelpAlly, v2HelpChoices, v2HelpDie } from './sheet/sheet-actions';
 
 
 type Source = { id: string; name: string; text?: string; domain?: string; level?: number; recall?: number; automation?: Automation;

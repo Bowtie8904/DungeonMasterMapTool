@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatActionReport, parseActionReport } from './action-summary';
 import { featureRollOrigin } from './engine';
-import { sourceActionLabel } from '../automation-v2/required-texts';
+import { sourceActionLabel } from '../automation/required-texts';
 import { emptyCharacter } from './data';
 import { legacyFeatureOrigin } from './feature-origin';
 

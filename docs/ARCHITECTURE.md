@@ -198,10 +198,15 @@ chat and compendium pages, or a tool pop-out.
   - automation v2 on the sheet: `automation-context.ts` (`V2SheetOptions`, the runtime context, reports),
     `sheet-actions.ts` (source rows and action runs), `roll-panel.ts` (the roll dialog's v2 options), `posted-roll.ts`
     (`event.roll` of a roll in chat), `roll-triggers.ts` (after-roll triggers) and `claim-tracker.ts` (`ClaimTracker`
-    over `SheetSession.rollClaims`). `daggerheart/v2-sheet.ts` re-exports them for tests and the entry editor.
+    over `SheetSession.rollClaims`).
 
   The sheet modules import each other without cycles: pages import the shared building blocks and other pages below
   them, never the header, `page-tabs.ts` or `view.ts`; `architecture.test.ts` fails on a new cycle.
+- `web/src/automation`: the generic automation engine (schema, expressions, evaluator, `runtime/`, `validate/`, the
+  persisted state's shape in `state.ts` and the `TextSource` in `text-source.ts`). It imports only itself, `core/` and
+  `random-id.ts`. `web/src/daggerheart/automation` holds the sheet's glue on top of it: `dispatch.ts` (a sheet's sources
+  and runs), `surfaces.ts` (read models of rules), `widgets.ts` and `interactions.ts` (the sheet controls and dialogs),
+  `lifecycle.ts` (effect end conditions) and `batch.ts` (host commits).
 - `web/src/test-support`: test fixtures and helpers, which production code never imports.
 
 ## Contracts to preserve
@@ -212,11 +217,12 @@ chat and compendium pages, or a tool pop-out.
 - Online Play automation executes locally against a staged snapshot, then submits one host batch per workflow. The host validates permissions, supported operations, bounds and stale values on copies, journals the whole batch atomically, and emits no action message for a rejected batch. Client-provided roll results are structurally validated but trusted, not recalculated; see the G1 contract in `docs/AUTOMATION_V2_SCHEMA.md`.
 - The local control API is opt-in and unauthenticated. Document its trusted-network scope; never describe it as safe to expose to the public internet.
 - Catalog automation is data-driven. Do not infer executable rules from names or prose; use the documented metadata shapes and host validation. Keep current schema guidance in `docs/DAGGERHEART_DATA.md`; the automation design contract is in `docs/AUTOMATION_V2.md`, not in the user-facing README.
-- Automation v2 is the only automation model. `src\main\resources\daggerheart\automation-v2.schema.json` is the shared structural contract, `web\src\automation-v2` provides strict expression/reference validation and the runtime, and `src\main\java\dmmt\online\automation` is the host side; see `docs\AUTOMATION_V2_SCHEMA.md` for the detailed contract. A structural JSON Schema check alone is not semantic validation. Automation without `rules` (the retired version-1 format) is neither converted nor run: the browser reports it with a visible diagnostic (`v1-source` in the compendium, a notice on the sheet row or effect). Automation v2 changes neither `OnlineProtocol.VERSION` nor `RemoteCompatibility.VERSION`.
-  - The browser engine is split by concern. `web\src\automation-v2\runtime\` holds the runtime: `context.ts` (data model, frames,
+- Automation v2 is the only automation model. `src\main\resources\daggerheart\automation-v2.schema.json` is the shared structural contract, `web\src\automation` provides strict expression/reference validation and the runtime, and `src\main\java\dmmt\online\automation` is the host side; see `docs\AUTOMATION_V2_SCHEMA.md` for the detailed contract. A structural JSON Schema check alone is not semantic validation. Automation without `rules` (the retired version-1 format) is neither converted nor run: the browser reports it with a visible diagnostic (`v1-source` in the compendium, a notice on the sheet row or effect). Automation v2 changes neither `OnlineProtocol.VERSION` nor `RemoteCompatibility.VERSION`.
+  - The browser engine is split by concern. `web\src\automation\runtime\` holds the runtime: `context.ts` (data model, frames,
     declarations), `pools.ts`, `events.ts`, `execution.ts` (one staged run), `passive.ts`, `api.ts` (entry points) and
-    `steps\<family>.ts`, with every step type's handler registered in `STEP_HANDLERS` (`steps\index.ts`); `daggerheart.ts` is its
-    only import seam into `web\src\daggerheart`. `web\src\automation-v2\validate\` mirrors it: `shapes.ts` (JSON Schema),
+    `steps\<family>.ts`, with every step type's handler registered in `STEP_HANDLERS` (`steps\index.ts`); the engine reads its player-visible texts
+    through `text-source.ts`, where the game registers its text catalog, and imports nothing from `web\src\daggerheart`
+    (`architecture.test.ts`). `web\src\automation\validate\` mirrors it: `shapes.ts` (JSON Schema),
     `scope.ts`, `contexts.ts` (placement rules), `texts.ts` (required texts), `size.ts`, `declarations.ts`, `validator.ts` and
     `steps\<family>.ts` with the same families, registered in `STEP_VALIDATORS`. Both tables are mapped types over `Step['type']`,
     so a step type without a handler or validator does not compile; `runtime\index.ts` and `validate\index.ts` are the public APIs.

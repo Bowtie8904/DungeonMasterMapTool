@@ -2,15 +2,15 @@
 // costs), others hide the row while they fail. Checked on the real sheet and roll dialog. The automation of each case is frozen
 // in test-support/fixtures/daggerheart/d2a-gate-rows.json: `<kind> <gate>` for the gate table, a descriptive key for the other cases.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
-import { rollTriggerButton } from '../automation-v2/widgets';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { rollTriggerViews, type V2CommitRequest } from './automation/surfaces';
+import { rollTriggerButton } from './automation/widgets';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
-import { postedRoll } from './v2-sheet';
+import { postedRoll } from './sheet/posted-roll';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import FIXTURES from '../test-support/fixtures/daggerheart/d2a-gate-rows.json';
 

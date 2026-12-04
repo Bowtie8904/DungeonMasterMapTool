@@ -4,22 +4,23 @@
 // trace line's `technical` part (expert view).
 
 import { derivedStats, traitTotal } from '../daggerheart/engine';
-import { trackNoun } from '../daggerheart/texts';
+import { trackNoun } from '../automation/text-source';
 import { TRAIT_ORDER, type CharacterSheet } from '../daggerheart/data';
-import { sourceLabels, type PostedRoll } from '../daggerheart/v2-sheet';
+import { sourceLabels } from '../daggerheart/sheet/automation-context';
+import { type PostedRoll } from '../daggerheart/sheet/posted-roll';
 import { isObject } from '../core/util/json';
-import type { JsonValue } from '../automation-v2/evaluate';
+import type { JsonValue } from '../automation/evaluate';
 import {
   counterUses, poolDefinitionByKey, rollMatches, ruleCondition, sourcePoolLabel, type Operation, type RuntimeContext,
   type RuntimeDiagnostic,
-} from '../automation-v2/runtime';
+} from '../automation/runtime';
 import {
   declarations, rollTriggerViews, sourceView, stepAt, type RollRuleView, type SourceView,
-} from '../automation-v2/surfaces';
-import { ruleText } from '../automation-v2/required-texts';
+} from '../daggerheart/automation/surfaces';
+import { ruleText } from '../automation/required-texts';
 import { signed } from '../core/util/format';
-import type { Rule } from '../automation-v2/schema';
-import { isRollRewardRule } from '../automation-v2/validate';
+import type { Rule } from '../automation/schema';
+import { isRollRewardRule } from '../automation/validate';
 import { buildCondition, parseCondition } from './expressions';
 import type { LogEntry } from '../chat';
 import type { RollMessage } from '../protocol';

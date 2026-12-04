@@ -1,12 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { Automation as V2Automation, Effect, Rule } from '../automation-v2/schema';
-import { readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState, type CounterState } from './automation-state';
+import { sheetSources } from './automation/dispatch';
+import type { Automation as V2Automation, Effect, Rule } from '../automation/schema';
+import { readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState } from './automation-state';
 import { normalizeSheet, emptyCharacter, type CharacterSheet } from './data';
 import { applyRest, syncDerived } from './engine';
 import FIXTURES from '../test-support/fixtures/daggerheart/rest-resets.json';
+import { type CounterState } from '../automation/state';
 
 // v2 use counters and v2 resource resets: a rest refreshes rest, shortRest and scene limits (a long rest also longRest ones) and
 // resets resources by their declared reset and loss; the host's scene end refreshes scene limits and its new session scene and

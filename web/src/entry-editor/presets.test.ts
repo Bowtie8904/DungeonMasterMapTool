@@ -4,7 +4,7 @@
 // over the whole maintained catalog, and the user's case (A Soldier's Bond) is built with normal-view controls only.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, type Category, type Rule } from '../automation-v2/schema';
+import { CATEGORIES, type Category, type Rule } from '../automation/schema';
 import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { entryChecks, validateEntry } from './checks';
 import { buildCharacter, buildCharacterList, parseCharacter, parseCharacterList } from './expressions';

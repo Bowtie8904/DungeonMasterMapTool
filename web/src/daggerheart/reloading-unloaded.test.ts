@@ -5,9 +5,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildRequestBatch } from '../automation-v2/batch';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { buildRequestBatch } from './automation/batch';
+import { sheetSources } from './automation/dispatch';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';

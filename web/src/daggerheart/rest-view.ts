@@ -8,7 +8,7 @@ import {
   reportedRestDice, shortRestBlocker,
 } from './rest';
 import { runV2RestRule, v2RestChoices, v2RestId, v2RestQuestions, v2RestRule, v2RestTargetQuestion, type RestQuestion } from './rest-v2';
-import type { ActorSnapshot } from '../automation-v2/evaluate';
+import type { ActorSnapshot } from '../automation/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { isKey } from '../keys';
 

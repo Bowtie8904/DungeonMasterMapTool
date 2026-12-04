@@ -4,7 +4,7 @@
 // event sit under "More settings", so every field stays reachable; unknown keys are kept as they are, as everywhere else.
 
 import { isObject } from '../core/util/json';
-import { REST_EVENTS, type Trigger } from '../automation-v2/schema';
+import { REST_EVENTS, type Trigger } from '../automation/schema';
 import { EVENTS, TRIGGERS } from './descriptors';
 import { WHEN_SENTENCES } from './editor-words';
 import { choiceControl, fieldControl, fieldRows, toggleControl, type FieldContext } from './field-controls';

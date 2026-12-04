@@ -2,19 +2,20 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import { renderSheetView, SheetBus, type RollRequest, type SheetViewOptions } from './view';
-import { postedRoll, type SentSheetRoll } from './v2-sheet';
-import { COMMIT_UNAVAILABLE } from '../automation-v2/interactions';
-import { hostCommit, type AutomationBatch } from '../automation-v2/batch';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { Rule, Step } from '../automation-v2/schema';
-import { FOLDED_OPERATIONS, type V2CommitRequest } from '../automation-v2/surfaces';
+import type { SentSheetRoll } from './sheet/sheet-bus';
+import { COMMIT_UNAVAILABLE } from './automation/interactions';
+import { hostCommit, type AutomationBatch } from './automation/batch';
+import { sheetSources } from './automation/dispatch';
+import type { Rule, Step } from '../automation/schema';
+import { FOLDED_OPERATIONS, type V2CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
-import { resourceReadOnly } from '../automation-v2/widgets';
+import { resourceReadOnly } from './automation/widgets';
 import type { RollMessage, RollSource } from '../protocol';
 import { renderLogEntry } from '../chat';
 import { withTexts } from '../test-support/automation-texts';
+import { postedRoll } from './sheet/posted-roll';
 
 // One configured feature from the reviewed v2 fixture, rendered by the generic v2 surfaces. The v2 path has no feature-specific
 // view code.

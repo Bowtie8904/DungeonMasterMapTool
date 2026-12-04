@@ -117,7 +117,7 @@ These rules apply to all new and changed code. Existing code is brought in line 
 - Aim for files under about 800 lines and functions under about 80. When a change would grow a file past that, split
   the file as part of the change.
 - Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el`, `button`
-  and `openDialog` for DOM, `web/src/core/util/` for JSON guards and number formatting, `automation-v2/step-tree.ts` for
+  and `openDialog` for DOM, `web/src/core/util/` for JSON guards and number formatting, `automation/step-tree.ts` for
   walking automation steps, `service/JsonMappers` for Jackson, `Tuning` for settings).
 - Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults. See the next section for what
   counts as player-visible text and what may stay in code.
@@ -156,10 +156,13 @@ fixture `src/test/resources/daggerheart/texts-keys.json`, with its kind and plac
   takes part in a frozen cycle (for example a `JsonMappers.MAPPER` field) can fail the cycle rule although no dependency
   changed. Either keep such lines where they are, or refreeze with `-Darchunit.freeze.refreeze=true` and check in the diff
   that only names and line numbers changed, never the set of cycles or packages.
-- Browser client: `web/src/architecture.test.ts` compares the import cycles and the `automation-v2 -> daggerheart` imports
-  with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
-  change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
-  The same test fails when a production module imports from `web/src/test-support/`, which holds the test fixtures and helpers.
+- Browser client: `web/src/architecture.test.ts` compares the import cycles with `web/src/architecture-baseline.json`. The
+  test fails on any difference, including an improvement; after an intended change, rewrite the baseline with
+  `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it. Two rules have no baseline: the
+  automation engine (`web/src/automation/`) imports only itself, `core/` and `random-id.ts`, never `daggerheart/` or the app;
+  and no production module imports from `web/src/test-support/`, which holds the test fixtures and helpers. Where the engine
+  needs the game, the game passes it in: the game registers its text catalog as the engine's `TextSource`
+  (`automation/text-source.ts`), and the persisted state's shape and limits live in the engine (`automation/state.ts`).
 
 ## Recipes
 
@@ -221,20 +224,20 @@ contract-test entry and its one handler line.
 
 ### Add a step type
 
-An automation step type lives in the shared JSON Schema, the browser engine (`web/src/automation-v2`), the entry editor and
+An automation step type lives in the shared JSON Schema, the browser engine (`web/src/automation`), the entry editor and
 the Java host. Steps 2 to 5 are enforced: `STEP_HANDLERS` and `STEP_VALIDATORS` are mapped types over `Step['type']`, so a step
-without a handler or validator does not compile, and `web/src/automation-v2/step-types.test.ts` fails for a schema step type
+without a handler or validator does not compile, and `web/src/automation/step-types.test.ts` fails for a schema step type
 without a handler, a validator, a descriptor with a name, help and summary sentence, or a plain-words summary. On the host,
 `StepChecksTest` fails for a schema step type without a check in `StepChecks`, and for a check of a type the schema lacks.
 
 1. Declare the step in `src/main/resources/daggerheart/automation-v2.schema.json` (`$defs/step`: the `type` enum and its
-   fields) and in the `Step` union of `web/src/automation-v2/schema.ts`. If its placement belongs to a group (passive-only,
-   allowed in claim rules, before- or after-roll dice), add it to `automation-v2/step-sets.ts`.
-2. Write the runtime handler in the family file of `web/src/automation-v2/runtime/steps/` (resources, dice, requests, choices,
+   fields) and in the `Step` union of `web/src/automation/schema.ts`. If its placement belongs to a group (passive-only,
+   allowed in claim rules, before- or after-roll dice), add it to `automation/step-sets.ts`.
+2. Write the runtime handler in the family file of `web/src/automation/runtime/steps/` (resources, dice, requests, choices,
    control, effects, entities, character, report or pipeline) and register it in `STEP_HANDLERS` (`runtime/steps/index.ts`). A
    declaration that only a pipeline reads uses `emitDeclaration` (and an entry in its `DECLARATIONS` table); one that no run
    supports uses `unsupportedStep`. Mirror a placement rule in `contextProblem` (`runtime/execution.ts`).
-3. Write the validator in the same family file of `web/src/automation-v2/validate/steps/` and register it in `STEP_VALIDATORS`
+3. Write the validator in the same family file of `web/src/automation/validate/steps/` and register it in `STEP_VALIDATORS`
    (`validate/steps/index.ts`); a step whose schema shape and placement are all there is to check uses `NO_CHECKS`. Placement
    rules go in `Validator.allowed` (with their messages in `validate/contexts.ts`), required player texts in
    `requiredStepTexts` (`validate/texts.ts`), and a source-level declaration's checks in `validate/declarations.ts`.

@@ -11,17 +11,17 @@ import { hpHealingFloor, syncDeathState } from './death';
 import { syncGeneratedWeapon } from './generated-weapon';
 import { companionFeatures, returnCompanion, syncCompanion } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
-import { applyPeriodResourceResets, materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
-import { armorCleared, expireForRest, queueLifecycleReports, settleEffects } from '../automation-v2/lifecycle';
+import { applyPeriodResourceResets, materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from './automation/dispatch';
+import { armorCleared, expireForRest, queueLifecycleReports, settleEffects } from './automation/lifecycle';
 import { resetAutomationCounters, resetPeriods } from './automation-state';
-import { isAutomation, type Step as V2Step } from '../automation-v2/schema';
+import { isAutomation, type Step as V2Step } from '../automation/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
-import { countText, damageRollLabel, notEnoughTrackText, trackCountText, trackNoun } from './texts';
+import { countText, damageRollLabel, notEnoughTrackText, trackCountText } from './texts';
 import type { ActionTexts } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
-import type { Automation, Effect as V2Effect } from '../automation-v2/schema';
+import type { Automation, Effect as V2Effect } from '../automation/schema';
 
 /** `permanent`: an effect only sheet edit mode removes, reversing its `permanentGrants` (permanent-effect.ts). */
 export type Until = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session' | 'permanent';
@@ -858,6 +858,7 @@ export function applyRest(c: CharacterSheet, kind: RestKind, keep?: ReadonlySet<
 
 /** Player-facing reason an exhausted limited-use ability is blocked (texts.ts). */
 export { noUsesLeftText } from './texts';
+import { trackNoun } from '../automation/text-source';
 
 export function costText(cost?: Partial<Record<string, ModValue>>, c?: CharacterSheet): string {
   if (!cost) return '';

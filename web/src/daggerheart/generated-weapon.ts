@@ -1,4 +1,4 @@
-import type { Step, Trait } from '../automation-v2/schema';
+import type { Step, Trait } from '../automation/schema';
 import { signed } from '../core/util/format';
 import { readAutomationState, sourceInstances } from './automation-state';
 import { isSourceWeapon, SOURCE_WEAPON, TRAIT_ORDER, type CharacterSheet, type TraitName } from './data';

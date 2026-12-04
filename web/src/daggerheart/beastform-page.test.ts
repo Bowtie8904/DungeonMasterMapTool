@@ -7,11 +7,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { buildRequestBatch } from '../automation-v2/batch';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { runRule, type Operation, type RuntimeContext } from '../automation-v2/runtime';
-import type { Effect } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { buildRequestBatch } from './automation/batch';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { runRule, type Operation, type RuntimeContext } from '../automation/runtime';
+import type { Effect } from '../automation/schema';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { catalogFormSteps } from './druid';
 import type { CompendiumFile } from './compendium';
@@ -21,7 +21,7 @@ import { activeWeapons, syncDerived, type ActiveEffect } from './engine';
 import { rollSourceFor } from './roll-source';
 import type { SharedEntry } from '../shared-cards';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/beastform-page-batches.json', import.meta.url));
 

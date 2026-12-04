@@ -12,9 +12,9 @@ replaced, for orientation only: that format is neither converted nor run (see [C
 ### Artifacts and load boundary
 
 - `src\main\resources\daggerheart\automation-v2.schema.json` is the shared Draft 2020-12 structural schema, also available as a
-Java classpath resource. `web\src\automation-v2\schema.ts` fixes the matching TypeScript types. There is no Java
+Java classpath resource. `web\src\automation\schema.ts` fixes the matching TypeScript types. There is no Java
 validator/converter or change to a live catalog endpoint in this foundation.
-- `loadCatalog(input, options?)` in `web\src\automation-v2\catalog.ts` accepts JSON text or a parsed JSON value. It validates
+- `loadCatalog(input, options?)` in `web\src\automation\catalog.ts` accepts JSON text or a parsed JSON value. It validates
 version-2 input and returns an independent version-2 document. Missing, string-valued and unsupported versions fail; no version is
 guessed. `validateCatalog` accepts only version 2 and validates without mutating its argument.
 - JSON text loading rejects duplicate keys, including escaped spellings of the same key. Errors throw `CatalogValidationError`
@@ -202,7 +202,7 @@ runtime stages a single rule run (see [Runtime](#runtime)); G1 defines the host 
 
 ### Host batch transactions (G1)
 
-`buildBatch` and `commitBatch` in `web/src/automation-v2/batch.ts` turn one completed staged result
+`buildBatch` and `commitBatch` in `web/src/daggerheart/automation/batch.ts` turn one completed staged result
 into one `POST /api/automation/batch` request. An empty operation list makes no request. The browser
 maps workflow actor IDs to Online Play character IDs and adds the source counter's reset period to
 each `use` operation; runtime semantics and staged results are unchanged.
@@ -541,7 +541,7 @@ every shared pool whose declaring resource's `while` is false.
 
 **Interface.**
 
-- Browser (`web/src/automation-v2/lifecycle.ts`): `endEffects(sheet, {event, data, rollTags?})` and `settleEffects(sheet)` change
+- Browser (`web/src/daggerheart/automation/lifecycle.ts`): `endEffects(sheet, {event, data, rollTags?})` and `settleEffects(sheet)` change
   the sheet in place and return `{ended, zeroed, problems}`. Conditions are evaluated with `ruleCondition` in the effect's own
   `RuntimeSource` (`effect:<id>` from `sheetSources`, or the effect's `params` alone when it has no automation). The sheet is
   saved like any other sheet change (as v1 saves its own lifecycle removals).
@@ -805,7 +805,7 @@ rule runs on exactly one side:
   with `removeEffect.fromSource: true` only those the running source applied (their `sourceKey`). Problems are logged and keep that
   rule from running.
 - *Browser-run* (every other watch rule): after each saved local change, the sheet's synchronizer (`SheetSave.onSaved`, wired by
-  `v2HostSheetOptions` as `v2WatchSaves`) hands the sheet the change started from to `v2WatchRules` (v2-sheet.ts), which takes the
+  `v2HostSheetOptions` as `v2WatchSaves`) hands the sheet the change started from to `v2WatchRules` (sheet/sheet-actions.ts), which takes the
   transitions from `watchRuns(before, after)` (lifecycle.ts) and runs each rule without interactions on the current sheet, committed
   through the G1 batch as its own request with its report. A read-only sheet, or one without a commit path, runs none. After a
   merged save conflict the change starts from the host's sheet it was merged onto, so an edge is not crossed twice.
@@ -978,7 +978,7 @@ inviting source's tag. v1's host path offers a v2 feature's `invitedBy` claim ru
 read through `SourceAutomation`), so a v2 Maestro works with a v1 Rally. A report with an invitation is committed even without
 operations (`needsCommit`, `commitBatch`).
 
-**Claim.** A v2 option's button runs `bus.v2Claim(message, option)` on the claimant's sheet (`v2Claim` in `v2-sheet.ts`): it
+**Claim.** A v2 option's button runs `bus.v2Claim(message, option)` on the claimant's sheet (`v2Claim` in `sheet/sheet-actions.ts`): it
 validates the report's source automation, runs the claim rule with the claimant as actor (the foreign source is an inactive source
 of the run; its blocker disables the button like v1's `actionBlocker`), titles the report with the rule's label (or
 `texts.reportTitle`) and commits with `claim: {message: {id, ts}, benefit}`. The batch's `source` and `rule` are the option's, its
@@ -3371,7 +3371,7 @@ saved state); the copied card's field itself is card data and is kept for both.
 ### Expression grammar, values and bounds
 
 A literal string is always data. An expression is exactly `{expr: "<expression>"}`.
-The parser produces an AST and checks types/references. `web/src/automation-v2/evaluate.ts`
+The parser produces an AST and checks types/references. `web/src/automation/evaluate.ts`
 interprets that AST directly; there is no JavaScript `eval`, `Function` or other dynamic code.
 The grammar, in descending precedence, is:
 
@@ -3475,7 +3475,7 @@ applicable) versus loadout plus vault. `track("...")` and `resource("...")` requ
 and return handles; the latter requires a declaration in the current source.
 
 Structural and execution bounds are enforced by the shared JSON Schema and the v2 parser/validator
-in `web/src/automation-v2/`. The exported workflow ceilings are `MAX_EXPANDED_STEPS` and
+in `web/src/automation/`. The exported workflow ceilings are `MAX_EXPANDED_STEPS` and
 `MAX_WORKFLOW_DEPTH` in `validate/`; other parser, JSON-size, collection and field bounds are
 implemented alongside their validation logic. Boundary tests are the executable source for exact
 numeric ceilings. When changing a bound, update its enforcing code/schema and tests together, then
@@ -3648,7 +3648,7 @@ is private, so the port adds a package-level way to get one. These three names a
 
 ### Runtime
 
-Task C's runtime lives in `web/src/automation-v2/`. It has no wire or `RemoteCompatibility` change.
+Task C's runtime lives in `web/src/automation/`. It has no wire or `RemoteCompatibility` change.
 The sheet view and roll dialog call it through [Sheet UI surfaces](#sheet-ui-surfaces); no Online Play
 host or DM Link path does.
 
@@ -4302,5 +4302,5 @@ The v1 host tests of Invigoration's live-counter restore and of Zone of Protecti
 the v1 catalog (`V1_ENGINE_TESTS`). Additive wire changes only (`spentUses` of a host-linked copy, a batch operation);
 `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
 
-Run the focused foundation checks with `npm test -- automation-v2` in `web`.
+Run the focused foundation checks with `npm test -- src/automation` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).

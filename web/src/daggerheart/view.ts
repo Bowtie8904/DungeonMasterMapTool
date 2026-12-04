@@ -9,7 +9,7 @@ import { assignInstanceIds, hasUnassignedV2Row } from './automation-state';
 import { resolveBonded } from './companion';
 import { sharedText } from './text-catalog';
 import { formatActionReport } from './action-summary';
-import { takeLifecycleReports } from '../automation-v2/lifecycle';
+import { takeLifecycleReports } from './automation/lifecycle';
 import { v2AllyDamageReactions, v2Claim, v2FollowUp, v2RestRerolls, v2WatchRules } from './sheet/sheet-actions';
 import type { V2SheetOptions } from './sheet/automation-context';
 import { initialViewState, sheetReady, type SheetCtx } from './sheet/context';

@@ -2,13 +2,13 @@
 // Rules content follows the Daggerheart SRD 1.0 (Darrington Press Community Gaming License).
 
 import type { ActiveEffect } from './engine';
-import type { Reset } from '../automation-v2/schema';
+import type { Reset } from '../automation/schema';
 import { syncDeathState } from './death';
 import { migrateVitality } from './vitality';
 import { fillLegacyOrigins, type FeatureOrigin } from './feature-origin';
 import { syncAutomationState, type AutomationState } from './automation-state';
 import { ignoresBurden } from './creation-declarations';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 
 export type TraitName = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 

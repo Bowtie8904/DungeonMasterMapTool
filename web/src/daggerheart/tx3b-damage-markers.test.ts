@@ -2,9 +2,9 @@
 // there), whether the rule adds no modifier, a zero one or a non-zero one; the outgoingDamage step must be a top-level step.
 import { describe, expect, it, vi } from 'vitest';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
-import { validateCatalog } from '../automation-v2/validate';
-import type { Automation, Step } from '../automation-v2/schema';
+import { CatalogValidationError } from '../automation/diagnostics';
+import { validateCatalog } from '../automation/validate';
+import type { Automation, Step } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';

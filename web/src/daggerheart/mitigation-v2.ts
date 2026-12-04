@@ -9,12 +9,12 @@ import { sharedText } from './text-catalog';
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { ruleText, stepText } from '../automation-v2/required-texts';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { ruleText, stepText } from '../automation/required-texts';
 import { counterUses, fillBoundTexts, isSourcePoolKey, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport,
-  ruleValue, sourcePoolLabel, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
-import type { RuntimeValue } from '../automation-v2/evaluate';
-import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automation-v2/schema';
+  ruleValue, sourcePoolLabel, type RuntimeContext, type RuntimeSource } from '../automation/runtime';
+import type { RuntimeValue } from '../automation/evaluate';
+import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automation/schema';
 
 /** The core tracks a v1 mitigation cost names directly; every other key is a character pool. */
 const CORE_COSTS = ['hp', 'stress', 'hope', 'armor'] as const;

@@ -1,7 +1,7 @@
 // Task CE1: the shapes of the entry editor's descriptors (docs/CATALOG_EDITOR.md, "Step descriptions"). The words themselves live
 // in descriptors.ts; this module only says what a descriptor holds.
 
-import type { Category, TriggerEvent } from '../automation-v2/schema';
+import type { Category, TriggerEvent } from '../automation/schema';
 
 /**
  * How the editor shows and edits a field. One kind per editor control:

@@ -1,5 +1,5 @@
 {
- "description": "Written by web/src/automation-v2/i-am-the-weapon.test.ts (I_AM_THE_WEAPON_FIXTURE=1) from a copy of an affected character (i-am-the-weapon-v1-sheet.json) migrated with the shipped catalogs: the sheet the host holds and the browser's Evasion. Asserted by IAmTheWeaponHostTest.",
+ "description": "Written by web/src/automation/i-am-the-weapon.test.ts (I_AM_THE_WEAPON_FIXTURE=1) from a copy of an affected character (i-am-the-weapon-v1-sheet.json) migrated with the shipped catalogs: the sheet the host holds and the browser's Evasion. Asserted by IAmTheWeaponHostTest.",
  "cases": [
   {
    "name": "migrated, as written (not opened in the browser since)",

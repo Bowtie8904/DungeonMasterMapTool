@@ -3,10 +3,10 @@
 // entry makes and the steps before it) and on every step's new-step default, placed in a rule of every kind; a context rejection
 // at the step means "not allowed there", a fully valid rule means "allowed there".
 import { describe, expect, it } from 'vitest';
-import { fillRuleTexts, fillStepTexts } from '../automation-v2/required-texts';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
-import { REST_EVENTS, TRIGGER_EVENTS, type Category, type Rule, type Trigger } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { fillRuleTexts, fillStepTexts } from '../automation/required-texts';
+import { CatalogValidationError } from '../automation/diagnostics';
+import { REST_EVENTS, TRIGGER_EVENTS, type Category, type Rule, type Trigger } from '../automation/schema';
+import { validateCatalog } from '../automation/validate';
 import { stepUnavailable, placeOf, ruleContext } from './contexts';
 import { STEPS } from './descriptors';
 import { catalogFiles, rulesOf, stepsIn } from '../test-support/entry-catalog';

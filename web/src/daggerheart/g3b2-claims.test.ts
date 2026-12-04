@@ -4,19 +4,20 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildRequestBatch, commitBatch } from '../automation-v2/batch';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { buildRequestBatch, commitBatch } from './automation/batch';
+import { sheetSources } from './automation/dispatch';
+import type { Automation as V2Automation, Category, Rule } from '../automation/schema';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { actionButtonText } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
-import { v2Claim, v2RunAction, type V2Claim } from './v2-sheet';
+import type { V2Claim } from './sheet/sheet-bus';
 import { SheetBus } from './view';
 import { liveCatalog } from '../test-support/catalog-fixtures';
+import { v2Claim, v2RunAction } from './sheet/sheet-actions';
 
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as
   { converted: { file: string; category: Category; id: string; feature?: string; automation: V2Automation }[]; authored: Record<string, V2Automation>;

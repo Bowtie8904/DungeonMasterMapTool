@@ -3,7 +3,7 @@
 // must be refused while it is taken, the new entry must get its own id and validate, and the original must stay untouched.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
-import { CATEGORIES } from '../automation-v2/schema';
+import { CATEGORIES } from '../automation/schema';
 import { validateEntry } from './checks';
 import { EntryEditor } from './entry-editor';
 import type { EditorHttp } from './host-api';

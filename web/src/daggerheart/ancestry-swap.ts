@@ -1,6 +1,6 @@
 // Transformations that swap the character's ancestry (Shapeshifter). Such a transformation is recognised by its data, a v2
 // `replaceAncestry` step in one of its features, never by its name; it keeps one ancestry feature of the player's choice.
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import { featureOrigin, type FeatureOrigin } from './feature-origin';
 
 /** The sheet fields these checks read (a `CharacterSheet`). */

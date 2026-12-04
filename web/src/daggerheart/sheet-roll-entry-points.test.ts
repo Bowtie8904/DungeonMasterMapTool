@@ -3,9 +3,9 @@
 // tooltip with a passive v2 modifier the sheet cannot fold.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { Automation } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { sheetSources } from './automation/dispatch';
+import type { Automation } from '../automation/schema';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { withTexts } from '../test-support/automation-texts';
 import type { RollMessage } from '../protocol';

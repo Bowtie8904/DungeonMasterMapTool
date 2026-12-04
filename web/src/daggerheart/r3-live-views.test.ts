@@ -4,8 +4,8 @@
 // asynchronously (`settle`), v2 uses and state live in `c.automationState`, and v2 costs reach the host through `onV2Commit`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import type { Operation } from '../automation-v2/runtime';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import type { Operation } from '../automation/runtime';
+import type { V2CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { sourceInstances, syncAutomationState } from './automation-state';
 import type { CardPreferences } from './card-preferences';

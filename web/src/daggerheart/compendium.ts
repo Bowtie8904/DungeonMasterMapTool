@@ -1,7 +1,7 @@
 // Compendium data (dmmap-daggerheart files served by the host) and helpers that move entries onto a sheet.
 
 import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from './data';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
 

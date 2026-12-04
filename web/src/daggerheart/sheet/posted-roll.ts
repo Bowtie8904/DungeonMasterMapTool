@@ -2,10 +2,10 @@
 // message and the roller's identity the host stored on it.
 import { keptRolls } from '../../chat';
 import type { RollDetail, RollMessage } from '../../protocol';
-import type { RollContextData, RollData, RollDie } from '../../automation-v2/evaluate';
-import { rollEventContext, rollEventData, rollKind } from '../../automation-v2/roll-event';
-import { type RollMeta } from '../../automation-v2/runtime';
-import { DICE_RESOURCE_NOTE, type PostedRollRef } from '../../automation-v2/surfaces';
+import type { RollContextData, RollData, RollDie } from '../../automation/evaluate';
+import { rollEventContext, rollEventData, rollKind } from '../../automation/roll-event';
+import { type RollMeta } from '../../automation/runtime';
+import { DICE_RESOURCE_NOTE, type PostedRollRef } from '../automation/surfaces';
 import { companionAvailable, companionWeapon } from '../companion';
 import type { CharacterSheet } from '../data';
 import { activeWeapons, weaponWithProfile } from '../engine';

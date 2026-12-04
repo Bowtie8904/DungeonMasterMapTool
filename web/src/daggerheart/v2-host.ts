@@ -4,10 +4,10 @@
 
 import type { CommittedSheetState } from '../api';
 import { confirmDialog, noticeDialog } from '../dialogs';
-import { hostCommit } from '../automation-v2/batch';
-import type { PartyMember } from '../automation-v2/runtime';
-import { linkedActorSnapshot } from '../automation-v2/dispatch';
-import { sheetlessActor } from '../automation-v2/evaluate';
+import { hostCommit } from './automation/batch';
+import type { PartyMember } from '../automation/runtime';
+import { linkedActorSnapshot } from './automation/dispatch';
+import { sheetlessActor } from '../automation/evaluate';
 import type { Actor, LinkedActor, LinkedActorsMessage } from '../protocol';
 import type { SheetSave } from './persist';
 import type { SheetViewOptions } from './sheet/options';

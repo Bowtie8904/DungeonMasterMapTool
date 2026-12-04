@@ -1,10 +1,10 @@
 // The dice pools a v2 source shows on the sheet (`presentation.dicePools`): each die with its face and its actions.
 import { el } from '../../core/dom';
 import { sharedText } from '../text-catalog';
-import { inlineMessage } from '../../automation-v2/widgets';
+import { inlineMessage } from '../automation/widgets';
 import { v2RunAction } from './sheet-actions';
 import { dicePoolLayout, dicePoolViews, hasDicePools, type PoolView } from '../dice-pool-v2';
-import type { Automation } from '../../automation-v2/schema';
+import type { Automation } from '../../automation/schema';
 import type { SheetCtx } from './context';
 
 /**

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
-import { CATEGORIES } from '../automation-v2/schema';
+import { CATEGORIES } from '../automation/schema';
 import { EntryEditor } from './entry-editor';
 import { saveEntry, type EditorHttp } from './host-api';
 import { EntryModel } from './model';

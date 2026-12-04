@@ -2,7 +2,7 @@
 // The placements mirror the validator's context rules; contexts.test.ts runs the validator on maintained steps in every rule kind
 // to keep them in step.
 
-import type { Category, Rule, Trigger } from '../automation-v2/schema';
+import type { Category, Rule, Trigger } from '../automation/schema';
 import { STEPS, VALUE_WORDS } from './descriptors';
 import type { Placement, RuleContext } from './types';
 

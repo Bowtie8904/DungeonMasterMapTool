@@ -132,7 +132,7 @@ function hoverDetail(target: HTMLElement, detail: () => Node): void {
 const badge = (t: string, cls = '') => el('i', { class: `tag ${cls}`.trim() }, t);
 
 /** Side panel content: a title, optional description and a list of features. */
-function detailPanel(title: string, tags: string[], text: string | undefined, features: Array<{ name: string; text: string; type?: string; automation?: import('../automation-v2/schema').Automation }> = []): HTMLElement {
+function detailPanel(title: string, tags: string[], text: string | undefined, features: Array<{ name: string; text: string; type?: string; automation?: import('../automation/schema').Automation }> = []): HTMLElement {
   return el(
     'div', { class: 'side' },
     el('h4', {}, title),

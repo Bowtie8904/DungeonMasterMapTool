@@ -5,9 +5,9 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md "Live catalog loading".
 
 import { isObject } from '../core/util/json';
-import { loadCatalogSources, UNSUPPORTED_SOURCE, type SourceReport } from '../automation-v2/catalog';
-import { isAutomation } from '../automation-v2/schema';
-import { CatalogValidationError, type Diagnostic } from '../automation-v2/diagnostics';
+import { loadCatalogSources, UNSUPPORTED_SOURCE, type SourceReport } from '../automation/catalog';
+import { isAutomation } from '../automation/schema';
+import { CatalogValidationError, type Diagnostic } from '../automation/diagnostics';
 import type { CompendiumFile } from './compendium';
 
 /**

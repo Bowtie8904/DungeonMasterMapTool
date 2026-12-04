@@ -6,12 +6,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { buildBatch } from '../automation-v2/batch';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import type { ActorSnapshot } from '../automation-v2/evaluate';
-import { runRule, type RuntimeSource } from '../automation-v2/runtime';
-import type { Automation } from '../automation-v2/schema';
-import { actionReport } from '../automation-v2/surfaces';
+import { buildBatch } from './automation/batch';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import type { ActorSnapshot } from '../automation/evaluate';
+import { runRule, type RuntimeSource } from '../automation/runtime';
+import type { Automation } from '../automation/schema';
+import { actionReport } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry } from './compendium';
@@ -19,7 +19,7 @@ import { mockCharacter, type CharacterSheet } from './data';
 import { syncDeathState } from './death';
 import FIXTURES from '../test-support/fixtures/daggerheart/rd4-death.json';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './v2-host';
-import { deathMoveStep } from './v2-sheet';
+import { deathMoveStep } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus } from './view';
 import type { LinkedActor } from '../protocol';
 
@@ -281,7 +281,7 @@ describe('Life Ward', () => {
     const live = wardCaster(2);
     const sources = sheetSources(live).sources;
     const source = v2Source(live, 'Life Ward');
-    const { ruleBlocker } = await import('../automation-v2/surfaces');
+    const { ruleBlocker } = await import('./automation/surfaces');
     expect(await ruleBlocker(sheetContext(live, { sources }), source, source.automation.rules.find(rule => rule.id === 'action-use')!)).toBe('Not enough Hope');
   });
 });
@@ -326,7 +326,7 @@ describe('batches for the host (read by AutomationBatchRD4Test)', () => {
 describe('Life Ward borrowed by Copycat (the generic borrowed-card path)', () => {
   it('keeps its targeted action, the ward\'s declaration and stacking, and validates as a card', async () => {
     const { prepareBorrowedCard } = await import('./copycat');
-    const { validateCatalog } = await import('../automation-v2/validate');
+    const { validateCatalog } = await import('../automation/validate');
     const borrowed = prepareBorrowedCard(liveEntry('domain-cards', 'life-ward') as never);
     const automation = borrowed.automation as unknown as Automation;
     expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards', label: 'Fixture',

@@ -4,15 +4,15 @@
 // words. The technical message is kept for the expert view. Errors block Save; warnings do not.
 
 import { isObject } from '../core/util/json';
-import { CatalogValidationError, type Diagnostic } from '../automation-v2/diagnostics';
-import type { Rule } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { CatalogValidationError, type Diagnostic } from '../automation/diagnostics';
+import type { Rule } from '../automation/schema';
+import { validateCatalog } from '../automation/validate';
 import { SHAPES, STEPS } from './descriptors';
 import { CHECK_PLACES, CHECK_WORDS, EDITOR_WORDS, PART_WORDS, words } from './editor-words';
 import { automationSources, childPointer, duplicateRule, EntryModel, getAt, pointerKeys, sourceOf, splitPointer, type Json } from './model';
 import { partProblems } from './parts';
 import { requiredTextFields } from './player-texts';
-import type { TextNames } from '../automation-v2/required-texts';
+import type { TextNames } from '../automation/required-texts';
 import type { FieldDescriptor } from './types';
 
 export interface CheckFix { label: string; pointer: string; value: Json }

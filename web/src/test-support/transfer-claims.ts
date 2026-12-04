@@ -3,14 +3,14 @@
 // which OnlineSessionServerTest replays through the real host.
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
-import { buildRequestBatch } from '../automation-v2/batch';
-import type { Automation as V2Automation } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { buildRequestBatch } from '../daggerheart/automation/batch';
+import type { Automation as V2Automation } from '../automation/schema';
+import type { V2CommitRequest } from '../daggerheart/automation/surfaces';
 import { installFakeDom } from './fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import { v2Claim } from '../daggerheart/v2-sheet';
+import { v2Claim } from '../daggerheart/sheet/sheet-actions';
 import { liveCatalog } from './catalog-fixtures';
 
 export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3c-transfer.json', import.meta.url));

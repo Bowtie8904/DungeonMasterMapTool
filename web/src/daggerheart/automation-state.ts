@@ -3,38 +3,15 @@
 // stances, the unarmed trait...) on normalize/save; automation without rules runs nowhere and gets no record.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
-import { isAutomation, type Reset, type Step } from '../automation-v2/schema';
+import { isAutomation, type Reset, type Step } from '../automation/schema';
+import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, RESERVED_KEYS, type CounterState,
+  type SourceKind, type SourceState, type StateValue } from '../automation/state';
 import { isObject, pointer } from '../core/util/json';
 import type { CharacterSheet } from './data';
 import { companionDeclaration } from './companion';
 
 export const AUTOMATION_STATE_VERSION = 1;
-/** Bound for every map, array and entity list in the persisted state. */
-export const MAX_STATE_ITEMS = 1000;
-export const MAX_STATE_SOURCES = 5000;
-export const MAX_ENTITY_STATS = 64;
-export const MAX_STATE_STRING = 1024;
 export const MAX_SOURCE_KEY = 300;
-
-export type SourceKind = 'feature' | 'heritage' | 'card' | 'spell' | 'borrowed' | 'weapon' | 'armor' | 'item'
-  | 'training' | 'effect' | 'effectFeature';
-export type StateScalar = number | boolean | string;
-export type StateValue = StateScalar | number[] | boolean[] | string[];
-
-export interface CounterState { used: number; per: Reset }
-export interface EntityState { id: string; kind: string; name: string; stats: Record<string, number> }
-export interface ModeState { mode: string; effect?: string }
-
-/** State owned by one source instance. Core tracks (HP, Stress, Hope, Armor) are never stored here. */
-export interface SourceState {
-  /** Informational descriptor refreshed from the sheet; the record key is the identity. */
-  source: { kind: SourceKind; name: string };
-  resources?: Record<string, number>;
-  counters?: Record<string, CounterState>;
-  state?: Record<string, StateValue>;
-  entities?: EntityState[];
-  modes?: Record<string, ModeState>;
-}
 
 export interface AutomationState {
   version: typeof AUTOMATION_STATE_VERSION;
@@ -49,10 +26,8 @@ export class AutomationStateError extends Error {
   }
 }
 
-const LOCAL_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const INSTANCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const STAT_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
-const RESERVED = new Set(['__proto__', 'prototype', 'constructor']);
 const RESETS: ReadonlySet<string> = new Set(['rest', 'shortRest', 'longRest', 'scene', 'session']);
 const KINDS: ReadonlySet<string> = new Set(['feature', 'heritage', 'card', 'spell', 'borrowed', 'weapon', 'armor',
   'item', 'training', 'effect', 'effectFeature']);
@@ -66,12 +41,8 @@ type Json = Record<string, unknown>;
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
-export function isLocalId(value: unknown): value is string {
-  return typeof value === 'string' && LOCAL_ID.test(value) && !RESERVED.has(value);
-}
-
 export function isInstanceId(value: unknown): value is string {
-  return typeof value === 'string' && INSTANCE_ID.test(value) && !RESERVED.has(value);
+  return typeof value === 'string' && INSTANCE_ID.test(value) && !RESERVED_KEYS.has(value);
 }
 
 function fail(path: string, detail: string): never {
@@ -148,7 +119,7 @@ function validateSource(value: unknown, path: string): void {
       const stats = Object.keys(entity.stats);
       if (stats.length > MAX_ENTITY_STATS) fail(`${at}/stats`, `must have at most ${MAX_ENTITY_STATS} stats`);
       for (const key of stats) {
-        if (!STAT_KEY.test(key) || RESERVED.has(key)) fail(pointer(`${at}/stats`, key), 'must be a binding name');
+        if (!STAT_KEY.test(key) || RESERVED_KEYS.has(key)) fail(pointer(`${at}/stats`, key), 'must be a binding name');
         if (!finite(entity.stats[key])) fail(pointer(`${at}/stats`, key), 'must be a finite number');
       }
     });
@@ -170,7 +141,7 @@ export function validateAutomationState(value: unknown): AutomationState {
   const keys = Object.keys(state.sources);
   if (keys.length > MAX_STATE_SOURCES) fail('/sources', `must have at most ${MAX_STATE_SOURCES} sources`);
   for (const key of keys) {
-    if (!key || key.length > MAX_SOURCE_KEY || RESERVED.has(key)) fail(pointer('/sources', key), `must be a source instance key of 1-${MAX_SOURCE_KEY} characters`);
+    if (!key || key.length > MAX_SOURCE_KEY || RESERVED_KEYS.has(key)) fail(pointer('/sources', key), `must be a source instance key of 1-${MAX_SOURCE_KEY} characters`);
     validateSource(state.sources[key], pointer('/sources', key));
   }
   return value as AutomationState;

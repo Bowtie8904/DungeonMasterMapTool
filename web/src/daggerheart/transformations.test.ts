@@ -1,7 +1,7 @@
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
-import { rollTriggerViews } from '../automation-v2/surfaces';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { rollEventContext, rollEventData } from '../automation/roll-event';
+import { rollTriggerViews } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';

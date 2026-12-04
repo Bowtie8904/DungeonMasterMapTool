@@ -3,12 +3,12 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 import { loadedAncestryCatalog } from '../ancestry-catalog';
 import type { RollMessage, RollSource } from '../../protocol';
-import { sheetContext } from '../../automation-v2/dispatch';
-import type { ActorSnapshot, RollData } from '../../automation-v2/evaluate';
-import { dialogInteractions, type DamagePending, type RollGate } from '../../automation-v2/interactions';
-import { type ChatRollRequest, type DamageRequest, type Interactions, type BorrowChoice, type BorrowRequest, type PartyMember, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource } from '../../automation-v2/runtime';
-import { needsCommit, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2Report } from '../../automation-v2/surfaces';
-import { type Automation, type Rule, type SpentUse } from '../../automation-v2/schema';
+import { sheetContext } from '../automation/dispatch';
+import type { ActorSnapshot, RollData } from '../../automation/evaluate';
+import { dialogInteractions, type DamagePending, type RollGate } from '../automation/interactions';
+import { type ChatRollRequest, type DamageRequest, type Interactions, type BorrowChoice, type BorrowRequest, type PartyMember, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource } from '../../automation/runtime';
+import { needsCommit, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2Report } from '../automation/surfaces';
+import { type Automation, type Rule, type SpentUse } from '../../automation/schema';
 import { formatActionReport, parseActionReport } from '../action-summary';
 import { sharedText } from '../text-catalog';
 import { sourceInstances } from '../automation-state';

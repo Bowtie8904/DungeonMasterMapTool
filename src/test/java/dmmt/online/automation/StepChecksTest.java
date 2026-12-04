@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The host's part of the "add a step type" checklist (docs/DEVELOPMENT.md): every step type of the shared JSON Schema has a
- * check in {@link StepChecks}, and the table has no other types. Mirrors web/src/automation-v2/step-types.test.ts.
+ * check in {@link StepChecks}, and the table has no other types. Mirrors web/src/automation/step-types.test.ts.
  */
 class StepChecksTest {
     private static List<String> schemaSteps() throws Exception {

@@ -5,7 +5,7 @@ import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
 import { catalogFormSteps } from './druid';
 import { updateCharacterAutomation } from './persist';
-import { composeForm, type TransformChoice } from '../automation-v2/transform';
+import { composeForm, type TransformChoice } from '../automation/transform';
 
 const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 const forms = catalogFormSteps(JSON.parse(liveCatalogText('classes')) as CompendiumFile, 'beastform');

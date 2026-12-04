@@ -1,4 +1,4 @@
-import { isAutomation, type Automation } from '../automation-v2/schema';
+import { isAutomation, type Automation } from '../automation/schema';
 import { featureOrigin, type FeatureOrigin } from './feature-origin';
 
 type GroupableFeature = {

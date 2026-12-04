@@ -6,10 +6,10 @@
 // session duration.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { runRule, type Operation } from '../automation-v2/runtime';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { ruleBlocker } from '../automation-v2/surfaces';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { runRule, type Operation } from '../automation/runtime';
+import type { V2CommitRequest } from './automation/surfaces';
+import { ruleBlocker } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
@@ -17,10 +17,12 @@ import { applyDamage, availableMitigations, computeDamage, type DamageInput } fr
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
 import { dicePoolEffectKeys, dicePoolViews, isPoolDie } from './dice-pool-v2';
 import { evalValue } from './engine';
-import { postedRoll, v2RollTriggers, v2RunAction } from './v2-sheet';
+import { v2RollTriggers } from './sheet/roll-triggers';
 import { renderSheetView, SheetBus } from './view';
 
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
+import { v2RunAction } from './sheet/sheet-actions';
+import { postedRoll } from './sheet/posted-roll';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

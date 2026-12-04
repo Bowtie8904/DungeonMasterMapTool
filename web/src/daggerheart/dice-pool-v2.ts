@@ -1,10 +1,10 @@
 // The sheet surface of automation v2 dice pools (`presentation.dicePools`). A pool's dice are
 // effects of one key (the die effects a pool roll applies); each shows its saved binding `face`, and the die effect's own sheet
 // action rules are its controls (spend for Hope, remove), run and committed like any v2 action.
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { isAutomation, type Automation, type Rule } from '../automation-v2/schema';
-import { isSheetAction, ruleBlocker } from '../automation-v2/surfaces';
-import { ruleText } from '../automation-v2/required-texts';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { isAutomation, type Automation, type Rule } from '../automation/schema';
+import { isSheetAction, ruleBlocker } from './automation/surfaces';
+import { ruleText } from '../automation/required-texts';
 import { sourceInstances } from './automation-state';
 import type { CharacterSheet } from './data';
 

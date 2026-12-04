@@ -1,7 +1,7 @@
 // Readers of the declarations character creation, level-up, the Demiplane import and the hands check read from a source's
 // automation (the `creation` and `ignoreWeaponBurden` steps of an unconditional passive rule, and the stance declaration
 // below). They never run a rule. Automation that is not a v2 block declares nothing.
-import { isAutomation, type Automation as V2Automation, type Effect, type Step } from '../automation-v2/schema';
+import { isAutomation, type Automation as V2Automation, type Effect, type Step } from '../automation/schema';
 
 type Creation = Omit<Extract<Step, { type: 'creation' }>, 'type'>;
 /** A martial stance a source declares: its name, the tier it needs, the effect it applies and whether it asks a Damage bonus trait. */

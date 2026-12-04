@@ -3,15 +3,15 @@
 // button runs exactly that rule; a chat-only follow-up action (Thought Delver) is offered from the report of the action before it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import { sheetSources } from '../automation-v2/dispatch';
-import type { Automation } from '../automation-v2/schema';
-import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { sheetSources } from './automation/dispatch';
+import type { Automation } from '../automation/schema';
+import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { attackDamageContext } from './rollbuttons';
-import { v2DamageRule, v2FollowUp } from './v2-sheet';
+import { v2DamageRule, v2FollowUp } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Feature = { name: string; text: string; automation?: Automation };

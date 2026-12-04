@@ -4,7 +4,7 @@ import { syncDerived, type RestKind } from './engine';
 import { resolveRest, restPassives, restSlots } from './rest';
 import { syncAutomationState } from './automation-state';
 import { dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheet, state, type Pick } from '../test-support/rest';
-import type { Automation, Rule } from '../automation-v2/schema';
+import type { Automation, Rule } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/rd2-rest.json';
 
 // Rest benefit gates and item use (a consumed item, a minimum Hope, the requirement steps) and the move modifiers. The live

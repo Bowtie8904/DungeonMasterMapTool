@@ -5,7 +5,7 @@ import {
 } from './engine';
 import { addToSheet } from './compendium';
 import { syncAutomationState } from './automation-state';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/data.json';
 
 // The sources and effects carry passive modifier rules frozen in test-support/fixtures/daggerheart/data.json.

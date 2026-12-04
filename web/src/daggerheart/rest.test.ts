@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import { mockCharacter } from './data';
 import {
   availableMoves, moveBlocker, resolveRest, restPassives, restSlots, restSummary, shortRestBlocker,

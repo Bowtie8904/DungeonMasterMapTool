@@ -2,14 +2,14 @@
 // OnlineSessionServerTest replays the fixture's claim batches through the real host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { runRule } from '../automation-v2/runtime';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { runRule } from '../automation/runtime';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import type { Automation as V2Automation, Rule } from '../automation/schema';
+import { validateCatalog } from '../automation/validate';
 import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from '../test-support/transfer-claims';
-import { v2Claim } from './v2-sheet';
+import { v2Claim } from './sheet/sheet-actions';
 
 interface Fixture { description: string; converted: { id: string; automation: V2Automation }; cases: (TransferCase & { batch: Record<string, unknown> })[] }
 

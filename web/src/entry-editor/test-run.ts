@@ -11,22 +11,22 @@ import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { activeWeapons, damageContributions, highestTrait, rollBonus, traitContributions } from '../daggerheart/engine';
 import { formatActionReport } from '../daggerheart/action-summary';
 import { TRAIT_ORDER, type CharacterSheet, type TraitName, type Weapon } from '../daggerheart/data';
-import {
-  chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2RollSource, type PostedRoll,
-} from '../daggerheart/v2-sheet';
-import type { RollContextData } from '../automation-v2/evaluate';
-import { dialogInteractions } from '../automation-v2/interactions';
+import { chatReport, requestedRollTrait, silentRun, sourceLabels, v2RollSource } from '../daggerheart/sheet/automation-context';
+import { deathMoveStep, helpStep } from '../daggerheart/sheet/sheet-actions';
+import { postedRoll, type PostedRoll } from '../daggerheart/sheet/posted-roll';
+import type { RollContextData } from '../automation/evaluate';
+import { dialogInteractions } from '../daggerheart/automation/interactions';
 import {
   CANCELLED, runRule, type Interactions, type Operation, type RollMeta, type RuntimeContext,
-} from '../automation-v2/runtime';
+} from '../automation/runtime';
 import {
   commitRuns, emptyBeforeRollFold, foldBeforeRoll, isPostedRollChange, passiveDamagePools, rollModifierParts, rollOptionViews,
   ruleBlocker, ruleRollTitle, type Completed, type RollRuleView,
-} from '../automation-v2/surfaces';
-import { ruleText } from '../automation-v2/required-texts';
+} from '../daggerheart/automation/surfaces';
+import { ruleText } from '../automation/required-texts';
 import { formatText } from '../core/util/text-template';
 import { signed } from '../core/util/format';
-import type { Rule } from '../automation-v2/schema';
+import type { Rule } from '../automation/schema';
 import type { LogEntry } from '../chat';
 import type { ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
 import { randomId } from '../random-id';
@@ -117,7 +117,7 @@ function dualityParts(c: CharacterSheet, trait: TraitName | undefined, hopeSides
 }
 
 /** Fills the chat and the posted roll of a requested Duality roll (`requestRoll`), and returns its roll data. */
-function requestedRoll(env: RunEnv, request: import('../automation-v2/runtime').RollRequest) {
+function requestedRoll(env: RunEnv, request: import('../automation/runtime').RollRequest) {
   const c = env.box.character;
   let trait: TraitName | undefined;
   try { trait = requestedRollTrait(c, request.trait); } catch { trait = undefined; }

@@ -15,12 +15,12 @@ import { applyTestingBuild } from '../daggerheart/testing';
 import { ancestryFeatureChoices, classEntries, findClass, subclassesOf, type RulesData } from '../daggerheart/rules';
 import { canCastDomain, catalogFormSteps, domainCastBlocker } from '../daggerheart/druid';
 import { deathActionBlocker } from '../daggerheart/death';
-import { requestedRollTrait, sourceLabels, v2OptionTag } from '../daggerheart/v2-sheet';
-import { sheetActor, sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { requestedRollTrait, sourceLabels, v2OptionTag } from '../daggerheart/sheet/automation-context';
+import { sheetActor, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { isObject } from '../core/util/json';
 import {
   cryptoDie, type Interactions, type RuntimeContext, type RuntimeSource, type WorkflowState,
-} from '../automation-v2/runtime';
+} from '../automation/runtime';
 import { randomId } from '../random-id';
 import type { EditorHttp } from './host-api';
 import { TEST_WORDS, words, type SituationId } from './editor-words';

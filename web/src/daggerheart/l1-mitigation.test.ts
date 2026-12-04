@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
-import type { Automation, Category } from '../automation-v2/schema';
+import type { Automation, Category } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
 import { prepareBorrowedCard } from './copycat';
 import { mockCharacter, type CharacterSheet } from './data';
