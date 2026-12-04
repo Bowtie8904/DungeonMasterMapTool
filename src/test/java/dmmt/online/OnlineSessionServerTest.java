@@ -1551,11 +1551,13 @@ class OnlineSessionServerTest {
         assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(uri)).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
         assertEquals(404, http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/compendium/texts"))
                 .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode(), "texts.json is not a catalog");
-        // An invalid file is reported by the route, and hosting does not start without a valid one.
+        // Task TX2c: the session keeps the texts read when hosting started; an edit mid-session (here an invalid one) changes neither
+        // the route nor the host's phrases, and stops the next start.
         java.nio.file.Files.writeString(compendiumDir.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
-        var invalid = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(500, invalid.statusCode());
-        assertTrue(MAPPER.readTree(invalid.body()).path("error").asText().contains("is invalid: unknown text \"stray\""), invalid.body());
+        var unchanged = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, unchanged.statusCode());
+        assertEquals(first.body(), unchanged.body());
+        assertEquals("Not enough Hope", TextTemplates.notEnoughTrack("hope"));
         server.stop();
         TextCatalog.InvalidTexts stopped = assertThrows(TextCatalog.InvalidTexts.class, server::start);
         assertTrue(stopped.getMessage().contains("is invalid"), stopped.getMessage());

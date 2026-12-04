@@ -215,6 +215,7 @@ export const TEXT_KEYS: Readonly<Record<string, TextKeySpec>> = {
   'report.mode.entered': { kind: 'template', placeholders: ['effect'] },
   'report.otherActor': { kind: 'template', placeholders: ['actor', 'line'] },
   'report.permanentHp.lose': { kind: 'plural', placeholders: ['amount'] },
+  'report.poolUnchanged': { kind: 'template', placeholders: ['label', 'amount'] },
   'report.refreshUses': { kind: 'plural', placeholders: ['count', 'through'] },
   'report.restoreUse': { kind: 'template', placeholders: ['actor', 'name'] },
   'report.roll': { kind: 'template', placeholders: ['label', 'result'] },
@@ -455,4 +456,22 @@ export function installHostTexts(fetcher: (path: string) => Promise<Response>): 
   loading ??= loadTextCatalog(fetcher).then(catalog => { useTextCatalog(catalog); return catalog; },
     error => { loading = undefined; throw error; });
   return loading;
+}
+
+/**
+ * `load` (normally `() => installHostTexts(fetcher)`), retried after a failure (a network blip, a host restart, a 500) with the
+ * connection's backoff `delay` until it succeeds; `onRetry` hears each failure before the wait. A refusal before login (401) is not
+ * retried: it rejects for the caller's login handling.
+ */
+export async function retryTexts(load: () => Promise<TextCatalog>, onRetry: (error: Error, attempt: number) => void,
+  delay: (attempt: number) => number, wait: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms))): Promise<TextCatalog> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await load();
+    } catch (error) {
+      if (error instanceof TextsLoadError && error.status === 401) throw error;
+      onRetry(error as Error, attempt);
+      await wait(delay(attempt));
+    }
+  }
 }

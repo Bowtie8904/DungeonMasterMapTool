@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { installHostTexts, loadTextCatalog, sharedJoin, sharedPlural, sharedText, TEXT_KEYS, textCatalog, TextCatalog, textsFileProblems, TEXTS_ROUTE,
+import { installHostTexts, loadTextCatalog, retryTexts, sharedJoin, TextsLoadError, sharedPlural, sharedText, TEXT_KEYS, textCatalog, TextCatalog, textsFileProblems, TEXTS_ROUTE,
   type TextKeySpec } from './text-catalog';
 import type { TextVars } from './texts';
 
@@ -55,6 +55,24 @@ describe('texts.json (task TX2a)', () => {
     expect(fetcher).not.toHaveBeenCalled();
     // A key the code does not know is an error, never a fallback.
     expect(() => sharedText('no.such.key')).toThrow('Unknown template text key "no.such.key"');
+  });
+
+  it('retries a failed load with the connection backoff until it succeeds, but not a refusal before login (task TX2c)', async () => {
+    const shipped = textCatalog();
+    const failures = [new TextsLoadError('Could not load the shared texts file: HTTP 500', 500), new Error('Failed to fetch')];
+    const load = vi.fn(async () => { const failure = failures.shift(); if (failure) throw failure; return shipped; });
+    const retries: Array<[string, number]> = [];
+    const waits: number[] = [];
+    await expect(retryTexts(load, (error, attempt) => retries.push([error.message, attempt]), attempt => 100 * (attempt + 1),
+      async ms => { waits.push(ms); })).resolves.toBe(shipped);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(retries).toEqual([['Could not load the shared texts file: HTTP 500', 0], ['Failed to fetch', 1]]);
+    expect(waits).toEqual([100, 200]);
+    const login = vi.fn(async (): Promise<TextCatalog> => { throw new TextsLoadError('Could not load the shared texts file: Login required', 401); });
+    const onRetry = vi.fn();
+    await expect(retryTexts(login, onRetry, () => 0, async () => {})).rejects.toMatchObject({ status: 401 });
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
   });
 
   it('loads the file from the host route and reports a missing or invalid one clearly', async () => {

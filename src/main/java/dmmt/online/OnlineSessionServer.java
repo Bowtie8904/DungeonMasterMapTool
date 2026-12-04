@@ -176,12 +176,8 @@ public final class OnlineSessionServer {
     private final AssetRegistry assets;
     private final Host host;
     private final LoginRateLimiter limiter;
-    /** Task TX2c: this server's catalog folder as the source of the host's shared texts while it hosts (TextCatalog.current). */
-    private final java.util.function.Supplier<java.nio.file.Path> textsFolder = this::catalogFolder;
-
-    private java.nio.file.Path catalogFolder() {
-        return host.compendiumDirectory();
-    }
+    /** Task TX2c: the hosting session's texts, read once when hosting starts (TextCatalog.current while it hosts, GET /api/texts). */
+    private volatile TextCatalog texts;
     private final SecureRandom secureRandom = new SecureRandom();
     private final String dmCompendiumToken = java.util.UUID.randomUUID() + "-" + java.util.UUID.randomUUID();
     private String sessionId = java.util.UUID.randomUUID().toString();
@@ -363,13 +359,11 @@ public final class OnlineSessionServer {
         // Task TX2a/TX2c: the shared texts file of the catalog folder must be valid before hosting starts; an invalid file is
         // reported here (TextCatalog.InvalidTexts names the file), never replaced by wording in code. A folder without one gets a
         // copy of the shipped file (user decision 2026-12-04, logged). Without a catalog folder (none configured or created) hosting
-        // runs without catalogs and with the shipped texts. From here on every host phrase reads this folder's texts.
-        java.nio.file.Path catalogFolder = host.compendiumDirectory();
-        if (catalogFolder != null && java.nio.file.Files.isDirectory(catalogFolder)) {
-            TextCatalog.ensureFile(catalogFolder);
-            TextCatalog.load(catalogFolder);
-        }
-        TextCatalog.useHostingFolder(textsFolder);
+        // runs without catalogs and with the shipped texts. The texts are read once here: the host's phrases and GET /api/texts use
+        // this snapshot for the whole session, so the host and every page agree; edits count from the next hosting start.
+        TextCatalog snapshot = TextCatalog.forHosting(host.compendiumDirectory());
+        texts = snapshot;
+        TextCatalog.useHosting(snapshot);
         sessionId = java.util.UUID.randomUUID().toString();
         dmSheetGrants.clear();
         dmChatClients.clear();
@@ -531,7 +525,7 @@ public final class OnlineSessionServer {
                     }
                 }
                 dmChatClients.clear();
-                TextCatalog.releaseHostingFolder(textsFolder);
+                if (texts != null) TextCatalog.releaseHosting(texts);
                 sender = sendExecutor;
                 sendExecutor = null;
                 if (sender != null) sender.shutdown();
@@ -1894,16 +1888,15 @@ public final class OnlineSessionServer {
 
     /**
      * Task TX2a: the shared texts file ({@code texts.json} of the catalog folder, validated by {@link TextCatalog}) for players, the
-     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. Task TX2c: the texts the host itself uses
-     * ({@link TextCatalog#current()}: the shipped ones without a catalog folder, a missing file is copied first); 500 naming the
-     * problem when the file is invalid.
+     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. Task TX2c: the session's snapshot the host itself
+     * uses (read when hosting started), so pages and host agree for the whole session.
      */
     private void handleTexts(Context ctx) {
         if (!isDmCompendium(ctx) && !isDmChat(ctx) && requirePlayer(ctx) == null) {
             return;
         }
         try {
-            byte[] bytes = TextCatalog.current().bytes();
+            byte[] bytes = (texts != null ? texts : TextCatalog.current()).bytes();
             if (catalogNotModified(ctx, CampaignStore.sha256(bytes))) return;
             ctx.status(200).contentType("application/json").result(bytes);
         } catch (TextCatalog.InvalidTexts e) {
@@ -3716,7 +3709,9 @@ public final class OnlineSessionServer {
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         changed.put(actor.getId(), next);
         List<String> report = new ArrayList<>();
-        report.add(request.has("report") ? request.path("report").asText() : TextCatalog.sharedText("rest.completed"));
+        // As asText(default) did: a missing or null report gets the shared default.
+        report.add(request.path("report").isMissingNode() || request.path("report").isNull()
+                ? TextCatalog.sharedText("rest.completed") : request.path("report").asText());
         // Task Z2: the operations the rest's v2 rules staged on other characters, applied to their saved sheets in this transaction.
         if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
         // Task M3: v1 rest modifiers and passives of loadout cards (Armorer's repairAllies, Recovery's chooseAlly) are no longer

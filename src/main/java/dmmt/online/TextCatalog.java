@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 /**
@@ -248,6 +247,7 @@ public final class TextCatalog {
             Map.entry("report.mode.entered", new Spec(Kind.TEMPLATE, List.of("effect"))),
             Map.entry("report.otherActor", new Spec(Kind.TEMPLATE, List.of("actor", "line"))),
             Map.entry("report.permanentHp.lose", new Spec(Kind.PLURAL, List.of("amount"))),
+            Map.entry("report.poolUnchanged", new Spec(Kind.TEMPLATE, List.of("label", "amount"))),
             Map.entry("report.refreshUses", new Spec(Kind.PLURAL, List.of("count", "through"))),
             Map.entry("report.restoreUse", new Spec(Kind.TEMPLATE, List.of("actor", "name"))),
             Map.entry("report.roll", new Spec(Kind.TEMPLATE, List.of("label", "result"))),
@@ -472,33 +472,41 @@ public final class TextCatalog {
     /** The classpath copy of the shipped texts file, packaged from {@code dmmap-daggerheart/texts.json} (pom.xml resources). */
     public static final String SHIPPED_RESOURCE = "/daggerheart/" + FILE;
     private static final Logger LOG = Logger.getLogger(TextCatalog.class.getName());
-    private static volatile Supplier<Path> hostingFolder;
+    private static volatile TextCatalog hosting;
     private static TextCatalog shipped;
 
     /**
-     * Task TX2c: while hosting, the host's phrases come from the hosting catalog folder ({@code folder}, read each time so a folder
-     * chosen in Settings counts at once). Set by OnlineSessionServer when hosting starts.
+     * Task TX2c: the hosting session's texts, read once when hosting starts ({@link #forHosting}) and served unchanged by
+     * {@code GET /api/texts}, so every page and the host use the same texts for the whole session; an edit of the file or another
+     * catalog folder counts from the next hosting start. Set by OnlineSessionServer.
      */
-    public static void useHostingFolder(Supplier<Path> folder) {
-        hostingFolder = folder;
+    public static void useHosting(TextCatalog snapshot) {
+        hosting = snapshot;
     }
 
-    /** Ends {@link #useHostingFolder} for {@code folder} (hosting stopped); another server's folder stays in use. */
-    public static void releaseHostingFolder(Supplier<Path> folder) {
-        if (hostingFolder == folder) hostingFolder = null;
+    /** Ends {@link #useHosting} for {@code snapshot} (hosting stopped); another server's snapshot stays in use. */
+    public static void releaseHosting(TextCatalog snapshot) {
+        if (hosting == snapshot) hosting = null;
     }
 
     /**
-     * The texts every host phrase is read from: the hosting catalog folder's {@code texts.json} (copied from the shipped file first
-     * when the folder has none, see {@link #ensureFile}), or the shipped texts when no catalog folder is in use (not hosting, or
-     * hosting without catalogs). Throws {@link InvalidTexts} when the folder's file is invalid; never falls back to wording in code.
+     * The texts of a hosting session for the catalog folder {@code folder}: its {@code texts.json} (copied from the shipped file
+     * first when the folder has none, see {@link #ensureFile}), or the shipped texts without a catalog folder. Throws
+     * {@link InvalidTexts} when the folder's file is invalid.
      */
-    public static TextCatalog current() {
-        Supplier<Path> supplier = hostingFolder;
-        Path folder = supplier == null ? null : supplier.get();
+    public static TextCatalog forHosting(Path folder) {
         if (folder == null || !Files.isDirectory(folder)) return shipped();
         ensureFile(folder);
         return load(folder);
+    }
+
+    /**
+     * The texts every host phrase is read from: the hosting session's snapshot, or the shipped texts when not hosting. Never reads a
+     * file per phrase and never falls back to wording in code.
+     */
+    public static TextCatalog current() {
+        TextCatalog snapshot = hosting;
+        return snapshot != null ? snapshot : shipped();
     }
 
     /** {@link #current()}'s template text. */

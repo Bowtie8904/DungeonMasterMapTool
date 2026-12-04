@@ -207,6 +207,7 @@
   "report.otherActor": "{actor}: {line}",
   "report.permanentHp.lose.many": "permanently lost {amount} HP slots",
   "report.permanentHp.lose.one": "permanently lost {amount} HP slot",
+  "report.poolUnchanged": "{label} {amount} to {amount}",
   "report.refreshUses.many": "refreshed {count} limited feature uses as if after a {through} rest",
   "report.refreshUses.one": "refreshed {count} limited feature use as if after a {through} rest",
   "report.restoreUse": "{actor}: restored one use of {name}",

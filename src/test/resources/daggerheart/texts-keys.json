@@ -195,6 +195,7 @@
     "report.mode.entered": {"kind": "template", "placeholders": ["effect"]},
     "report.otherActor": {"kind": "template", "placeholders": ["actor", "line"]},
     "report.permanentHp.lose": {"kind": "plural", "placeholders": ["amount"]},
+    "report.poolUnchanged": {"kind": "template", "placeholders": ["label", "amount"]},
     "report.refreshUses": {"kind": "plural", "placeholders": ["count", "through"]},
     "report.restoreUse": {"kind": "template", "placeholders": ["actor", "name"]},
     "report.roll": {"kind": "template", "placeholders": ["label", "result"]},

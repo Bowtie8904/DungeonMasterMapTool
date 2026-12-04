@@ -1,7 +1,7 @@
 import { cardRequest, logout, damageTaken, takeDeathMove, getDeathOptions, hostFetch } from './api';
-import { installHostTexts, TextsLoadError } from './daggerheart/text-catalog';
+import { installHostTexts, retryTexts, TextsLoadError } from './daggerheart/text-catalog';
 import { decodeBitset, encodeBitset } from './bitset';
-import { Connection } from './net';
+import { backoffDelay, Connection } from './net';
 import { ChatMessage, Actor, GameState, Overlay, RollMessage, ServerMessage } from './protocol';
 import { emoteCommand } from './chat-command';
 import { iconButton } from './icons';
@@ -320,7 +320,11 @@ export class App {
   start(): void {
     // Task TX2c: the shared texts are loaded once, before the socket connects, so every chat card, sheet and roll reads them
     // without a host round trip. Before login the host refuses them (401) and the login screen appears, as for the socket.
-    void installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })).then(() => this.conn.start(), (error: Error) => {
+    // A failed load (network, host restart, 500) is retried with the connection's backoff; the socket starts once it succeeds.
+    void retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })), (error, attempt) => {
+      this.statusEl.textContent = 'reconnecting...';
+      if (attempt === 0) this.toast(error.message);
+    }, backoffDelay).then(() => this.conn.start(), (error: Error) => {
       if (error instanceof TextsLoadError && error.status === 401) this.status('unauthorized');
       else this.toast(error.message);
     });

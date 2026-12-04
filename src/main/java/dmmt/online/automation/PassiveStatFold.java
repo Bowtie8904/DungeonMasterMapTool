@@ -734,7 +734,9 @@ public final class PassiveStatFold {
         else sheet.withObject("/resources").put(key, next);
         String label = declaration != null ? declaration.step().path("label").asText(id) : id;
         // Task TX2c (browser wording, docs/explicit-texts/tx0-changes.md): the browser's report line of a pool change.
+        // A change that leaves the pool as it was keeps the host's old line ("Slayer Dice 3 to 3"), not "spent 0 ...".
         String line = "set".equals(operation) ? TextCatalog.sharedText("report.set", Map.of("resource", label, "amount", HostValues.numberText(next)))
+                : next == write.current() ? TextCatalog.sharedText("report.poolUnchanged", Map.of("label", label, "amount", HostValues.numberText(next)))
                 : TextCatalog.sharedText("gain".equals(operation) ? "report.gain" : "report.spend",
                         Map.of("amount", HostValues.numberText(Math.abs(next - write.current())), "resource", label));
         lines.add(sourceLine(source, line));

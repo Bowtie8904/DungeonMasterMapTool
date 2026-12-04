@@ -249,7 +249,7 @@ final class PostedRollEdits {
      * @param anyDie    whether negative (subtracted) dice may be edited, as v1's luck charm allows
      */
     static int editDice(ObjectNode roll, List<Integer> selected, String operation, List<Integer> values, String label,
-                        boolean anyDie, String dieWord, int maxDice, Random random, List<String> report,
+                        boolean anyDie, int maxDice, Random random, List<String> report,
                         Predicate<JsonNode> editable) {
         if (!Set.of("reroll", "double", "set").contains(operation))
             throw new IllegalArgumentException("Dice of a posted roll can be rerolled, doubled or set.");

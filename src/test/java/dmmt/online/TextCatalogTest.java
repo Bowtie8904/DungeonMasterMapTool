@@ -106,27 +106,31 @@ class TextCatalogTest {
 
     /**
      * Task TX2c (user decision 2026-12-04): a catalog folder without texts.json gets the shipped one and the host's phrases come
-     * from it while hosting; an existing invalid file is kept and stops the lookup with a clear error.
+     * from a snapshot read when hosting starts: edits during the session change nothing until the next start, and an invalid file
+     * is kept and stops the next start with a clear error.
      */
     @Test
-    void aFolderWithoutTextsGetsTheShippedOneAndHostingReadsTheFolder(@TempDir Path folder) throws Exception {
+    void aFolderWithoutTextsGetsTheShippedOneAndHostingUsesASnapshot(@TempDir Path folder) throws Exception {
         assertTrue(TextCatalog.ensureFile(folder));
         assertEquals(Files.readString(Path.of("dmmap-daggerheart", TextCatalog.FILE)), Files.readString(folder.resolve(TextCatalog.FILE)));
         assertTrue(!TextCatalog.ensureFile(folder));
-        java.util.function.Supplier<Path> hosting = () -> folder;
+        String edited = Files.readString(folder.resolve(TextCatalog.FILE)).replace("\"Not enough Hope\"", "\"Too little Hope\"");
+        Files.writeString(folder.resolve(TextCatalog.FILE), edited);
+        Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 10000));
+        TextCatalog snapshot = TextCatalog.forHosting(folder);
         try {
-            TextCatalog.useHostingFolder(hosting);
-            String edited = Files.readString(folder.resolve(TextCatalog.FILE)).replace("\"Not enough Hope\"", "\"Too little Hope\"");
-            Files.writeString(folder.resolve(TextCatalog.FILE), edited);
-            Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 10000));
+            TextCatalog.useHosting(snapshot);
             assertEquals("Too little Hope", TextTemplates.notEnoughTrack("hope"));
+            // Edited mid-session (even invalid): the session keeps its snapshot.
             Files.writeString(folder.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
             Files.setLastModifiedTime(folder.resolve(TextCatalog.FILE), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 20000));
-            TextCatalog.InvalidTexts invalid = assertThrows(TextCatalog.InvalidTexts.class, () -> TextTemplates.notEnoughTrack("hope"));
+            assertEquals("Too little Hope", TextTemplates.notEnoughTrack("hope"));
+            assertSame(snapshot, TextCatalog.current());
+            TextCatalog.InvalidTexts invalid = assertThrows(TextCatalog.InvalidTexts.class, () -> TextCatalog.forHosting(folder));
             assertTrue(invalid.getMessage().contains("unknown text \"stray\""), invalid.getMessage());
             assertTrue(!TextCatalog.ensureFile(folder), "an existing file is never replaced");
         } finally {
-            TextCatalog.releaseHostingFolder(hosting);
+            TextCatalog.releaseHosting(snapshot);
         }
         assertEquals("Not enough Hope", TextTemplates.notEnoughTrack("hope"), "without hosting, the shipped texts");
     }

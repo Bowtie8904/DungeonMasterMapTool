@@ -113,7 +113,8 @@ final class ChatCards {
                     text.add("**" + spell.path("name").asText() + "**\n" + spell.path("text").asText());
                 sections.addObject().put("name", spell.path("name").asText()).put("text", spell.path("text").asText());
             }
-            item.put("source", document.has("label") ? document.path("label").asText() : TextCatalog.sharedText("share.compendium"));
+            item.put("source", document.path("label").isMissingNode() || document.path("label").isNull()
+                    ? TextCatalog.sharedText("share.compendium") : document.path("label").asText());
             item.put("text", String.join("\n\n", text));
             return item;
         }
