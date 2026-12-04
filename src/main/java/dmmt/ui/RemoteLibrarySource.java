@@ -2,13 +2,10 @@ package dmmt.ui;
 
 import dmmt.service.MapLibraryService;
 import dmmt.service.MapLibraryService.Entry;
-import dmmt.service.MultiLevelService;
-import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import javafx.scene.image.Image;
 import javafx.application.Platform;
 import javafx.scene.control.TreeItem;
-import javafx.stage.Window;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -23,11 +20,12 @@ import static dmmt.ui.MapBrowser.*;
  * The host's library during a remote editor session, and the host library catalog the browser shows without a
  * connection: the catalog polling and tree projection, the guarded map commands (each carries the listing's context and
  * revision), remote thumbnails and the levels of the open host map. Imports and exports go through
- * {@link RemoteMapTransfers}.
+ * {@link RemoteMapTransfers}, level edits through {@link RemoteLevelTransfers}.
  */
 final class RemoteLibrarySource implements LibrarySource {
     private final MapBrowser browser;
     private final RemoteMapTransfers transfers;
+    private final RemoteLevelTransfers levelTransfers;
     dmmt.remote.RemoteOperations.Connection remoteConnection;
     dmmt.remote.RemoteMaps.Listing remoteListing;
     final Map<Path, java.util.UUID> remoteIds = new HashMap<>();
@@ -55,6 +53,7 @@ final class RemoteLibrarySource implements LibrarySource {
     RemoteLibrarySource(MapBrowser browser) {
         this.browser = browser;
         this.transfers = new RemoteMapTransfers(this, browser);
+        this.levelTransfers = new RemoteLevelTransfers(this, browser);
     }
 
     /** Receives original remote operation/preview failures on the JavaFX application thread. */
@@ -295,7 +294,7 @@ final class RemoteLibrarySource implements LibrarySource {
         }
         if (action.equals("merge") || action.equals("drop"))
         {
-            combineRemote(entries, destination);
+            levelTransfers.combineRemote(entries, destination);
             return true;
         }
         if (action.equals("dissolve"))
@@ -310,115 +309,6 @@ final class RemoteLibrarySource implements LibrarySource {
         return true;
     }
 
-    void combineRemote(java.util.List<Entry> dragged, Path destination)
-    {
-        var guard = remoteListing;
-        long generation = catalogGeneration;
-        var selected = new java.util.ArrayList<Entry>(dragged);
-        if (destination != null && remoteEntries.get(destination) != null)
-            selected.addFirst(remoteEntries.get(destination));
-        Entry target = selected.stream().filter(Entry::isMultiLevel).findFirst().orElse(null);
-        var rows = new java.util.ArrayList<LevelListDialog.Row>();
-        java.util.concurrent.CompletableFuture<Void> metadata = java.util.concurrent.CompletableFuture.completedFuture(null);
-        for (Entry entry : selected)
-        {
-            if (!entry.isMultiLevel())
-            {
-                metadata = metadata.thenRun(() -> rows.add(new LevelListDialog.Row(
-                        new MultiLevelService.LibraryMap(entry.path(), entry.mapFile()), entry.name(), "Host map")));
-            }
-            else
-            {
-                var command = new dmmt.remote.RemoteMaps.Command(guard.context(), guard.revision(),
-                                                                 java.util.List.of(remoteIds.get(entry.path())), null, null, null);
-                metadata = metadata.thenCompose(ignored -> remoteConnection.query("maps", "levels", remoteMapper.valueToTree(command))
-                                                                           .thenAccept(value -> {
-                                                                               for (var level : value.path("levels"))
-                                                                                   rows.add(new LevelListDialog.Row(
-                                                                                           entry == target ? new MultiLevelService.Existing(level.path("id").asText())
-                                                                                                           : new MultiLevelService.ForeignLevel(entry.mapFile(), level.path("id").asText()),
-                                                                                           level.path("name").asText(), entry.name()));
-                                                                           }));
-            }
-        }
-        metadata.whenComplete((ignored, failure) -> Platform.runLater(() -> {
-            if (generation != catalogGeneration)
-                return;
-            if (failure != null)
-            {
-                reportRemoteFailure("Could not combine host maps.", failure);
-                return;
-            }
-            String name = null;
-            if (target == null)
-            {
-                var requested = Dialogs.askText(browser.window(), "New multilevel map", "Name of the combined map",
-                                                MaterialDesignL.LAYERS_PLUS, "Continue", selected.getFirst().name() + " multilevel", MapLocationDialog::nameProblem);
-                if (requested.isEmpty())
-                    return;
-                name = requested.get();
-            }
-            Entry projection = remoteRoot;
-            var projectedLibrary = new MapLibraryService(projection.path(), new dmmt.service.ProjectService())
-            {
-                @Override
-                public Entry scan()
-                {
-                    return projection;
-                }
-            };
-            String finalName = name;
-            LevelListDialog.show(browser.window(), projectedLibrary, "Combine host maps", "Arrange the combined levels",
-                                 MaterialDesignL.LAYERS_PLUS, "Combine", rows, target != null, this::pickLocalLevels)
-                           .ifPresent(result -> {
-                               var options = remoteMapper.createObjectNode();
-                               var plan = options.putArray("plan");
-                               var uploads = new java.util.ArrayList<java.util.Map.Entry<com.fasterxml.jackson.databind.node.ObjectNode, Path>>();
-                               for (var item : result.plan())
-                               {
-                                   var row = plan.addObject().put("name", item.name());
-                                   if (item.source() instanceof MultiLevelService.Existing existing)
-                                       row.put("id", existing.levelId());
-                                   else if (item.source() instanceof MultiLevelService.ForeignLevel foreign)
-                                   {
-                                       int index = -1;
-                                       for (int i = 0; i < selected.size(); i++)
-                                           if (selected.get(i).mapFile().equals(foreign.manifestFile()))
-                                               index = i;
-                                       row.put("entry", index).put("levelId", foreign.levelId());
-                                   }
-                                   else if (item.source() instanceof MultiLevelService.LibraryMap map)
-                                   {
-                                       Entry source = remoteEntries.get(map.entryPath());
-                                       int index = selected.indexOf(source);
-                                       if (index < 0)
-                                       {
-                                           index = selected.size();
-                                           selected.add(source);
-                                       }
-                                       row.put("entry", index);
-                                   }
-                                   else if (item.source() instanceof MultiLevelService.Dd2vtt imported) {
-                                       row.put("sourceName", imported.file().getFileName().toString());
-                                       uploads.add(java.util.Map.entry(row, imported.file()));
-                                   }
-                                   else
-                                       row.put("empty", true);
-                               }
-                               options.set("extractions", remoteMapper.valueToTree(result.extractions()));
-                               var connection = remoteConnection;
-                               java.util.concurrent.CompletableFuture<Void> transfer = java.util.concurrent.CompletableFuture.completedFuture(null);
-                               for (var upload : uploads) transfer = transfer.thenCompose(done ->
-                                       connection.upload(upload.getValue()).thenAccept(asset -> upload.getKey().set("asset", remoteMapper.valueToTree(asset))));
-                               transfer.whenComplete((done, uploadFailure) -> Platform.runLater(() -> {
-                                   if (generation != catalogGeneration) return;
-                                   if (uploadFailure != null) reportRemoteFailure("Could not upload map level.", uploadFailure);
-                                   else sendRemote("merge", selected, null, finalName, options, guard);
-                               }));
-                           });
-        }));
-    }
-
     void remoteTags(java.util.List<Entry> maps)
     {
         var guard = remoteListing;
@@ -426,14 +316,6 @@ final class RemoteLibrarySource implements LibrarySource {
         MapTagsDialog.show(browser.window(), maps.getFirst().name(), maps.size(), maps.getFirst().isMultiLevel(),
                            maps.size() == 1 ? maps.getFirst().tags() : java.util.List.of(), known).ifPresent(result ->
                                                                                                                      sendRemote("tags", maps, null, null, remoteMapper.valueToTree(result), guard));
-    }
-
-    java.util.List<Path> pickLocalLevels(Window owner) {
-        var chooser = new javafx.stage.FileChooser();
-        chooser.setTitle("Add local map levels to the host");
-        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Maps", "*.dd2vtt", "*.uvtt"));
-        var files = chooser.showOpenMultipleDialog(owner);
-        return files == null ? java.util.List.of() : files.stream().map(java.io.File::toPath).toList();
     }
 
     Image remoteThumbnail(Path mapFile)
@@ -782,89 +664,7 @@ final class RemoteLibrarySource implements LibrarySource {
     @Override
     public void manageLevels(Entry entry)
     {
-        var guard = remoteListing;
-        var command = new dmmt.remote.RemoteMaps.Command(guard.context(), guard.revision(),
-                                                         java.util.List.of(remoteIds.get(entry.path())), null, null, null);
-        remoteConnection.query("maps", "levels", remoteMapper.valueToTree(command)).whenComplete((value, failure) -> {
-            if (remoteConnection == null)
-                return;
-            if (failure != null)
-            {
-                reportRemoteFailure("Could not read host levels.", failure);
-                return;
-            }
-            var rows = new java.util.ArrayList<LevelListDialog.Row>();
-            for (var level : value.path("levels"))
-                rows.add(new LevelListDialog.Row(
-                        new MultiLevelService.Existing(level.path("id").asText()), level.path("name").asText(), "Host level"));
-            Entry projection = remoteRoot;
-            var projectedLibrary = new MapLibraryService(projection.path(), new dmmt.service.ProjectService())
-            {
-                @Override
-                public Entry scan()
-                {
-                    return projection;
-                }
-            };
-            LevelListDialog.show(browser.window(), projectedLibrary, "Manage host levels", entry.name(), MaterialDesignL.LAYERS_TRIPLE_OUTLINE,
-                                 "Apply", rows, true, owner -> {
-                        var chooser = new javafx.stage.FileChooser();
-                        chooser.setTitle("Add local map levels to the host");
-                        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Maps", "*.dd2vtt", "*.uvtt"));
-                        var files = chooser.showOpenMultipleDialog(owner);
-                        return files == null ? java.util.List.of() : files.stream().map(java.io.File::toPath).toList();
-                    }).ifPresent(result -> {
-                var options = remoteMapper.createObjectNode();
-                var plan = options.putArray("plan");
-                var selected = new java.util.ArrayList<Entry>();
-                selected.add(entry);
-                var uploads = new java.util.ArrayList<java.util.Map.Entry<com.fasterxml.jackson.databind.node.ObjectNode, Path>>();
-                for (var item : result.plan())
-                {
-                    var row = plan.addObject().put("name", item.name());
-                    if (item.source() instanceof MultiLevelService.Existing existing)
-                        row.put("id", existing.levelId());
-                    else if (item.source() instanceof MultiLevelService.LibraryMap map)
-                    {
-                        Entry source = remoteEntries.get(map.entryPath());
-                        if (source == null)
-                        {
-                            browser.catalogStatus.setText("A selected map changed. Reopen the level dialog.");
-                            return;
-                        }
-                        int index = selected.indexOf(source);
-                        if (index < 0)
-                        {
-                            index = selected.size();
-                            selected.add(source);
-                        }
-                        row.put("entry", index);
-                    }
-                    else if (item.source() instanceof MultiLevelService.Dd2vtt imported)
-                    {
-                        row.put("sourceName", imported.file().getFileName().toString());
-                        uploads.add(java.util.Map.entry(row, imported.file()));
-                    }
-                    else
-                        row.put("empty", true);
-                }
-                options.set("extractions", remoteMapper.valueToTree(result.extractions()));
-                var connection = remoteConnection;
-                long generation = catalogGeneration;
-                java.util.concurrent.CompletableFuture<Void> transfer = java.util.concurrent.CompletableFuture.completedFuture(null);
-                for (var upload : uploads)
-                    transfer = transfer.thenCompose(ignored ->
-                                                            connection.upload(upload.getValue()).thenAccept(asset -> upload.getKey().set("asset", remoteMapper.valueToTree(asset))));
-                transfer.whenComplete((ignored, uploadFailure) -> Platform.runLater(() -> {
-                    if (generation != catalogGeneration)
-                        return;
-                    if (uploadFailure != null)
-                        reportRemoteFailure("Could not upload map level.", uploadFailure);
-                    else
-                        sendRemote("manageLevels", selected, null, null, options, guard);
-                }));
-            });
-        });
+        levelTransfers.manageLevels(entry);
     }
 
     @Override

@@ -161,7 +161,7 @@ final class RemoteMapTransfers {
                     }
                 };
                 var edited = LevelListDialog.show(browser.window(), projectedLibrary, "Import multilevel map", name.get().name(),
-                        MaterialDesignL.LAYERS_PLUS, "Import", rows, false, source::pickLocalLevels);
+                        MaterialDesignL.LAYERS_PLUS, "Import", rows, false, RemoteLevelTransfers::pickLocalLevels);
                 if (edited.isEmpty()) { source.remoteCommandPending = false; browser.catalogStatus.setText(""); return; }
                 var prepared = prepareRemoteLevelImport(edited.get(), options);
                 transferSources = prepared;
