@@ -7,8 +7,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * Task K7: host-linked actor data, the browser half of acting on another character's sheet (schema reference, "Host-linked
- * actors (K7)"). Every client holds a copy of each party member's identity, level, core tracks and effects, which the host
+ * Host-linked actor data, the browser half of acting on another character's sheet (schema reference, "Host-linked
+ * actors"). Every client holds a copy of each party member's identity, level, core tracks and effects, which the host
  * sends on joining and after every change of a sheet (`sheetChanged`), so a v2 workflow can target another character and stage
  * its change without a host request before the action or a roll. The batch applies such a change to the live sheet in its own
  * transaction and refuses it (409) when the copy the browser staged from is stale.
@@ -19,8 +19,8 @@ final class LinkedActors {
     private LinkedActors() { }
 
     /**
-     * Task K8: whether a saved sheet holds character data (its HP track). A sheet that only an effect started (an anyActor target
-     * without a sheet, as v1's host stored it) has none and gets no copy.
+     * Whether a saved sheet holds character data (its HP track). A sheet that only an effect started (an anyActor target
+     * without a sheet) has none and gets no copy.
      */
     static boolean hasCharacter(JsonNode sheet) {
         return sheet != null && sheet.isObject() && sheet.path("hp").isObject();
@@ -52,15 +52,5 @@ final class LinkedActors {
         }
         out.put("lockedHp", locked);
         return out;
-    }
-
-    /** A {@code linkedActors} message: the given copies, the IDs of actors no longer linked and whether it replaces every copy. */
-    static ObjectNode message(Iterable<ObjectNode> actors, Iterable<String> removed, boolean full) {
-        ObjectNode message = MAPPER.createObjectNode().put("type", "linkedActors").put("full", full);
-        ArrayNode list = message.putArray("actors");
-        actors.forEach(list::add);
-        ArrayNode gone = message.putArray("removed");
-        removed.forEach(gone::add);
-        return message;
     }
 }
