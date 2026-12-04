@@ -17,7 +17,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { actionButtonText, actionTextVars } from './engine';
 import { attackDamageContext, rerollRequestFor, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
 import { postedRoll, v2AutomaticRollTriggers, v2DamageRule, v2FollowUp, v2OptionTag, v2RunAction } from './v2-sheet';
-import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
 import type { Automation } from '../automation-v2/v1-types';
 
 import { withTexts } from '../automation-v2/test-texts';

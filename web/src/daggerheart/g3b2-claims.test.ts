@@ -17,7 +17,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { actionButtonText } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { v2Claim, v2RunAction, type V2Claim } from './v2-sheet';
-import { SheetBus } from './view';
+import { SheetBus } from './view';
 import type { ChatBenefit } from '../automation-v2/v1-types';
 import { liveCatalog } from '../catalog-fixtures';
 

@@ -22,7 +22,7 @@ import { actionReport, commitRuns, ruleBlocker, sourceView, type V2CommitRequest
 import { validateCatalog } from './validate';
 import { withTexts } from './test-texts';
 import { entityField, sourceRow, summonDialog } from './widgets';
-import { installFakeDom, openDialog, type FakeElement } from './test-dom';
+import { installFakeDom, openDialog, type FakeElement } from './test-dom';
 import type { Automation as V1Automation } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };

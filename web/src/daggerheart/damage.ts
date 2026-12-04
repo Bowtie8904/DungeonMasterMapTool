@@ -9,7 +9,7 @@ import { syncDeathState } from './death';
 import { armoredTraining, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from '../automation-v2/lifecycle';
-import { ruleText } from '../automation-v2/required-texts';
+import { ruleText } from '../automation-v2/required-texts';
 import type { Automation, EffectDef, ModValue, Resource } from '../automation-v2/v1-types';
 import {
   applyV2Consequences, applyV2DamageRules, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,

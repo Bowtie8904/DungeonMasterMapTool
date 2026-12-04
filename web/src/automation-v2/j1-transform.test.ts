@@ -26,7 +26,7 @@ import type { Automation, Effect, FormStep } from './schema';
 import { actionReport, commitRuns, ruleBlocker, ruleCost } from './surfaces';
 import { composeForm, linkFormFeatures, type TransformChoice, type TransformRequest } from './transform';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from './test-texts';
 import type { Automation as V1Automation, BeastformDef } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };

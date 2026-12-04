@@ -8,7 +8,7 @@ import { runSheetRule, sheetActor, sheetSources } from '../automation-v2/dispatc
 import type { RuntimeResult } from '../automation-v2/runtime';
 import { automationMigrationProblems, syncAutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';
-import { evalValue, syncResources } from './engine';
+import { evalValue, syncResources } from './engine';
 import type { Automation } from '../automation-v2/v1-types';
 import { withTexts } from '../automation-v2/test-texts';
 

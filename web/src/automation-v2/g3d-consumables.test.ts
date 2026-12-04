@@ -16,7 +16,7 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { settleEffects } from './lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
-import type { Automation, Category, Effect, Step } from './schema';
+import type { Automation, Category, Effect, Step } from './schema';
 import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation };

@@ -20,7 +20,7 @@ import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-stat
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
 import { derivedStats, unflooredProficiency } from './engine';
 import { postedRoll } from './v2-sheet';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
 import type { Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; name: string; automation: Automation };

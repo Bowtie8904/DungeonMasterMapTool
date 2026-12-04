@@ -26,7 +26,7 @@ import { mockCharacter, type CharacterSheet, type InventoryItem } from './data';
 import { applyDamage, availableMitigations, computeDamage } from './damage';
 import { armorOverflowHope, syncResources } from './engine';
 import { availableMoves, resolveRest } from './rest';
-import { postedRoll, requestedRollTags } from './v2-sheet';
+import { postedRoll, requestedRollTags } from './v2-sheet';
 import type { Automation } from '../automation-v2/v1-types';
 
 type Holder = { id: string; name: string; feature?: { name: string; text: string }; text?: string; automation?: Automation };

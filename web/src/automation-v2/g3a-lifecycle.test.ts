@@ -14,7 +14,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { endEffects, settleEffects } from './lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Effect } from './schema';
-import { rollOptionViews } from './surfaces';
+import { rollOptionViews } from './surfaces';
 import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation; features?: Array<{ name: string; automation: V1Automation }> };

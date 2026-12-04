@@ -13,7 +13,7 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type TraitName } from './data';
 import type { ActiveEffect } from './engine';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
 import type { Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; features: Array<{ name: string; automation: Automation }> };

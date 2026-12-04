@@ -13,7 +13,7 @@ import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
 import { derivedStats } from './engine';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
 import type { Automation, RollTrigger } from '../automation-v2/v1-types';
 
 import { convertedFor } from '../automation-v2/test-texts';

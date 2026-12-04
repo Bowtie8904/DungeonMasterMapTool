@@ -195,7 +195,7 @@ describe('configured v2 roll option in the roll dialog', () => {
     await settle();
 
     expect(v2.rolls).toHaveLength(1);
-    const v2Part = v2.rolls[0].contributions!.find(part => part.label.includes('Guide Die'))!;
+    const v2Part = v2.rolls[0].contributions!.find(part => part.label.includes('Guide Die'))!;
     // Task TX3a: the label is the fixture's texts.applied, written with the class as origin as a class feature row shows it (this
     // fake row's source "Class" names no class).
     // v1's contribution and label.

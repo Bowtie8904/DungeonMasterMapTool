@@ -17,7 +17,7 @@ import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
 import { stateFieldEdit, stateFieldViews } from './surfaces';
 import { FakeElement, installFakeDom } from './test-dom';
-import { stateField } from './widgets';
+import { stateField } from './widgets';
 import type { ActionDef, Automation as V1Automation } from './v1-types';
 
 const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/effect-group-parity.json', import.meta.url));

@@ -20,7 +20,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { CANCELLED, runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { withTexts } from './test-texts';
-import { commitRuns, type V2CommitRequest } from './surfaces';
+import { commitRuns, type V2CommitRequest } from './surfaces';
 import type { Automation as V1Automation } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };

@@ -14,7 +14,7 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { rollBonus, setGmFear, withDerivedValues, type ActiveEffect } from './engine';
 import { sheetRollEvent } from './sheet-roll-event';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
 import type { Automation } from '../automation-v2/v1-types';
 
 afterEach(() => { setGmFear(0); vi.unstubAllGlobals(); vi.restoreAllMocks(); });

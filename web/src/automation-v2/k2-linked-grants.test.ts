@@ -15,7 +15,7 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { endEffects } from './lifecycle';
 import type { Automation, Effect, Step } from './schema';
-import { rollOptionViews } from './surfaces';
+import { rollOptionViews } from './surfaces';
 import type { Automation as V1Automation } from './v1-types';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k2-linked-grants.json', import.meta.url));

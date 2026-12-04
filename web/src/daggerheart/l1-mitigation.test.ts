@@ -15,7 +15,7 @@ import { prepareBorrowedCard } from './copycat';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText as costText, type DamageInput,
   type DamageResult } from './damage';
-import { applyRest, syncResources } from './engine';
+import { applyRest, syncResources } from './engine';
 import type { Automation } from '../automation-v2/v1-types';
 
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');

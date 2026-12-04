@@ -14,7 +14,7 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Rule } from './schema';
-import { actionReport } from './surfaces';
+import { actionReport } from './surfaces';
 import type { Automation as V1Automation } from './v1-types';
 
 import { withTexts } from './test-texts';

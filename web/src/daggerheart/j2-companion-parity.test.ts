@@ -23,7 +23,7 @@ import { actionReport, commitRuns, ruleBlocker, rollTriggerViews } from '../auto
 import { buildRequestBatch } from '../automation-v2/batch';
 import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
 import type { Automation } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { validateCatalog } from '../automation-v2/validate';
 import type { Automation as V1Automation } from '../automation-v2/v1-types';
 
 import { withTexts } from '../automation-v2/test-texts';

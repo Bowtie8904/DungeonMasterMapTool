@@ -15,7 +15,7 @@ import { syncEffectDependencies } from '../daggerheart/engine';
 import { counterOverride, runRule } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from './test-texts';
 import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation; features?: { name: string; automation?: V1Automation }[] };

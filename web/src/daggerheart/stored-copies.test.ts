@@ -10,7 +10,7 @@ import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from '
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type InventoryItem } from './data';
 import { derivedStats, syncDerived, traitTotal, type ActiveEffect } from './engine';
 import { autosave, loadCharacter, updateCharacterAutomation } from './persist';
-import { catalogNames, convertStoredCopies, storedCopyReports } from './stored-copies';
+import { catalogNames, convertStoredCopies, storedCopyReports } from './stored-copies';
 import type { Automation } from '../automation-v2/v1-types';
 
 import type { Rule } from '../automation-v2/schema';
