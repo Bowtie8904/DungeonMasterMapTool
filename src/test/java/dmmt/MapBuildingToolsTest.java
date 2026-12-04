@@ -87,7 +87,7 @@ class MapBuildingToolsTest {
                 var parkedMaps = (java.util.Map<String, Object>) get(f.app, "onlinePlayerMaps");
                 parkedMaps.put((String) keyMethod.invoke(playerMap), parkedConstructor.newInstance(playerMap));
                 controller.setActorLightSettings(campaign.getId(), "actor", null);
-                var menus = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
+                var menus = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(first);
                 var character = menus.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).filter(m -> "Character light".equals(m.getText())).findFirst().orElseThrow();
                 assertTrue(menus.stream().filter(javafx.scene.control.Menu.class::isInstance)
@@ -140,12 +140,12 @@ class MapBuildingToolsTest {
                 assertEquals(12 * cell, first.getEquipmentLight().getRange());
                 f.app.editorHistory.redo();
                 assertEquals(6 * cell, first.getEquipmentLight().getRange());
-                var equipmentOnly = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", second);
+                var equipmentOnly = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(second);
                 assertTrue(equipmentOnly.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).anyMatch(m -> "Light".equals(m.getText())));
-                assertTrue((boolean) invoke(f.app, "movesFogLight", java.util.List.of("token:second")));
+                assertTrue((boolean) f.app.tokenEditing.movesFogLight(java.util.List.of("token:second")));
                 dmmt.service.Tuning.apply(key -> "online.characterLightControls".equals(key) ? "false" : null);
-                var hidden = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
+                var hidden = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(first);
                 assertEquals(java.util.List.of("Light"), hidden.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).map(javafx.scene.control.Menu::getText).toList());
                 var listed = (java.util.List<?>) f.app.localApiRoutes.handle("/api/character-lights", Map.of());

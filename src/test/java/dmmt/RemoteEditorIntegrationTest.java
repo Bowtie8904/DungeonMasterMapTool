@@ -622,11 +622,11 @@ class RemoteEditorIntegrationTest {
                 f.client.playerWindow.openPlayerWindow();
                 assertNull(f.client.playerWindow.playerStage);
                 // The accepted freeze request is delivered asynchronously. Do not start a second edit while pending.
-                set(f.client, "draggingToken", true);
+                f.client.tokenEditing.draggingToken = true;
                 live.getTokens().getFirst().setX(999);
                 f.connected.set(false);
                 invoke(f.client, "remoteReplicaFrameBoundary");
-                assertFalse((boolean) get(f.client, "draggingToken"));
+                assertFalse((boolean) f.client.tokenEditing.draggingToken);
                 assertFalse(f.replica.canEdit());
                 assertEquals(0, (f.client.state.getProject()).getTokens().getFirst().getX());
                 assertEquals(0, f.host.project.getTokens().getFirst().getX());
@@ -872,7 +872,7 @@ class RemoteEditorIntegrationTest {
             try {
                 var token = f.project.getTokens().getFirst();
                 f.app.state.setSelectedTokenId(token.getId());
-                set(f.app, "draggingToken", true);
+                f.app.tokenEditing.draggingToken = true;
                 token.setX(999);
                 var baseline = f.host.state();
                 var client = baseline.document().materialize(new DmProject.CameraState());
@@ -888,7 +888,7 @@ class RemoteEditorIntegrationTest {
                 client.getTokens().getFirst().setX(17);
                 assertEquals(RemoteWorkspaceAuthority.Status.BUSY, f.host.execute(RemoteWorkspaceAuthority.diff(
                         baseline, RemoteProjectDocument.capture(client), "Conflicting drag")).status());
-                set(f.app, "draggingToken", false);
+                f.app.tokenEditing.draggingToken = false;
                 f.app.editorHistory.record("Host drag",
                         (Runnable) () -> token.setX(999), (Runnable) () -> token.setX(0));
                 assertTrue(f.host.ready());
