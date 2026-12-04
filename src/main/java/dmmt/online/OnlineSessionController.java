@@ -862,84 +862,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         CompletableFuture<OnlineSessionServer.MoveResult> result = new CompletableFuture<>();
         Platform.runLater(() -> {
             try {
-                PlayerMap map = playerId == null
-                        ? new PlayerMap(app.project(), app.projectFile(), app.mapId(), app.levelId(), app.mapName(), app.showGrid())
-                        : playerMapFor(playerId);
-                if (!running() || map == null || map.project() == null || !sameMap(map, mapId, levelId)
-                        || playerId != null && paused()) {
-                    result.complete(OnlineSessionServer.MoveResult.rejected("Map changed, game paused, or session stopped"));
-                    return;
-                }
-                DmProject project = map.project();
-                DmProject.TokenInstance token = project.getTokens().stream()
-                        .filter(t -> tokenId.equals(t.getId())).findFirst().orElse(null);
-                if (token == null) {
-                    result.complete(OnlineSessionServer.MoveResult.rejected("Token not found"));
-                    return;
-                }
-                if (playerId != null) {
-                    String controlProblem = MoveValidator.checkControl(campaign, mapId, playerId, token);
-                    if (controlProblem != null) {
-                        result.complete(OnlineSessionServer.MoveResult.rejected(controlProblem));
-                        return;
-                    }
-                }
-                var previousConditions = token.getConditions();
-                inheritActorConditions(campaign, token);
-                if (playerId != null && !Objects.equals(previousConditions, token.getConditions())) {
-                    app.playerStateChanged(project);
-                }
-                String resolvedName = name == null ? "" : name.trim();
-                String problem = OnlineTokenConditions.validationProblem(type, resolvedName);
-                if (problem == null) problem = OnlineTokenConditions.iconValidationProblem(type, iconId);
-                if (problem != null) {
-                    result.complete(OnlineSessionServer.MoveResult.rejected(problem));
-                    return;
-                }
-                String id = "custom".equals(type) ? conditionId : type;
-                if (enabled && "custom".equals(type) && (id == null || id.isBlank())) {
-                    id = "custom-" + UUID.randomUUID();
-                }
-                if (id == null || id.isBlank()) {
-                    result.complete(OnlineSessionServer.MoveResult.rejected("Condition identifier is required"));
-                    return;
-                }
-                String resolvedId = id;
-                String resolvedIconId = OnlineTokenConditions.iconId(type, iconId);
-                List<DmProject.TokenCondition> conditions = token.getConditions() == null
-                        ? new ArrayList<>() : new ArrayList<>(token.getConditions());
-                DmProject.TokenCondition existing = conditions.stream()
-                        .filter(c -> resolvedId.equals(c.getId())).findFirst().orElse(null);
-                if (enabled && existing == null) {
-                    if ("custom".equals(type) && conditions.stream().anyMatch(c -> "custom".equals(c.getType())
-                            && c.getName().equalsIgnoreCase(resolvedName))) {
-                        result.complete(OnlineSessionServer.MoveResult.rejected("That custom condition is already active"));
-                        return;
-                    }
-                    DmProject.TokenCondition added = DmProject.TokenCondition.builder()
-                            .id(resolvedId).type(type).name(resolvedName).iconId(resolvedIconId).build();
-                    updateActorConditionEffect(token, added, true);
-                    conditions.add(added);
-                } else if (!enabled && existing != null) {
-                    updateActorConditionEffect(token, existing, false);
-                    conditions.remove(existing);
-                } else if (enabled && existing != null && (!existing.getType().equals(type)
-                        || !existing.getName().equals(resolvedName)
-                        || !OnlineTokenConditions.iconId(existing.getType(), existing.getIconId())
-                        .equals(resolvedIconId))) {
-                    result.complete(OnlineSessionServer.MoveResult.rejected("Condition changed; refresh the map and try again"));
-                    return;
-                } else if (enabled && existing != null && "vulnerable".equals(type)) {
-                    updateActorConditionEffect(token, existing, true);
-                } else {
-                    result.complete(OnlineSessionServer.MoveResult.accepted());
-                    return;
-                }
-                token.setConditions(conditions);
-                app.playerStateChanged(project);
-                app.changed();
-                publishNow();
-                result.complete(OnlineSessionServer.MoveResult.accepted());
+                result.complete(applyTokenCondition(playerId, tokenId, mapId, levelId, type, name, conditionId, iconId,
+                        enabled));
             } catch (IOException ex) {
                 result.complete(OnlineSessionServer.MoveResult.rejected("Could not update the actor's condition effect"));
             } catch (RuntimeException ex) {
@@ -947,6 +871,88 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             }
         });
         return result;
+    }
+
+    /** Checks a condition change of a player ({@code playerId} null: the DM) and applies it; on the FX thread. */
+    private OnlineSessionServer.MoveResult applyTokenCondition(
+            String playerId, String tokenId, String mapId, String levelId, String type, String name,
+            String conditionId, String iconId, boolean enabled) throws IOException {
+        PlayerMap map = playerId == null
+                ? new PlayerMap(app.project(), app.projectFile(), app.mapId(), app.levelId(), app.mapName(), app.showGrid())
+                : playerMapFor(playerId);
+        if (!running() || map == null || map.project() == null || !sameMap(map, mapId, levelId)
+                || playerId != null && paused()) {
+            return OnlineSessionServer.MoveResult.rejected("Map changed, game paused, or session stopped");
+        }
+        DmProject project = map.project();
+        DmProject.TokenInstance token = project.getTokens().stream()
+                .filter(t -> tokenId.equals(t.getId())).findFirst().orElse(null);
+        if (token == null) {
+            return OnlineSessionServer.MoveResult.rejected("Token not found");
+        }
+        if (playerId != null) {
+            String controlProblem = MoveValidator.checkControl(campaign, mapId, playerId, token);
+            if (controlProblem != null) {
+                return OnlineSessionServer.MoveResult.rejected(controlProblem);
+            }
+        }
+        var previousConditions = token.getConditions();
+        inheritActorConditions(campaign, token);
+        if (playerId != null && !Objects.equals(previousConditions, token.getConditions())) {
+            app.playerStateChanged(project);
+        }
+        String resolvedName = name == null ? "" : name.trim();
+        String problem = OnlineTokenConditions.validationProblem(type, resolvedName);
+        if (problem == null) problem = OnlineTokenConditions.iconValidationProblem(type, iconId);
+        if (problem != null) {
+            return OnlineSessionServer.MoveResult.rejected(problem);
+        }
+        String id = "custom".equals(type) ? conditionId : type;
+        if (enabled && "custom".equals(type) && (id == null || id.isBlank())) {
+            id = "custom-" + UUID.randomUUID();
+        }
+        if (id == null || id.isBlank()) {
+            return OnlineSessionServer.MoveResult.rejected("Condition identifier is required");
+        }
+        return changeTokenCondition(project, token, type, id, resolvedName, iconId, enabled);
+    }
+
+    /** Adds, removes or refreshes the token's condition {@code resolvedId} and publishes the change. */
+    private OnlineSessionServer.MoveResult changeTokenCondition(
+            DmProject project, DmProject.TokenInstance token, String type, String resolvedId, String resolvedName,
+            String iconId, boolean enabled) throws IOException {
+        String resolvedIconId = OnlineTokenConditions.iconId(type, iconId);
+        List<DmProject.TokenCondition> conditions = token.getConditions() == null
+                ? new ArrayList<>() : new ArrayList<>(token.getConditions());
+        DmProject.TokenCondition existing = conditions.stream()
+                .filter(c -> resolvedId.equals(c.getId())).findFirst().orElse(null);
+        if (enabled && existing == null) {
+            if ("custom".equals(type) && conditions.stream().anyMatch(c -> "custom".equals(c.getType())
+                    && c.getName().equalsIgnoreCase(resolvedName))) {
+                return OnlineSessionServer.MoveResult.rejected("That custom condition is already active");
+            }
+            DmProject.TokenCondition added = DmProject.TokenCondition.builder()
+                    .id(resolvedId).type(type).name(resolvedName).iconId(resolvedIconId).build();
+            updateActorConditionEffect(token, added, true);
+            conditions.add(added);
+        } else if (!enabled && existing != null) {
+            updateActorConditionEffect(token, existing, false);
+            conditions.remove(existing);
+        } else if (enabled && existing != null && (!existing.getType().equals(type)
+                || !existing.getName().equals(resolvedName)
+                || !OnlineTokenConditions.iconId(existing.getType(), existing.getIconId())
+                .equals(resolvedIconId))) {
+            return OnlineSessionServer.MoveResult.rejected("Condition changed; refresh the map and try again");
+        } else if (enabled && existing != null && "vulnerable".equals(type)) {
+            updateActorConditionEffect(token, existing, true);
+        } else {
+            return OnlineSessionServer.MoveResult.accepted();
+        }
+        token.setConditions(conditions);
+        app.playerStateChanged(project);
+        app.changed();
+        publishNow();
+        return OnlineSessionServer.MoveResult.accepted();
     }
 
     public CompletableFuture<OnlineSessionServer.MoveResult> setTokenCondition(

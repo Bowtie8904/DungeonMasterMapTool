@@ -218,83 +218,90 @@ final class BatchEffectOps {
             reject(400, "Effects held by temporary entities cannot be committed.", c.actorId);
         String targetId = holder;
         ObjectNode target = targetSheet(c.sheets, targetId, c.actorId);
-        if (type.equals("applyEffect")) {
-            closed(op, Set.of("type", "holder", "id", "source", "effect", "params"),
-                    Set.of("type", "holder", "id", "source", "effect", "params"));
-            String key = sourceKey(op, c.sourceMetadata, c.actorId);
-            // A claim's source is the inviting character's, checked against their sheet (claimSources).
-            if (c.claim == null) validateSourceOwner(c.sheets, key, c.sourceMetadata, c.actorId);
-            String id = text(op.path("id"), "effect id", 1, 300);
-            JsonNode definition = op.path("effect");
-            validateEffect(definition, c.actorId);
-            // The host creates an itemHolder grant's item, so only an action rule of the run's own source that
-            // applies that grant may give it (as a help or ancestry step).
-            if ("itemHolder".equals(definition.path("linked").path("to").asText())) {
-                SourceAutomation.V2 runRules = c.runRules();
-                if (c.claim != null || !key.equals(c.run.source())
-                        || !declaresLinkedItem(runRules, c.run.rule(), definition.path("key").asText()))
-                    reject(403, "This rule cannot create a linked item.", c.actorId);
-            }
-            ArrayNode effects = array(target, "effects");
-            if (effects.size() >= 1000) reject(400, "A character can hold at most 1000 effects.", c.actorId);
-            if (findEffect(effects, id) >= 0) reject(409, "That effect already exists; reopen the action and try again.", c.actorId);
-            ObjectNode effect = (ObjectNode) definition.deepCopy();
-            effect.put("id", id);
-            effect.put("until", definition.path("duration").asText());
-            effect.remove("duration");
-            // A batch can hold runs of several sources: each effect is named after its own source.
-            String effectSource = key.equals(c.sourceKey) ? c.sourceName : c.sourceMetadata.get(key).name();
-            if (effectSource.isBlank())
-                reject(400, "An effect's source must be declared with a name.", c.actorId);
-            effect.put("source", effectSource);
-            // A claimed benefit's effect comes from the inviting character, its caster.
-            effect.put("sourceActorId", c.claim == null ? c.actorId : c.claim.sourceActorId());
-            effect.put("sourceKey", key);
-            // The replacement weapon is generated (no attachments, not unequipped, the character's own).
-            if (effect.path("weapon") instanceof ObjectNode weapon) weapon.put("generated", "effect");
-            if (!op.path("params").isObject() || op.path("params").size() > 1000)
-                reject(400, "Effect parameters must be an object with at most 1000 entries.", c.actorId);
-            validateBoundedJson(op.path("params"), 0, c.actorId);
-            effect.set("params", op.path("params").deepCopy());
-            // The caster's earlier effect leaves the holder too, also where the sheet could not see it (an
-            // NPC token is known by identity only), the target included.
-            if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
-                removeCasterEffects(target, effect.path("key").asText(), key, effect.path("sourceActorId").asText(), c.appliedEffects);
-            rejectStackConflict(effects, effect, c.actorId);
-            effects.add(effect);
-            c.appliedEffects.add(id);
-            // The caster's effect of this key and source leaves every other character
-            // the batch holds (the caller loads every active character's saved sheet that holds one); the runtime
-            // replaced it on the holder only (as replaceSource), so the other characters' copies are the host's.
-            if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
-                for (Map.Entry<String, ObjectNode> other : c.sheets.entrySet())
-                    if (!other.getKey().equals(targetId)
-                            && removeCasterEffects(other.getValue(), effect.path("key").asText(), key, effect.path("sourceActorId").asText(), c.appliedEffects))
-                        c.changed.add(other.getKey());
-        } else {
-            closed(op, Set.of("type", "holder", "id", "key", "reason"),
-                    Set.of("type", "holder", "id", "key", "reason"));
-            String id = text(op.path("id"), "effect id", 1, 300);
-            String key = text(op.path("key"), "effect key", 1, 240);
-            oneOf(op.path("reason"), "effect removal reason",
-                    Set.of("replaced", "removed", "mode changed", "holder removed"), c.actorId);
-            ArrayNode effects = array(target, "effects");
-            int index = findEffect(effects, id);
-            // An effect without a key is read by its name, as the browser runtime reads it (dispatch.ts).
-            if (index < 0 || !key.equals(effectKey(effects.get(index))))
-                reject(409, "The effect changed while this workflow was running. Reopen the action and try again.", c.actorId);
-            JsonNode effect = effects.get(index);
-            if (effect.path("dmManaged").asBoolean(false))
-                reject(403, "Only the DM can remove this managed effect.", c.actorId);
-            if (PERMANENT.equals(effect.path("until").asText()))
-                reject(403, "A permanent effect can only be removed in sheet edit mode.", c.actorId);
-            // Another character's effect may also go when this batch replaces it, putting an effect of the same
-            // key on the same character (a unique effect of any caster is replaced by name).
-            if (!c.actorId.equals(targetId) && !c.actorId.equals(effect.path("sourceActorId").asText())
-                    && !replacedLater(c.operations, c.index, targetId, key))
-                reject(403, "You can remove only effects created by this character from another character.", c.actorId);
-            effects.remove(index);
-        }
+        if (type.equals("applyEffect")) applyEffect(op, targetId, target, c);
+        else removeEffect(op, targetId, target, c);
         c.changed.add(targetId);
+    }
+
+    /** Puts the operation's effect on {@code target}, replacing the caster's effect of the same key where it stacks so. */
+    private static void applyEffect(JsonNode op, String targetId, ObjectNode target, BatchOpContext c) {
+        closed(op, Set.of("type", "holder", "id", "source", "effect", "params"),
+                Set.of("type", "holder", "id", "source", "effect", "params"));
+        String key = sourceKey(op, c.sourceMetadata, c.actorId);
+        // A claim's source is the inviting character's, checked against their sheet (claimSources).
+        if (c.claim == null) validateSourceOwner(c.sheets, key, c.sourceMetadata, c.actorId);
+        String id = text(op.path("id"), "effect id", 1, 300);
+        JsonNode definition = op.path("effect");
+        validateEffect(definition, c.actorId);
+        // The host creates an itemHolder grant's item, so only an action rule of the run's own source that
+        // applies that grant may give it (as a help or ancestry step).
+        if ("itemHolder".equals(definition.path("linked").path("to").asText())) {
+            SourceAutomation.V2 runRules = c.runRules();
+            if (c.claim != null || !key.equals(c.run.source())
+                    || !declaresLinkedItem(runRules, c.run.rule(), definition.path("key").asText()))
+                reject(403, "This rule cannot create a linked item.", c.actorId);
+        }
+        ArrayNode effects = array(target, "effects");
+        if (effects.size() >= 1000) reject(400, "A character can hold at most 1000 effects.", c.actorId);
+        if (findEffect(effects, id) >= 0) reject(409, "That effect already exists; reopen the action and try again.", c.actorId);
+        ObjectNode effect = (ObjectNode) definition.deepCopy();
+        effect.put("id", id);
+        effect.put("until", definition.path("duration").asText());
+        effect.remove("duration");
+        // A batch can hold runs of several sources: each effect is named after its own source.
+        String effectSource = key.equals(c.sourceKey) ? c.sourceName : c.sourceMetadata.get(key).name();
+        if (effectSource.isBlank())
+            reject(400, "An effect's source must be declared with a name.", c.actorId);
+        effect.put("source", effectSource);
+        // A claimed benefit's effect comes from the inviting character, its caster.
+        effect.put("sourceActorId", c.claim == null ? c.actorId : c.claim.sourceActorId());
+        effect.put("sourceKey", key);
+        // The replacement weapon is generated (no attachments, not unequipped, the character's own).
+        if (effect.path("weapon") instanceof ObjectNode weapon) weapon.put("generated", "effect");
+        if (!op.path("params").isObject() || op.path("params").size() > 1000)
+            reject(400, "Effect parameters must be an object with at most 1000 entries.", c.actorId);
+        validateBoundedJson(op.path("params"), 0, c.actorId);
+        effect.set("params", op.path("params").deepCopy());
+        // The caster's earlier effect leaves the holder too, also where the sheet could not see it (an
+        // NPC token is known by identity only), the target included.
+        if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
+            removeCasterEffects(target, effect.path("key").asText(), key, effect.path("sourceActorId").asText(), c.appliedEffects);
+        rejectStackConflict(effects, effect, c.actorId);
+        effects.add(effect);
+        c.appliedEffects.add(id);
+        // The caster's effect of this key and source leaves every other character
+        // the batch holds (the caller loads every active character's saved sheet that holds one); the runtime
+        // replaced it on the holder only (as replaceSource), so the other characters' copies are the host's.
+        if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
+            for (Map.Entry<String, ObjectNode> other : c.sheets.entrySet())
+                if (!other.getKey().equals(targetId)
+                        && removeCasterEffects(other.getValue(), effect.path("key").asText(), key, effect.path("sourceActorId").asText(), c.appliedEffects))
+                    c.changed.add(other.getKey());
+    }
+
+    /** Removes the operation's effect from {@code target}. */
+    private static void removeEffect(JsonNode op, String targetId, ObjectNode target, BatchOpContext c) {
+        closed(op, Set.of("type", "holder", "id", "key", "reason"),
+                Set.of("type", "holder", "id", "key", "reason"));
+        String id = text(op.path("id"), "effect id", 1, 300);
+        String key = text(op.path("key"), "effect key", 1, 240);
+        oneOf(op.path("reason"), "effect removal reason",
+                Set.of("replaced", "removed", "mode changed", "holder removed"), c.actorId);
+        ArrayNode effects = array(target, "effects");
+        int index = findEffect(effects, id);
+        // An effect without a key is read by its name, as the browser runtime reads it (dispatch.ts).
+        if (index < 0 || !key.equals(effectKey(effects.get(index))))
+            reject(409, "The effect changed while this workflow was running. Reopen the action and try again.", c.actorId);
+        JsonNode effect = effects.get(index);
+        if (effect.path("dmManaged").asBoolean(false))
+            reject(403, "Only the DM can remove this managed effect.", c.actorId);
+        if (PERMANENT.equals(effect.path("until").asText()))
+            reject(403, "A permanent effect can only be removed in sheet edit mode.", c.actorId);
+        // Another character's effect may also go when this batch replaces it, putting an effect of the same
+        // key on the same character (a unique effect of any caster is replaced by name).
+        if (!c.actorId.equals(targetId) && !c.actorId.equals(effect.path("sourceActorId").asText())
+                && !replacedLater(c.operations, c.index, targetId, key))
+            reject(403, "You can remove only effects created by this character from another character.", c.actorId);
+        effects.remove(index);
     }
 }

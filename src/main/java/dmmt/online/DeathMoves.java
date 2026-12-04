@@ -314,19 +314,7 @@ final class DeathMoves {
 
     static Result take(ObjectNode sheet, JsonNode request, List<Source> sources, Random random) {
         String move = request.path("move").asText();
-        if (!List.of("blaze", "avoid", "risk", "spectral", "egg", "battleHardened", "unbreakable").contains(move))
-            throw new IllegalArgumentException(text("death.refuse.choose"));
-        int hp = SheetTrack.HP.marked(sheet);
-        int slots = SheetTrack.HP.slots(sheet);
-        if (slots <= 0 || hp != slots)
-            throw new IllegalArgumentException(text("death.refuse.allMarked"));
-        if (sheet.path("permanentHp").asInt() >= slots)
-            throw new IllegalArgumentException(text("death.blocked.crossed"));
-        if (sheet.path("pendingDeathRoll").isObject())
-            throw new IllegalArgumentException(text("death.refuse.pendingRisk"));
-        for (JsonNode effect : sheet.path("effects"))
-            if (effect.has("unconsciousHp"))
-                throw new IllegalArgumentException(text("death.refuse.unconscious"));
+        int hp = requireDeathMoveAllowed(sheet, move);
         int blessed = integer(request, "blessedHope", 0);
         boolean mask = request.path("mask").asBoolean();
         if (request.has("mask") && !request.path("mask").isBoolean())
@@ -344,46 +332,7 @@ final class DeathMoves {
             Source source = sources.stream().filter(s -> move.equals(s.kind())).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException(text("death.refuse.unavailable")));
             use(sheet, source);
-            // Titles, results, refusals and Spectral Form's effect are the declaration's texts.
-            String title = source.text("title");
-            if ("spectral".equals(move)) {
-                clearHp(sheet, 1);
-                ObjectNode effect = sheet.withArray("effects").addObject();
-                effect.put("id", "death-spectral").put("name", source.text("effectName")).put("kind", "buff")
-                        .put("source", source.name()).put("until", "manual").put("phaseMovement", true)
-                        .put("spectralHp", SheetTrack.HP.marked(sheet))
-                        .put("text", source.text("effectText"));
-                return new Result(title, source.text("result"), null);
-            }
-            if ("egg".equals(move)) {
-                if (!(source.entry() instanceof ObjectNode item) || item.path("qty").asInt() < 1)
-                    throw new IllegalArgumentException(source.text("blocked"));
-                item.put("qty", item.path("qty").asInt() - 1);
-                String narrative = source.text("narrative");
-                sheet.put("deathNarrative", sheet.path("deathNarrative").asText("").isBlank() ? narrative
-                        : sheet.path("deathNarrative").asText() + "\n" + narrative);
-                sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
-                return new Result(title, source.text("result", Map.of("narrative", narrative)), null);
-            }
-            if ("battleHardened".equals(move)) {
-                ObjectNode hope = (ObjectNode) sheet.path("hope");
-                hope.put("on", hope.path("on").asInt() - 1);
-                int cleared = clearHp(sheet, 1);
-                return new Result(title, source.text("result", Map.of("amount", cleared)), null);
-            }
-            DiceRoller.Result roll = DiceRoller.roll("1d6", 1, random);
-            int cleared = clearHp(sheet, roll.total());
-            ArrayNode loadout = sheet.withArray("loadout");
-            for (int i = 0; i < loadout.size(); i++) {
-                if (loadout.get(i) == source.entry()) {
-                    sheet.withArray("vault").add(loadout.remove(i));
-                    sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
-                    sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
-                    return new Result(title, source.text("result", Map.of("amount", cleared)), roll,
-                            List.of(new DiceRoller.Contribution(source.text("contribution"), "1d6")), null);
-                }
-            }
-            throw new IllegalArgumentException(source.text("blocked"));
+            return takeSourceMove(sheet, move, source, random);
         }
         List<DiceRoller.Contribution> contributions = new ArrayList<>();
         contributions.add(new DiceRoller.Contribution(text("roll.breakdown.hopeDie"), "1d12"));
@@ -420,24 +369,96 @@ final class DeathMoves {
         }
         DiceRoller.Result dice = DiceRoller.roll("avoid".equals(move) ? "1d12" : "2d12", 2, random);
         if (bonus != 0) dice = new DiceRoller.Result(dice.expression() + (bonus > 0 ? "+" : "") + bonus, dice.rolls(), dice.total() + bonus);
-        if ("risk".equals(move)) {
-            int hope = dice.rolls().get(0);
-            int fear = dice.rolls().get(1);
-            int adjusted = hope + bonus;
-            String outcome = hope == fear ? "crit" : adjusted >= fear ? "hope" : "fear";
-            String result = hope == fear ? text("death.risk.crit")
-                    : adjusted >= fear ? text("death.risk.hope", Map.of("amount", adjusted))
-                    : text("death.risk.fear");
-            ObjectNode recovery = MAPPER.createObjectNode().put("outcome", outcome).put("hope", hope).put("fear", fear)
-                    .put("adjustedHope", adjusted).put("bonus", bonus).put("budget", adjusted).put("claimed", false)
-                    .put("undying", "fear".equals(outcome) && sources.stream().anyMatch(s -> "undying".equals(s.kind())));
-            // The alternative recovery's texts the chat card and the recovery dialog show, from its declaration
-            // (the description a template of {before} and {after}, the permanent HP the browser fills in).
-            sources.stream().filter(s -> "undying".equals(s.kind())).findFirst().ifPresent(undying -> recovery.putObject("undyingTexts")
-                    .put("title", undying.text("title")).put("confirm", undying.text("confirm"))
-                    .put("description", undying.automation().path("deathMove").path("texts").path("description").asText()));
-            return new Result(title("risk"), result, dice, contributions, recovery);
+        if ("risk".equals(move)) return riskItAll(dice, bonus, contributions, sources);
+        return avoidDeath(sheet, dice, hp, contributions);
+    }
+
+    /** Refuses a death move the character cannot take now; returns the marked HP (all of them). */
+    private static int requireDeathMoveAllowed(ObjectNode sheet, String move) {
+        if (!List.of("blaze", "avoid", "risk", "spectral", "egg", "battleHardened", "unbreakable").contains(move))
+            throw new IllegalArgumentException(text("death.refuse.choose"));
+        int hp = SheetTrack.HP.marked(sheet);
+        int slots = SheetTrack.HP.slots(sheet);
+        if (slots <= 0 || hp != slots)
+            throw new IllegalArgumentException(text("death.refuse.allMarked"));
+        if (sheet.path("permanentHp").asInt() >= slots)
+            throw new IllegalArgumentException(text("death.blocked.crossed"));
+        if (sheet.path("pendingDeathRoll").isObject())
+            throw new IllegalArgumentException(text("death.refuse.pendingRisk"));
+        for (JsonNode effect : sheet.path("effects"))
+            if (effect.has("unconsciousHp"))
+                throw new IllegalArgumentException(text("death.refuse.unconscious"));
+        return hp;
+    }
+
+    /** Takes a death move a source declares, after its use was spent. */
+    private static Result takeSourceMove(ObjectNode sheet, String move, Source source, Random random) {
+        // Titles, results, refusals and Spectral Form's effect are the declaration's texts.
+        String title = source.text("title");
+        if ("spectral".equals(move)) {
+            clearHp(sheet, 1);
+            ObjectNode effect = sheet.withArray("effects").addObject();
+            effect.put("id", "death-spectral").put("name", source.text("effectName")).put("kind", "buff")
+                    .put("source", source.name()).put("until", "manual").put("phaseMovement", true)
+                    .put("spectralHp", SheetTrack.HP.marked(sheet))
+                    .put("text", source.text("effectText"));
+            return new Result(title, source.text("result"), null);
         }
+        if ("egg".equals(move)) {
+            if (!(source.entry() instanceof ObjectNode item) || item.path("qty").asInt() < 1)
+                throw new IllegalArgumentException(source.text("blocked"));
+            item.put("qty", item.path("qty").asInt() - 1);
+            String narrative = source.text("narrative");
+            sheet.put("deathNarrative", sheet.path("deathNarrative").asText("").isBlank() ? narrative
+                    : sheet.path("deathNarrative").asText() + "\n" + narrative);
+            sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
+            return new Result(title, source.text("result", Map.of("narrative", narrative)), null);
+        }
+        if ("battleHardened".equals(move)) {
+            ObjectNode hope = (ObjectNode) sheet.path("hope");
+            hope.put("on", hope.path("on").asInt() - 1);
+            int cleared = clearHp(sheet, 1);
+            return new Result(title, source.text("result", Map.of("amount", cleared)), null);
+        }
+        DiceRoller.Result roll = DiceRoller.roll("1d6", 1, random);
+        int cleared = clearHp(sheet, roll.total());
+        ArrayNode loadout = sheet.withArray("loadout");
+        for (int i = 0; i < loadout.size(); i++) {
+            if (loadout.get(i) == source.entry()) {
+                sheet.withArray("vault").add(loadout.remove(i));
+                sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
+                sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
+                return new Result(title, source.text("result", Map.of("amount", cleared)), roll,
+                        List.of(new DiceRoller.Contribution(source.text("contribution"), "1d6")), null);
+            }
+        }
+        throw new IllegalArgumentException(source.text("blocked"));
+    }
+
+    /** The result of a Risk It All roll, with the recovery the character claims afterwards. */
+    private static Result riskItAll(DiceRoller.Result dice, int bonus, List<DiceRoller.Contribution> contributions,
+                                    List<Source> sources) {
+        int hope = dice.rolls().get(0);
+        int fear = dice.rolls().get(1);
+        int adjusted = hope + bonus;
+        String outcome = hope == fear ? "crit" : adjusted >= fear ? "hope" : "fear";
+        String result = hope == fear ? text("death.risk.crit")
+                : adjusted >= fear ? text("death.risk.hope", Map.of("amount", adjusted))
+                : text("death.risk.fear");
+        ObjectNode recovery = MAPPER.createObjectNode().put("outcome", outcome).put("hope", hope).put("fear", fear)
+                .put("adjustedHope", adjusted).put("bonus", bonus).put("budget", adjusted).put("claimed", false)
+                .put("undying", "fear".equals(outcome) && sources.stream().anyMatch(s -> "undying".equals(s.kind())));
+        // The alternative recovery's texts the chat card and the recovery dialog show, from its declaration
+        // (the description a template of {before} and {after}, the permanent HP the browser fills in).
+        sources.stream().filter(s -> "undying".equals(s.kind())).findFirst().ifPresent(undying -> recovery.putObject("undyingTexts")
+                .put("title", undying.text("title")).put("confirm", undying.text("confirm"))
+                .put("description", undying.automation().path("deathMove").path("texts").path("description").asText()));
+        return new Result(title("risk"), result, dice, contributions, recovery);
+    }
+
+    /** Avoid Death: the character falls unconscious and may gain a scar. */
+    private static Result avoidDeath(ObjectNode sheet, DiceRoller.Result dice, int hp,
+                                     List<DiceRoller.Contribution> contributions) {
         ObjectNode effect = sheet.withArray("effects").addObject();
         effect.put("id", "death-unconscious").put("name", text("death.unconscious.name")).put("kind", "debuff")
                 .put("source", title("avoid")).put("until", "longRest").put("blocksMovement", true)

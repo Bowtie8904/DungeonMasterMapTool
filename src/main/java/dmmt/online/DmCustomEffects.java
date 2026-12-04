@@ -100,121 +100,15 @@ public final class DmCustomEffects {
 
         ObjectNode effect = MAPPER.createObjectNode();
         effect.put("key", name).put("name", name).put("kind", kind).put("stacking", "stack").put("text", text);
-        ArrayNode modifierRules = MAPPER.createArrayNode();
-        ArrayNode actionRules = MAPPER.createArrayNode();
-        ArrayNode optionRules = MAPPER.createArrayNode();
-        ArrayNode mitigationRules = MAPPER.createArrayNode();
-        Map<String, String> damageModifiers = new HashMap<>();
-        boolean damageTagPair = false;
+        Presets presets = new Presets(effect, name, id, limited, perUse);
         int index = 0;
         for (JsonNode part : parts) {
-            String type = part.path("type").asText();
-            String target = part.path("target").asText();
-            switch (type) {
-                case "stat", "roll" -> {
-                    if (!(type.equals("stat") ? STATS : ROLLS).contains(target))
-                        throw new IllegalArgumentException("Choose a valid modifier target.");
-                    int value = integer(part, "value", -100, 100);
-                    String dice = "roll".equals(type) ? dice(part) : "";
-                    if (value == 0 && dice.isEmpty())
-                        throw new IllegalArgumentException("A modifier needs a nonzero value or die.");
-                    String ruleId = "modifiers-" + modifierRules.size();
-                    if (type.equals("stat")) {
-                        ArrayNode steps = passive(modifierRules, ruleId);
-                        if (target.equals("hpSlots") || target.equals("stressSlots"))
-                            steps.addObject().put("type", "grant").put("stat", target.equals("hpSlots") ? "hp" : "stress")
-                                    .put("amount", value).put("lifetime", "source");
-                        else steps.addObject().put("type", "modify").put("stat", target).put("value", value);
-                    } else {
-                        ObjectNode rule = modifierRules.addObject().put("id", ruleId);
-                        rule.putObject("trigger").put("type", "roll").put("phase", "before").put("on", rollTarget(target))
-                                .put("activation", "automatic").put("scope", "any");
-                        rollModifier(rule.putArray("steps"), value, dice);
-                        if (DAMAGE_TAGS.contains(target)) {
-                            String other = damageModifiers.putIfAbsent(value + "|" + dice, target);
-                            if (other != null && !other.equals(target)) damageTagPair = true;
-                        }
-                    }
-                }
-                case "option" -> {
-                    if (!ROLLS.contains(target)) throw new IllegalArgumentException("Choose a valid roll target.");
-                    int value = integer(part, "value", -100, 100);
-                    String dice = dice(part);
-                    String advantage = part.path("advantage").asText("");
-                    if (!Set.of("", "advantage", "disadvantage").contains(advantage))
-                        throw new IllegalArgumentException("Choose a valid advantage option.");
-                    if (value == 0 && dice.isEmpty() && advantage.isEmpty())
-                        throw new IllegalArgumentException("A roll option needs a modifier, die or advantage.");
-                    int[] cost = cost(part);
-                    String optionId = "part-" + index;
-                    ObjectNode rule = optionRules.addObject().put("id", "option-" + optionId).put("label", name);
-                    ObjectNode trigger = rule.putObject("trigger").put("type", "roll").put("phase", "before")
-                            .put("on", rollTarget(target)).put("activation", "optional").put("audience", "self").put("scope", "any");
-                    if (part.path("defaultOn").asBoolean()) trigger.put("defaultOn", true);
-                    ArrayNode steps = rule.putArray("steps");
-                    if (perUse) requireUse(steps);
-                    rollModifier(steps, value, dice);
-                    if (!advantage.isEmpty()) steps.addObject().put("type", "dualityDice").put("operation", advantage);
-                    spend(steps, cost);
-                    if (perUse) spendUse(steps);
-                    ObjectNode presentation = rule.putObject("presentation").put("mergeRollModifier", true).put("optionId", optionId);
-                    if (limited) presentation.put("selectionGroup", "dm-effect:" + id);
-                }
-                case "action" -> {
-                    String operation = part.path("operation").asText();
-                    if (!Set.of("hp", "stress", "hope", "armor").contains(target)
-                            || !Set.of("clear", "mark", "gain").contains(operation)
-                            || "hope".equals(target) && "mark".equals(operation)
-                            || !"hope".equals(target) && "gain".equals(operation))
-                        throw new IllegalArgumentException("Choose a valid resource operation.");
-                    int amount = integer(part, "value", 1, 100);
-                    String label = part.path("label").asText("").trim();
-                    if (label.isEmpty() || label.length() > 100)
-                        throw new IllegalArgumentException("Enter an action label (1–100 characters).");
-                    int[] cost = cost(part);
-                    ObjectNode rule = actionRules.addObject().put("id", "action-part-" + index).put("label", label);
-                    rule.putObject("trigger").put("type", "action").put("timing", "action").put("visibility", "sheet");
-                    ArrayNode steps = rule.putArray("steps");
-                    if (perUse) requireUse(steps);
-                    spend(steps, cost);
-                    steps.addObject().put("type", "change").put("operation", operation)
-                            .put("amount", amount).putObject("resource").put("track", target);
-                    if (perUse) spendUse(steps);
-                }
-                case "narrative" -> {
-                    String note = part.path("text").asText("").trim();
-                    if (note.isEmpty() || note.length() > 1000)
-                        throw new IllegalArgumentException("Enter a narrative effect description.");
-                    String current = effect.path("text").asText();
-                    effect.put("text", current.isEmpty() ? note : current + "\n" + note);
-                }
-                case "mitigation" -> {
-                    if (!Set.of("physical", "magic", "any").contains(target))
-                        throw new IllegalArgumentException("Choose a valid damage type.");
-                    String mode = part.path("mode").asText();
-                    if (!Set.of("halve", "double", "negate", "reduce", "severity").contains(mode))
-                        throw new IllegalArgumentException("Choose a valid damage rule.");
-                    boolean amount = mode.equals("reduce") || mode.equals("severity");
-                    int value = amount ? integer(part, "value", 1, 100) : 0;
-                    ObjectNode rule = mitigationRules.addObject().put("id", "mitigation-part-" + index);
-                    rule.putObject("trigger").put("type", "event").put("event", "damage.before").put("activation", "automatic");
-                    rule.put("label", name);
-                    ArrayNode steps = rule.putArray("steps");
-                    if (!target.equals("any")) {
-                        ObjectNode require = steps.addObject().put("type", "require");
-                        require.putObject("when").put("expr", "event.damage.type == \"" + target + "\"");
-                        require.put("unavailable", "magic".equals(target) ? "Magic damage only" : "Physical damage only");
-                    }
-                    ObjectNode step = steps.addObject().put("type", "adjustDamage").put("operation", mode);
-                    if (amount) step.put("amount", value);
-                }
-                default -> throw new IllegalArgumentException("Unknown effect preset: " + type);
-            }
+            presets.add(part, index);
             index++;
         }
-        if (perUse && optionRules.isEmpty() && actionRules.isEmpty())
+        if (perUse && presets.optionRules.isEmpty() && presets.actionRules.isEmpty())
             throw new IllegalArgumentException("Use-based expiry requires a roll option or resource action.");
-        if (damageTagPair)
+        if (presets.damageTagPair)
             throw new IllegalArgumentException("Damage modifiers that differ only in their damage tag cannot be combined in one "
                     + "effect; use one modifier.");
 
@@ -223,23 +117,170 @@ public final class DmCustomEffects {
             passive(rules, "dm-uses").addObject().put("type", "state").put("id", USES_STATE).put("valueType", "number")
                     .put("initial", uses).put("max", uses);
         }
-        rules.addAll(modifierRules).addAll(actionRules).addAll(optionRules).addAll(mitigationRules);
-        if (onRoll) {
-            String matches = DAMAGE_TAGS.contains(consumeOn)
-                    ? "!event.roll.hasDuality && " + tagged("damage") + ("damage".equals(consumeOn) ? "" : " && " + tagged(consumeOn))
-                    : "event.roll.hasDuality && " + tagged(consumeOn);
-            ObjectNode rule = rules.addObject().put("id", "dm-use-on-roll")
-                    .put("description", "Expires after " + consumeOn.replace("trait:", "") + " rolls");
-            rule.putObject("trigger").put("type", "roll").put("phase", "after").put("on", "any").put("activation", "automatic");
-            rule.putObject("condition").put("expr", "state." + USES_STATE + " > 0 && " + matches);
-            rule.putObject("presentation").put("noReport", true);
-            spendUse(rule.putArray("steps"));
-        }
+        rules.addAll(presets.modifierRules).addAll(presets.actionRules).addAll(presets.optionRules)
+                .addAll(presets.mitigationRules);
+        if (onRoll) addUseOnRoll(rules, consumeOn);
         if (!rules.isEmpty()) effect.putObject("automation").set("rules", rules);
         if (limited) effect.putObject("while").put("expr", "state." + USES_STATE + " > 0");
         effect.put("id", id).put("until", until).put("dmManaged", true);
         RuleTexts.fillEffect(effect);
         return effect;
+    }
+
+    /** The automatic after-roll rule that spends a use on every roll matching {@code consumeOn}. */
+    private static void addUseOnRoll(ArrayNode rules, String consumeOn) {
+        String matches = DAMAGE_TAGS.contains(consumeOn)
+                ? "!event.roll.hasDuality && " + tagged("damage") + ("damage".equals(consumeOn) ? "" : " && " + tagged(consumeOn))
+                : "event.roll.hasDuality && " + tagged(consumeOn);
+        ObjectNode rule = rules.addObject().put("id", "dm-use-on-roll")
+                .put("description", "Expires after " + consumeOn.replace("trait:", "") + " rolls");
+        rule.putObject("trigger").put("type", "roll").put("phase", "after").put("on", "any").put("activation", "automatic");
+        rule.putObject("condition").put("expr", "state." + USES_STATE + " > 0 && " + matches);
+        rule.putObject("presentation").put("noReport", true);
+        spendUse(rule.putArray("steps"));
+    }
+
+    /**
+     * Collects the rules of a definition's presets, by kind, in preset order; a narrative preset extends the effect text
+     * instead.
+     */
+    private static final class Presets {
+        private final ObjectNode effect;
+        private final String name;
+        private final String id;
+        private final boolean limited;
+        private final boolean perUse;
+        final ArrayNode modifierRules = MAPPER.createArrayNode();
+        final ArrayNode actionRules = MAPPER.createArrayNode();
+        final ArrayNode optionRules = MAPPER.createArrayNode();
+        final ArrayNode mitigationRules = MAPPER.createArrayNode();
+        private final Map<String, String> damageModifiers = new HashMap<>();
+        /** Whether two damage roll modifiers differ only in their damage tag. */
+        boolean damageTagPair = false;
+
+        Presets(ObjectNode effect, String name, String id, boolean limited, boolean perUse) {
+            this.effect = effect;
+            this.name = name;
+            this.id = id;
+            this.limited = limited;
+            this.perUse = perUse;
+        }
+
+        /** Adds the preset at position {@code index} of the definition; an invalid preset throws. */
+        void add(JsonNode part, int index) {
+            String type = part.path("type").asText();
+            String target = part.path("target").asText();
+            switch (type) {
+                case "stat", "roll" -> addModifier(type, target, part);
+                case "option" -> addOption(target, part, index);
+                case "action" -> addAction(target, part, index);
+                case "narrative" -> addNarrative(part);
+                case "mitigation" -> addMitigation(target, part, index);
+                default -> throw new IllegalArgumentException("Unknown effect preset: " + type);
+            }
+        }
+
+        private void addModifier(String type, String target, JsonNode part) {
+            if (!(type.equals("stat") ? STATS : ROLLS).contains(target))
+                throw new IllegalArgumentException("Choose a valid modifier target.");
+            int value = integer(part, "value", -100, 100);
+            String dice = "roll".equals(type) ? dice(part) : "";
+            if (value == 0 && dice.isEmpty())
+                throw new IllegalArgumentException("A modifier needs a nonzero value or die.");
+            String ruleId = "modifiers-" + modifierRules.size();
+            if (type.equals("stat")) {
+                ArrayNode steps = passive(modifierRules, ruleId);
+                if (target.equals("hpSlots") || target.equals("stressSlots"))
+                    steps.addObject().put("type", "grant").put("stat", target.equals("hpSlots") ? "hp" : "stress")
+                            .put("amount", value).put("lifetime", "source");
+                else steps.addObject().put("type", "modify").put("stat", target).put("value", value);
+            } else {
+                ObjectNode rule = modifierRules.addObject().put("id", ruleId);
+                rule.putObject("trigger").put("type", "roll").put("phase", "before").put("on", rollTarget(target))
+                        .put("activation", "automatic").put("scope", "any");
+                rollModifier(rule.putArray("steps"), value, dice);
+                if (DAMAGE_TAGS.contains(target)) {
+                    String other = damageModifiers.putIfAbsent(value + "|" + dice, target);
+                    if (other != null && !other.equals(target)) damageTagPair = true;
+                }
+            }
+        }
+
+        private void addOption(String target, JsonNode part, int index) {
+            if (!ROLLS.contains(target)) throw new IllegalArgumentException("Choose a valid roll target.");
+            int value = integer(part, "value", -100, 100);
+            String dice = dice(part);
+            String advantage = part.path("advantage").asText("");
+            if (!Set.of("", "advantage", "disadvantage").contains(advantage))
+                throw new IllegalArgumentException("Choose a valid advantage option.");
+            if (value == 0 && dice.isEmpty() && advantage.isEmpty())
+                throw new IllegalArgumentException("A roll option needs a modifier, die or advantage.");
+            int[] cost = cost(part);
+            String optionId = "part-" + index;
+            ObjectNode rule = optionRules.addObject().put("id", "option-" + optionId).put("label", name);
+            ObjectNode trigger = rule.putObject("trigger").put("type", "roll").put("phase", "before")
+                    .put("on", rollTarget(target)).put("activation", "optional").put("audience", "self").put("scope", "any");
+            if (part.path("defaultOn").asBoolean()) trigger.put("defaultOn", true);
+            ArrayNode steps = rule.putArray("steps");
+            if (perUse) requireUse(steps);
+            rollModifier(steps, value, dice);
+            if (!advantage.isEmpty()) steps.addObject().put("type", "dualityDice").put("operation", advantage);
+            spend(steps, cost);
+            if (perUse) spendUse(steps);
+            ObjectNode presentation = rule.putObject("presentation").put("mergeRollModifier", true).put("optionId", optionId);
+            if (limited) presentation.put("selectionGroup", "dm-effect:" + id);
+        }
+
+        private void addAction(String target, JsonNode part, int index) {
+            String operation = part.path("operation").asText();
+            if (!Set.of("hp", "stress", "hope", "armor").contains(target)
+                    || !Set.of("clear", "mark", "gain").contains(operation)
+                    || "hope".equals(target) && "mark".equals(operation)
+                    || !"hope".equals(target) && "gain".equals(operation))
+                throw new IllegalArgumentException("Choose a valid resource operation.");
+            int amount = integer(part, "value", 1, 100);
+            String label = part.path("label").asText("").trim();
+            if (label.isEmpty() || label.length() > 100)
+                throw new IllegalArgumentException("Enter an action label (1–100 characters).");
+            int[] cost = cost(part);
+            ObjectNode rule = actionRules.addObject().put("id", "action-part-" + index).put("label", label);
+            rule.putObject("trigger").put("type", "action").put("timing", "action").put("visibility", "sheet");
+            ArrayNode steps = rule.putArray("steps");
+            if (perUse) requireUse(steps);
+            spend(steps, cost);
+            steps.addObject().put("type", "change").put("operation", operation)
+                    .put("amount", amount).putObject("resource").put("track", target);
+            if (perUse) spendUse(steps);
+        }
+
+        private void addNarrative(JsonNode part) {
+            String note = part.path("text").asText("").trim();
+            if (note.isEmpty() || note.length() > 1000)
+                throw new IllegalArgumentException("Enter a narrative effect description.");
+            String current = effect.path("text").asText();
+            effect.put("text", current.isEmpty() ? note : current + "\n" + note);
+        }
+
+        private void addMitigation(String target, JsonNode part, int index) {
+            if (!Set.of("physical", "magic", "any").contains(target))
+                throw new IllegalArgumentException("Choose a valid damage type.");
+            String mode = part.path("mode").asText();
+            if (!Set.of("halve", "double", "negate", "reduce", "severity").contains(mode))
+                throw new IllegalArgumentException("Choose a valid damage rule.");
+            boolean amount = mode.equals("reduce") || mode.equals("severity");
+            int value = amount ? integer(part, "value", 1, 100) : 0;
+            ObjectNode rule = mitigationRules.addObject().put("id", "mitigation-part-" + index);
+            rule.putObject("trigger").put("type", "event").put("event", "damage.before").put("activation", "automatic");
+            rule.put("label", name);
+            ArrayNode steps = rule.putArray("steps");
+            if (!target.equals("any")) {
+                ObjectNode require = steps.addObject().put("type", "require");
+                require.putObject("when").put("expr", "event.damage.type == \"" + target + "\"");
+                require.put("unavailable", "magic".equals(target) ? "Magic damage only" : "Physical damage only");
+            }
+            ObjectNode step = steps.addObject().put("type", "adjustDamage").put("operation", mode);
+            if (amount) step.put("amount", value);
+        }
     }
 
     /** The hope and stress cost of an option or action preset: {hope, stress}, each 0 to 100. */

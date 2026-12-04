@@ -1843,25 +1843,25 @@ Cycle detected: Slice lighting -> \
   5. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice model -> \
                 Slice service -> \
@@ -1923,25 +1923,25 @@ Cycle detected: Slice lighting -> \
   6. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice model -> \
                 Slice service -> \
@@ -2044,25 +2044,25 @@ Cycle detected: Slice lighting -> \
   7. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice model -> \
                 Slice service -> \
@@ -2144,25 +2144,25 @@ Cycle detected: Slice lighting -> \
   6. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice model -> \
                 Slice service -> \
@@ -2249,25 +2249,25 @@ Cycle detected: Slice lighting -> \
   7. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice render -> \
                 Slice lighting\
@@ -2366,25 +2366,25 @@ Cycle detected: Slice lighting -> \
   3. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice render -> \
                 Slice online -> \
@@ -2436,7 +2436,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   4. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -2582,25 +2582,25 @@ Cycle detected: Slice lighting -> \
   4. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice render -> \
                 Slice remote -> \
@@ -2640,7 +2640,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   5. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -2901,25 +2901,25 @@ Cycle detected: Slice lighting -> \
   5. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice render -> \
                 Slice remote -> \
@@ -3000,7 +3000,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   6. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -3342,25 +3342,25 @@ Cycle detected: Slice lighting -> \
   4. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice render -> \
                 Slice ui -> \
@@ -3420,7 +3420,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   5. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -3624,25 +3624,25 @@ Cycle detected: Slice lighting -> \
   5. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice render -> \
                 Slice ui -> \
@@ -3707,7 +3707,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   6. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -4185,25 +4185,25 @@ Cycle detected: Slice lighting -> \
   4. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice service -> \
                 Slice render -> \
@@ -4280,7 +4280,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   5. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -4396,25 +4396,25 @@ Cycle detected: Slice lighting -> \
   5. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice service -> \
                 Slice render -> \
@@ -4479,7 +4479,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   6. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -4659,25 +4659,25 @@ Cycle detected: Slice lighting -> \
   6. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice service -> \
                 Slice render -> \
@@ -4783,7 +4783,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   7. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -4921,25 +4921,25 @@ Cycle detected: Slice lighting -> \
   5. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice service -> \
                 Slice render -> \
@@ -5024,7 +5024,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   6. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -5190,25 +5190,25 @@ Cycle detected: Slice lighting -> \
   6. Dependencies of Slice online\
     - Field <dmmt.online.OnlineStateBuilder.indoorLighting> has type <dmmt.lighting.IndoorLighting> in (OnlineStateBuilder.java:0)\
     - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:144)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:145)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:147)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:148)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:156)\
-    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:156)\
-    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:435)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:451)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:452)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:456)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:467)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:469)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:483)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:488)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:489)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:490)\
-    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:491)\
-    (2 further dependencies have been omitted...)
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (OnlineStateBuilder.java:0)\
+    - Method <dmmt.online.OnlineStateBuilder.build(dmmt.model.DmProject, dmmt.online.OnlineStateBuilder$Context, dmmt.online.Campaign, dmmt.online.AssetRegistry, java.util.List, java.util.Map)> calls method <dmmt.lighting.TimeOfDayPreset.from(java.lang.String)> in (OnlineStateBuilder.java:88)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:200)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:202)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.name()> in (OnlineStateBuilder.java:203)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.blue()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.green()> in (OnlineStateBuilder.java:211)\
+    - Method <dmmt.online.OnlineStateBuilder.putLighting(com.fasterxml.jackson.databind.node.ObjectNode, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.red()> in (OnlineStateBuilder.java:211)\
+    - Constructor <dmmt.online.OnlineStateBuilder.<init>(java.util.function.Function)> calls constructor <dmmt.lighting.IndoorLighting.<init>()> in (OnlineStateBuilder.java:486)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> in (OnlineStateBuilder.java:502)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.hasRooms()> in (OnlineStateBuilder.java:503)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:507)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.isInside(double, double)> in (OnlineStateBuilder.java:518)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> in (OnlineStateBuilder.java:520)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.IndoorLighting.version()> in (OnlineStateBuilder.java:534)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:539)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> gets field <dmmt.lighting.TimeOfDayPreset.NIGHT> in (OnlineStateBuilder.java:540)\
+    - Method <dmmt.online.OnlineStateBuilder.indoor(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.lighting.TimeOfDayPreset.darkness(double)> in (OnlineStateBuilder.java:541)\
+    (3 further dependencies have been omitted...)
 Cycle detected: Slice lighting -> \
                 Slice service -> \
                 Slice render -> \
@@ -5298,7 +5298,7 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)\
+    (453 further dependencies have been omitted...)\
   7. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -5460,7 +5460,7 @@ Cycle detected: Slice model -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)
+    (453 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
@@ -5569,7 +5569,7 @@ Cycle detected: Slice model -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)
+    (453 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
@@ -5742,7 +5742,7 @@ Cycle detected: Slice model -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)
+    (453 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
@@ -5873,7 +5873,7 @@ Cycle detected: Slice model -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)
+    (453 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
@@ -6032,7 +6032,7 @@ Cycle detected: Slice model -> \
     - Method <dmmt.online.Campaign$ActorLightSettings.revealMode()> has return type <dmmt.model.DmProject$RevealMode> in (Campaign.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject$TokenInstance> in (MoveValidator.java:0)\
     - Method <dmmt.online.MoveValidator.check(dmmt.model.DmProject, dmmt.online.Campaign, java.lang.String, java.lang.String, dmmt.model.DmProject$TokenInstance, double, double)> has parameter of type <dmmt.model.DmProject> in (MoveValidator.java:0)\
-    (442 further dependencies have been omitted...)
+    (453 further dependencies have been omitted...)
 Cycle detected: Slice online -> \
                 Slice render -> \
                 Slice online\

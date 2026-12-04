@@ -43,86 +43,100 @@ final class RollIdentity {
         ObjectNode out = MAPPER.createObjectNode();
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String name = roll.path("weapon").asText("");
-        if (!name.isBlank()) {
-            String profile = null;
-            for (String tag : tags) if (tag.startsWith("weaponProfile:")) profile = tag.substring("weaponProfile:".length());
-            JsonNode weapon = null;
-            for (JsonNode effect : sheet.path("effects"))
-                if (effect.path("weapon").isObject()) { weapon = effect.path("weapon"); break; }
-            List<JsonNode> own = new ArrayList<>();
-            if (weapon != null) own.add(weapon);
-            else sheet.path("activeWeapons").forEach(own::add);
-            JsonNode found = null;
-            for (JsonNode candidate : own) if (name.equals(candidate.path("name").asText())) { found = candidate; break; }
-            ObjectNode identity = out.putObject("weapon").put("name", name);
-            if (found != null) {
-                String range = found.path("range").asText("");
-                String damageType = found.path("damageType").asText("");
-                SourceAutomation automation = SourceAutomation.of(found.path("automation"));
-                // Task R2: a v2 weapon's alternate profiles are its passive weaponProfile steps (read on the stored copy, which
-                // hydration keeps equal to a v2 catalog copy). A profile whose source cannot run (no instance ID yet, invalid)
-                // leaves the base statistics, as the browser does; so does a v1 weapon (task M3: its profiles are no longer read).
-                if (profile != null && automation.isV2() && found.path("instanceId").isTextual()) {
-                    PassiveStatFold fold = CharacterSheetRules.lifecycleFold(sheet, fear, disabledActors);
-                    String key = fold.sourceKey(found.get("automation"));
-                    if (key != null) for (PassiveStatFold.PassiveOperation operation : fold.passiveOperations("weaponProfile",
-                            (source, kind) -> source.equals(key))) {
-                        JsonNode alternate = operation.operation();
-                        if (!profile.equals(alternate.path("label").asText())) continue;
-                        range = alternate.path("range").asText(range);
-                        if (alternate.hasNonNull("damageType")) damageType = alternate.path("damageType").asText();
-                        break;
-                    }
-                }
-                // A generated companion or feature weapon reports its range and damage type but is not own (`selectedWeapon`).
-                boolean ownWeapon = !List.of("companion", "feature").contains(found.path("generated").asText(""));
-                identity.put("range", range).put("damageType", damageType).put("own", ownWeapon);
-                if (ownWeapon && !tags.contains("spelldamage")) {
-                    identity.put("slot", "Secondary".equals(found.path("slot").asText()) ? "secondary" : "primary");
-                    if (found.path("instanceId").isTextual() && !found.path("instanceId").asText().isEmpty())
-                        identity.put("source", found.path("instanceId").asText());
-                }
-            } else {
-                JsonNode companion = sheet.path("companion");
-                boolean pet = companion.isObject() && name.equals(companion.path("name").asText() + ": " + companion.path("attack").asText());
-                // Otherwise a feature or spell weapon the browser generates (`featureWeapon` in view.ts): no range, and the damage
-                // type its damage tags carry.
-                identity.put("range", pet ? companion.path("range").asText("") : "")
-                        .put("damageType", pet ? companion.path("damageType").asText("") : tags.contains("magicdamage") ? "magic" : "phys")
-                        .put("own", false);
-            }
-        }
-        if (tags.contains("spellcast") || tags.contains("spelldamage")) {
-            List<String> names = new ArrayList<>();
-            for (String tag : tags) {
-                var matcher = CARD_TAG.matcher(tag);
-                if (matcher.find()) names.add(matcher.group(1));
-            }
-            String sourceName = roll.path("rollSource").path("name").asText("");
-            if (!sourceName.isEmpty()) names.add(sourceName);
-            List<JsonNode> cards = new ArrayList<>();
-            for (JsonNode card : sheet.path("loadout")) {
-                cards.add(card);
-                // A borrowed card counts only while its source actor is enabled (`copiedCardAvailable`).
-                if ("Copycat".equals(card.path("name").asText()) && card.path("borrowedCard").path("card").isObject()
-                        && !disabledActors.contains(card.path("borrowedCard").path("sourceActorId").asText()))
-                    cards.add(card.path("borrowedCard").path("card"));
-            }
-            for (String wanted : names) {
-                JsonNode card = null;
-                for (JsonNode candidate : cards) if (wanted.equals(candidate.path("name").asText())) { card = candidate; break; }
-                if (card == null) for (JsonNode candidate : cards)
-                    for (JsonNode spell : candidate.path("spells"))
-                        if (card == null && wanted.equals(spell.path("name").asText())) card = candidate;
-                String id = card == null ? "" : card.path("catalog").path("id").asText("");
-                String domain = card == null ? "" : card.path("domain").asText("");
-                if (!id.isEmpty() && !domain.isEmpty()) {
-                    out.putObject("spellCard").put("id", id).put("domain", domain);
-                    break;
-                }
-            }
-        }
+        if (!name.isBlank()) putWeapon(out, sheet, tags, name, disabledActors, fear);
+        if (tags.contains("spellcast") || tags.contains("spelldamage")) putSpellCard(out, sheet, roll, tags, disabledActors);
         return out;
+    }
+
+    /** The {@code weapon} identity of a roll naming the weapon {@code name}. */
+    private static void putWeapon(ObjectNode out, JsonNode sheet, List<String> tags, String name,
+                                  Set<String> disabledActors, int fear) {
+        String profile = null;
+        for (String tag : tags) if (tag.startsWith("weaponProfile:")) profile = tag.substring("weaponProfile:".length());
+        JsonNode weapon = null;
+        for (JsonNode effect : sheet.path("effects"))
+            if (effect.path("weapon").isObject()) { weapon = effect.path("weapon"); break; }
+        List<JsonNode> own = new ArrayList<>();
+        if (weapon != null) own.add(weapon);
+        else sheet.path("activeWeapons").forEach(own::add);
+        JsonNode found = null;
+        for (JsonNode candidate : own) if (name.equals(candidate.path("name").asText())) { found = candidate; break; }
+        ObjectNode identity = out.putObject("weapon").put("name", name);
+        if (found != null) {
+            putFoundWeapon(identity, sheet, found, tags, profile, disabledActors, fear);
+        } else {
+            JsonNode companion = sheet.path("companion");
+            boolean pet = companion.isObject() && name.equals(companion.path("name").asText() + ": " + companion.path("attack").asText());
+            // Otherwise a feature or spell weapon the browser generates (`featureWeapon` in view.ts): no range, and the damage
+            // type its damage tags carry.
+            identity.put("range", pet ? companion.path("range").asText("") : "")
+                    .put("damageType", pet ? companion.path("damageType").asText("") : tags.contains("magicdamage") ? "magic" : "phys")
+                    .put("own", false);
+        }
+    }
+
+    /** The identity of a weapon found on the sheet, with the statistics of the roll's weapon profile ({@code profile}). */
+    private static void putFoundWeapon(ObjectNode identity, JsonNode sheet, JsonNode found, List<String> tags, String profile,
+                                       Set<String> disabledActors, int fear) {
+        String range = found.path("range").asText("");
+        String damageType = found.path("damageType").asText("");
+        SourceAutomation automation = SourceAutomation.of(found.path("automation"));
+        // A v2 weapon's alternate profiles are its passive weaponProfile steps (read on the stored copy, which hydration
+        // keeps equal to a v2 catalog copy). A profile whose source cannot run (no instance ID yet, invalid) leaves the base
+        // statistics, as the browser does; so does a v1 weapon, whose profiles are not read.
+        if (profile != null && automation.isV2() && found.path("instanceId").isTextual()) {
+            PassiveStatFold fold = CharacterSheetRules.lifecycleFold(sheet, fear, disabledActors);
+            String key = fold.sourceKey(found.get("automation"));
+            if (key != null) for (PassiveStatFold.PassiveOperation operation : fold.passiveOperations("weaponProfile",
+                    (source, kind) -> source.equals(key))) {
+                JsonNode alternate = operation.operation();
+                if (!profile.equals(alternate.path("label").asText())) continue;
+                range = alternate.path("range").asText(range);
+                if (alternate.hasNonNull("damageType")) damageType = alternate.path("damageType").asText();
+                break;
+            }
+        }
+        // A generated companion or feature weapon reports its range and damage type but is not own (`selectedWeapon`).
+        boolean ownWeapon = !List.of("companion", "feature").contains(found.path("generated").asText(""));
+        identity.put("range", range).put("damageType", damageType).put("own", ownWeapon);
+        if (ownWeapon && !tags.contains("spelldamage")) {
+            identity.put("slot", "Secondary".equals(found.path("slot").asText()) ? "secondary" : "primary");
+            if (found.path("instanceId").isTextual() && !found.path("instanceId").asText().isEmpty())
+                identity.put("source", found.path("instanceId").asText());
+        }
+    }
+
+    /** The {@code spellCard} of a spellcast or spell damage roll: the first named loadout card with a catalog id and domain. */
+    private static void putSpellCard(ObjectNode out, JsonNode sheet, JsonNode roll, List<String> tags,
+                                     Set<String> disabledActors) {
+        List<String> names = new ArrayList<>();
+        for (String tag : tags) {
+            var matcher = CARD_TAG.matcher(tag);
+            if (matcher.find()) names.add(matcher.group(1));
+        }
+        String sourceName = roll.path("rollSource").path("name").asText("");
+        if (!sourceName.isEmpty()) names.add(sourceName);
+        List<JsonNode> cards = new ArrayList<>();
+        for (JsonNode card : sheet.path("loadout")) {
+            cards.add(card);
+            // A borrowed card counts only while its source actor is enabled (`copiedCardAvailable`).
+            if ("Copycat".equals(card.path("name").asText()) && card.path("borrowedCard").path("card").isObject()
+                    && !disabledActors.contains(card.path("borrowedCard").path("sourceActorId").asText()))
+                cards.add(card.path("borrowedCard").path("card"));
+        }
+        for (String wanted : names) {
+            JsonNode card = null;
+            for (JsonNode candidate : cards) if (wanted.equals(candidate.path("name").asText())) { card = candidate; break; }
+            if (card == null) for (JsonNode candidate : cards)
+                for (JsonNode spell : candidate.path("spells"))
+                    if (card == null && wanted.equals(spell.path("name").asText())) card = candidate;
+            String id = card == null ? "" : card.path("catalog").path("id").asText("");
+            String domain = card == null ? "" : card.path("domain").asText("");
+            if (!id.isEmpty() && !domain.isEmpty()) {
+                out.putObject("spellCard").put("id", id).put("domain", domain);
+                break;
+            }
+        }
     }
 
     /**
