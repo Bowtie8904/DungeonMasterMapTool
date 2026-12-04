@@ -31,6 +31,7 @@
   "src/automation/pools.test.ts",
   "src/automation/posted-roll-dice.test.ts",
   "src/automation/reactive-armor.test.ts",
+  "src/automation/required-text-defaults.test.ts",
   "src/automation/roll-event.test.ts",
   "src/automation/roll-trait-and-row-blockers.test.ts",
   "src/automation/runtime-texts-golden.test.ts",
