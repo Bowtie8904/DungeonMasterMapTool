@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import V1_ERA from '../../../src/test/resources/daggerheart/automation-v2/v1-era-entries.json';
 import { hostCommit, type AutomationBatch } from '../automation-v2/batch';
 import { unconvertedAutomation } from '../automation-v2/catalog';
 import { sheetSources, v2Actions } from '../automation-v2/dispatch';
@@ -183,7 +184,9 @@ describe('converted maintained content keeps v1 parity end to end (live R3 catal
     let v2Sources = 0;
     const values: Record<string, string> = {};
     for (const category of ['armor', 'weapons', 'items', 'consumables'] as const) {
-      for (const item of converted[category].entries) {
+      // v1 parity covers the entries v1 had; entries added since (catalog files are the source of truth) have no v1 values.
+      const inV1 = new Set(V1_ERA.categories[category]);
+      for (const item of converted[category].entries.filter(entry => inV1.has(entry.id))) {
         const c = base();
         if (category === 'armor') c.activeArmor = armorFrom(item);
         else if (category === 'weapons') {

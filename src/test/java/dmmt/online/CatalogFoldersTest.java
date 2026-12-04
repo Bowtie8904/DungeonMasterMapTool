@@ -150,6 +150,7 @@ class CatalogFoldersTest {
             assertEquals(CatalogFiles.read(LiveCatalogs.LIVE, category).revision(), snapshot.revision(category), category);
             entries += served.path("entries").size();
         }
-        assertEquals(1232, entries);
+        // Catalog files are the source of truth (2026-12-04): entries are added; none of the 1,232 R3 shipped may go missing.
+        assertTrue(entries >= 1232, "entries: " + entries);
     }
 }

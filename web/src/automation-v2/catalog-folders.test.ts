@@ -47,7 +47,8 @@ describe('the maintained catalogs', () => {
       expect(readdirSync(source.path).filter(name => !name.endsWith('.json')), source.category).toEqual([]);
       entries += folder.entries.length;
     }
-    expect(entries).toBe(1232);
+    // Catalog files are the source of truth (2026-12-04): the GM adds entries; none of the 1,232 R3 shipped may go missing.
+    expect(entries).toBeGreaterThanOrEqual(1232);
   });
 });
 
