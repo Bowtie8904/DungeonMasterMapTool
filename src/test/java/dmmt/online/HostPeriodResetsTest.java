@@ -6,9 +6,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,7 +51,8 @@ class HostPeriodResetsTest {
         var run = fold(sheet).runHostEvent(sheet, "session.started");
         assertEquals(java.util.List.of(), run.problems());
         assertEquals(slots, sheet.path("hope").path("on").asInt());
-        assertEquals(java.util.List.of("Slayer: gained " + (slots - hope) + " Hope"), run.lines());
+        String gain = TextCatalog.sharedText("report.gain", Map.of("amount", slots - hope, "resource", TextTemplates.trackNoun("hope", slots - hope)));
+        assertEquals(java.util.List.of(TextCatalog.sharedText("report.sourceLine", Map.of("source", "Slayer", "line", gain))), run.lines());
         // The event only reads the pool; the reset clears it afterwards.
         assertEquals(dice, sheet.path("resources").path("slayer-dice").asInt());
         // A scene end produces no session event.
