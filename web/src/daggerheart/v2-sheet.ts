@@ -6,6 +6,7 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
 import { walkSteps } from '../automation-v2/step-tree';
+import { currentSession } from '../core/session';
 import { actionPreview, keptRolls } from '../chat';
 import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
@@ -1755,11 +1756,8 @@ export interface V2ChatAction {
 }
 
 const REMEMBERED = 500;
-/** Applied after-roll runs by roll/source/rule, and rolls whose automatic triggers ran. Client-local. */
-const claimed = new Set<string>();
-const running = new Set<string>();
-const automaticRolls = new Set<string>();
-const manualActions = new Map<string, V2ChatAction>();
+/** The roll claims of this connection (`SheetSession.rollClaims`). */
+const claims = () => currentSession().rollClaims;
 const remember = (set: Set<string>, key: string) => {
   set.add(key);
   if (set.size > REMEMBERED) set.delete(set.values().next().value!);
@@ -1781,16 +1779,16 @@ export function ruleClaims(actor: string, view: Pick<RollRuleView, 'source' | 'r
 /** Whether a rule's claim on this roll is taken: by the host (the roll's `featureUses`, also after a reconnect) or by this client. */
 function isClaimed(opts: V2SheetOptions, posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>): boolean {
   const uses = posted.message.featureUses ?? [];
-  return ruleClaims(opts.actorId ?? 'self', view).some(claim => uses.includes(claim) || claimed.has(`${posted.key}|${claim}`));
+  return ruleClaims(opts.actorId ?? 'self', view).some(claim => uses.includes(claim) || claims().claimed.has(`${posted.key}|${claim}`));
 }
 
 function rememberClaims(opts: V2SheetOptions, posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>): void {
-  for (const claim of ruleClaims(opts.actorId ?? 'self', view)) remember(claimed, `${posted.key}|${claim}`);
+  for (const claim of ruleClaims(opts.actorId ?? 'self', view)) remember(claims().claimed, `${posted.key}|${claim}`);
 }
 
 /** Releases claims this sheet took for a rule that then posted and applied nothing, so it can be used again. */
 function forgetClaims(opts: V2SheetOptions, posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>): void {
-  for (const claim of ruleClaims(opts.actorId ?? 'self', view)) claimed.delete(`${posted.key}|${claim}`);
+  for (const claim of ruleClaims(opts.actorId ?? 'self', view)) claims().claimed.delete(`${posted.key}|${claim}`);
 }
 
 /**
@@ -1802,7 +1800,7 @@ async function triggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
   if (!sources.length || opts.readOnly?.()) return [];
   const views = await rollTriggerViews(context(c, opts, sources), sources, posted.roll, posted.meta, source => sourceLabels(c, source));
   // A trigger this sheet is still running keeps its control (its claims are taken locally at the click).
-  return views.filter(view => !isClaimed(opts, posted, view) || running.has(claimKey(posted, view)));
+  return views.filter(view => !isClaimed(opts, posted, view) || claims().running.has(claimKey(posted, view)));
 }
 
 /**
@@ -1832,6 +1830,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
     && (claimable || !isInsteadRewardRule(view.rule)));
   return views.map(view => {
     const key = claimKey(posted, view);
+    const { running, manualActions } = claims();
     const existing = manualActions.get(key);
     if (existing) return existing;
     const wrapper = el('span', { class: 'row' });
@@ -1905,6 +1904,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
 export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll,
   /** Rebuilds the posted roll from its updated message (with the sheet's saved request), for the rules that run after a change. */
   rebuild?: (m: RollMessage) => PostedRoll | undefined): Promise<void> {
+  const { automaticRolls } = claims();
   if (automaticRolls.has(posted.key)) return;
   remember(automaticRolls, posted.key);
   const problems: string[] = [];

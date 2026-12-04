@@ -9,10 +9,9 @@ import { autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAut
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
-import { setGmFear } from './daggerheart/engine';
 import { postCard } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
-import { setDisabledCopycatSources } from './daggerheart/copycat';
+import { currentSession } from './core/session';
 import { cardPreferences } from './daggerheart/card-preferences';
 import { applyImportedPortrait } from './token-artwork';
 
@@ -21,6 +20,8 @@ declare global {
 }
 
 export async function startSheet(root: HTMLElement, actorId: string): Promise<void> {
+  // The page's session, started with the DM token for a DM sheet.
+  const session = currentSession();
   const store = new Store();
   let unauthorized = false;
   let shown = false;
@@ -232,7 +233,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
           return;
         } else return;
         const actorsChanged = m.type === 'snapshot' || store.changed.has('actors');
-        if (actorsChanged) setDisabledCopycatSources((store.state?.actors ?? []).filter(a => a.disabled).map(a => a.id));
+        if (actorsChanged) session.disabledActors = new Set((store.state?.actors ?? []).filter(a => a.disabled).map(a => a.id));
         const actor = store.state?.actors.find(a => a.id === actorId);
         if (actor) disabled = !!actor.disabled;
         if (shown && actorsChanged) {
@@ -240,7 +241,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
           bus.notify();
           if (changed) void changed.refresh().catch((e: Error) => report(e.message));
         }
-        setGmFear(store.state?.fear);
+        session.setGmFear(store.state?.fear);
         if (!unauthorized) refresh();
       },
     },

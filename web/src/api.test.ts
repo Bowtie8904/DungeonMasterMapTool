@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { acceptSheetVersion, applyDeathRecovery, configureDmSheet, getDeathOptions, logout, saveSheet, takeDeathMove, tokenArtwork, uploadArtwork, useFeature } from './api';
+import { acceptSheetVersion, applyDeathRecovery, getDeathOptions, logout, saveSheet, takeDeathMove, tokenArtwork, uploadArtwork, useFeature } from './api';
+import { startSession } from './core/session';
 import { emptyCharacter } from './daggerheart/data';
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -120,13 +121,13 @@ it('returns the uploaded portrait URL and authenticates actor-scoped DM sheet up
   expect(await uploadArtwork('a b', image)).toBe('/a/portrait.png');
   expect(fetch.mock.calls[0][0]).toBe('/api/actors/a%20b/artwork');
   expect(fetch.mock.calls[0][1].body).toBe(image);
-  configureDmSheet('sheet-test');
+  startSession({ dmSheetToken: 'sheet-test' });
   try {
     fetch.mockResolvedValueOnce(new Response(JSON.stringify({ artwork: '/a/next.png' })));
     expect(await uploadArtwork('hero', image)).toBe('/a/next.png');
     expect(fetch.mock.calls[1][1].credentials).toBe('omit');
     expect(fetch.mock.calls[1][1].headers.get('Authorization')).toBe('Bearer sheet-test');
-  } finally { configureDmSheet(''); }
+  } finally { startSession(); }
 });
 
 it('surfaces portrait upload rejection and invalid response data', async () => {

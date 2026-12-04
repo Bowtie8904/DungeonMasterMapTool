@@ -2,10 +2,9 @@ import { hostFetch } from '../api';
 import { OnlineAudio } from '../audio';
 import { CompendiumPanel } from '../compendium';
 import { el } from '../core/dom';
+import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
-import { setDisabledCopycatSources } from '../daggerheart/copycat';
 import type { CharacterSheet } from '../daggerheart/data';
-import { setGmFear } from '../daggerheart/engine';
 import { installHostTexts, retryTexts, TextsLoadError } from '../daggerheart/text-catalog';
 import { ToolWindow } from '../daggerheart/window';
 import { HandoutsPanel } from '../handouts';
@@ -43,6 +42,8 @@ import { ToolsPanel } from './tools-panel';
  */
 export class App {
   readonly store = new Store();
+  /** The client state of this login's connection, which the sheets and rolls read. */
+  readonly session: SheetSession = startSession();
   readonly view: MapView;
   readonly conn: Connection;
   playerId = '';
@@ -290,7 +291,7 @@ export class App {
     const changed = (...paths: string[]) => full || paths.some(path => this.store.changed.has(path));
     this.drawings.showMap(`${s.mapId}/${s.levelId}`);
     this.view.setState(s);
-    setGmFear(s.fear);
+    this.session.setGmFear(s.fear);
     this.setPaused(s.paused);
     if (changed('fear')) this.overlays.renderFear(s.fear);
     // Chat cards show a trigger that removes Fear as unavailable while there is none (`gm.fear`); they follow the live Fear.
@@ -299,7 +300,7 @@ export class App {
     if (changed('dmFog', 'fogGrid', 'fogMemory')) void this.fog.load(s);
     if (changed('actors', 'tokens')) {
       if (changed('actors')) {
-        setDisabledCopycatSources(s.actors.filter(a => a.disabled).map(a => a.id));
+        this.session.disabledActors = new Set(s.actors.filter(a => a.disabled).map(a => a.id));
         this.sheets.notifyAll(false);
       }
       this.actors.render(s);

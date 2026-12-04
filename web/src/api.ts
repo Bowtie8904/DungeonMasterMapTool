@@ -1,26 +1,25 @@
 import { SessionInfo } from './protocol';
 import type { CharacterSheet } from './daggerheart/data';
+import { currentSession } from './core/session';
 
-let dmSheetToken: string | undefined;
-export function configureDmSheet(token: string): void {
-  if (dmSheetToken !== token) { sheetVersions.clear(); sheetRepresentations.clear(); }
-  dmSheetToken = token;
-}
-export function dmSheetAuthorization(): string | undefined { return dmSheetToken; }
+/** The bearer token of a DM sheet or DM chat page (`startSession`); unset on player pages, which use the cookie. */
+export function dmSheetAuthorization(): string | undefined { return currentSession().dmSheetToken; }
+/** A request to the host, with the DM page's bearer token instead of cookies when the session has one. */
 export function hostFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const dmSheetToken = dmSheetAuthorization();
   if (!dmSheetToken) return fetch(url, options);
   const headers = new Headers(options.headers);
   headers.set('Authorization', `Bearer ${dmSheetToken}`);
   return fetch(url, { ...options, credentials: 'omit', headers });
 }
 
-const sheetVersions = new Map<string, string>();
-const sheetRepresentations = new Map<string, { version: string; sheet: Partial<CharacterSheet> }>();
+/** Records the sheet version the host confirmed, and the sheet at that version as the baseline of the next patch save. */
 export function acceptSheetVersion(actorId: string, version?: string, sheet?: Partial<CharacterSheet> | null): void {
-  if (version) sheetVersions.set(actorId, version);
-  if (version && sheet) sheetRepresentations.set(actorId, { version, sheet: structuredClone(sheet) });
+  const session = currentSession();
+  if (version) session.sheetVersions.set(actorId, version);
+  if (version && sheet) session.sheetBaselines.set(actorId, { version, sheet: structuredClone(sheet) });
 }
-export function sheetVersion(actorId: string): string | undefined { return sheetVersions.get(actorId); }
+export function sheetVersion(actorId: string): string | undefined { return currentSession().sheetVersions.get(actorId); }
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public retryAfterSeconds?: number) {
@@ -149,13 +148,14 @@ export async function getSheet(actorId: string): Promise<SheetData> {
   const res = await hostFetch(`/api/sheet/${encodeURIComponent(actorId)}`, { credentials: 'same-origin' });
   if (!res.ok) throw await readError(res);
   const data = (await res.json()) as SheetData;
-  if (!sheetVersions.has(actorId)) acceptSheetVersion(actorId, data.version);
+  if (!currentSession().sheetVersions.has(actorId)) acceptSheetVersion(actorId, data.version);
   return data;
 }
 
 export async function saveSheet(actorId: string, sheet: CharacterSheet, serialized = JSON.stringify(sheet)): Promise<SheetData | void> {
-  const version = sheetVersions.get(actorId);
-  const baseline = sheetRepresentations.get(actorId);
+  const session = currentSession();
+  const version = session.sheetVersions.get(actorId);
+  const baseline = session.sheetBaselines.get(actorId);
   const snapshot = JSON.parse(serialized) as CharacterSheet;
   const patch = version && baseline?.version === version;
   const fields: Record<string, unknown> = {};

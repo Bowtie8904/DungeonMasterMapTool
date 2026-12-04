@@ -1,4 +1,5 @@
 import { hostFetch } from '../api';
+import { currentSession } from '../core/session';
 import type { CharacterSheet, DomainCard, Spell } from './data';
 
 export interface CopycatCandidate {
@@ -9,11 +10,11 @@ export interface CopycatCandidate {
 
 export const copycatCost = (level: number): number => Math.ceil(level / 2);
 
-let disabledActors = new Set<string>();
-export function setDisabledCopycatSources(ids: Iterable<string>): void { disabledActors = new Set(ids); }
-export function actorAutomationAvailable(id?: string): boolean { return !id || !disabledActors.has(id); }
+/** Whether the actor's automation may run: not when the DM disabled it (`SheetSession.disabledActors`). */
+export function actorAutomationAvailable(id?: string): boolean { return !id || !currentSession().disabledActors.has(id); }
+/** Whether a borrowed card's source actor is enabled, so the card still works. */
 export function copiedCardAvailable(card: DomainCard): boolean {
-  return !!card.borrowedCard && !disabledActors.has(card.borrowedCard.sourceActorId);
+  return !!card.borrowedCard && !currentSession().disabledActors.has(card.borrowedCard.sourceActorId);
 }
 
 /** Borrowed cards contribute rules, but never occupy a slot or count toward Touched. */

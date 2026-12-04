@@ -2,6 +2,7 @@
 // roll results (Hope, weapon and feature damage), effects of the feature that made the roll, and other features' roll triggers.
 
 import { el } from '../core/dom';
+import { currentSession } from '../core/session';
 import { sharedText } from './text-catalog';
 import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';
@@ -350,12 +351,11 @@ function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null 
   return box;
 }
 
-/** V2 ally-damage reactions used from a damage report (`<message id>:<ts>:<actor>:<source>/<rule>`), this client session. */
-const usedAllyReactions = new Set<string>();
-
 function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
   if (!m.incomingDamage || !m.actorId) return null;
   const box = el('div', { class: 'roll-actions' });
+  // Each reaction is used at most once per damage report and character on this connection.
+  const usedAllyReactions = currentSession().usedAllyReactions;
   const paint = async () => {
     const buttons: HTMLElement[] = [];
     if (host.isActorActive?.(m.actorId!) !== false) for (const id of host.actorIds?.() ?? []) {
@@ -393,10 +393,9 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
   return box;
 }
 
-/** Sources whose roll reward bonus could not be evaluated, already reported this session: a card repaints often. */
-const reportedRewardProblems = new Set<string>();
-
+/** Reports a source whose roll reward bonus could not be evaluated once per connection: a card repaints often. */
 function reportRewardProblem(host: RollButtonHost, key: string, message: string): void {
+  const reportedRewardProblems = currentSession().reportedRewardProblems;
   if (reportedRewardProblems.has(key)) return;
   reportedRewardProblems.add(key);
   host.toast(sharedText('rollButtons.rewardsUnavailable', { problem: message }));

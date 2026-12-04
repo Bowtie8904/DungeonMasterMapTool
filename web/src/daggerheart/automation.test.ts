@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
-import { asksSpellcastRoll, criticalBonus, damageExpression, evalValue, setGmFear, syncDerived } from './engine';
+import { asksSpellcastRoll, criticalBonus, damageExpression, evalValue, syncDerived } from './engine';
+import { currentSession, startSession } from '../core/session';
 import { updateCharacterAutomation } from './persist';
 import type { CompendiumFile } from './compendium';
 
@@ -27,10 +28,10 @@ describe('configurable character automation', () => {
     const c = emptyCharacter('Sorcerer');
     c.loadout = [{ name: 'A', domain: 'Sage' } as never];
     c.vault = [{ name: 'B', domain: 'Sage' } as never, { name: 'C', domain: 'Arcana' } as never];
-    setGmFear(5);
+    currentSession().setGmFear(5);
     expect(evalValue('@fear', c)).toBe(5);
     expect(evalValue('@cards_sage', c)).toBe(2);
-    setGmFear(0);
+    startSession();
   });
   it('builds fixed spell damage', () => {
     const none = { value: 0, dice: [], names: [], contributions: [] };

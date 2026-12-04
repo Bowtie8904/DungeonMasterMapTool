@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SheetHost } from './sheet-host';
-import { configureDmSheet } from '../api';
+import { startSession } from '../core/session';
 import { cachedInventoryRarity, invalidateCompendium } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 
@@ -9,7 +9,7 @@ function sheetHost(handles: Map<string, object>, toast: (text: string) => void):
   return Object.assign(Object.create(SheetHost.prototype) as SheetHost, { handles, app: { toast } });
 }
 
-afterEach(() => { configureDmSheet(''); invalidateCompendium(); vi.unstubAllGlobals(); });
+afterEach(() => { startSession(); invalidateCompendium(); vi.unstubAllGlobals(); });
 
 it('loads rarity metadata for inventory without saving presentation data', async () => {
   const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(url === '/api/compendium'

@@ -4,13 +4,14 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
 import { isObject } from '../core/util/json';
+import { currentSession } from '../core/session';
 import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_STRING, readAutomationState, sourceInstances,
   type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
 import { companionAvailable, companionRules } from '../daggerheart/companion';
 import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/ancestry-catalog';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
+import { activeWeapons, automationSources, derivedStat, derivedStats, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { noUsesLeftText } from '../daggerheart/texts';
 import { CatalogValidationError } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
@@ -549,7 +550,7 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
       byAutomation: new Map<object, RuntimeSource>(sources.map(source => [source.automation, source])),
       problems,
       instances: new Map<unknown, string>(sourceInstances(c).map(instance => [instance.automation, instance.key])),
-      ctx: contextFor(c, lazyActor(c, 'self'), { sources, fear: { value: gmFearValue(), max: 12 } }, false),
+      ctx: contextFor(c, lazyActor(c, 'self'), { sources, fear: { value: currentSession().gmFear, max: 12 } }, false),
     };
     return setup;
   };
