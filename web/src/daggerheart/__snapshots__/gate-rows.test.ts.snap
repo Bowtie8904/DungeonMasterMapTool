@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`D2-a gate order against uses and costs > options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes 1`] = `
+exports[`gate order against uses and costs > options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes 1`] = `
 [
   {
     "checked": false,
@@ -11,7 +11,7 @@ exports[`D2-a gate order against uses and costs > options: the Hope gate outrank
 ]
 `;
 
-exports[`D2-a gate order against uses and costs > options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes 2`] = `
+exports[`gate order against uses and costs > options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes 2`] = `
 [
   {
     "checked": false,
@@ -22,7 +22,7 @@ exports[`D2-a gate order against uses and costs > options: the Hope gate outrank
 ]
 `;
 
-exports[`D2-a gate order against uses and costs > options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes 1`] = `
+exports[`gate order against uses and costs > options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes 1`] = `
 [
   {
     "checked": false,
@@ -33,7 +33,7 @@ exports[`D2-a gate order against uses and costs > options: the Hope gate outrank
 ]
 `;
 
-exports[`D2-a gate order against uses and costs > options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes 2`] = `
+exports[`gate order against uses and costs > options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes 2`] = `
 [
   {
     "checked": false,
@@ -44,9 +44,9 @@ exports[`D2-a gate order against uses and costs > options: the Hope gate outrank
 ]
 `;
 
-exports[`D2-a gates on roll options > excludesEffect: effect 1`] = `[]`;
+exports[`gates on roll options > excludesEffect: effect 1`] = `[]`;
 
-exports[`D2-a gates on roll options > excludesEffect: no effect 1`] = `
+exports[`gates on roll options > excludesEffect: no effect 1`] = `
 [
   {
     "checked": false,
@@ -57,7 +57,7 @@ exports[`D2-a gates on roll options > excludesEffect: no effect 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > excludesFeature: no rival 1`] = `
+exports[`gates on roll options > excludesFeature: no rival 1`] = `
 [
   {
     "checked": false,
@@ -68,9 +68,9 @@ exports[`D2-a gates on roll options > excludesFeature: no rival 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > excludesFeature: rival present 1`] = `[]`;
+exports[`gates on roll options > excludesFeature: rival present 1`] = `[]`;
 
-exports[`D2-a gates on roll options > loadoutDomain: a Blade card 1`] = `
+exports[`gates on roll options > loadoutDomain: a Blade card 1`] = `
 [
   {
     "checked": false,
@@ -81,9 +81,9 @@ exports[`D2-a gates on roll options > loadoutDomain: a Blade card 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > loadoutDomain: no card 1`] = `[]`;
+exports[`gates on roll options > loadoutDomain: no card 1`] = `[]`;
 
-exports[`D2-a gates on roll options > minimumHope: one Hope 1`] = `
+exports[`gates on roll options > minimumHope: one Hope 1`] = `
 [
   {
     "checked": false,
@@ -94,7 +94,7 @@ exports[`D2-a gates on roll options > minimumHope: one Hope 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > minimumHope: two Hope 1`] = `
+exports[`gates on roll options > minimumHope: two Hope 1`] = `
 [
   {
     "checked": false,
@@ -105,7 +105,7 @@ exports[`D2-a gates on roll options > minimumHope: two Hope 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > requiresEffect: effect 1`] = `
+exports[`gates on roll options > requiresEffect: effect 1`] = `
 [
   {
     "checked": false,
@@ -116,11 +116,11 @@ exports[`D2-a gates on roll options > requiresEffect: effect 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > requiresEffect: no effect 1`] = `[]`;
+exports[`gates on roll options > requiresEffect: no effect 1`] = `[]`;
 
-exports[`D2-a gates on roll options > requiresFeature: missing 1`] = `[]`;
+exports[`gates on roll options > requiresFeature: missing 1`] = `[]`;
 
-exports[`D2-a gates on roll options > requiresFeature: present 1`] = `
+exports[`gates on roll options > requiresFeature: present 1`] = `
 [
   {
     "checked": false,
@@ -131,7 +131,7 @@ exports[`D2-a gates on roll options > requiresFeature: present 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > requiresResource: charged 1`] = `
+exports[`gates on roll options > requiresResource: charged 1`] = `
 [
   {
     "checked": false,
@@ -142,9 +142,9 @@ exports[`D2-a gates on roll options > requiresResource: charged 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > requiresResource: empty 1`] = `[]`;
+exports[`gates on roll options > requiresResource: empty 1`] = `[]`;
 
-exports[`D2-a gates on roll options > requiresZeroHope: Hope 1`] = `
+exports[`gates on roll options > requiresZeroHope: Hope 1`] = `
 [
   {
     "checked": false,
@@ -155,7 +155,7 @@ exports[`D2-a gates on roll options > requiresZeroHope: Hope 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > requiresZeroHope: no Hope 1`] = `
+exports[`gates on roll options > requiresZeroHope: no Hope 1`] = `
 [
   {
     "checked": false,
@@ -166,9 +166,9 @@ exports[`D2-a gates on roll options > requiresZeroHope: no Hope 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > resourceEmpty: charged 1`] = `[]`;
+exports[`gates on roll options > resourceEmpty: charged 1`] = `[]`;
 
-exports[`D2-a gates on roll options > resourceEmpty: empty 1`] = `
+exports[`gates on roll options > resourceEmpty: empty 1`] = `
 [
   {
     "checked": false,
@@ -179,7 +179,7 @@ exports[`D2-a gates on roll options > resourceEmpty: empty 1`] = `
 ]
 `;
 
-exports[`D2-a gates on roll options > shows a Hope-blocked option behind a unpayable Stress cost with the Hope message first 1`] = `
+exports[`gates on roll options > shows a Hope-blocked option behind a unpayable Stress cost with the Hope message first 1`] = `
 [
   {
     "checked": false,
@@ -190,148 +190,148 @@ exports[`D2-a gates on roll options > shows a Hope-blocked option behind a unpay
 ]
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > excludesEffect: effect 1`] = `
+exports[`gates on sheet actions: disabled with the same message > excludesEffect: effect 1`] = `
 {
   "disabled": true,
   "title": "Effect is already active",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > excludesEffect: no effect 1`] = `
+exports[`gates on sheet actions: disabled with the same message > excludesEffect: no effect 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > excludesFeature: no rival 1`] = `
+exports[`gates on sheet actions: disabled with the same message > excludesFeature: no rival 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > excludesFeature: rival present 1`] = `
+exports[`gates on sheet actions: disabled with the same message > excludesFeature: rival present 1`] = `
 {
   "disabled": true,
   "title": "This option has been replaced by another feature",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone 1`] = `false`;
+exports[`gates on sheet actions: disabled with the same message > hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone 1`] = `false`;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone 2`] = `true`;
+exports[`gates on sheet actions: disabled with the same message > hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone 2`] = `true`;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone 3`] = `true`;
+exports[`gates on sheet actions: disabled with the same message > hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone 3`] = `true`;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > keeps v1 order against a used-up source limit 1`] = `
+exports[`gates on sheet actions: disabled with the same message > keeps v1 order against a used-up source limit 1`] = `
 {
   "disabled": true,
   "title": "Requires zero Hope",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes 1`] = `
+exports[`gates on sheet actions: disabled with the same message > keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes 1`] = `
 {
   "disabled": true,
   "title": "Not enough Hope",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes 2`] = `
+exports[`gates on sheet actions: disabled with the same message > keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes 2`] = `
 {
   "disabled": true,
   "title": "Not enough free Stress",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > loadoutDomain: a Blade card 1`] = `
+exports[`gates on sheet actions: disabled with the same message > loadoutDomain: a Blade card 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > loadoutDomain: no card 1`] = `
+exports[`gates on sheet actions: disabled with the same message > loadoutDomain: no card 1`] = `
 {
   "disabled": true,
   "title": "Requires more matching domain cards in the active loadout",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > minimumHope: one Hope 1`] = `
+exports[`gates on sheet actions: disabled with the same message > minimumHope: one Hope 1`] = `
 {
   "disabled": true,
   "title": "Not enough Hope",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > minimumHope: two Hope 1`] = `
+exports[`gates on sheet actions: disabled with the same message > minimumHope: two Hope 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresEffect: effect 1`] = `
+exports[`gates on sheet actions: disabled with the same message > requiresEffect: effect 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresEffect: no effect 1`] = `
+exports[`gates on sheet actions: disabled with the same message > requiresEffect: no effect 1`] = `
 {
   "disabled": true,
   "title": "Required effect is not active",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresFeature: missing 1`] = `null`;
+exports[`gates on sheet actions: disabled with the same message > requiresFeature: missing 1`] = `null`;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresFeature: present 1`] = `
+exports[`gates on sheet actions: disabled with the same message > requiresFeature: present 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresResource: charged 1`] = `
+exports[`gates on sheet actions: disabled with the same message > requiresResource: charged 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresResource: empty 1`] = `
+exports[`gates on sheet actions: disabled with the same message > requiresResource: empty 1`] = `
 {
   "disabled": true,
   "title": "Requires Charge",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresZeroHope: Hope 1`] = `
+exports[`gates on sheet actions: disabled with the same message > requiresZeroHope: Hope 1`] = `
 {
   "disabled": true,
   "title": "Requires zero Hope",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > requiresZeroHope: no Hope 1`] = `
+exports[`gates on sheet actions: disabled with the same message > requiresZeroHope: no Hope 1`] = `
 {
   "disabled": false,
   "title": "",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > resourceEmpty: charged 1`] = `
+exports[`gates on sheet actions: disabled with the same message > resourceEmpty: charged 1`] = `
 {
   "disabled": true,
   "title": "Only while Charge is empty",
 }
 `;
 
-exports[`D2-a gates on sheet actions: disabled with the same message > resourceEmpty: empty 1`] = `
+exports[`gates on sheet actions: disabled with the same message > resourceEmpty: empty 1`] = `
 {
   "disabled": false,
   "title": "",

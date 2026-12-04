@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Finesse) 1`] = `
+exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Finesse) 1`] = `
 {
   "defaults": [
     "Versatile Fighter=Finesse",
@@ -35,7 +35,7 @@ exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers k
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Knowledge) 1`] = `
+exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Knowledge) 1`] = `
 {
   "defaults": [
     "Versatile Fighter=Knowledge",
@@ -70,7 +70,7 @@ exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers k
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Strength) 1`] = `
+exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (Strength) 1`] = `
 {
   "defaults": [
     "Versatile Fighter=Strength",
@@ -105,7 +105,7 @@ exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers k
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (undefined) 1`] = `
+exports[`rollTrait on the real attack dialog > applies the roll modifiers keyed to the chosen trait and drops the old trait's (undefined) 1`] = `
 {
   "defaults": [
     "Versatile Fighter=Knowledge",
@@ -140,7 +140,7 @@ exports[`D2-a rollTrait on the real attack dialog > applies the roll modifiers k
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > combines a swapped trait with { advantage: true } 1`] = `
+exports[`rollTrait on the real attack dialog > combines a swapped trait with { advantage: true } 1`] = `
 {
   "defaults": [
     "Versatile Fighter=Finesse",
@@ -179,7 +179,7 @@ exports[`D2-a rollTrait on the real attack dialog > combines a swapped trait wit
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > combines a swapped trait with { experience: true } 1`] = `
+exports[`rollTrait on the real attack dialog > combines a swapped trait with { experience: true } 1`] = `
 {
   "defaults": [
     "Versatile Fighter=Finesse",
@@ -218,7 +218,7 @@ exports[`D2-a rollTrait on the real attack dialog > combines a swapped trait wit
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > combines a swapped trait with { experience: true, advantage: true } 1`] = `
+exports[`rollTrait on the real attack dialog > combines a swapped trait with { experience: true, advantage: true } 1`] = `
 {
   "defaults": [
     "Versatile Fighter=Finesse",
@@ -261,7 +261,7 @@ exports[`D2-a rollTrait on the real attack dialog > combines a swapped trait wit
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > follows source order when the second card swaps first 1`] = `
+exports[`rollTrait on the real attack dialog > follows source order when the second card swaps first 1`] = `
 {
   "defaults": [
     "Other Swap=Knowledge",
@@ -297,7 +297,7 @@ exports[`D2-a rollTrait on the real attack dialog > follows source order when th
 }
 `;
 
-exports[`D2-a rollTrait on the real attack dialog > lets the first selected swap win 1`] = `
+exports[`rollTrait on the real attack dialog > lets the first selected swap win 1`] = `
 {
   "defaults": [
     "Other Swap=Knowledge",

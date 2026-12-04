@@ -261,7 +261,7 @@ describe('batches for the host', () => {
       scenarios.push({ name, start: structuredClone(c), request: batchOf(outcome, c.name, 'Vitality'), choices: chosen });
     }
     for (const request of scenarios.flatMap(scenario => (scenario.request as { operations: { source?: string }[] }).operations)) expect(request).toBeDefined();
-    if (process.env.UPDATE_J4_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_CARD_VAULTING_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

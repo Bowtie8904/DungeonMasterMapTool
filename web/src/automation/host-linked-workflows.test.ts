@@ -336,7 +336,7 @@ describe('Host-linked workflow batches for the host (read by AutomationBatchK8Te
       await scenario('Tava\'s Armor replaces another caster\'s on the ally', tava, { ally: { name: 'Ally', sheet: armored, owner: 'p1', connected: true } },
         'action-armor', { targets: ['ally'] }, { self: { hope: 1 }, ally: { effects: ["Tava's Armor"] } }),
     ];
-    if (process.env.UPDATE_K8_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_HOST_LINKED_WORKFLOWS_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

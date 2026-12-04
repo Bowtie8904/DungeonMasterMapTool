@@ -94,7 +94,7 @@ describe('reading the declarations', () => {
 
 });
 
-describe('RD5 creation from v2 sources', () => {
+describe('creation from v2 sources', () => {
   it('moved the entries of the declarations to v2 in the live catalogs', () => {
     const grants = (d: RulesData) => [...d.ancestries, ...d.classes].flatMap(e => [e.automation, ...(e.features ?? []).map(f => f.automation)])
       .filter(a => creationGrant(a) || ignoresBurden(a) || stanceCatalog(a).length);

@@ -26,7 +26,7 @@ function read(node: FakeElement): string {
   return node.children.map(child => typeof child === 'string' ? child : read(child)).join('');
 }
 
-describe('CE7 "When" sentence', () => {
+describe('"When" sentence', () => {
   beforeEach(() => { installFakeDom(); });
   afterEach(() => { vi.unstubAllGlobals(); });
 

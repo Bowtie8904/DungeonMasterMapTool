@@ -417,7 +417,7 @@ describe('Host-linked batches for the host (read by AutomationBatchK7Test)', () 
         { tags: ['action', 'attack'], total: 15, hope: 8, fear: 3 }, 'Hopeful Strike'),
       await scenario('Heavenly Aid flies with an Archangel', summoner('theurgy', { 'summoner-circle-3': 1 }), { ally: ally() }, 'action-fly', {}, undefined, 'Heavenly Aid'),
     ];
-    if (process.env.UPDATE_K7_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_HOST_LINKED_ACTORS_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

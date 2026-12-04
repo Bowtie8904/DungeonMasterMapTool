@@ -355,7 +355,7 @@ describe('Invisibility', () => {
     expect(SCENARIOS.map(item => item.name)).toEqual(['imbue the Enchanted Talisman', 'cast Lifeblood Talisman', 'recast Lifeblood Talisman', 'spend a sprite on an attack', 'cast Invisibility on an ally',
       'spend the last Invisibility token']);
     const pinned = JSON.parse(JSON.stringify(SCENARIOS));
-    if (process.env.UPDATE_Z1_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(pinned, null, 1)}\n`);
+    if (process.env.UPDATE_WITCH_ITEMS_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(pinned, null, 1)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(pinned);
   });
 });

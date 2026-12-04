@@ -218,7 +218,7 @@ describe('batches for the host (read by OnlineSessionServerTest)', () => {
       await scenario('the last layer is destroyed', auraSheet(1), aura.name, 'action-defend', faces(6)),
       await scenario('every layer ends', auraSheet(2), aura.name, 'action-defend', faces(4, 1)),
     ];
-    if (process.env.UPDATE_G3D_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_CONSUMABLES_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 

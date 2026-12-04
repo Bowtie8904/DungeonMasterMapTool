@@ -125,7 +125,7 @@ describe('live catalog loading', () => {
   });
 });
 
-describe('converted maintained content keeps v1 parity end to end (live R3 catalogs; the v1 values are snapshotted)', () => {
+describe('converted maintained content keeps v1 parity end to end (live catalogs; the v1 values are snapshotted)', () => {
   it('builds every class and subclass at each stage with the derived values v1 produced, each source in one runtime', () => {
     let v2Sources = 0;
     const values: Record<string, string> = {};

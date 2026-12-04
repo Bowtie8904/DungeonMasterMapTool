@@ -78,7 +78,7 @@ const STATES: Array<{ name: string; apply: (c: CharacterSheet) => void; spent?: 
   { name: 'the source\'s use spent', apply: c => { c.hp.on = 6; }, spent: true },
 ];
 
-describe('RD4 death-move actions (v1 routeDeathAction)', () => {
+describe('death-move actions (v1 routeDeathAction)', () => {
   function sheet(item: typeof DEATH_ACTIONS[number], state: typeof STATES[number]): CharacterSheet {
     const c = bare();
     place(c, item.slot, liveEntry(item.file, item.id), item.feature);
@@ -189,7 +189,7 @@ describe('death-move declarations', () => {
     return { ctx, source, rule, result, before, sources, lines: actionReport(ctx, source, rule, result, { actor: c.name }).lines };
   }
 
-describe('RD4 Doomsday Potion (v1 rollDoomsday)', () => {
+describe('Doomsday Potion (v1 rollDoomsday)', () => {
   // The lines and sheet are pinned as a snapshot (and three cases' sheets in rd4-death-batches.json, below).
   it.each(CASES.map(item => [item.name, item] as const))('%s: the same sheet and report lines as v1', async (_name, item) => {
     const v2 = doomSheet(item.setup);
@@ -318,7 +318,7 @@ describe('batches for the host (read by AutomationBatchRD4Test)', () => {
       source: ward.source, sources: ward.sources, rule: ward.rule.id });
     scenarios.push({ name: 'Life Ward on an offline ally moves the caster\'s ward', start: { ACTOR: start(caster), ALLY: start(ally), FRIEND: start(held) },
       request, expected: { ACTOR: { hope: 3 }, ALLY: { effects: ['Life Ward'] }, FRIEND: { effects: [] } } });
-    if (process.env.UPDATE_RD4_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_DEATH_MOVES_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

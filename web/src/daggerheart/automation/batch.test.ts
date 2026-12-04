@@ -91,7 +91,7 @@ describe('automation batch contract', () => {
   });
 });
 
-describe('one atomic batch per commit request (F1)', () => {
+describe('one atomic batch per commit request', () => {
   const ward: RuntimeSource = { key: 'feature-456', kind: 'feature', id: 'ward', name: 'Ward', category: 'classes', automation: { rules: [] } };
   const hope = (from: number, to: number) => ({ type: 'spend', resource: { resource: { actor: 'self', track: 'hope' } },
     amount: from - to, before: from, after: to });
@@ -123,7 +123,7 @@ describe('one atomic batch per commit request (F1)', () => {
     expect(buildRequestBatch(chained(), { self: 'hero' }).reports).toBeUndefined();
   });
 
-  it('posts no report without its rule\'s report title: an untitled report is refused, never titled by the rule label (task TX2c)', () => {
+  it('posts no report without its rule\'s report title: an untitled report is refused, never titled by the rule label', () => {
     expect(() => buildRequestBatch({ ...chained(), reports: [{ title: ' ', lines: ['spent 1 Hope'] }] }, { self: 'hero' }))
       .toThrow('An action report needs its rule\'s report title (texts.reportTitle); this one has none.');
   });
@@ -233,7 +233,7 @@ describe('one atomic batch per commit request (F1)', () => {
     expect(buildRequestBatch(chained(), { self: 'hero' }).requestId).not.toBe(buildRequestBatch(chained(), { self: 'hero' }).requestId);
   });
 
-  it('says the roll was sent when the cost batch of a roll already in chat is rejected or its answer lost (F1b)', async () => {
+  it('says the roll was sent when the cost batch of a roll already in chat is rejected or its answer lost', async () => {
     const notify = vi.fn();
     const refresh = vi.fn(async () => {});
     let reply = () => new Response(JSON.stringify({ error: 'The resource changed while this workflow was running. Reopen the action and try again.' }), { status: 409 });

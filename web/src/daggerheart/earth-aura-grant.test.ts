@@ -20,7 +20,7 @@ const GRANT = {
   partyGrantDismiss: 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.',
 };
 
-describe('the Earth aura grant (task M2)', () => {
+describe('the Earth aura grant', () => {
   it('is a valid v2 source of an ally sheet with its optional Strength roll rule', () => {
     const c = emptyCharacter('Ally');
     c.effects = [structuredClone(GRANT) as unknown as ActiveEffect];

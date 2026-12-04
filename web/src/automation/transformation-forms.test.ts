@@ -351,7 +351,7 @@ describe('transformations (Druid Beastform)', () => {
       // `v1` is the pinned fixture's name for its recorded host values.
       scenarios.push({ name, start: structuredClone(two), request, v1: kept.v1, expected: kept.expected });
     }
-    if (process.env.UPDATE_J1_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_TRANSFORM_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

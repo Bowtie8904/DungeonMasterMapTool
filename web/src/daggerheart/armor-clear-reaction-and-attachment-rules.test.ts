@@ -206,7 +206,7 @@ describe('Reservoir Plate: overflowHope is an armor.cleared rule run by every Ar
       scenarios.push({ name, start, request, expected: { hope: c1.hope.on, armor: c1.armorTrack.on } });
     }
     scenarios.push(await hideousDamage(), await unleashCast());
-    if (process.env.UPDATE_Z4_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_ARMOR_RULES_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

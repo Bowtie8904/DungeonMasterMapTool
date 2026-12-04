@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`v2 downtime actions in the rest dialog (RD1) > rolls a downtime table as v1 did (the repeat line shows its evaluated dice) 1`] = `
+exports[`v2 downtime actions in the rest dialog > rolls a downtime table as v1 did (the repeat line shows its evaluated dice) 1`] = `
 {
   "dice": [
     {
@@ -64,7 +64,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > rolls a downtime table a
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > alconite-crystal long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > alconite-crystal long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -105,7 +105,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > alconite-crystal short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > alconite-crystal short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -146,7 +146,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > arcane-stuffing long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > arcane-stuffing long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -185,7 +185,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > arcane-stuffing short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > arcane-stuffing short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -224,7 +224,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > croakroot-pad long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > croakroot-pad long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -269,7 +269,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > croakroot-pad short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > croakroot-pad short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -314,7 +314,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > forager long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > forager long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -349,7 +349,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > forager short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > forager short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -384,7 +384,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > gyre-cap long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > gyre-cap long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -429,7 +429,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > gyre-cap short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > gyre-cap short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -474,7 +474,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > martyrs-grass long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > martyrs-grass long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -513,7 +513,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > martyrs-grass short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > martyrs-grass short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -552,7 +552,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > minor-stamina-potion-recipe long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > minor-stamina-potion-recipe long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -592,7 +592,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > minor-stamina-potion-recipe short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > minor-stamina-potion-recipe short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -632,7 +632,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > mucin-of-slipperiness long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > mucin-of-slipperiness long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -677,7 +677,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > mucin-of-slipperiness short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > mucin-of-slipperiness short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -722,7 +722,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > paragons-chain long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > paragons-chain long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -761,7 +761,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > paragons-chain short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > paragons-chain short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -800,7 +800,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > quill-of-memory long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > quill-of-memory long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -839,7 +839,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > quill-of-memory short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > quill-of-memory short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -878,7 +878,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > resonant-harness long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > resonant-harness long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -912,7 +912,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > resonant-harness short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > resonant-harness short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -946,7 +946,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > superior-alconite-crystal long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > superior-alconite-crystal long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -987,7 +987,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > superior-alconite-crystal short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > superior-alconite-crystal short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1028,7 +1028,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > tome-of-ancient-knowledge long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > tome-of-ancient-knowledge long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1067,7 +1067,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > tome-of-ancient-knowledge short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > tome-of-ancient-knowledge short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1106,7 +1106,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > vial-of-darksmoke-recipe long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > vial-of-darksmoke-recipe long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1146,7 +1146,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > vial-of-darksmoke-recipe short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > vial-of-darksmoke-recipe short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1186,7 +1186,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > warlock long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > warlock long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1222,7 +1222,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > warlock short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > warlock short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1258,7 +1258,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > witherroot-charm long 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > witherroot-charm long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1297,7 +1297,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live downtime move as its v1 original did > witherroot-charm short 1`] = `
+exports[`v2 downtime actions in the rest dialog > runs every newly live downtime move as its v1 original did > witherroot-charm short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1338,7 +1338,7 @@ exports[`v2 downtime actions in the rest dialog (RD1) > runs every newly live do
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace long Blessed Anlace: clear 1 HP false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace long Blessed Anlace: clear 1 HP false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1375,7 +1375,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace long unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1414,7 +1414,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace long wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1453,7 +1453,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace short Blessed Anlace: clear 1 HP false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace short Blessed Anlace: clear 1 HP false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1490,7 +1490,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace short unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1529,7 +1529,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > blessed-anlace short wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1568,7 +1568,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor long Dormant Sigil Armor: Runesleep: clear 1 Stress (no Armor Slots marked) false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor long Dormant Sigil Armor: Runesleep: clear 1 Stress (no Armor Slots marked) false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1605,7 +1605,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor long unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1644,7 +1644,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor long wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1681,7 +1681,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor short Dormant Sigil Armor: Runesleep: clear 1 Stress (no Armor Slots marked) false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor short Dormant Sigil Armor: Runesleep: clear 1 Stress (no Armor Slots marked) false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1718,7 +1718,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor short unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -1757,7 +1757,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > dormant-sigil-armor short wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1794,7 +1794,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > elf long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > elf long unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1828,7 +1828,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > elf long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > elf long wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1862,7 +1862,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > elf short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > elf short unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1896,7 +1896,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > elf short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > elf short wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1930,7 +1930,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > frostborne long Hardy: clear 1 HP false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > frostborne long Hardy: clear 1 HP false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -1967,7 +1967,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > frostborne long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > frostborne long unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2006,7 +2006,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > frostborne long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > frostborne long wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2045,7 +2045,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > frostborne short Hardy: clear 1 HP false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > frostborne short Hardy: clear 1 HP false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2082,7 +2082,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > frostborne short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > frostborne short unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2121,7 +2121,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > frostborne short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > frostborne short wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2160,7 +2160,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt long Insomniac’s Periapt: +2 attack/damage if no HP or Stress was cleared false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt long Insomniac’s Periapt: +2 attack/damage if no HP or Stress was cleared false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2202,7 +2202,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt long unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2252,7 +2252,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt long wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2302,7 +2302,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt short Insomniac’s Periapt: +2 attack/damage if no HP or Stress was cleared false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt short Insomniac’s Periapt: +2 attack/damage if no HP or Stress was cleared false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2344,7 +2344,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt short unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2394,7 +2394,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > insomniacs-periapt short wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2444,7 +2444,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion long Patchwork Bastion: clear 1 more Armor Slot if any is marked false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion long Patchwork Bastion: clear 1 more Armor Slot if any is marked false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2481,7 +2481,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion long unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2518,7 +2518,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion long wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2557,7 +2557,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion short Patchwork Bastion: clear 1 more Armor Slot if any is marked false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion short Patchwork Bastion: clear 1 more Armor Slot if any is marked false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2594,7 +2594,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion short unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2631,7 +2631,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > patchwork-bastion short wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2670,7 +2670,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll long Premium Bedroll: clear 1 Stress false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll long Premium Bedroll: clear 1 Stress false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2712,7 +2712,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll long unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2756,7 +2756,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll long wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2800,7 +2800,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll short Premium Bedroll: clear 1 Stress false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll short Premium Bedroll: clear 1 Stress false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -2842,7 +2842,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll short unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2886,7 +2886,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > premium-bedroll short wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2930,7 +2930,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary long Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move true 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary long Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move true 1`] = `
 {
   "dice": [],
   "lines": [
@@ -2975,7 +2975,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary long unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3017,7 +3017,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary long wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3059,7 +3059,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary short Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move true 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary short Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move true 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3104,7 +3104,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary short unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3146,7 +3146,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > temporal-sanctuary short wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3188,7 +3188,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant long unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3227,7 +3227,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant long wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3266,7 +3266,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant short unhurt 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3305,7 +3305,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > timekeepers-pendant short wounded 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3344,7 +3344,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass long Trollhide Cuirass: clear 1 Armor Slot false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass long Trollhide Cuirass: clear 1 Armor Slot false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3381,7 +3381,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass long unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass long unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3420,7 +3420,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass long wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass long wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3459,7 +3459,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass short Trollhide Cuirass: clear 1 Armor Slot false 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass short Trollhide Cuirass: clear 1 Armor Slot false 1`] = `
 {
   "dice": [],
   "lines": [],
@@ -3496,7 +3496,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass short unhurt 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass short unhurt 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3535,7 +3535,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass short wounded 1`] = `
+exports[`v2 rest choices in the rest dialog > applies every newly live rest choice as its v1 original did, on and off > trollhide-cuirass short wounded 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3574,7 +3574,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > all long 1`] = `
+exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > all long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3651,7 +3651,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: ex
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > all short 1`] = `
+exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > all short 1`] = `
 {
   "dice": [
     {
@@ -3753,7 +3753,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: ex
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > nothing cleared long 1`] = `
+exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > nothing cleared long 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3832,7 +3832,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: ex
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > nothing cleared short 1`] = `
+exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > nothing cleared short 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3911,7 +3911,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: ex
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > sigil marked 1`] = `
+exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > sigil marked 1`] = `
 {
   "dice": [],
   "lines": [
@@ -3950,7 +3950,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: ex
 }
 `;
 
-exports[`v2 rest choices in the rest dialog (RD1) > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > sigil unmarked 1`] = `
+exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra moves, moves, the other benefits, the resets, then noRecovery > sigil unmarked 1`] = `
 {
   "dice": [],
   "lines": [

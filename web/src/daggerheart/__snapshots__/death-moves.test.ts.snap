@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`RD4 Doomsday Potion (v1 rollDoomsday) > a marked slot's second die is the 12: the same sheet and report lines as v1 1`] = `
+exports[`Doomsday Potion (v1 rollDoomsday) > a marked slot's second die is the 12: the same sheet and report lines as v1 1`] = `
 {
   "lines": [
     "Hope slot 1 (marked, 2d12 keep highest): 12: stopped rolling",
@@ -20,7 +20,7 @@ exports[`RD4 Doomsday Potion (v1 rollDoomsday) > a marked slot's second die is t
 }
 `;
 
-exports[`RD4 Doomsday Potion (v1 rollDoomsday) > no Hope slots are left: the same sheet and report lines as v1 1`] = `
+exports[`Doomsday Potion (v1 rollDoomsday) > no Hope slots are left: the same sheet and report lines as v1 1`] = `
 {
   "lines": [
     "no Hope slots to roll",
@@ -36,7 +36,7 @@ exports[`RD4 Doomsday Potion (v1 rollDoomsday) > no Hope slots are left: the sam
 }
 `;
 
-exports[`RD4 Doomsday Potion (v1 rollDoomsday) > no slot rolls a 12: the same sheet and report lines as v1 1`] = `
+exports[`Doomsday Potion (v1 rollDoomsday) > no slot rolls a 12: the same sheet and report lines as v1 1`] = `
 {
   "lines": [
     "Hope slot 1: 1: crossed out (scar)",
@@ -58,7 +58,7 @@ exports[`RD4 Doomsday Potion (v1 rollDoomsday) > no slot rolls a 12: the same sh
 }
 `;
 
-exports[`RD4 Doomsday Potion (v1 rollDoomsday) > scars leave fewer slots to roll: the same sheet and report lines as v1 1`] = `
+exports[`Doomsday Potion (v1 rollDoomsday) > scars leave fewer slots to roll: the same sheet and report lines as v1 1`] = `
 {
   "lines": [
     "Hope slot 1 (marked, 2d12 keep highest): 12: stopped rolling",
@@ -78,7 +78,7 @@ exports[`RD4 Doomsday Potion (v1 rollDoomsday) > scars leave fewer slots to roll
 }
 `;
 
-exports[`RD4 Doomsday Potion (v1 rollDoomsday) > the first slot rolls a 12: the same sheet and report lines as v1 1`] = `
+exports[`Doomsday Potion (v1 rollDoomsday) > the first slot rolls a 12: the same sheet and report lines as v1 1`] = `
 {
   "lines": [
     "Hope slot 1 (marked, 2d12 keep highest): 12: stopped rolling",
@@ -98,7 +98,7 @@ exports[`RD4 Doomsday Potion (v1 rollDoomsday) > the first slot rolls a 12: the 
 }
 `;
 
-exports[`RD4 Doomsday Potion (v1 rollDoomsday) > the healing floor keeps permanently marked HP: the same sheet and report lines as v1 1`] = `
+exports[`Doomsday Potion (v1 rollDoomsday) > the healing floor keeps permanently marked HP: the same sheet and report lines as v1 1`] = `
 {
   "lines": [
     "Hope slot 1: 11: crossed out (scar)",
@@ -120,7 +120,7 @@ exports[`RD4 Doomsday Potion (v1 rollDoomsday) > the healing floor keeps permane
 }
 `;
 
-exports[`RD4 Doomsday Potion (v1 rollDoomsday) > the third slot rolls a 12 after a marked slot: the same sheet and report lines as v1 1`] = `
+exports[`Doomsday Potion (v1 rollDoomsday) > the third slot rolls a 12 after a marked slot: the same sheet and report lines as v1 1`] = `
 {
   "lines": [
     "Hope slot 1 (marked, 2d12 keep highest): 5: crossed out (scar)",
@@ -143,7 +143,7 @@ exports[`RD4 Doomsday Potion (v1 rollDoomsday) > the third slot rolls a 12 after
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > battle-hardened with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -151,7 +151,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with a p
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > battle-hardened with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -159,7 +159,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with an 
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with every HP marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > battle-hardened with every HP marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": "battleHardened",
   "disabled": false,
@@ -167,7 +167,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with eve
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > battle-hardened with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -175,7 +175,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with eve
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with the source's use spent: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > battle-hardened with the source's use spent: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -183,7 +183,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with the
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -191,7 +191,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-th
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -199,7 +199,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-th
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with every HP marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with every HP marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": "spectral",
   "disabled": false,
@@ -207,7 +207,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-th
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > blood-hunter-order-of-the-ghost-slayer-mastery with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -215,7 +215,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > blood-hunter-order-of-th
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -223,7 +223,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with a pe
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -231,7 +231,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with an H
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with every HP marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with every HP marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": "egg",
   "disabled": false,
@@ -239,7 +239,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with ever
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > cathartoid-egg with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -247,7 +247,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > cathartoid-egg with ever
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -255,7 +255,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with 
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -263,7 +263,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with 
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with every HP marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with every HP marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": "risk",
   "disabled": false,
@@ -271,7 +271,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with 
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -279,7 +279,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with 
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with the source's use spent: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > hallowed-heroplate with the source's use spent: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -287,7 +287,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with 
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > unbreakable with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > unbreakable with a pending Risk It All recovery: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -295,7 +295,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > unbreakable with a pendi
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > unbreakable with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > unbreakable with an HP unmarked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,
@@ -303,7 +303,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > unbreakable with an HP u
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > unbreakable with every HP marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > unbreakable with every HP marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": "unbreakable",
   "disabled": false,
@@ -311,7 +311,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > unbreakable with every H
 }
 `;
 
-exports[`RD4 death-move actions (v1 routeDeathAction) > unbreakable with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
+exports[`death-move actions (v1 routeDeathAction) > unbreakable with every HP permanently marked: the same button, blocker and dialog move as v1 1`] = `
 {
   "chosen": undefined,
   "disabled": true,

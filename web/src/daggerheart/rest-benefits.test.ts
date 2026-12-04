@@ -40,7 +40,7 @@ const wounded = (c: CharacterSheet) => { c.hp.on = 4; c.stress.on = 5; c.armorTr
 /** The switch labels of a sheet in a rest of `kind`. */
 const labelsOf = (c: CharacterSheet, kind: RestKind) => restPassives(c, kind).map(item => item.label);
 
-describe('the live consumable rest benefits (RD2) match their v1 originals', () => {
+describe('the live consumable rest benefits match their v1 originals', () => {
   it("Potion of Stability adds a move slot and is used up, as v1's", () => {
     for (const kind of ['short', 'long'] as const) {
       const v2 = sheet([stability], wounded);
@@ -101,7 +101,7 @@ describe('the live consumable rest benefits (RD2) match their v1 originals', () 
   });
 });
 
-describe('the live Hopekeeper Locket (RD2) matches v1', () => {
+describe('the live Hopekeeper Locket matches v1', () => {
   it('imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action', () => {
     const fresh = sheet([locket], wounded);
     expect(labelsOf(fresh, 'short')).toEqual([]);
@@ -134,7 +134,7 @@ describe('the live Hopekeeper Locket (RD2) matches v1', () => {
   });
 });
 
-describe('the live Soothing Speech move modifier (RD2) matches v1', () => {
+describe('the live Soothing Speech move modifier matches v1', () => {
   it('adds its bonus and clears 2 HP only for Tend to Wounds on an ally in a short rest', () => {
     for (const [kind, moves, allies] of [
       ['short', [TEND, ''], [true]], ['short', [TEND, ''], [false]], ['short', [STRESS, TEND], [false, true]],
@@ -229,7 +229,7 @@ describe('rest benefits that consume their item or need a minimum Hope', () => {
   });
 });
 
-describe('rest move modifiers (RD2) convert to automatic rest.move rules', () => {
+describe('rest move modifiers convert to automatic rest.move rules', () => {
   it('applies the bonus only to a move aimed at an ally and not otherwise, in the rest that names it', () => {
     // A +2 bonus to Tend to Wounds aimed at an ally in a short rest.
     const automation = FIXTURES.allyTendBonus;

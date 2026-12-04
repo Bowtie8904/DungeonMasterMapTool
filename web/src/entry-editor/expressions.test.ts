@@ -54,7 +54,7 @@ const kindsIn = (pattern: ConditionPattern | NumberPattern, into: Set<string>): 
   return into;
 };
 
-describe('CE4 the value of the option picked', () => {
+describe('the value of the option picked', () => {
   const cruel = 'coalesce(first(results.trait), "Finesse") == "Finesse" ? actor.stats.traits.Finesse : (actor.stats.traits.Agility)';
 
   it('reads the converter\'s pick-by-option formula, builds it back exactly and words it by the options\' labels', () => {
@@ -78,7 +78,7 @@ describe('CE4 the value of the option picked', () => {
   });
 });
 
-describe('CE2 formula patterns over the maintained catalogs', () => {
+describe('formula patterns over the maintained catalogs', () => {
   const formulas = maintainedFormulas();
 
   it('maps every maintained formula back to itself exactly, or keeps it as a custom formula', () => {
@@ -142,7 +142,7 @@ describe('CE2 formula patterns over the maintained catalogs', () => {
   });
 });
 
-describe('CE2 patterns', () => {
+describe('patterns', () => {
   const words = (expr: string) => {
     const condition = parseCondition({ expr }).pattern;
     if (condition.kind !== 'custom') return describeCondition(condition, {}, namer);
@@ -277,7 +277,7 @@ function stepFor(context: RuleContext): Json {
   throw new Error(`No step for ${context}`);
 }
 
-describe('CE2 context-aware choices', () => {
+describe('context-aware choices', () => {
   const place = (context: RuleContext): FormulaPlace => ({ context, resources: ['points'], states: { value: 'number' } });
 
   it.each(Object.keys(TRIGGERS) as RuleContext[])('offers in %s exactly the patterns the validator accepts there', context => {

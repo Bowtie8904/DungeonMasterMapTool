@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`RD5 creation from v2 sources > gives the same allowances, problems and sheets for every class and every ancestry that grants at creation 1`] = `
+exports[`creation from v2 sources > gives the same allowances, problems and sheets for every class and every ancestry that grants at creation 1`] = `
 {
   "Assassin Clank": {
     "armorSlots": 3,

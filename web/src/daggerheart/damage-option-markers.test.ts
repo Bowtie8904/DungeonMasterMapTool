@@ -38,7 +38,7 @@ async function damageRequest(automation: Automation): Promise<RollRequest> {
   return rolls[0];
 }
 
-describe('TX3b combo and matching-dice markers', () => {
+describe('combo and matching-dice markers', () => {
   it.each([
     ['no modifier', [], '0'],
     ['a zero modifier', [{ type: 'rollModifier', value: 0 }], '0'],

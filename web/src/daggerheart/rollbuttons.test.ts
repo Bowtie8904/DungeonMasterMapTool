@@ -161,7 +161,7 @@ describe('automation v2 chat-card triggers', () => {
 });
 
 describe('cross-player roll buttons', () => {
-  it('task Z4: offers a v2 sheet\'s allyDamage actions on allied incoming-damage reports, disabled by their blocker', async () => {
+  it('offers a v2 sheet\'s allyDamage actions on allied incoming-damage reports, disabled by their blocker', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Caster', undefined);
     const run = vi.fn(async () => '');
@@ -242,7 +242,7 @@ describe('cross-player roll buttons', () => {
     expect(damage).toHaveBeenCalledWith('Dagger', false, 9, 1, undefined, undefined, 'fear');
   });
 
-  it('reports a v2 roll reward bonus that cannot be evaluated once per source, not on every repaint (task F4)', async () => {
+  it('reports a v2 roll reward bonus that cannot be evaluated once per source, not on every repaint', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const bus = new SheetBus();

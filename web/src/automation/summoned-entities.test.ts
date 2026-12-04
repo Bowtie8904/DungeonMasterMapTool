@@ -169,7 +169,7 @@ describe('summons', () => {
       expect(expected.stressOn).toBe(1);
       scenarios.push({ name, start: hostStart(two), request, expected });
     }
-    if (process.env.UPDATE_J0_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_SUMMON_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

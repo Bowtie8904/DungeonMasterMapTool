@@ -234,7 +234,7 @@ describe('batches for the host (read by AutomationBatchI2Test)', () => {
       await scenario('vengeance: two HP marked', 'vengeance', 3, 2, [4, 3]),
       await scenario('diminish: two Favor', 'spendFavor', 3, 2, []),
     ];
-    if (process.env.UPDATE_I2_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_WARLOCK_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

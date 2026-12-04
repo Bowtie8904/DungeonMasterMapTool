@@ -281,7 +281,7 @@ describe('host batches', () => {
         heritage: expected.heritage, hp: expected.hp, stress: expected.stress, evasion: expected.evasion, effects: expected.effects,
         ...expected.testingBuild && { testingBuild: expected.testingBuild } } });
     }
-    if (process.env.UPDATE_I6_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_ANCESTRY_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

@@ -185,7 +185,7 @@ describe('death-move dialogs', () => {
     expect(box.text).toContain('Already resolved');
   });
 
-  it('words the alternative recovery by the texts its source declares, sent with the roll (task TX3c)', async () => {
+  it('words the alternative recovery by the texts its source declares, sent with the roll', async () => {
     const r = root();
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;
@@ -200,7 +200,7 @@ describe('death-move dialogs', () => {
     expect(submit).toHaveBeenCalledWith({ undying: true });
   });
 
-  it('shows a source move\'s description from the host\'s options (task TX3c)', async () => {
+  it('shows a source move\'s description from the host\'s options', async () => {
     const r = root();
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;

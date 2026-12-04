@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`converted maintained content keeps v1 parity end to end (live R3 catalogs; the v1 values are snapshotted) > builds every class and subclass at each stage with the derived values v1 produced, each source in one runtime 1`] = `
+exports[`converted maintained content keeps v1 parity end to end (live catalogs; the v1 values are snapshotted) > builds every class and subclass at each stage with the derived values v1 produced, each source in one runtime 1`] = `
 {
   "Assassin: Executioners Guild foundation": "{"stats":{"evasion":12,"armorSlots":3,"major":9,"severe":19,"proficiency":1,"loadoutMax":5},"hp":5,"stress":6,"armor":3,"traits":[2,-1,1,0,0,1],"rolls":[[0,[]],[0,[]],[2,[]],[0,[]],[0,[]]]}",
   "Assassin: Executioners Guild mastery": "{"stats":{"evasion":12,"armorSlots":3,"major":18,"severe":28,"proficiency":4,"loadoutMax":5},"hp":5,"stress":6,"armor":3,"traits":[2,-1,1,0,0,1],"rolls":[[0,[]],[0,[]],[2,[]],[0,[]],[0,[]]]}",
@@ -98,7 +98,7 @@ exports[`converted maintained content keeps v1 parity end to end (live R3 catalo
 }
 `;
 
-exports[`converted maintained content keeps v1 parity end to end (live R3 catalogs; the v1 values are snapshotted) > equips every armor and weapon, and carries every item and consumable, with the derived values v1 produced 1`] = `
+exports[`converted maintained content keeps v1 parity end to end (live catalogs; the v1 values are snapshotted) > equips every armor and weapon, and carries every item and consumable, with the derived values v1 produced 1`] = `
 {
   "armor advanced-banded-armor": "{"stats":{"evasion":-1,"armorSlots":6,"major":19,"severe":38,"proficiency":1,"loadoutMax":5},"hp":0,"stress":6,"armor":6,"traits":[0,0,0,0,0,0],"rolls":[[0,[]],[0,[]],[0,[]],[0,[]],[0,[]]]}",
   "armor advanced-brigandine-armor": "{"stats":{"evasion":0,"armorSlots":5,"major":15,"severe":30,"proficiency":1,"loadoutMax":5},"hp":0,"stress":6,"armor":5,"traits":[0,0,0,0,0,0],"rolls":[[0,[]],[0,[]],[0,[]],[0,[]],[0,[]]]}",

@@ -163,7 +163,7 @@ describe('Stunning Sunlight batches for the host (read by AutomationBatchK3Test)
       await scenario('one Hope of six', 6, 1, [20, 1, 7, 3, 4, 5, 6]),
       await scenario('all Hope', 4, 4, [1, 2, 3, 4, 5, 6, 7]),
     ];
-    if (process.env.UPDATE_K3_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    if (process.env.UPDATE_SUNLIGHT_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });

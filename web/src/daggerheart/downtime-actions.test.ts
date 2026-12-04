@@ -35,7 +35,7 @@ const vitreous = (c: CharacterSheet) => pushEffect(c, 'Vitreous Cracked', 'Reson
   { rules: [{ id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'thresholds', value: -5 }] }] });
 const residue = (c: CharacterSheet) => pushEffect(c, 'Psychic Residue', 'Witherroot Charm', 'Disadvantage.');
 
-describe('v2 downtime actions in the rest dialog (RD1)', () => {
+describe('v2 downtime actions in the rest dialog', () => {
   it('runs every newly live downtime move as its v1 original did', () => {
     const cases: Array<{ pick: Pick; setup?: (c: CharacterSheet) => void; kind?: RestKind }> = [
       { pick: warlock, setup: c => { c.resources = { favor: 1 }; } },
@@ -142,7 +142,7 @@ describe('rest-created effects and limited uses', () => {
   });
 });
 
-describe('v2 rest choices in the rest dialog (RD1)', () => {
+describe('v2 rest choices in the rest dialog', () => {
   const sigil = { slot: 'armor', category: 'armor', id: 'dormant-sigil-armor' } as const;
   const bastion = { slot: 'armor', category: 'armor', id: 'patchwork-bastion' } as const;
   const troll = { slot: 'armor', category: 'armor', id: 'trollhide-cuirass' } as const;

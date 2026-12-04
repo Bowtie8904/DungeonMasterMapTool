@@ -8,7 +8,7 @@ const load = (category: string, id: string): CatalogObject => {
   return file.entries.find(entry => entry.id === id)!;
 };
 
-describe('flat variant fields of v2 automation (R3 review)', () => {
+describe('flat variant fields of v2 automation (review)', () => {
   const honed = () => {
     const subclass = load('classes', 'wizard-school-of-knowledge-mastery') as unknown as { features: Array<{ name: string; automation: CatalogObject }> };
     const feature = subclass.features.find(item => item.name === 'Honed Expertise')!;

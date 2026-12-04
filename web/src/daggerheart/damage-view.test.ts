@@ -148,7 +148,7 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
   } finally { vi.restoreAllMocks(); }
 });
 
-it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way (task L1)', async () => {
+it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const dialog = (automation: unknown) => {

@@ -25,7 +25,7 @@ async function sequentially() {
 describe('Share the Burden claim rule', () => {
   it('holds the catalog card\'s claim rule, and the shared fixture holds the catalog card', async () => {
     const { automation } = shareTheBurden();
-    if (process.env.G3C_WRITE === '1')
+    if (process.env.UPDATE_CLAIM_TRANSFERS_FIXTURE === '1')
       writeFileSync(fixturePath, JSON.stringify({ description: 'Cross-actor transfers. `converted` is the automation of the catalog card Share the Burden (asserted by '
         + 'claim-transfers.test.ts); `cases` hold the claim batches the claimant\'s sheet sends for it. OnlineSessionServerTest runs these batches '
         + 'through the real host.', converted: { id: 'share-the-burden', automation },

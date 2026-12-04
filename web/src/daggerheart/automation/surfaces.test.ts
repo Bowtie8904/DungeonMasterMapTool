@@ -254,7 +254,7 @@ describe('v2 surfaces: after-roll fold', () => {
       .toBe(`Opt changes a roll that is already in chat (${what}), which the host cannot apply. Nothing was applied.`);
   });
 
-  it('lets the host apply modifiers, outcomes, Duality dice changes and dice edits of the posted roll (G2a)', () => {
+  it('lets the host apply modifiers, outcomes, Duality dice changes and dice edits of the posted roll', () => {
     const posted = [op('rollModifier', { value: 2 }), op('rollModifier', { dice: { count: 1, sides: 6 } }), op('rollOutcome', { outcome: 'fear' }),
       duality('reroll'), duality('swap'), duality('bonus'), op('editDice', { from: 'event-roll', operation: 'reroll', dice: [2] })];
     expect(postedRollChange([op('spend', { amount: 1 }), ...posted], 'Opt')).toBeUndefined();

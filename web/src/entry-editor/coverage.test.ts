@@ -113,7 +113,7 @@ const sameSet = (label: string, schemaNames: readonly string[], described: reado
   return [...missing.map(name => `${label} "${name}" has no descriptor`), ...extra.map(name => `descriptor ${label} "${name}" is not in the schema`)];
 };
 
-describe('CE1 descriptor coverage of automation-v2.schema.json', () => {
+describe('descriptor coverage of automation-v2.schema.json', () => {
   it('describes every trigger type, event and step type, and nothing else', () => {
     expect([
       ...sameSet('trigger', triggerSchema.properties.type.enum, Object.keys(TRIGGERS)),

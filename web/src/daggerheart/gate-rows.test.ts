@@ -81,7 +81,7 @@ function render(c: Sheet) {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 
-describe('D2-a gates on sheet actions: disabled with the same message', () => {
+describe('gates on sheet actions: disabled with the same message', () => {
   it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
     const seen: unknown[] = [];
     for (const version of [2] as Array<1 | 2>) {
@@ -164,7 +164,7 @@ async function optionRows(automation: Automation, version: 1 | 2, apply: Apply) 
   }) };
 }
 
-describe('D2-a gates on roll options', () => {
+describe('gates on roll options', () => {
   it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
     // Most gates leave an option out of the list (no row); the Hope gates leave a disabled row.
     const disables = !gate.hides.includes('option');
@@ -193,7 +193,7 @@ describe('D2-a gates on roll options', () => {
 const POSTED: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Attack', expression: '1d12+1d12',
   rolls: [7, 5], total: 12, source: 'attack,action', ref: 'r1' };
 
-describe('D2-a gates on roll triggers', () => {
+describe('gates on roll triggers', () => {
   it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
     // loadoutDomain, requiresEffect, requiresResource and resourceEmpty leave the trigger out of the list; the rest disable it.
     const hides = gate.hides.includes('trigger');
@@ -226,7 +226,7 @@ async function renderedTrigger(auto: Automation, apply: Apply) {
   return button && { disabled: button.disabled, detail: button.title };
 }
 
-describe('D2-a rendered chat trigger buttons', () => {
+describe('rendered chat trigger buttons', () => {
   it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
     const v2 = await renderedTrigger(fixture(`trigger ${gate.name}`), state.apply);
     if (state.message !== null && gate.hides.includes('trigger')) { expect(v2).toBeUndefined(); return; }
@@ -236,7 +236,7 @@ describe('D2-a rendered chat trigger buttons', () => {
   });
 });
 
-describe('D2-a gate order against uses and costs', () => {
+describe('gate order against uses and costs', () => {
   const used = (c: Sheet) => { c.usage['feat:Ward'] = { used: 1, per: 'longRest' }; };
 
   it('options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes', async () => {

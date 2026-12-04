@@ -387,7 +387,7 @@ describe('roll breakdowns', () => {
   });
 });
 
-it('shows the rolls an automation batch committed on its action report, and ignores malformed entries (F1)', () => {
+it('shows the rolls an automation batch committed on its action report, and ignores malformed entries', () => {
   installFakeDom();
   try {
     const die = (face: number, sides: number, kept = true) => ({ face, sides, kept, source: 'Omen', pool: 'dice' });

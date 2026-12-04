@@ -80,7 +80,7 @@ async function play(c: Sheet, how: Play) {
 /** Passive roll modifiers of the class feature "Keyed": +2 to Finesse, +5 to Strength and -1 to Knowledge rolls. */
 const KEYED = FIXTURES.Keyed as unknown as Automation;
 
-describe('D2-a rollTrait on the real attack dialog', () => {
+describe('rollTrait on the real attack dialog', () => {
   it.each(['Finesse', 'Strength', 'Knowledge', undefined] as const)(
     'applies the roll modifiers keyed to the chosen trait and drops the old trait\'s (%s)', async choice => {
       const c = sheet([{ name: 'Versatile Fighter', automation: FIGHTER }], KEYED);
