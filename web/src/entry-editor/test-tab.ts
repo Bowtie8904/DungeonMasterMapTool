@@ -14,7 +14,7 @@ import type { RollRuleView } from '../daggerheart/automation/surfaces';
 import { derivedStats, traitTotal } from '../daggerheart/engine';
 import { TRAIT_ORDER } from '../daggerheart/data';
 import { classEntries } from '../daggerheart/rules';
-import type { PostedRoll } from '../daggerheart/v2-sheet';
+import type { PostedRoll } from '../daggerheart/sheet/posted-roll';
 import type { Check } from './checks';
 import { CATEGORY_KIND, SITUATIONS, TEST_WORDS, words, type SituationId } from './editor-words';
 import type { EditorHttp } from './host-api';

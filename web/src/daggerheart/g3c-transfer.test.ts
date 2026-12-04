@@ -9,7 +9,7 @@ import { validateCatalog } from '../automation/validate';
 import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from '../test-support/transfer-claims';
-import { v2Claim } from './v2-sheet';
+import { v2Claim } from './sheet/sheet-actions';
 
 interface Fixture { description: string; converted: { id: string; automation: V2Automation }; cases: (TransferCase & { batch: Record<string, unknown> })[] }
 

@@ -4,7 +4,7 @@ import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-stat
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import type { Automation } from '../automation/schema';
 import { renderSheetView, SheetBus, type RollRequest, type SheetViewOptions } from './view';
-import { postedRoll, type SentSheetRoll } from './v2-sheet';
+import type { SentSheetRoll } from './sheet/sheet-bus';
 import { COMMIT_UNAVAILABLE } from './automation/interactions';
 import { hostCommit, type AutomationBatch } from './automation/batch';
 import { sheetSources } from './automation/dispatch';
@@ -15,6 +15,7 @@ import { resourceReadOnly } from './automation/widgets';
 import type { RollMessage, RollSource } from '../protocol';
 import { renderLogEntry } from '../chat';
 import { withTexts } from '../test-support/automation-texts';
+import { postedRoll } from './sheet/posted-roll';
 
 // One configured feature from the reviewed v2 fixture, rendered by the generic v2 surfaces. The v2 path has no feature-specific
 // view code.

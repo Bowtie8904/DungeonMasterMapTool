@@ -19,7 +19,7 @@ import { mockCharacter, type CharacterSheet } from './data';
 import { syncDeathState } from './death';
 import FIXTURES from '../test-support/fixtures/daggerheart/rd4-death.json';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './v2-host';
-import { deathMoveStep } from './v2-sheet';
+import { deathMoveStep } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus } from './view';
 import type { LinkedActor } from '../protocol';
 

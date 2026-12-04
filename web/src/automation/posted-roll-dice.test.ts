@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import { postedRoll } from '../daggerheart/v2-sheet';
+import { postedRoll } from '../daggerheart/sheet/posted-roll';
 import type { RollMessage } from '../protocol';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { CANCELLED, runRule, type DiceRequest, type Interactions } from './runtime';

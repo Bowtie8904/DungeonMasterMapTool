@@ -14,8 +14,9 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { rollBonus, type ActiveEffect } from './engine';
 import { addHelperDice, helpAllyDie } from './help-ally';
-import { v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollPanel } from './v2-sheet';
+import { v2RollPanel } from './sheet/roll-panel';
 import { openRollDialog, type RollRequest } from './view';
+import { v2HelpAlly, v2HelpChoices, v2HelpDie } from './sheet/sheet-actions';
 
 
 type Source = { id: string; name: string; text?: string; domain?: string; level?: number; recall?: number; automation?: Automation;

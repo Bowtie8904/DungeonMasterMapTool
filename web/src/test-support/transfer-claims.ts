@@ -10,7 +10,7 @@ import { installFakeDom } from './fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import { v2Claim } from '../daggerheart/v2-sheet';
+import { v2Claim } from '../daggerheart/sheet/sheet-actions';
 import { liveCatalog } from './catalog-fixtures';
 
 export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3c-transfer.json', import.meta.url));

@@ -23,9 +23,10 @@ import { mockCharacter, type CharacterSheet, type InventoryItem } from './data';
 import { applyDamage, availableMitigations, computeDamage } from './damage';
 import { armorOverflowHope, syncResources } from './engine';
 import { availableMoves, resolveRest } from './rest';
-import { postedRoll, requestedRollTags } from './v2-sheet';
+import { postedRoll } from './sheet/posted-roll';
 import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/z4-remaining.json';
+import { requestedRollTags } from './sheet/automation-context';
 
 type Holder = { id: string; name: string; feature?: { name: string; text: string }; text?: string; automation?: Automation };
 const entryOf = (text: string, id: string): Holder => structuredClone((JSON.parse(text).entries as Holder[]).find(entry => entry.id === id)!);

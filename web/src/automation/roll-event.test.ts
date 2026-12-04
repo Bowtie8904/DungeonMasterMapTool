@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type DomainCard, type Weapon } from '../daggerheart/data';
 import { rollSourceFor } from '../daggerheart/roll-source';
-import { selectedWeapon, sheetRollEvent } from '../daggerheart/v2-sheet';
+import { selectedWeapon, sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { checkRollContext } from './evaluate';
 import { rollEventContext, rollEventData, rollKind } from './roll-event';
 

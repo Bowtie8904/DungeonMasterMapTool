@@ -17,10 +17,12 @@ import { applyDamage, availableMitigations, computeDamage, type DamageInput } fr
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
 import { dicePoolEffectKeys, dicePoolViews, isPoolDie } from './dice-pool-v2';
 import { evalValue } from './engine';
-import { postedRoll, v2RollTriggers, v2RunAction } from './v2-sheet';
+import { v2RollTriggers } from './sheet/roll-triggers';
 import { renderSheetView, SheetBus } from './view';
 
 import type { Automation } from '../automation/schema';
+import { v2RunAction } from './sheet/sheet-actions';
+import { postedRoll } from './sheet/posted-roll';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

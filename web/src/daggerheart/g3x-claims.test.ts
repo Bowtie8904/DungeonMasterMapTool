@@ -10,7 +10,7 @@ import { installFakeDom } from '../test-support/fake-dom';
 import type { ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { v2Claim } from './v2-sheet';
+import { v2Claim } from './sheet/sheet-actions';
 
 type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
 const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file.replace('.json', '')).entries.find(item => item.id === id)!;

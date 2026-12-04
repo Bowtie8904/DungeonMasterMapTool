@@ -12,7 +12,7 @@ import { applyPeriodResourceResets } from './automation/dispatch';
 import { applyRest, syncDerived } from './engine';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { postedRoll } from './v2-sheet';
+import { postedRoll } from './sheet/posted-roll';
 import { CANCELLED } from '../automation/runtime';
 
 

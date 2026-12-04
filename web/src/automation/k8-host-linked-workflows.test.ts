@@ -11,7 +11,7 @@ import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
-import { postedRoll } from '../daggerheart/v2-sheet';
+import { postedRoll } from '../daggerheart/sheet/posted-roll';
 import type { LinkedActor, RollMessage } from '../protocol';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';

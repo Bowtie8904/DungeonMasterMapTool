@@ -11,7 +11,7 @@ import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { attackDamageContext } from './rollbuttons';
-import { v2DamageRule, v2FollowUp } from './v2-sheet';
+import { v2DamageRule, v2FollowUp } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Feature = { name: string; text: string; automation?: Automation };

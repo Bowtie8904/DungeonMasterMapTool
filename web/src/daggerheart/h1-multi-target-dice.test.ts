@@ -16,7 +16,7 @@ import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
 import { derivedStats, unflooredProficiency } from './engine';
-import { postedRoll } from './v2-sheet';
+import { postedRoll } from './sheet/posted-roll';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Entry = { id: string; name: string; automation: V2Automation };

@@ -3,7 +3,7 @@
 // (refreshUses) and Duneborne's Oasis (a rest report reroll). Contract: "Cross-actor rest operations, casts and rerolls (Z2)" in
 // docs/AUTOMATION_V2_SCHEMA.md.
 import { describe, expect, it, vi } from 'vitest';
-import { v2RestRerolls } from './v2-sheet';
+import { v2RestRerolls } from './sheet/sheet-actions';
 import type { V2CommitRequest } from './automation/surfaces';
 import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/z2-rest.json';

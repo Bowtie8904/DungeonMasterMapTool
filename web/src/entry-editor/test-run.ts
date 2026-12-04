@@ -26,10 +26,7 @@ import { deathActionBlocker } from '../daggerheart/death';
 import { formatActionReport } from '../daggerheart/action-summary';
 import { trackNoun } from '../automation/text-source';
 import { TRAIT_ORDER } from '../daggerheart/data';
-import {
-  chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2OptionTag, v2RollSource,
-  type PostedRoll,
-} from '../daggerheart/v2-sheet';
+import { postedRoll, type PostedRoll } from '../daggerheart/sheet/posted-roll';
 import { sheetActor, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { isObject } from '../core/util/json';
 import type { JsonValue, RollContextData } from '../automation/evaluate';
@@ -57,6 +54,9 @@ import { describeTrigger, summarizeRule, summarizeSteps, summaryNames } from './
 import { STEPS } from './descriptors';
 import { SITUATIONS, TEST_WORDS, words, type SituationId } from './editor-words';
 import { allyOf, SAMPLE_CHARACTERS, SAMPLE_IDS, SAMPLE_SETUP, stageForLevel, type SampleCharacter } from './test-samples';
+import { deathMoveStep, helpStep } from '../daggerheart/sheet/sheet-actions';
+import { chatReport, requestedRollTrait, silentRun, sourceLabels, v2OptionTag,
+  v2RollSource } from '../daggerheart/sheet/automation-context';
 
 // ------------------------------------------------------------------------------------------------------------ catalogs
 
