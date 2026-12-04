@@ -533,6 +533,12 @@ button.share-icon:disabled { opacity: .25; }
 .ee-op { color: var(--muted); }
 .ee-chip { display: inline-block; padding: 2px 8px; border: 1px dashed var(--accent-border); border-radius: 999px; font-size: 12px; }
 .ee-formula, .ee-json { font-family: monospace; width: 100%; box-sizing: border-box; }
+/* The app-wide rule above styles only text and password inputs; the editor's text areas and number/search fields need it too. */
+.ee-editor textarea, .ee-editor input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']) {
+  background: #1f252d; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: inherit;
+}
+.ee-editor textarea:not(.ee-formula):not(.ee-json) { font-family: inherit; }
+.ee-editor input::placeholder, .ee-editor textarea::placeholder { color: var(--muted); }
 .ee-editor input.invalid, .ee-editor textarea.invalid { border-color: #e57373; }
 .ee-editor textarea { width: 100%; box-sizing: border-box; }
 .ee-group { border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; margin: 6px 0; }
