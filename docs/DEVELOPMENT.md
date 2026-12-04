@@ -102,8 +102,8 @@ These rules apply to all new and changed code. Existing code is brought in line 
 
 - Explain what code does and why, as a contract a reader can rely on. Do not narrate history ("previously", "now",
   "as v1 did", "moved from", "the user decided"): that belongs in commit messages.
-- No task or ticket IDs ("Task K8", "G3b2") in code, comments, file names or test names. A plan document may use IDs; the
-  code must make sense without it.
+- No task or ticket IDs ("Task K8", "G3b2") in code, comments, file names or test names (comments are tested, see below).
+  A plan document may use IDs; the code must make sense without it.
 - Do not leave commented-out code. Delete it; git keeps it.
 
 **Names say what a thing is.**
@@ -114,8 +114,8 @@ These rules apply to all new and changed code. Existing code is brought in line 
 
 **Structure.**
 
-- Aim for files under about 800 lines and functions under about 80. When a change would grow a file past that, split
-  the file as part of the change.
+- Production files have at most 800 lines and functions at most 80 (tested, see below). When a change would grow a file
+  past that, split the file as part of the change.
 - Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el`, `button`
   and `openDialog` for DOM, `web/src/core/util/` for JSON guards and number formatting, `automation/step-tree.ts` for
   walking automation steps, `service/JsonMappers` for Jackson, `Tuning` for settings).
@@ -168,6 +168,39 @@ imports it as `TEXT_KEYS`. `production-data-validity.test.ts` and `ProductionDat
   and no production module imports from `web/src/test-support/`, which holds the test fixtures and helpers. Where the engine
   needs the game, the game passes it in: the game registers its text catalog as the engine's `TextSource`
   (`automation/text-source.ts`), and the persisted state's shape and limits live in the engine (`automation/state.ts`).
+
+**Size limits and task IDs are tested.**
+
+Four tests check the conventions above, each well under two seconds. They run with the normal suites (`mvn test`,
+`npm test`) and need no lint tool. Each has an allow-list of the exceptions that existed when it was introduced. The
+allow-lists only shrink: never add an entry or raise a recorded size, fix the code instead.
+
+- **File and function size:** `src/test/java/dmmt/conventions/CodeSizeTest.java` (production Java in `src/main/java`) and
+  `web/src/code-size.test.ts` (production TypeScript in `web/src`, without tests, `test-support/` and `test-setup.ts`)
+  fail when a file has more than 800 lines or a method or function more than 80.
+  - Java is read with a brace scan (`JavaSource`): comments and literals are blanked, then each block directly inside a
+    type is classified by the text before it. A method counts from the line of its name to its closing brace. Constructors
+    count; initializer blocks, enum constant bodies and lambdas do not; methods of anonymous and local classes count
+    towards the enclosing method. Entries are `path#Type.method`, with `~2`, `~3` for later overloads.
+  - TypeScript is parsed with the TypeScript compiler API (`web/src/test-support/typescript-source.ts`). Every function
+    with a body counts, from its first line (without leading comments) to its last. A nested function also counts towards
+    the enclosing one, as in ESLint's `max-lines-per-function`. Entries are `path#outer/inner`; an unnamed function is
+    named after the variable or property it is assigned to, or the call it is passed to (`forEach()`).
+  - The allow-lists are `src/test/resources/code-size-allowlist.txt` (`entry size` per line) and
+    `web/src/code-size-allowlist.json` (`files` and `functions`, entry to size). A listed entry may shrink but not grow.
+    Once it is back within the limit, the test fails until you remove its entry.
+  - **To fix a violation:** split the file or function: extract a helper, a sub-view or a class with one job. Do not raise a
+    recorded size, and do not add an entry. Renaming or moving a listed function changes its entry: remove the old one and
+    keep the new one only if it is still over the limit at no more than the old size.
+- **Task IDs in comments:** `src/test/java/dmmt/conventions/TaskIdCommentTest.java` (`src/main/java` and `src/test/java`)
+  and `web/src/task-id-comments.test.ts` (all of `web/src`) fail on a plan task ID in a comment: "Task K8", "task 3.2", a
+  bare code such as `G3a`, `TX2c` or `DC4`, or a numbered step in parentheses such as `(3.35.2)`. Real names of that shape
+  are exempt (`ID3v2`, `MP3`, `MD5`, `SHA256`, `COM1`, `F1` to `F12`, ...), as are hex colours and comments holding SVG path
+  data. Strings, fixtures and data files are not checked, nor are "v1" mentions.
+  - The allow-lists are `src/test/resources/task-id-allowlist.txt` and `web/src/task-id-allowlist.json`, one entry
+    (`path ID`) per occurrence.
+  - **To fix a violation:** rewrite the comment to say what the code does and why, without the ID, then remove the entry.
+    If a real name trips the check, add it to `NAMES` in both tests.
 
 ## Test data
 
