@@ -39,33 +39,10 @@ Automation v2 changes neither the Online Play protocol version nor the DM Link c
 
 The hosting DM can edit catalog entries during a session with the entry editor of the DM compendium ([user guide](USER_GUIDE.md#19-editing-daggerheart-catalog-entries)); players and their sheets cannot. Each **Save** or **Save as new** drops the host's cached copy of that category, so actions the host runs use the new version at once, and sends `catalogChanged` to every connected client. A player's browser then discards its cached catalog data, reloads its compendium, and flushes and refreshes its open character sheets, so the changed text, numbers and automation show up without anyone reloading the page; tracks, resources, uses and other sheet state are not reset. Players who are offline simply read the new version when they open their sheet. A direct edit of an entry file does not send `catalogChanged`: the DM compendium notices it within a few seconds, but players have to reload their open sheets (see [Live catalog links](DAGGERHEART_DATA.md#live-catalog-links)). Editing adds no message to the protocol and changes neither the Online Play nor the DM Link compatibility version.
 
-## Host capabilities (`hello`)
+## The `hello` message
 
-The host's `hello` message advertises optional boolean capabilities; the browser stores them per connection (`web/src/net.ts`) and resets them on reconnect. The host never reads capabilities from the client. Everything below is the behavior of a newer browser against a host that does not advertise the capability; automation itself is always v2 and runs in the browser, and a capability only says that the host can apply the resulting batch or claim. Unless noted, the browser blocks the action with an "Update the host ..." message.
-
-| Capability | Gates | Without it |
-|---|---|---|
-| `helpAlly` | Help an Ally action | Blocked ("Update the host to use Help an Ally") |
-| `deathMoves` | Death moves | Blocked |
-| `deathMoveOptions` | Expanded death moves and the Risk It All follow-up | Only blaze, avoid and risk are accepted; no follow-up buttons |
-| `keptDice`, `zeroKeptDice` | Damage pools that drop the lowest die, or maximize a die | The damage roll is blocked |
-| `brawlerRolls` | Combo Strike and Exacting (maximum-ones) damage | Blocked |
-| `weaponAutomation` | Weapon damage rules (extra dice, rerolls, conversions) | Blocked, naming the rule |
-| `druidAutomation` | Damage-die rerolls (`rerollBelow`) | Blocked |
-| `seraphAutomation` | Matching-dice damage (Sacred Resonance) | Blocked |
-| `rollMultipliers` | Damage multipliers | Blocked |
-| `boneValorAutomation` | Bone/Valor rest benefits, damage benefits and card rolls | Those actions fail with an "Update the host" error |
-| `domainCardAutomation` (advertised as `domainCardAutomationV3`) | Chat buttons that apply damage actions of domain cards | The buttons are not shown |
-| `partyFeatures` | Per-roll ally claims (`actionBenefits` buttons in chat) | The claim buttons are not shown |
-| `rollRewards` | Claiming a Hope-roll reward from the roll chat card | The claim button is not shown |
-| `chatActionReports` | Browser sends action reports for chat messages | Reports are not sent |
-| `sheetSync` | Host-pushed sheet changes | The browser refreshes sheets itself |
-| `sheetActionResponses`, `sheetPatches`, `sheetActionRebase` | Sheet-action response header, patch updates against the stored sheet version, rebasing incoming-damage and rest requests | The browser uses full requests without the header, patches or rebase |
-| `chatCards`, `transferOffers`, `goldTransfers`, `grabQuantity`, `compendiumChat` | Shared chat cards, inventory links and transfer offers, gold transfers, chosen-quantity grabs, compendium chat links | The matching action is blocked |
-| `playerWhispers`, `measurementColors` | Whispers to other players, measurement colors | No player whisper targets; the color picker is disabled |
-
-Advertised by the host but **not checked by any code today**: `splendorAutomation`, `witchAutomation`, `warriorAutomation`, `sorcererAutomation`, `warlockAutomation`, `bloodAutomation`, `guardianRolls`, `dualityDieBonus`, `glancingBlowDamage`, `specialCardActions` and `domainCardAutomationV2`. The browser accepts them in `hello` but does not store or read them. The map flags (`tokenRotation`, `tokenConditions`, `portalControls`, `mapPings`, `drawingTools`, `measurementTools`) enable the matching map tools. Adding a capability field is additive and does not change `OnlineProtocol.VERSION`.
+The browser client is always served by the host it talks to, so the client never asks which features the host supports and the `hello` message carries no capability flags. It carries the session identity (`protocol`, `playerId`, `playerName`, `accountColor`, `serverTime`, `sessionName`, `sessionId`, `campaignName`, `campaignId`, `paused`) and one role flag: `chatActionReports` is true for a player connection and false for a DM character-sheet connection, which must not send chat action reports. The browser reads it per connection (`web/src/net.ts`) and resets it on reconnect.
 
 ## DM chat page (host-local)
 
-The host also serves a chat page for the DM's own window: `OnlineSessionServer.dmChatUrl()` (`http://127.0.0.1:<port>/?dm-chat=1#<token>`). The token is random for each hosting session, accepted only from the same computer (loopback), sent by the page as `/ws?dm-chat=<token>` or `Authorization: Bearer <token>`, and revoked when hosting stops. It is never part of invites, is not a player and takes no player slot. Over that socket the page receives the DM's chat stream (public messages and whispers to or from the DM, secret rolls with their real values, player action summaries, updates, deletions, card stock) and a 200-message history, and it sends DM commands: chat, `/em` emote as the Gamemaster, rolls (also secret), reaction prompts, gold offers and delete for everyone. Messages, fields, commands and errors: [DM chat page protocol](dm-chat/protocol.md). It changes neither `OnlineProtocol.VERSION` nor the player capabilities.
+The host also serves a chat page for the DM's own window: `OnlineSessionServer.dmChatUrl()` (`http://127.0.0.1:<port>/?dm-chat=1#<token>`). The token is random for each hosting session, accepted only from the same computer (loopback), sent by the page as `/ws?dm-chat=<token>` or `Authorization: Bearer <token>`, and revoked when hosting stops. It is never part of invites, is not a player and takes no player slot. Over that socket the page receives the DM's chat stream (public messages and whispers to or from the DM, secret rolls with their real values, player action summaries, updates, deletions, card stock) and a 200-message history, and it sends DM commands: chat, `/em` emote as the Gamemaster, rolls (also secret), reaction prompts, gold offers and delete for everyone. Messages, fields, commands and errors: [DM chat page protocol](dm-chat/protocol.md). It changes neither `OnlineProtocol.VERSION` nor the player `hello`.

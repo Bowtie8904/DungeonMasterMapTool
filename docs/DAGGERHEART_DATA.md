@@ -632,8 +632,6 @@ remove it.
 Class, subclass, domain, ancestry, weapon, armor and item mechanics are all expressed with the v2 rules and steps
 described above. The behavior of each area (resources and pools, stances, companions, summons, forms, mitigation,
 posted-roll changes, host-linked workflows and so on) is documented in the [schema reference](AUTOMATION_V2_SCHEMA.md). The maintained catalogs remain the source of truth for individual entries.
-The optional `hello` capabilities the host advertises to browser clients (for example `weaponAutomation` or
-`druidAutomation`) gate the newer host workflows; each one is listed in [Online Play](ONLINE_PLAY.md#host-capabilities-hello).
 
 ## Saved automation state
 

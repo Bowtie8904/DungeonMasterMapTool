@@ -311,8 +311,7 @@ an internally inconsistent but structurally valid result and rejection of malfor
 The endpoint and optional chat field are additive to the existing HTTP/WebSocket contracts, so
 `OnlineProtocol.VERSION` remains unchanged. F1's optional `reports` field is part of the same unreleased
 version-1 batch (no released host has the endpoint), so it needs no version change either. `RemoteCompatibility.VERSION` is unchanged because DM
-Link contracts are unaffected. A client against a host without this endpoint receives an actionable
-"update the host" error. Since the staged runtime has no saved sheet revisions or HP healing floor,
+Link contracts are unaffected. Since the staged runtime has no saved sheet revisions or HP healing floor,
 the host checks the values available in the batch against current sheets and independently enforces
 the locked-HP floor; unsaved client-side sheet edits can therefore produce a stale conflict.
 
@@ -593,7 +592,7 @@ operations), so the host has no code of its own for them.
 | `endEffect` on a sheet action, an effect's action or a roll option | a `removeEffect` of the effect's key (its name) after the rule's steps, as v1's `runAction`; an option's removal commits with the roll's other options after the send. On a host-run action (`hostOwned`, `chatBenefits`) it comes first, as v1's host removes it before applying the steps. DM-managed effects stay. A roll trigger's `endEffect` is G2b's. Rejected beside `check` (v1 never reaches it). The row of an option v1 shows as active (`RollOption.effect`) does not end it, as v1 skips the active selection. |
 | `toggleEffect` on a sheet action | a leading `branch hasEffect(<key>, false)` (the second argument leaves out DM-managed effects, as v1 tests only others): `removeEffect` when active, else `applyEffect` (stacking `replaceKey`, as v1's `addEffect`); the cost is paid either way. |
 | `giveFear: 1` / `removeFear: 1` on a roll trigger | `changeFear gain 1` / `require gm.fear >= 1` ("There is no GM Fear to remove.") then `changeFear clear 1`, committed with the rest of the trigger's batch against the campaign's live Fear (since task I5 a gain or clear applies to the live pool and a clear of more Fear than it holds is refused, as v1's host did; see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5)). Any other amount, both fields together, and the fields on a sheet action or option (v1 ignores them) are rejected. |
-| `bloodAutomation` | nothing: v1's flag only made the client ask the host for its Blood capability; every v2 run is a host batch, which an older host refuses with its own "update the host" error. |
+| `bloodAutomation` | nothing: v1's flag only made the client ask the host for its Blood capability; every v2 run is a host batch. |
 
 **Differences from v1.** A removal of an effect that already ended is a no-op (v1's host rejected an option roll whose prepared
 effect had ended). A DM-managed effect of a toggled name is ignored by the toggle in both.
