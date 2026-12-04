@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SourceState } from '../daggerheart/automation-state';
+import type { SourceState } from './state';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from './runtime';
 import { buildBatch, buildRequestBatch, commitBatch, hostCommit, type AutomationBatch } from './batch';
 import type { V2CommitRequest, V2CommitRun } from './surfaces';

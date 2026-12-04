@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSheet, saveSheet } from '../api';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import {
-  AUTOMATION_STATE_VERSION, AutomationStateError, MAX_STATE_ITEMS, MAX_STATE_SOURCES, assignInstanceIds, automationStateProblem, carryInstanceIds,
-  readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState, type SourceState,
-} from './automation-state';
+import { AUTOMATION_STATE_VERSION, AutomationStateError, assignInstanceIds, automationStateProblem, carryInstanceIds,
+  readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem, type Weapon } from './data';
 import type { ActiveEffect } from './engine';
 import { autosave, loadCharacter } from './persist';
@@ -12,6 +10,7 @@ import { syncGeneratedWeapon as syncBrawler } from './generated-weapon';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry, setTransformation, type RulesData } from './rules';
 import type { Automation } from '../automation-v2/schema';
+import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, type SourceState } from '../automation-v2/state';
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api');

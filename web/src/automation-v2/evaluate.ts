@@ -1,4 +1,4 @@
-import type { EntityState } from '../daggerheart/automation-state';
+import type { EntityState } from './state';
 import { ExpressionError, parseExpression, type ExpressionNode } from './expression';
 import { TRACKS as TRACK_NAMES, TRAITS, type DefinitionKind, type Trait, type Track, type Value, type ValueType } from './schema';
 

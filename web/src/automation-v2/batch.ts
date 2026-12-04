@@ -1,7 +1,7 @@
 import { isObject, sameJson } from '../core/util/json';
 import { randomId } from '../random-id';
 import { acceptSheetVersion, ApiError, hostFetch } from '../api';
-import type { SourceKind, SourceState } from '../daggerheart/automation-state';
+import type { SourceKind, SourceState } from './state';
 import type { RollSource } from '../protocol';
 import type { JsonValue } from './evaluate';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from './runtime';

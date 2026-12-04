@@ -11,7 +11,7 @@ import { armorOverflowHope, syncEffectDependencies, type DiceRoll, type RestKind
 import { hpHealingFloor } from './death';
 import { applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
-import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
+import { hasUnassignedV2Row, syncAutomationState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { ruleText } from '../automation-v2/required-texts';
 import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
@@ -20,6 +20,7 @@ import type { ActorSnapshot, JsonValue, RuntimeValue } from '../automation-v2/ev
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry } from './rules';
 import { REFRESH_PERIODS, REST_EVENTS, type Dice, type Expression, type NumberValue, type ResourceRef, type Rule, type Step } from '../automation-v2/schema';
+import { type SourceState } from '../automation-v2/state';
 
 /** The character as the rest started (after the previous rest's locks were released): `event.rest.start`. */
 export interface RestStart { hp: number; stress: number; armor: number; hope: number }

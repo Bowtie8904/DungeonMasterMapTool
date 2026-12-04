@@ -5,7 +5,7 @@
 
 import { isObject } from '../core/util/json';
 import { currentSession } from '../core/session';
-import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_STRING, readAutomationState, sourceInstances,
+import { AUTOMATION_STATE_VERSION, automationMigrationProblems, readAutomationState, sourceInstances,
   type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
 import { companionAvailable, companionRules } from '../daggerheart/companion';
@@ -21,6 +21,7 @@ import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Ru
 import { validateCatalog } from './validate';
 import type { LinkedActor } from '../protocol';
 import { isAutomation } from './schema';
+import { MAX_STATE_STRING } from './state';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
