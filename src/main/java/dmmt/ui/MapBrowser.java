@@ -7,8 +7,6 @@ import dmmt.service.MapTreeFilter;
 import dmmt.service.MultiLevelService;
 import dmmt.service.RecentMaps;
 import dmmt.service.ThumbnailService;
-import dmmt.service.Tuning;
-import javafx.animation.PauseTransition;
 import javafx.css.PseudoClass;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -21,25 +19,18 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.StackPane;
 import javafx.application.Platform;
-import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Clipboard;
-import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
-import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
-import javafx.util.Duration;
-import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
@@ -61,9 +52,6 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import static dmmt.ui.LibraryDragDrop.*;
-import static dmmt.ui.LibraryContextMenu.*;
-import static dmmt.ui.RemoteLibrarySource.*;
 
 /**
  * Left sidebar: map actions plus a file-browser style tree of the map library (folders mirror folders on disk). The
@@ -339,13 +327,13 @@ public class MapBrowser extends VBox
     {
     }
 
-    private static final double THUMB_WIDTH = 48;
-    private static final double THUMB_HEIGHT = 32;
+    static final double THUMB_WIDTH = 48;
+    static final double THUMB_HEIGHT = 32;
     private static final double RECENT_CELL_HEIGHT = 26;
     private static final int RECENT_VISIBLE_ROWS = 5;
-    private static final PseudoClass OPEN_MAP = PseudoClass.getPseudoClass("open-map");
-    private static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
-    private static final PseudoClass MERGE_TARGET = PseudoClass.getPseudoClass("merge-target");
+    static final PseudoClass OPEN_MAP = PseudoClass.getPseudoClass("open-map");
+    static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
+    static final PseudoClass MERGE_TARGET = PseudoClass.getPseudoClass("merge-target");
 
     /**
      * A map (or manifest) online players are on, with the level name for multilevel maps and the players' names
@@ -355,7 +343,7 @@ public class MapBrowser extends VBox
     {
     }
 
-    private Label playerMapBadge(Path file)
+    Label playerMapBadge(Path file)
     {
         if (remote.remoteCatalog != null || file == null) return null;
         Path wanted = file.toAbsolutePath().normalize();
@@ -401,7 +389,7 @@ public class MapBrowser extends VBox
     final Button previousMapButton;
     Path previousMap;
     Entry scannedRoot;
-    private ContextMenu openMenu;
+    ContextMenu openMenu;
 
     public MapBrowser(MapLibraryService library, Host host, RecentMaps recentMaps)
     {
@@ -461,7 +449,7 @@ public class MapBrowser extends VBox
 
         tree.setShowRoot(true);
         tree.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        tree.setCellFactory(view -> new LibraryCell());
+        tree.setCellFactory(view -> new LibraryCell(this));
         VBox.setVgrow(tree, Priority.ALWAYS);
         tree.setOnKeyPressed(event -> {
             TreeItem<Entry> item = tree.getSelectionModel().getSelectedItem();
@@ -832,7 +820,7 @@ public class MapBrowser extends VBox
     /**
      * Number of levels of a multilevel map (once its thumbnail was loaded), else 0.
      */
-    private int levelCount(Path mapFile)
+    int levelCount(Path mapFile)
     {
         Thumbnail cached = thumbnails.get(mapFile.toAbsolutePath().normalize());
         return cached == null ? 0 : cached.levels();
@@ -841,7 +829,7 @@ public class MapBrowser extends VBox
     /**
      * The cached thumbnail, or {@code null} while it is loading (a background load is started) or missing.
      */
-    private Image thumbnailFor(Path mapFile)
+    Image thumbnailFor(Path mapFile)
     {
         if (remote.remoteConnection != null)
             return remote.remoteThumbnail(mapFile);
@@ -967,7 +955,7 @@ public class MapBrowser extends VBox
         return entry.path().toAbsolutePath().normalize().equals(libraryRoot());
     }
 
-    private boolean isOpenMap(Entry entry)
+    boolean isOpenMap(Entry entry)
     {
         Path current = currentMapFile();
         return entry.isMap() && current != null
@@ -1174,252 +1162,4 @@ public class MapBrowser extends VBox
         }
     }
 
-    private final class LibraryCell extends TreeCell<Entry>
-    {
-        private final FontIcon icon = new FontIcon();
-        private final FontIcon placeholder = new FontIcon(MaterialDesignM.MAP_OUTLINE);
-        private final ImageView thumbnailView = new ImageView();
-        private final FontIcon multiLevelBadge = new FontIcon(MaterialDesignL.LAYERS_TRIPLE);
-        private final FontIcon dropBadge = new FontIcon(MaterialDesignL.LAYERS_PLUS);
-        private final StackPane thumbnailBox = new StackPane(placeholder, thumbnailView, multiLevelBadge, dropBadge);
-        private final PauseTransition autoExpand = new PauseTransition(Duration.millis(Tuning.LIBRARY_AUTO_EXPAND_MS.get()));
-        private TreeItem<Entry> observedItem;
-        private final javafx.beans.value.ChangeListener<Boolean> expandedListener =
-                (observable, oldValue, newValue) -> updateFolderIcon();
-
-        LibraryCell()
-        {
-            thumbnailBox.getStyleClass().add("thumbnail-box");
-            thumbnailBox.setMinSize(THUMB_WIDTH, THUMB_HEIGHT);
-            thumbnailBox.setPrefSize(THUMB_WIDTH, THUMB_HEIGHT);
-            thumbnailBox.setMaxSize(THUMB_WIDTH, THUMB_HEIGHT);
-            placeholder.getStyleClass().add("map-icon");
-            multiLevelBadge.getStyleClass().add("multilevel-badge");
-            StackPane.setAlignment(multiLevelBadge, javafx.geometry.Pos.BOTTOM_RIGHT);
-            multiLevelBadge.setVisible(false);
-            dropBadge.getStyleClass().add("merge-drop-badge");
-            dropBadge.setVisible(false);
-            thumbnailView.setFitWidth(THUMB_WIDTH);
-            thumbnailView.setFitHeight(THUMB_HEIGHT);
-            thumbnailView.setPreserveRatio(true);
-            thumbnailView.setSmooth(true);
-            addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
-                if (event.getButton() == MouseButton.SECONDARY && getTreeItem() != null
-                        && tree.getSelectionModel().getSelectedItems().contains(getTreeItem()))
-                {
-                    tree.requestFocus();
-                    event.consume();
-                }
-            });
-            setOnMouseClicked(event -> {
-                Entry entry = getItem();
-                if (entry != null && entry.isMap() && event.getButton() == MouseButton.PRIMARY
-                        && event.getClickCount() == 2)
-                {
-                    openMap(entry.mapFile());
-                    event.consume();
-                }
-            });
-            setOnContextMenuRequested(event -> {
-                if (openMenu != null)
-                {
-                    openMenu.hide();
-                }
-                if (getTreeItem() != null && !tree.getSelectionModel().getSelectedItems().contains(getTreeItem()))
-                {
-                    tree.getSelectionModel().clearSelection();
-                    tree.getSelectionModel().select(getTreeItem());
-                }
-                else if (isEmpty())
-                {
-                    tree.getSelectionModel().clearSelection();
-                }
-                openMenu = contextMenu.buildMenu(isEmpty() ? null : getItem());
-                openMenu.show(this, event.getScreenX(), event.getScreenY());
-                event.consume();
-            });
-
-            setOnDragDetected(event -> {
-                Entry entry = getItem();
-                if (!dragDrop.canStartLibraryDrag(entry, event.getButton()))
-                {
-                    return;
-                }
-                dragDrop.draggedEntries = dragDrop.draggedSelection(getTreeItem());
-                if (dragDrop.draggedEntries.isEmpty())
-                {
-                    return;
-                }
-                Dragboard dragboard = startDragAndDrop(TransferMode.MOVE);
-                ClipboardContent content = new ClipboardContent();
-                content.putString(entry.path().toString());
-                dragboard.setContent(content);
-                if (dragDrop.draggedEntries.size() > 1)
-                {
-                    Label count = new Label(dragDrop.draggedEntries.size() + " items");
-                    count.setStyle("-fx-background-color: #3d3424; -fx-text-fill: white; -fx-padding: 4 10;"
-                                           + " -fx-background-radius: 10;");
-                    dragboard.setDragView(count.snapshot(null, null));
-                }
-                else
-                {
-                    dragboard.setDragView(snapshot(null, null));
-                }
-                event.consume();
-            });
-            setOnDragOver(event -> {
-                if (dragDrop.draggedEntries != null && dragDrop.dropAction(dragDrop.draggedEntries, isEmpty() ? null : getItem()) != null)
-                {
-                    event.acceptTransferModes(TransferMode.MOVE);
-                }
-                event.consume();
-            });
-            setOnDragEntered(event -> {
-                DropAction action = dragDrop.draggedEntries == null ? null : dragDrop.dropAction(dragDrop.draggedEntries, isEmpty() ? null : getItem());
-                if (action == DropAction.MOVE)
-                {
-                    pseudoClassStateChanged(DROP_TARGET, true);
-                    TreeItem<Entry> item = getTreeItem();
-                    if (item != null && item.getValue() != null && item.getValue().isFolder() && !item.isExpanded())
-                    {
-                        autoExpand.setOnFinished(finished -> item.setExpanded(true));
-                        autoExpand.playFromStart();
-                    }
-                }
-                else if (action != null)
-                {
-                    pseudoClassStateChanged(MERGE_TARGET, true);
-                    dropBadge.setIconCode(action == DropAction.MERGE_MULTILEVEL ? MaterialDesignC.CALL_MERGE
-                                                                                : MaterialDesignL.LAYERS_PLUS);
-                    dropBadge.setVisible(true);
-                    setText(getItem().name() + "  —  " + dropHint(action, dragDrop.draggedEntries, getItem()));
-                }
-            });
-            setOnDragExited(event -> {
-                pseudoClassStateChanged(DROP_TARGET, false);
-                clearMergeMark();
-                autoExpand.stop();
-            });
-            setOnDragDropped(event -> {
-                boolean success = false;
-                if (dragDrop.draggedEntries != null)
-                {
-                    java.util.List<Entry> dragged = dragDrop.draggedEntries;
-                    Entry targetEntry = isEmpty() ? null : getItem();
-                    DropAction action = dragDrop.dropAction(dragged, targetEntry);
-                    if (action == DropAction.MOVE)
-                    {
-                        dragDrop.moveAll(dragged, dragDrop.dropFolder(targetEntry));
-                        success = true;
-                    }
-                    else if (action != null)
-                    {
-                        clearMergeMark();
-                        java.util.List<Entry> others = othersThan(dragged, targetEntry);
-                        // After the drag gesture has finished: the host opens a modal dialog.
-                        Platform.runLater(() -> {
-                            if (!remote.dispatchRemote("drop", others, targetEntry.path()))
-                                host.dropMapOnMap(others, targetEntry);
-                        });
-                        success = true;
-                    }
-                }
-                event.setDropCompleted(success);
-                event.consume();
-            });
-            setOnDragDone(event -> dragDrop.draggedEntries = null);
-        }
-
-        private void clearMergeMark()
-        {
-            pseudoClassStateChanged(MERGE_TARGET, false);
-            if (dropBadge.isVisible())
-            {
-                dropBadge.setVisible(false);
-                if (getItem() != null)
-                {
-                    setText(getItem().name());
-                }
-            }
-        }
-
-        @Override
-        protected void updateItem(Entry entry, boolean empty)
-        {
-            super.updateItem(entry, empty);
-            if (observedItem != null)
-            {
-                observedItem.expandedProperty().removeListener(expandedListener);
-                observedItem = null;
-            }
-            pseudoClassStateChanged(OPEN_MAP, false);
-            pseudoClassStateChanged(DROP_TARGET, false);
-            pseudoClassStateChanged(MERGE_TARGET, false);
-            dropBadge.setVisible(false);
-            icon.getStyleClass().removeAll("folder-icon", "map-icon");
-            if (empty || entry == null)
-            {
-                setText(null);
-                setGraphic(null);
-                setTooltip(null);
-                return;
-            }
-            setText(entry.name());
-            if (entry.isFolder())
-            {
-                icon.getStyleClass().add("folder-icon");
-                observedItem = getTreeItem();
-                if (observedItem != null)
-                {
-                    observedItem.expandedProperty().addListener(expandedListener);
-                }
-                updateFolderIcon();
-                setTooltip(null);
-            }
-            else
-            {
-                pseudoClassStateChanged(OPEN_MAP, isOpenMap(entry));
-                Image image = thumbnailFor(entry.mapFile());
-                thumbnailView.setImage(image);
-                placeholder.setVisible(image == null);
-                boolean multiLevel = entry.isMultiLevel();
-                multiLevelBadge.setVisible(multiLevel);
-                String kind = "";
-                if (multiLevel)
-                {
-                    int levels = levelCount(entry.mapFile());
-                    kind = "\nMultilevel map" + (levels > 0 ? " · " + levels + (levels == 1 ? " level" : " levels") : "");
-                }
-                setTooltip(previewTooltip(entry.name() + (isOpenMap(entry) ? " (open)" : "") + kind
-                                                  + "\nDouble-click to open", image));
-                Label playerBadge = playerMapBadge(entry.mapFile());
-                if (playerBadge == null) {
-                    setGraphic(thumbnailBox);
-                } else {
-                    HBox graphic = new HBox(6, thumbnailBox, playerBadge);
-                    graphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-                    setGraphic(graphic);
-                }
-                return;
-            }
-            setGraphic(icon);
-        }
-
-        private void updateFolderIcon()
-        {
-            TreeItem<Entry> item = getTreeItem();
-            if (item == null || item.getValue() == null || !item.getValue().isFolder())
-            {
-                return;
-            }
-            if (isRoot(item.getValue()))
-            {
-                icon.setIconCode(MaterialDesignF.FOLDER_HOME_OUTLINE);
-            }
-            else
-            {
-                icon.setIconCode(item.isExpanded() ? MaterialDesignF.FOLDER_OPEN_OUTLINE : MaterialDesignF.FOLDER_OUTLINE);
-            }
-        }
-    }
 }

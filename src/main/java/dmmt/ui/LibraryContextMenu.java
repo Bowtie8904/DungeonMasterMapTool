@@ -20,6 +20,7 @@ import static dmmt.ui.MapBrowser.*;
  */
 final class LibraryContextMenu {
     private final MapBrowser browser;
+
     LibraryContextMenu(MapBrowser browser) {
         this.browser = browser;
     }
