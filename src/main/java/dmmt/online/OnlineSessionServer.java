@@ -292,9 +292,9 @@ public final class OnlineSessionServer {
         javalin.put("/api/sheet/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.sheetApi::handleSheetSave));
         javalin.post("/api/sheet/{id}/demiplane", session.sheetApi::handleDemiplaneImport);
         javalin.post("/api/feature", ctx -> session.sheets.withSheetOperation(ctx, this::handleFeature));
-        javalin.post("/api/death-move", ctx -> session.sheets.withSheetOperation(ctx, this::handleDeathMove));
-        javalin.get("/api/death-move/{id}", ctx -> session.sheets.withSheetOperation(ctx, this::handleDeathOptions));
-        javalin.post("/api/death-recovery", ctx -> session.sheets.withSheetOperation(ctx, this::handleDeathRecovery));
+        javalin.post("/api/death-move", ctx -> session.sheets.withSheetOperation(ctx, session.deaths::handleDeathMove));
+        javalin.get("/api/death-move/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.deaths::handleDeathOptions));
+        javalin.post("/api/death-recovery", ctx -> session.sheets.withSheetOperation(ctx, session.deaths::handleDeathRecovery));
         javalin.post("/api/roll-reward", ctx -> session.sheets.withSheetOperation(ctx, this::handleRollReward));
         javalin.post("/api/automation/batch", ctx -> session.sheets.withSheetOperation(ctx, this::handleAutomationBatch));
         javalin.post("/api/damage-taken", ctx -> session.sheets.withSheetOperation(ctx, this::handleDamageTaken));
@@ -1014,220 +1014,6 @@ public final class OnlineSessionServer {
 
     public void sheetChanged(String actorId) {
         session.commits.sheetChanged(actorId);
-    }
-
-    void validateDeathSave(ObjectNode saved, ObjectNode previous) {
-        int permanent = previous.path("permanentHp").asInt();
-        if (saved.has("permanentHp") && (!saved.path("permanentHp").isInt() || saved.path("permanentHp").asInt() != permanent))
-            throw new IllegalArgumentException(TextCatalog.sharedText("sheet.blocked.permanentHp"));
-        if (permanent > saved.path("hp").path("slots").asInt())
-            throw new IllegalArgumentException("The HP track cannot have fewer slots than permanently marked HP.");
-        if (previous.has("permanentHp")) saved.set("permanentHp", previous.get("permanentHp"));
-        if (previous.has("spectralBlocked")) saved.set("spectralBlocked", previous.get("spectralBlocked"));
-        saved.remove("pendingDeathRoll");
-        if (previous.path("pendingDeathRoll").isObject()
-                && saved.path("hp").path("on").asInt() >= previous.path("hp").path("on").asInt()
-                && saved.path("stress").path("on").asInt() >= previous.path("stress").path("on").asInt())
-            saved.set("pendingDeathRoll", previous.get("pendingDeathRoll"));
-        int rest = DeathMoves.integer(saved, "longRestRevision", previous.path("longRestRevision").asInt());
-        int oldRest = previous.path("longRestRevision").asInt();
-        if (rest < oldRest || (long) rest > (long) oldRest + 1)
-            throw new IllegalArgumentException("Refresh the sheet before reporting another long rest.");
-        if (saved.has("longRestRevision") || previous.has("longRestRevision")) saved.put("longRestRevision", rest);
-        boolean completedRest = rest == oldRest + 1
-                || saved.path("shortRestsInRow").asInt() == previous.path("shortRestsInRow").asInt() + 1
-                && saved.path("shortRestsInRow").asInt() <= 3;
-        if (!completedRest) {
-            for (JsonNode effect : previous.path("effects")) {
-                if (effect.path("lockedHp").asInt() <= 0) continue;
-                boolean retained = false;
-                for (JsonNode current : saved.path("effects"))
-                    if (effect.path("id").equals(current.path("id")) && effect.equals(current)) retained = true;
-                if (!retained) throw new IllegalArgumentException(TextCatalog.sharedText("sheet.blocked.lockedHp", Map.of("effect", effect.path("name").asText())));
-            }
-        }
-        if (saved.path("resources").has("death-mask")) {
-            int tokens = DeathMoves.integer(saved.path("resources"), "death-mask", 0);
-            if (tokens > 4) throw new IllegalArgumentException(TextCatalog.sharedText("sheet.blocked.deathMask"));
-        }
-    }
-
-    List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
-        return deathSources(sheet, new ArrayList<>());
-    }
-
-    /** The death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
-    List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
-        Path directory = host.compendiumDirectory();
-        HostCatalog.Snapshot catalogs = directory == null ? null : session.sheets.catalogs();
-        if (catalogs != null) catalogs.requireReadable();
-        List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation, problems);
-        JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
-        if (copycat != null && copycat.path("borrowedCard").isObject()) {
-            String name = copycat.path("borrowedCard").path("card").path("name").asText();
-            String key = "card:Copycat/" + name;
-            // A borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
-            String instance = copycat.path("instanceId").asText("");
-            DeathMoves.Source borrowed = DeathMoves.source(key, name, session.sheets.featureSource(sheet, key).path("automation"), copycat, "domain-cards",
-                    instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
-            if (borrowed != null) sources.add(borrowed);
-        }
-        for (String problem : problems) LOG.warning("Death moves: " + problem);
-        return sources;
-    }
-
-    /**
-     * The sheet's death-move sources other than Copycat's borrowed card, read this way: with a
-     * compendium folder only the catalog copy counts, found by name in file order ({@code catalogByName}, null without a
-     * folder, when the stored copy is read), so a hand-added row's stored {@code deathMove} does not count. The copy is read
-     * through SourceAutomation: a v2 copy's death-move declaration, which wins over a stored copy as any catalog copy
-     * does ({@link DeathMoves#source}; an invalid v2 copy or a leftover version-1 copy is left out with its problem).
-     */
-    static List<DeathMoves.Source> deathSources(JsonNode sheet, Function<String, JsonNode> catalogByName) {
-        return deathSources(sheet, catalogByName, new ArrayList<>());
-    }
-
-    static List<DeathMoves.Source> deathSources(JsonNode sheet, Function<String, JsonNode> catalogByName, List<String> problems) {
-        List<DeathMoves.Source> sources = new ArrayList<>();
-        for (String field : List.of("features", "heritage", "loadout", "activeArmor", "inventory")) {
-            JsonNode values = sheet.path(field);
-            Iterable<JsonNode> entries = values.isArray() ? values : values.isObject() ? List.of(values) : List.of();
-            for (JsonNode entry : entries) {
-                if ("inventory".equals(field) && entry.path("qty").asInt() <= 0) continue;
-                String name = entry.path("name").asText();
-                String kind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
-                        : "inventory".equals(field) ? "item" : "feat";
-                String category = "loadout".equals(field) ? "domain-cards" : "activeArmor".equals(field) ? "armor"
-                        : "inventory".equals(field) ? ("consumable".equals(entry.path("type").asText()) ? "consumables" : "items")
-                        : featureCategory(entry);
-                String sourceKind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
-                        : "inventory".equals(field) ? "item" : "heritage".equals(field) ? "heritage" : "feature";
-                DeathMoves.Source source = DeathMoves.source(kind + ":" + name, name,
-                        catalogByName == null ? entry.path("automation") : catalogByName.apply(name), entry, category,
-                        entry.path("instanceId").asText(""), sourceKind, problems);
-                if (source != null) sources.add(source);
-            }
-        }
-        return sources;
-    }
-
-    private synchronized void handleDeathOptions(Context ctx) {
-        String playerId = session.players.requirePlayer(ctx);
-        if (playerId == null) return;
-        try {
-            Campaign.Actor actor = session.sheets.ownedActor(playerId, ctx.pathParam("id"));
-            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
-            List<String> problems = new ArrayList<>();
-            List<DeathMoves.Source> sources = deathSources(sheet, problems);
-            json(ctx, 200, DeathMoves.options(sheet, sources, problems));
-        } catch (IllegalArgumentException e) {
-            json(ctx, 400, errorBody(e.getMessage()));
-        } catch (IOException e) {
-            json(ctx, 500, errorBody("Could not load death-move options. Check the host's Daggerheart configurations."));
-        }
-    }
-
-    private synchronized void handleDeathRecovery(Context ctx) {
-        String playerId = session.players.requirePlayer(ctx);
-        if (playerId == null) return;
-        if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
-            json(ctx, 413, errorBody("Death recovery request is too large."));
-            return;
-        }
-        try {
-            JsonNode request = MAPPER.readTree(ctx.body());
-            if (request == null || !request.isObject() || !request.path("roll").isObject())
-                throw new IllegalArgumentException("Invalid death recovery request.");
-            Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
-            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
-            ObjectNode roll = session.dice.findHistoryRoll(request.path("roll"));
-            if (!playerId.equals(roll.path("fromId").asText()) || !actor.getId().equals(roll.path("actorId").asText()))
-                throw new IllegalArgumentException("Only the character who made this death roll can resolve it.");
-            JsonNode pending = sheet.path("pendingDeathRoll");
-            if (!pending.isObject() || pending.path("id").asLong(-1) != roll.path("id").asLong()
-                    || pending.path("ts").asLong(-1) != roll.path("ts").asLong())
-                throw new IllegalArgumentException("That death roll is no longer pending.");
-            DeathMoves.Source undying = deathSources(sheet).stream().filter(s -> "undying".equals(s.kind())).findFirst().orElse(null);
-            DeathMoves.recover(sheet, roll, request, undying);
-            session.commits.commitFeatureSheets(Map.of(actor.getId(), sheet), roll);
-            session.commits.sendFeatureState(actor, sheet);
-            session.dice.broadcastRollUpdate(roll);
-            session.sheetApi.actionResponse(ctx, playerId, actor);
-        } catch (JsonProcessingException e) {
-            json(ctx, 400, errorBody("Invalid death recovery request."));
-        } catch (IllegalArgumentException e) {
-            json(ctx, 400, errorBody(e.getMessage()));
-        } catch (IOException e) {
-            json(ctx, 500, errorBody("Could not save the death recovery."));
-        }
-    }
-
-    private synchronized void handleDeathMove(Context ctx) {
-        String playerId = session.players.requirePlayer(ctx);
-        if (playerId == null) return;
-        if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
-            json(ctx, 413, errorBody("Death move request is too large."));
-            return;
-        }
-        try {
-            JsonNode request = MAPPER.readTree(ctx.body());
-            if (request == null || !request.isObject())
-                throw new IllegalArgumentException("Invalid death move request.");
-            if (campaign() == null) throw new IllegalArgumentException("No online session is running.");
-            Campaign.Actor actor = campaign().actor(request.path("actorId").asText());
-            if (actor == null || !playerId.equals(actor.getOwnerId())) {
-                json(ctx, 403, errorBody("Not your actor."));
-                return;
-            }
-            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
-            String move = request.path("move").asText();
-            Map<String, ObjectNode> normalized = new LinkedHashMap<>();
-            normalized.put(actor.getId(), sheet);
-            List<String> pendingReports = session.commits.normalizeDeathChanges(normalized);
-            if (!pendingReports.isEmpty()) {
-                ObjectNode report = session.commits.deathStateMessage(playerId, campaign().player(playerId).getName(), actor.getName(), pendingReports);
-                session.commits.persistFeatureSheets(normalized, report, true);
-                for (var entry : normalized.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-                session.chat.deliver(report, null, false);
-                if (sheet.path("hp").path("on").asInt() < sheet.path("hp").path("slots").asInt()) {
-                    session.sheetApi.actionResponse(ctx, playerId, actor);
-                    return;
-                }
-            }
-            DeathMoves.Result result = DeathMoves.take(sheet, request, deathSources(sheet), session.dice.diceRandom);
-            ObjectNode message;
-            if (result.dice() == null) {
-                message = session.chat.chatMessage(playerId, campaign().player(playerId).getName(), null,
-                        ChatReportMarkers.actionReport(TextCatalog.sharedText("death.reportTitle", Map.of("label", result.title())), actor.getName(),
-                                List.of(TextTemplates.otherActorLine(actor.getName(), result.consequence()))));
-                message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
-            } else {
-                ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
-                        .put("source", TextCatalog.sharedText("death.rollSource")).put("text", result.consequence());
-                message = featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
-                message.put("from", session.chat.chatName(playerId, campaign().player(playerId).getName()));
-                if (List.of("risk", "avoid").contains(move)) message.put("deathMove", move);
-                message.putObject("featureRoll").put("name", result.title()).put("result", result.dice().total())
-                        .put("consequence", result.consequence());
-                message.set("breakdown", MAPPER.valueToTree(DiceRoller.breakdown(result.dice(), result.contributions(), 2)));
-                if (result.deathResult() != null) {
-                    message.set("deathResult", result.deathResult());
-                    message.put("outcome", result.deathResult().path("outcome").asText());
-                    if (!"fear".equals(result.deathResult().path("outcome").asText()) || result.deathResult().path("undying").asBoolean())
-                        sheet.putObject("pendingDeathRoll").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
-                }
-            }
-            session.commits.commitFeatureSheets(Map.of(actor.getId(), sheet), message, true);
-            session.commits.sendFeatureState(actor, sheet);
-            session.chat.deliver(message, null, false);
-            session.sheetApi.actionResponse(ctx, playerId, actor);
-        } catch (JsonProcessingException e) {
-            json(ctx, 400, errorBody("Invalid death move request."));
-        } catch (IllegalArgumentException e) {
-            json(ctx, 400, errorBody(e.getMessage()));
-        } catch (IOException e) {
-            json(ctx, 500, errorBody("Could not save the death move."));
-        }
     }
 
     private synchronized void handleCopycatCandidates(Context ctx) {
@@ -2614,7 +2400,7 @@ public final class OnlineSessionServer {
         return benefits;
     }
 
-    private static String featureCategory(JsonNode feature) {
+    static String featureCategory(JsonNode feature) {
         JsonNode linked = feature.path("catalog").path("category");
         return linked.isTextual() && Set.of("ancestries", "classes", "communities", "transformations").contains(linked.asText())
                 ? linked.asText() : "classes";
@@ -3424,7 +3210,7 @@ public final class OnlineSessionServer {
         return message;
     }
 
-    private ObjectNode featureRollMessage(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result) {
+    ObjectNode featureRollMessage(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result) {
         String sourceName = source.path("name").asText();
         ObjectNode out = MAPPER.createObjectNode().put("id", session.chat.nextChatId()).put("type", "roll")
                 .put("ts", System.currentTimeMillis()).put("fromId", actor.getOwnerId())

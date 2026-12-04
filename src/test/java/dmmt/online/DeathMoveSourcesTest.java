@@ -60,7 +60,7 @@ class DeathMoveSourcesTest {
     }
 
     private static List<DeathMoves.Source> sources(ObjectNode sheet) {
-        return OnlineSessionServer.deathSources(sheet, (java.util.function.Function<String, JsonNode>) null);
+        return DeathMoveService.deathSources(sheet, (java.util.function.Function<String, JsonNode>) null);
     }
 
     /** The sheet without the use records, which v1 keeps in {@code usage} and v2 in its saved automation state. */
@@ -129,7 +129,7 @@ class DeathMoveSourcesTest {
             for (JsonNode step : rule.path("steps"))
                 if ("deathMove".equals(step.path("type").asText()) && step.has("kind")) ((ObjectNode) step).put("kind", "lifeWard");
         List<String> problems = new java.util.ArrayList<>();
-        List<DeathMoves.Source> sources = OnlineSessionServer.deathSources(v2, null, problems);
+        List<DeathMoves.Source> sources = DeathMoveService.deathSources(v2, null, problems);
         assertEquals(8, sources.size());
         assertTrue(sources.stream().noneMatch(source -> source.name().equals("Battle-Hardened")));
         assertEquals(1, problems.size());

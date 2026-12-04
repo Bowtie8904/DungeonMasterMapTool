@@ -38,6 +38,7 @@ final class SessionContext {
     final SheetCommits commits;
     final LinkedActorCopies linked;
     final SheetService sheetApi;
+    final DeathMoveService deaths;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -58,6 +59,7 @@ final class SessionContext {
         this.commits = new SheetCommits(this);
         this.linked = new LinkedActorCopies(this);
         this.sheetApi = new SheetService(this);
+        this.deaths = new DeathMoveService(this);
     }
 
     Campaign campaign() {

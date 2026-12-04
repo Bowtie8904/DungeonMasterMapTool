@@ -220,7 +220,7 @@ final class SheetService extends SessionService {
                 }
                 setSheetName(saved, name);
                 boolean renamed = !name.equals(actor.getName());
-                server().validateDeathSave(saved, previous);
+                deaths().validateDeathSave(saved, previous);
                 LinkedGrants.validateSave(saved, previous);
                 if (!saved.has("scars") && previous.has("scars"))
                     saved.set("scars", previous.get("scars"));

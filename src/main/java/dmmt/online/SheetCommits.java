@@ -126,7 +126,7 @@ final class SheetCommits extends SessionService {
      * when it cannot be read: no such source any more, or a catalog that cannot be read, which never fails the save.
      */
     String spectralEndedLine(ObjectNode previous, String name) {
-        return spectralEndedLine(() -> server().deathSources(previous), name);
+        return spectralEndedLine(() -> deaths().deathSources(previous), name);
     }
 
     /** The death-move sources of a sheet, read from the catalogs (which may fail to read). */
