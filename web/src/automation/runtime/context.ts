@@ -63,7 +63,7 @@ export interface WorkflowState {
   pools?: Record<string, number>;
 }
 
-export const CANCELLED: unique symbol = Symbol('automation-v2.cancelled');
+export const CANCELLED: unique symbol = Symbol('automation.cancelled');
 export type Answer<T> = T | typeof CANCELLED | Promise<T | typeof CANCELLED>;
 
 export interface ChoiceRequest { prompt: string; options: { id: string; label: string }[]; min: number; max: number; binding?: string }
