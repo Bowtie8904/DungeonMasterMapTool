@@ -208,7 +208,7 @@ final class MultiLevelController {
         if (app.state.getMultiLevelFile() == null) {
             return;
         }
-        app.commitTextEdit();
+        app.textEditing.commitTextEdit();
         app.mapSession.switchToMap(app.state.getMultiLevelFile(), levelId);
     }
 

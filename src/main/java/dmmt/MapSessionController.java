@@ -155,7 +155,7 @@ final class MapSessionController {
             return;
         }
         if (app.localApiRoutes.isActionRunning()) {
-            app.commitTextEdit();
+            app.textEditing.commitTextEdit();
             if (app.state.getProjectFile() == null && hasContent(app.state.getProject())) {
                 throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
             }
@@ -179,7 +179,7 @@ final class MapSessionController {
     void handleSave() {
         app.finishNudge();
         if (app.remoteWorkspaceReplica != null) {
-            app.commitTextEdit();
+            app.textEditing.commitTextEdit();
             if (app.remoteSaveLink == null) {
                 app.status("The host save service is unavailable.");
             } else if (app.remoteWorkspaceReplica.accepted() == null) {

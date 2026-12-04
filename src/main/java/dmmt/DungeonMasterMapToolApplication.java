@@ -510,9 +510,9 @@ public class DungeonMasterMapToolApplication extends Application {
     private FogMask.Snapshot fogBeforeSnapshot;
     private FogMask.Snapshot lightDragFogBefore;
     private FogMask.Snapshot tokenDragFogBefore;
-    private BitSet roomBarrier;
+    BitSet roomBarrier;
     private long roomBarrierSignature;
-    private RoomFillService.Result roomPreview;
+    RoomFillService.Result roomPreview;
     boolean roomHidePreview;
     boolean hoverInsideCanvas;
     boolean geometryPreviewHover;
@@ -538,34 +538,16 @@ public class DungeonMasterMapToolApplication extends Application {
     ColorPicker overlayColorPicker;
     Slider overlayAlphaSlider;
     ToggleButton overlayPlayerToggle;
-    private static final String PREF_TEXT_FONT_SIZE = "text.fontSize";
-    private static final String PREF_TEXT_COLOR = "text.textColor";
-    private static final String PREF_TEXT_BACKGROUND = "text.backgroundColor";
-    private static final String PREF_TEXT_BORDER = "text.borderColor";
-    private static final String PREF_TEXT_ROTATION = "text.rotation";
-    private static final int TEXT_HANDLE_COUNT = 8;
-    private TextBoxEditor textEditor;
-    String editingTextId;
-    private boolean editingTextIsNew;
-    private DmProject.TextBox editingTextBefore;
-    private DmProject.TextBox draftText;
-    private double textStartX;
-    private double textStartY;
-    private boolean draggingText;
-    private int resizingTextHandle = -1;
-    private DmProject.TextBox textDragBefore;
-    private double textLastX;
-    private double textLastY;
     private CopiedItems CopiedItems;
-    private Spinner<Integer> textSizeSpinner;
-    private ColorPicker textColorPicker;
-    private ColorPicker textBackgroundPicker;
-    private ColorPicker textBorderPicker;
-    private ToggleButton textLayerToggle;
+    Spinner<Integer> textSizeSpinner;
+    ColorPicker textColorPicker;
+    ColorPicker textBackgroundPicker;
+    ColorPicker textBorderPicker;
+    ToggleButton textLayerToggle;
     private ToggleButton effectAnimationsToggle;
     private ToggleButton lightFlickerToggle;
-    private ToggleButton textPlayerToggle;
-    private ToggleButton textAutoSizeToggle;
+    ToggleButton textPlayerToggle;
+    ToggleButton textAutoSizeToggle;
     private Button removeLightButton;
     private final java.util.List<Button> lightRevealButtons = new java.util.ArrayList<>();
     private Button deleteTextButton;
@@ -738,7 +720,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
         @Override
         public void commitTextEdit() {
-            DungeonMasterMapToolApplication.this.commitTextEdit();
+            textEditing.commitTextEdit();
         }
 
         @Override
@@ -791,7 +773,7 @@ public class DungeonMasterMapToolApplication extends Application {
         FogService.setCellsPerGrid(preferences.getInt(PREF_FOG_CELLS_PER_GRID, FogService.DEFAULT_CELLS_PER_GRID));
         CanvasMapRenderer.setFogSoftness(preferences.getDouble(PREF_FOG_SOFTNESS, CanvasMapRenderer.DEFAULT_FOG_SOFTNESS));
         CanvasMapRenderer.setFogFadeEnabled(preferences.getBoolean(PREF_FOG_FADE, true));
-        CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(preferences.getInt(PREF_TEXT_ROTATION, 0), 90));
+        CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(preferences.getInt(TextEditing.PREF_TEXT_ROTATION, 0), 90));
         targetFps = clampFps(preferences.getInt(PREF_FPS_TARGET, DEFAULT_FPS_TARGET));
         animationFps = clampFps(preferences.getInt(PREF_FPS_ANIMATION, DEFAULT_FPS_ANIMATION));
         CanvasMapRenderer.setAnimationFps(animationFps);
@@ -824,11 +806,11 @@ public class DungeonMasterMapToolApplication extends Application {
         dmFogMaskCanvas.setMouseTransparent(true);
         dmFogCanvas = new Canvas(1280, 800);
         dmFogCanvas.setMouseTransparent(true);
-        textEditor = new TextBoxEditor();
-        initTextEditor();
+        textEditing.textEditor = new TextBoxEditor();
+        textEditing.initTextEditor();
         StackPane center = new StackPane(dmBaseCanvas, dmFloorEffectsCanvas, dmTokenCanvas, dmBrightCoreCanvas, dmAmbientCanvas, dmCanvas,
                 dmLightningCanvas, dmWeatherCanvas, dmForegroundCanvas,
-                dmFogMaskCanvas, dmFogCanvas, textEditor.node());
+                dmFogMaskCanvas, dmFogCanvas, textEditing.textEditor.node());
         for (Canvas layer : List.of(dmFloorEffectsCanvas, dmTokenCanvas, dmWeatherCanvas, dmLightningCanvas, dmForegroundCanvas)) {
             layer.setMouseTransparent(true);
             layer.widthProperty().bind(center.widthProperty());
@@ -1031,7 +1013,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     || event.isShiftDown() || event.isMetaDown() || event.isShortcutDown()) {
                 return;
             }
-            if (scene.getFocusOwner() instanceof TextInputControl || textEditor.isFocused()) return;
+            if (scene.getFocusOwner() instanceof TextInputControl || textEditing.textEditor.isFocused()) return;
             onlineController.setPaused(!onlineController.paused());
             event.consume();
         });
@@ -1040,7 +1022,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (number == 0 || event.isControlDown() || event.isAltDown()
                     || event.isShiftDown() || event.isMetaDown()) return;
             if (embeddedContentHasFocus(scene)
-                    || scene.getFocusOwner() instanceof TextInputControl || textEditor.isFocused()) return;
+                    || scene.getFocusOwner() instanceof TextInputControl || textEditing.textEditor.isFocused()) return;
             if (state.getActiveTool() != EditorTool.SELECT || laserToolActive || interactionInProgress()) return;
             if (onlinePanel == null) return;
             javafx.scene.Node focus = scene.getFocusOwner();
@@ -1054,7 +1036,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 event.consume();
                 return;
             }
-            if (textEditor.isFocused()) {
+            if (textEditing.textEditor.isFocused()) {
                 return;
             }
             if (event.isControlDown() && event.getCode() == KeyCode.Z) {
@@ -1141,8 +1123,8 @@ public class DungeonMasterMapToolApplication extends Application {
                     deleteGroup();
                 } else if (findToken(state.getSelectedTokenId()) != null) {
                     removeToken(state.getSelectedTokenId());
-                } else if (findTextBox(state.getSelectedTextId()) != null) {
-                    deleteSelectedText();
+                } else if (textEditing.findTextBox(state.getSelectedTextId()) != null) {
+                    textEditing.deleteSelectedText();
                 } else if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
                     overlayEditing.deleteSelectedOverlay();
                 } else if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
@@ -1654,32 +1636,32 @@ public class DungeonMasterMapToolApplication extends Application {
         textLayerToggle.setSelected(true);
         textLayerToggle.setOnAction(e -> {
             if (!syncingControls) {
-                setTextLayerVisible(textLayerToggle.isSelected());
+                textEditing.setTextLayerVisible(textLayerToggle.isSelected());
             }
         });
-        deleteTextButton = Icons.button(MaterialDesignD.DELETE_OUTLINE, "Delete the selected text box (Del)", this::deleteSelectedText);
+        deleteTextButton = Icons.button(MaterialDesignD.DELETE_OUTLINE, "Delete the selected text box (Del)", textEditing::deleteSelectedText);
         Region textSpacer = new Region();
         HBox.setHgrow(textSpacer, Priority.ALWAYS);
         textAutoSizeToggle = Icons.toggle(MaterialDesignA.ARROW_EXPAND_ALL,
                 "Auto-size: the selected text box grows and shrinks to fit its text");
         textAutoSizeToggle.setOnAction(e -> {
             if (!syncingControls) {
-                setTextAutoSize(textAutoSizeToggle.isSelected());
+                textEditing.setTextAutoSize(textAutoSizeToggle.isSelected());
             }
         });
         Button rotateTextLeft = Icons.button(MaterialDesignR.ROTATE_LEFT,
                 "Rotate all text boxes 90° counter-clockwise on the player view only (the DM view is not affected)",
-                () -> rotateTexts(-1));
+                () -> textEditing.rotateTexts(-1));
         Button rotateTextRight = Icons.button(MaterialDesignR.ROTATE_RIGHT,
                 "Rotate all text boxes 90° clockwise on the player view only (the DM view is not affected)",
-                () -> rotateTexts(1));
+                () -> textEditing.rotateTexts(1));
         textPlayerToggle = Icons.toggle(MaterialDesignA.ACCOUNT_GROUP_OUTLINE,
                 "Players see the selected text box - turn off for DM-only notes");
         textPlayerToggle.setSelected(true);
         textPlayerToggle.setOnAction(e -> {
-            if (!syncingControls && findTextBox(state.getSelectedTextId()) != null && !findTextBox(state.getSelectedTextId()).isRoomLabel()) {
+            if (!syncingControls && textEditing.findTextBox(state.getSelectedTextId()) != null && !textEditing.findTextBox(state.getSelectedTextId()).isRoomLabel()) {
                 boolean value = textPlayerToggle.isSelected();
-                executeTextChange(value ? "Show text box to players" : "Hide text box from players", state.getSelectedTextId(),
+                textEditing.executeTextChange(value ? "Show text box to players" : "Hide text box from players", state.getSelectedTextId(),
                         b -> b.setPlayerVisible(value));
             }
         });
@@ -1704,37 +1686,37 @@ public class DungeonMasterMapToolApplication extends Application {
         });
         textSizeSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (!syncingControls && newValue != null) {
-                applyTextFontSize(newValue);
+                textEditing.applyTextFontSize(newValue);
             }
         });
         textColorPicker = new ColorPicker(Color.web(DmProject.DEFAULT_TEXT_COLOR));
         Icons.tooltip(textColorPicker, "Text color — applies to the selected text while typing, or to new text");
         textColorPicker.setOnAction(e -> {
             if (!syncingControls) {
-                applyTextColor(OverlayEditing.toHex(textColorPicker.getValue()));
+                textEditing.applyTextColor(OverlayEditing.toHex(textColorPicker.getValue()));
             }
         });
         textBackgroundPicker = new ColorPicker(Color.web(DmProject.DEFAULT_TEXT_BACKGROUND));
         Icons.tooltip(textBackgroundPicker, "Text box background color (light gray by default)");
         textBackgroundPicker.setOnAction(e -> {
             if (!syncingControls) {
-                applyTextBoxStyle("Change text background", b -> b.setBackgroundColor(toRgba(textBackgroundPicker.getValue())));
+                textEditing.applyTextBoxStyle("Change text background", b -> b.setBackgroundColor(TextEditing.toRgba(textBackgroundPicker.getValue())));
             }
         });
         textBorderPicker = new ColorPicker(Color.TRANSPARENT);
         Icons.tooltip(textBorderPicker, "Text box border color (transparent by default)");
         textBorderPicker.setOnAction(e -> {
             if (!syncingControls) {
-                applyTextBoxStyle("Change text border", b -> b.setBorderColor(toRgba(textBorderPicker.getValue())));
+                textEditing.applyTextBoxStyle("Change text border", b -> b.setBorderColor(TextEditing.toRgba(textBorderPicker.getValue())));
             }
         });
         Button noFill = Icons.button(MaterialDesignC.CLOSE_CIRCLE_OUTLINE, "No background", () -> {
             textBackgroundPicker.setValue(Color.TRANSPARENT);
-            applyTextBoxStyle("Change text background", b -> b.setBackgroundColor(DmProject.TRANSPARENT));
+            textEditing.applyTextBoxStyle("Change text background", b -> b.setBackgroundColor(DmProject.TRANSPARENT));
         });
         Button noBorder = Icons.button(MaterialDesignC.CLOSE_CIRCLE_OUTLINE, "No border", () -> {
             textBorderPicker.setValue(Color.TRANSPARENT);
-            applyTextBoxStyle("Change text border", b -> b.setBorderColor(DmProject.TRANSPARENT));
+            textEditing.applyTextBoxStyle("Change text border", b -> b.setBorderColor(DmProject.TRANSPARENT));
         });
         HBox textSizeRow = row(Icons.icon(MaterialDesignF.FORMAT_SIZE), textSizeSpinner,
                 Icons.icon(MaterialDesignF.FORMAT_COLOR_TEXT), textColorPicker, rotateTextLeft, rotateTextRight);
@@ -2987,13 +2969,13 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         Cursor cursor;
-        if (panningDmCamera || draggingLight || draggingLayer || overlayEditing.draggingOverlay || draggingText || draggingToken || draggingPlayerViewport
+        if (panningDmCamera || draggingLight || draggingLayer || overlayEditing.draggingOverlay || textEditing.draggingText || draggingToken || draggingPlayerViewport
                 || draggingGroup) {
             cursor = Cursor.CLOSED_HAND;
         } else if (rotatingToken) {
             cursor = Cursor.CLOSED_HAND;
-        } else if (resizingTextHandle >= 0) {
-            cursor = textResizeCursor(resizingTextHandle);
+        } else if (textEditing.resizingTextHandle >= 0) {
+            cursor = textEditing.textResizeCursor(textEditing.resizingTextHandle);
         } else if (resizingLayer || overlayEditing.resizingOverlay || resizingToken) {
             cursor = Cursor.SE_RESIZE;
         } else if (pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT) {
@@ -3027,12 +3009,12 @@ public class DungeonMasterMapToolApplication extends Application {
             return Cursor.HAND;
         }
         if (state.getProject().isTextLayerVisible()) {
-            DmProject.TextBox selectedText = findTextBox(state.getSelectedTextId());
-            int handle = selectedText == null ? -1 : pickTextHandle(selectedText, worldX, worldY, zoom);
+            DmProject.TextBox selectedText = textEditing.findTextBox(state.getSelectedTextId());
+            int handle = selectedText == null ? -1 : textEditing.pickTextHandle(selectedText, worldX, worldY, zoom);
             if (handle >= 0) {
-                return textResizeCursor(handle);
+                return textEditing.textResizeCursor(handle);
             }
-            if (pickTextBox(worldX, worldY) != null) {
+            if (textEditing.pickTextBox(worldX, worldY) != null) {
                 return Cursor.OPEN_HAND;
             }
         }
@@ -3654,7 +3636,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.setOnMousePressed(event -> {
             if (onlinePanel != null) onlinePanel.partyDock().closeUnlessPinned();
             hideBrushSizeLabel();
-            commitTextEdit();
+            textEditing.commitTextEdit();
             lastMouseX = event.getX();
             lastMouseY = event.getY();
             DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
@@ -3687,15 +3669,15 @@ public class DungeonMasterMapToolApplication extends Application {
                     showLightContextMenu(light, event.getScreenX(), event.getScreenY());
                     return;
                 }
-                DmProject.TextBox textBox = rightClickCancelCandidate ? null : pickTextBox(world.x(), world.y());
+                DmProject.TextBox textBox = rightClickCancelCandidate ? null : textEditing.pickTextBox(world.x(), world.y());
                 if (textBox != null) {
                     state.setSelectedTokenId(null);
                     state.setSelectedTextId(textBox.getId());
                     state.setSelectedOverlayId(null);
                     state.setSelectedLayer(null);
                     state.setSelectedLight(null);
-                    syncTextControls(textBox);
-                    showTextContextMenu(textBox, event.getScreenX(), event.getScreenY());
+                    textEditing.syncTextControls(textBox);
+                    textEditing.showTextContextMenu(textBox, event.getScreenX(), event.getScreenY());
                     return;
                 }
                 DmProject.OverlayShape shape = rightClickCancelCandidate ? null : overlayEditing.pickOverlay(world.x(), world.y(), camera.getZoom());
@@ -3750,7 +3732,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             if (state.getActiveTool() == EditorTool.ROOM_LABEL) {
-                placeRoomLabel(world.x(), world.y());
+                textEditing.placeRoomLabel(world.x(), world.y());
                 return;
             }
 
@@ -3783,7 +3765,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (state.getActiveTool() == EditorTool.TEXT) {
-                pressWithTextTool(world.x(), world.y());
+                textEditing.pressWithTextTool(world.x(), world.y());
                 return;
             }
 
@@ -3897,7 +3879,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (pressTextWithSelectTool(world.x(), world.y(), camera.getZoom(), event.getClickCount())) {
+            if (textEditing.pressTextWithSelectTool(world.x(), world.y(), camera.getZoom(), event.getClickCount())) {
                 return;
             }
             state.setSelectedTextId(null);
@@ -4058,29 +4040,29 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draftText != null) {
-                updateTextDraft(world.x(), world.y());
+            if (textEditing.draftText != null) {
+                textEditing.updateTextDraft(world.x(), world.y());
                 return;
             }
 
-            if (draggingText) {
-                DmProject.TextBox moving = findTextBox(state.getSelectedTextId());
+            if (textEditing.draggingText) {
+                DmProject.TextBox moving = textEditing.findTextBox(state.getSelectedTextId());
                 if (moving != null) {
-                    if (!same(world.x(), textLastX) || !same(world.y(), textLastY)) {
+                    if (!same(world.x(), textEditing.textLastX) || !same(world.y(), textEditing.textLastY)) {
                         moving.setRoomLabelAnchored(false);
                     }
-                    moving.setX(moving.getX() + world.x() - textLastX);
-                    moving.setY(moving.getY() + world.y() - textLastY);
+                    moving.setX(moving.getX() + world.x() - textEditing.textLastX);
+                    moving.setY(moving.getY() + world.y() - textEditing.textLastY);
                 }
-                textLastX = world.x();
-                textLastY = world.y();
+                textEditing.textLastX = world.x();
+                textEditing.textLastY = world.y();
                 return;
             }
 
-            if (resizingTextHandle >= 0) {
-                DmProject.TextBox resizing = findTextBox(state.getSelectedTextId());
-                if (resizing != null && textDragBefore != null) {
-                    resizeText(resizing, textDragBefore, resizingTextHandle, world.x(), world.y());
+            if (textEditing.resizingTextHandle >= 0) {
+                DmProject.TextBox resizing = textEditing.findTextBox(state.getSelectedTextId());
+                if (resizing != null && textEditing.textDragBefore != null) {
+                    textEditing.resizeText(resizing, textEditing.textDragBefore, textEditing.resizingTextHandle, world.x(), world.y());
                 }
                 return;
             }
@@ -4208,8 +4190,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draftText != null) {
-                finishTextDraft();
+            if (textEditing.draftText != null) {
+                textEditing.finishTextDraft();
                 return;
             }
 
@@ -4218,14 +4200,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draggingText || resizingTextHandle >= 0) {
-                DmProject.TextBox changed = findTextBox(state.getSelectedTextId());
-                if (changed != null && textDragBefore != null && !textDragBefore.equals(changed)) {
-                    recordTextChange(draggingText ? "Move text" : "Resize text", changed.getId(), textDragBefore, cloneText(changed));
+            if (textEditing.draggingText || textEditing.resizingTextHandle >= 0) {
+                DmProject.TextBox changed = textEditing.findTextBox(state.getSelectedTextId());
+                if (changed != null && textEditing.textDragBefore != null && !textEditing.textDragBefore.equals(changed)) {
+                    textEditing.recordTextChange(textEditing.draggingText ? "Move text" : "Resize text", changed.getId(), textEditing.textDragBefore, textEditing.cloneText(changed));
                 }
-                draggingText = false;
-                resizingTextHandle = -1;
-                textDragBefore = null;
+                textEditing.draggingText = false;
+                textEditing.resizingTextHandle = -1;
+                textEditing.textDragBefore = null;
                 return;
             }
 
@@ -4389,7 +4371,7 @@ public class DungeonMasterMapToolApplication extends Application {
         overlayEditing.updateEffectStyleControls();
         updateSelectionControls();
         renderDmPointerOverlay();
-        updateTextEditorPlacement();
+        textEditing.updateTextEditorPlacement();
         FrameProfiler.lap("dm tools/ui", toolsStart);
     }
 
@@ -4409,7 +4391,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
                 java.util.Objects.hashCode(state.getSelectedLayer()), isImageLayerLocked(),
                 java.util.Objects.hashCode(overlayEditing.findOverlay(state.getSelectedOverlayId())),
-                java.util.Objects.hashCode(findTextBox(state.getSelectedTextId())), editingTextId, state.getProject().isTextLayerVisible(),
+                java.util.Objects.hashCode(textEditing.findTextBox(state.getSelectedTextId())), textEditing.editingTextId, state.getProject().isTextLayerVisible(),
                 java.util.Objects.hashCode(findToken(state.getSelectedTokenId())), List.copyOf(state.getGroupKeys()),
                 state.getGroupKeys().isEmpty() ? 0 : java.util.Objects.hash(state.getProject().getImageLayers(), state.getProject().getTextBoxes(),
                         state.getProject().getOverlays(), state.getProject().getTokens()),
@@ -4429,7 +4411,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         key = java.util.Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
         boolean dynamic = state.getActiveTool() != EditorTool.SELECT || resizingToken || rotatingToken || overlayEditing.draftOverlay != null || wallEditing.draftWall != null
-                || draftText != null || fogDragging || marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
+                || textEditing.draftText != null || fogDragging || marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
                 || !state.getProject().getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
         if (!dynamic && key.equals(dmOverlayKey)) {
             return;
@@ -4447,7 +4429,7 @@ public class DungeonMasterMapToolApplication extends Application {
         playerWindow.drawLaser(fogGc, dmFogCanvas, state.getProject().getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
         drawSelectionHandle(fogGc);
         overlayEditing.drawOverlaySelection(fogGc);
-        drawTextSelection(fogGc);
+        textEditing.drawTextSelection(fogGc);
         drawTokenSelection(fogGc);
         drawGroupSelection(fogGc);
         drawToolPreview(fogGc);
@@ -4720,7 +4702,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     boolean interactionInProgress() {
         return draggingToken || resizingToken || rotatingToken || draggingLayer || resizingLayer || draggingLight || fogDragging || overlayEditing.draggingOverlay || overlayEditing.resizingOverlay
-                || draggingText || resizingTextHandle >= 0 || draftText != null
+                || textEditing.draggingText || textEditing.resizingTextHandle >= 0 || textEditing.draftText != null
                 || draggingPlayerViewport || panningDmCamera
                 || (wallEditing.draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
                 || overlayEditing.draftOverlay != null;
@@ -5243,20 +5225,20 @@ public class DungeonMasterMapToolApplication extends Application {
         updateCanvasCursor();
     }
 
-    private void setActiveTool(EditorTool tool) {
+    void setActiveTool(EditorTool tool) {
         finishTokenDrag();
         state.setSelectedTokenId(null);
         finishPlayerViewportDrag();
         hideBrushSizeLabel();
-        commitTextEdit();
+        textEditing.commitTextEdit();
         clearGroup();
-        if (draftText != null) {
-            DmProject.TextBox abandoned = draftText;
+        if (textEditing.draftText != null) {
+            DmProject.TextBox abandoned = textEditing.draftText;
             state.getProject().getTextBoxes().remove(abandoned);
         }
-        draftText = null;
-        draggingText = false;
-        resizingTextHandle = -1;
+        textEditing.draftText = null;
+        textEditing.draggingText = false;
+        textEditing.resizingTextHandle = -1;
         state.setActiveTool(tool == null ? EditorTool.SELECT : tool);
         if (state.getActiveTool().isAoeTool()) {
             state.setSelectedOverlayId(null);
@@ -5269,10 +5251,10 @@ public class DungeonMasterMapToolApplication extends Application {
         geometryPreviewHover = false;
         if (state.getActiveTool() == EditorTool.TEXT || state.getActiveTool() == EditorTool.ROOM_LABEL) {
             if (!state.getProject().isTextLayerVisible()) {
-                setTextLayerVisible(true);
+                textEditing.setTextLayerVisible(true);
             }
             state.setSelectedTextId(null);
-            loadTextSettingsIntoControls();
+            textEditing.loadTextSettingsIntoControls();
         }
         if (state.getActiveTool().isWallTool() && !renderer.isWallLayerVisible()) {
             wallEditing.setWallLayerVisible(true);
@@ -5353,7 +5335,7 @@ public class DungeonMasterMapToolApplication extends Application {
         syncControlsFromProject();
     }
 
-    private RoomFillService.Result roomAt(double worldX, double worldY) {
+    RoomFillService.Result roomAt(double worldX, double worldY) {
         FogMask mask = state.getProject().getFog().getMask();
         if (mask == null) {
             return null;
@@ -5404,7 +5386,7 @@ public class DungeonMasterMapToolApplication extends Application {
         FogMask mask = state.getProject().getFog().getMask();
         boolean labelPreview = state.getActiveTool() == EditorTool.ROOM_LABEL;
         if (!hoverInsideCanvas || (labelPreview && !geometryPreviewHover) || mask == null
-                || editingTextId != null || pingArmed || laserToolActive
+                || textEditing.editingTextId != null || pingArmed || laserToolActive
                 || panningDmCamera || (!labelPreview && !state.getProject().getFog().isEnabled())) {
             return;
         }
@@ -5938,7 +5920,7 @@ public class DungeonMasterMapToolApplication extends Application {
         multiLevel.levelPreviews.clear();
         finishNudge();
         finishPlayerViewportDrag();
-        commitTextEdit();
+        textEditing.commitTextEdit();
         if (playerWindow.frozenPlayerProject == null) {
             playerWindow.capturePlayerTransition();
         }
@@ -5972,9 +5954,9 @@ public class DungeonMasterMapToolApplication extends Application {
         overlayEditing.draggingOverlay = false;
         overlayEditing.resizingOverlay = false;
         state.setSelectedTextId(null);
-        draftText = null;
-        draggingText = false;
-        resizingTextHandle = -1;
+        textEditing.draftText = null;
+        textEditing.draggingText = false;
+        textEditing.resizingTextHandle = -1;
         fogDragging = false;
         editorHistory.clearStacks();
         editorHistory.bumpVersion();
@@ -5982,7 +5964,7 @@ public class DungeonMasterMapToolApplication extends Application {
         mapSession.savedFingerprint = mapSession.fingerprintOrNull(state.getProject());
         syncControlsFromProject();
         if (state.getActiveTool() == EditorTool.TEXT) {
-            loadTextSettingsIntoControls();
+            textEditing.loadTextSettingsIntoControls();
         }
         if (mapBrowser != null) {
             mapBrowser.updateCurrentMap();
@@ -6081,7 +6063,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return Math.max(Tuning.TEXT_MIN_FONT.get(), Tuning.TEXT_MAX_FONT.get());
     }
 
-    private static int clampFontSize(int size) {
+    static int clampFontSize(int size) {
         return Math.max(textMinFont(), Math.min(textMaxFont(), size));
     }
 
@@ -6160,7 +6142,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** The texture, border and light controls do not apply to pen lines; light also needs a light-emitting texture. */
     /** Enables buttons that act on a selection only while such an element is selected. */
-    private void updateSelectionControls() {
+    void updateSelectionControls() {
         if (removeLightButton == null || textPlayerToggle == null) {
             return;
         }
@@ -6168,7 +6150,7 @@ public class DungeonMasterMapToolApplication extends Application {
         removeLightButton.setDisable(!lightsSelected);
         lightRevealButtons.forEach(button -> button.setDisable(!lightsSelected));
         deleteEffectButton.setDisable(overlayEditing.findOverlay(state.getSelectedOverlayId()) == null);
-        DmProject.TextBox text = findTextBox(state.getSelectedTextId());
+        DmProject.TextBox text = textEditing.findTextBox(state.getSelectedTextId());
         deleteTextButton.setDisable(text == null);
         textAutoSizeToggle.setDisable(text == null);
         boolean roomLabel = text != null && text.isRoomLabel();
@@ -6189,488 +6171,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Text boxes ----
 
-    private void initTextEditor() {
-        textEditor.setOnContentChanged(() -> {
-            DmProject.TextBox box = findTextBox(editingTextId);
-            if (box != null) {
-                box.setRuns(textEditor.runs());
-                if (box.isAutoSize()) {
-                    fitTextBox(box);
-                    updateTextEditorPlacement();
-                }
-            }
-        });
-        textEditor.setOnCaretStyleChanged((size, color) -> syncTextStyleControls(size, color));
-        textEditor.setOnFinish(this::commitTextEdit);
-    }
-
-    private void showTextContextMenu(DmProject.TextBox box, double screenX, double screenY) {
-        String id = box.getId();
-        ContextMenu menu = new ContextMenu();
-        CheckMenuItem visible = new CheckMenuItem("Visible to players");
-        visible.setSelected(box.isPlayerVisible());
-        visible.setOnAction(e -> {
-            boolean value = visible.isSelected();
-            executeTextChange(value ? "Show text box to players" : "Hide text box from players", id, b -> b.setPlayerVisible(value));
-            DmProject.TextBox current = findTextBox(id);
-            if (current != null) {
-                syncTextControls(current);
-            }
-        });
-        if (!box.isRoomLabel()) {
-            menu.getItems().add(visible);
-        }
-        MenuItem edit = new MenuItem("Edit text");
-        edit.setOnAction(e -> beginTextEdit(box, false));
-        MenuItem delete = new MenuItem("Delete text");
-        delete.setOnAction(e -> deleteSelectedText());
-        menu.getItems().addAll(edit, delete);
-        hideLightMenu();
-        activeLightMenu = menu;
-        menu.setOnHidden(e -> {
-            if (activeLightMenu == menu) {
-                activeLightMenu = null;
-            }
-        });
-        menu.show(dmCanvas, screenX, screenY);
-    }
-
-    private DmProject.TextBox findTextBox(String id) {
-        if (id == null) {
-            return null;
-        }
-        return state.getProject().getTextBoxes().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
-    }
-
-    private DmProject.TextBox cloneText(DmProject.TextBox source) {
-        List<DmProject.TextRun> runs = new java.util.ArrayList<>();
-        for (DmProject.TextRun run : source.getRuns()) {
-            runs.add(DmProject.TextRun.builder().text(run.getText()).fontSize(run.getFontSize()).color(run.getColor()).build());
-        }
-        return DmProject.TextBox.builder()
-                .id(source.getId())
-                .x(source.getX())
-                .y(source.getY())
-                .width(source.getWidth())
-                .height(source.getHeight())
-                .runs(runs)
-                .backgroundColor(source.getBackgroundColor())
-                .borderColor(source.getBorderColor())
-                .autoSize(source.isAutoSize())
-                .playerVisible(source.isPlayerVisible())
-                .roomLabel(source.isRoomLabel())
-                .roomLabelAnchored(source.isRoomLabelAnchored())
-                .roomLabelCenterX(source.getRoomLabelCenterX())
-                .roomLabelCenterY(source.getRoomLabelCenterY())
-                .build();
-    }
-
-    /** Fits an auto-size box to its text; while editing, an empty box is sized for the typing font. */
-    private void fitTextBox(DmProject.TextBox box) {
-        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
-        int emptySize = editingTextId != null && editingTextId.equals(box.getId())
-                ? textEditor.typingSize() : textSizeSpinner.getValue();
-        renderer.fitTextBox(box, Tuning.TEXT_AUTO_MAX_CELLS.get() * cell, emptySize);
-    }
-
-    private void setTextAutoSize(boolean enabled) {
-        applyTextBoxStyle("Toggle text auto-size", box -> {
-            box.setAutoSize(enabled);
-            if (enabled) {
-                fitTextBox(box);
-            }
-        });
-        if (editingTextId != null) {
-            updateTextEditorPlacement();
-        }
-    }
-
-    private DmProject.TextBox cloneTextOrNull(DmProject.TextBox source) {
-        return source == null ? null : cloneText(source);
-    }
-
-    /** Sets the text box to the given state, inserting it if missing, or removes it when state is null. */
-    private void applyTextState(String id, DmProject.TextBox state) {
-        if (id.equals(editingTextId)) {
-            editingTextId = null;
-            editingTextBefore = null;
-            textEditor.hide();
-            renderer.setEditingTextBoxId(null);
-        }
-        List<DmProject.TextBox> boxes = this.state.getProject().getTextBoxes();
-        int index = -1;
-        for (int i = 0; i < boxes.size(); i++) {
-            if (id.equals(boxes.get(i).getId())) {
-                index = i;
-                break;
-            }
-        }
-        if (state == null) {
-            if (index >= 0) {
-                boxes.remove(index);
-            }
-            if (id.equals(this.state.getSelectedTextId())) {
-                this.state.setSelectedTextId(null);
-            }
-            return;
-        }
-        DmProject.TextBox copy = cloneText(state);
-        if (index >= 0) {
-            boxes.set(index, copy);
-        } else {
-            boxes.add(copy);
-        }
-    }
-
-    private void recordTextChange(String label, String id, DmProject.TextBox before, DmProject.TextBox after) {
-        DmProject.TextBox beforeCopy = cloneTextOrNull(before);
-        DmProject.TextBox afterCopy = cloneTextOrNull(after);
-        editorHistory.push(new EditorHistory.Action(
-                label,
-                () -> applyTextState(id, afterCopy),
-                () -> applyTextState(id, beforeCopy)
-        ));
-    }
-
-    private void executeTextChange(String label, String id, Consumer<DmProject.TextBox> mutator) {
-        DmProject.TextBox box = findTextBox(id);
-        if (box == null) {
-            return;
-        }
-        DmProject.TextBox before = cloneText(box);
-        mutator.accept(box);
-        if (box.isAutoSize()) {
-            fitTextBox(box);
-        }
-        if (!before.equals(box)) {
-            recordTextChange(label, id, before, cloneText(box));
-        }
-    }
-
-    private DmProject.TextBox pickTextBox(double worldX, double worldY) {
-        if (!state.getProject().isTextLayerVisible()) {
-            return null;
-        }
-        List<DmProject.TextBox> boxes = state.getProject().getTextBoxes();
-        for (int i = boxes.size() - 1; i >= 0; i--) {
-            DmProject.TextBox box = boxes.get(i);
-            if (worldX >= box.getX() && worldX <= box.getX() + box.getWidth()
-                    && worldY >= box.getY() && worldY <= box.getY() + box.getHeight()) {
-                return box;
-            }
-        }
-        return null;
-    }
-
-    /** Handle order: NW, N, NE, E, SE, S, SW, W. */
-    private double[] textHandlePosition(DmProject.TextBox box, int handle) {
-        double left = box.getX();
-        double top = box.getY();
-        double right = left + box.getWidth();
-        double bottom = top + box.getHeight();
-        double midX = (left + right) / 2.0;
-        double midY = (top + bottom) / 2.0;
-        return switch (handle) {
-            case 0 -> new double[]{left, top};
-            case 1 -> new double[]{midX, top};
-            case 2 -> new double[]{right, top};
-            case 3 -> new double[]{right, midY};
-            case 4 -> new double[]{right, bottom};
-            case 5 -> new double[]{midX, bottom};
-            case 6 -> new double[]{left, bottom};
-            default -> new double[]{left, midY};
-        };
-    }
-
-    private void rotateTexts(int steps) {
-        int turns = TextBoxGeometry.normalize(CanvasMapRenderer.getTextQuarterTurns() + steps);
-        CanvasMapRenderer.setTextQuarterTurns(turns);
-        preferences.putInt(PREF_TEXT_ROTATION, turns * 90);
-        status("Text boxes rotated to " + turns * 90 + "° on the player view.");
-    }
-
-    private int pickTextHandle(DmProject.TextBox box, double worldX, double worldY, double zoom) {
-        double reach = Tuning.TEXT_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
-        int best = -1;
-        double bestDistance = reach;
-        for (int handle = 0; handle < TEXT_HANDLE_COUNT; handle++) {
-            double[] p = textHandlePosition(box, handle);
-            double d = distance(worldX, worldY, p[0], p[1]);
-            if (d <= bestDistance) {
-                bestDistance = d;
-                best = handle;
-            }
-        }
-        return best;
-    }
-
-    private Cursor textResizeCursor(int handle) {
-        return switch (handle) {
-            case 0 -> Cursor.NW_RESIZE;
-            case 1 -> Cursor.N_RESIZE;
-            case 2 -> Cursor.NE_RESIZE;
-            case 3 -> Cursor.E_RESIZE;
-            case 4 -> Cursor.SE_RESIZE;
-            case 5 -> Cursor.S_RESIZE;
-            case 6 -> Cursor.SW_RESIZE;
-            default -> Cursor.W_RESIZE;
-        };
-    }
-
-    private void resizeText(DmProject.TextBox box, DmProject.TextBox original, int handle, double worldX, double worldY) {
-        boolean moveLeft = handle == 0 || handle == 6 || handle == 7;
-        boolean moveRight = handle == 2 || handle == 3 || handle == 4;
-        boolean moveTop = handle == 0 || handle == 1 || handle == 2;
-        boolean moveBottom = handle == 4 || handle == 5 || handle == 6;
-        double left = original.getX();
-        double top = original.getY();
-        double right = left + original.getWidth();
-        double bottom = top + original.getHeight();
-        if (moveLeft) {
-            left = Math.min(worldX, right - Tuning.TEXT_MIN_BOX.get());
-        }
-        if (moveRight) {
-            right = Math.max(worldX, left + Tuning.TEXT_MIN_BOX.get());
-        }
-        if (moveTop) {
-            top = Math.min(worldY, bottom - Tuning.TEXT_MIN_BOX.get());
-        }
-        if (moveBottom) {
-            bottom = Math.max(worldY, top + Tuning.TEXT_MIN_BOX.get());
-        }
-        box.setAutoSize(false);
-        box.setX(left);
-        box.setY(top);
-        box.setWidth(right - left);
-        box.setHeight(bottom - top);
-        box.recenterRoomLabel();
-    }
-
-    private boolean pressTextWithSelectTool(double worldX, double worldY, double zoom, int clickCount) {
-        if (!state.getProject().isTextLayerVisible()) {
-            return false;
-        }
-        DmProject.TextBox selected = findTextBox(state.getSelectedTextId());
-        if (selected != null) {
-            int handle = pickTextHandle(selected, worldX, worldY, zoom);
-            if (handle >= 0) {
-                resizingTextHandle = handle;
-                textDragBefore = cloneText(selected);
-                return true;
-            }
-        }
-        DmProject.TextBox hit = pickTextBox(worldX, worldY);
-        if (hit == null) {
-            return false;
-        }
-        state.setSelectedTextId(hit.getId());
-        state.setSelectedOverlayId(null);
-        state.setSelectedLayer(null);
-        state.setSelectedLight(null);
-        syncTextControls(hit);
-        if (clickCount >= 2) {
-            beginTextEdit(hit, false);
-            return true;
-        }
-        draggingText = true;
-        textDragBefore = cloneText(hit);
-        textLastX = worldX;
-        textLastY = worldY;
-        return true;
-    }
-
-    private void pressWithTextTool(double worldX, double worldY) {
-        DmProject.TextBox hit = pickTextBox(worldX, worldY);
-        state.setSelectedOverlayId(null);
-        state.setSelectedLayer(null);
-        state.setSelectedLight(null);
-        if (hit != null) {
-            state.setSelectedTextId(hit.getId());
-            syncTextControls(hit);
-            beginTextEdit(hit, false);
-            return;
-        }
-        DmProject.TextBox box = DmProject.TextBox.builder()
-                .id("text-" + UUID.randomUUID())
-                .x(worldX)
-                .y(worldY)
-                .backgroundColor(toRgba(textBackgroundPicker.getValue()))
-                .borderColor(toRgba(textBorderPicker.getValue()))
-                .build();
-        textStartX = worldX;
-        textStartY = worldY;
-        state.getProject().getTextBoxes().add(box);
-        state.setSelectedTextId(box.getId());
-        draftText = box;
-    }
-
-    private void placeRoomLabel(double worldX, double worldY) {
-        if (!state.getProject().isTextLayerVisible()) {
-            setTextLayerVisible(true);
-        }
-        RoomFillService.Result room = roomAt(worldX, worldY);
-        FogMask mask = state.getProject().getFog().getMask();
-        double[] position = mask == null ? new double[]{worldX, worldY}
-                : RoomFillService.labelPosition(mask, roomBarrier, room, worldX, worldY);
-        DmProject.TextBox box = DmProject.TextBox.builder()
-                .id("text-" + UUID.randomUUID()).x(position[0]).y(position[1])
-                .roomLabel(true).playerVisible(false).autoSize(true)
-                .roomLabelAnchored(true).roomLabelCenterX(position[0]).roomLabelCenterY(position[1])
-                .backgroundColor(Tuning.ROOM_LABEL_BACKGROUND_COLOR.get())
-                .borderColor(Tuning.ROOM_LABEL_BORDER_COLOR.get()).build();
-        state.getProject().getTextBoxes().add(box);
-        state.setSelectedTextId(box.getId());
-        state.setSelectedOverlayId(null);
-        state.setSelectedLayer(null);
-        state.setSelectedLight(null);
-        syncTextControls(box);
-        syncTextStyleControls(clampFontSize(Tuning.ROOM_LABEL_FONT_SIZE.get()), Tuning.ROOM_LABEL_TEXT_COLOR.get());
-        beginTextEdit(box, true);
-        updateSelectionControls();
-    }
-
-    private void updateTextDraft(double worldX, double worldY) {
-        DmProject.TextBox box = draftText;
-        box.setX(Math.min(textStartX, worldX));
-        box.setY(Math.min(textStartY, worldY));
-        box.setWidth(Math.abs(worldX - textStartX));
-        box.setHeight(Math.abs(worldY - textStartY));
-    }
-
-    private void finishTextDraft() {
-        DmProject.TextBox box = draftText;
-        draftText = null;
-        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
-        if (box.getWidth() < 30 && box.getHeight() < 30) {
-            box.setX(textStartX);
-            box.setY(textStartY);
-            box.setAutoSize(true);
-            fitTextBox(box);
-        } else {
-            box.setWidth(Math.max(Tuning.TEXT_MIN_BOX.get(), box.getWidth()));
-            box.setHeight(Math.max(Tuning.TEXT_MIN_BOX.get(), box.getHeight()));
-        }
-        beginTextEdit(box, true);
-    }
-
-    private void beginTextEdit(DmProject.TextBox box, boolean isNew) {
-        commitTextEdit();
-        roomPreview = null;
-        geometryPreviewHover = false;
-        editingTextId = box.getId();
-        editingTextIsNew = isNew;
-        editingTextBefore = isNew ? null : cloneText(box);
-        state.setSelectedTextId(box.getId());
-        renderer.setEditingTextBoxId(box.getId());
-        textEditor.setBoxColors(box.getBackgroundColor(), box.getBorderColor());
-        int typingSize = isNew && box.isRoomLabel() ? Tuning.ROOM_LABEL_FONT_SIZE.get() : textSizeSpinner.getValue();
-        textEditor.show(box.getRuns(), typingSize, OverlayEditing.toHex(textColorPicker.getValue()));
-        if (box.isAutoSize()) {
-            fitTextBox(box);
-        }
-        syncingControls = true;
-        try {
-            textAutoSizeToggle.setSelected(box.isAutoSize());
-            textPlayerToggle.setSelected(box.isPlayerVisible());
-        } finally {
-            syncingControls = false;
-        }
-        updateSelectionControls();
-        updateTextEditorPlacement();
-        syncTextStyleControls(textEditor.typingSize(), textEditor.typingColor());
-        status("Editing text — Esc or click outside to finish. Change size and color with the Text controls.");
-    }
-
-    /** Writes the editor content into its box, records one undo step, and closes the editor. */
-    void commitTextEdit() {
-        if (editingTextId == null) {
-            return;
-        }
-        roomPreview = null;
-        geometryPreviewHover = false;
-        String id = editingTextId;
-        boolean isNew = editingTextIsNew;
-        DmProject.TextBox before = editingTextBefore;
-        List<DmProject.TextRun> runs = textEditor.runs();
-        editingTextId = null;
-        editingTextBefore = null;
-        editingTextIsNew = false;
-        textEditor.hide();
-        renderer.setEditingTextBoxId(null);
-        if (dmCanvas != null) {
-            dmCanvas.requestFocus();
-        }
-        DmProject.TextBox box = findTextBox(id);
-        if (box == null) {
-            return;
-        }
-        box.setRuns(runs);
-        if (isNew) {
-            if (runs.isEmpty()) {
-                state.getProject().getTextBoxes().remove(box);
-                state.setSelectedTextId(null);
-            } else {
-                recordTextChange("Add text", id, null, cloneText(box));
-                rememberTextSettings();
-            }
-        } else if (before != null && !before.equals(box)) {
-            recordTextChange("Edit text", id, before, cloneText(box));
-        }
-    }
-
-    private void updateTextEditorPlacement() {
-        if (editingTextId == null) {
-            return;
-        }
-        DmProject.TextBox box = findTextBox(editingTextId);
-        if (box == null) {
-            editingTextId = null;
-            textEditor.hide();
-            renderer.setEditingTextBoxId(null);
-            return;
-        }
-        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-        textEditor.place(
-                renderer.worldToScreenX(box.getX(), dmCanvas.getWidth(), camera),
-                renderer.worldToScreenY(box.getY(), dmCanvas.getHeight(), camera),
-                box.getWidth(), box.getHeight(), camera.getZoom());
-    }
-
-    private void deleteSelectedText() {
-        DmProject.TextBox box = findTextBox(state.getSelectedTextId());
-        if (box == null) {
-            return;
-        }
-        commitTextEdit();
-        DmProject.TextBox before = cloneText(box);
-        applyTextState(box.getId(), null);
-        recordTextChange("Delete text", before.getId(), before, null);
-        status("Deleted text box.");
-    }
-
-    private void setTextLayerVisible(boolean visible) {
-        commitTextEdit();
-        state.getProject().setTextLayerVisible(visible);
-        if (textLayerToggle != null && textLayerToggle.isSelected() != visible) {
-            syncingControls = true;
-            try {
-                textLayerToggle.setSelected(visible);
-            } finally {
-                syncingControls = false;
-            }
-        }
-        if (!visible) {
-            state.setSelectedTextId(null);
-            draggingText = false;
-            resizingTextHandle = -1;
-            if (state.getActiveTool() == EditorTool.TEXT) {
-                setActiveTool(EditorTool.SELECT);
-            }
-        }
-        updateCanvasCursor();
-        status(visible ? "Text layer shown." : "Text layer hidden for DM and players.");
-    }
-
     /** Keys of the copyable items (lights, text boxes, effect shapes) in the current selection. */
     private java.util.List<String> copyableKeys() {
         pruneGroup();
@@ -6682,7 +6182,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
                 keys.add(groupKey("light", state.getSelectedLight().getId()));
             }
-            if (findTextBox(state.getSelectedTextId()) != null) {
+            if (textEditing.findTextBox(state.getSelectedTextId()) != null) {
                 keys.add(groupKey("text", state.getSelectedTextId()));
             }
             if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
@@ -6720,7 +6220,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } else if (key.startsWith("light:")) {
                 content.lights.add(cloneLight(findLightById(id)));
             } else if (key.startsWith("text:")) {
-                content.texts.add(cloneText(findTextBox(id)));
+                content.texts.add(textEditing.cloneText(textEditing.findTextBox(id)));
             } else {
                 content.overlays.add(overlayEditing.cloneOverlay(overlayEditing.findOverlay(id)));
             }
@@ -6753,9 +6253,9 @@ public class DungeonMasterMapToolApplication extends Application {
         if (content == null || content.isEmpty()) {
             return false;
         }
-        commitTextEdit();
+        textEditing.commitTextEdit();
         if (!content.texts.isEmpty() && !state.getProject().isTextLayerVisible()) {
-            setTextLayerVisible(true);
+            textEditing.setTextLayerVisible(true);
         }
         DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double targetDx = (hoverInsideCanvas ? hoverWorldX : camera.getX()) - content.centerX;
@@ -6780,7 +6280,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         java.util.List<DmProject.TextBox> texts = new java.util.ArrayList<>();
         for (DmProject.TextBox source : content.texts) {
-            DmProject.TextBox copy = cloneText(source);
+            DmProject.TextBox copy = textEditing.cloneText(source);
             copy.setRoomLabelAnchored(false);
             copy.setId("text-" + UUID.randomUUID());
             copy.setX(copy.getX() + dx);
@@ -6827,14 +6327,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
             overlays.forEach(shape -> overlayEditing.applyOverlayState(shape.getId(), shape));
-            texts.forEach(box -> applyTextState(box.getId(), box));
+            texts.forEach(box -> textEditing.applyTextState(box.getId(), box));
         };
         Runnable undo = () -> {
             tokens.forEach(token -> applyTokenState(token.getId(), null));
             lights.forEach(light -> state.getProject().getLighting().getLights()
                     .removeIf(l -> light.getId().equals(l.getId())));
             overlays.forEach(shape -> overlayEditing.applyOverlayState(shape.getId(), null));
-            texts.forEach(box -> applyTextState(box.getId(), null));
+            texts.forEach(box -> textEditing.applyTextState(box.getId(), null));
             pruneGroup();
         };
         editorHistory.executeWithFog("Paste", redo, undo);
@@ -6855,7 +6355,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 state.setSelectedOverlayId(overlays.get(0).getId());
             } else {
                 state.setSelectedTextId(texts.get(0).getId());
-                syncTextControls(findTextBox(state.getSelectedTextId()));
+                textEditing.syncTextControls(textEditing.findTextBox(state.getSelectedTextId()));
             }
         } else {
             state.getGroupKeys().addAll(pasted);
@@ -6872,7 +6372,7 @@ public class DungeonMasterMapToolApplication extends Application {
             status("Could not paste adversary: " + exception.getMessage());
             return;
         }
-        commitTextEdit();
+        textEditing.commitTextEdit();
         DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double x = snapToken(hoverInsideCanvas ? hoverWorldX : camera.getX(), false);
         double y = snapToken(hoverInsideCanvas ? hoverWorldY : camera.getY(), false);
@@ -6950,155 +6450,6 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     // Text style controls
-
-    private void applyTextFontSize(int size) {
-        if (editingTextId != null) {
-            textEditor.applyFontSize(size);
-            DmProject.TextBox editing = findTextBox(editingTextId);
-            if (editing != null && editing.isAutoSize()) {
-                fitTextBox(editing);
-                updateTextEditorPlacement();
-            }
-            textEditor.focus();
-        } else {
-            executeTextChange("Change text size", state.getSelectedTextId(),
-                    box -> box.getRuns().forEach(run -> run.setFontSize(size)));
-        }
-        rememberTextSettings();
-    }
-
-    private void applyTextColor(String color) {
-        if (editingTextId != null) {
-            textEditor.applyTextColor(color);
-            textEditor.focus();
-        } else {
-            executeTextChange("Change text color", state.getSelectedTextId(),
-                    box -> box.getRuns().forEach(run -> run.setColor(color)));
-        }
-        rememberTextSettings();
-    }
-
-    /** Background and border belong to the whole box, so they change live while editing and undo with the edit. */
-    private void applyTextBoxStyle(String label, Consumer<DmProject.TextBox> mutator) {
-        if (editingTextId != null) {
-            DmProject.TextBox box = findTextBox(editingTextId);
-            if (box != null) {
-                mutator.accept(box);
-                textEditor.setBoxColors(box.getBackgroundColor(), box.getBorderColor());
-                textEditor.focus();
-            }
-        } else {
-            executeTextChange(label, state.getSelectedTextId(), mutator);
-        }
-        rememberTextSettings();
-    }
-
-    private DmProject.TextSettings currentTextSettings() {
-        return DmProject.TextSettings.builder()
-                .fontSize(textSizeSpinner.getValue())
-                .textColor(OverlayEditing.toHex(textColorPicker.getValue()))
-                .backgroundColor(toRgba(textBackgroundPicker.getValue()))
-                .borderColor(toRgba(textBorderPicker.getValue()))
-                .build();
-    }
-
-    /** Stores the current text settings as this map's last used ones and as the global fallback. */
-    private void rememberTextSettings() {
-        DmProject.TextBox selected = findTextBox(editingTextId != null ? editingTextId : state.getSelectedTextId());
-        if (selected != null && selected.isRoomLabel()) {
-            return;
-        }
-        DmProject.TextSettings settings = currentTextSettings();
-        state.getProject().setLastTextSettings(settings);
-        preferences.putInt(PREF_TEXT_FONT_SIZE, settings.getFontSize());
-        preferences.put(PREF_TEXT_COLOR, settings.getTextColor());
-        preferences.put(PREF_TEXT_BACKGROUND, settings.getBackgroundColor());
-        preferences.put(PREF_TEXT_BORDER, settings.getBorderColor());
-    }
-
-    /** The map's own last used settings, or the globally last used ones when the map has none yet. */
-    private void loadTextSettingsIntoControls() {
-        DmProject.TextSettings settings = state.getProject().getLastTextSettings();
-        if (settings == null) {
-            settings = DmProject.TextSettings.builder()
-                    .fontSize(preferences.getInt(PREF_TEXT_FONT_SIZE, DmProject.DEFAULT_TEXT_SIZE))
-                    .textColor(preferences.get(PREF_TEXT_COLOR, DmProject.DEFAULT_TEXT_COLOR))
-                    .backgroundColor(preferences.get(PREF_TEXT_BACKGROUND, DmProject.DEFAULT_TEXT_BACKGROUND))
-                    .borderColor(preferences.get(PREF_TEXT_BORDER, DmProject.TRANSPARENT))
-                    .build();
-        }
-        syncingControls = true;
-        try {
-            textSizeSpinner.getValueFactory().setValue(clampFontSize(settings.getFontSize()));
-            textColorPicker.setValue(CanvasMapRenderer.parseColor(settings.getTextColor()));
-            textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(settings.getBackgroundColor()));
-            textBorderPicker.setValue(CanvasMapRenderer.parseColor(settings.getBorderColor()));
-        } finally {
-            syncingControls = false;
-        }
-    }
-
-    /** Shows the selected box's style in the controls without treating it as a user change. */
-    private void syncTextControls(DmProject.TextBox box) {
-        syncingControls = true;
-        try {
-            if (!box.getRuns().isEmpty()) {
-                DmProject.TextRun last = box.getRuns().get(box.getRuns().size() - 1);
-                textSizeSpinner.getValueFactory().setValue(clampFontSize(last.getFontSize()));
-                textColorPicker.setValue(CanvasMapRenderer.parseColor(last.getColor()));
-            }
-            textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(box.getBackgroundColor()));
-            textBorderPicker.setValue(CanvasMapRenderer.parseColor(box.getBorderColor()));
-            textAutoSizeToggle.setSelected(box.isAutoSize());
-            textPlayerToggle.setSelected(box.isPlayerVisible());
-        } finally {
-            syncingControls = false;
-        }
-        updateSelectionControls();
-    }
-
-    private void syncTextStyleControls(int size, String color) {
-        syncingControls = true;
-        try {
-            textSizeSpinner.getValueFactory().setValue(clampFontSize(size));
-            textColorPicker.setValue(CanvasMapRenderer.parseColor(color));
-        } finally {
-            syncingControls = false;
-        }
-    }
-
-    private void drawTextSelection(GraphicsContext gc) {
-        DmProject.TextBox box = findTextBox(state.getSelectedTextId());
-        if (box == null || !state.getProject().isTextLayerVisible() || box.getId().equals(editingTextId)) {
-            return;
-        }
-        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-        double w = dmFogCanvas.getWidth();
-        double h = dmFogCanvas.getHeight();
-        double x = renderer.worldToScreenX(box.getX(), w, camera);
-        double y = renderer.worldToScreenY(box.getY(), h, camera);
-        gc.setStroke(Color.YELLOW);
-        gc.setLineWidth(1.5);
-        gc.setLineDashes(8, 6);
-        gc.strokeRect(x, y, box.getWidth() * camera.getZoom(), box.getHeight() * camera.getZoom());
-        gc.setLineDashes((double[]) null);
-        if (draftText != null) {
-            return;
-        }
-        gc.setFill(Color.YELLOW);
-        for (int handle = 0; handle < TEXT_HANDLE_COUNT; handle++) {
-            double[] p = textHandlePosition(box, handle);
-            gc.fillRect(renderer.worldToScreenX(p[0], w, camera) - 5, renderer.worldToScreenY(p[1], h, camera) - 5, 10, 10);
-        }
-    }
-
-    private static String toRgba(Color color) {
-        return String.format(Locale.ROOT, "#%02X%02X%02X%02X",
-                (int) Math.round(color.getRed() * 255),
-                (int) Math.round(color.getGreen() * 255),
-                (int) Math.round(color.getBlue() * 255),
-                (int) Math.round(color.getOpacity() * 255));
-    }
 
     private void tokenDefinitionChanged(DmProject.TokenDefinition definition) {
         if (state.getProject().getTokenDefinitions().containsKey(definition.getId())) {
@@ -7615,7 +6966,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
             state.getGroupKeys().add(groupKey("light", state.getSelectedLight().getId()));
         }
-        if (findTextBox(state.getSelectedTextId()) != null) {
+        if (textEditing.findTextBox(state.getSelectedTextId()) != null) {
             state.getGroupKeys().add(groupKey("text", state.getSelectedTextId()));
         }
         if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
@@ -7634,7 +6985,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (light != null) {
             return groupKey("light", light.getId());
         }
-        DmProject.TextBox box = pickTextBox(worldX, worldY);
+        DmProject.TextBox box = textEditing.pickTextBox(worldX, worldY);
         if (box != null) {
             return groupKey("text", box.getId());
         }
@@ -7649,8 +7000,8 @@ public class DungeonMasterMapToolApplication extends Application {
     private boolean onSingleSelectionHandle(double worldX, double worldY, double zoom) {
         if (onTokenHandle(findToken(state.getSelectedTokenId()), worldX, worldY, zoom)
                 || onTokenRotationHandle(findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return true;
-        DmProject.TextBox text = state.getProject().isTextLayerVisible() ? findTextBox(state.getSelectedTextId()) : null;
-        if (text != null && pickTextHandle(text, worldX, worldY, zoom) >= 0) {
+        DmProject.TextBox text = state.getProject().isTextLayerVisible() ? textEditing.findTextBox(state.getSelectedTextId()) : null;
+        if (text != null && textEditing.pickTextHandle(text, worldX, worldY, zoom) >= 0) {
             return true;
         }
         if (overlayEditing.isOnOverlayHandle(overlayEditing.findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
@@ -7719,7 +7070,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return light == null ? null : new double[]{light.getX(), light.getY()};
         }
         if (key.startsWith("text:")) {
-            DmProject.TextBox box = findTextBox(id);
+            DmProject.TextBox box = textEditing.findTextBox(id);
             return box == null ? null : box.isRoomLabel()
                     ? new double[]{box.getX(), box.getY(), box.isRoomLabelAnchored() ? 1 : 0,
                     box.getRoomLabelCenterX(), box.getRoomLabelCenterY()}
@@ -7769,7 +7120,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 light.setY(y);
             }
         } else if (key.startsWith("text:")) {
-            DmProject.TextBox box = findTextBox(id);
+            DmProject.TextBox box = textEditing.findTextBox(id);
             if (box != null) {
                 if (!same(box.getX(), x) || !same(box.getY(), y)) {
                     box.setRoomLabelAnchored(false);
@@ -7827,7 +7178,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void restoreGroupPosition(String key, double[] position) {
         moveGroupItemTo(key, position[0], position[1]);
         if (key.startsWith("text:") && position.length >= 5) {
-            DmProject.TextBox box = findTextBox(keyId(key));
+            DmProject.TextBox box = textEditing.findTextBox(keyId(key));
             if (box != null) {
                 box.setRoomLabelAnchored(position[2] != 0);
                 box.setRoomLabelCenterX(position[3]);
@@ -7865,8 +7216,8 @@ public class DungeonMasterMapToolApplication extends Application {
         if (dmCanvas.getScene() == null || dmCanvas.getScene().getFocusOwner() != dmCanvas
                 || (dmCanvas.getScene().getWindow() != null && !dmCanvas.getScene().getWindow().isFocused())
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown()
-                || editingTextId != null
-                || (textEditor != null && textEditor.isShowing())
+                || textEditing.editingTextId != null
+                || (textEditing.textEditor != null && textEditing.textEditor.isShowing())
                 || interactionInProgress() || draggingGroup || marqueeActive || canvasMouseDown
                 || pingArmed || playerWindow.laserActive || laserToolActive) {
             return;
@@ -7913,7 +7264,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void deleteGroup() {
-        commitTextEdit();
+        textEditing.commitTextEdit();
         java.util.List<String> keys = new java.util.ArrayList<>(state.getGroupKeys());
         Map<String, Object> backups = new java.util.LinkedHashMap<>();
         for (String key : keys) {
@@ -7923,7 +7274,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } else if (key.startsWith("light:")) {
                 backups.put(key, cloneLight(findLightById(id)));
             } else if (key.startsWith("text:")) {
-                backups.put(key, cloneText(findTextBox(id)));
+                backups.put(key, textEditing.cloneText(textEditing.findTextBox(id)));
             } else if (key.startsWith("overlay:")) {
                 backups.put(key, overlayEditing.cloneOverlay(overlayEditing.findOverlay(id)));
             } else {
@@ -7938,7 +7289,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 } else if (key.startsWith("light:")) {
                     state.getProject().getLighting().getLights().removeIf(l -> id.equals(l.getId()));
                 } else if (key.startsWith("text:")) {
-                    applyTextState(id, null);
+                    textEditing.applyTextState(id, null);
                 } else if (key.startsWith("overlay:")) {
                     overlayEditing.applyOverlayState(id, null);
                 } else {
@@ -7959,7 +7310,7 @@ public class DungeonMasterMapToolApplication extends Application {
                         state.getProject().getLighting().getLights().add(cloneLight((DmProject.LightSource) entry.getValue()));
                     }
                 } else if (key.startsWith("text:")) {
-                    applyTextState(id, (DmProject.TextBox) entry.getValue());
+                    textEditing.applyTextState(id, (DmProject.TextBox) entry.getValue());
                 } else if (key.startsWith("overlay:")) {
                     overlayEditing.applyOverlayState(id, (DmProject.OverlayShape) entry.getValue());
                 } else if (findLayerById(id) == null) {
@@ -7988,7 +7339,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return light == null ? null : new double[]{light.getX(), light.getY(), light.getX(), light.getY()};
         }
         if (key.startsWith("text:")) {
-            DmProject.TextBox box = state.getProject().isTextLayerVisible() ? findTextBox(id) : null;
+            DmProject.TextBox box = state.getProject().isTextLayerVisible() ? textEditing.findTextBox(id) : null;
             return box == null ? null
                     : new double[]{box.getX(), box.getY(), box.getX() + box.getWidth(), box.getY() + box.getHeight()};
         }
@@ -8654,7 +8005,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         finishNudge();
         finishPlayerViewportDrag();
-        commitTextEdit();
+        textEditing.commitTextEdit();
         if (remoteWorkspaceGestureInProgress()) {
             throw new IllegalStateException("Finish the local gesture before connecting.");
         }
@@ -9248,7 +8599,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         finishNudge();
         finishPlayerViewportDrag();
-        commitTextEdit();
+        textEditing.commitTextEdit();
         if (remoteWorkspaceGestureInProgress() || remoteModalShowing()) {
             throw new IllegalStateException("Finish the local edit and close its dialog before entering remote control.");
         }
@@ -9576,23 +8927,23 @@ public class DungeonMasterMapToolApplication extends Application {
         playerWindow.remoteLaserTrail.clear();
         draggingToken = resizingToken = rotatingToken = false;
         draggingLayer = resizingLayer = draggingLight = false;
-        overlayEditing.draggingOverlay = overlayEditing.resizingOverlay = draggingText = false;
+        overlayEditing.draggingOverlay = overlayEditing.resizingOverlay = textEditing.draggingText = false;
         draggingGroup = draggingPlayerViewport = panningDmCamera = fogDragging = false;
         canvasMouseDown = false;
-        resizingTextHandle = -1;
+        textEditing.resizingTextHandle = -1;
         wallEditing.draftWall = null;
         overlayEditing.draftOverlay = null;
-        draftText = null;
+        textEditing.draftText = null;
         overlayEditing.overlayStyleBefore = null;
-        editingTextId = null;
-        editingTextBefore = null;
-        editingTextIsNew = false;
+        textEditing.editingTextId = null;
+        textEditing.editingTextBefore = null;
+        textEditing.editingTextIsNew = false;
         groupStartPositions = null;
         nudgeStartPositions = null;
         nudgeArrowKeys.clear();
         state.getGroupKeys().clear();
-        if (textEditor != null) {
-            textEditor.hide();
+        if (textEditing.textEditor != null) {
+            textEditing.textEditor.hide();
         }
         renderer.setEditingTextBoxId(null);
         remoteEditLabel = null;
@@ -9654,7 +9005,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 state.setSelectedLayer(state.getSelectedLayer() == null ? null : findLayerById(state.getSelectedLayer().getId()));
                 state.setSelectedLight(state.getSelectedLight() == null ? null : findLightById(state.getSelectedLight().getId()));
                 if (findToken(state.getSelectedTokenId()) == null) state.setSelectedTokenId(null);
-                if (findTextBox(state.getSelectedTextId()) == null) state.setSelectedTextId(null);
+                if (textEditing.findTextBox(state.getSelectedTextId()) == null) state.setSelectedTextId(null);
                 if (overlayEditing.findOverlay(state.getSelectedOverlayId()) == null) state.setSelectedOverlayId(null);
                 state.getGroupKeys().removeIf(key -> groupPosition(key) == null);
             }
@@ -9782,7 +9133,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
                 var result = new java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
                 finishNudge();
-                commitTextEdit();
+                textEditing.commitTextEdit();
                 queuedMapOperation = new QueuedMapOperation(action, payload.deepCopy(),
                         remoteWorkspaceReplica.accepted().contextId(), result);
                 flushReplicaCommit();
@@ -10209,7 +9560,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         finishNudge();
         finishPlayerViewportDrag();
-        commitTextEdit();
+        textEditing.commitTextEdit();
         if (remoteWorkspaceGestureInProgress()) {
             throw new IllegalStateException("Finish the current edit before starting remote hosting.");
         }
@@ -10414,7 +9765,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     boolean remoteWorkspaceGestureInProgress() {
-        return interactionInProgress() || draggingGroup || nudgeStartPositions != null || editingTextId != null
+        return interactionInProgress() || draggingGroup || nudgeStartPositions != null || textEditing.editingTextId != null
                 || overlayEditing.overlayStyleBefore != null
                 || java.util.stream.Stream.of(ambientBrightnessSlider, lightTintSlider, brightCoreSlider,
                         weatherIntensitySlider, lightningIntervalSlider, playerZoomSlider, overlayAlphaSlider)
@@ -10442,11 +9793,11 @@ public class DungeonMasterMapToolApplication extends Application {
             targets.add("overlays:" + state.getSelectedOverlayId());
             targets.add("fog:geometry");
         }
-        if ((draggingText || resizingTextHandle >= 0) && state.getSelectedTextId() != null) {
+        if ((textEditing.draggingText || textEditing.resizingTextHandle >= 0) && state.getSelectedTextId() != null) {
             targets.add("textBoxes:" + state.getSelectedTextId());
         }
-        if (editingTextId != null) {
-            targets.add("textBoxes:" + editingTextId);
+        if (textEditing.editingTextId != null) {
+            targets.add("textBoxes:" + textEditing.editingTextId);
         }
         if (fogDragging) {
             targets.add("fog:geometry");
@@ -10544,7 +9895,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (overlayEditing.findOverlay(this.state.getSelectedOverlayId()) == null) {
             this.state.setSelectedOverlayId(null);
         }
-        if (findTextBox(this.state.getSelectedTextId()) == null) {
+        if (textEditing.findTextBox(this.state.getSelectedTextId()) == null) {
             this.state.setSelectedTextId(null);
         }
         this.state.getGroupKeys().removeIf(key -> groupPosition(key) == null);
@@ -10565,7 +9916,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         finishNudge();
         finishPlayerViewportDrag();
-        commitTextEdit();
+        textEditing.commitTextEdit();
     }
 
     private void changeRemoteHistory(RemoteWorkspaceAuthority.Operation operation) {
@@ -10678,4 +10029,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final WallPortalEditing wallEditing = new WallPortalEditing(this);
 
     final OverlayEditing overlayEditing = new OverlayEditing(this);
+
+    final TextEditing textEditing = new TextEditing(this);
 }

@@ -793,7 +793,7 @@ class MapBuildingToolsTest {
                     () -> f.api.execute("text.players", Map.of()));
             invoke(f.app, "applySectionVisibility");
             assertFalse(visibility.isVisible());
-            invoke(f.app, "commitTextEdit"); // Empty new names are discarded like ordinary text.
+            f.app.textEditing.commitTextEdit(); // Empty new names are discarded like ordinary text.
             assertTrue(f.project.getTextBoxes().isEmpty());
             f.project.getWalls().clear();
             f.press(55, 73, MouseButton.PRIMARY, false);
@@ -801,7 +801,7 @@ class MapBuildingToolsTest {
             assertEquals(55, box.getX() + box.getWidth() / 2);
             assertEquals(73, box.getY() + box.getHeight() / 2);
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
         });
     }
 
@@ -814,10 +814,9 @@ class MapBuildingToolsTest {
                     .runs(java.util.List.of(DmProject.TextRun.builder().text("Library").build())).build();
             f.project.getTextBoxes().add(box);
             f.app.state.setSelectedTextId(box.getId());
-            invoke(f.app, "syncTextControls", box);
+            f.app.textEditing.syncTextControls(box);
             assertFalse(box.isPlayerVisible(), "roomLabel wins even over malformed saved playerVisible=true");
-            invoke(f.app, "executeTextChange", "Move room name", "name",
-                    (java.util.function.Consumer<DmProject.TextBox>) b -> b.setX(90));
+            f.app.textEditing.executeTextChange("Move room name", "name", (java.util.function.Consumer<DmProject.TextBox>) b -> b.setX(90));
             assertEquals(90, f.project.getTextBoxes().getFirst().getX());
             f.api.execute("tools.undo", Map.of());
             assertEquals(50, f.project.getTextBoxes().getFirst().getX());
@@ -829,7 +828,7 @@ class MapBuildingToolsTest {
             assertNotEquals("name", pasted.getId());
             assertTrue(pasted.isRoomLabel());
             assertFalse(pasted.isPlayerVisible());
-            invoke(f.app, "deleteSelectedText");
+            f.app.textEditing.deleteSelectedText();
             assertEquals(1, f.project.getTextBoxes().size());
             f.api.execute("tools.undo", Map.of());
             assertEquals(2, f.project.getTextBoxes().size());
@@ -903,19 +902,19 @@ class MapBuildingToolsTest {
                     f.project.getInteractables().add(DmProject.Interactable.builder().id("boundary")
                             .type(type).state(state).x1(30).y1(170).x2(30).y2(30).build());
                     f.api.execute("building.roomLabel", Map.of());
-                    invoke(f.app, "placeRoomLabel", 60.0, 60.0);
+                    f.app.textEditing.placeRoomLabel(60.0, 60.0);
                     DmProject.TextBox label = f.project.getTextBoxes().getFirst();
                     assertTrue(label.getRoomLabelCenterX() > 80 && label.getRoomLabelCenterX() < 120);
                     assertTrue(label.getRoomLabelCenterY() > 80 && label.getRoomLabelCenterY() < 120);
-                    invoke(f.app, "commitTextEdit");
+                    f.app.textEditing.commitTextEdit();
                     new MapRotationService().rotateClockwise(f.project);
                     FogMask.Snapshot before = f.project.getFog().getMask().snapshot();
-                    invoke(f.app, "placeRoomLabel", 100.0, 100.0);
+                    f.app.textEditing.placeRoomLabel(100.0, 100.0);
                     label = f.project.getTextBoxes().getFirst();
                     assertTrue(label.getRoomLabelCenterX() > 80 && label.getRoomLabelCenterX() < 120);
                     assertTrue(label.getRoomLabelCenterY() > 80 && label.getRoomLabelCenterY() < 120);
                     assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
-                    invoke(f.app, "commitTextEdit");
+                    f.app.textEditing.commitTextEdit();
                 }
             }
         });
@@ -929,11 +928,11 @@ class MapBuildingToolsTest {
             FogMask.Snapshot before = f.project.getFog().getMask().snapshot();
             f.api.execute("building.roomLabel", Map.of());
             f.press(60, 60, MouseButton.PRIMARY, false);
-            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
             editor.node().replaceText("Library");
             editor.applyFontSize(40);
             editor.applyTextColor("#123456");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             DmProject.TextBox name = f.project.getTextBoxes().getFirst();
             assertTrue(name.isRoomLabel());
             assertEquals("Library", name.getRuns().stream().map(DmProject.TextRun::getText).reduce("", String::concat));
@@ -943,9 +942,9 @@ class MapBuildingToolsTest {
             assertTrue(f.project.getTextBoxes().isEmpty());
             f.api.execute("tools.redo", Map.of());
             assertEquals(name, f.project.getTextBoxes().getFirst());
-            invoke(f.app, "beginTextEdit", f.project.getTextBoxes().getFirst(), false);
+            f.app.textEditing.beginTextEdit(f.project.getTextBoxes().getFirst(), false);
             editor.node().replaceText("Archive");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertEquals("Archive", f.project.getTextBoxes().getFirst().getRuns().getFirst().getText());
             f.api.execute("tools.undo", Map.of());
             assertEquals(name, f.project.getTextBoxes().getFirst());
@@ -954,7 +953,7 @@ class MapBuildingToolsTest {
             DmProject.TextBox existing = f.project.getTextBoxes().getFirst();
             f.press(existing.getX() + 1, existing.getY() + 1, MouseButton.PRIMARY, false);
             editor.node().replaceText("Library edited through Text");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertEquals(1, f.project.getTextBoxes().size());
             assertTrue(f.project.getTextBoxes().getFirst().isRoomLabel());
             assertFalse(f.project.getTextBoxes().getFirst().isPlayerVisible());
@@ -1065,7 +1064,7 @@ class MapBuildingToolsTest {
             assertNull(get(f.app, "roomPreview"));
             f.move(60, 60);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity(), "editing suppresses hover");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             f.move(60, 60);
             previewPixel(f, 100, 100);
             invoke(f.app, "switchProject", DmProject.builder().build(), null);
@@ -1347,12 +1346,12 @@ class MapBuildingToolsTest {
             preferences.put("text.textColor", "#112233");
             f.api.execute("text.add", Map.of());
             f.api.execute("building.roomLabel", Map.of());
-            invoke(f.app, "placeRoomLabel", 60.0, 60.0);
+            f.app.textEditing.placeRoomLabel(60.0, 60.0);
             DmProject.TextBox label = f.project.getTextBoxes().getFirst();
             assertEquals("#1E1E1E99", label.getBackgroundColor());
             assertEquals("#00000000", label.getBorderColor());
             assertTrue(label.isRoomLabelAnchored());
-            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
             assertEquals(30, editor.typingSize());
             assertEquals("#EEEEEE", editor.typingColor());
             double cx = label.getRoomLabelCenterX();
@@ -1364,21 +1363,21 @@ class MapBuildingToolsTest {
                 assertEquals(label.getY(), editor.node().getLayoutY(), 1e-9);
             }
             editor.node().selectAll();
-            invoke(f.app, "applyTextFontSize", 40);
+            f.app.textEditing.applyTextFontSize(40);
             assertCentered(label, cx, cy);
             assertEquals(label.getX(), editor.node().getLayoutX(), 1e-9);
             assertEquals(label.getY(), editor.node().getLayoutY(), 1e-9);
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertEquals(ordinary, f.project.getLastTextSettings());
             assertEquals(72, preferences.getInt("text.fontSize", -1));
             assertEquals("#112233", preferences.get("text.textColor", null));
-            invoke(f.app, "applyTextFontSize", 55);
+            f.app.textEditing.applyTextFontSize(55);
             label = f.project.getTextBoxes().getFirst();
             assertCentered(label, cx, cy);
-            invoke(f.app, "beginTextEdit", label, false);
+            f.app.textEditing.beginTextEdit(label, false);
             editor.node().replaceText("Later edited library");
             assertCentered(label, cx, cy);
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             f.api.execute("text.add", Map.of());
             assertEquals(72, ((javafx.scene.control.Spinner<?>) get(f.app, "textSizeSpinner")).getValue());
             assertEquals(ordinary, f.project.getLastTextSettings());
@@ -1394,12 +1393,12 @@ class MapBuildingToolsTest {
             settings.applyEdit("roomLabel.textColor", "#ABCDEF");
             settings.applyEdit("roomLabel.backgroundColor", "#01020344");
             settings.applyEdit("roomLabel.borderColor", "#05060788");
-            invoke(f.app, "placeRoomLabel", 60.0, 60.0);
-            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+            f.app.textEditing.placeRoomLabel(60.0, 60.0);
+            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
             assertEquals(23, editor.typingSize());
             assertEquals("#ABCDEF", editor.typingColor());
             editor.node().replaceText("Custom");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             DmProject.TextBox existing = f.project.getTextBoxes().getFirst();
             assertEquals("#01020344", existing.getBackgroundColor());
             assertEquals("#05060788", existing.getBorderColor());
@@ -1407,17 +1406,17 @@ class MapBuildingToolsTest {
             settings.applyEdit("roomLabel.fontSize", "19");
             assertEquals("#01020344", existing.getBackgroundColor());
             assertEquals(23, existing.getRuns().getFirst().getFontSize());
-            invoke(f.app, "placeRoomLabel", 200.0, 200.0);
+            f.app.textEditing.placeRoomLabel(200.0, 200.0);
             assertEquals(19, editor.typingSize());
             assertEquals("#AA000099", f.project.getTextBoxes().getLast().getBackgroundColor());
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertFalse(((ControlVisibility) get(f.app, "dmControlVisibility")).registeredIds().stream()
                     .anyMatch(id -> id.startsWith("roomLabel.")));
             for (int size : new int[]{1, 2000}) {
                 settings.applyEdit("roomLabel.fontSize", Integer.toString(size));
-                invoke(f.app, "placeRoomLabel", 200.0, 200.0);
+                f.app.textEditing.placeRoomLabel(200.0, 200.0);
                 assertEquals(size, editor.typingSize(), "dedicated defaults are not clamped to normal Text controls");
-                invoke(f.app, "commitTextEdit");
+                f.app.textEditing.commitTextEdit();
             }
         });
     }
@@ -1435,11 +1434,11 @@ class MapBuildingToolsTest {
             assertFalse(box.isRoomLabelAnchored());
             double x = box.getX();
             double y = box.getY();
-            invoke(f.app, "beginTextEdit", box, false);
-            ((dmmt.ui.TextBoxEditor) get(f.app, "textEditor")).node().replaceText("Detached much longer label");
+            f.app.textEditing.beginTextEdit(box, false);
+            ((dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor).node().replaceText("Detached much longer label");
             assertEquals(x, box.getX());
             assertEquals(y, box.getY());
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             f.api.execute("tools.undo", Map.of()); // Edit.
             f.api.execute("tools.undo", Map.of()); // Move.
             box = f.project.getTextBoxes().getFirst();
@@ -1449,12 +1448,12 @@ class MapBuildingToolsTest {
             assertFalse(f.project.getTextBoxes().getFirst().isRoomLabelAnchored());
             f.api.execute("tools.undo", Map.of());
             box = f.project.getTextBoxes().getFirst();
-            DmProject.TextBox original = (DmProject.TextBox) invoke(f.app, "cloneText", box);
-            invoke(f.app, "resizeText", box, original, 4, 190.0, 160.0);
+            DmProject.TextBox original = (DmProject.TextBox) f.app.textEditing.cloneText(box);
+            f.app.textEditing.resizeText(box, original, 4, 190.0, 160.0);
             assertTrue(box.isRoomLabelAnchored());
             assertFalse(box.isAutoSize());
             assertCentered(box, 100, 100);
-            invoke(f.app, "setTextAutoSize", true);
+            f.app.textEditing.setTextAutoSize(true);
             assertCentered(f.project.getTextBoxes().getFirst(), 100, 100);
         });
     }
@@ -1544,9 +1543,9 @@ class MapBuildingToolsTest {
     }
 
     private static DmProject.TextBox createNamedLabel(Fixture f, double x, double y) throws Exception {
-        invoke(f.app, "placeRoomLabel", x, y);
-        ((dmmt.ui.TextBoxEditor) get(f.app, "textEditor")).node().replaceText("Room");
-        invoke(f.app, "commitTextEdit");
+        f.app.textEditing.placeRoomLabel(x, y);
+        ((dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor).node().replaceText("Room");
+        f.app.textEditing.commitTextEdit();
         return f.project.getTextBoxes().getLast();
     }
 
@@ -1575,12 +1574,12 @@ class MapBuildingToolsTest {
                 assertSame(outside, get(f.app, "roomPreview"));
                 f.press(sx, sy, MouseButton.PRIMARY, false);
                 DmProject.TextBox label = f.project.getTextBoxes().getLast();
-                dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+                dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
                 for (String text : new String[]{"Outside", "Large outdoor district", "Courtyard"}) {
                     editor.node().replaceText(text);
                     assertCentered(label, click[0], click[1]);
                 }
-                invoke(f.app, "commitTextEdit");
+                f.app.textEditing.commitTextEdit();
             }
             assertEquals(2, f.project.getTextBoxes().size());
             assertTrue(fogBefore.sameBits(f.project.getFog().getMask().snapshot()));
@@ -1624,10 +1623,10 @@ class MapBuildingToolsTest {
             Stage owner = new Stage();
             javafx.scene.Node panel = (javafx.scene.Node) invoke(app, "createControlsPanel", owner);
             owner.close();
-            set(app, "textEditor", new dmmt.ui.TextBoxEditor());
-            javafx.scene.Node editor = ((dmmt.ui.TextBoxEditor) get(app, "textEditor")).node();
+            app.textEditing.textEditor = new dmmt.ui.TextBoxEditor();
+            javafx.scene.Node editor = ((dmmt.ui.TextBoxEditor) app.textEditing.textEditor).node();
             new Scene(new Pane(canvas, panel, editor), 400, 300);
-            invoke(app, "initTextEditor");
+            app.textEditing.initTextEditor();
             invoke(app, "installDmInteractions");
             DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
             set(app, "controlApi", api);

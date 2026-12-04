@@ -711,9 +711,9 @@ class TokenSupportTest
         var panel = (javafx.scene.Node)invoke(app, "createControlsPanel", owner);
         owner.close();
         var editor = new dmmt.ui.TextBoxEditor();
-        set(app, "textEditor", editor);
+        app.textEditing.textEditor = editor;
         new Scene(new Pane(canvas, panel, editor.node()), 400, 300);
-        invoke(app, "initTextEditor");
+        app.textEditing.initTextEditor();
         invoke(app, "installDmInteractions");
         DmControlApi api = new DmControlApi((ControlVisibility)get(app, "dmControlVisibility"));
         return new Fixture(app, project, canvas, api);

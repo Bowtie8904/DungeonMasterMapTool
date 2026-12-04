@@ -670,12 +670,12 @@ class ContextualBrushSizeTest {
                 assertEquals(0, light.getX(), flag);
                 set(FxTestSupport.fieldOwner(f.app, flag), flag, false);
             }
-            set(f.app, "resizingTextHandle", 0);
+            f.app.textEditing.resizingTextHandle = 0;
             assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
-            set(f.app, "resizingTextHandle", -1);
-            set(f.app, "editingTextId", "light");
+            f.app.textEditing.resizingTextHandle = -1;
+            f.app.textEditing.editingTextId = "light";
             assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
-            set(f.app, "editingTextId", null);
+            f.app.textEditing.editingTextId = null;
             for (String draft : new String[]{"draftOverlay", "draftWall", "draftText"}) {
                 Object value = switch (draft) {
                     case "draftOverlay" -> DmProject.OverlayShape.builder().build();

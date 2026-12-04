@@ -246,7 +246,7 @@ final class WallPortalEditing {
             return app.distance(draftWall.getX1(), draftWall.getY1(), draftWall.getX2(), draftWall.getY2()) < 2
                     ? pressedPortalSuggestion : null;
         }
-        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.roomHidePreview || app.editingTextId != null
+        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.roomHidePreview || app.textEditing.editingTextId != null
                 || app.panningDmCamera || app.pingArmed || app.laserToolActive) {
             return null;
         }
@@ -333,7 +333,7 @@ final class WallPortalEditing {
     }
 
     void drawErasePreview(GraphicsContext gc) {
-        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.editingTextId != null
+        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.textEditing.editingTextId != null
                 || app.panningDmCamera || app.pingArmed || app.laserToolActive) {
             return;
         }
