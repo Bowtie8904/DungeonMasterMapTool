@@ -136,7 +136,7 @@ final class DiceService extends SessionService {
         if (roll.path("rollIdentity").isObject()) return roll.path("rollIdentity");
         Campaign.Actor rolled = campaign().actor(roll.path("actorId").asText(""));
         String stored = rolled == null ? null : store.loadSheet(campaign().getId(), rolled.getId());
-        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(server().hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign()), campaign().getFear());
+        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(sheets().hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign()), campaign().getFear());
     }
 
     ObjectNode findSessionRoll(JsonNode ref) throws IOException {
@@ -217,14 +217,14 @@ final class DiceService extends SessionService {
                     for (String tag : msg.path("source").asText("").split(",")) {
                         if (tag.startsWith("card:Copycat/")) {
                             try {
-                                if (rollerSheet == null) rollerSheet = server().storedSheet(roller.getId());
-                                server().featureSource(rollerSheet, tag);
+                                if (rollerSheet == null) rollerSheet = sheets().storedSheet(roller.getId());
+                                sheets().featureSource(rollerSheet, tag);
                             }
                             catch (IOException e) { throw new IllegalArgumentException("Could not verify the copied card.", e); }
                         }
                         if (tag.startsWith("option:effect:")) {
                             try {
-                                if (rollerSheet == null) rollerSheet = server().storedSheet(roller.getId());
+                                if (rollerSheet == null) rollerSheet = sheets().storedSheet(roller.getId());
                             } catch (IOException e) { throw new IllegalArgumentException("Could not verify the selected effect.", e); }
                             for (JsonNode effect : rollerSheet.path("effects")) {
                                 String prefix = "option:effect:" + effect.path("id").asText() + ":";
@@ -644,7 +644,7 @@ final class DiceService extends SessionService {
             Campaign.Actor roller = campaign() == null ? null : campaign().actor(out.path("actorId").asText(""));
             String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
                     : store.loadSheet(campaign().getId(), roller.getId());
-            if (stored != null) out.set("rollIdentity", RollIdentity.derive(server().hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign()), campaign().getFear()));
+            if (stored != null) out.set("rollIdentity", RollIdentity.derive(sheets().hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign()), campaign().getFear()));
         } catch (IOException | IllegalArgumentException e) {
             // An unreadable catalog file fails hydration with IllegalArgumentException; the roll is not posted.
             session.channels.sendTo(client.ctx, session.channels.error("Could not read the character sheet for this roll: " + e.getMessage()));
@@ -672,7 +672,7 @@ final class DiceService extends SessionService {
         synchronized (lock) {
             Campaign.Actor actor = campaign().actor(roll.path("actorId").asText());
             if (actor == null || !client.playerId.equals(actor.getOwnerId())) return false;
-            ObjectNode sheet = server().storedSheet(actor.getId());
+            ObjectNode sheet = sheets().storedSheet(actor.getId());
             List<String> tags = List.of(roll.path("source").asText("").split(","));
             requireCurrentTags(sheet, tags);
             boolean changed = false;
@@ -715,12 +715,12 @@ final class DiceService extends SessionService {
             if (!key.startsWith("feat:") && !key.startsWith("card:")) continue;
             JsonNode source;
             try {
-                source = server().featureSource(sheet, key);
+                source = sheets().featureSource(sheet, key);
             } catch (IllegalArgumentException missing) {
                 continue; // a card or feature the roller does not hold (a catalog spell named by its book)
             }
             String name = source.path("name").asText("");
-            server().sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
+            sheets().sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
         }
     }
 
@@ -795,7 +795,7 @@ final class DiceService extends SessionService {
         if (weapon == null) return false;
         // Reloading through SourceAutomation (the weapon's v2 passive reloading step).
         HostWeaponRules.Reloading reloading = HostWeaponRules.reloading(
-                server().sourceAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")), weapon, weaponFold(sheet));
+                sheets().sourceAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")), weapon, weaponFold(sheet));
         if (reloading == null) return false;
         for (JsonNode effect : sheet.path("effects"))
             if (weaponName.equals(effect.path("unloadedWeapon").asText()))

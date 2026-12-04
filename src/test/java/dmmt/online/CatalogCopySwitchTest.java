@@ -74,7 +74,7 @@ class CatalogCopySwitchTest {
                              {"name":"Unknown","automation":%s}],
                  "inventory":[{"name":"Stale","custom":true,"qty":1,"automation":%s}]}""".formatted(V2, V2, V2, V2));
         Map<String, JsonNode> catalog = Map.of("feat:Stale", obj(other), "feat:Current", obj(V2), "item:Stale", obj(other));
-        OnlineSessionServer.preferCatalogCopies(sheet, (key, name) -> catalog.get(key));
+        SheetStore.preferCatalogCopies(sheet, (key, name) -> catalog.get(key));
         assertEquals(obj(other), sheet.path("features").get(0).get("automation"), "the catalog copy wins over a stale stored copy");
         assertEquals(obj(V2), sheet.path("features").get(1).get("automation"));
         assertEquals(obj(V2), sheet.path("features").get(2).get("automation"), "a name the catalog does not index keeps the stored copy");

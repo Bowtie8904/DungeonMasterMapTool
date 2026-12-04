@@ -219,12 +219,12 @@ final class ChatService extends SessionService {
             ObjectNode rollSource = dice().rollSource(msg);
             if (rollSource != null) out.set("rollSource", rollSource);
             if (msg.path("incomingDamage").asBoolean()) {
-                Campaign.Actor actor = server().ownedActor(client.playerId, msg.path("actorId").asText());
+                Campaign.Actor actor = sheets().ownedActor(client.playerId, msg.path("actorId").asText());
                 out.put("actorId", actor.getId());
                 out.put("incomingDamage", true);
             }
             if (msg.has("restDice")) {
-                Campaign.Actor actor = server().ownedActor(client.playerId, msg.path("actorId").asText());
+                Campaign.Actor actor = sheets().ownedActor(client.playerId, msg.path("actorId").asText());
                 if (to != null || !ChatReportMarkers.isShortRestReport(text) || !msg.path("restDice").isArray() || msg.path("restDice").size() > 100)
                     throw new IllegalArgumentException("Invalid short-rest dice report.");
                 ArrayNode dice = out.putArray("restDice");

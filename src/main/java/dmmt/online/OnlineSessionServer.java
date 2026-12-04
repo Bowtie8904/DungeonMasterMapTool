@@ -174,10 +174,6 @@ public final class OnlineSessionServer {
     private final AssetRegistry assets;
     private final Host host;
     private final HostCatalog hostCatalog;
-    // Per request thread: the HTTP or WebSocket handler that set it.
-    private final ThreadLocal<SheetOperation> sheetOperation = new ThreadLocal<>();
-    // Volatile: written at the end of each sheet operation, read by tests and diagnostics.
-    private volatile SheetDiagnostics lastSheetDiagnostics = new SheetDiagnostics(0, 0, 0);
     private final Object handoutsLock = new Object();
     // Guarded by handoutsLock.
     CampaignHandouts handouts;
@@ -194,11 +190,6 @@ public final class OnlineSessionServer {
     };
     // Written under this and the lifecycle lock (start, stop).
     private ScheduledExecutorService pinger;
-    /**
-     * Removals already told about, by actor and feature (a sheet is hydrated many times before its next save drops the row).
-     * Concurrent set.
-     */
-    private final Set<String> reportedRemovals = ConcurrentHashMap.newKeySet();
     // Thread-safe; limits concurrent Demiplane imports.
     private final Semaphore demiplaneDownloads = new Semaphore(2);
     /**
@@ -224,43 +215,12 @@ public final class OnlineSessionServer {
      */
     private final Set<String> effectReportLines = new HashSet<>();
 
-    record SheetDiagnostics(int hydrations, int hydrationCacheHits, int normalizations) { }
-
-    SheetDiagnostics sheetDiagnostics() {
-        return lastSheetDiagnostics;
+    SheetStore.SheetDiagnostics sheetDiagnostics() {
+        return session.sheets.sheetDiagnostics();
     }
 
     HostCatalog.Diagnostics catalogDiagnostics() {
         return hostCatalog.diagnostics();
-    }
-
-    private static final class SheetOperation {
-        HostCatalog.Snapshot catalogs;
-        final Map<String, HydratedSheet> sheets = new HashMap<>();
-        int hydrations;
-        int hydrationCacheHits;
-        int normalizations;
-    }
-
-    private record HydratedSheet(String stored, ObjectNode sheet) { }
-
-    private void withSheetOperation(Context ctx, Handler handler) throws Exception {
-        sheetOperation.set(new SheetOperation());
-        try {
-            handler.handle(ctx);
-        } finally {
-            SheetOperation operation = sheetOperation.get();
-            if (operation != null) lastSheetDiagnostics = new SheetDiagnostics(operation.hydrations,
-                    operation.hydrationCacheHits, operation.normalizations);
-            sheetOperation.remove();
-        }
-    }
-
-    private HostCatalog.Snapshot catalogs() throws IOException {
-        SheetOperation operation = sheetOperation.get();
-        if (operation == null) return hostCatalog.snapshot(host.compendiumDirectory());
-        if (operation.catalogs == null) operation.catalogs = hostCatalog.snapshot(host.compendiumDirectory());
-        return operation.catalogs;
     }
 
     public String dmSheetUrl(String actorId) {
@@ -346,26 +306,26 @@ public final class OnlineSessionServer {
         javalin.post("/api/logout", session.players::handleLogout);
         javalin.get("/api/preferences", ctx -> session.players.handlePreferences(ctx, false));
         javalin.put("/api/preferences", ctx -> session.players.handlePreferences(ctx, true));
-        javalin.get("/api/sheet/{id}", ctx -> withSheetOperation(ctx, this::handleSheet));
-        javalin.get("/api/copycat/{id}", ctx -> withSheetOperation(ctx, this::handleCopycatCandidates));
-        javalin.get("/api/splendor/{id}", ctx -> withSheetOperation(ctx, this::handleSplendorCandidates));
-        javalin.put("/api/sheet/{id}", ctx -> withSheetOperation(ctx, this::handleSheetSave));
+        javalin.get("/api/sheet/{id}", ctx -> session.sheets.withSheetOperation(ctx, this::handleSheet));
+        javalin.get("/api/copycat/{id}", ctx -> session.sheets.withSheetOperation(ctx, this::handleCopycatCandidates));
+        javalin.get("/api/splendor/{id}", ctx -> session.sheets.withSheetOperation(ctx, this::handleSplendorCandidates));
+        javalin.put("/api/sheet/{id}", ctx -> session.sheets.withSheetOperation(ctx, this::handleSheetSave));
         javalin.post("/api/sheet/{id}/demiplane", this::handleDemiplaneImport);
-        javalin.post("/api/feature", ctx -> withSheetOperation(ctx, this::handleFeature));
-        javalin.post("/api/death-move", ctx -> withSheetOperation(ctx, this::handleDeathMove));
-        javalin.get("/api/death-move/{id}", ctx -> withSheetOperation(ctx, this::handleDeathOptions));
-        javalin.post("/api/death-recovery", ctx -> withSheetOperation(ctx, this::handleDeathRecovery));
-        javalin.post("/api/roll-reward", ctx -> withSheetOperation(ctx, this::handleRollReward));
-        javalin.post("/api/automation/batch", ctx -> withSheetOperation(ctx, this::handleAutomationBatch));
-        javalin.post("/api/damage-taken", ctx -> withSheetOperation(ctx, this::handleDamageTaken));
+        javalin.post("/api/feature", ctx -> session.sheets.withSheetOperation(ctx, this::handleFeature));
+        javalin.post("/api/death-move", ctx -> session.sheets.withSheetOperation(ctx, this::handleDeathMove));
+        javalin.get("/api/death-move/{id}", ctx -> session.sheets.withSheetOperation(ctx, this::handleDeathOptions));
+        javalin.post("/api/death-recovery", ctx -> session.sheets.withSheetOperation(ctx, this::handleDeathRecovery));
+        javalin.post("/api/roll-reward", ctx -> session.sheets.withSheetOperation(ctx, this::handleRollReward));
+        javalin.post("/api/automation/batch", ctx -> session.sheets.withSheetOperation(ctx, this::handleAutomationBatch));
+        javalin.post("/api/damage-taken", ctx -> session.sheets.withSheetOperation(ctx, this::handleDamageTaken));
         javalin.get("/api/notes", ctx -> handleNotes(ctx, "list"));
         javalin.get("/api/notes/content", ctx -> handleNotes(ctx, "read"));
         javalin.post("/api/notes", ctx -> handleNotes(ctx, "edit"));
         javalin.get("/api/handouts", this::handleHandoutList);
         javalin.get("/api/handouts/{id}", this::handleHandoutImage);
-        javalin.post("/api/chat-cards", ctx -> withSheetOperation(ctx, this::handleShareCard));
-        javalin.get("/api/chat-cards/{id}", ctx -> withSheetOperation(ctx, this::handleCardStock));
-        javalin.post("/api/chat-cards/{id}/grab", ctx -> withSheetOperation(ctx, this::handleGrabCard));
+        javalin.post("/api/chat-cards", ctx -> session.sheets.withSheetOperation(ctx, this::handleShareCard));
+        javalin.get("/api/chat-cards/{id}", ctx -> session.sheets.withSheetOperation(ctx, this::handleCardStock));
+        javalin.post("/api/chat-cards/{id}/grab", ctx -> session.sheets.withSheetOperation(ctx, this::handleGrabCard));
         javalin.get("/api/texts", this::handleTexts);
         javalin.get("/api/compendium", this::handleCompendiumIndex);
         javalin.get("/api/compendium/{category}", this::handleCompendiumCategory);
@@ -374,8 +334,8 @@ public final class OnlineSessionServer {
         javalin.post("/api/dm/catalog/{category}/entries", ctx -> handleCatalogEntry(ctx, "create"));
         javalin.get("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "read"));
         javalin.put("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "overwrite"));
-        javalin.post("/api/dm/compendium/add", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, false)));
-        javalin.post("/api/dm/compendium/link", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, true)));
+        javalin.post("/api/dm/compendium/add", ctx -> session.sheets.withSheetOperation(ctx, request -> handleDmCompendiumAction(request, false)));
+        javalin.post("/api/dm/compendium/link", ctx -> session.sheets.withSheetOperation(ctx, request -> handleDmCompendiumAction(request, true)));
         javalin.put("/api/actors/{id}/artwork", this::handleArtwork);
         javalin.get("/api/actors/{id}/artwork", this::handleArtworkSettings);
         javalin.get("/a/{name}", this::handleAsset);
@@ -385,14 +345,14 @@ public final class OnlineSessionServer {
         javalin.ws("/ws", ws -> {
             ws.onConnect(this::onConnect);
             ws.onMessage(ctx -> {
-                sheetOperation.set(new SheetOperation());
+                session.sheets.sheetOperation.set(new SheetStore.SheetOperation());
                 try {
                     onMessage(ctx, ctx.message());
                 } catch (Exception e) {
                     LOG.log(Level.WARNING, "WebSocket message failed: " + e, e);
                     session.channels.sendTo(ctx, session.channels.error("Request failed"));
                 } finally {
-                    sheetOperation.remove();
+                    session.sheets.sheetOperation.remove();
                 }
             });
             ws.onClose(ctx -> session.players.onDisconnect(ctx.sessionId()));
@@ -602,111 +562,10 @@ public final class OnlineSessionServer {
         }
     }
 
-    private void refreshCatalogSheet(ObjectNode sheet) throws IOException {
-        refreshCatalogSheet(sheet, null);
-    }
-
-    /**
-     * The catalog copy is the source of truth for every source the catalog indexes, so the sheet-scope reads (stat totals,
-     * save checks) and the action-scope reads ({@link #sourceAutomation}) of one source never see different automation.
-     * {@code CatalogSheets} already refreshes linked rows; a row it does not refresh (no catalog link, a renamed or hand-added
-     * row) whose stored copy differs from the catalog copy takes the catalog copy. Custom inventory rows keep their own
-     * automation, and a linked row keeps an override CatalogSheets kept (explicit token-light overrides): its totals then read
-     * that override while actions read the catalog copy. {@code snapshot} is the hydration's one catalog snapshot (outside a
-     * sheet operation each catalogs() call reads every file).
-     */
-    static void preferCatalogCopies(ObjectNode sheet, HostCatalog.Snapshot snapshot) {
-        preferCatalogCopies(sheet, (key, name) -> {
-            try {
-                return snapshot.automation(key, name, null);
-            } catch (IOException e) {
-                throw new IllegalArgumentException(catalogError(e));
-            }
-        });
-    }
-
-    /** {@link #preferCatalogCopies(ObjectNode)} with the catalog lookup ({@code (usage key, name) -> copy or null}) supplied. */
-    static void preferCatalogCopies(ObjectNode sheet, BiFunction<String, String, JsonNode> catalogCopy) {
-        for (String[] row : new String[][] {{"features", "feat"}, {"heritage", "feat"}, {"loadout", "card"}, {"vault", "card"},
-                {"activeWeapons", "weapon"}, {"carriedWeapons", "weapon"}, {"activeArmor", "armor"}, {"carriedArmor", "armor"},
-                {"inventory", "item"}}) {
-            JsonNode values = sheet.path(row[0]);
-            for (JsonNode entry : values.isArray() ? values : values.isObject() ? List.of(values) : List.<JsonNode>of()) {
-                // Rows CatalogSheets links to a catalog entry follow its rules (an override is kept whole on a version switch).
-                // A linked grant's item is named after the card that created it, never a copy of it.
-                if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")
-                        || object.has("catalog") || object.has(LinkedGrants.ITEM)) continue;
-                String name = object.path("name").asText("");
-                JsonNode catalog = catalogCopy.apply(row[1] + ":" + name, name);
-                if (catalog == null || !catalog.isObject()) continue;
-                JsonNode stored = object.get("automation");
-                if (stored == null || !Js.deepEqual(stored, catalog))
-                    object.set("automation", catalog.deepCopy());
-            }
-        }
-    }
-
-    /** Refreshes the sheet's catalog rows; returns the learned features it lost because the GM removed them from their entry. */
-    private List<RemovedFeatures.Removed> refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
-        Path directory = host.compendiumDirectory();
-        if (directory == null || !Files.isDirectory(directory)) {
-            return SheetReferences.resolve(sheet, List.of());
-        }
-        HostCatalog.Snapshot snapshot = catalogs();
-        List<RemovedFeatures.Removed> removed = snapshot.refresh(sheet, previous);
-        preferCatalogCopies(sheet, snapshot);
-        // An effect applied before its definition declared its party grant takes it from the catalog copy.
-        PartyGrants.migrateStored(sheet, snapshot::automation);
-        for (String location : List.of("loadout", "vault"))
-            for (JsonNode node : sheet.path(location)) {
-                if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())
-                        || !card.path("borrowedCard").isObject()) continue;
-                ObjectNode borrowed = (ObjectNode) card.path("borrowedCard");
-                JsonNode definition = catalogDomainCard(borrowed.path("card").path("name").asText());
-                if (definition == null) { CopycatCards.clear(sheet, card); continue; }
-                ObjectNode canonical = CopycatCards.prepare(definition, sheet);
-                // The copied card's Banish difficulty is card data (a v2 card also keeps it in its saved state):
-                // it is kept whatever the automation version, never dropped.
-                if (borrowed.path("card").has("banishDifficulty"))
-                    canonical.set("banishDifficulty", borrowed.path("card").get("banishDifficulty"));
-                borrowed.set("card", canonical);
-            }
-        assignMissingInstanceIds(sheet);
-        return removed;
-    }
-
-    /**
-     * A character lost learned features the GM removed from their catalog entries: logged once, and the player who owns the
-     * character (and the GM) get a whisper in chat saying so, once per host run.
-     */
-    private void reportRemovedFeatures(String actorId, List<RemovedFeatures.Removed> removed) {
-        Campaign c = campaign();
-        Campaign.Actor actor = c == null ? null : c.actor(actorId);
-        for (RemovedFeatures.Removed feature : removed) {
-            if (!reportedRemovals.add(actorId + "/" + feature.key())) continue;
-            LOG.info("Character " + actorId + " lost the feature \"" + feature.feature() + "\" of " + feature.category() + "/"
-                    + feature.entryId() + ": the catalog entry no longer has it.");
-            if (actor == null || actor.getOwnerId() == null || c.player(actor.getOwnerId()) == null) continue;
-            String text = TextCatalog.sharedText("notice.featureRemoved", Map.of("character", actor.getName(),
-                    "feature", feature.feature(), "entry", feature.entryName()));
-            session.chat.deliver(session.chat.chatMessage("dm", "DM", actor.getOwnerId(), ChatService.clip(text)), actor.getOwnerId());
-        }
-    }
-
-    /**
-     * A character saved before its rows had instance IDs now holds v2 catalog copies (including a Copycat card's
-     * borrowed card, swapped in above); host folds skip a v2 source without one. Assign them exactly as the browser will
-     * (deterministic), so host stat reads work at once.
-     */
-    static void assignMissingInstanceIds(ObjectNode sheet) {
-        if (SavedAutomationState.hasUnassignedV2Row(sheet))
-            SavedAutomationState.assignInstanceIds(sheet);
-    }
-
     private JsonNode compendiumDocument(String category) throws IOException {
         if (host.compendiumDirectory() == null || !COMPENDIUM_NAME.matcher(category).matches())
             throw new IllegalArgumentException("Unknown compendium category.");
-        JsonNode document = catalogs().document(category);
+        JsonNode document = session.sheets.catalogs().document(category);
         if (document == null) throw new IllegalArgumentException("Unknown compendium category.");
         return document;
     }
@@ -733,14 +592,14 @@ public final class OnlineSessionServer {
                 Campaign.Actor actor = campaign().actor(request.path("actorId").asText());
                 if (actor == null || campaign().player(actor.getOwnerId()) == null)
                     throw new IllegalArgumentException("Choose a player-owned campaign character.");
-                ObjectNode sheet = storedSheet(actor.getId());
+                ObjectNode sheet = session.sheets.storedSheet(actor.getId());
                 ObjectNode before = sheet.deepCopy();
                 String target = CompendiumEntries.add(sheet, category, entry);
-                refreshCatalogSheet(sheet, before);
+                session.sheets.refreshCatalogSheet(sheet, before);
                 sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
                 if ("domain-cards".equals(category))
                     sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
-                if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
+                if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
                     throw new IllegalArgumentException("The receiving character sheet is too large.");
                 store.saveSheet(campaign().getId(), actor.getId(), sheet.toString());
                 inventoryChanged(actor, sheet);
@@ -1074,7 +933,7 @@ public final class OnlineSessionServer {
         ArrayNode categories = MAPPER.createArrayNode();
         HostCatalog.Snapshot catalogs;
         try {
-            catalogs = catalogs();
+            catalogs = session.sheets.catalogs();
         } catch (IOException e) {
             json(ctx, 500, errorBody("Could not read catalog revisions."));
             return;
@@ -1155,7 +1014,7 @@ public final class OnlineSessionServer {
             return;
         }
         try {
-            HostCatalog.Snapshot catalogs = catalogs();
+            HostCatalog.Snapshot catalogs = session.sheets.catalogs();
             byte[] bytes = catalogs.bytes(name);
             if (bytes == null) {
                 json(ctx, 404, errorBody("Unknown compendium category"));
@@ -1203,7 +1062,7 @@ public final class OnlineSessionServer {
                 .put("disabled", actor.isDisabled()).put("version", sheetVersion(stored, actor));
         if (stored == null) body.putNull("sheet");
         else {
-            ObjectNode sheet = hydrateSheet(actor.getId(), stored);
+            ObjectNode sheet = session.sheets.hydrateSheet(actor.getId(), stored);
             setSheetName(sheet, actor.getName());
             body.set("sheet", sheet);
         }
@@ -1227,8 +1086,6 @@ public final class OnlineSessionServer {
         ctx.header("Cache-Control", "no-store");
         json(ctx, 200, response);
     }
-
-    static final int MAX_SHEET_BYTES = 1024 * 1024;
 
     private void handleDemiplaneImport(Context ctx) {
         ctx.header("Cache-Control", "no-store");
@@ -1286,7 +1143,7 @@ public final class OnlineSessionServer {
             return;
         }
         byte[] bytes = ctx.bodyAsBytes();
-        if (bytes.length > MAX_SHEET_BYTES) {
+        if (bytes.length > SheetStore.MAX_SHEET_BYTES) {
             json(ctx, 413, errorBody("Sheet is too large"));
             return;
         }
@@ -1307,7 +1164,7 @@ public final class OnlineSessionServer {
                 return;
             }
             String stored = store.loadSheet(c.getId(), actor.getId());
-            ObjectNode previous = stored == null ? MAPPER.createObjectNode() : hydrateSheet(actor.getId(), stored);
+            ObjectNode previous = stored == null ? MAPPER.createObjectNode() : session.sheets.hydrateSheet(actor.getId(), stored);
             String previousVersion = sheetVersion(stored, actor);
             if (expected != null && !expected.equals(previousVersion)) {
                 ObjectNode conflict = errorBody("The character sheet changed in another window. Latest sheet loaded; please reapply your edit.");
@@ -1320,12 +1177,12 @@ public final class OnlineSessionServer {
             if (patch) {
                 ObjectNode original = stored == null ? MAPPER.createObjectNode() : (ObjectNode) MAPPER.readTree(stored);
                 sheet = applySheetPatch(original, sheet);
-                if (MAPPER.writeValueAsBytes(sheet).length > MAX_SHEET_BYTES) {
+                if (MAPPER.writeValueAsBytes(sheet).length > SheetStore.MAX_SHEET_BYTES) {
                     json(ctx, 413, errorBody("Sheet is too large"));
                     return;
                 }
             }
-            refreshCatalogSheet((ObjectNode) sheet, previous);
+            session.sheets.refreshCatalogSheet((ObjectNode) sheet, previous);
             if (sheet.path("inventoryRevision").asLong(0) != previous.path("inventoryRevision").asLong(0)
                     || sheet.path("compendiumRevision").asLong(0) != previous.path("compendiumRevision").asLong(0)
                     || sheet.path("featureRevision").asLong(0) != previous.path("featureRevision").asLong(0)) {
@@ -1521,7 +1378,7 @@ public final class OnlineSessionServer {
                 String name = card.path("name").asText("");
                 if (name.isBlank()) continue;
                 try {
-                    if (catalogAutomation("card:" + name, name, MAPPER.nullNode()).toString().contains("\"restoreUse\"")) return true;
+                    if (session.sheets.catalogAutomation("card:" + name, name, MAPPER.nullNode()).toString().contains("\"restoreUse\"")) return true;
                 } catch (IllegalArgumentException e) {
                     // An unreadable catalog grants nothing here.
                 }
@@ -1661,7 +1518,7 @@ public final class OnlineSessionServer {
     /** The death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
     List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
         Path directory = host.compendiumDirectory();
-        HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
+        HostCatalog.Snapshot catalogs = directory == null ? null : session.sheets.catalogs();
         if (catalogs != null) catalogs.requireReadable();
         List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation, problems);
         JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
@@ -1670,7 +1527,7 @@ public final class OnlineSessionServer {
             String key = "card:Copycat/" + name;
             // A borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
             String instance = copycat.path("instanceId").asText("");
-            DeathMoves.Source borrowed = DeathMoves.source(key, name, featureSource(sheet, key).path("automation"), copycat, "domain-cards",
+            DeathMoves.Source borrowed = DeathMoves.source(key, name, session.sheets.featureSource(sheet, key).path("automation"), copycat, "domain-cards",
                     instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
             if (borrowed != null) sources.add(borrowed);
         }
@@ -1717,8 +1574,8 @@ public final class OnlineSessionServer {
         String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         try {
-            Campaign.Actor actor = ownedActor(playerId, ctx.pathParam("id"));
-            ObjectNode sheet = storedSheet(actor.getId());
+            Campaign.Actor actor = session.sheets.ownedActor(playerId, ctx.pathParam("id"));
+            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
             List<String> problems = new ArrayList<>();
             List<DeathMoves.Source> sources = deathSources(sheet, problems);
             json(ctx, 200, DeathMoves.options(sheet, sources, problems));
@@ -1740,8 +1597,8 @@ public final class OnlineSessionServer {
             JsonNode request = MAPPER.readTree(ctx.body());
             if (request == null || !request.isObject() || !request.path("roll").isObject())
                 throw new IllegalArgumentException("Invalid death recovery request.");
-            Campaign.Actor actor = ownedActor(playerId, request.path("actorId").asText());
-            ObjectNode sheet = storedSheet(actor.getId());
+            Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
+            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
             ObjectNode roll = session.dice.findHistoryRoll(request.path("roll"));
             if (!playerId.equals(roll.path("fromId").asText()) || !actor.getId().equals(roll.path("actorId").asText()))
                 throw new IllegalArgumentException("Only the character who made this death roll can resolve it.");
@@ -1781,7 +1638,7 @@ public final class OnlineSessionServer {
                 json(ctx, 403, errorBody("Not your actor."));
                 return;
             }
-            ObjectNode sheet = storedSheet(actor.getId());
+            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
             String move = request.path("move").asText();
             Map<String, ObjectNode> normalized = new LinkedHashMap<>();
             normalized.put(actor.getId(), sheet);
@@ -1836,17 +1693,17 @@ public final class OnlineSessionServer {
         String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         try {
-            Campaign.Actor borrower = ownedActor(playerId, ctx.pathParam("id"));
+            Campaign.Actor borrower = session.sheets.ownedActor(playerId, ctx.pathParam("id"));
             if (borrower.isDisabled()) throw new IllegalArgumentException("This actor is disabled.");
-            ObjectNode own = storedSheet(borrower.getId());
+            ObjectNode own = session.sheets.storedSheet(borrower.getId());
             if (CopycatCards.activeCard(own, "Copycat") == null)
                 throw new IllegalArgumentException("Copycat must be in your active loadout.");
             Map<String, ObjectNode> unique = new TreeMap<>();
             for (Campaign.Actor actor : campaign().getActors()) {
                 if (actor.isDisabled() || actor.getId().equals(borrower.getId())) continue;
-                for (JsonNode loaded : storedSheet(actor.getId()).path("loadout")) {
+                for (JsonNode loaded : session.sheets.storedSheet(actor.getId()).path("loadout")) {
                     String name = loaded.path("name").asText();
-                    JsonNode catalog = catalogDomainCard(name);
+                    JsonNode catalog = session.sheets.catalogDomainCard(name);
                     if (catalog == null || "Copycat".equals(name) || catalog.path("level").asInt() < 1 || catalog.path("level").asInt() > 8) continue;
                     ObjectNode candidate = MAPPER.createObjectNode().put("actorId", actor.getId()).put("actorName", actor.getName());
                     ObjectNode card = CopycatCards.prepare(catalog, own);
@@ -1903,9 +1760,9 @@ public final class OnlineSessionServer {
         Campaign.Actor source = campaign().actor(borrowing.actor());
         if (source == null || source.isDisabled() || source.getId().equals(actorId) || "Copycat".equals(borrowing.card()))
             throw new AutomationBatch.Rejection(400, "Choose a domain card from another actor's active loadout.", actorId);
-        if (CopycatCards.activeCard(storedSheet(source.getId()), borrowing.card()) == null)
+        if (CopycatCards.activeCard(session.sheets.storedSheet(source.getId()), borrowing.card()) == null)
             throw new AutomationBatch.Rejection(409, "The source has vaulted or removed that card. Choose again.", actorId);
-        JsonNode catalog = catalogDomainCard(borrowing.card());
+        JsonNode catalog = session.sheets.catalogDomainCard(borrowing.card());
         if (catalog == null) throw new AutomationBatch.Rejection(400, "The copied card is no longer in the domain catalog.", actorId);
         int level = catalog.path("level").asInt();
         if (level < 1 || level > borrowing.maxLevel() || level != borrowing.level())
@@ -1918,7 +1775,7 @@ public final class OnlineSessionServer {
      * {@code replaceAncestry} applies it; rows it adds get instance IDs as a hydration assigns them.
      */
     private void applyAncestryChange(String actorId, ObjectNode sheet, AutomationBatch.AncestryChange change) throws IOException {
-        JsonNode document = host.compendiumDirectory() == null ? null : catalogs().document("ancestries");
+        JsonNode document = host.compendiumDirectory() == null ? null : session.sheets.catalogs().document("ancestries");
         if (document == null || !document.path("entries").isArray())
             throw new AutomationBatch.Rejection(409, "The ancestry catalog is not available on the host.", actorId);
         try {
@@ -1926,20 +1783,20 @@ public final class OnlineSessionServer {
         } catch (IllegalArgumentException e) {
             throw new AutomationBatch.Rejection(400, e.getMessage(), actorId);
         }
-        assignMissingInstanceIds(sheet);
+        SheetStore.assignMissingInstanceIds(sheet);
     }
 
     private synchronized void handleSplendorCandidates(Context ctx) {
         String player = session.players.requirePlayer(ctx);
         if (player == null) return;
         try {
-            Campaign.Actor caster = ownedActor(player, ctx.pathParam("id"));
+            Campaign.Actor caster = session.sheets.ownedActor(player, ctx.pathParam("id"));
             if (caster.isDisabled()) throw new IllegalArgumentException("This character is disabled.");
             ObjectNode response = MAPPER.createObjectNode();
             ArrayNode allies = response.putArray("allies"), features = response.putArray("features");
             for (Campaign.Actor actor : campaign().getActors()) {
-                if (actor.isDisabled() || !hasPlayerSheet(actor)) continue;
-                ObjectNode sheet = storedSheet(actor.getId());
+                if (actor.isDisabled() || !session.sheets.hasPlayerSheet(actor)) continue;
+                ObjectNode sheet = session.sheets.storedSheet(actor.getId());
                 if (!actor.getId().equals(caster.getId()))
                     allies.addObject().put("actorId", actor.getId()).put("actorName", actor.getName())
                             .put("hp", DeathMoves.recoverableHp(sheet));
@@ -1986,7 +1843,7 @@ public final class OnlineSessionServer {
             String actorId = request.path("actorId").asText("");
             Campaign.Actor sourceActor;
             try {
-                sourceActor = ownedActor(playerId, actorId);
+                sourceActor = session.sheets.ownedActor(playerId, actorId);
             } catch (IllegalArgumentException e) {
                 throw new AutomationBatch.Rejection(403, e.getMessage(), actorId);
             }
@@ -2006,7 +1863,7 @@ public final class OnlineSessionServer {
             // checked first, so a disabled or sheetless inviting character is refused with the claim's own message, not as a missing target.
             ClaimContext claim = request.has("claim") ? claimContext(request, sourceActor) : null;
             Map<String, ObjectNode> changedSheets = new LinkedHashMap<>();
-            changedSheets.put(actorId, storedSheet(actorId));
+            changedSheets.put(actorId, session.sheets.storedSheet(actorId));
             for (String targetId : automationBatchTargetIds(request)) {
                 if (targetId.equals(actorId)) continue;
                 Campaign.Actor target = c.actor(targetId);
@@ -2021,7 +1878,7 @@ public final class OnlineSessionServer {
                 }
                 if (stored == null)
                     throw new AutomationBatch.Rejection(403, "The target character has no saved sheet and cannot be changed.", actorId);
-                changedSheets.put(targetId, hydrateSheet(targetId, stored));
+                changedSheets.put(targetId, session.sheets.hydrateSheet(targetId, stored));
             }
             // An effect the caster holds on one character at a time (stacking replaceSourceEverywhere)
             // leaves every active character's saved sheet: the sheets that hold one join the batch,
@@ -2032,7 +1889,7 @@ public final class OnlineSessionServer {
                     if (other.isDisabled() || changedSheets.containsKey(other.getId())) continue;
                     String stored = store.loadSheet(c.getId(), other.getId());
                     if (stored == null) continue;
-                    ObjectNode sheet = hydrateSheet(other.getId(), stored);
+                    ObjectNode sheet = session.sheets.hydrateSheet(other.getId(), stored);
                     ObjectNode probe = sheet.deepCopy();
                     boolean holds = false;
                     String caster = claim == null ? actorId : claim.claim().sourceActorId();
@@ -2065,7 +1922,7 @@ public final class OnlineSessionServer {
             // An unstored spell of a domain card is accepted only when the catalog indexes it, as batchSourceRules reads it.
             AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
                     CharacterSheetRules.disabledActors(c),
-                    (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
+                    (card, spell) -> session.sheets.catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
                     claim == null ? rulesOfSource : null, claim == null ? null : claim.claim());
             // The cards the batch borrows are installed from the host's own sheets and catalog, in the same transaction.
             for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(sourceActor, acting, borrowing);
@@ -2096,7 +1953,7 @@ public final class OnlineSessionServer {
                 if (die.has("resource")) {
                     recipientSheet = changedSheets.get(recipient.getId());
                     if (recipientSheet == null) {
-                        recipientSheet = storedSheet(recipient.getId());
+                        recipientSheet = session.sheets.storedSheet(recipient.getId());
                         changedSheets.put(recipient.getId(), recipientSheet);
                     }
                 }
@@ -2117,7 +1974,7 @@ public final class OnlineSessionServer {
                 String inviterId = claim.claim().sourceActorId();
                 try {
                     LinkedGrants.claimSourceEffects(acting, actingBefore, claim.message().path("actionBenefits"),
-                            changedSheets.containsKey(inviterId) ? changedSheets.get(inviterId) : storedSheet(inviterId));
+                            changedSheets.containsKey(inviterId) ? changedSheets.get(inviterId) : session.sheets.storedSheet(inviterId));
                 } catch (IllegalArgumentException e) {
                     throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
                 }
@@ -2127,7 +1984,7 @@ public final class OnlineSessionServer {
             List<ObjectNode> helpMessages = new ArrayList<>();
             for (AutomationBatch.Help help : batch.helps()) {
                 Campaign.Actor ally = c.actor(help.ally());
-                if (ally == null || ally.isDisabled() || !hasPlayerSheet(ally))
+                if (ally == null || ally.isDisabled() || !session.sheets.hasPlayerSheet(ally))
                     throw new AutomationBatch.Rejection(403, "Choose an active ally with a saved player character sheet.", actorId);
                 String feature = request.path("sources").path(help.source()).path("name").asText("");
                 helpMessages.add(giveHelp(sourceActor, acting, ally, changedSheets.get(help.ally()), feature.isBlank() ? null : feature,
@@ -2138,7 +1995,7 @@ public final class OnlineSessionServer {
                 session.dice.reconcileCapacity(sheet);
                 DeathMoves.sync(sheet);
                 sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
-                if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
+                if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
                     throw new IllegalArgumentException("The character sheet is too large.");
             }
             String sourceName = request.path("source").path("name").asText("Automation");
@@ -2274,7 +2131,7 @@ public final class OnlineSessionServer {
                 if (actor != null) {
                     try {
                         String stored = store.loadSheet(campaign().getId(), actor.getId());
-                        ObjectNode latest = stored == null ? MAPPER.createObjectNode() : hydrateSheet(actor.getId(), stored);
+                        ObjectNode latest = stored == null ? MAPPER.createObjectNode() : session.sheets.hydrateSheet(actor.getId(), stored);
                         setSheetName(latest, actor.getName());
                         body.set("sheet", latest);
                         body.put("version", sheetVersion(stored, actor));
@@ -2344,7 +2201,7 @@ public final class OnlineSessionServer {
                     sourceName = spell;
                     category = "domain-cards";
                 }
-                SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation(legacy, sourceName, null), stored);
+                SourceAutomation resolved = SourceAutomation.resolve(session.sheets.catalogAutomation(legacy, sourceName, null), stored);
                 return resolved.isV2() ? resolved.v2(category, sourceName) : null;
             }
         }
@@ -2397,7 +2254,7 @@ public final class OnlineSessionServer {
         String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         int requestBytes = ctx.bodyAsBytes().length;
-        if (requestBytes > (long) MAX_SHEET_BYTES + config.maxMessageBytes()) {
+        if (requestBytes > (long) SheetStore.MAX_SHEET_BYTES + config.maxMessageBytes()) {
             json(ctx, 413, errorBody("Feature request is too large."));
             return;
         }
@@ -2409,7 +2266,7 @@ public final class OnlineSessionServer {
                     : !request.has("transactionalRoll") && request.has("rest") ? request.path("rest").path("sheet") : null;
             int sheetBytes = transactionSheet != null && transactionSheet.isObject()
                     ? MAPPER.writeValueAsBytes(transactionSheet).length : 0;
-            if (sheetBytes > MAX_SHEET_BYTES) {
+            if (sheetBytes > SheetStore.MAX_SHEET_BYTES) {
                 json(ctx, 413, errorBody("Sheet is too large"));
                 return;
             }
@@ -2419,7 +2276,7 @@ public final class OnlineSessionServer {
             }
             Campaign c = campaign();
             if (c == null) throw new IllegalArgumentException("No online session is running.");
-            Campaign.Actor sourceActor = ownedActor(playerId, request.path("actorId").asText());
+            Campaign.Actor sourceActor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
             if (sourceActor.isDisabled()) throw new IllegalArgumentException("This character is disabled.");
             boolean sheetSnapshotAction = request.has("incomingDamage") || request.has("rest");
             if (request.has("expectedSheetVersion")) {
@@ -2429,7 +2286,7 @@ public final class OnlineSessionServer {
                 String stored = store.loadSheet(c.getId(), sourceActor.getId());
                 String actual = sheetVersion(stored, sourceActor);
                 if (!expected.asText().equals(actual)) {
-                    ObjectNode latest = stored == null ? MAPPER.createObjectNode() : hydrateSheet(sourceActor.getId(), stored);
+                    ObjectNode latest = stored == null ? MAPPER.createObjectNode() : session.sheets.hydrateSheet(sourceActor.getId(), stored);
                     setSheetName(latest, sourceActor.getName());
                     ObjectNode conflict = errorBody("The character sheet changed while this action was open. The action was not applied.");
                     conflict.set("sheet", latest);
@@ -2470,17 +2327,17 @@ public final class OnlineSessionServer {
 
             // A v2 source runs its actions through the automation batch (POST /api/automation/batch); a source with leftover version-1
             // form fails visibly.
-            JsonNode source = featureSource(storedSheet(sourceActor.getId()), key);
+            JsonNode source = session.sheets.featureSource(session.sheets.storedSheet(sourceActor.getId()), key);
             String sourceName = source.path("name").asText("");
             SourceAutomation resolved = key.startsWith("effect:") ? SourceAutomation.of(source.path("automation"))
-                    : sourceAutomation(key, sourceName, source.path("automation"));
+                    : session.sheets.sourceAutomation(key, sourceName, source.path("automation"));
             if (resolved.isV2())
                 throw new IllegalArgumentException((sourceName.isEmpty() ? "This feature" : sourceName)
                         + " uses automation v2. Use its controls on the character sheet or the roll's chat card.");
             resolved.requireCurrent(sourceName);
             if (key.startsWith("effect:") && !source.has("key")) throw new IllegalArgumentException(SourceAutomation.legacyProblem(sourceName));
             throw new IllegalArgumentException("This feature action is no longer available.");
-        } catch (FeatureIoException e) {
+        } catch (SheetStore.FeatureIoException e) {
             json(ctx, 500, errorBody("Could not read the target character sheet."));
         } catch (JsonProcessingException e) {
             json(ctx, 400, errorBody("Invalid feature request."));
@@ -2499,23 +2356,23 @@ public final class OnlineSessionServer {
      * batch after the roll is sent. The request is refused with the problem of the source it names.
      */
     private void resolveCardOptionRoll(Campaign.Actor actor, JsonNode request) throws IOException {
-        ObjectNode sheet = storedSheet(actor.getId());
+        ObjectNode sheet = session.sheets.storedSheet(actor.getId());
         List<JsonNode> named = new ArrayList<>();
         request.path("hostOptions").forEach(named::add);
         if (request.path("hostAction").isObject()) named.add(request.path("hostAction"));
         for (JsonNode option : named) {
             String key = option.path("key").asText("");
-            JsonNode source = featureSource(sheet, key);
+            JsonNode source = session.sheets.featureSource(sheet, key);
             String name = source.path("name").asText("");
             (key.startsWith("effect:") ? SourceAutomation.of(source.path("automation"))
-                    : sourceAutomation(key, name, source.path("automation"))).requireCurrent(name);
+                    : session.sheets.sourceAutomation(key, name, source.path("automation"))).requireCurrent(name);
             if (key.startsWith("effect:") && !source.has("key")) throw new IllegalArgumentException(SourceAutomation.legacyProblem(name));
         }
         throw new IllegalArgumentException("This roll's options are no longer run by the host. Reopen the roll from the character sheet.");
     }
 
     private synchronized void resolveBoneValorDamage(Campaign.Actor actor, JsonNode request) throws IOException {
-        ObjectNode before = storedSheet(actor.getId());
+        ObjectNode before = session.sheets.storedSheet(actor.getId());
         if (!(request.path("sheet") instanceof ObjectNode next)) throw new IllegalArgumentException("Invalid damage result.");
         DmEffectProtection.validate(before, next, null);
         if (next.path("longRestRevision").asLong() != before.path("longRestRevision").asLong())
@@ -2557,9 +2414,9 @@ public final class OnlineSessionServer {
                 // An effect instance's own mitigation fields are never read.
                 else throw new IllegalArgumentException(SourceAutomation.legacyProblem(v2Name));
             } else {
-                JsonNode source = featureSource(before, key);
+                JsonNode source = session.sheets.featureSource(before, key);
                 v2Name = source.path("name").asText();
-                SourceAutomation resolved = sourceAutomation(key, v2Name, source.path("automation")).requireCurrent(v2Name);
+                SourceAutomation resolved = session.sheets.sourceAutomation(key, v2Name, source.path("automation")).requireCurrent(v2Name);
                 auto = MissingNode.getInstance();
                 if (resolved.isV2()) {
                     v2 = resolved;
@@ -2732,17 +2589,17 @@ public final class OnlineSessionServer {
 
     private synchronized void resolveHelpAlly(Campaign.Actor actor, JsonNode request) throws IOException {
         Campaign.Actor ally = campaign().actor(request.path("targetActorId").asText());
-        if (ally == null || ally.isDisabled() || actor.getId().equals(ally.getId()) || !hasPlayerSheet(ally))
+        if (ally == null || ally.isDisabled() || actor.getId().equals(ally.getId()) || !session.sheets.hasPlayerSheet(ally))
             throw new IllegalArgumentException("Choose an active ally with a saved player character sheet.");
-        ObjectNode sheet = storedSheet(actor.getId());
-        ObjectNode target = storedSheet(ally.getId());
+        ObjectNode sheet = session.sheets.storedSheet(actor.getId());
+        ObjectNode target = session.sheets.storedSheet(ally.getId());
         // This request is the standard Help an Ally (1 Hope, d6). A feature's help is a v2 help rule run through the
         // automation batch.
         String key = request.path("key").asText();
         if (!key.isBlank()) {
-            JsonNode source = featureSource(sheet, key);
+            JsonNode source = session.sheets.featureSource(sheet, key);
             String name = source.path("name").asText("");
-            sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
+            session.sheets.sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
             throw new IllegalArgumentException(TextCatalog.sharedText("help.blocked.gone"));
         }
         applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", 1));
@@ -2791,7 +2648,7 @@ public final class OnlineSessionServer {
         for (JsonNode card : sheet.path("loadout")) {
             String name = card.path("name").asText();
             String cardKey = "card:" + name;
-            SourceAutomation automation = sourceAutomation(cardKey, name, card.path("automation"));
+            SourceAutomation automation = session.sheets.sourceAutomation(cardKey, name, card.path("automation"));
             boolean offers = automation.isV2() && automation.validate("domain-cards", name).valid()
                     && !automation.validate("domain-cards", name).automation().steps("passive", "helpExperiences").isEmpty();
             if (offers) experiences.addAll(HelpAllyRules.experiences(sheet.path("experiences")));
@@ -2808,7 +2665,7 @@ public final class OnlineSessionServer {
         JsonNode armor = sheet.path("activeArmor");
         if (!armor.isObject() || hopeCost <= 0) return 0;
         String armorName = armor.path("name").asText();
-        SourceAutomation automation = sourceAutomation("armor:" + armorName, armorName, armor.path("automation"));
+        SourceAutomation automation = session.sheets.sourceAutomation("armor:" + armorName, armorName, armor.path("automation"));
         int evasion = automation.isV2() ? spendHelpEvasion(sheet, armor, automation, armorName) : 0;
         if (evasion <= 0) return 0;
         for (ObjectNode recipient : List.of(sheet, target)) {
@@ -2883,7 +2740,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void resolveBoneValorRest(Campaign.Actor actor, JsonNode request) throws IOException {
-        ObjectNode before = storedSheet(actor.getId());
+        ObjectNode before = session.sheets.storedSheet(actor.getId());
         if (!(request.path("sheet") instanceof ObjectNode next)) throw new IllegalArgumentException("Invalid rest sheet.");
         SplendorActions.preserveSave(next, before);
         String kind = request.path("kind").asText();
@@ -2894,7 +2751,7 @@ public final class OnlineSessionServer {
         String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign());
         if (problem != null) throw new IllegalArgumentException(problem);
         BoneValorRules.validateRest(before, next, request);
-        refreshCatalogSheet(next);
+        session.sheets.refreshCatalogSheet(next);
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
         changed.put(actor.getId(), next);
         List<String> report = new ArrayList<>();
@@ -3022,9 +2879,9 @@ public final class OnlineSessionServer {
         for (String targetId : automationBatchTargetIds(batch)) {
             if (sheets.containsKey(targetId)) continue;
             Campaign.Actor target = campaign().actor(targetId);
-            if (target == null || target.isDisabled() || !hasPlayerSheet(target))
+            if (target == null || target.isDisabled() || !session.sheets.hasPlayerSheet(target))
                 throw new AutomationBatch.Rejection(403, "Choose an active character with a saved sheet.", actorId);
-            sheets.put(targetId, changed.containsKey(targetId) ? changed.get(targetId) : storedSheet(targetId));
+            sheets.put(targetId, changed.containsKey(targetId) ? changed.get(targetId) : session.sheets.storedSheet(targetId));
         }
         AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign().getFear(), null,
                 CharacterSheetRules.disabledActors(campaign()), (card, spell) -> false,
@@ -3057,7 +2914,7 @@ public final class OnlineSessionServer {
         for (JsonNode pick : picks) named |= pick.path("move").asText().startsWith("act:" + key + "|");
         if (!named) return moves;
         String name = row.path("name").asText();
-        SourceAutomation source = sourceAutomation(key, name, row.path("automation")).requireCurrent(name);
+        SourceAutomation source = session.sheets.sourceAutomation(key, name, row.path("automation")).requireCurrent(name);
         if (!source.isV2()) return moves;
         JsonNode linked = row.path("catalog").path("category");
         String category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
@@ -3077,7 +2934,7 @@ public final class OnlineSessionServer {
 
     private JsonNode foragedItem(String id) throws IOException {
         if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageItem"));
-        JsonNode consumables = host.compendiumDirectory() == null ? null : catalogs().document("consumables");
+        JsonNode consumables = host.compendiumDirectory() == null ? null : session.sheets.catalogs().document("consumables");
         if (consumables == null) throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.compendiumUnavailable"));
         for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
@@ -3087,8 +2944,8 @@ public final class OnlineSessionServer {
     private void ensureForageCapacity(ObjectNode sheet, String actorId) throws IOException {
         int carried = 0;
         for (Campaign.Actor actor : campaign().getActors()) {
-            if (!hasPlayerSheet(actor)) continue;
-            JsonNode inventory = (actorId.equals(actor.getId()) ? sheet : storedSheet(actor.getId())).path("inventory");
+            if (!session.sheets.hasPlayerSheet(actor)) continue;
+            JsonNode inventory = (actorId.equals(actor.getId()) ? sheet : session.sheets.storedSheet(actor.getId())).path("inventory");
             for (JsonNode item : inventory)
                 // A foraged consumable by its flag or its catalog id, not by its shown name.
                 if (item.path("foraged").asBoolean() || FORAGED_ITEMS.contains(item.path("catalog").path("id").asText()))
@@ -3130,7 +2987,7 @@ public final class OnlineSessionServer {
     }
 
     private JsonNode consumableEntry(String id) throws IOException {
-        JsonNode consumables = catalogs().document("consumables");
+        JsonNode consumables = session.sheets.catalogs().document("consumables");
         if (consumables != null) for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.craftedMissing"));
@@ -3185,15 +3042,6 @@ public final class OnlineSessionServer {
         return total;
     }
 
-    private static final class FeatureIoException extends RuntimeException {
-        FeatureIoException(IOException cause) { super(cause); }
-    }
-
-    private boolean hasPlayerSheet(Campaign.Actor actor) throws IOException {
-        return actor.getOwnerId() != null && campaign().player(actor.getOwnerId()) != null
-                && store.loadSheet(campaign().getId(), actor.getId()) != null;
-    }
-
     /**
      * The benefits the character's features add to the reports of the source tagged {@code key} (the claim rules of a v2
      * feature whose trigger is invited by that tag), as chat options. {@code except} skips that source instance. An
@@ -3203,7 +3051,7 @@ public final class OnlineSessionServer {
         ArrayNode benefits = MAPPER.createArrayNode();
         for (JsonNode feature : sheet.path("features")) {
             String name = feature.path("name").asText();
-            SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation("feat:" + name, name, null), feature.path("automation"));
+            SourceAutomation resolved = SourceAutomation.resolve(session.sheets.catalogAutomation("feat:" + name, name, null), feature.path("automation"));
             if (resolved.isV2()) {
                 String instance = feature.path("instanceId").asText("");
                 if (instance.isEmpty() || instance.equals(except)) continue;
@@ -3433,7 +3281,7 @@ public final class OnlineSessionServer {
         claims.putArray("claimedBy");
         ArrayNode eligible = claims.putArray("actorIds");
         for (Campaign.Actor actor : campaign().getActors()) {
-            if (actor.isDisabled() || !hasPlayerSheet(actor)) continue;
+            if (actor.isDisabled() || !session.sheets.hasPlayerSheet(actor)) continue;
             boolean sourceActor = actor.getId().equals(source.getId());
             if (sourceActor && (self || action.path("allowSourceOwner").asBoolean()) || !sourceActor && (action.path("allowSourceOwner").asBoolean()
                     || !actor.getOwnerId().equals(source.getOwnerId()))) eligible.add(actor.getId());
@@ -3441,7 +3289,7 @@ public final class OnlineSessionServer {
     }
 
     private void claimActionBenefit(JsonNode request, Campaign.Actor actor) throws IOException {
-        ObjectNode sheet = storedSheet(actor.getId());
+        ObjectNode sheet = session.sheets.storedSheet(actor.getId());
         JsonNode ref = request.path("roll");
         if (!session.dice.sessionRolls.contains(DiceService.rollKey(ref.path("id").asLong(-1), ref.path("ts").asLong(-1))))
             throw new IllegalArgumentException("That performance is not from this hosting session.");
@@ -3622,107 +3470,6 @@ public final class OnlineSessionServer {
         session.chat.broadcastChatUpdate(message);
     }
 
-    JsonNode featureSource(ObjectNode sheet, String key) {
-        if (key.startsWith("card:Copycat/")) {
-            JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
-            if (copycat == null || !copycat.path("borrowedCard").isObject())
-                throw new IllegalArgumentException("Copycat has no active copied card. Copy it again after resting.");
-            JsonNode borrowed = copycat.path("borrowedCard");
-            String name = borrowed.path("card").path("name").asText();
-            Campaign.Actor original = campaign().actor(borrowed.path("sourceActorId").asText());
-            try {
-                if (original == null || original.isDisabled() || CopycatCards.activeCard(storedSheet(original.getId()), name) == null)
-                    throw new IllegalArgumentException("The copied card's source has vaulted or removed it.");
-            } catch (IOException e) { throw new FeatureIoException(e); }
-            JsonNode card = borrowed.path("card");
-            try {
-                JsonNode definition = catalogDomainCard(name);
-                if (definition == null) throw new IllegalArgumentException("The copied card is no longer in the domain catalog.");
-                ObjectNode canonical = CopycatCards.prepare(definition, sheet);
-                // Card data, kept on every copy (a v2 card reads state.banishDifficulty).
-                if (card.has("banishDifficulty")) canonical.set("banishDifficulty", card.get("banishDifficulty"));
-                ((ObjectNode) borrowed).set("card", canonical);
-                card = canonical;
-            } catch (IOException e) { throw new FeatureIoException(e); }
-            String cardKey = "card:Copycat/" + name;
-            if (key.equals(cardKey)) return card;
-            for (JsonNode spell : card.path("spells"))
-                if (key.equals(cardKey + "/" + spell.path("name").asText())) return spell;
-            throw new IllegalArgumentException("That spell is not part of the copied card.");
-        }
-        int separator = key.indexOf(':');
-        if (separator <= 0) throw new IllegalArgumentException("Invalid feature source.");
-        String kind = key.substring(0, separator);
-        String name = key.substring(separator + 1);
-        if ("effect".equals(kind)) {
-            JsonNode effect = null;
-            for (JsonNode candidate : sheet.path("effects"))
-                if (name.equals(candidate.path("id").asText())) effect = candidate;
-            if (effect == null) throw new IllegalArgumentException("The effect is no longer active.");
-            Campaign.Actor effectSource = campaign().actor(effect.path("sourceActorId").asText());
-            if (effectSource != null && effectSource.isDisabled())
-                throw new IllegalArgumentException("The effect's source actor is disabled.");
-            // The effect instance itself: a v2 instance carries its rules in `automation`.
-            return effect;
-        }
-        List<String> fields = switch (kind) {
-            case "feat" -> List.of("features", "heritage");
-            case "card" -> List.of("loadout", "vault");
-            case "weapon" -> List.of("activeWeapons");
-            case "armor" -> List.of("activeArmor");
-            case "item" -> List.of("inventory");
-            default -> List.of();
-        };
-        for (String field : fields) {
-            JsonNode values = sheet.path(field);
-            if (values.isArray()) {
-                for (JsonNode value : values) {
-                    if (name.equals(value.path("name").asText())) return value;
-                    if ("card".equals(kind) && name.startsWith(value.path("name").asText() + "/")) {
-                        String spellName = name.substring(value.path("name").asText().length() + 1);
-                        for (JsonNode spell : value.path("spells"))
-                            if (spellName.equals(spell.path("name").asText())) return spell;
-                    }
-                }
-            } else if (values.isObject() && name.equals(values.path("name").asText())) {
-                return values;
-            }
-        }
-        if ("feat".equals(kind)) {
-            for (JsonNode effect : sheet.path("effects"))
-                for (JsonNode feature : effect.path("features"))
-                    if (name.equals(feature.path("name").asText())) return feature;
-        }
-        throw new IllegalArgumentException("Feature not found on the source character.");
-    }
-
-    /**
-     * The catalog copy of a source's automation (the action-scope copy rule of {@link SourceAutomation#resolve}), or
-     * {@code fallback} when there is no compendium folder, the key is a Copycat borrowed card or the catalog does not index
-     * the name. A catalog that cannot be read fails the request with a visible error instead of
-     * silently using the stored copy, which could be a stale copy of a source the unreadable catalog holds as v2.
-     */
-    private JsonNode catalogAutomation(String key, String name, JsonNode fallback) {
-        if (key.startsWith("card:Copycat/")) return fallback;
-        Path directory = host.compendiumDirectory();
-        if (directory == null || name.isBlank()) return fallback;
-        try {
-            return catalogs().automation(key, name, fallback);
-        } catch (IOException e) {
-            throw new IllegalArgumentException(catalogError(e));
-        }
-    }
-
-    /** The request error of a Daggerheart catalog file that cannot be read. */
-    private static String catalogError(IOException error) {
-        return "A Daggerheart catalog file on the host cannot be read, so catalog rules are unavailable. " + error.getMessage();
-    }
-
-    /** The SourceAutomation view for an action-scope read of a source identified by its usage key and name. */
-    SourceAutomation sourceAutomation(String key, String name, JsonNode stored) {
-        return SourceAutomation.resolve(catalogAutomation(key, name, null), stored);
-    }
-
     synchronized void handleRollReward(Context ctx) {
         String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
@@ -3735,8 +3482,8 @@ public final class OnlineSessionServer {
             if (request == null || !request.isObject() || !request.path("roll").isObject())
                 throw new IllegalArgumentException("Invalid roll reward request.");
             // Recover any interrupted reward transaction before looking up its claim marker.
-            Campaign.Actor actor = ownedActor(playerId, request.path("actorId").asText());
-            ObjectNode sheet = storedSheet(actor.getId());
+            Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
+            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
             ObjectNode roll = session.dice.findHistoryRoll(request.path("roll"));
             if (!playerId.equals(roll.path("fromId").asText()) || !actor.getId().equals(roll.path("actorId").asText()))
                 throw new IllegalArgumentException("Only the original roller can claim this character's reward.");
@@ -3778,7 +3525,7 @@ public final class OnlineSessionServer {
                 throw new IllegalArgumentException("Already at maximum Hope with no available reward");
             roll.put("rewardClaimed", true);
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
-            if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
+            if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
                 throw new IllegalArgumentException("The character sheet is too large.");
             store.saveSheetsAndRoll(campaign().getId(), Map.of(actor.getId(), sheet), roll);
             sendFeatureState(actor, sheet);
@@ -3864,7 +3611,7 @@ public final class OnlineSessionServer {
             String resource = step.path("resource").asText("");
             if ("inventory".equals(operation)) {
                 try { addForagedItem(sheet, sourceActor.getId(), step.path("itemId").asText(), report); }
-                catch (IOException e) { throw new FeatureIoException(e); }
+                catch (IOException e) { throw new SheetStore.FeatureIoException(e); }
                 continue;
             }
             if (("gain".equals(operation) || "mark".equals(operation) || "clear".equals(operation)) && isTrack(resource)) {
@@ -3904,8 +3651,8 @@ public final class OnlineSessionServer {
                         effect.path("unique").asBoolean() ? null : sourceKey);
                 if (effect.path("die").isObject()) {
                     ObjectNode caster;
-                    try { caster = storedSheet(sourceActor.getId()); }
-                    catch (IOException e) { throw new FeatureIoException(e); }
+                    try { caster = session.sheets.storedSheet(sourceActor.getId()); }
+                    catch (IOException e) { throw new SheetStore.FeatureIoException(e); }
                     String dice = effect.path("die").path("dice").asText();
                     int level = caster.path("level").asInt(1);
                     int best = 0;
@@ -4065,7 +3812,7 @@ public final class OnlineSessionServer {
     private ObjectNode normalizationOriginal(Map<String, ObjectNode> originals, String actorId) throws IOException {
         ObjectNode sheet = originals.get(actorId);
         if (sheet == null) {
-            sheet = storedSheet(actorId);
+            sheet = session.sheets.storedSheet(actorId);
             originals.put(actorId, sheet);
         }
         return sheet;
@@ -4105,7 +3852,7 @@ public final class OnlineSessionServer {
         JsonNode declaration = DeathMoves.lifeWardDeclaration(effect.path("automation"));
         if (declaration == null || !declaration.path("texts").path(field).isTextual()) {
             try {
-                HostCatalog.Snapshot catalogs = host.compendiumDirectory() == null ? null : catalogs();
+                HostCatalog.Snapshot catalogs = host.compendiumDirectory() == null ? null : session.sheets.catalogs();
                 declaration = catalogs == null || !effect.path("source").isTextual() ? null
                         : DeathMoves.lifeWardTexts(catalogs.automation(effect.path("source").asText()));
             } catch (IOException | RuntimeException e) {
@@ -4150,16 +3897,16 @@ public final class OnlineSessionServer {
     }
 
     List<String> normalizeDeathChanges(Map<String, ObjectNode> changes) throws IOException {
-        if (sheetOperation.get() == null) {
-            sheetOperation.set(new SheetOperation());
+        if (session.sheets.sheetOperation.get() == null) {
+            session.sheets.sheetOperation.set(new SheetStore.SheetOperation());
             try {
                 return normalizeDeathChanges(changes);
             } finally {
-                sheetOperation.remove();
+                session.sheets.sheetOperation.remove();
             }
         }
         Map<String, ObjectNode> originals = new LinkedHashMap<>();
-        sheetOperation.get().normalizations++;
+        session.sheets.sheetOperation.get().normalizations++;
         List<String> reports = new ArrayList<>();
         for (String id : List.copyOf(changes.keySet())) {
             ObjectNode sheet = changes.get(id);
@@ -4208,7 +3955,7 @@ public final class OnlineSessionServer {
         }
         Map<String, ObjectNode> party = new LinkedHashMap<>();
         for (Campaign.Actor actor : campaign().getActors()) {
-            if (actor.isDisabled() || !hasPlayerSheet(actor)) continue;
+            if (actor.isDisabled() || !session.sheets.hasPlayerSheet(actor)) continue;
             party.put(actor.getId(), changes.containsKey(actor.getId()) ? changes.get(actor.getId())
                     : normalizationOriginal(originals, actor.getId()).deepCopy());
         }
@@ -4357,13 +4104,13 @@ public final class OnlineSessionServer {
                                       ObjectNode report, Campaign.Actor renamedActor, String name) throws IOException {
         List<String> stockChanges = new ArrayList<>();
         for (var entry : changedSheets.entrySet())
-            if (entry.getValue().path("inventoryRevision").asLong() != storedSheet(entry.getKey()).path("inventoryRevision").asLong())
+            if (entry.getValue().path("inventoryRevision").asLong() != session.sheets.storedSheet(entry.getKey()).path("inventoryRevision").asLong())
                 stockChanges.add(entry.getKey());
         for (ObjectNode sheet : changedSheets.values()) {
             session.dice.reconcileCapacity(sheet);
             DeathMoves.sync(sheet);
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
-            if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
+            if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
                 throw new IllegalArgumentException("The character sheet is too large.");
         }
         List<ObjectNode> newMessages = new ArrayList<>();
@@ -4512,9 +4259,9 @@ public final class OnlineSessionServer {
         for (String id : actorIds) {
             if (changed.containsKey(id)) throw new IllegalArgumentException("A character was selected more than once.");
             Campaign.Actor actor = campaign().actor(id);
-            if (actor == null || actor.isDisabled() || !hasPlayerSheet(actor))
+            if (actor == null || actor.isDisabled() || !session.sheets.hasPlayerSheet(actor))
                 throw new IllegalArgumentException("A selected character is unavailable or has no saved sheet.");
-            ObjectNode sheet = storedSheet(id);
+            ObjectNode sheet = session.sheets.storedSheet(id);
             ObjectNode effect = DmCustomEffects.create(definition);
             ArrayNode effects = sheet.withArray("effects");
             if (replace) {
@@ -4533,9 +4280,9 @@ public final class OnlineSessionServer {
     public synchronized ArrayNode dmEffects(String actorId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
         Campaign.Actor actor = campaign().actor(actorId);
-        if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+        if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
         ArrayNode result = MAPPER.createArrayNode();
-        for (JsonNode effect : storedSheet(actorId).path("effects"))
+        for (JsonNode effect : session.sheets.storedSheet(actorId).path("effects"))
             if (effect.path("dmManaged").asBoolean()) result.add(effect.deepCopy());
         return result;
     }
@@ -4547,8 +4294,8 @@ public final class OnlineSessionServer {
     public synchronized Integer dmEffectUsesRemaining(String actorId, String effectId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
         Campaign.Actor actor = campaign().actor(actorId);
-        if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
-        ObjectNode sheet = storedSheet(actorId);
+        if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+        ObjectNode sheet = session.sheets.storedSheet(actorId);
         for (JsonNode effect : sheet.path("effects"))
             if (effect.path("dmManaged").asBoolean() && effectId.equals(effect.path("id").asText()))
                 return DmCustomEffects.usesRemaining(sheet, effect);
@@ -4558,8 +4305,8 @@ public final class OnlineSessionServer {
     public synchronized void removeDmEffect(String actorId, String effectId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
         Campaign.Actor actor = campaign().actor(actorId);
-        if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
-        ObjectNode sheet = storedSheet(actorId);
+        if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+        ObjectNode sheet = session.sheets.storedSheet(actorId);
         ArrayNode effects = sheet.withArray("effects");
         boolean found = false;
         for (int i = effects.size() - 1; i >= 0; i--) {
@@ -4583,7 +4330,7 @@ public final class OnlineSessionServer {
         try {
             for (Campaign.Actor actor : c.getActors()) {
                 if (store.loadSheet(c.getId(), actor.getId()) == null) continue;
-                ObjectNode sheet = storedSheet(actor.getId());
+                ObjectNode sheet = this.session.sheets.storedSheet(actor.getId());
                 if (actor.isDisabled()) {
                     if (sheet.get("effects") instanceof ArrayNode effects) {
                         List<String> ended = new ArrayList<>();
@@ -4694,13 +4441,13 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleDamageTaken(Context ctx) {
-        String playerId = session.players.requirePlayer(ctx);
+        String playerId = this.session.players.requirePlayer(ctx);
         if (playerId == null) return;
         try {
             JsonNode request = MAPPER.readTree(ctx.body());
             if (request == null || !request.isObject())
                 throw new IllegalArgumentException("Invalid damage notification.");
-            Campaign.Actor actor = ownedActor(playerId, request.path("actorId").asText());
+            Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
             int severity = request.path("severity").asInt(0);
             if (severity > 4 || severity < 0)
                 throw new IllegalArgumentException("Only Severe or Massive damage ends this effect.");
@@ -4732,7 +4479,7 @@ public final class OnlineSessionServer {
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
         for (Campaign.Actor target : campaign().getActors()) {
             if (target.isDisabled()) continue;
-            ObjectNode sheet = storedSheet(target.getId());
+            ObjectNode sheet = session.sheets.storedSheet(target.getId());
             if (!sheet.path("effects").isArray()) continue;
             // V2 effects this actor applied whose end is on the applying actor's Severe damage (endOnSourceSevere);
             // the effect fields endOnSourceSevere/endOnDamage themselves are never read.
@@ -4740,44 +4487,6 @@ public final class OnlineSessionServer {
                 changed.put(target.getId(), sheet);
         }
         return changed;
-    }
-
-    ObjectNode storedSheet(String actorId) throws IOException {
-        String stored = store.loadSheet(campaign().getId(), actorId);
-        if (stored == null)
-            return MAPPER.createObjectNode();
-        return hydrateSheet(actorId, stored);
-    }
-
-    ObjectNode hydrateSheet(String actorId, String stored) throws IOException {
-        SheetOperation operation = sheetOperation.get();
-        HydratedSheet cached = operation == null ? null : operation.sheets.get(actorId);
-        if (cached != null && cached.stored().equals(stored)) {
-            operation.hydrationCacheHits++;
-            return cached.sheet().deepCopy();
-        }
-        JsonNode sheet = MAPPER.readTree(stored);
-        if (!(sheet instanceof ObjectNode object))
-            throw new IOException("Invalid stored sheet");
-        // Feature rows get their origins, a named Vulnerable effect its marker.
-        FeatureOrigins.fillLegacy(object);
-        OnlineTokenConditions.markLegacyVulnerable(object);
-        reportRemovedFeatures(actorId, refreshCatalogSheet(object, null));
-        SpecialCardActions.migrateVitality(object);
-        if (operation != null) {
-            operation.hydrations++;
-            operation.sheets.put(actorId, new HydratedSheet(stored, object));
-            return object.deepCopy();
-        }
-        return object;
-    }
-
-    Campaign.Actor ownedActor(String playerId, String actorId) {
-        Campaign.Actor actor = campaign() == null ? null : campaign().actor(actorId);
-        if (actor == null || !playerId.equals(actor.getOwnerId())) {
-            throw new IllegalArgumentException("Choose a character you own.");
-        }
-        return actor;
     }
 
     private synchronized void handleShareCard(Context ctx) {
@@ -4806,11 +4515,11 @@ public final class OnlineSessionServer {
                 actorName = "Compendium - " + item.path("source").asText();
                 category = "feature";
             } else {
-                Campaign.Actor actor = ownedActor(playerId, request.path("actorId").asText());
+                Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
                 actorId = actor.getId();
                 actorName = actor.getName();
                 category = request.path("category").asText();
-                sheet = storedSheet(actorId);
+                sheet = session.sheets.storedSheet(actorId);
                 item = ChatCards.resolve(sheet, category, request.path("item"));
                 if (ChatCards.GOLD.equals(category) && !request.has("offerQuantity"))
                     throw new IllegalArgumentException("Gold can only be offered for transfer.");
@@ -4898,7 +4607,7 @@ public final class OnlineSessionServer {
             JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
             int count = card.path("fromDm").asBoolean(false) ? dmRemaining(card)
                     : campaign().actor(card.path("actorId").asText()) == null || campaign().actor(card.path("actorId").asText()).isDisabled() ? 0
-                    : ChatCards.remaining(storedSheet(card.path("actorId").asText()), card);
+                    : ChatCards.remaining(session.sheets.storedSheet(card.path("actorId").asText()), card);
             json(ctx, 200, MAPPER.createObjectNode().put("available", count));
         } catch (IllegalArgumentException e) {
             json(ctx, 404, errorBody(e.getMessage()));
@@ -4927,16 +4636,16 @@ public final class OnlineSessionServer {
             }
             String sourceId = card.path("actorId").asText();
             Campaign.Actor sourceActor = campaign().actor(sourceId);
-            Campaign.Actor targetActor = ownedActor(playerId, request.path("actorId").asText());
+            Campaign.Actor targetActor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
             if (sourceActor == null || sourceActor.isDisabled() || sourceId.equals(targetActor.getId())) {
                 throw new IllegalArgumentException("Choose a different receiving character.");
             }
-            ObjectNode source = storedSheet(sourceId);
-            ObjectNode target = storedSheet(targetActor.getId());
+            ObjectNode source = session.sheets.storedSheet(sourceId);
+            ObjectNode target = session.sheets.storedSheet(targetActor.getId());
             if (target.isEmpty())
                 throw new IllegalArgumentException("Create and save the receiving character first.");
             // A linked grant's item carries its effect only within the party the host reconciles (LinkedGrants).
-            if (card.path("item").has(LinkedGrants.ITEM) && (targetActor.isDisabled() || !hasPlayerSheet(targetActor)))
+            if (card.path("item").has(LinkedGrants.ITEM) && (targetActor.isDisabled() || !session.sheets.hasPlayerSheet(targetActor)))
                 throw new IllegalArgumentException("A linked item can only be given to an active player character.");
             int remaining = ChatCards.remaining(source, card);
             if (remaining <= 0)
@@ -4944,8 +4653,8 @@ public final class OnlineSessionServer {
             int quantity = grabQuantity(request, requested, remaining);
             ObjectNode beforeSource = source.deepCopy(), beforeTarget = target.deepCopy();
             ChatCards.transfer(source, target, card.path("category").asText(), card.path("item"), quantity);
-            refreshCatalogSheet(source, beforeSource);
-            refreshCatalogSheet(target, beforeTarget);
+            session.sheets.refreshCatalogSheet(source, beforeSource);
+            session.sheets.refreshCatalogSheet(target, beforeTarget);
             String cardId = card.path("cardId").asText();
             ObjectNode claims = source.withObject("/transferClaims");
             claims.put(cardId, claims.path(cardId).asInt(0) + quantity);
@@ -4979,8 +4688,8 @@ public final class OnlineSessionServer {
     private void grabDmOffer(String playerId, JsonNode card, JsonNode request, JsonNode requested) throws IOException {
         if (!ChatCards.GOLD.equals(card.path("category").asText()))
             throw new IllegalArgumentException("This is not an available transfer offer.");
-        Campaign.Actor targetActor = ownedActor(playerId, request.path("actorId").asText());
-        ObjectNode target = storedSheet(targetActor.getId());
+        Campaign.Actor targetActor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
+        ObjectNode target = session.sheets.storedSheet(targetActor.getId());
         if (target.isEmpty())
             throw new IllegalArgumentException("Create and save the receiving character first.");
         int remaining = dmRemaining(card);
@@ -5054,7 +4763,7 @@ public final class OnlineSessionServer {
             if (campaign() != null && sharedCard.path("fromDm").asBoolean(false))
                 return dmRemaining(sharedCard);
             return campaign() == null || campaign().actor(actorId) == null || campaign().actor(actorId).isDisabled() ? 0
-                    : ChatCards.remaining(storedSheet(actorId), sharedCard);
+                    : ChatCards.remaining(session.sheets.storedSheet(actorId), sharedCard);
         } catch (IOException e) {
             return 0;
         }
@@ -5341,11 +5050,6 @@ public final class OnlineSessionServer {
             case "resync" -> session.maps.onResync(client, msg.path("lastSeq").asLong(0));
             default -> session.channels.sendTo(ctx, session.channels.error("Unknown message"));
         }
-    }
-
-    private JsonNode catalogDomainCard(String name) throws IOException {
-        if (host.compendiumDirectory() == null) return null;
-        return catalogs().card(name);
     }
 
     // ---- DM chat page (docs/dm-chat/protocol.md) ----

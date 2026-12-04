@@ -164,7 +164,7 @@ final class DemiplaneImport {
                     entry.set("args", args);
                     if (engine.has("value") && !"character_avatar".equals(engineName)) entry.set("value", engine.get("value"));
                 }
-                if (MAPPER.writeValueAsBytes(result).length > OnlineSessionServer.MAX_SHEET_BYTES)
+                if (MAPPER.writeValueAsBytes(result).length > SheetStore.MAX_SHEET_BYTES)
                     throw new IOException("The character build is too large to import.");
                 return new Parsed(result, avatarUrl);
             }

@@ -34,6 +34,7 @@ final class SessionContext {
     final MapPublisher maps;
     final ChatService chat;
     final DiceService dice;
+    final SheetStore sheets;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -50,6 +51,7 @@ final class SessionContext {
         this.maps = new MapPublisher(this);
         this.chat = new ChatService(this);
         this.dice = new DiceService(this);
+        this.sheets = new SheetStore(this);
     }
 
     Campaign campaign() {

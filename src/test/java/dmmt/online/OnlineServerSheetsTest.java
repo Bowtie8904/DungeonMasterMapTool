@@ -168,12 +168,12 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
     @Test
     void compactSavesBoundReconstructedSizeAndDetectIndependentSameRevisionWrites() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("performance").name("Hero").ownerId(playerId()).build());
-        ObjectNode initial = performanceSheet().put("largeNotes", "a".repeat(OnlineSessionServer.MAX_SHEET_BYTES / 2 + 24_000));
+        ObjectNode initial = performanceSheet().put("largeNotes", "a".repeat(SheetStore.MAX_SHEET_BYTES / 2 + 24_000));
         store.saveSheet(campaign.getId(), "performance", initial.toString());
         String cookie = cookie();
         JsonNode baseline = MAPPER.readTree(sheetRead(cookie, "performance").body());
         ObjectNode patch = MAPPER.createObjectNode();
-        patch.putObject("fields").put("otherNotes", "b".repeat(OnlineSessionServer.MAX_SHEET_BYTES / 2 + 24_000));
+        patch.putObject("fields").put("otherNotes", "b".repeat(SheetStore.MAX_SHEET_BYTES / 2 + 24_000));
         patch.putArray("removed");
         var oversized = patchSheet(cookie, "performance", patch, baseline.path("version").asText());
         assertEquals(413, oversized.statusCode(), oversized.body());
@@ -671,7 +671,7 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
         assertEquals(400, http.send(HttpRequest.newBuilder(URI.create(base + "mine")).header("Cookie", cookie)
                 .PUT(HttpRequest.BodyPublishers.ofString("[1]")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
         assertEquals(413, http.send(HttpRequest.newBuilder(URI.create(base + "mine")).header("Cookie", cookie)
-                .PUT(HttpRequest.BodyPublishers.ofString("{\"x\":\"" + "a".repeat(OnlineSessionServer.MAX_SHEET_BYTES) + "\"}"))
+                .PUT(HttpRequest.BodyPublishers.ofString("{\"x\":\"" + "a".repeat(SheetStore.MAX_SHEET_BYTES) + "\"}"))
                 .build(), HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 

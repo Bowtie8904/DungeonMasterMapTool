@@ -161,7 +161,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         String cookie = cookie();
         assertTrue(MAPPER.writeValueAsBytes(body).length > 65536);
         ObjectNode oversizedSheet = body.deepCopy();
-        ((ObjectNode) oversizedSheet.path("incomingDamage").path("sheet").path("description")).put("Notes", "s".repeat(OnlineSessionServer.MAX_SHEET_BYTES));
+        ((ObjectNode) oversizedSheet.path("incomingDamage").path("sheet").path("description")).put("Notes", "s".repeat(SheetStore.MAX_SHEET_BYTES));
         var rejectedSheet = featureHttp(cookie, oversizedSheet);
         assertEquals(413, rejectedSheet.statusCode());
         assertEquals("Sheet is too large", MAPPER.readTree(rejectedSheet.body()).path("error").asText());

@@ -64,7 +64,7 @@ class SavedSheetCatalogRefreshTest {
 
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(Path.of("dmmap-daggerheart"));
         snapshot.refresh(sheet);
-        OnlineSessionServer.preferCatalogCopies(sheet, (key, name) -> {
+        SheetStore.preferCatalogCopies(sheet, (key, name) -> {
             try {
                 return snapshot.automation(key, name, null);
             } catch (IOException e) {
@@ -89,7 +89,7 @@ class SavedSheetCatalogRefreshTest {
                 {"loadout":[{"name":"Copycat","automation":{"uses":{"max":1,"per":"rest"}},
                   "borrowedCard":{"card":{"name":"Full Surge","automation":%s}}}]}""".formatted(fullSurge));
         assertTrue(dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet));
-        OnlineSessionServer.assignMissingInstanceIds(sheet);
+        SheetStore.assignMissingInstanceIds(sheet);
         assertEquals("card-1", sheet.path("loadout").get(0).path("instanceId").asText());
         assertFalse(dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet));
         // A v1 Copycat borrowing a v1 card needs nothing.
