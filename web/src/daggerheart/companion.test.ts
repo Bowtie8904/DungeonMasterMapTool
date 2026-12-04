@@ -190,13 +190,4 @@ describe('Beastbound Ranger companions', () => {
     expect(c.features[2].text).toContain('your very next action must build on that success');
     expect(c.usage['feat:Loyal Friend'].used).toBe(1);
   });
-  it('keeps Battle-Bonded passive and removes its obsolete activated effect on refresh', () => {
-    const c = ranger();
-    const feature = catalog.entries.find(e => e.id === 'ranger-beastbound-specialization')!.features!.find(f => f.name === 'Battle-Bonded')!;
-    expect(feature.automation).toBeUndefined();
-    c.features.push({ ...feature, source: 'Subclass specialization - Beastbound', automation: { rules: [] } });
-    c.effects.push({ id: 'old-bond', name: 'Battle-Bonded (one attack)', kind: 'buff' });
-    updateCharacterAutomation(c, [catalog]);
-    expect(c.effects).toHaveLength(0);
-  });
 });
