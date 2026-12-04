@@ -761,10 +761,10 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
 
     @Test
     void hpRecoveryReportsKeepOnlyMeaningfulBreakdowns() {
-        assertEquals("Cleared 1 HP.", OnlineSessionServer.hpRecoveryReport(1, MAPPER.valueToTree(1), 1));
-        assertEquals("Cleared 0 HP.", OnlineSessionServer.hpRecoveryReport(0, MAPPER.valueToTree(" 1 "), 1));
-        assertEquals("Cleared 1 HP (1d4 = 3).", OnlineSessionServer.hpRecoveryReport(1, MAPPER.valueToTree("1d4"), 3));
-        assertEquals("Cleared 1 HP (@level = 2).", OnlineSessionServer.hpRecoveryReport(1, MAPPER.valueToTree("@level"), 2));
+        assertEquals("Cleared 1 HP.", FeatureSteps.hpRecoveryReport(1, MAPPER.valueToTree(1), 1));
+        assertEquals("Cleared 0 HP.", FeatureSteps.hpRecoveryReport(0, MAPPER.valueToTree(" 1 "), 1));
+        assertEquals("Cleared 1 HP (1d4 = 3).", FeatureSteps.hpRecoveryReport(1, MAPPER.valueToTree("1d4"), 3));
+        assertEquals("Cleared 1 HP (@level = 2).", FeatureSteps.hpRecoveryReport(1, MAPPER.valueToTree("@level"), 2));
     }
 
     @Test

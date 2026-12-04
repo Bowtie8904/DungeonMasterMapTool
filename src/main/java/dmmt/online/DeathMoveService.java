@@ -219,7 +219,7 @@ final class DeathMoveService extends SessionService {
                 } else {
                     ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
                             .put("source", TextCatalog.sharedText("death.rollSource")).put("text", result.consequence());
-                    message = server().featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
+                    message = steps().featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
                     message.put("from", session.chat.chatName(playerId, campaign().player(playerId).getName()));
                     if (List.of("risk", "avoid").contains(move)) message.put("deathMove", move);
                     message.putObject("featureRoll").put("name", result.title()).put("result", result.dice().total())
