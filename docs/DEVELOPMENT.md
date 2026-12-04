@@ -119,7 +119,32 @@ These rules apply to all new and changed code. Existing code is brought in line 
 - Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el`, `button`
   and `openDialog` for DOM, `web/src/core/util/` for JSON guards and number formatting, `automation-v2/step-tree.ts` for
   walking automation steps, `service/JsonMappers` for Jackson, `Tuning` for settings).
-- Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults.
+- Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults. See the next section for what
+  counts as player-visible text and what may stay in code.
+
+**Game text and UI chrome.**
+
+Game text goes into `dmmap-daggerheart/texts.json` (read with `sharedText`, `sharedPlural` or `sharedJoin`) or into the
+catalog entry it belongs to. Players search for it there when they want to change it. Game text is:
+
+- anything that names or explains a Daggerheart rule, stat, resource, roll, card, feature or action: the character
+  sheet's tabs, card titles, field labels and their tooltips ("Evasion", "Short rest: refreshes short-rest abilities
+  ..."), the Character Mancer's steps, hints and problems, and the labels of controls that start a game action
+  ("Spellcast roll", "Help an Ally", "Level up");
+- everything posted to chat: roll titles, breakdown labels, report titles and lines;
+- outcome messages: why a game action is blocked or failed, and every "Not connected. ..." message, because players
+  quote these when they report a problem.
+
+UI chrome may stay in code. It is the text of the app's own generic controls, which would read the same in any game
+system: Cancel, Close, Back and Next of dialogs; search boxes and their placeholders; the card/list view switch; the
+edit-mode switch; the favorite, post-to-chat, transfer and delete icons and their confirmations; expand and collapse
+hints; validation of a number field; and the map, drawing, token, sidebar, settings and login UI. When in doubt, treat a
+text as game text.
+
+Each new key goes into `TEXT_KEYS` (`web/src/daggerheart/text-catalog.ts`), `TextCatalog.KEYS` (Java) and the shared
+fixture `src/test/resources/daggerheart/texts-keys.json`, with its kind and placeholders; `text-catalog.test.ts` and
+`TextCatalogTest` check that the lists and `texts.json` match. Name keys after where the text shows and what it says
+(`sheet.header.shortRest`, `sheet.notConnected.roll`), not after the code that reads it.
 
 **Dependency rules are tested.**
 
