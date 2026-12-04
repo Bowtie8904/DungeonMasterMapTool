@@ -1,7 +1,7 @@
 import { el } from './login';
 import type { ChatMessage, RollDetail, RollMessage, RollSource } from './protocol';
 import { dualityResult, dualitySucceeds, signed } from './daggerheart/data';
-import { sharedPlural, sharedText } from './daggerheart/text-catalog';
+import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';
 import { renderSharedCard, type GrabQuantity, type SharedCard } from './shared-cards';
 import { parseRestReport } from './daggerheart/rest-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
@@ -238,13 +238,13 @@ function rollContent(roll: RollMessage): HTMLElement {
   const doubled = !secret && m.expression.startsWith('(') && m.expression.endsWith(')*2');
   const modifier = m.total / (doubled ? 2 : 1) - (duality ? values[0] + values[1] : values.reduce((n, v, i) => n + (kept[i] ? v : 0), 0));
   const equation = el('div', { class: 'roll-equation' }, dice,
-    ...(secret ? [] : [el('span', { class: `roll-modifier${modifier < 0 ? ' negative' : ''}`, title: duality ? 'Combined modifiers, including bonus dice' : 'Combined modifiers' }, signed(modifier))]),
-    ...(doubled ? [el('span', { class: 'roll-modifier', title: 'Double the entire rolled damage, including modifiers' }, 'x2 (all)')] : []),
+    ...(secret ? [] : [el('span', { class: `roll-modifier${modifier < 0 ? ' negative' : ''}`, title: sharedText(duality ? 'chat.roll.combinedModifiersDice' : 'chat.roll.combinedModifiers') }, signed(modifier))]),
+    ...(doubled ? [el('span', { class: 'roll-modifier', title: sharedText('chat.roll.doubledTitle') }, sharedText('chat.roll.doubledBadge'))] : []),
     el('span', { class: 'roll-equals' }, '='),
-    el('div', { class: 'roll-total' }, el('span', {}, 'TOTAL'), el('strong', {}, secret ? '?' : String(m.total))));
+    el('div', { class: 'roll-total' }, el('span', {}, sharedText('chat.roll.total')), el('strong', {}, secret ? '?' : String(m.total))));
   const body = el('div', { class: 'roll-body' },
     sourcePreview(el('div', { class: 'roll-title' }, rollTitle(m, secret || !!revealed, duality)), m.rollSource), equation);
-  if (revealed) body.append(el('p', { class: 'roll-secret-note' }, 'Secret – players see ? instead of the numbers'));
+  if (revealed) body.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
   if (secret) return body;
   if (duality) {
     const r = dualityResult(values, m.total);
@@ -257,18 +257,21 @@ function rollContent(roll: RollMessage): HTMLElement {
     }
     body.append(badges);
     // Task TX3c: a converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
-    if (m.deathResult) body.append(el('p', { class: 'muted' }, `Adjusted Hope ${m.deathResult.adjustedHope} (${signed(m.deathResult.bonus)} bonus) · Recovery ${m.deathResult.budget}${m.deathResult.converted ? ` · ${undyingTexts(m).title}` : ''}${m.deathResult.claimed ? ' · Recovery resolved' : ''}`));
+    if (m.deathResult) body.append(el('p', { class: 'muted' }, [
+      sharedText('chat.roll.deathResult', { hope: m.deathResult.adjustedHope, bonus: signed(m.deathResult.bonus), budget: m.deathResult.budget }),
+      ...m.deathResult.converted ? [undyingTexts(m).title] : [], ...m.deathResult.claimed ? [sharedText('chat.roll.recoveryResolved')] : [],
+    ].join(sharedJoin('chat.roll.deathPartsJoin'))));
   }
   if (m.featureRoll) {
     body.append(el('div', { class: 'roll-feature-result' }, m.featureRoll.consequence));
   }
   const breakdown = el('details', { class: 'roll-breakdown' },
-    el('summary', {}, 'Roll breakdown'),
+    el('summary', {}, sharedText('chat.roll.breakdown')),
     el('div', { class: 'roll-formula' }, m.expression),
     ...details.flatMap((d) => [
       sourcePreview(el('div', { class: 'roll-detail' },
         el('div', { class: 'roll-detail-source' }, el('span', {}, d.label),
-          ...(d.rolls.length ? [el('small', {}, `${d.expression.replace(/^\+/, '')}: [${d.rolls.join(', ')}]`)] : []),
+          ...(d.rolls.length ? [el('small', {}, sharedText('chat.roll.dice', { expression: d.expression.replace(/^\+/, ''), faces: d.rolls.join(sharedJoin('chat.roll.facesJoin')) }))] : []),
           ...(d.notes ?? []).filter(note => d.label === note.label || d.label.startsWith(`${note.label}:`))
             .map(note => el('small', {}, note.impact))),
         el('strong', { class: d.total < 0 ? 'negative' : '' }, signed(d.total))), d.rollSource ?? (
@@ -277,7 +280,7 @@ function rollContent(roll: RollMessage): HTMLElement {
         .map((note) => el('div', { class: 'roll-detail roll-note' },
         el('span', {}, note.label), el('span', {}, note.impact))),
     ]),
-    el('div', { class: 'roll-detail roll-detail-total' }, el('span', {}, 'Result'), el('strong', {}, String(m.total))));
+    el('div', { class: 'roll-detail roll-detail-total' }, el('span', {}, sharedText('chat.roll.result')), el('strong', {}, String(m.total))));
   body.append(breakdown);
   return body;
 }
@@ -290,11 +293,11 @@ function automationRollRow(operation: Record<string, unknown>): HTMLElement | nu
   const roll = record(record(operation.roll)?.roll);
   if (!roll || typeof roll.total !== 'number' || !Number.isFinite(roll.total)) return null;
   const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined;
-  const label = operation.type === 'chatRoll' || operation.type === 'roll' ? text(operation.label) ?? 'Roll'
-    : operation.type === 'damageRoll' ? `${text(operation.damageType) ? `${text(operation.damageType)} ` : ''}damage`
-    : operation.type === 'table' ? text(operation.text) ?? 'Table'
-    : operation.type === 'editDice' ? 'Changed dice'
-    : operation.type === 'requestRoll' ? 'Requested roll' : undefined;
+  const label = operation.type === 'chatRoll' || operation.type === 'roll' ? text(operation.label) ?? sharedText('chat.rolls.roll')
+    : operation.type === 'damageRoll' ? text(operation.damageType) ? sharedText('chat.rolls.typedDamage', { type: text(operation.damageType) }) : sharedText('chat.rolls.damage')
+    : operation.type === 'table' ? text(operation.text) ?? sharedText('chat.rolls.table')
+    : operation.type === 'editDice' ? sharedText('chat.rolls.changedDice')
+    : operation.type === 'requestRoll' ? sharedText('chat.rolls.requested') : undefined;
   if (!label) return null;
   const dice = (Array.isArray(roll.dice) ? roll.dice : []).flatMap(die => {
     const item = record(die);
@@ -312,7 +315,7 @@ export function automationRollsView(operations: ChatMessage['automationRolls']):
     const row = record(operation) && automationRollRow(operation);
     return row ? [row] : [];
   });
-  return rows.length ? el('details', { class: 'roll-breakdown automation-rolls' }, el('summary', {}, 'Rolls'), ...rows) : null;
+  return rows.length ? el('details', { class: 'roll-breakdown automation-rolls' }, el('summary', {}, sharedText('chat.rolls.summary')), ...rows) : null;
 }
 
 export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
@@ -345,7 +348,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
   if (m.toId) {
     card.append(el('div', { class: 'message-recipient' }, el('span', { class: 'whisper-label' },
-      `Whisper to ${m.toId === 'dm' ? 'Gamemaster' : m.to ?? (m.toId === playerId ? 'you' : m.toId)}`)));
+      sharedText('chat.whisperTo', { recipient: m.toId === 'dm' ? sharedText('chat.gmName') : m.to ?? (m.toId === playerId ? sharedText('chat.whisperYou') : m.toId) }))));
   }
   if (system && e.kind === 'chat') {
     const lines = e.m.text.split('\n');

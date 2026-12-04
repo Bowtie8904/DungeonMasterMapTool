@@ -27,7 +27,7 @@ import { isInsteadRewardRule, NESTED_OPTION_TABLE, validateCatalog } from '../au
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
 import { fillRuleTexts, ruleText } from '../automation-v2/required-texts';
-import { sharedText } from './text-catalog';
+import { sharedJoin, sharedText } from './text-catalog';
 import { sourceInstances } from './automation-state';
 import { companionAvailable, companionWeapon } from './companion';
 import { deathActionBlocker } from './death';
@@ -192,7 +192,7 @@ export function requestedRollTrait(c: CharacterSheet, requested?: string): Trait
   if (explicit) return explicit;
   if (requested === 'spellcast') {
     const trait = c.traits.find(item => item.spellcast)?.name;
-    if (!trait) throw new Error('No Spellcast trait is available');
+    if (!trait) throw new Error(sharedText('v2sheet.error.noSpellcastTrait'));
     return trait;
   }
 
@@ -200,7 +200,7 @@ export function requestedRollTrait(c: CharacterSheet, requested?: string): Trait
     return TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
   if (requested === 'beastform') {
     const trait = activeWeapons(c)[0]?.trait;
-    if (!trait) throw new Error('No Beastform weapon is available');
+    if (!trait) throw new Error(sharedText('v2sheet.error.noBeastformWeapon'));
     return trait;
   }
   throw new Error(`${requested} is not a trait`);
@@ -266,8 +266,8 @@ function logReport(c: CharacterSheet, opts: V2SheetOptions, report: { title: str
 }
 
 /** What a requested roll's paid prefix left behind, for messages about a later failure of the same run. */
-const PREFIX_PAID_PARTIAL = 'its costs up to the roll were already paid and the roll was posted.';
-const PREFIX_PAID = 'Its costs up to the roll were already paid and the roll was posted.';
+const PREFIX_PAID_PARTIAL = () => sharedText('v2sheet.prefixPaidPartial');
+const PREFIX_PAID = () => sharedText('v2sheet.prefixPaid');
 
 /**
  * Sets a resource of a v2 source by hand, like the v1 sheet's resource input: one commit of the clamped value, with no chat
@@ -277,7 +277,7 @@ export async function v2AdjustResource(c: CharacterSheet, opts: V2SheetOptions, 
   if (opts.readOnly?.()) return false;
   const sources = sheetSources(c).sources;
   const source = sources.find(item => item.key === sourceKey);
-  if (!source) { await noticeDialog('This source changed. Try again.', 'Resource'); return false; }
+  if (!source) { await noticeDialog(sharedText('v2sheet.sourceChanged'), sharedText('v2sheet.resourceTitle')); return false; }
   const run = await resourceAdjustment(context(c, opts, sources), source, id, value, sourceLabels(c, source));
   if (run === undefined) return true;
   if (typeof run === 'string') { await noticeDialog(run, source.name); return false; }
@@ -294,7 +294,7 @@ export async function v2SetState(c: CharacterSheet, opts: V2SheetOptions, automa
   if (opts.readOnly?.()) return undefined;
   const all = sheetSources(c).sources;
   const current = all.find(item => item.automation === automation);
-  if (!current) return 'This source changed. Try again.';
+  if (!current) return sharedText('v2sheet.sourceChanged');
   const rule: Rule = { id: STATE_FIELD_RULE, label: current.name, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
     steps: [{ type: 'setState', state, value }] };
   fillRuleTexts(rule, { source: current.name });
@@ -377,7 +377,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     if (!message.hidden) row.append(message);
     row.hidden = !filled && message.hidden;
   };
-  const refresh = () => fill().catch((error: Error) => show(`Automation v2 actions are unavailable: ${error.message}`));
+  const refresh = () => fill().catch((error: Error) => show(sharedText('v2sheet.unavailable.actions', { problem: error.message })));
   // A state field edit (task N2) commits a one-step setState rule through the same commit path as an action.
   const editState = async (field: StateFieldView, value: number | string | undefined): Promise<string | undefined> => {
     if (opts.readOnly?.()) return undefined;
@@ -399,14 +399,14 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     // Task K1: a help rule runs from the core Help an Ally dialog, which picks the ally (v1's help action button opens it too).
     if (helpStep(rule)) {
       if (opts.helpAlly) opts.helpAlly({ source: initial.key, rule: rule.id });
-      else show('Help an Ally is not available here.');
+      else show(sharedText('v2sheet.helpNotHere'));
       return;
     }
     // Task RD4: a death-move action opens the core death-move dialog with its move chosen, as v1's death-move button does.
     const death = deathMoveStep(rule);
     if (death) {
       if (opts.deathMove) opts.deathMove(death.move!);
-      else show('Death moves are not available here.');
+      else show(sharedText('v2sheet.deathMovesNotHere'));
       return;
     }
     const message = await v2RunAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: ruleText(rule, 'label'),
@@ -647,7 +647,7 @@ export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input:
       operations: run.result.operations.map(op => op.type === 'helpAlly' ? { ...op, ally } : op) } })) }), { reports: () => [] });
   if (outcome.status === 'applied' || outcome.status === 'cancelled') return undefined;
   // The commit callback already told the player why nothing was applied.
-  if (outcome.status === 'notApplied') return 'The ally was not helped.';
+  if (outcome.status === 'notApplied') return sharedText('v2sheet.allyNotHelped');
   return outcome.message;
 }
 
@@ -691,7 +691,7 @@ export async function v2RestRerolls(c: CharacterSheet, opts: V2SheetOptions, mes
         return '';
       }
       if (outcome.status === 'cancelled') return '';
-      if (outcome.status === 'notApplied') return 'The die was not rerolled.';
+      if (outcome.status === 'notApplied') return sharedText('v2sheet.dieNotRerolled');
       return outcome.message;
     } });
   }
@@ -726,12 +726,12 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     const latest = source?.automation.rules.find(item => item.id === input.ruleId);
     if (!source || !latest) return `${input.changed} changed. Try again.`;
     // Task K1: a help rule needs the ally the Help an Ally dialog picks (`v2HelpAlly`).
-    if (helpStep(latest)) return 'Use Help an Ally to choose the ally to help.';
+    if (helpStep(latest)) return sharedText('v2sheet.useHelpDialog');
     // Task RD4: a death-move action is resolved by the core death-move dialog.
-    if (deathMoveStep(latest)) return 'Use the Death move dialog to resolve this feature and its costs.';
+    if (deathMoveStep(latest)) return sharedText('v2sheet.useDeathDialog');
     // Task I6: a rule that reads the ancestry catalog (`replaceAncestry`, `ancestries()`) runs with the served catalog loaded.
     if (readsAncestryCatalog(latest)) {
-      try { await loadAncestryCatalog(); } catch (error) { return `Could not load the ancestry catalog: ${(error as Error).message}`; }
+      try { await loadAncestryCatalog(); } catch (error) { return sharedText('v2sheet.ancestryCatalogFailed', { problem: (error as Error).message }); }
     }
     const label = ruleText(latest, 'label');
     const labels = sourceLabels(c, source);
@@ -761,7 +761,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     let prefixDone: Promise<boolean> = Promise.resolve(true);
     /** A roll of this run is in chat (independent of whether its prefix had anything to pay). */
     let rollPosted = false;
-    const afterRoll = async () => await prefixDone && prefix.count ? PREFIX_PAID : 'The roll was already posted.';
+    const afterRoll = async () => await prefixDone && prefix.count ? PREFIX_PAID() : sharedText('v2sheet.rollPosted');
     let settle!: () => void;
     const settled = new Promise<void>(resolve => { settle = resolve; });
     let holding = false;
@@ -784,7 +784,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
           try {
             if (!await commit({ actor: ctx.actor, sources: all, label, runs: [run], reports: [], rollSent: true })) return false;
           } catch (error) {
-            await noticeDialog(`The roll was sent, but its automation costs could not be applied: ${(error as Error).message}`, label);
+            await noticeDialog(sharedText('v2sheet.costsNotApplied', { problem: (error as Error).message }), label);
             return false;
           }
         }
@@ -819,7 +819,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
       const [whole] = request.runs;
       const rest: V2CommitRun = { ...whole, before: prefix.state,
         result: { ...whole.result, operations: whole.result.operations.slice(prefix.count) } };
-      const remainder: V2CommitRequest = { ...request, runs: [rest], partial: PREFIX_PAID_PARTIAL, rollSent: true };
+      const remainder: V2CommitRequest = { ...request, runs: [rest], partial: PREFIX_PAID_PARTIAL(), rollSent: true };
       if (needsCommit(remainder)) return commit(remainder);
       // Nothing is left to commit, so no batch carries the report: log it here, as the sheet does for runs without changes.
       if (opts.commitReports) for (const report of request.reports ?? [])
@@ -867,7 +867,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
       settle();
       if (!rollPosted) throw error;
       // The error is reported here, with what already happened, rather than thrown to a caller that cannot say it.
-      await noticeDialog(`Could not use ${label}: ${(error as Error).message}. ${after}`, label);
+      await noticeDialog(sharedText('v2sheet.couldNotUseAfter', { label, problem: (error as Error).message, after }), label);
       return '';
     }
     // A run with nothing to commit still sends its chat rolls; one that did not complete sends none.
@@ -1114,7 +1114,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
             const preview = updatePreview(false);
             const generation = previewGeneration;
             pendingPreview = preview.catch((error: Error) =>
-              showUnavailable(`Automation v2 preview is unavailable: ${error.message}`)).finally(() => {
+              showUnavailable(sharedText('v2sheet.unavailable.preview', { problem: error.message }))).finally(() => {
               if (generation === previewGeneration) {
                 checking = false;
                 listeners.forEach(listener => listener(false));
@@ -1124,17 +1124,17 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           listeners.forEach(listener => listener(advantage));
         });
         const maximize = event.roll.kind === 'damage' && input.weapon && outgoingDamageSettings(view.rule, '')?.maximizeDie
-          ? el('select', { ariaLabel: 'Damage die to maximize' }) : undefined;
+          ? el('select', { ariaLabel: sharedText('v2sheet.maximizeAria') }) : undefined;
         if (maximize) {
           maximize.addEventListener('change', () => listeners.forEach(listener => listener(false)));
-          option.row.append(el('label', { class: 'dh-roll-option-control' }, 'Damage die', maximize));
+          option.row.append(el('label', { class: 'dh-roll-option-control' }, sharedText('v2sheet.maximizeLabel'), maximize));
         }
         rows.push({ view, rank: index(view.source), input: option.input, amount: option.amount, choices: option.choices, ...maximize && { maximize } });
         element.append(option.row);
       }
       await updatePreview(false);
     })
-    .catch((error: Error) => showUnavailable(`Automation v2 options are unavailable: ${error.message}`));
+    .catch((error: Error) => showUnavailable(sharedText('v2sheet.unavailable.options', { problem: error.message })));
   const damage = event.roll.kind !== 'damage' ? Promise.resolve()
     : Promise.all([passiveDamagePools(context(c, opts, all), all, input.weapon?.instanceId),
       passiveDamageTypeChoice(context(c, opts, all), all, input.weapon?.instanceId)])
@@ -1145,7 +1145,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         });
         typeChoice = choice;
       })
-      .catch((error: Error) => showUnavailable(`Automation v2 damage rules are unavailable: ${error.message}`));
+      .catch((error: Error) => showUnavailable(sharedText('v2sheet.unavailable.damageRules', { problem: error.message })));
   const refundSources = all.filter(source => source.automation.rules.some(rule =>
     rule.trigger.type === 'passive' && rule.steps.some(step => step.type === 'experienceRefund')));
   const refundRules = collectPassive(context(c, opts, all), refundSources).then(result => {
@@ -1153,18 +1153,18 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     refunds = result.operations.flatMap(operation => {
       if (operation.type !== 'experienceRefund') return [];
       if (typeof operation.source !== 'string' || typeof operation.diceText !== 'string' || typeof operation.min !== 'number')
-        throw new Error('Invalid Experience refund operation');
+        throw new Error(sharedText('v2sheet.error.refundOperation'));
       const source = refundSources.find(item => item.key === operation.source);
-      if (!source) throw new Error('Experience refund source is no longer available');
+      if (!source) throw new Error(sharedText('v2sheet.error.refundSource'));
       return [{ source, dice: operation.diceText, min: operation.min }];
     });
-  }).catch((error: Error) => showUnavailable(`Automation v2 Experience refund is unavailable: ${error.message}`));
+  }).catch((error: Error) => showUnavailable(sharedText('v2sheet.unavailable.experienceRefund', { problem: error.message })));
   const ready = Promise.all([views, damage, refundRules]).then(() => undefined);
   const selected = () => rows.filter(row => row.input ? row.input.checked && !row.view.blocker : row.view.checked);
   const costs = () => committed ? [] : selected().flatMap(row => row.cost ?? row.view.cost);
   const blocker = (otherGroups: readonly string[] = []) => {
     if (unavailable) return unavailable;
-    if (checking) return 'Checking automation options...';
+    if (checking) return sharedText('v2sheet.checking');
     for (const { view, choices } of selected()) for (const choice of view.choices ?? []) {
       const current = choices?.get(choice.binding)?.value;
       if (!current || !choice.options.some(option => option.id === current)) return sharedText('blocked.chooseOption', { label: choice.label });
@@ -1253,15 +1253,15 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     if (option.amount || choices.size || !provider) {
       ctx.interactions = { ...provider,
         requestAmount: request => option.amount && request.binding === option.amount.binding ? option.amount.value
-          : provider?.requestAmount?.(request) ?? Promise.reject(new Error('Amount interaction is unavailable')),
+          : provider?.requestAmount?.(request) ?? Promise.reject(new Error(sharedText('v2sheet.error.noAmountInteraction'))),
         choose: request => request.binding && choices.has(request.binding) ? [choices.get(request.binding)!]
-          : provider?.choose?.(request) ?? Promise.reject(new Error('Choice interaction is unavailable')) };
+          : provider?.choose?.(request) ?? Promise.reject(new Error(sharedText('v2sheet.error.noChoiceInteraction'))) };
     }
     if (state) ctx.state = state;
     const result = await runRule(ctx, ranSource, rule.id, { roll: event.roll });
     if (result.status === 'cancelled') return '';
     if (result.status === 'skipped') return OPTION_CHANGED;
-    if (result.status === 'failed') return `Could not use ${option.text}: ${result.diagnostics[0]?.message ?? 'unknown error'}`;
+    if (result.status === 'failed') return sharedText('v2sheet.couldNotUse', { label: option.text, problem: result.diagnostics[0]?.message ?? sharedText('v2sheet.unknownError') });
     return { source, rule, labels, ctx, result };
   };
   return {
@@ -1305,7 +1305,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       for (const { maximize: select } of rows) {
         if (!select) continue;
         const previous = select.value;
-        select.replaceChildren(...dice.map(die => el('option', { value: String(die.index) }, `Die ${die.index + 1} (d${die.sides})`)));
+        select.replaceChildren(...dice.map(die => el('option', { value: String(die.index) }, sharedText('v2sheet.maximizeOption', { number: die.index + 1, sides: die.sides }))));
         if (dice.some(die => String(die.index) === previous)) select.value = previous;
         else if (dice.length) select.value = String(dice[0].index);
       }
@@ -1464,7 +1464,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           return;
         }
         if (await (opts.commit ?? unavailableCommit)(request)) return;
-        if (!await confirmDialog(`${title} was not applied, but the roll was already sent. Try again with the same result?`, title, 'Try again'))
+        if (!await confirmDialog(sharedText('v2sheet.retryConfirm', { title }), title, sharedText('v2sheet.retryButton')))
           return;
       }
     },
@@ -1614,7 +1614,7 @@ function repeatBlocker(opts: V2SheetOptions, operations: readonly Operation[], l
   if (!opts.repeatRoll && operations.some(isRepeat))
     return `${label} posts this roll again, which needs the character's open sheet. Nothing was applied.`;
   return posted && posted.meta.actor !== 'self' && operations.some(op => isRepeat(op) && (op.withAdvantage === true || op.withDisadvantage === true))
-    ? "The rolling character's sheet is unavailable. Ask its player to make the reroll." : undefined;
+    ? sharedText('v2sheet.rerollSheetUnavailable') : undefined;
 }
 
 /**
@@ -1666,7 +1666,7 @@ function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
       for (const { run, op } of repeats) {
         const sent = await opts.repeatRoll?.(posted.message, { title: title(run), source: run.source.name, die: op.die === 'hope' ? 'hope' : 'duality',
           advantage: op.withAdvantage === true, disadvantage: op.withDisadvantage === true, ...repeatDice(c, posted.message) });
-        if (!sent) { posts.unsent = 'Not connected. The reroll was not sent.'; return false; }
+        if (!sent) { posts.unsent = sharedText('v2sheet.rerollNotSent'); return false; }
         posts.posted = true;
       }
       return await commit({ ...request, rollSent: true });
@@ -1874,13 +1874,13 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
         } else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
         else if (outcome.status === 'notApplied' && posts.unsent) await noticeDialog(posts.unsent, view.text);
         // A repeat in chat whose commit the host rejected was explained by the commit callback ("The roll was sent, ...").
-        else if (outcome.status === 'notApplied' && !posts.posted) show(`${view.text} was not applied.`);
-        else if (outcome.status === 'cancelled' && posts.posted) await noticeDialog(`${view.text} was stopped. The roll was already posted.`, view.text);
+        else if (outcome.status === 'notApplied' && !posts.posted) show(sharedText('v2sheet.notApplied', { label: view.text }));
+        else if (outcome.status === 'cancelled' && posts.posted) await noticeDialog(sharedText('v2sheet.stoppedAfterPost', { label: view.text }), view.text);
         if (posts.posted && ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
       } catch (error) {
         // A failure after this rule's damage or chat roll was posted leaves that roll in chat, which the player must know.
         if (!posts.posted) throw error;
-        await noticeDialog(`Could not use ${view.text}: ${(error as Error).message}. The roll was already posted.`, view.text);
+        await noticeDialog(sharedText('v2sheet.couldNotUseAfter', { label: view.text, problem: (error as Error).message, after: sharedText('v2sheet.rollPosted') }), view.text);
       } finally {
         rolls?.done();
         if (!applied && !posts.posted) forgetClaims(opts, posted, view);
@@ -1923,9 +1923,9 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
     // Without a roll update (no host connection to report it), the remaining rules read the roll as it was posted.
     await automaticPass(c, opts, next ?? posted, problems, done, taken, 'all');
   } catch (error) {
-    problems.push(`Automatic roll triggers are unavailable: ${(error as Error).message}`);
+    problems.push(sharedText('v2sheet.unavailable.rollTriggers', { problem: (error as Error).message }));
   } finally {
-    if (problems.length) await noticeDialog(problems.join('\n\n'), 'Automatic roll triggers');
+    if (problems.length) await noticeDialog(problems.join(sharedJoin('v2sheet.problemsJoin')), sharedText('v2sheet.rollTriggersTitle'));
   }
 }
 
@@ -1959,7 +1959,7 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
       if (mode === 'changes' && (result.status !== 'completed' || !result.operations.some(op => isPostedRollChange(op)))) continue;
       done.add(claimKey(posted, view));
       if (result.status === 'cancelled' || result.status === 'skipped') continue;
-      if (result.status === 'failed') { problems.push(`Could not use ${view.text}: ${result.diagnostics[0]?.message ?? 'unknown error'}`); continue; }
+      if (result.status === 'failed') { problems.push(sharedText('v2sheet.couldNotUse', { label: view.text, problem: result.diagnostics[0]?.message ?? sharedText('v2sheet.unknownError') })); continue; }
       // A repeatable rule takes no claim, so a run that staged nothing has nothing to commit or report (task G2e: an option's
       // expend check whose die did not show the face).
       if (!result.operations.length && rule.trigger.type === 'roll' && rule.trigger.repeatable) continue;

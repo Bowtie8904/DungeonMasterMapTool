@@ -2,6 +2,7 @@
 // roll results (Hope, weapon and feature damage), effects of the feature that made the roll, and other features' roll triggers.
 
 import { el } from '../login';
+import { sharedText } from './text-catalog';
 import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';
 import { useSheetAction, type SheetSave } from './persist';
@@ -63,7 +64,7 @@ export function rollContext(m: RollMessage): RollContext | null {
   return { source: m.source ?? '', hope: values[0], fear: values[1], total: m.total, outcome: m.outcome, weapon: m.weapon, difficulty: m.difficulty, resourceOnes } as RollContext;
 }
 
-const SECTION_LABEL: Record<RollActionSection, string> = { result: 'Roll result', feature: 'Feature effects', other: 'Other features' };
+const sectionLabel = (section: RollActionSection): string => sharedText(`rollButtons.section.${section}`);
 
 function newRef(): string {
   return Math.random().toString(36).slice(2, 12);
@@ -231,8 +232,8 @@ function chatDamageButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | 
   button.addEventListener('click', async () => {
     try {
       const sheet = await host.sheet(m.actorId!);
-      if (!sheet?.bus.spellDamage?.(m.rollSource?.name ?? 'Spell damage', m.actionDamage!.damage, false, () => {}, m.rollSource))
-        host.toast('Open this character sheet to roll spell damage.');
+      if (!sheet?.bus.spellDamage?.(m.rollSource?.name ?? sharedText('rollButtons.spellDamage'), m.actionDamage!.damage, false, () => {}, m.rollSource))
+        host.toast(sharedText('rollButtons.openSheetSpell'));
     } catch (e) { host.toast((e as Error).message); }
   });
   box.append(actionPreview(button, m.rollSource));
@@ -328,7 +329,8 @@ function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null 
     if (!ref || ref.id !== m.id || ref.ts !== m.ts) return;
     const failed = result.outcome === 'fear' && !result.converted;
     if (failed && !result.undying) return;
-    const button = el('button', { type: 'button', class: 'small primary' }, failed ? undyingTexts(m).title : result.outcome === 'crit' ? 'Clear all HP and Stress' : 'Apply recovery');
+    const button = el('button', { type: 'button', class: 'small primary' }, failed ? undyingTexts(m).title
+      : sharedText(result.outcome === 'crit' ? 'death.recoveryDialog.clearAll' : 'death.recoveryDialog.apply'));
     button.disabled = pending;
     button.addEventListener('click', () => {
       if (pending || result.claimed) return;
@@ -337,7 +339,7 @@ function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null 
       openDeathRecovery(document.body, sheet.character, m, async recovery => {
         await sheet.save.flush?.();
         const current = sheet.character.pendingDeathRoll;
-        if (!current || current.id !== m.id || current.ts !== m.ts) throw new Error('This death roll is no longer pending. Refresh the sheet and check chat for the resolved result.');
+        if (!current || current.id !== m.id || current.ts !== m.ts) throw new Error(sharedText('rollButtons.deathNotPending'));
         await applyDeathRecovery(m.actorId!, { id: m.id, ts: m.ts }, recovery);
         if (recovery.undying) result.converted = true;
         else result.claimed = true;
@@ -372,13 +374,13 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
         const used = `${m.id}:${m.ts}:${id}:${reaction.key}`;
         const button = el('button', { type: 'button', class: 'small' }, reaction.text);
         button.disabled = !!reaction.blocker || usedAllyReactions.has(used);
-        button.title = usedAllyReactions.has(used) ? 'Already used for this damage.'
-          : reaction.blocker ?? 'Use when this ally is within Close range and you can see the attacker.';
+        button.title = usedAllyReactions.has(used) ? sharedText('rollButtons.allyReactionUsed')
+          : reaction.blocker ?? sharedText('rollButtons.allyReactionHint');
         button.addEventListener('click', () => {
           if (usedAllyReactions.has(used)) return;
           usedAllyReactions.add(used);
           button.disabled = true;
-          button.title = 'Already used for this damage.';
+          button.title = sharedText('rollButtons.allyReactionUsed');
           void reaction.run().then(message => { if (message) host.toast(message); }, (e: Error) => {
             // A run that failed outright (nothing posted) may be tried again.
             usedAllyReactions.delete(used);
@@ -403,7 +405,7 @@ const reportedRewardProblems = new Set<string>();
 function reportRewardProblem(host: RollButtonHost, key: string, message: string): void {
   if (reportedRewardProblems.has(key)) return;
   reportedRewardProblems.add(key);
-  host.toast(`Automation v2 roll rewards are unavailable: ${message}`);
+  host.toast(sharedText('rollButtons.rewardsUnavailable', { problem: message }));
 }
 
 export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost): HTMLElement | null {
@@ -436,9 +438,9 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       const hope = 1 + bonus.hope;
       const stressBonus = critical ? bonus.stress : 0;
       const reward = el('button', { class: 'small primary', type: 'button' },
-        critical ? `Gain ${hope} Hope / Clear ${1 + stressBonus} Stress` : `Gain ${hope} Hope`);
+        critical ? sharedText('rollButtons.reward.critical', { hope, stress: 1 + stressBonus }) : sharedText('rollButtons.reward.hope', { hope }));
       reward.disabled = claiming || (c.hope.on >= c.hope.slots && (!critical || c.stress.on <= 0));
-      reward.title = reward.disabled ? 'Already at maximum Hope with no available reward' : 'Claim this roll reward once';
+      reward.title = sharedText(reward.disabled ? 'rollButtons.reward.atMaximum' : 'rollButtons.reward.claim');
       reward.addEventListener('click', async () => {
         if (claiming || m.rewardClaimed) return;
         claiming = true;
@@ -459,7 +461,8 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       buttons.push(reward);
     }
     if (rolledActor && isAttack && m.weapon) {
-      const damage = el('button', { class: 'small primary', type: 'button', title: `Roll damage for ${m.weapon}` }, 'Damage');
+      const damage = el('button', { class: 'small primary', type: 'button', title: sharedText('rollButtons.damageTitle', { weapon: m.weapon }) },
+        sharedText('rollButtons.damage'));
       damage.addEventListener('click', () => {
         const proficiency = Number(m.source?.split(',').find(tag => /^proficiency:\d+$/.test(tag))?.split(':')[1] ?? 0);
         const linkedBonus = Number(m.source?.split(',').find(tag => /^linkedDamage:-?\d+$/.test(tag))?.split(':')[1] ?? 0);
@@ -483,7 +486,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
 
     for (const action of v2) sections[action.section].push(action.element);
     const groups = (Object.keys(sections) as RollActionSection[]).filter(section => sections[section].length)
-      .map(section => el('div', { class: `roll-action-group ${section}`, role: 'group', ariaLabel: SECTION_LABEL[section] }, ...sections[section]));
+      .map(section => el('div', { class: `roll-action-group ${section}`, role: 'group', ariaLabel: sectionLabel(section) }, ...sections[section]));
     box.replaceChildren(...groups);
     box.hidden = groups.length === 0;
   };
@@ -498,7 +501,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     // Automation v2 after-roll triggers: each sheet this client controls offers its rules for the roll; the sheet selects them by
     // audience (self on its own roll, ally on another character's roll, any on both), as v1's loop over the sheets does.
     const v2 = (await Promise.all(sheets.map(entry => entry.sheet.bus.v2RollActions?.(m, host.playerId).catch((error: Error) => {
-      host.toast(`Automation v2 roll triggers are unavailable: ${error.message}`);
+      host.toast(sharedText('rollButtons.triggersUnavailable', { problem: error.message }));
       return [];
     }) ?? []))).flat();
     paint(sheets, v2);
@@ -520,16 +523,16 @@ function reactionPromptButtons(m: ChatMessage, host: RollButtonHost): HTMLElemen
   const box = el('div', { class: 'roll-actions reaction-prompt-actions' });
   for (const actorId of actorIds) {
     const actor = actors.find(value => value.id === actorId);
-    const label = `${actor?.name ?? actorId} · ${trait} Reaction`;
+    const label = sharedText('rollButtons.reaction.label', { actor: actor?.name ?? actorId, trait });
     const button = el('button', { class: 'small primary', type: 'button' },
-      actorIds.length === 1 ? `Roll ${trait} Reaction` : label);
-    button.title = actorIds.length === 1 ? `Roll a ${trait} Reaction for ${actor?.name ?? actorId}` : label;
+      actorIds.length === 1 ? sharedText('rollButtons.reaction.button', { trait }) : label);
+    button.title = actorIds.length === 1 ? sharedText('rollButtons.reaction.title', { trait, actor: actor?.name ?? actorId }) : label;
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
         const sheet = await host.sheet(actorId);
-        if (!sheet?.bus.reactionRoll) throw new Error('Open a Daggerheart character sheet to make this reaction roll.');
-        if (!sheet.bus.reactionRoll(trait, trait)) throw new Error('The reaction roll could not be opened.');
+        if (!sheet?.bus.reactionRoll) throw new Error(sharedText('rollButtons.reaction.openSheet'));
+        if (!sheet.bus.reactionRoll(trait, trait)) throw new Error(sharedText('rollButtons.reaction.notOpened'));
         button.disabled = false;
       } catch (error) {
         host.toast((error as Error).message);

@@ -247,7 +247,7 @@ final class PostedRollEdits {
     static void addDice(ObjectNode roll, String dice, String label, int maxDice, Random random, List<String> report) {
         DiceRoller.Result extra = DiceRoller.roll(dice, maxDice, random);
         if (roll.path("rolls").size() + extra.rolls().size() > maxDice)
-            throw new IllegalArgumentException("Adding these dice exceeds the host's dice limit.");
+            throw new IllegalArgumentException(TextCatalog.sharedText("roll.error.addDiceLimit"));
         roll.put("total", Math.addExact(roll.path("total").asInt(), extra.total()));
         roll.put("expression", roll.path("expression").asText() + "+" + extra.expression());
         for (int die : extra.rolls()) roll.withArray("rolls").add(die);

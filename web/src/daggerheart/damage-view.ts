@@ -1,4 +1,5 @@
 import { formatText } from './texts';
+import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { el } from '../login';
 import { confirmDialog } from '../dialogs';
 import type { CharacterSheet } from './data';
@@ -10,8 +11,8 @@ import {
 import { v2ClearsStress, v2Scope, v2Uses } from './mitigation-v2';
 
 /** The recovery control v1's `recoveryChoice` shows; a v2 rule's `choose` declares its own (task L2b). */
-const V1_RECOVERY = { prompt: 'Not Done Yet (automatic on Severe damage)', ariaLabel: 'Not Done Yet recovery',
-  options: [{ id: 'hope', label: 'Gain 1 Hope' }, { id: 'stress', label: 'Clear 1 Stress' }] };
+const v1Recovery = () => ({ prompt: sharedText('damageDialog.v1Recovery.prompt'), ariaLabel: sharedText('damageDialog.v1Recovery.ariaLabel'),
+  options: [{ id: 'hope', label: sharedText('damageDialog.v1Recovery.hope') }, { id: 'stress', label: sharedText('damageDialog.v1Recovery.stress') }] });
 
 /** Incoming-damage dialog: enter damage, pick mitigation, preview the HP to mark, then apply. */
 export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (summary: string, severity: number, incomingDamage: boolean) => void, initial?: { damage: number; type: DamageType; excludeCompanionIntercept?: boolean; guard?: () => string | null },
@@ -24,14 +25,14 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   };
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   const dialog = el('div', { class: 'dh-rolldlg dh-damage-dlg dh-option-rolldlg', role: 'dialog' });
-  dialog.setAttribute('aria-label', 'Take damage');
+  dialog.setAttribute('aria-label', sharedText('damageDialog.title'));
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
 
   const amount = el('input', { type: 'number', min: '0', step: '1', value: initial ? String(initial.damage) : '' }) as HTMLInputElement;
   amount.addEventListener('input', () => { input.damage = Math.max(0, Math.floor(Number(amount.value) || 0)); draw(); });
   const typeButtons = (['physical', 'magic'] as DamageType[]).map((t) => {
-    const b = el('button', { type: 'button', class: 'dh-adv-btn norm' }, t === 'physical' ? 'Physical' : 'Magic');
+    const b = el('button', { type: 'button', class: 'dh-adv-btn norm' }, sharedText(t === 'physical' ? 'damageDialog.type.physical' : 'damageDialog.type.magic'));
     b.addEventListener('click', () => { input.type = t; draw(); });
     return [t, b] as const;
   });
@@ -41,28 +42,29 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   const preview = el('div', { class: 'dh-dmg-preview' });
   preview.setAttribute('aria-live', 'polite');
   const error = el('div', { class: 'error', role: 'alert' });
-  const apply = el('button', { class: 'primary', type: 'button' }, 'Apply') as HTMLButtonElement;
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const apply = el('button', { class: 'primary', type: 'button' }, sharedText('dialog.apply')) as HTMLButtonElement;
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   cancel.addEventListener('click', close);
 
   const meta = (m: AvailableMitigation, withLimits = false): string => {
     const bits: string[] = [];
     const cost = mitigationCostText(m.option.cost ?? {}, c);
-    if (cost) bits.push(m.option.quantity ? `${cost}${m.option.quantityCostSuffix ?? ' each'}` : cost);
+    if (cost) bits.push(!m.option.quantity ? cost : m.option.quantityCostSuffix !== undefined ? `${cost}${m.option.quantityCostSuffix}`
+      : sharedText('damageDialog.quantityCost', { cost }));
     const armorCost = mitigationCostText(m.option.armorCost ?? {}, c);
-    if (armorCost) bits.push(`${armorCost} per Armor Slot marked`);
+    if (armorCost) bits.push(sharedText('damageDialog.armorCost', { cost: armorCost }));
     if (withLimits) bits.push(...limits(m));
-    return bits.join(' - ');
+    return bits.join(sharedJoin('damageDialog.partsJoin'));
   };
   const limits = (m: AvailableMitigation): string[] => {
     const bits: string[] = [];
     // Task L1: a v2 option's uses are the counters its rule spends (`N/M left`).
     if (m.v2?.source && !m.v2.problem) {
       try {
-        for (const use of v2Uses(v2Scope(c), m.v2)) bits.push(`${Math.max(0, use.max - use.used)}/${use.max} left`);
+        for (const use of v2Uses(v2Scope(c), m.v2)) bits.push(sharedText('damageDialog.usesLeft', { left: Math.max(0, use.max - use.used), max: use.max }));
       } catch { /* the option's blocker reports the problem */ }
     }
-    if (m.option.consumeItem && m.item) bits.push(`${m.item.qty} owned`);
+    if (m.option.consumeItem && m.item) bits.push(sharedText('damageDialog.owned', { qty: m.item.qty }));
     return bits;
   };
 
@@ -75,7 +77,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     recoveryControls.hidden = !r.applied.some(m => m.option.recoveryChoice);
     if (r.applied.some(m => m.option.recoveryChoice)) {
       // One selection serves every applied option that offers a recovery (v1 `input.recovery`); a v2 rule declares its options.
-      const choice = r.applied.find(m => m.option.choice)?.option.choice ?? V1_RECOVERY;
+      const choice = r.applied.find(m => m.option.choice)?.option.choice ?? v1Recovery();
       const recovery = el('select', { ariaLabel: choice.ariaLabel ?? choice.prompt },
         ...choice.options.map(option => el('option', { value: option.id }, option.label)));
       recovery.value = r.recovery ?? choice.options[0].id;
@@ -89,24 +91,25 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     // Base Armor Slot.
     const armorBox = el('input', { type: 'checkbox' }) as HTMLInputElement;
     armorBox.checked = input.armor;
-    const armorWhy = r.armorBlocked ?? (free <= 0 ? 'No free Armor Slots' : null);
+    const armorWhy = r.armorBlocked ?? (free <= 0 ? sharedText('damageDialog.noFreeArmor') : null);
     armorBox.disabled = !!armorWhy && !input.armor;
     armorBox.addEventListener('change', () => { input.armor = armorBox.checked; draw(); });
-    const armorText = el('span', {}, r.anyArmor ? 'Mark Armor Slots' : 'Mark an Armor Slot', el('small', { class: 'muted' }, `Reduces severity by one per slot (${free}/${c.armorTrack.slots} free)`));
+    const armorText = el('span', {}, sharedText(r.anyArmor ? 'damageDialog.markArmorSlots' : 'damageDialog.markArmorSlot'),
+      el('small', { class: 'muted' }, sharedText('damageDialog.armorHint', { free, slots: c.armorTrack.slots })));
     if (armorWhy) armorText.append(el('small', { class: 'error' }, armorWhy));
     const armorRow = el('div', { class: 'dh-roll-option-row' },
       el('label', { class: 'dh-roll-option' }, armorBox, armorText));
     if (r.anyArmor && input.armor) {
       const count = el('input', { type: 'number', min: '1', max: String(Math.max(1, r.armorAllowed)), value: String(r.armorUsed || 1) }) as HTMLInputElement;
       count.addEventListener('change', () => { input.armorCount = Math.max(1, Math.floor(Number(count.value) || 1)); draw(); });
-      armorRow.append(el('label', { class: 'dh-roll-option-control' }, el('span', {}, 'Armor Slots'), count));
+      armorRow.append(el('label', { class: 'dh-roll-option-control' }, el('span', {}, sharedText('damageDialog.armorSlotsLabel')), count));
     }
     body.append(armorRow);
 
     const choices = options.filter((m) => !m.option.passive);
     const passives = options.filter((m) => m.option.passive);
     if (choices.length) {
-      const set = el('fieldset', {}, el('legend', {}, 'Mitigation (select all that apply)'));
+      const set = el('fieldset', {}, el('legend', {}, sharedText('damageDialog.mitigationLegend')));
       for (const m of choices) {
         const box = el('input', { type: 'checkbox' }) as HTMLInputElement;
         const staticWhy = mitigationBlocker(c, m, input.type, input.damage);
@@ -121,11 +124,11 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         });
         const info = meta(m);
         const parts = optionRowParts(m);
-        const text = el('span', {}, el('b', {}, parts.name), el('span', { class: 'muted' }, ` - ${mitigationLabel(m.option)}${info ? ` (${info})` : ''}`));
-        const detail = [m.option.description, limits(m).length ? `(${limits(m).join(' - ')})` : ''].filter(Boolean).join(' ');
+        const text = el('span', {}, el('b', {}, parts.name), el('span', { class: 'muted' }, sharedText('damageDialog.choiceOption', { option: withInfo(mitigationLabel(m.option), info) })));
+        const detail = [m.option.description, limits(m).length ? sharedText('damageDialog.limits', { limits: limits(m).join(sharedJoin('damageDialog.partsJoin')) }) : ''].filter(Boolean).join(' ');
         if (detail) text.append(el('small', { class: 'muted' }, detail));
         const faces = r.used[m.id];
-        if (box.checked && faces?.length && !m.option.hiddenRoll) text.append(el('small', {}, `Rolled ${faces.join(', ')}`));
+        if (box.checked && faces?.length && !m.option.hiddenRoll) text.append(el('small', {}, sharedText('damageDialog.rolled', { faces: faces.join(sharedJoin('damage.facesJoin')) })));
         const why = box.checked ? r.inactive[m.id] : staticWhy;
         if (why) text.append(el('small', { class: 'error' }, why));
         const row = el('div', { class: 'dh-roll-option-row' },
@@ -133,7 +136,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         if (m.option.quantity && box.checked) {
           const max = Math.max(1, quantityMax(c, m.option));
           const q = el('input', { type: 'number', min: '1', max: String(max), value: String(input.quantities![m.id] ?? 1) }) as HTMLInputElement;
-          const prompt = m.option.quantityPrompt ?? 'How many to spend';
+          const prompt = m.option.quantityPrompt ?? sharedText('damageDialog.quantityPrompt');
           q.title = prompt;
           q.addEventListener('change', () => { input.quantities![m.id] = Math.min(max, Math.max(1, Math.floor(Number(q.value) || 1))); draw(); });
           row.append(el('label', { class: 'dh-roll-option-control' }, el('span', {}, prompt), q));
@@ -143,7 +146,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
       body.append(set);
     }
     if (passives.length) {
-      const list = el('div', { class: 'dh-dmg-passive' }, el('div', { class: 'muted' }, 'Applied automatically'));
+      const list = el('div', { class: 'dh-dmg-passive' }, el('div', { class: 'muted' }, sharedText('damageDialog.passive.title')));
       for (const m of passives) {
         const on = r.applied.some((a) => a.id === m.id);
         const why = r.inactive[m.id];
@@ -151,7 +154,8 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         const faces = r.used[m.id];
         list.append(el(
           'div', { class: on ? 'on' : 'muted' },
-          `${on ? '\u2713' : '\u2013'} ${optionRowParts(m).name} - ${mitigationLabel(m.option)}${info ? ` (${info})` : ''}${on && faces?.length && !m.option.hiddenRoll ? ` - rolled ${faces.join(', ')}` : ''}${!on && why ? ` - ${why}` : ''}`,
+          passiveLine(on, optionRowParts(m).name, withInfo(mitigationLabel(m.option), info), on && faces?.length && !m.option.hiddenRoll ? faces : undefined,
+            on ? undefined : why),
         ));
       }
       body.append(list);
@@ -160,14 +164,18 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     // Live preview.
     const severity = severityText(r);
     const extra: string[] = [];
-    if (r.armorUsed) extra.push(`${r.armorMarked} Armor Slot${r.armorMarked === 1 ? '' : 's'} marked${r.armorMarked !== r.armorUsed ? ` (${r.armorUsed - r.armorMarked} saved)` : ''}`);
+    if (r.armorUsed) {
+      const marked = sharedPlural('damageDialog.armorMarked', r.armorMarked, { count: r.armorMarked });
+      extra.push(r.armorMarked !== r.armorUsed ? sharedText('damageDialog.armorSaved', { text: marked, saved: r.armorUsed - r.armorMarked }) : marked);
+    }
     const cost = mitigationCostText(r.costs, c);
-    if (cost) extra.push(`pay ${cost}`);
-    if (r.hpBeforeReplace !== r.hp && r.hp === 0) extra.push(`instead of ${r.hpBeforeReplace} HP`);
+    if (cost) extra.push(sharedText('damageDialog.pay', { cost }));
+    if (r.hpBeforeReplace !== r.hp && r.hp === 0) extra.push(sharedText('damageDialog.insteadOf', { hp: r.hpBeforeReplace }));
     preview.replaceChildren(
-      el('div', { class: 'muted' }, input.damage ? `${r.input} damage${r.damage !== r.input ? ` \u2192 ${r.damage}` : ''} \u00b7 ${severity}` : 'Enter the damage you took'),
-      el('div', { class: 'dh-dmg-hp' }, `Mark ${r.hp} HP`),
-      ...(extra.length ? [el('div', { class: 'muted' }, extra.join(' \u00b7 '))] : []),
+      el('div', { class: 'muted' }, !input.damage ? sharedText('damageDialog.preview.empty') : r.damage !== r.input
+        ? sharedText('damageDialog.preview.reduced', { damage: r.input, reduced: r.damage, severity }) : sharedText('damageDialog.preview.damage', { damage: r.input, severity })),
+      el('div', { class: 'dh-dmg-hp' }, sharedText('damageDialog.markHp', { hp: r.hp })),
+      ...(extra.length ? [el('div', { class: 'muted' }, extra.join(sharedJoin('damageDialog.extraJoin')))] : []),
     );
     error.textContent = r.error ?? '';
     apply.disabled = !!r.error || input.damage <= 0;
@@ -186,7 +194,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
           const next = structuredClone(sheet);
           const currentResolved = computeDamage(next, availableMitigations(next), selectedInput);
           const currentSummary = applyDamage(next, currentResolved, selectedInput.type);
-          if (!currentSummary || currentResolved.error) throw new Error(currentResolved.error ?? 'Could not apply damage');
+          if (!currentSummary || currentResolved.error) throw new Error(currentResolved.error ?? sharedText('damageDialog.error.failed'));
           return { next, resolved: currentResolved, summary: currentSummary };
         };
         const built = buildDamage(c);
@@ -204,8 +212,8 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
               applied: current.resolved.applied.map(m => ({ key: m.key, id: m.option.id })) }, report: current.summary };
         };
         if (commit && hostDamage) await commit(toRequest(c), sheet => toRequest(sheet));
-        else if (zoneDamage) throw new Error('Update the host to resolve Zone of Protection damage.');
-        else if (built.resolved.applied.some(m => m.option.giveFear)) throw new Error('Update the host to grant GM Fear with this armor option.');
+        else if (zoneDamage) throw new Error(sharedText('damageDialog.error.hostZone'));
+        else if (built.resolved.applied.some(m => m.option.giveFear)) throw new Error(sharedText('damageDialog.error.hostFear'));
         else { Object.assign(c, built.next); onDone(built.summary, built.resolved.negated ? 0 : built.resolved.final, built.resolved.damage > 0 && !built.resolved.negated); }
         for (const m of reportResolved.applied.filter(m => m.option.reportRoll))
           reportRoll?.(m.option.label, (reportResolved.used[m.id] ?? []).reduce((sum, value) => sum + value, 0));
@@ -217,9 +225,9 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
 
   const d = computeDamage(c, options, input);
   dialog.append(
-    el('h4', {}, 'Take damage'),
-    el('div', { class: 'muted' }, `Thresholds: Minor < ${d.major} \u2264 Major < ${d.severe} \u2264 Severe; ${d.severe * 2}+ marks 4 HP`),
-    el('label', {}, 'Damage taken', amount),
+    el('h4', {}, sharedText('damageDialog.title')),
+    el('div', { class: 'muted' }, sharedText('damageDialog.thresholds', { major: d.major, severe: d.severe, massive: d.severe * 2 })),
+    el('label', {}, sharedText('damageDialog.amountLabel'), amount),
     typeRow,
     recoveryControls,
     body,
@@ -233,6 +241,19 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   host.append(backdrop);
   draw();
   amount.focus();
+}
+
+/** `text` with the option's cost and limits `info` in parentheses, when it has any (task TX4). */
+function withInfo(text: string, info: string): string {
+  return info ? sharedText('damageDialog.withInfo', { text, info }) : text;
+}
+
+/** A passive option's line: applied or not, with the dice it rolled or the reason it does not apply (task TX4). */
+function passiveLine(on: boolean, name: string, option: string, faces: number[] | undefined, reason: string | null | undefined): string {
+  let line = sharedText(on ? 'damageDialog.passive.applied' : 'damageDialog.passive.notApplied', { name, option });
+  if (faces) line = sharedText('damageDialog.passive.rolled', { text: line, faces: faces.join(sharedJoin('damage.facesJoin')) });
+  if (reason) line = sharedText('damageDialog.passive.reason', { text: line, reason });
+  return line;
 }
 
 /** A mitigation option's text: its required `texts.option` (task TX2b). */

@@ -8,7 +8,7 @@ import { formatText } from './texts';
 export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (move: DeathMove, extras?: DeathMoveExtras) => Promise<void>, load?: () => Promise<DeathOptions>, initial?: string): void {
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   const error = el('p', { class: 'error', role: 'alert' });
-  const select = el('select', { ariaLabel: 'Death move' },
+  const select = el('select', { ariaLabel: sharedText('death.dialog.ariaLabel') },
     el('option', { value: 'blaze' }, sharedText('death.title.blaze')),
     el('option', { value: 'avoid' }, sharedText('death.title.avoid')),
     el('option', { value: 'risk' }, sharedText('death.title.risk')));
@@ -40,7 +40,8 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     const mask = el('input', { type: 'checkbox', ariaLabel: maskBonus?.field ?? '' });
     const wearing = el('input', { type: 'checkbox', ariaLabel: maskBonus?.confirm ?? '' });
     for (const bonus of relevant) {
-      fields.append(el('p', { class: 'muted' }, `${bonus.label}${bonus.bonus !== undefined ? ` (+${bonus.bonus} Hope)` : ''}${bonus.disabled ? ` — ${bonus.disabled}` : ''}`));
+      const text = bonus.bonus !== undefined ? sharedText('death.dialog.bonusHope', { text: bonus.label, amount: bonus.bonus }) : bonus.label;
+      fields.append(el('p', { class: 'muted' }, bonus.disabled ? sharedText('death.dialog.withReason', { text, reason: bonus.disabled }) : text));
     }
     if (spendBonus) { spend.disabled = !!spendBonus.disabled; fields.append(el('label', {}, spendBonus.field ?? '', spend)); }
     if (maskBonus) {
@@ -53,20 +54,20 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
       ...(maskBonus && !mask.disabled && mask.checked ? { mask: true, wearingMask: wearing.checked } : {}),
     });
     validateExtras = () => spendBonus && !spend.disabled && (!Number.isInteger(spend.valueAsNumber) || spend.valueAsNumber < 0 || spend.valueAsNumber > c.hope.on)
-      ? 'Enter a whole Hope spend within your available Hope.' : undefined;
+      ? sharedText('death.dialog.invalidHope') : undefined;
     confirm.disabled = !!reason || !options.options.some(o => o.move === move);
   };
   select.addEventListener('change', paint);
-  const cancel = el('button', { type: 'button', class: 'small' }, 'Cancel');
+  const cancel = el('button', { type: 'button', class: 'small' }, sharedText('dialog.cancel'));
   cancel.addEventListener('click', () => backdrop.remove());
-  const confirm = el('button', { type: 'button', class: 'primary' }, 'Confirm death move');
+  const confirm = el('button', { type: 'button', class: 'primary' }, sharedText('death.dialog.confirm'));
   confirm.addEventListener('click', async () => {
     if (confirm.disabled) return;
-    if (!canMakeDeathMove(c)) { error.textContent = 'A death move requires all HP to be marked and the character to be conscious.'; return; }
+    if (!canMakeDeathMove(c)) { error.textContent = sharedText('death.dialog.notAllowed'); return; }
     const invalid = validateExtras();
     if (invalid) { error.textContent = invalid; return; }
     const values = extras();
-    if (values.blessedHope !== undefined && (!Number.isInteger(values.blessedHope) || values.blessedHope > c.hope.on)) { error.textContent = 'Enter a whole Hope spend within your available Hope.'; return; }
+    if (values.blessedHope !== undefined && (!Number.isInteger(values.blessedHope) || values.blessedHope > c.hope.on)) { error.textContent = sharedText('death.dialog.invalidHope'); return; }
     if (values.mask && !values.wearingMask) { error.textContent = maskRefusal; return; }
     confirm.disabled = select.disabled = cancel.disabled = true;
     try {
@@ -78,32 +79,32 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
       confirm.disabled = select.disabled = cancel.disabled = false;
     }
   });
-  backdrop.append(el('div', { class: 'dh-rolldlg dh-option-rolldlg', role: 'dialog', ariaLabel: 'Death move', ariaModal: 'true' },
+  backdrop.append(el('div', { class: 'dh-rolldlg dh-option-rolldlg', role: 'dialog', ariaLabel: sharedText('death.dialog.ariaLabel'), ariaModal: 'true' },
     el('h4', {}, sharedText('death.dialogTitle', { actor: c.name })), select, description, fields, notes,
-    el('p', { class: 'muted' }, 'The result is shared publicly in chat. Discuss the choice with your GM before confirming.'),
+    el('p', { class: 'muted' }, sharedText('death.dialog.publicNote')),
     error, el('div', { class: 'acts' }, cancel, confirm)));
   root.append(backdrop);
   if (load) {
     confirm.disabled = select.disabled = true;
-    error.textContent = 'Loading host death-move options...';
+    error.textContent = sharedText('death.dialog.loading');
     void load().then(result => {
       if (!backdrop.isConnected) return;
       options = result;
       // Task RD4: a source the host could not use is left out; the base moves stay available.
       notes.replaceChildren(...(result.problems ?? []).map(problem => el('p', { class: 'muted' }, problem)));
-      select.replaceChildren(...result.options.map(o => el('option', { value: o.move }, `${o.label}${o.disabled ? ` — ${o.disabled}` : ''}`)));
+      select.replaceChildren(...result.options.map(o => el('option', { value: o.move }, o.disabled ? sharedText('death.dialog.withReason', { text: o.label, reason: o.disabled }) : o.label)));
       select.value = result.options.some(o => o.move === initial) ? initial! : result.options[0]?.move ?? '';
       select.disabled = false;
       error.textContent = '';
       paint();
       if (initial && !result.options.some(o => o.move === initial)) {
-        error.textContent = 'This host does not offer that expanded death move. Update the host or choose an available basic move.';
+        error.textContent = sharedText('death.dialog.hostNoMove');
         confirm.disabled = true;
       }
     }).catch((e: Error) => { error.textContent = e.message; });
   } else if (initial) {
     if (options.options.some(o => o.move === initial)) { select.value = initial; paint(); }
-    else { error.textContent = 'This host does not support expanded death moves. Update the host.'; confirm.disabled = true; }
+    else { error.textContent = sharedText('death.dialog.hostNoSupport'); confirm.disabled = true; }
   }
 }
 
@@ -112,12 +113,14 @@ export function openDeathRecovery(root: HTMLElement, c: CharacterSheet, roll: Ro
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   const error = el('p', { class: 'error', role: 'alert' });
   const controls = el('div');
-  const hp = el('input', { type: 'number', min: '0', max: String(recoverableHp(c)), step: '1', value: '0', ariaLabel: 'HP recovery' });
-  const stress = el('input', { type: 'number', min: '0', max: String(c.stress.on), step: '1', value: '0', ariaLabel: 'Stress recovery' });
+  const hp = el('input', { type: 'number', min: '0', max: String(recoverableHp(c)), step: '1', value: '0',
+    ariaLabel: sharedText('death.recoveryDialog.inputAria', { track: sharedText('death.recoveryDialog.track.hp') }) });
+  const stress = el('input', { type: 'number', min: '0', max: String(c.stress.on), step: '1', value: '0',
+    ariaLabel: sharedText('death.recoveryDialog.inputAria', { track: sharedText('death.recoveryDialog.track.stress') }) });
   const total = el('p');
-  const update = () => { total.textContent = `${hp.valueAsNumber + stress.valueAsNumber} / ${result.budget} recovery allocated`; };
-  for (const [label, input] of [['HP', hp], ['Stress', stress]] as const) {
-    const slider = el('input', { type: 'range', min: '0', max: input.max, step: '1', value: '0', ariaLabel: `${label} recovery slider` });
+  const update = () => { total.textContent = sharedText('death.recoveryDialog.allocated', { amount: hp.valueAsNumber + stress.valueAsNumber, budget: result.budget }); };
+  for (const [label, input] of [[sharedText('death.recoveryDialog.track.hp'), hp], [sharedText('death.recoveryDialog.track.stress'), stress]] as const) {
+    const slider = el('input', { type: 'range', min: '0', max: input.max, step: '1', value: '0', ariaLabel: sharedText('death.recoveryDialog.sliderAria', { track: label }) });
     input.addEventListener('input', () => { slider.value = input.value; update(); });
     slider.addEventListener('input', () => { input.value = slider.value; update(); });
     controls.append(el('label', {}, label, input, slider));
@@ -126,47 +129,47 @@ export function openDeathRecovery(root: HTMLElement, c: CharacterSheet, roll: Ro
   const failed = result.outcome === 'fear' && !result.converted;
   const critical = result.outcome === 'crit';
   const undying = undyingTexts(roll);
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const apply = el('button', { type: 'button', class: 'primary' }, failed ? undying.confirm : critical ? 'Clear all HP and Stress' : 'Apply recovery');
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const apply = el('button', { type: 'button', class: 'primary' }, failed ? undying.confirm : sharedText(critical ? 'death.recoveryDialog.clearAll' : 'death.recoveryDialog.apply'));
   const close = () => { backdrop.remove(); onClose?.(); };
   cancel.addEventListener('click', close);
   apply.addEventListener('click', async () => {
     if (apply.disabled) return;
-    if (result.claimed || (failed && (!result.undying || result.converted))) { error.textContent = 'This result is no longer available.'; return; }
+    if (result.claimed || (failed && (!result.undying || result.converted))) { error.textContent = sharedText('death.recoveryDialog.noLonger'); return; }
     const h = critical ? recoverableHp(c) : hp.valueAsNumber;
     const s = critical ? c.stress.on : stress.valueAsNumber;
     if (!failed && (!Number.isInteger(h) || !Number.isInteger(s) || h < 0 || s < 0 || h > recoverableHp(c) || s > c.stress.on || (!critical && h + s > result.budget))) {
-      error.textContent = 'Choose whole recovery amounts within your marked tracks and recovery budget.'; return;
+      error.textContent = sharedText('death.recoveryDialog.invalid'); return;
     }
     apply.disabled = cancel.disabled = true;
     try { await submit(failed ? { undying: true } : { hp: h, stress: s }); close(); }
     catch (e) { error.textContent = (e as Error).message; apply.disabled = cancel.disabled = false; }
   });
-  backdrop.append(el('div', { class: 'dh-rolldlg', role: 'dialog', ariaLabel: 'Death recovery', ariaModal: 'true' },
-    el('h4', {}, failed ? undying.title : 'Risk It All recovery'),
+  backdrop.append(el('div', { class: 'dh-rolldlg', role: 'dialog', ariaLabel: sharedText('death.recoveryDialog.ariaLabel'), ariaModal: 'true' },
+    el('h4', {}, failed ? undying.title : sharedText('death.recoveryDialog.title')),
     failed ? el('p', {}, formatText(undying.description, { before: c.permanentHp ?? 0, after: (c.permanentHp ?? 0) + 1 }))
-      : critical ? el('p', {}, 'Clear all recoverable marked HP and Stress. Permanent HP remain marked.') : el('div', {}, controls, total),
+      : critical ? el('p', {}, sharedText('death.recoveryDialog.critical')) : el('div', {}, controls, total),
     error, el('div', { class: 'acts' }, cancel, apply)));
   root.append(backdrop);
 }
 
 export function openScarsDialog(root: HTMLElement, c: CharacterSheet, changed: () => void): void {
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
-  const amount = el('input', { type: 'number', min: '0', max: String(c.hope.total), step: '1', value: String(c.scars ?? 0), ariaLabel: 'Scars' });
+  const amount = el('input', { type: 'number', min: '0', max: String(c.hope.total), step: '1', value: String(c.scars ?? 0), ariaLabel: sharedText('scarsDialog.ariaLabel') });
   const error = el('p', { class: 'error', role: 'alert' });
-  const cancel = el('button', { type: 'button', class: 'small' }, 'Cancel');
+  const cancel = el('button', { type: 'button', class: 'small' }, sharedText('dialog.cancel'));
   cancel.addEventListener('click', () => backdrop.remove());
-  const save = el('button', { type: 'button', class: 'primary' }, 'Apply GM-approved change');
+  const save = el('button', { type: 'button', class: 'primary' }, sharedText('scarsDialog.save'));
   save.addEventListener('click', () => {
     const n = amount.valueAsNumber;
-    if (!Number.isInteger(n) || n < 0 || n > c.hope.total) { error.textContent = `Choose 0 to ${c.hope.total} scars.`; return; }
+    if (!Number.isInteger(n) || n < 0 || n > c.hope.total) { error.textContent = sharedText('scarsDialog.range', { max: c.hope.total }); return; }
     c.scars = n;
     backdrop.remove();
     changed();
   });
-  backdrop.append(el('div', { class: 'dh-rolldlg', role: 'dialog', ariaLabel: 'Scars', ariaModal: 'true' },
-    el('h4', {}, 'Permanent scars'), el('p', {}, 'Each scar crosses out one Hope slot. Describe physical scars, painful memories or fears in Background.'),
-    el('p', {}, 'Scars survive rests. Heal one only at the GM\'s discretion, such as a meaningful downtime project or healing quest.'),
-    el('label', {}, 'Number of scars', amount), error, el('div', { class: 'acts' }, cancel, save)));
+  backdrop.append(el('div', { class: 'dh-rolldlg', role: 'dialog', ariaLabel: sharedText('scarsDialog.ariaLabel'), ariaModal: 'true' },
+    el('h4', {}, sharedText('scarsDialog.title')), el('p', {}, sharedText('scarsDialog.text')),
+    el('p', {}, sharedText('scarsDialog.heal')),
+    el('label', {}, sharedText('scarsDialog.label'), amount), error, el('div', { class: 'acts' }, cancel, save)));
   root.append(backdrop);
 }

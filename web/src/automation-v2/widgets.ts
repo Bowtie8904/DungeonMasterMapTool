@@ -6,8 +6,10 @@ import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, 
 import { summonProblem, type SummonRequest } from './runtime';
 import { signed } from '../daggerheart/data';
 import { literalText } from './required-texts';
+import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 
-export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available here';
+/** Task TX4: the hover text of a resource the page cannot adjust. */
+export const resourceReadOnly = (): string => sharedText('widgets.resourceReadOnly');
 
 /** Remaining uses of a limited source or action, as "left/max per rest". */
 export function usageCounter(view: CounterView): HTMLElement {
@@ -61,7 +63,7 @@ function resourceInput(view: ResourceView, adjust?: ResourceAdjust): HTMLInputEl
   // A displayed value (the step's `display`) is a read-only presentation of the stored one.
   if (view.shown !== undefined) adjust = undefined;
   const input = el('input', { type: 'number', min: '0', step: '1', value: String(view.shown ?? view.value), ariaLabel: view.label,
-    ...!adjust && { readOnly: true, title: RESOURCE_READ_ONLY } });
+    ...!adjust && { readOnly: true, title: resourceReadOnly() } });
   // Like the v1 input, the maximum is the room the resource's group leaves it.
   const max = view.room ?? view.max;
   if (max !== undefined) input.max = String(max);
@@ -101,11 +103,11 @@ export function entityField(view: EntityView): HTMLElement {
  */
 export function stateField(view: StateFieldView, edit: (view: StateFieldView, value: number | string | undefined) => Promise<string | undefined>): HTMLElement[] {
   // Task I3: a set-once field that holds a value shows it read-only, as v1's "Element: Fire" line.
-  if (view.once && view.value !== undefined) return [el('p', { class: 'muted state-field' }, `${view.label}: ${view.value}`)];
+  if (view.once && view.value !== undefined) return [el('p', { class: 'muted state-field' }, sharedText('widgets.stateField.once', { label: view.label, value: view.value }))];
   if (view.options) {
     // Task I3: a choice field (an enum state), shaped like v1's element select: a blank prompt, then the values.
     const select = el('select', { class: 'state-field-input', ariaLabel: view.label },
-      el('option', { value: '' }, `Choose your ${view.label.toLowerCase()}`), ...view.options.map(option => el('option', { value: option }, option)));
+      el('option', { value: '' }, sharedText('widgets.stateField.choose', { label: view.label.toLowerCase() })), ...view.options.map(option => el('option', { value: option }, option)));
     select.value = typeof view.value === 'string' ? view.value : '';
     const error = el('span', { class: 'error', role: 'alert' });
     select.addEventListener('change', async () => {
@@ -124,7 +126,7 @@ export function stateField(view: StateFieldView, edit: (view: StateFieldView, va
     if (input.value.trim() === '' && view.optional) value = undefined;
     else if (Number.isSafeInteger(input.valueAsNumber)) value = input.valueAsNumber;
     else {
-      error.textContent = view.optional ? `Enter a whole number or leave the ${view.label.toLowerCase()} blank.` : 'Enter a whole number.';
+      error.textContent = view.optional ? sharedText('widgets.stateField.wholeOrBlank', { label: view.label.toLowerCase() }) : sharedText('widgets.stateField.whole');
       return;
     }
     error.textContent = '';
@@ -171,7 +173,7 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
     ...view.effectCounters.map(effectCounterField),
     ...layout.loose.map(action => actionButton(action, run)));
   for (const group of layout.groups)
-    row.append(el('span', { class: 'row actions', ariaLabel: `${label} limited actions` },
+    row.append(el('span', { class: 'row actions', ariaLabel: sharedText('widgets.limitedActionsAria', { label }) },
       ...group.actions.map(action => actionButton(action, run)), usageCounter(group.counter)));
   row.append(...layout.trailing.map(usageCounter));
   // Editable state fields follow the actions, where v1 places its card number fields (task N2).
@@ -251,7 +253,8 @@ export interface SelectionItem { id: string; label: string; detail?: string }
 export interface SelectionRequest { title: string; prompt: string; items: readonly SelectionItem[]; min: number; max: number }
 
 function countText(min: number, max: number): string {
-  return min === max ? `exactly ${min}` : max >= 2147483647 ? `at least ${min}` : `${min} to ${max}`;
+  return min === max ? sharedText('widgets.count.exactly', { min }) : max >= 2147483647 ? sharedText('widgets.count.atLeast', { min })
+    : sharedText('widgets.count.range', { min, max });
 }
 
 function modal(title: string, ...children: Array<Node | string>): HTMLDialogElement {
@@ -272,11 +275,11 @@ export function selectionDialog(request: SelectionRequest): Promise<string[] | u
   const list = el('fieldset', { class: 'v2-selection' }, el('legend', {}, request.prompt),
     ...inputs.map(({ item, input }) => el('label', { class: 'dh-roll-option' }, input,
       el('span', {}, item.label, ...(item.detail ? [el('small', { class: 'muted' }, item.detail)] : [])))));
-  if (!inputs.length) list.append(el('p', { class: 'muted' }, 'Nothing is available to choose.'));
+  if (!inputs.length) list.append(el('p', { class: 'muted' }, sharedText('widgets.select.nothing')));
   if (single && inputs.length) inputs[0].input.checked = true;
   const error = el('div', { class: 'error', role: 'alert' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary', disabled: inputs.length < request.min }, 'Continue');
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const go = el('button', { type: 'button', class: 'primary', disabled: inputs.length < request.min }, sharedText('dialog.continue'));
   const dialog = modal(request.title, list, error, el('div', { class: 'acts' }, cancel, go));
   return new Promise(resolve => {
     let selected: string[] | undefined;
@@ -284,7 +287,7 @@ export function selectionDialog(request: SelectionRequest): Promise<string[] | u
     go.addEventListener('click', () => {
       const ids = inputs.filter(({ input }) => input.checked).map(({ item }) => item.id);
       if (ids.length < request.min || ids.length > request.max) {
-        error.textContent = `Select ${countText(request.min, request.max)}.`;
+        error.textContent = sharedText('widgets.select.count', { count: countText(request.min, request.max) });
         return;
       }
       selected = ids;
@@ -312,8 +315,8 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
   const previous = document.activeElement;
   const selected = new Set<number>();
   const error = el('div', { class: 'error', role: 'alert' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary', disabled: true }, 'Apply');
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const go = el('button', { type: 'button', class: 'primary', disabled: true }, sharedText('dialog.apply'));
   const buttons = request.dice.map(die => {
     const button = el('button', { type: 'button', class: `roll-die${die.kept ? '' : ' discarded'}`, ariaPressed: 'false',
       ariaLabel: `${die.source}, die ${die.index + 1}: d${die.sides}, rolled ${die.face}${die.kept ? '' : ', discarded'}` },
@@ -338,7 +341,7 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
       if (selected.size < request.min || selected.size > request.max) {
-        error.textContent = `Select ${countText(request.min, request.max)} ${request.max === 1 ? 'die' : 'dice'}.`;
+        error.textContent = sharedPlural('widgets.selectDice.count', request.max, { count: countText(request.min, request.max) });
         return;
       }
       picked = [...selected].sort((a, b) => a - b);
@@ -370,14 +373,14 @@ export function summonDialog(request: SummonRequest): Promise<Record<string, num
     inputs.set(pool.id, input as HTMLInputElement);
     return el('label', { class: 'dh-summon-row' }, el('span', {}, `${pool.name} - ${pool.label} (${pool.held} held)`), input);
   });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary' }, 'Summon');
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const go = el('button', { type: 'button', class: 'primary' }, sharedText('widgets.summon.go'));
   const chosen = () => Object.fromEntries(request.pools.map(pool => [pool.id, inputs.get(pool.id)!.valueAsNumber || 0]));
   const refresh = () => {
     const additions = chosen();
     const sum = Object.values(additions).reduce((n, v) => n + v, 0);
     const problem = summonProblem(request, additions);
-    status.textContent = `Summoning ${sum} of up to ${request.perAction} this action; holding ${request.held} of ${request.total ?? Infinity} in total.`;
+    status.textContent = sharedText('widgets.summon.status', { sum, perAction: request.perAction, held: request.held, total: request.total ?? Infinity });
     error.textContent = problem ?? '';
     go.disabled = sum === 0 || problem !== null;
   };
@@ -391,7 +394,7 @@ export function summonDialog(request: SummonRequest): Promise<Record<string, num
       const additions = chosen();
       const problem = summonProblem(request, additions);
       if (problem) { error.textContent = problem; return; }
-      if (!Object.values(additions).some(n => n !== 0)) { error.textContent = 'Choose at least one Entity to summon.'; return; }
+      if (!Object.values(additions).some(n => n !== 0)) { error.textContent = sharedText('widgets.summon.none'); return; }
       selected = additions;
       dialog.close();
     });
@@ -413,8 +416,8 @@ export function amountDialog(request: AmountRequestView): Promise<number | undef
   const input = el('input', { type: 'number', min: String(request.min), max: String(request.max), step: '1',
     value: String(request.min), ariaLabel: request.prompt });
   const error = el('div', { class: 'error', role: 'alert' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary', disabled: request.max < request.min }, request.submit ?? 'Continue');
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const go = el('button', { type: 'button', class: 'primary', disabled: request.max < request.min }, request.submit ?? sharedText('dialog.continue'));
   const dialog = modal(request.title, el('label', {}, request.prompt, input), error, el('div', { class: 'acts' }, cancel, go));
   return new Promise(resolve => {
     let selected: number | undefined;
@@ -422,7 +425,7 @@ export function amountDialog(request: AmountRequestView): Promise<number | undef
     go.addEventListener('click', () => {
       const n = input.valueAsNumber;
       if (!Number.isInteger(n) || n < request.min || n > request.max) {
-        error.textContent = `Enter a whole number from ${request.min} to ${request.max}.`;
+        error.textContent = sharedText('widgets.amount.range', { min: request.min, max: request.max });
         return;
       }
       selected = n;

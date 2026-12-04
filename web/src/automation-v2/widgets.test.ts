@@ -9,7 +9,7 @@ import { withTexts } from './test-texts';
 import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './surfaces';
 import { runRule } from './runtime';
 import { FakeElement, installFakeDom, openDialog } from './test-dom';
-import { amountDialog, inlineMessage, optionRowText, reportView, RESOURCE_READ_ONLY, rollOptionRow, rollTriggerButton,
+import { amountDialog, inlineMessage, optionRowText, reportView, resourceReadOnly, rollOptionRow, rollTriggerButton,
   selectionDialog, sourceRow } from './widgets';
 
 const spark: Automation = { rules: [
@@ -75,7 +75,7 @@ describe('v2 source rows', () => {
     const [resource, focus, group] = row.children as FakeElement[];
     const input = resource.querySelector('input')!;
     expect([resource.text(), input.value, input.max, input.readOnly, input.title, input.ariaLabel])
-      .toEqual(['Charge', '2', '3', true, RESOURCE_READ_ONLY, 'Charge']);
+      .toEqual(['Charge', '2', '3', true, resourceReadOnly(), 'Charge']);
     expect([focus.tag, focus.className, focus.text(), focus.disabled]).toEqual(['button', 'small primary', 'Focus (1 Hope)', false]);
     expect(group.ariaLabel).toBe('Spark limited actions');
     expect(texts(group)).toEqual(['Unleash Burst (2 Charge)', '1/1 per long rest']);

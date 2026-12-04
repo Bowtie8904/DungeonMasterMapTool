@@ -30,39 +30,41 @@ export interface RestContext { actors?: Readonly<Record<string, ActorSnapshot>> 
 
 export const MAX_SHORT_RESTS_IN_ROW = 3;
 
-const SHORT_MOVES: RestMove[] = [
-  { id: 'tend', label: 'Tend to Wounds (1d4+Tier HP)', ally: true },
-  { id: 'stress', label: 'Clear Stress (1d4+Tier)' },
-  { id: 'repair', label: 'Repair Armor (1d4+Tier Armor Slots)', ally: true },
+// Task TX4: the core downtime moves, labelled from texts.json (read when a dialog asks, after the texts are loaded).
+const SHORT_MOVES = (): RestMove[] => [
+  { id: 'tend', label: sharedText('rest.move.tend'), ally: true },
+  { id: 'stress', label: sharedText('rest.move.stress') },
+  { id: 'repair', label: sharedText('rest.move.repair'), ally: true },
 ];
-const PREPARE: RestMove[] = [
-  { id: 'prepare', label: 'Prepare (alone): gain 1 Hope' },
-  { id: 'prepare-group', label: 'Prepare (with others): gain 2 Hope' },
+const PREPARE = (): RestMove[] => [
+  { id: 'prepare', label: sharedText('rest.move.prepare') },
+  { id: 'prepare-group', label: sharedText('rest.move.prepareGroup') },
 ];
-const LONG_MOVES: RestMove[] = [
-  { id: 'tend-all', label: 'Tend to All Wounds (clear all HP)', ally: true },
-  { id: 'stress-all', label: 'Clear All Stress' },
-  { id: 'repair-all', label: 'Repair All Armor', ally: true },
-  { id: 'project', label: 'Work on a Project' },
+const LONG_MOVE_IDS = ['tend-all', 'stress-all', 'repair-all', 'project'];
+const LONG_MOVES = (): RestMove[] => [
+  { id: 'tend-all', label: sharedText('rest.move.tendAll'), ally: true },
+  { id: 'stress-all', label: sharedText('rest.move.stressAll') },
+  { id: 'repair-all', label: sharedText('rest.move.repairAll'), ally: true },
+  { id: 'project', label: sharedText('rest.move.project') },
 ];
 
 export function shortRestBlocker(c: CharacterSheet, kind: RestKind): string | null {
   return kind === 'short' && (c.shortRestsInRow ?? 0) >= MAX_SHORT_RESTS_IN_ROW
-    ? `The party has taken ${MAX_SHORT_RESTS_IN_ROW} short rests in a row and must take a long rest next.` : null;
+    ? sharedText('rest.blocked.shortRestsInRow', { amount: MAX_SHORT_RESTS_IN_ROW }) : null;
 }
 
 export function canTakeLongMovesInShortRest(c: CharacterSheet): boolean {
   return v2RestPassives(c).some(({ config }) => config.longMovesInShort);
 }
 
-const LONG_IDS = new Set(LONG_MOVES.map((m) => m.id));
+const LONG_IDS = new Set(LONG_MOVE_IDS);
 const moveKey = (id: string): string => (id === 'prepare-group' ? 'prepare' : id);
 
 /** Why `id` cannot be chosen for slot `index` given the other picks, or null. */
 export function moveBlocker(kind: RestKind, picks: RestPick[], index: number, id: string): string | null {
   const others = picks.filter((p, i) => i !== index && p.move);
-  if (others.some((p) => moveKey(p.move) === moveKey(id))) return 'already chosen';
-  if (kind === 'short' && LONG_IDS.has(id) && others.some((p) => LONG_IDS.has(p.move))) return 'only one long-rest move per short rest';
+  if (others.some((p) => moveKey(p.move) === moveKey(id))) return sharedText('rest.blocked.alreadyChosen');
+  if (kind === 'short' && LONG_IDS.has(id) && others.some((p) => LONG_IDS.has(p.move))) return sharedText('rest.blocked.oneLongMove');
   return null;
 }
 
@@ -91,17 +93,17 @@ function downtimeActions(c: CharacterSheet, kind: RestKind, additional = false):
 
 export function availableMoves(c: CharacterSheet, kind: RestKind): RestMove[] {
   const long = kind === 'long' || canTakeLongMovesInShortRest(c);
-  return [...(kind === 'short' ? SHORT_MOVES : []), ...PREPARE, ...(long ? LONG_MOVES : []), ...downtimeActions(c, kind)];
+  return [...(kind === 'short' ? SHORT_MOVES() : []), ...PREPARE(), ...(long ? LONG_MOVES() : []), ...downtimeActions(c, kind)];
 }
 
 export function restSlots(c: CharacterSheet, kind: RestKind, o: RestOptions = {}): RestSlot[] {
   const moves = availableMoves(c, kind);
-  const slots: RestSlot[] = [{ label: 'Move 1', moves }, { label: 'Move 2', moves }];
+  const slots: RestSlot[] = [{ label: sharedText('rest.slot.move', { number: 1 }), moves }, { label: sharedText('rest.slot.move', { number: 2 }), moves }];
   for (const { source, config } of v2RestPassives(c))
-    for (let i = 0; i < (config.extraMoves ?? 0); i++) slots.push({ label: `Extra move (${source.name})`, moves });
+    for (let i = 0; i < (config.extraMoves ?? 0); i++) slots.push({ label: sharedText('rest.slot.extra', { source: source.name }), moves });
   for (const choice of v2Selected(c, kind, o))
-    for (let i = 0; i < (choice.config.extraMoves ?? 0); i++) slots.push({ label: `Extra move (${choice.source.name})`, moves });
-  for (const move of downtimeActions(c, kind, true)) slots.push({ label: `Additional move (${move.label})`, moves: [move] });
+    for (let i = 0; i < (choice.config.extraMoves ?? 0); i++) slots.push({ label: sharedText('rest.slot.extra', { source: choice.source.name }), moves });
+  for (const move of downtimeActions(c, kind, true)) slots.push({ label: sharedText('rest.slot.additional', { move: move.label }), moves: [move] });
   return slots;
 }
 
@@ -144,7 +146,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   }
   const rolledDice: RestDie[] = [];
   const slots = restSlots(c, kind, o);
-  if (picks.length > slots.length) throw new Error('Too many downtime moves chosen');
+  if (picks.length > slots.length) throw new Error(sharedText('rest.error.tooManyMoves'));
   picks.forEach((p, i) => {
     if (!p.move) return;
     if (!slots[i].moves.some((m) => m.id === p.move)) throw new Error(`${slots[i].label}: that move is not available`);
@@ -158,7 +160,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   const v2Choices = v2Selected(c, kind, o);
   // Task Z2: a choice that casts an action before the rest (restConfig cast) is cast by the dialog, which then switches it off.
   const uncast = v2Choices.find(choice => choice.config.cast);
-  if (uncast) throw new Error(`Cast the selected ${uncast.source.name} before resolving downtime.`);
+  if (uncast) throw new Error(sharedText('rest.error.uncast', { source: uncast.source.name }));
   const restEvent = (extra: Record<string, unknown> = {}) => ({ rest: { kind, start, ...extra } });
   // Task Z2: the operations of the rest's v2 rules on other characters, staged on copies of their host-linked snapshots.
   const allyRuns: RestAllyRun[] = [];

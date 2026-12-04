@@ -1,7 +1,7 @@
 import { el } from '../login';
 import { TRAIT_ORDER, TraitName } from './data';
 import type { BeastformChoice } from './druid';
-import { countText } from './texts';
+import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 
 /** A transformation form as the form dialog shows it: the v2 `form` step (task J1). */
 export interface FormView {
@@ -43,14 +43,14 @@ function parts(forms: readonly FormView[], categories: readonly string[]): { adv
  */
 export function chooseForm(options: FormDialogOptions, submit: (choice: BeastformChoice) => void, cancel?: () => void): void {
   const { forms: catalog, evolution, label } = options;
-  const dialog = el('dialog', { class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: `Choose ${label}` });
-  const select = el('select', { ariaLabel: `${label} category` }, ...catalog.filter(f => f.tier <= options.tier)
-    .map(f => el('option', { value: f.name }, `Tier ${f.tier}: ${f.name}`)));
-  const trait = el('select', { ariaLabel: 'Evolution trait' }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name)));
+  const dialog = el('dialog', { class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: sharedText('formDialog.ariaLabel', { label }) });
+  const select = el('select', { ariaLabel: sharedText('formDialog.categoryAria', { label }) }, ...catalog.filter(f => f.tier <= options.tier)
+    .map(f => el('option', { value: f.name }, sharedText('formDialog.tierOption', { tier: f.tier, name: f.name }))));
+  const trait = el('select', { ariaLabel: sharedText('formDialog.traitAria') }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name)));
   const details = el('div', { class: 'dh-roll-options' });
   const error = el('div', { class: 'error', role: 'alert' });
-  const go = el('button', { type: 'button', class: 'primary' }, 'Transform');
-  const close = el('button', { type: 'button' }, 'Cancel');
+  const go = el('button', { type: 'button', class: 'primary' }, sharedText('formDialog.transform'));
+  const close = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   let chosen = false;
   let selection: () => BeastformChoice = () => ({ form: select.value });
   const update = () => {
@@ -58,9 +58,9 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
     details.replaceChildren(el('p', { class: 'muted' }, form.examples ?? form.name));
     const choice: BeastformChoice = { form: form.name };
     if (form.evolved) {
-      const base = el('select', { ariaLabel: 'Base category' }, ...catalog.filter(f => f.tier <= form.evolved!.maxTier && !f.evolved && !f.hybrid)
+      const base = el('select', { ariaLabel: sharedText('formDialog.baseCategory') }, ...catalog.filter(f => f.tier <= form.evolved!.maxTier && !f.evolved && !f.hybrid)
         .map(f => el('option', { value: f.name }, f.name)));
-      details.append(el('label', {}, 'Base category', base));
+      details.append(el('label', {}, sharedText('formDialog.baseCategory'), base));
       selection = () => ({ ...choice, base: base.value });
     } else if (form.hybrid) {
       const h = form.hybrid;
@@ -80,22 +80,23 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
         });
         const featureNodes = available.features.map(f => {
           const box = el('input', { type: 'checkbox', checked: checked.has(f.name) });
-          return { name: f.name, box, node: el('label', { class: 'dh-roll-option' }, box, `${f.name}: ${f.text}`) };
+          return { name: f.name, box, node: el('label', { class: 'dh-roll-option' }, box, sharedText('formDialog.feature', { name: f.name, text: f.text })) };
         });
         advantages = advantageNodes; features = featureNodes;
-        holder.replaceChildren(el('h4', {}, `Choose ${countText(h.advantages, 'advantage', 'advantages')}`), ...advantageNodes.map(x => x.node),
-          el('h4', {}, `Choose ${countText(h.features, 'feature', 'features')}`), ...featureNodes.map(x => x.node));
+        holder.replaceChildren(el('h4', {}, sharedPlural('formDialog.chooseAdvantages', h.advantages, { count: h.advantages })), ...advantageNodes.map(x => x.node),
+          el('h4', {}, sharedPlural('formDialog.chooseFeatures', h.features, { count: h.features })), ...featureNodes.map(x => x.node));
       };
       categories.forEach(x => x.box.addEventListener('change', refresh));
-      details.append(el('p', {}, `Choose ${countText(h.count, 'category', 'categories')}; mark ${h.stress} additional Stress.`),
+      details.append(el('p', {}, sharedPlural('formDialog.chooseCategories', h.count, { count: h.count, stress: h.stress })),
         ...categories.map(x => x.node), holder);
       refresh();
       selection = () => ({ ...choice, categories: categories.filter(x => x.box.checked).map(x => x.name),
         advantages: advantages.filter(x => x.box.checked).map(x => x.name), features: features.filter(x => x.box.checked).map(x => x.name) });
     } else {
-      details.append(el('p', {}, `${form.trait} +${form.bonus} | Evasion +${form.evasion} | ${form.range ?? 'Melee'} ${form.damage} physical`),
-        el('p', {}, `Advantages: ${(form.advantages ?? []).join(', ')}`),
-        ...(form.features ?? []).map(f => el('p', {}, `${f.name}: ${f.text}`)));
+      details.append(el('p', {}, sharedText('formDialog.stats', { trait: form.trait, bonus: form.bonus, evasion: form.evasion,
+          range: form.range ?? sharedText('formDialog.meleeRange'), damage: form.damage })),
+        el('p', {}, sharedText('formDialog.advantages', { advantages: (form.advantages ?? []).join(sharedJoin('formDialog.advantagesJoin')) })),
+        ...(form.features ?? []).map(f => el('p', {}, sharedText('formDialog.feature', { name: f.name, text: f.text }))));
       selection = () => choice;
     }
   };
@@ -106,8 +107,8 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
     catch (e) { error.textContent = (e as Error).message; }
   });
   dialog.addEventListener('close', () => { dialog.remove(); if (!chosen) cancel?.(); }, { once: true });
-  dialog.append(el('h4', {}, evolution ? 'Evolution' : label), select, details,
-    ...(evolution ? [el('label', {}, 'Evolution: raise one trait by +1', trait)] : []),
+  dialog.append(el('h4', {}, evolution ? sharedText('formDialog.evolution') : label), select, details,
+    ...(evolution ? [el('label', {}, sharedText('formDialog.evolutionTrait'), trait)] : []),
     error, el('div', { class: 'acts' }, close, go));
   document.body.append(dialog);
   update();
