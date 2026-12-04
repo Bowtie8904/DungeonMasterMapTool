@@ -659,7 +659,7 @@ class MapBrowserTest {
                     new MultiLevelService.PlanItem(new MultiLevelService.Empty(), "Landing"),
                     new MultiLevelService.PlanItem(new MultiLevelService.Dd2vtt(first), "Roof")), List.of());
             var options = dmmt.service.JsonMappers.create().createObjectNode();
-            assertEquals(List.of(second, first), RemoteLibrarySource.prepareRemoteLevelImport(result, options));
+            assertEquals(List.of(second, first), RemoteMapTransfers.prepareRemoteLevelImport(result, options));
             assertEquals(0, options.path("plan").get(0).path("source").asInt());
             assertEquals(-1, options.path("plan").get(1).path("source").asInt());
             assertEquals("Roof", options.path("plan").get(2).path("name").asText());
@@ -1256,12 +1256,12 @@ class MapBrowserTest {
         var failures = report.putArray("failures");
         failures.addObject().put("source", "tower.dd2vtt").put("reason", "Invalid image");
         failures.addObject().put("source", "cave.uvtt").put("reason", "Name already exists");
-        String message = RemoteLibrarySource.remoteImportFailures(report);
+        String message = RemoteMapTransfers.remoteImportFailures(report);
         assertTrue(message.contains("Imported 2 of 4 maps on the host"));
         assertTrue(message.contains("tower.dd2vtt: Invalid image"));
         assertTrue(message.contains("cave.uvtt: Name already exists"));
-        assertNull(RemoteLibrarySource.remoteImportFailures(mapper.createObjectNode().put("imported", 4).put("total", 4)));
-        assertNull(RemoteLibrarySource.remoteImportFailures(com.fasterxml.jackson.databind.node.NullNode.getInstance()));
+        assertNull(RemoteMapTransfers.remoteImportFailures(mapper.createObjectNode().put("imported", 4).put("total", 4)));
+        assertNull(RemoteMapTransfers.remoteImportFailures(com.fasterxml.jackson.databind.node.NullNode.getInstance()));
     }
 
     private static final class RecordingLibrary extends MapLibraryService {
