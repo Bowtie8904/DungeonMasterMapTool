@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Builds the JSON state sent to browser clients (protocol 3.41.4). Hidden tokens are never included. The state is a
+ * Builds the JSON state sent to browser clients. Hidden tokens are never included. The state is a
  * pure function of the project, so it can be diffed and tested without JavaFX.
  */
 public final class OnlineStateBuilder {

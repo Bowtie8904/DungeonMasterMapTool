@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The audio overlay (3.35.6): a translucent panel drawn inside the main window with a ring of music categories on
+ * The audio overlay: a translucent panel drawn inside the main window with a ring of music categories on
  * the left and a ring of sound effects on the right, each button tinted in its own colour and lit up while it is
  * active. It is opened from the status bar group and closes with {@code Escape}, with a click on the dimmed
  * background or with the Audio button.
@@ -124,7 +124,7 @@ public final class AudioOverlay {
         } : handler;
     }
 
-    /** Called after the ring buttons were rebuilt, so their API endpoints can be registered again (3.35.6). */
+    /** Called after the ring buttons were rebuilt, so their API endpoints can be registered again. */
     public void setButtonsRebuiltHandler(Runnable handler) {
         this.buttonsRebuilt = handler == null ? () -> {
         } : handler;
@@ -303,7 +303,7 @@ public final class AudioOverlay {
 
     /**
      * Shows the overlay. The rings are <em>not</em> rebuilt here: they are rebuilt whenever the library changes,
-     * so that the buttons registered with the control API stay the very buttons on screen (3.35.6).
+     * so that the buttons registered with the control API stay the very buttons on screen.
      */
     public void show() {
         open = true;
@@ -487,7 +487,7 @@ public final class AudioOverlay {
 
     // ---- Control API ----
 
-    /** The overlay controls that the local control API exposes, keyed by their api id (3.35.6). */
+    /** The overlay controls that the local control API exposes, keyed by their api id. */
     public Map<String, Node> apiControls() {
         Map<String, Node> controls = new LinkedHashMap<>();
         controls.put("audio.musicPlay", playButton);

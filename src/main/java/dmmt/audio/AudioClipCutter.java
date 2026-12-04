@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Writes the part of a long recording between two times into a new, standalone audio file (3.35.3).
+ * Writes the part of a long recording between two times into a new, standalone audio file.
  * <p>
  * MP3 ranges are copied frame by frame without decoding, so the clip has exactly the quality of the source and even
  * a two-hour file is cut in well under a second. WAV ranges copy the PCM bytes of the sample range and get a fresh

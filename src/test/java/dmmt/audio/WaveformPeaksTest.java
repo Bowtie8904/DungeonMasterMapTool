@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Waveform peaks, song detection and the peak cache (3.35.3). */
+/** Waveform peaks, song detection and the peak cache. */
 class WaveformPeaksTest {
     @TempDir
     Path dir;

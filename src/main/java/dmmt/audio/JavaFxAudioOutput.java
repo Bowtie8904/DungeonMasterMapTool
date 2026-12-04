@@ -12,7 +12,7 @@ import java.util.Set;
 
 /**
  * {@link AudioOutput} on top of JavaFX Media. Decoding and mixing happen in the platform's native media pipeline on
- * its own threads, so several simultaneous streams cost almost no JavaFX frame time (3.35.7).
+ * its own threads, so several simultaneous streams cost almost no JavaFX frame time.
  */
 public final class JavaFxAudioOutput implements AudioOutput {
     private static final Log LOG = Log.of(JavaFxAudioOutput.class);

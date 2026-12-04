@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The tinted category and sound effect icons must survive a CSS pass with glyph, size and colour (3.35.2). */
+/** The tinted category and sound effect icons must survive a CSS pass with glyph, size and colour. */
 class AudioIconsTest {
 
     @BeforeAll

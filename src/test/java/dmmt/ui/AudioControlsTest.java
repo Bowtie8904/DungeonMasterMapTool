@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The status bar transport group, the audio overlay and their local API endpoints (3.35.6). */
+/** The status bar transport group, the audio overlay and their local API endpoints. */
 class AudioControlsTest {
     @TempDir
     Path dir;

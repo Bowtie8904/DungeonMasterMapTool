@@ -30,7 +30,7 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 
 /**
  * Minimum/maximum sample value, RMS level and a timbre fingerprint per time bucket of an audio file - the data
- * behind the waveform and the song detection of the cut window (3.35.3). Computing peaks decodes the whole file
+ * behind the waveform and the song detection of the cut window. Computing peaks decodes the whole file
  * once, which is why the result is cached on disk and why callers must do it on a background thread.
  */
 public final class WaveformPeaks {

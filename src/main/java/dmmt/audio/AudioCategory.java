@@ -7,7 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** One music category (Adventure, Combat, Tavern, ...) with its colour and icon (3.35.2). */
+/** One music category (Adventure, Combat, Tavern, ...) with its colour and icon. */
 @Data
 @Builder
 @NoArgsConstructor
@@ -31,7 +31,7 @@ public class AudioCategory {
     /** Ikonli icon description, e.g. {@code mdi2s-sword-cross}. */
     @Builder.Default
     private String icon = DEFAULT_ICON;
-    /** Hidden categories keep working but are left out of the audio overlay (3.35.2). */
+    /** Hidden categories keep working but are left out of the audio overlay. */
     @Builder.Default
     private boolean hidden = false;
 

@@ -7,7 +7,7 @@ import java.nio.file.Path;
 
 /**
  * The format and data chunk of a RIFF/WAVE file, read from its header only. Used to determine the length of an
- * imported WAV and to copy a sample range into a new WAV file without decoding (3.35.3).
+ * imported WAV and to copy a sample range into a new WAV file without decoding.
  */
 public record WavFile(int formatCode, int channels, int sampleRate, int bitsPerSample, int blockAlign,
                       long dataOffset, long dataLength, byte[] formatChunk) {

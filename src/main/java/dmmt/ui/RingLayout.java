@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Places the round category and sound effect buttons of the audio overlay on concentric circles (3.35.6).
+ * Places the round category and sound effect buttons of the audio overlay on concentric circles.
  *
  * <p>The innermost circle keeps enough room free for the transport controls in its centre. Once a circle is full
  * the next entries move outwards onto a wider circle, so a library with three categories looks as tidy as one with

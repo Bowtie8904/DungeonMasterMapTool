@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Frame table of an MPEG audio (MP3) file: the byte offset and length of every frame plus the samples it holds.
  * Frames are the smallest addressable unit of an MP3, so cutting on frame boundaries copies the encoded bytes
- * unchanged (no decode, no re-encode, no quality loss, 3.35.3). Parsing a two-hour file reads only the headers.
+ * unchanged (no decode, no re-encode, no quality loss). Parsing a two-hour file reads only the headers.
  */
 public final class Mp3FrameIndex {
     /** Bitrates in kbit/s per version/layer, index 0 and 15 are invalid. */
@@ -74,7 +74,7 @@ public final class Mp3FrameIndex {
      * Share of the file behind the ID3 tag that is really covered by MPEG frames (1.0 = every byte belongs to a
      * frame). Because the parser resynchronises on any {@code 0xFF} byte, random or encrypted data always produces
      * a handful of accidental "frames"; those cover only a few percent of the file, while a real MP3 is close to
-     * 1.0. Used to tell a damaged or non-MP3 file apart from a slightly dirty download (3.35.1).
+     * 1.0. Used to tell a damaged or non-MP3 file apart from a slightly dirty download.
      */
     public double frameCoverage() {
         long payload = fileSize - audioStart;
@@ -143,7 +143,7 @@ public final class Mp3FrameIndex {
                 }
                 if (offsetList.isEmpty() && isVbrHeaderFrame(raf, position, frame.length)) {
                     // Xing/Info/VBRI metadata, not audio: it describes the whole original file, so copying it into
-                    // a clip would make every player believe the clip is as long as its source (3.35.3).
+                    // a clip would make every player believe the clip is as long as its source.
                     position += frame.length;
                     continue;
                 }

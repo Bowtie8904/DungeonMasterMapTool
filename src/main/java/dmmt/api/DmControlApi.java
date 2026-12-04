@@ -56,7 +56,7 @@ public final class DmControlApi {
 
     /**
      * Replaces every control whose id is {@code prefix} or starts with {@code prefix + "."}. The audio endpoints
-     * use this: their per-category and per-effect toggles change whenever the library changes (3.35.6).
+     * use this: their per-category and per-effect toggles change whenever the library changes.
      */
     public void replaceGroup(String prefix, Map<String, Node> controls) {
         Objects.requireNonNull(prefix, "prefix");
@@ -120,7 +120,7 @@ public final class DmControlApi {
     }
 
     /**
-     * Describes only the requested ids, in the requested order (3.36.1). Unknown ids are skipped instead of
+     * Describes only the requested ids, in the requested order. Unknown ids are skipped instead of
      * failing, so a deleted music category degrades a single Stream Deck key rather than a whole poll.
      */
     public List<Map<String, Object>> describe(List<String> ids) {
@@ -135,7 +135,7 @@ public final class DmControlApi {
     }
 
     /**
-     * PNG bytes of a control's key image (3.36.1), rendered from the live control so audio entries carry their
+     * PNG bytes of a control's key image, rendered from the live control so audio entries carry their
      * current colour and icon. {@code operation} is {@code null}, {@code "increment"} or {@code "decrement"}.
      */
     public byte[] keyImage(String id, String operation) {
@@ -501,7 +501,7 @@ public final class DmControlApi {
         return item;
     }
 
-    /** Copies the HTTP key image URL a Stream Deck action uses for its artwork (3.36.1). */
+    /** Copies the HTTP key image URL a Stream Deck action uses for its artwork. */
     private MenuItem copyImageItem(String label, Entry entry, String operation, Supplier<String> baseUrl,
                                    Consumer<String> copiedStatus) {
         MenuItem item = new MenuItem(label);

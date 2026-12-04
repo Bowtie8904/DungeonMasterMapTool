@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Playlist, crossfade, sound effect layering, volumes and the panic mute (3.35.4). */
+/** Playlist, crossfade, sound effect layering, volumes and the panic mute. */
 class AudioEngineTest {
     @TempDir
     Path dir;
