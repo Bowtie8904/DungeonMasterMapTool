@@ -24,7 +24,7 @@ This is a short reference to durable project structure and cross-cutting contrac
 
 ## Browser resources and validation
 
-After changing web code or assets, run `npm run build` in `web`, then `mvn process-resources` from the repository root. The Java app serves the built classpath resources, not the live `web/src` files; restart the app to load the updated bundle.
+After changing web code or assets, run `mvn process-resources` from the repository root: it builds `web` into `web/dist` (git-ignored) and copies it to `target/classes/web`. The Java app serves the built classpath resources, not the live `web/src` files; restart the app to load the updated bundle.
 
 Use the existing test suites for the changed surface (`mvn test` for Java and `npm --prefix web test` for the browser client). Prefer focused tests for changed behavior and contracts.
 

@@ -23,6 +23,8 @@
         <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
         <jlayer.version>1.0.1.4</jlayer.version>
         <javalin.version>6.7.0</javalin.version>
+        <!-- -Dskip.web skips building the browser client (faster Java-only builds; web/dist must then exist already). -->
+        <skip.web>false</skip.web>
     </properties>
 
     <dependencies>
@@ -108,6 +110,12 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>1.4.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
@@ -120,7 +128,17 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- Task TX2c: the shipped shared texts file, read by the host when no catalog folder is in use and copied into a
+            <!-- The browser client, built from web/ by the web-build execution below. -->
+            <resource>
+                <directory>web/dist</directory>
+                <targetPath>web</targetPath>
+            </resource>
+            <!-- Condition icons are shared with the browser client; web/public holds the only copy. -->
+            <resource>
+                <directory>web/public/condition-icons</directory>
+                <targetPath>condition-icons</targetPath>
+            </resource>
+            <!-- The shipped shared texts file, read by the host when no catalog folder is in use and copied into a
                  catalog folder that has none (TextCatalog.SHIPPED_RESOURCE). -->
             <resource>
                 <directory>dmmap-daggerheart</directory>
@@ -131,6 +149,29 @@
             </resource>
         </resources>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>web-build</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skip.web}</skip>
+                            <executable>npm</executable>
+                            <workingDirectory>${project.basedir}/web</workingDirectory>
+                            <arguments>
+                                <argument>run</argument>
+                                <argument>build</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -204,4 +245,41 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Installs the browser client's dependencies on the first build of a fresh checkout. -->
+        <profile>
+            <id>web-install</id>
+            <activation>
+                <file>
+                    <missing>web/node_modules</missing>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>web-install</id>
+                                <phase>initialize</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skip.web}</skip>
+                                    <executable>npm</executable>
+                                    <workingDirectory>${project.basedir}/web</workingDirectory>
+                                    <arguments>
+                                        <argument>ci</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

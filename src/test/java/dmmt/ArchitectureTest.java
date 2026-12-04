@@ -1,0 +1,66 @@
+package dmmt;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.library.freeze.FreezingArchRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Package dependency rules (docs/REFACTOR_PLAN.md, "Target architecture").
+ *
+ * <p>Rules wrapped in {@link FreezingArchRule} accept the violations recorded in
+ * {@code src/test/resources/archunit_store} and fail only on new ones. When a refactoring removes a
+ * violation, ArchUnit drops it from the store; commit the updated store with the change.
+ */
+class ArchitectureTest {
+
+    private static JavaClasses classes;
+
+    @BeforeAll
+    static void importClasses() {
+        classes = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("dmmt");
+    }
+
+    @Test
+    void topLevelPackagesHaveNoNewCycles() {
+        freeze(slices().matching("dmmt.(*)..").should().beFreeOfCycles()
+                .as("top-level packages under dmmt are free of cycles"));
+    }
+
+    @Test
+    void onlyTheApplicationDependsOnTheUi() {
+        freeze(noClasses().that().resideOutsideOfPackages("dmmt", "dmmt.ui..")
+                .should().dependOnClassesThat().resideInAPackage("dmmt.ui..")
+                .as("only dmmt.ui and the application class depend on dmmt.ui"));
+    }
+
+    @Test
+    void modelDependsOnNothingAboveIt() {
+        freeze(noClasses().that().resideInAPackage("dmmt.model..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "dmmt.service..", "dmmt.lighting..", "dmmt.render..", "dmmt.ui..", "dmmt.online..",
+                        "dmmt.remote..", "dmmt.api..", "dmmt.audio..")
+                .as("dmmt.model depends on no other application package"));
+    }
+
+    @Test
+    void coreLayersDoNotUseJavaFx() {
+        noClasses().that().resideInAnyPackage("dmmt.model..", "dmmt.service..", "dmmt.lighting..", "dmmt.log..",
+                        "dmmt.online.automation..")
+                .should().dependOnClassesThat().resideInAPackage("javafx..")
+                .as("model, service, lighting, log and the automation host do not use JavaFX")
+                .check(classes);
+    }
+
+    private static void freeze(ArchRule rule) {
+        FreezingArchRule.freeze(rule).check(classes);
+    }
+}

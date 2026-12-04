@@ -112,7 +112,7 @@ Every migrated behavior must:
 3. Demonstrate that a differently named feature can use the same JSON primitive or reusable handler with changed parameters and no feature-specific code changes.
 4. Validate configuration and persisted state; reject invalid or stale host batches atomically and visibly.
 5. Remove the replaced feature-specific implementation and update directly related data/user/technical documentation.
-6. Pass focused tests and the relevant browser/Java checks. For browser code/assets, run `npm run build` in `web`, then `mvn process-resources` from the repository root before running the Java app.
+6. Pass focused tests and the relevant browser/Java checks. For browser code/assets, run `mvn process-resources` from the repository root (it builds `web`) before running the Java app.
 7. Port every Java host read of the migrated v1 fields (for example `CharacterSheetRules`, `OnlineSessionServer`, `CatalogSheets`) to the v2 accessor from task P in the same task, with host parity tests. A field is not migrated while the host still reads its v1 form. This applies to every task that starts after P is complete. Fields converted before P exists (A2's fields, including those marked "converted in D2", and any field D2 converts) have their host reads ported by task R, which also owns their host parity tests; their converter and browser parity work is still done by the converting task.
 
 ### Field ownership and completion rules

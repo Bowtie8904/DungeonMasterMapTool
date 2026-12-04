@@ -5,6 +5,7 @@
 | Operating system | Windows (primary target), macOS or Linux with JavaFX support |
 | Java | **JDK 25 or newer** (the build uses release 25) |
 | Build tool | [Apache Maven](https://maven.apache.org/) 3.8+ (or use the `.mvn` wrapper folder if present) |
+| Node.js | **20 or newer** with npm on the `PATH`: Maven builds the browser client in `web` |
 | Displays | One screen is enough; a **second screen** is needed for the player view |
 | Memory | 2 GB free RAM recommended; large maps (>4096 px) use a disk cache |
 | Map source (optional) | `.dd2vtt` / `.uvtt` files, e.g. from Dungeon Alchemist, or your own images |
@@ -20,6 +21,11 @@ desktop and browser condition icons, the application icon and desktop styles are
 Each Windows build checks these resources against the source files before reporting success.
 You can repeat the resource check with `powershell -NoProfile -ExecutionPolicy Bypass -File packaging\verify-package.ps1`
 (use `-AppImage <folder>` for another app image). This checks package contents, not a live play session.
+
+Every Maven build compiles the browser client: `generate-resources` runs `npm run build` in `web` (and `npm ci` first when
+`web/node_modules` is missing) and copies `web/dist` to `target/classes/web`. The built bundle is not committed. Add
+`-Dskip.web` to skip the browser build when `web/dist` is already current. The desktop condition icons come from
+`web/public/condition-icons`, the browser client's copy.
 
 ```powershell
 # run from the source tree
@@ -69,5 +75,42 @@ Data locations:
 | Tests | JUnit 5 |
 
 Maps are saved in a versioned JSON format (`.dmmap`) that is identical for imported and custom maps, so every feature works on both.
+
+## Code conventions
+
+These rules apply to all new and changed code. Existing code is brought in line as it is touched (see
+`docs/REFACTOR_PLAN.md`).
+
+**Comments describe the code as it is now.**
+
+- Explain what code does and why, as a contract a reader can rely on. Do not narrate history ("previously", "now",
+  "as v1 did", "moved from", "the user decided"): that belongs in commit messages.
+- No task or ticket IDs ("Task K8", "G3b2") in code, comments, file names or test names. A plan document may use IDs; the
+  code must make sense without it.
+- Do not leave commented-out code. Delete it; git keeps it.
+
+**Names say what a thing is.**
+
+- Test classes and files are named after the behaviour they cover (`DamageMitigationTest`, `rest-rules.test.ts`), not
+  after the task that added them.
+- No version suffixes (`-v2`, `V2`) once the previous version is gone.
+
+**Structure.**
+
+- Aim for files under about 800 lines and functions under about 80. When a change would grow a file past that, split
+  the file as part of the change.
+- Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/login.ts` `el` for DOM,
+  `service/JsonMappers` for Jackson, `Tuning` for settings).
+- Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults.
+
+**Dependency rules are tested.**
+
+- Java: `src/test/java/dmmt/ArchitectureTest.java` (ArchUnit). Package cycles, imports of `dmmt.ui` from lower layers and
+  `dmmt.model` depending on other packages are frozen at the violations recorded in `src/test/resources/archunit_store`;
+  only new violations fail. When a change removes a violation, ArchUnit updates the store: commit it with the change.
+  `model`, `service`, `lighting`, `log` and `online.automation` must not use JavaFX at all.
+- Browser client: `web/src/architecture.test.ts` compares the import cycles and the `automation-v2 -> daggerheart` imports
+  with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
+  change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
 
 ---

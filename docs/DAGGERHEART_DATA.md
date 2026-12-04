@@ -143,7 +143,7 @@ Choose an existing bundled icon from `web\public\item-icons\<author>\<name>.svg`
 Catalog validation checks the path and bundled resource; remove the field or leave it empty for no artwork.
 Only `/item-icons/<author>/<name>.svg` paths with lowercase letters, digits and hyphens are accepted:
 no external URLs, filesystem paths, SVG markup or traversal. To bundle additional icons, copy the
-selected SVGs into that public folder, update its attribution, rebuild `web`, and run `mvn process-resources`.
+selected SVGs into that public folder, update its attribution, and run `mvn process-resources` (it rebuilds `web`).
 Icons are served locally and work offline in both embedded desktop views and player browsers.
 
 Every maintained armor, weapon, item and consumable has an explicitly selected icon. Related weapon
