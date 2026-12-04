@@ -181,7 +181,23 @@ describe('linked item and weapon', () => {
     expect(mock.puts).toHaveLength(1);
   });
 
-  it('Save as new links the new entry the same way, after it is created', async () => {
+  it('Save as new of a linked entry leaves the link with the original and says the copy is not linked', async () => {
+    const { root, data, editor, puts } = await open('items', 'torch');
+    await root.buttons('Save as new…')[0].click();
+    const dialog = openDialog(dom.body as unknown as FakeElement, 'Save as a new entry')!;
+    dialog.querySelector('input')!.value = 'Blessed Torch';
+    await dialog.buttons('Save as new')[0].click();
+    await settle();
+    expect(editor.current?.id).toBe('blessed-torch');
+    expect(data.items['blessed-torch']).not.toHaveProperty('pairedWeapon');
+    expect(data.items.torch.pairedWeapon).toBe('torch');
+    expect(data.weapons.torch.pairedItem).toBe('torch');
+    expect(puts).toEqual([]);
+    expect(status(root)).toBe('Saved as “Blessed Torch”. The copy is not linked to a weapon; pick one under Linked weapon if it should give one.');
+    expect(editor.currentChecks).toEqual([]);
+  });
+
+  it('Save as new with a weapon the GM picked links the new entry, after it is created', async () => {
     const { root, data, editor } = await open('items', 'lantern');
     await pick(root, '/pairedWeapon', 'club');
     await root.buttons('Save as new…')[0].click();

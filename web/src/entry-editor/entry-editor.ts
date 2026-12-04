@@ -562,7 +562,7 @@ export class EntryEditor {
     });
   }
 
-  private async createFrom(name: string, entry: Record<string, unknown>): Promise<string | undefined> {
+  private async createFrom(name: string, entry: Record<string, unknown>, note?: string): Promise<string | undefined> {
     const result = await saveAsNew(this.http, this.category, name, entry);
     const kind = CATEGORY_KIND[this.category] ?? this.category;
     if (result.status === 'conflict') return words(EDITOR_WORDS.nameTaken, { kind });
@@ -573,10 +573,10 @@ export class EntryEditor {
     await this.refreshList();
     const opened = await this.openEntry(category, result.id, true);
     // When the new entry cannot be opened, the load failure stays on screen (it was saved all the same).
-    const lead = opened ? words(EDITOR_WORDS.savedAs, { name })
-      : `${words(EDITOR_WORDS.savedAs, { name })} ${this.status.textContent ?? ''}`.trim();
+    const saved = [words(EDITOR_WORDS.savedAs, { name }), note].filter(Boolean).join(' ');
+    const lead = opened ? saved : `${saved} ${this.status.textContent ?? ''}`.trim();
     this.status.textContent = lead;
-    // The new entry's link is new: the linked entry now points back to it (and leaves the one it pointed at before).
+    // A link the GM picked for the copy: the linked entry now points back to it (and leaves the one it pointed at before).
     const side = PAIRS[category];
     const link = side && linkOf(entry, side.field);
     if (link !== undefined) await this.applyLink(category, result.id, undefined, link, lead);
@@ -589,7 +589,16 @@ export class EntryEditor {
     if (!model || this.errors().length) return false;
     const kind = CATEGORY_KIND[model.category] ?? model.category;
     return this.askName(EDITOR_WORDS.saveAsTitle, words(EDITOR_WORDS.saveAsText, { kind, name: this.entryName() }), EDITOR_WORDS.saveAsNew.replace('…', ''),
-      '', name => this.createFrom(name, model.toSave()));
+      '', name => {
+        // A copied link stays with the original (a weapon goes with one item): the copy is saved without it. A link the GM
+        // picked before Save as new (different from the saved one) goes with the copy, as with Save.
+        const entry = model.toSave();
+        const side = PAIRS[model.category];
+        const link = side && linkOf(entry, side.field);
+        const copied = side !== undefined && link !== undefined && link === linkOf(model.original, side.field);
+        if (copied) delete entry[side.field];
+        return this.createFrom(name, entry, copied ? LINK_WORDS.copyNotLinked[model.category as 'items' | 'weapons'] : undefined);
+      });
   }
 
   /** + New entry: an entry with only a name, then opened for editing. */

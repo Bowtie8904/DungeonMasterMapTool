@@ -613,6 +613,11 @@ export const LINK_WORDS = {
   oneWay: '“{name}” ({kind}) does not link back to this {self}, so characters cannot use the pair.',
   clear: 'Clear the link',
   linkBack: 'Link it back',
+  /** Save as new on a linked entry: the copy is saved without the link (the original keeps its pair). */
+  copyNotLinked: {
+    items: 'The copy is not linked to a weapon; pick one under Linked weapon if it should give one.',
+    weapons: 'The copy is not linked to an item; pick one under Linked item if it should come with one.',
+  },
 } as const;
 
 /** The meta line of an entry in the list and the preview ("Blade · 4"). */

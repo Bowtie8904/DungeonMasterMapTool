@@ -653,7 +653,8 @@ also gives them the weapon to equip. The two entries must point at each other, s
 other side: the newly linked entry points back, the one linked before lets go, and an item that had that weapon loses it (a
 weapon goes with one item only). The status line lists each change. If one of those updates fails, your entry is still saved;
 press **Try again**. A link that points at a missing entry, or at one that does not point back, shows a warning in the checks
-with **Clear the link** or **Link it back**. Consumables cannot be linked.
+with **Clear the link** or **Link it back**. **Save as new** on a linked entry leaves the link with the original; pick one
+for the copy if it needs one. Consumables cannot be linked.
 
 **Automation.** An entry does things through *behaviours*, and each one reads like a sentence:
 
