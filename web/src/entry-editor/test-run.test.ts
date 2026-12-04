@@ -15,10 +15,11 @@ import { EntryModel } from './model';
 import { catalogFiles, rulesOf, type CatalogFile } from '../test-support/entry-catalog';
 import { isObject } from '../core/util/json';
 import { sharedText } from '../daggerheart/text-catalog';
+import { afterRollViews, playerView, type RunResult, type TraceEntry } from './test-results';
+import { makeRoll, rollSituation, runAction, runAfterRoll } from './test-run';
 import {
-  afterRollViews, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction, runAfterRoll, sandboxContext,
-  type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
-} from './test-run';
+  buildSandbox, defaultSettings, loadTestCatalogs, rollerOf, sandboxContext, type Sandbox, type TestCatalogs, type TestSettings,
+} from './test-sandbox';
 import { SAMPLE_CHARACTERS } from './test-samples';
 import { shortSubclass } from '../daggerheart/rules';
 
@@ -122,7 +123,7 @@ describe('the sandbox on maintained entries', () => {
       for (const note of view.notes) expect(note.text, where).not.toMatch(/[{}"]|undefined/);
       counts[file.category] = (counts[file.category] ?? 0) + 1;
     }
-    console.log(`CE5 player view: ${Object.values(counts).reduce((a, b) => a + b, 0)} maintained entries placed and drawn`, counts);
+    console.log(`Player view: ${Object.values(counts).reduce((a, b) => a + b, 0)} maintained entries placed and drawn`, counts);
     // Every category is covered.
     expect(Object.keys(counts).sort()).toEqual(['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items',
       'transformations', 'weapons']);
@@ -159,7 +160,7 @@ describe('the sandbox on maintained entries', () => {
           if (view.activation !== 'automatic') check(await runAfterRoll(box, result.posted, view), 'after');
       }
     }
-    console.log(`CE5 sandbox runs over ${files.length} entries:`, statuses);
+    console.log(`Sandbox runs over ${files.length} entries:`, statuses);
     expect(statuses['action:completed']).toBeGreaterThan(100);
     expect(statuses['roll:completed']).toBeGreaterThan(50);
     expect(statuses['after:completed']).toBeGreaterThan(5);
@@ -506,7 +507,7 @@ describe('Test it: picking allies', () => {
 });
 
 describe('Test it: Deathrun and Smite once active', () => {
-  // The cards' "active - no cost" options used to require the effect to be both absent and present (a v1 conversion leftover).
+  // The cards' "active - no cost" option requires the effect the button applies, and is offered once it is present.
   it.each([['Deathrun', 'option-run-active', 'option-run'], ['Smite', 'option-charge-active', 'option-charge']])(
     'offers the no-cost option of %s on the next attack after the button made it active', async (name, active, paid) => {
       const box = buildSandbox(catalogs, 'domain-cards', byName(name).entry, fixed());

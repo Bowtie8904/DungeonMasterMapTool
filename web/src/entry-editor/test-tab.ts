@@ -19,10 +19,11 @@ import type { Check } from './checks';
 import { CATEGORY_KIND, SITUATIONS, TEST_WORDS, words, type SituationId } from './editor-words';
 import type { EditorHttp } from './host-api';
 import type { EntryModel } from './model';
+import { afterRollViews, allyRolled, playerView, type RunResult, type TraceEntry } from './test-results';
+import { makeRoll, rollSituation, runAction, runAfterRoll, type OptionPick } from './test-run';
 import {
-  afterRollViews, allyRolled, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction,
-  runAfterRoll, sampleOf, type OptionPick, type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
-} from './test-run';
+  buildSandbox, defaultSettings, loadTestCatalogs, rollerOf, sampleOf, type Sandbox, type TestCatalogs, type TestSettings,
+} from './test-sandbox';
 import { SAMPLE_CHARACTERS } from './test-samples';
 import { focusKey, row, select } from './ui';
 
