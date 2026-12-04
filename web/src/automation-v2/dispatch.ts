@@ -1,6 +1,6 @@
-// Minimal v2 dispatch for character sheets (backlog task C). v1 sources stay on the v1 engine; v2 sources are
-// enumerated, validated, and run through runtime.ts against a workflow state built from the sheet. Their passive
-// stat operations fold into the v1 engine's derived values through `passiveStatValues`.
+// Automation dispatch for character sheets: the sheet's sources are enumerated, validated and run through runtime.ts
+// against a workflow state built from the sheet. Their passive stat operations fold into the engine's derived values
+// through the fold session (`passiveFoldSession`).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
 import { isObject } from '../core/util/json';
@@ -649,18 +649,6 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
       }
     },
   };
-}
-
-/**
- * Folds the passive `modify` and source-lifetime `grant` operations for `stats` (v2 stat names) of the given
- * active v2 automation blocks of a sheet, keyed by automation object. The caller
- * decides which sources are active, so v1 and v2 sources share one activity, ordering and labelling model.
- * Values read derived stats lazily. A source that cannot be evaluated (a cycle, an evaluation failure, a
- * non-integer value, no instance ID, invalid automation or saved state) contributes nothing and reports why.
- */
-export function passiveStatValues(c: CharacterSheet, automations: readonly object[], stats: readonly string[]):
-  Map<object, PassiveStatValue> {
-  return withDerivedValues(c, scope => (scope.fold ??= passiveFoldSession(c)).values(automations, stats));
 }
 
 /**

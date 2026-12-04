@@ -134,8 +134,7 @@ const covered = (fragments: string[]) => diagnostics.some(diagnostic => {
 });
 
 describe('conformance fixtures cover every validator diagnostic', () => {
-  // requireEnvelope (when present) is not called by loadCatalogSources, which the shared cases exercise.
-  const validate = source('./validate.ts').split('export function requireEnvelope')[0];
+  const validate = source('./validate.ts');
   // reject(path, code, message) in the validator, the catalog loader and assertJson.
   const rejects = [validate, source('./catalog.ts'), source('./diagnostics.ts').split('export function assertJson')[1]]
     .flatMap(text => calls(text, /(?<![.\w])reject\(/g))

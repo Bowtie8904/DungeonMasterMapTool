@@ -157,10 +157,6 @@ export function hasFeature(c: CharacterSheet, name: string): boolean {
   return [...activeFeatures(c), ...c.heritage].some(f => f.name === name);
 }
 
-export function loadoutDomainMatches(c: CharacterSheet, condition?: { domain: string; min: number }): boolean {
-  return !condition || c.loadout.filter(card => card.domain.toLowerCase() === condition.domain.toLowerCase()).length >= condition.min;
-}
-
 /** Overflowing: a v2 armor's `armor.cleared` rules, run on every Armor clear; their report lines, if any. */
 export function armorOverflowHope(c: CharacterSheet, requested: number, cleared: number): string | null {
   // A v2 armor's armor.cleared rules (the converted overflowHope), applied on the same Armor clears.

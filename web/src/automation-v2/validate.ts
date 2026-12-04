@@ -1952,10 +1952,3 @@ export function validateTemplateLibrary(value: unknown, options: ValidationOptio
     throw new CatalogValidationError(error.diagnostics, value);
   }
 }
-
-export function requireEnvelope(value: unknown, version: number): asserts value is Record<string, unknown> {
-  assertJson(value);
-  if (!isObject(value)) reject('', 'catalog', 'Expected a catalog object');
-  if (value.format !== 'dmmap-daggerheart') reject('/format', 'format', 'Expected "dmmap-daggerheart"');
-  if (value.version !== version) reject('/version', 'version', `Expected catalog version ${version}, received ${JSON.stringify(value.version) ?? 'missing'}`);
-}
