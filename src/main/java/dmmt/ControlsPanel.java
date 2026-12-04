@@ -1227,7 +1227,7 @@ final class ControlsPanel {
 
     /**
      * Registers the audio endpoints of the status bar group and the overlay, including one toggle per music
-     * category and per sound effect; called again whenever the library changed (3.35.6).
+     * category and per sound effect; called again whenever the library changed.
      */
     void registerAudioApiControls() {
         if (app.controlApi == null) return;

@@ -124,6 +124,15 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Popup;
 
+/**
+ * The desktop application: builds the DM window, runs the render loop and wires the parts of the editor.
+ *
+ * <p>The open map, its files, the active tool and the selection live in {@link EditorState}; undo and redo in
+ * {@link EditorHistory}. Each area of the editor is a collaborator declared at the end of this class (player window,
+ * map session, editing of walls, overlays, text, tokens and lights, group selection, canvas input, controls, library,
+ * remote workspace and online play). Collaborators reach shared parts through this class's package-private members.
+ * Everything here runs on the JavaFX application thread unless a method says otherwise.
+ */
 public class DungeonMasterMapToolApplication extends Application {
     static final Log LOG = Log.of(DungeonMasterMapToolApplication.class);
     static final String PREF_PLAYER_SCREEN_INDEX = "player.screenIndex";
@@ -214,7 +223,7 @@ public class DungeonMasterMapToolApplication extends Application {
     FearOverlay fearOverlay;
     ConnectedPlayersOverlay connectedPlayersOverlay;
     CountdownOverlay countdownOverlay;
-    /** The DM chat: the browser chat page (DC3) in a WebView; it replaced the former native chat panel. */
+    /** The DM chat: the browser chat page in a WebView. */
     DmChatView chatView;
     Runnable flyoutRelayout;
     ControlSection chatSection;
@@ -1610,42 +1619,23 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
-
     final MapSessionController mapSession = new MapSessionController(this);
-
     final MultiLevelController multiLevel = new MultiLevelController(this);
-
     final WallPortalEditing wallEditing = new WallPortalEditing(this);
-
     final OverlayEditing overlayEditing = new OverlayEditing(this);
-
     final TextEditing textEditing = new TextEditing(this);
-
     final TokenEditing tokenEditing = new TokenEditing(this);
-
     final LightEditing lightEditing = new LightEditing(this);
-
     final GroupSelection groupSelection = new GroupSelection(this);
-
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
-
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
-
     final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
-
     final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(this);
-
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);
-
     final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
-
     final FogEditing fogEditing = new FogEditing(this);
-
     final DmCanvasController canvas = new DmCanvasController(this);
-
     final AtmosphereControls atmosphere = new AtmosphereControls(this);
-
     final ControlsPanel controls = new ControlsPanel(this);
-
     final LibraryActions library = new LibraryActions(this);
 }
