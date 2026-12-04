@@ -172,7 +172,7 @@ final class FeatureSteps extends SessionService {
             String operation = step.path("op").asText("");
             String resource = step.path("resource").asText("");
             if ("inventory".equals(operation)) {
-                try { server().addForagedItem(sheet, sourceActor.getId(), step.path("itemId").asText(), report); }
+                try { rest().addForagedItem(sheet, sourceActor.getId(), step.path("itemId").asText(), report); }
                 catch (IOException e) { throw new SheetStore.FeatureIoException(e); }
                 continue;
             }

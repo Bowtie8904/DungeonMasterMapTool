@@ -98,6 +98,10 @@ abstract class SessionService {
         return session.steps;
     }
 
+    final RestService rest() {
+        return session.rest;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }

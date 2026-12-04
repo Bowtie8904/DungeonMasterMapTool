@@ -41,6 +41,7 @@ final class SessionContext {
     final DeathMoveService deaths;
     final CardSharingService cards;
     final FeatureSteps steps;
+    final RestService rest;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -64,6 +65,7 @@ final class SessionContext {
         this.deaths = new DeathMoveService(this);
         this.cards = new CardSharingService(this);
         this.steps = new FeatureSteps(this);
+        this.rest = new RestService(this);
     }
 
     Campaign campaign() {

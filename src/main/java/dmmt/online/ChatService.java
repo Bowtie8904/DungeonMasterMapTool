@@ -237,8 +237,8 @@ final class ChatService extends SessionService {
                         throw new IllegalArgumentException("Invalid downtime die.");
                     // A die is kept when its structured line fills to the report line it names (the line's end, after the
                     // report's bullet); a die without one, or whose line is not shown (clipped), cannot be rerolled.
-                    ObjectNode dieText = OnlineSessionServer.restDieText(raw.path("text"));
-                    if (dieText == null || line + 2 >= lines.length || !lines[line + 2].endsWith(OnlineSessionServer.restDieLine(dieText))) continue;
+                    ObjectNode dieText = RestService.restDieText(raw.path("text"));
+                    if (dieText == null || line + 2 >= lines.length || !lines[line + 2].endsWith(RestService.restDieLine(dieText))) continue;
                     ObjectNode die = dice.addObject().put("line", line).put("expression", expression).put("value", raw.path("value").asInt());
                     die.set("text", dieText);
                     if (raw.has("resource")) {
