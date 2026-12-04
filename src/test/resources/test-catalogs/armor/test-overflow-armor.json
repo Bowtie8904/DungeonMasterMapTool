@@ -1,0 +1,39 @@
+{
+ "id": "test-overflow-armor",
+ "name": "Test Overflow Armor",
+ "tier": 1,
+ "armor": {
+  "score": 4,
+  "major": 7,
+  "severe": 15
+ },
+ "feature": {
+  "name": "Test Overflow",
+  "text": "An Armor clear beyond the marked slots gains 1 Hope (an armor.cleared rule)."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "overflow-hope",
+    "trigger": {
+     "type": "event",
+     "event": "armor.cleared"
+    },
+    "condition": {
+     "expr": "event.armor.requested > event.armor.cleared"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "label": "Test Overflow Armor"
+   }
+  ]
+ }
+}

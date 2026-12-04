@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * The dice triggers of the maintained catalogs (read from dmmap-daggerheart, as the host reads them) on a roll in chat: an
+ * The dice triggers of catalog entries (test entries, as the host reads them) on a roll in chat: an
  * {@code anyPool} edit (a die of any pool, a subtracted one included) is authorized only by a step that declares it.
  */
 class AutomationBatchDiceTriggersTest {
@@ -50,17 +50,9 @@ class AutomationBatchDiceTriggersTest {
                               {"label":"Strength","expression":"2","rolls":[],"total":2}]}""");
     }
 
-    /** The automation of a maintained catalog entry (or of one of its features), as the host stores and reads it. */
-    private static JsonNode catalogAutomation(String file, String id, String feature) {
-        try {
-            JsonNode catalog = LiveCatalogs.read(file);
-            for (JsonNode entry : catalog.path("entries"))
-                if (id.equals(entry.path("id").asText())) {
-                    if (feature == null) return entry.path("automation");
-                    for (JsonNode item : entry.path("features")) if (feature.equals(item.path("name").asText())) return item.path("automation");
-                }
-        } catch (Exception e) { throw new IllegalStateException(e); }
-        throw new IllegalStateException("Missing " + file + " " + id);
+    /** The automation of a test catalog entry, as the host stores and reads it. */
+    private static JsonNode catalogAutomation(String category, String id) {
+        return TestCatalogs.entry(category, id).path("automation");
     }
 
     private static SourceAutomation.V2 rules(JsonNode automation) {
@@ -69,11 +61,11 @@ class AutomationBatchDiceTriggersTest {
         return validation.automation();
     }
 
-    /** The luck charm's own automation: the effect its consumable applies. */
+    /** The test charm's own automation: the effect its consumable applies, whose editDice step declares anyPool. */
     private static JsonNode charmAutomation() {
-        for (JsonNode step : catalogAutomation("consumables.json", "foraged-charm", null).path("rules").get(0).path("steps"))
+        for (JsonNode step : catalogAutomation("consumables", "test-any-pool-charm").path("rules").get(0).path("steps"))
             if ("applyEffect".equals(step.path("type").asText())) return step.path("effect").path("automation");
-        throw new IllegalStateException("The luck charm applies no effect");
+        throw new IllegalStateException("The test charm applies no effect");
     }
 
     private static ObjectNode request(JsonNode roll, String rule, String label, String... operations) {
@@ -112,7 +104,7 @@ class AutomationBatchDiceTriggersTest {
     @Test
     void anyPoolIsAuthorizedOnlyByAStepThatDeclaresIt() {
         // Without anyPool the host refuses a subtracted die.
-        SourceAutomation.V2 plain = rules(catalogAutomation("domain-cards.json", "not-good-enough", null));
+        SourceAutomation.V2 plain = rules(catalogAutomation("domain-cards", "test-dice-reroll-card"));
         assertThrows(IllegalArgumentException.class, () -> apply(request(attackRoll(), "trigger-reroll", "x",
                 editOp("reroll", List.of(2), false)), attackRoll(), rules(obj("""
                 {"rules":[{"id":"trigger-reroll","label":"x","trigger":{"type":"roll","phase":"after","on":"any","activation":"optional"},

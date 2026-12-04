@@ -13,23 +13,24 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The v2 Invisibility (the maintained card, its cast and recipient effect pinned in {@code z1-witch-linked.json}): the recipient's
+ * The v2 Invisibility (the card, its cast and recipient effect pinned in {@code z1-witch-linked.json}): the recipient's
  * effect binds the caster's pool, and the host ends the spell as v1's pass did when the caster no longer holds the card in the
  * loadout or its tokens are gone.
  */
 class OffLoadoutPoolsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/z1-witch-linked.json");
-    private static final Path DOMAIN_CARDS = Path.of("dmmap-daggerheart/domain-cards");
     private static final String COPIED_POOL = "Copycat/Invisibility/invisibility";
 
-    /** The shipped domain card of that name (the maintained Invisibility declares its pool with emptiesOffLoadout), or null. */
+    /**
+     * The catalog card of that name, or null: the card the fixture's caster holds (its pool declared with emptiesOffLoadout), standing
+     * in for the catalog the host looks a borrowed card up in.
+     */
     private static JsonNode shippedCard(String name) {
-        try (var files = java.nio.file.Files.list(DOMAIN_CARDS)) {
-            for (Path file : files.toList()) {
-                JsonNode card = MAPPER.readTree(file.toFile());
-                if (name.equals(card.path("name").asText())) return card;
-            }
+        try {
+            for (JsonNode scenario : MAPPER.readTree(FIXTURE.toFile()))
+                for (JsonNode card : scenario.path("start").path("pc-1").path("loadout"))
+                    if (name.equals(card.path("name").asText())) return card.deepCopy();
             return null;
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);

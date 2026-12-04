@@ -6,8 +6,6 @@ ActorTokenResourcesTest
 AncestryReplacementTest
 ArchitectureTest
 AssetRegistryTest
-AutomationBatchArmorClearAndTokensTest
-AutomationBatchDiceTriggersTest
 CampaignHandoutsTest
 CampaignNotesTest
 CampaignStoreTest
@@ -27,7 +25,6 @@ DemiplaneImportTest
 DmChatServerTest
 DmChatViewTest
 DmChatWiringTest
-DruidEffectsTest
 HostCatalogTest
 HostEffectLifecycleTest
 HostEvaluationSubsetTest
@@ -39,7 +36,6 @@ MapBuildingToolsTest
 MartialPreparationGrantsTest
 MitigationRulesTest
 MoveValidatorTest
-OffLoadoutPoolsTest
 OnlineAudioRangeTest
 OnlineDrawingEditsTest
 OnlineLightingStateTest

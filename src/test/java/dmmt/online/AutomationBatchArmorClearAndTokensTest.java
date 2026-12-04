@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.online.text.TextTemplates;
+import dmmt.online.text.TextCatalog;
 import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The batches the browser runtime builds for Reservoir Plate, Hideous Retribution and Unleash Chaos, pinned by the browser test {@code z4-remaining.test.ts}
  * in {@code z4-batches.json}, apply on the host and leave the sheet as each scenario's {@code expected} says: an action's Armor clear
- * gains the live Reservoir Plate's Overflowing Hope (on every Armor clear), Hideous Retribution's damage rule marks its
+ * gains the Reservoir Plate's Overflowing Hope (on every Armor clear), Hideous Retribution's damage rule marks its
  * Stress, and Unleash Chaos's cast spends its tokens with the roll that records them ({@code v2record:tokens:<n>}). The host's own Armor clears read the armor's armor.cleared rule through {@link ArmorFeatureRules#armorClearedSteps}.
  */
 class AutomationBatchArmorClearAndTokensTest {
@@ -57,10 +59,14 @@ class AutomationBatchArmorClearAndTokensTest {
             if (expected.has("pool"))
                 assertEquals(expected.path("value").asInt(), sheet.path("resources").path(expected.path("pool").asText()).asInt(), name + ": pool");
         }
-        // The over-clear batch carries the Hope gain and the armor's Overflowing line.
+        // The over-clear batch carries the Hope gain and the armor's report line (a report of the armor's source).
         JsonNode over = scenarios.get(0).path("request").path("operations");
         assertTrue(over.toString().contains("\"track\":\"hope\""), over.toString());
-        assertTrue(over.toString().contains("Overflowing: gained"), over.toString());
+        String armorKey = scenarios.get(0).path("start").path("activeArmor").path("instanceId").asText();
+        boolean reported = false;
+        for (JsonNode operation : over)
+            reported |= "report".equals(operation.path("type").asText()) && armorKey.equals(operation.path("source").asText());
+        assertTrue(reported, over.toString());
     }
 
     @Test
@@ -111,16 +117,22 @@ class AutomationBatchArmorClearAndTokensTest {
             assertEquals(0, ally.path("armorTrack").path("on").asInt());
             assertEquals(over && requested > before ? 3 : 2, ally.path("hope").path("on").asInt(), "over " + over);
             assertEquals(scenario.path("start").path("hope").path("on").asInt(), actor.path("hope").path("on").asInt());
-            assertEquals(over ? List.of("Ally: Overflowing: gained 1 Hope.") : List.of(), result.reports());
+            String label = scenario.path("start").path("activeArmor").path("feature").path("name").asText();
+            assertEquals(over ? List.of(TextCatalog.sharedText("report.otherActor", Map.of("actor", "Ally", "line", gainedHope(label, 1)))) : List.of(),
+                    result.reports());
         }
     }
 
+    /** An armor rule's "gained Hope" report line, in the shared report.literal.gain format of the texts in use. */
+    private static String gainedHope(String label, int amount) {
+        return TextCatalog.sharedText("report.literal.gain", Map.of("label", label, "amount", amount, "resource", TextTemplates.trackNoun("hope", amount)));
+    }
+
     @Test
-    void theHostsArmorClearsReadTheLiveArmorsOverflowRule() throws Exception {
-        JsonNode reservoir = null;
-        for (JsonNode entry : LiveCatalogs.read("armor").path("entries"))
-            if ("reservoir-plate".equals(entry.path("id").asText())) reservoir = entry;
-        assertTrue(reservoir != null && reservoir.path("automation").has("rules"));
+    void theHostsArmorClearsReadTheArmorsOverflowRule() throws Exception {
+        // A test armor whose armor.cleared rule gains 1 Hope when a clear asks for more than it clears.
+        JsonNode reservoir = TestCatalogs.entry("armor", "test-overflow-armor");
+        assertTrue(reservoir.path("automation").has("rules"));
         for (int hope = 0; hope <= 6; hope++)
             for (int requested = 0; requested <= 3; requested++)
                 for (int cleared = 0; cleared <= requested; cleared++) {
@@ -133,10 +145,10 @@ class AutomationBatchArmorClearAndTokensTest {
                     List<String> lines = new ArrayList<>();
                     for (JsonNode step : ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, 0, Set.of()))
                         lines.add(ArmorFeatureRules.applyLiteralTrackChange(sheet, step, ArmorFeatureRules.reportLabel(sheet)));
-                    // Overflowing: 1 Hope when the clear asked for more than it cleared.
+                    // 1 Hope when the clear asked for more than it cleared, reported under the armor feature's name.
                     int gained = requested > cleared ? Math.min(1, 6 - hope) : 0;
                     assertEquals(hope + gained, sheet.path("hope").path("on").asInt(), hope + "/" + requested + "/" + cleared);
-                    assertEquals(requested > cleared ? List.of("Overflowing: gained " + gained + " Hope.") : List.of(), lines);
+                    assertEquals(requested > cleared ? List.of(gainedHope(reservoir.path("feature").path("name").asText(), gained)) : List.of(), lines);
                 }
     }
 }
