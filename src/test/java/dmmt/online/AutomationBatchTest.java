@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,16 +22,8 @@ class AutomationBatchTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putObject("hope").put("on", 5).put("slots", 6);
-        sheet.putObject("hp").put("on", 0).put("slots", 6);
-        sheet.putObject("stress").put("on", 0).put("slots", 6);
-        sheet.putObject("armorTrack").put("on", 0).put("slots", 3);
-        ArrayNode features = sheet.putArray("features");
-        features.addObject().put("instanceId", "f-1").put("name", "Rally");
-        features.addObject().put("instanceId", "f-2").put("name", "Ward");
-        sheet.putArray("effects");
-        return sheet;
+        return Sheets.blank().track("hope", 5, 6).track("hp", 0, 6).track("stress", 0, 6).track("armorTrack", 0, 3)
+                .feature("f-1", "Rally").feature("f-2", "Ward").emptyList("effects").build();
     }
 
     private static Map<String, ObjectNode> sheets() {

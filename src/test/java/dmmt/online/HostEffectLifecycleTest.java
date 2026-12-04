@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -16,6 +17,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task G3a: the host's effect lifecycle ({@link EffectLifecycle}, produced by {@link HostEffectLifecycle}) on v2 effects as the
@@ -26,23 +28,13 @@ class HostEffectLifecycleTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Function<ObjectNode, PassiveStatFold> FOLDS = sheet -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of());
 
-    private static ObjectNode json(String text) {
-        try {
-            return (ObjectNode) MAPPER.readTree(text.replace('\'', '"'));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     private static ObjectNode sheet() {
-        return json("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
-                + "'armorTrack':{'on':0,'slots':0},'hope':{'on':2,'slots':6},'features':[],'heritage':[],'loadout':[],'vault':[],"
-                + "'activeWeapons':[],'carriedWeapons':[],'inventory':[],'resources':{},'effects':[]}");
+        return Sheets.character().build();
     }
 
     /** A v2 effect instance as AutomationBatch stores an applyEffect: the definition without duration, plus instance fields. */
     private static ObjectNode v2Effect(String id, String name, String extra) {
-        return json("{'id':'" + id + "','key':'" + name + "','name':'" + name + "','kind':'buff','until':'manual','stacking':'replaceKey',"
+        return obj("{'id':'" + id + "','key':'" + name + "','name':'" + name + "','kind':'buff','until':'manual','stacking':'replaceKey',"
                 + "'source':'Card','sourceActorId':'a1','sourceKey':'card-1','params':{}" + (extra.isEmpty() ? "" : "," + extra) + "}");
     }
 
@@ -53,7 +45,7 @@ class HostEffectLifecycleTest {
     }
 
     private static ObjectNode roll(String tags) {
-        return json("{'id':1,'ts':1,'actorId':'a1','label':'Attack','total':9,'source':'" + tags + "'}");
+        return obj("{'id':1,'ts':1,'actorId':'a1','label':'Attack','total':9,'source':'" + tags + "'}");
     }
 
     private static List<String> afterRoll(ObjectNode sheet, ObjectNode roll) {
@@ -179,7 +171,7 @@ class HostEffectLifecycleTest {
                 + "'steps':[{'type':'resource','id':'walk','label':'Tokens','initial':0,'pool':'walk','while':{'expr':'hasEffect(\\\"Walk\\\")'}}]}]}}";
         // No effect: v1 zeroed the pool (whileEffect), and so does v2.
         ObjectNode v2 = sheet();
-        v2.withArray("features").add(json(feature));
+        v2.withArray("features").add(obj(feature));
         v2.withObject("/resources").put("walk", 2);
         EffectLifecycle.Result settled = EffectLifecycle.settle(v2, "a1", FOLDS);
         assertEquals(List.of(), settled.problems());
@@ -203,7 +195,7 @@ class HostEffectLifecycleTest {
 
     /** A batch storing a v2 effect with lifecycle data: it keeps `ends`, `while` and the token condition on the instance. */
     private static ObjectNode batch(String effect) {
-        ObjectNode request = json("{'version':1,'actorId':'hero','rule':'action-use','label':'Use','source':{'key':'f-1','name':'Dodge'},"
+        ObjectNode request = obj("{'version':1,'actorId':'hero','rule':'action-use','label':'Use','source':{'key':'f-1','name':'Dodge'},"
                 + "'sources':{'f-1':{'expected':null,'kind':'feature','name':'Dodge'}},'operations':[{'type':'applyEffect','holder':'hero',"
                 + "'id':'e-1','source':'f-1','params':{},'effect':" + effect + "}]}");
         return request;
@@ -211,7 +203,7 @@ class HostEffectLifecycleTest {
 
     private static Map<String, ObjectNode> heroes() {
         ObjectNode hero = sheet();
-        hero.withArray("features").add(json("{'instanceId':'f-1','name':'Dodge'}"));
+        hero.withArray("features").add(obj("{'instanceId':'f-1','name':'Dodge'}"));
         return new java.util.LinkedHashMap<>(Map.of("hero", hero));
     }
 
@@ -274,7 +266,7 @@ class HostEffectLifecycleTest {
     @Test
     void resourceWhileSettlesOnlyActiveSharedPools() {
         ObjectNode sheet = sheet();
-        java.util.function.BiFunction<String, String, ObjectNode> card = (pool, condition) -> json("{'name':'" + pool + "','domain':'Sage',"
+        java.util.function.BiFunction<String, String, ObjectNode> card = (pool, condition) -> obj("{'name':'" + pool + "','domain':'Sage',"
                 + "'level':1,'recall':0,'type':'Spell','text':'','instanceId':'card-" + pool + "','automation':{'rules':[{'id':'pools',"
                 + "'trigger':{'type':'passive'},'steps':[{'type':'resource','id':'" + pool + "','label':'Tokens','initial':0,'pool':'" + pool
                 + "','while':{'expr':'" + condition + "'}}]}]}}");
@@ -285,7 +277,7 @@ class HostEffectLifecycleTest {
         EffectLifecycle.Result result = EffectLifecycle.settle(sheet, "a1", FOLDS);
         assertEquals(List.of(), result.problems());
         assertEquals(List.of("walk"), result.zeroed());
-        assertEquals(json("{'walk':0,'kept':3,'vaulted':4}"), sheet.get("resources"));
+        assertEquals(obj("{'walk':0,'kept':3,'vaulted':4}"), sheet.get("resources"));
     }
 
     @Test

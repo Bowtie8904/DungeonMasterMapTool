@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -26,10 +27,6 @@ class AutomationBatchJ0Test {
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/j0-summon-batches.json");
     private static final String[] POOLS = {"summoner-circle-1", "summoner-circle-2", "summoner-circle-3", "summoner-circle-4", "summoner-hallowed-hope"};
 
-    private static ObjectNode sheet(JsonNode start) {
-        return (ObjectNode) start.deepCopy();
-    }
-
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {
         Map<String, ObjectNode> out = new LinkedHashMap<>();
         out.put("pc-1", sheet);
@@ -47,7 +44,7 @@ class AutomationBatchJ0Test {
         for (int i = 0; i < count; i++) {
             JsonNode scenario = scenario(i);
             String name = scenario.path("name").asText();
-            ObjectNode sheet = sheet(scenario.path("start"));
+            ObjectNode sheet = Sheets.copy(scenario.path("start"));
             assertTrue(scenario.path("request").path("runs").size() > 1, name + ": one run per source");
             AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0);
             for (String pool : POOLS)
@@ -67,7 +64,7 @@ class AutomationBatchJ0Test {
         runs.remove(1);
         // The server applies a batch to copies of the sheets and stores them only when it applied, so a rejection changes nothing.
         AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(request, "pc-1", sheets(sheet(scenario.path("start"))), 0));
+                () -> AutomationBatch.apply(request, "pc-1", sheets(Sheets.copy(scenario.path("start"))), 0));
         assertTrue(rejection.getMessage().contains("does not share the pool"), rejection.getMessage());
     }
 
@@ -75,7 +72,7 @@ class AutomationBatchJ0Test {
     void aSummonBeyondTheCirclesGroupLimitIsRejected() throws Exception {
         // Level 5 holds at most 5 Entities in all circles: with 4 already held, a gain of 3 Shambling Corpses must not apply.
         JsonNode scenario = scenario(2);
-        ObjectNode sheet = sheet(scenario.path("start"));
+        ObjectNode sheet = Sheets.copy(scenario.path("start"));
         sheet.withObject("/resources").put("summoner-circle-1", 4);
         assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0));
     }

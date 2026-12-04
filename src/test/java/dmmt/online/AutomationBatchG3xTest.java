@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,6 +15,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static dmmt.testkit.Json.json;
 
 /**
  * G3x: a claim rule that opens the action of a feature its effect grants (v1 featureAction; the host only validates and stores it,
@@ -23,11 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class AutomationBatchG3xTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
-    private static JsonNode json(String text) {
-        try { return MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
 
     private static final String FEATURE = "{\"name\":\"Throw\",\"text\":\"\",\"automation\":{\"rules\":[{\"id\":\"attack\",\"label\":\"Throw\","
             + "\"trigger\":{\"type\":\"action\"},\"steps\":[]},{\"id\":\"chat\",\"label\":\"Chat\",\"trigger\":{\"type\":\"action\",\"visibility\":\"chat\"},\"steps\":[]}]}}";
@@ -52,11 +49,7 @@ class AutomationBatchG3xTest {
     }
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putObject("stress").put("on", 3).put("slots", 6);
-        sheet.putObject("hope").put("on", 2).put("slots", 6);
-        sheet.putArray("effects");
-        return sheet;
+        return Sheets.blank().track("stress", 3, 6).track("hope", 2, 6).emptyList("effects").build();
     }
 
     private static String applied(String id, String holder, String source) {

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * G2a: changes of a roll in chat carried by an automation batch. The v1 roll triggers apply the same changes through
@@ -27,14 +29,9 @@ class AutomationBatchPostedRollTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_DICE = 100;
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     /** A Duality attack roll in chat: Hope 9, Fear 4, +2. */
     private static ObjectNode dualityRoll() {
-        return json("""
+        return obj("""
                 {"id":7,"ts":70,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12+2",
                  "rolls":[9,4],"total":15,"outcome":"hope","source":"attack,action",
                  "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[9],"total":9},
@@ -44,7 +41,7 @@ class AutomationBatchPostedRollTest {
 
     /** A damage roll in chat whose first entry keeps the highest of two d20: 18 kept, 3 dropped. */
     private static ObjectNode keepRoll() {
-        return json("""
+        return obj("""
                 {"id":8,"ts":80,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"2d20kh1+1d6+1",
                  "rolls":[18,3,4],"total":23,"source":"damage",
                  "breakdown":[{"label":"Edge","expression":"2d20kh1","rolls":[18,3],"total":18},
@@ -58,14 +55,11 @@ class AutomationBatchPostedRollTest {
     private static final String AFTER = "{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"any\",\"activation\":\"optional\"}";
 
     private static SourceAutomation.V2 rules(String automation) {
-        return SourceAutomation.of(TestTexts.filled(json(automation), "Trick")).v2("classes", "Trick");
+        return SourceAutomation.of(TestTexts.filled(obj(automation), "Trick")).v2("classes", "Trick");
     }
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Trick");
-        sheet.putObject("hope").put("on", 3).put("slots", 6);
-        return sheet;
+        return Sheets.blank().feature("f1", "Trick").track("hope", 3, 6).build();
     }
 
     private static ObjectNode request(JsonNode roll, String... operations) {
@@ -73,7 +67,7 @@ class AutomationBatchPostedRollTest {
         request.putObject("source").put("key", "f1").put("name", "Trick");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");
         ArrayNode ops = request.putArray("operations");
-        for (String op : operations) ops.add(json(op));
+        for (String op : operations) ops.add(obj(op));
         if (roll != null) {
             ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
             reference.set("rolls", roll.path("rolls").deepCopy());
@@ -252,7 +246,7 @@ class AutomationBatchPostedRollTest {
 
     /** Hope 9, Fear 4, +2, and a Help Ally pool: the kept Advantage d6 (4) and the dropped helper d6 (2), stored by refreshPool. */
     private static ObjectNode helpAllyRoll() {
-        return json("""
+        return obj("""
                 {"id":9,"ts":90,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12+2+1d6+1d6",
                  "rolls":[9,4,4,2],"total":19,"outcome":"hope","source":"action,trait:Agility",
                  "helpAlly":{"highest":4,"helpers":1,"sourceKeys":["effect:help"],"labels":["Help - Ally"]},
@@ -321,7 +315,7 @@ class AutomationBatchPostedRollTest {
         String doubled = rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"double\",\"where\":true}]");
         assertEquals(400, status(() -> apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"double\",\"dice\":[0,1]}"),
                 keepRoll(), rules(doubled), 1)));
-        ObjectNode combo = json("""
+        ObjectNode combo = obj("""
                 {"id":10,"ts":100,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"1d8+2d6","rolls":[5,3,1],"total":9,
                  "source":"damage","breakdown":[{"label":"Damage","expression":"1d8","rolls":[5],"total":5},
                  {"label":"Combo Strike (d6)","expression":"2d6","rolls":[3,1],"total":4}]}""");
@@ -329,7 +323,7 @@ class AutomationBatchPostedRollTest {
         IllegalArgumentException comboError = assertThrows(IllegalArgumentException.class, () -> apply(request(combo,
                 "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[1]}"), combo, rules(reroll), 1));
         assertEquals("Combo Dice cannot be modified.", comboError.getMessage());
-        ObjectNode subtracted = json("""
+        ObjectNode subtracted = obj("""
                 {"id":11,"ts":110,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12-1d6","rolls":[9,4,3],"total":10,
                  "outcome":"hope","source":"action","breakdown":[{"label":"Hope die","expression":"1d12","rolls":[9],"total":9},
                  {"label":"Fear die","expression":"1d12","rolls":[4],"total":4},{"label":"Disadvantage","expression":"-1d6","rolls":[-3],"total":-3}]}""");
@@ -387,7 +381,7 @@ class AutomationBatchPostedRollTest {
 
     @Test
     void doublesAnEditIntoAFeatureDoublingEntryLikeV1() {
-        ObjectNode smite = json("""
+        ObjectNode smite = obj("""
                 {"id":12,"ts":120,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"(2d6+3)*2","rolls":[2,5],"total":20,
                  "source":"damage","breakdown":[{"label":"Weapon","expression":"2d6+3","rolls":[2,5],"total":10},
                  {"label":"Smite","expression":"10","rolls":[],"total":10}]}""");
@@ -421,7 +415,7 @@ class AutomationBatchPostedRollTest {
         runs.addObject().put("source", "f1").put("rule", "r").put("operations", 1).put("label", "Trick");
         runs.addObject().put("source", "f2").put("rule", "w").put("operations", 1).put("label", "Ward");
         SourceAutomation.V2 trick = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":1}]"));
-        SourceAutomation.V2 ward = SourceAutomation.of(TestTexts.filled(json("{\"rules\":[{\"id\":\"w\",\"label\":\"Ward\",\"trigger\":" + AFTER
+        SourceAutomation.V2 ward = SourceAutomation.of(TestTexts.filled(obj("{\"rules\":[{\"id\":\"w\",\"label\":\"Ward\",\"trigger\":" + AFTER
                 + ",\"steps\":[{\"type\":\"rollModifier\",\"value\":2}]}]}"), "Ward")).v2("classes", "Ward");
         java.util.function.Function<ObjectNode, AutomationBatch.Result> apply = batch -> {
             Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
@@ -462,7 +456,7 @@ class AutomationBatchPostedRollTest {
         int[] reads = {0};
         java.util.function.Function<String, SourceAutomation.V2> catalog = key -> {
             reads[0]++;
-            return key.equals("f2") ? SourceAutomation.of(TestTexts.filled(json(wardAutomation), "Ward")).v2("classes", "Ward") : null;
+            return key.equals("f2") ? SourceAutomation.of(TestTexts.filled(obj(wardAutomation), "Ward")).v2("classes", "Ward") : null;
         };
         SourceAutomation.V2 trick = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":1}]"));
         java.util.function.BiFunction<Integer, int[], ObjectNode> batch = (count, layout) -> {

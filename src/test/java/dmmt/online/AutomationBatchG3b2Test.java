@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,6 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static dmmt.testkit.Json.obj;
 
 /**
  * G3b2: a report's invitation, resolved against the batch's runs through the source's v2 rules, and the claim batch, which runs a
@@ -21,11 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class AutomationBatchG3b2Test {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
 
     private static final String RULES = """
             [{"id":"use","label":"Battle Cry","trigger":{"type":"action"},"invite":{"rules":["cry"],"maxClaims":2},"steps":[]},
@@ -35,16 +32,13 @@ class AutomationBatchG3b2Test {
                {"type":"applyEffect","effect":{"key":"Cry","name":"Cry","kind":"buff","duration":"scene","stacking":"replaceSource"}}]}]""";
 
     private static SourceAutomation.V2 rules() {
-        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":" + RULES + "}"), "Battle Cry")).v2("domain-cards", "Battle Cry");
+        return SourceAutomation.of(TestTexts.filled(obj("{\"rules\":" + RULES + "}"), "Battle Cry")).v2("domain-cards", "Battle Cry");
     }
 
     private static ObjectNode sheet(String card) {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putObject("stress").put("on", 3).put("slots", 6);
-        sheet.putObject("hope").put("on", 2).put("slots", 6);
-        sheet.putArray("effects");
-        if (card != null) sheet.putArray("loadout").addObject().put("instanceId", card).put("name", "Battle Cry");
-        return sheet;
+        Sheets.Builder sheet = Sheets.blank().track("stress", 3, 6).track("hope", 2, 6).emptyList("effects");
+        if (card != null) sheet.card(card, "Battle Cry");
+        return sheet.build();
     }
 
     private static ObjectNode request(String actor, String rule) {
@@ -88,7 +82,7 @@ class AutomationBatchG3b2Test {
 
     private static ObjectNode claim(String... operations) {
         ObjectNode request = request("ally", "cry");
-        for (String op : operations) request.withArray("operations").add(json(op));
+        for (String op : operations) request.withArray("operations").add(obj(op));
         request.putObject("claim").put("benefit", "cry").putObject("message").put("id", 1).put("ts", 2);
         return request;
     }

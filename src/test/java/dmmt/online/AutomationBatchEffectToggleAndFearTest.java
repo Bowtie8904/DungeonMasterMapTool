@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -23,11 +24,7 @@ class AutomationBatchEffectToggleAndFearTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Phantom Retreat");
-        sheet.putObject("hope").put("on", 3).put("slots", 6);
-        sheet.putArray("effects");
-        return sheet;
+        return Sheets.blank().feature("f1", "Phantom Retreat").track("hope", 3, 6).emptyList("effects").build();
     }
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {

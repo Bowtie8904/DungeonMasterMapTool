@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task I8: an alternative roll reward ({@code rollReward {instead: true}}, v1's {@code hopeReward}) closes the posted roll's one reward
@@ -24,13 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AutomationBatchI8Test {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     private static ObjectNode roll(String actorId, int hope, int fear, String source) {
-        return json("""
+        return obj("""
                 {"id":7,"ts":70,"type":"roll","kind":"duality","actorId":"%s","fromId":"p1","expression":"1d12+1d12+2",
                  "rolls":[%d,%d],"total":%d,"outcome":"%s","source":"%s","rewardClaimed":false}"""
                 .formatted(actorId, hope, fear, hope + fear + 2, hope >= fear ? "hope" : "fear", source));
@@ -47,7 +44,7 @@ class AutomationBatchI8Test {
              "steps":[{"type":"changeFear","operation":"clear","amount":1}]}""";
 
     private static SourceAutomation.V2 rules(String... rules) {
-        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":[" + String.join(",", rules) + "]}"), "Ethereal Visage")).v2("classes", "Ethereal Visage");
+        return SourceAutomation.of(TestTexts.filled(obj("{\"rules\":[" + String.join(",", rules) + "]}"), "Ethereal Visage")).v2("classes", "Ethereal Visage");
     }
 
     private static ObjectNode request(String actor, String ruleId, JsonNode roll, String... extraOperations) {
@@ -55,7 +52,7 @@ class AutomationBatchI8Test {
         request.putObject("source").put("key", "f1").put("name", "Ethereal Visage");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Ethereal Visage");
         var operations = request.putArray("operations");
-        for (String operation : extraOperations) operations.add(json(operation));
+        for (String operation : extraOperations) operations.add(obj(operation));
         ObjectNode reference = request.putObject("roll").put("id", 7).put("ts", 70);
         reference.set("rolls", roll.path("rolls").deepCopy());
         reference.set("total", roll.path("total").deepCopy());
@@ -66,9 +63,7 @@ class AutomationBatchI8Test {
     private static final String FEAR = "{\"type\":\"changeFear\",\"operation\":\"clear\",\"requested\":1,\"before\":3,\"after\":2}";
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Ethereal Visage");
-        return sheet;
+        return Sheets.blank().feature("f1", "Ethereal Visage").build();
     }
 
     private static AutomationBatch.Result apply(ObjectNode request, String actor, ObjectNode posted, SourceAutomation.V2 rules) {

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -29,11 +30,8 @@ class EffectGroupParityTest {
     }
 
     private static ObjectNode sheet(JsonNode fixture, JsonNode effects) {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", fixture.path("source").path("key").asText())
-                .put("name", fixture.path("source").path("name").asText());
-        sheet.set("effects", effects.deepCopy());
-        return sheet;
+        return Sheets.blank().feature(fixture.path("source").path("key").asText(), fixture.path("source").path("name").asText())
+                .set("effects", effects.deepCopy()).build();
     }
 
     private static ObjectNode request(JsonNode fixture, JsonNode testCase, boolean withRemovals) {

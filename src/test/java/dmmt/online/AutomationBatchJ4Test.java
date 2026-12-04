@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -33,10 +34,6 @@ class AutomationBatchJ4Test {
         return MAPPER.readTree(MAPPER.readTree(FIXTURE.toFile()).get(index).toString().replace("ACTOR", "pc-1"));
     }
 
-    private static ObjectNode sheet(JsonNode start) {
-        return (ObjectNode) start.deepCopy();
-    }
-
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {
         Map<String, ObjectNode> out = new LinkedHashMap<>();
         out.put("pc-1", sheet);
@@ -64,7 +61,7 @@ class AutomationBatchJ4Test {
         assertEquals(5, MAPPER.readTree(FIXTURE.toFile()).size());
         for (int i = 0; i < 3; i++) {
             JsonNode scenario = scenario(i);
-            ObjectNode sheet = sheet(scenario.path("start"));
+            ObjectNode sheet = Sheets.copy(scenario.path("start"));
             long revision = sheet.path("compendiumRevision").asLong();
             AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0);
             String name = scenario.path("name").asText();
@@ -82,7 +79,7 @@ class AutomationBatchJ4Test {
             for (boolean testing : new boolean[] {false, true}) {
                 JsonNode scenario = scenario(i);
                 String name = scenario.path("name").asText() + (testing ? " (testing)" : "");
-                ObjectNode v2 = sheet(scenario.path("start"));
+                ObjectNode v2 = Sheets.copy(scenario.path("start"));
                 v2.put("testingCharacter", testing);
                 ObjectNode v1 = v2.deepCopy();
                 ObjectNode choices = MAPPER.createObjectNode();
@@ -131,27 +128,27 @@ class AutomationBatchJ4Test {
     @Test
     void aChangedLoadoutAFixedTestingLoadoutAndAPermanentCardRefuseTheMove() throws Exception {
         JsonNode channel = scenario(0);
-        ObjectNode stale = sheet(channel.path("start"));
+        ObjectNode stale = Sheets.copy(channel.path("start"));
         ((ObjectNode) stale.withArray("loadout").get(1)).put("name", "Someone else");
         assertEquals(409, status(() -> AutomationBatch.apply(channel.path("request"), "pc-1", sheets(stale), 0)));
 
         JsonNode swap = scenario(1);
-        ObjectNode fixed = sheet(swap.path("start"));
+        ObjectNode fixed = Sheets.copy(swap.path("start"));
         fixed.put("testingCharacter", true);
         assertEquals(409, status(() -> AutomationBatch.apply(swap.path("request"), "pc-1", sheets(fixed), 0)));
-        ObjectNode sealed = sheet(swap.path("start"));
+        ObjectNode sealed = Sheets.copy(swap.path("start"));
         ((ObjectNode) sealed.withArray("vault").get(1)).put("permanentlyVaulted", true);
         assertEquals(409, status(() -> AutomationBatch.apply(swap.path("request"), "pc-1", sheets(sealed), 0)));
 
         // A card is moved as the source's own only when it is the row the source lives on.
         JsonNode counter = scenario(2);
-        ObjectNode other = sheet(counter.path("start"));
+        ObjectNode other = Sheets.copy(counter.path("start"));
         ArrayNode loadout = other.withArray("loadout");
         JsonNode first = loadout.get(0);
         loadout.set(0, loadout.get(1));
         loadout.set(1, first);
         assertEquals(409, status(() -> AutomationBatch.apply(counter.path("request"), "pc-1", sheets(other), 0)));
-        ObjectNode forged = sheet(counter.path("start"));
+        ObjectNode forged = Sheets.copy(counter.path("start"));
         ObjectNode request = (ObjectNode) counter.path("request").deepCopy();
         ((ObjectNode) request.withArray("operations").get(request.withArray("operations").size() - 1)).put("at", 0).put("card", "Alpha");
         assertEquals(400, status(() -> AutomationBatch.apply(request, "pc-1", sheets(forged), 0)));

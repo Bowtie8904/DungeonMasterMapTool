@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task K5 on the host: the host-applied watch rules of the converted Beacon of Despair, Reinforced and Last Bastion
@@ -36,26 +37,18 @@ class K5HostTest {
         }
     }
 
-    private static ObjectNode json(String text) {
-        try {
-            return (ObjectNode) MAPPER.readTree(text.replace('\'', '"'));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     /** The v1 definitions of the three effects, as the catalog holds them (Last Bastion's mitigation is not converted yet). */
     private static ObjectNode v1(String feature) {
         return switch (feature) {
-            case "Beacon of Despair" -> json("{'armorHalfEffect':{'name':'Beacon of Despair','kind':'debuff','until':'manual','text':'x'}}");
-            case "Reinforced" -> json("{'armorFullHeldEffect':{'name':'Reinforced','kind':'buff','until':'manual','text':'x',"
+            case "Beacon of Despair" -> obj("{'armorHalfEffect':{'name':'Beacon of Despair','kind':'debuff','until':'manual','text':'x'}}");
+            case "Reinforced" -> obj("{'armorFullHeldEffect':{'name':'Reinforced','kind':'buff','until':'manual','text':'x',"
                     + "'modifiers':[{'stat':'thresholds','value':2,'armorFull':true}]}}");
-            default -> json("{'armorFullEffect':{'name':'Last Bastion','kind':'buff','until':'scene','text':'x'}}");
+            default -> obj("{'armorFullEffect':{'name':'Last Bastion','kind':'buff','until':'scene','text':'x'}}");
         };
     }
 
     private static ObjectNode armor(String feature, boolean v2) {
-        ObjectNode armor = json("{'name':'" + feature + " Armor','instanceId':'armor-1','score':5,'major':11,'severe':27,'tier':3,"
+        ObjectNode armor = obj("{'name':'" + feature + " Armor','instanceId':'armor-1','score':5,'major':11,'severe':27,'tier':3,"
                 + "'catalog':{'id':'k5-armor','category':'armor'}}");
         // Task TX2b: the pinned conversion carries no names, so its rules get their required texts here.
         armor.set("automation", v2 ? TestTexts.filled(CONVERTED.get(feature), feature + " Armor") : v1(feature));
@@ -63,7 +56,7 @@ class K5HostTest {
     }
 
     private static ObjectNode plain() {
-        return json("{'name':'Leather Armor','instanceId':'armor-2','score':3,'major':6,'severe':13,'tier':1,'catalog':{'id':'leather-armor','category':'armor'}}");
+        return obj("{'name':'Leather Armor','instanceId':'armor-2','score':3,'major':6,'severe':13,'tier':1,'catalog':{'id':'leather-armor','category':'armor'}}");
     }
 
     private static List<String> names(JsonNode sheet) {
@@ -75,7 +68,7 @@ class K5HostTest {
     private enum Slot { WORN, CARRIED, OTHER, NONE }
 
     private static ObjectNode state(String feature, Slot slot, int on, boolean v2) {
-        ObjectNode sheet = json("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
+        ObjectNode sheet = obj("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
                 + "'armorTrack':{'on':" + on + ",'slots':" + SLOTS + "},'hope':{'on':2,'slots':6},'features':[],'heritage':[],'loadout':[],'vault':[],"
                 + "'activeWeapons':[],'carriedWeapons':[],'carriedArmor':[],'inventory':[],'resources':{},'effects':[],"
                 + "'className':'Seraph','subclass':'','ancestry':'Human','community':'Loreborne'}");

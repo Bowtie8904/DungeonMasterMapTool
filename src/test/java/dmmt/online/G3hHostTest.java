@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -17,6 +18,7 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task G3h on the host: the host-applied watch rules ({@link EffectLifecycle#watch}, produced by
@@ -37,33 +39,23 @@ class G3hHostTest {
         }
     }
 
-    private static ObjectNode json(String text) {
-        try {
-            return (ObjectNode) MAPPER.readTree(text.replace('\'', '"'));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     private static ObjectNode sheet() {
-        return json("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
-                + "'armorTrack':{'on':0,'slots':5},'hope':{'on':2,'slots':6},'features':[],'heritage':[],'loadout':[],'vault':[],"
-                + "'activeWeapons':[],'carriedWeapons':[],'carriedArmor':[],'inventory':[],'resources':{},'effects':[],"
-                + "'className':'Seraph','subclass':'','ancestry':'Human','community':'Loreborne'}");
+        return Sheets.character().track("armorTrack", 0, 5).emptyList("carriedArmor").put("className", "Seraph").put("subclass", "")
+                .put("ancestry", "Human").put("community", "Loreborne").build();
     }
 
     private static final String V1_EQUIP = "{'equipEffect':{'name':'Oathbound','kind':'buff','until':'manual','text':'+2 Evasion',"
             + "'modifiers':[{'stat':'evasion','value':2}]}}";
 
     private static ObjectNode panoply(boolean v2) {
-        ObjectNode armor = json("{'name':'Vowkeeper’s Panoply','instanceId':'armor-1','score':5,'major':11,'severe':27,'tier':3,"
+        ObjectNode armor = obj("{'name':'Vowkeeper’s Panoply','instanceId':'armor-1','score':5,'major':11,'severe':27,'tier':3,"
                 + "'catalog':{'id':'vowkeepers-panoply','category':'armor'}}");
-        armor.set("automation", v2 ? CONVERTED.get("vowkeepers-panoply").deepCopy() : json(V1_EQUIP));
+        armor.set("automation", v2 ? CONVERTED.get("vowkeepers-panoply").deepCopy() : obj(V1_EQUIP));
         return armor;
     }
 
     private static ObjectNode plain() {
-        return json("{'name':'Leather Armor','instanceId':'armor-2','score':3,'major':6,'severe':13,'tier':1,'catalog':{'id':'leather-armor','category':'armor'}}");
+        return obj("{'name':'Leather Armor','instanceId':'armor-2','score':3,'major':6,'severe':13,'tier':1,'catalog':{'id':'leather-armor','category':'armor'}}");
     }
 
     private static List<String> names(JsonNode sheet) {
@@ -112,7 +104,7 @@ class G3hHostTest {
     void unequippingRemovesOnlyTheArmorsOwnEffect() {
         ObjectNode worn = state(Slot.WORN, true);
         EffectLifecycle.watch(worn, state(Slot.CARRIED, true), "a1", FOLDS);
-        worn.withArray("effects").add(json("{'id':'mine','name':'Oathbound','kind':'buff','until':'manual'}"));
+        worn.withArray("effects").add(obj("{'id':'mine','name':'Oathbound','kind':'buff','until':'manual'}"));
         ObjectNode off = state(Slot.CARRIED, true);
         off.set("effects", worn.get("effects").deepCopy());
         EffectLifecycle.watch(off, worn, "a1", FOLDS);
@@ -160,7 +152,7 @@ class G3hHostTest {
         ArmorFeatureRules.normalize(null, v2);
         assertEquals(List.of(), names(v2));
         ObjectNode migrated = state(Slot.WORN, true);
-        migrated.withArray("effects").add(json("{'id':'old','name':'Oathbound','kind':'buff','source':'Vowkeeper’s Panoply','armorAutomation':'equip'}"));
+        migrated.withArray("effects").add(obj("{'id':'old','name':'Oathbound','kind':'buff','source':'Vowkeeper’s Panoply','armorAutomation':'equip'}"));
         ArmorFeatureRules.normalize(state(Slot.WORN, false), migrated);
         assertEquals(List.of("Oathbound"), names(migrated));
     }
@@ -185,8 +177,8 @@ class G3hHostTest {
             effect.remove("duration");
             sheet.withArray("effects").add(effect);
         } else {
-            card.set("automation", json("{'resources':[{'id':'wild-surge','label':'Wild Surge die','initial':0,'max':7,'resetOn':'rest'}]}"));
-            sheet.withArray("effects").add(json("{'id':'surge-1','name':'Wild Surge','kind':'buff','until':'rest','tokenResource':'wild-surge',"
+            card.set("automation", obj("{'resources':[{'id':'wild-surge','label':'Wild Surge die','initial':0,'max':7,'resetOn':'rest'}]}"));
+            sheet.withArray("effects").add(obj("{'id':'surge-1','name':'Wild Surge','kind':'buff','until':'rest','tokenResource':'wild-surge',"
                     + "'surgeResource':'wild-surge','source':'Wild Surge'}"));
         }
         return sheet;

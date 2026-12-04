@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -29,12 +30,7 @@ class SpecialCardActionsV2Test {
     @TempDir Path directory;
 
     private static ObjectNode sheet(String card) {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("loadout").addObject().put("instanceId", "c1").put("name", card);
-        sheet.putObject("hp").put("on", 0).put("slots", 6).put("total", 6);
-        sheet.putObject("stress").put("on", 0).put("slots", 6).put("total", 12);
-        sheet.putArray("effects");
-        return sheet;
+        return Sheets.blank().card("c1", card).track("hp", 0, 6, 6).track("stress", 0, 6, 12).emptyList("effects").build();
     }
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {

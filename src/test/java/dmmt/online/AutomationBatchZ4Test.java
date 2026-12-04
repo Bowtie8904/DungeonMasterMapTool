@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -28,12 +29,7 @@ class AutomationBatchZ4Test {
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/z4-batches.json");
 
     private static ObjectNode sheet(JsonNode start) {
-        ObjectNode sheet = MAPPER.createObjectNode().put("name", "Hero").put("level", start.path("level").asInt());
-        for (var fields = start.fields(); fields.hasNext();) {
-            var field = fields.next();
-            if (!"level".equals(field.getKey())) sheet.set(field.getKey(), field.getValue().deepCopy());
-        }
-        return sheet;
+        return Sheets.heroWithAllFields(start);
     }
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {

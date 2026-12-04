@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -30,10 +31,8 @@ class LinkedGrantsTest {
     }
 
     /** A sheet the stat rules can read (as DmCustomEffectsV2Test's). */
-    private static ObjectNode sheet() throws Exception {
-        return (ObjectNode) MAPPER.readTree(("{'name':'Ash','level':2,'evasion':10,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6,'total':12},"
-                + "'stress':{'on':0,'slots':6,'total':12},'armorTrack':{'on':0,'slots':0},'hope':{'on':2,'slots':6},'features':[],'heritage':[],"
-                + "'loadout':[],'vault':[],'activeWeapons':[],'carriedWeapons':[],'inventory':[],'resources':{},'effects':[]}").replace('\'', '"'));
+    private static ObjectNode sheet() {
+        return Sheets.character().level(2).put("evasion", 10).track("hp", 0, 6, 12).track("stress", 0, 6, 12).build();
     }
 
     private static JsonNode grant(String kind) throws Exception {

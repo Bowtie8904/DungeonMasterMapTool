@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -30,7 +31,7 @@ class HostPeriodResetsTest {
     }
 
     private static ObjectNode sheet() {
-        return FIXTURE.path("v2").deepCopy();
+        return Sheets.copy(FIXTURE.path("v2"));
     }
 
     private static PassiveStatFold fold(ObjectNode sheet) {

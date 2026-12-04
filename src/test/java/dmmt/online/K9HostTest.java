@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task K9 on the host: Last Light Engine's host-applied watch rule ({@link EffectLifecycle#watch} with the trigger's {@code given}
@@ -29,38 +30,30 @@ class K9HostTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Function<ObjectNode, PassiveStatFold> FOLDS = sheet -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of());
 
-    private static ObjectNode json(String text) {
-        try {
-            return (ObjectNode) MAPPER.readTree(text.replace('\'', '"'));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     // ---- Last Light Engine (zeroHopeClearArmor) ----
 
     /** The converter's output for the catalog entry (k9-witch-linked.test.ts asserts the same rule). */
     private static final String V2_ROBES = "{'rules':[{'id':'zero-hope-clear-armor','trigger':{'type':'watch','condition':{'expr':'actor.tracks.hope.current == 0'},"
-            + "'edge':'enter','given':{'expr':'equipped(\\'armor\\', source.id)'}},'steps':[{'type':'change','resource':{'track':'armor'},'operation':'clear','amount':1}]}]}";
+            + "'edge':'enter','given':{'expr':'equipped(\\\"armor\\\", source.id)'}},'steps':[{'type':'change','resource':{'track':'armor'},'operation':'clear','amount':1}]}]}";
 
     private enum Slot { WORN, CARRIED, OTHER, NONE }
 
     private static ObjectNode robes(boolean v2) {
-        ObjectNode armor = json("{'name':'Candescent Robes','instanceId':'armor-1','score':3,'major':6,'severe':16,'tier':2,"
+        ObjectNode armor = obj("{'name':'Candescent Robes','instanceId':'armor-1','score':3,'major':6,'severe':16,'tier':2,"
                 + "'catalog':{'id':'candescent-robes','category':'armor'}}");
-        armor.set("automation", v2 ? json(V2_ROBES) : json("{'zeroHopeClearArmor':1}"));
+        armor.set("automation", v2 ? obj(V2_ROBES) : obj("{'zeroHopeClearArmor':1}"));
         return armor;
     }
 
     private static ObjectNode state(Slot slot, int hope, int armorOn, boolean v2) {
-        ObjectNode sheet = json("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
+        ObjectNode sheet = obj("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
                 + "'armorTrack':{'on':" + armorOn + ",'slots':3},'hope':{'on':" + hope + ",'slots':6},'features':[],'heritage':[],'loadout':[],'vault':[],"
                 + "'activeWeapons':[],'carriedWeapons':[],'carriedArmor':[],'inventory':[],'resources':{},'effects':[],"
                 + "'className':'Seraph','subclass':'','ancestry':'Human','community':'Loreborne'}");
         switch (slot) {
             case WORN -> sheet.set("activeArmor", robes(v2));
             case CARRIED -> sheet.withArray("carriedArmor").add(robes(v2));
-            case OTHER -> sheet.set("activeArmor", json("{'name':'Leather Armor','instanceId':'armor-2','score':3,'major':6,'severe':13,'tier':1,"
+            case OTHER -> sheet.set("activeArmor", obj("{'name':'Leather Armor','instanceId':'armor-2','score':3,'major':6,'severe':13,'tier':1,"
                     + "'catalog':{'id':'leather-armor','category':'armor'}}"));
             case NONE -> { }
         }
@@ -69,9 +62,9 @@ class K9HostTest {
 
     @Test
     void theV2RuleIsHostAppliedAndValid() {
-        JsonNode rule = json(V2_ROBES).path("rules").get(0);
+        JsonNode rule = obj(V2_ROBES).path("rules").get(0);
         assertTrue(SourceAutomation.isHostWatch(rule));
-        assertTrue(SourceAutomation.of(TestTexts.filled(json(V2_ROBES), "Candescent Robes")).validate("armor", "Candescent Robes").valid());
+        assertTrue(SourceAutomation.of(TestTexts.filled(obj(V2_ROBES), "Candescent Robes")).validate("armor", "Candescent Robes").valid());
         // A change with an expression amount, a target or a binding stays the browser's.
         ObjectNode browser = rule.deepCopy();
         ((ObjectNode) browser.path("steps").get(0)).putObject("amount").put("expr", "1");
@@ -96,8 +89,8 @@ class K9HostTest {
                         phase = step.path("then").get(0).path("effect");
         assertNotNull(phase);
         SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(automation, "Lunar Phases")).v2("classes", "Lunar Phases");
-        ObjectNode sheet = json("{'hope':{'on':2,'slots':6},'effects':[],'features':[{'name':'Lunar Phases','instanceId':'moon'}]}");
-        ObjectNode request = json("{'version':1,'actorId':'witch','rule':'action-roll','label':'Roll Lunar Phases d6',"
+        ObjectNode sheet = obj("{'hope':{'on':2,'slots':6},'effects':[],'features':[{'name':'Lunar Phases','instanceId':'moon'}]}");
+        ObjectNode request = obj("{'version':1,'actorId':'witch','rule':'action-roll','label':'Roll Lunar Phases d6',"
                 + "'source':{'key':'moon','name':'Lunar Phases'},'sources':{'moon':{'expected':null,'kind':'feature','name':'Lunar Phases'}},"
                 + "'operations':[{'type':'applyEffect','holder':'witch','id':'phase-1','source':'moon','params':{}}]}");
         ((ObjectNode) request.path("operations").get(0)).set("effect", phase.deepCopy());
@@ -109,7 +102,7 @@ class K9HostTest {
         assertEquals("session", stored.path("until").asText());
         assertEquals(4.0, dmmt.online.automation.SheetQueries.effectStateOf(sheet, "Lunar Phases", "counter"));
         // v1's held phase (before the migration) reads its counter.
-        ObjectNode v1 = json("{'effects':[{'id':'old','name':'Lunar Phases','group':'lunar-phases','counter':{'value':6,'max':6}}]}");
+        ObjectNode v1 = obj("{'effects':[{'id':'old','name':'Lunar Phases','group':'lunar-phases','counter':{'value':6,'max':6}}]}");
         assertEquals(6.0, dmmt.online.automation.SheetQueries.effectStateOf(v1, "Lunar Phases", "counter"));
     }
 
@@ -123,7 +116,7 @@ class K9HostTest {
             + "'kind':'buff','duration':'longRest','stacking':'replaceSource','requiresSourceEffect':'Steed'}}]}]}";
 
     private static ObjectNode invited(String rule, Integer maxClaims) {
-        ObjectNode request = json("{'version':1,'actorId':'caster','rule':'" + rule + "','label':'Conjure','source':{'key':'c1','name':'Conjured Steeds'},"
+        ObjectNode request = obj("{'version':1,'actorId':'caster','rule':'" + rule + "','label':'Conjure','source':{'key':'c1','name':'Conjured Steeds'},"
                 + "'sources':{'c1':{'expected':null,'kind':'card','name':'Conjured Steeds'}},'operations':[]}");
         ObjectNode report = request.putArray("reports").addObject().put("title", "Conjure");
         report.putArray("lines");
@@ -139,7 +132,7 @@ class K9HostTest {
         sheet.putArray("effects");
         sheet.putArray("loadout").addObject().put("instanceId", "c1").put("name", "Conjured Steeds");
         sheets.put("caster", sheet);
-        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(json(STEEDS), "Conjured Steeds")).v2("domain-cards", "Conjured Steeds");
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(obj(STEEDS), "Conjured Steeds")).v2("domain-cards", "Conjured Steeds");
         return AutomationBatch.apply(request, "caster", sheets, 0, null, Set.of(), (card, spell) -> false, key -> "c1".equals(key) ? rules : null);
     }
 
@@ -213,7 +206,7 @@ class K9HostTest {
 
     @Test
     void theInvitationRecordsTheCurrentCastAndAClaimIsTiedToIt() {
-        ObjectNode claims = json("{'sources':{'claim:caster:c1':{'automation':" + STEEDS.replace("Steed", "Vital Ward") + "}}}");
+        ObjectNode claims = obj("{'sources':{'claim:caster:c1':{'automation':" + STEEDS.replace("Steed", "Vital Ward") + "}}}");
         ObjectNode caster = casterSheet("cast-1", true);
         caster.withArray("effects").addObject().put("id", "cast-2").put("key", "Vital Ward").put("name", "Vital Ward");
         LinkedGrants.recordSourceEffects(claims, caster);

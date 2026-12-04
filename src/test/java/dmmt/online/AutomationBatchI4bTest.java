@@ -17,6 +17,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * I4b host parity: the converted dice triggers of the maintained catalogs (read from dmmap-daggerheart, as the host reads them)
@@ -29,14 +30,9 @@ class AutomationBatchI4bTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_DICE = 100;
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     /** A magic damage roll: two d8s, a keep-highest pair of d6s, a Combo Strike die and a flat bonus. */
     private static ObjectNode damageRoll() {
-        return json("""
+        return obj("""
                 {"id":9,"ts":90,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"2d8+2d6kh1+1d6+3",
                  "rolls":[1,7,2,5,2],"total":17,"source":"damage,magicdamage",
                  "breakdown":[{"label":"Staff","expression":"2d8+2d6kh1","rolls":[1,7,2,5],"total":13},
@@ -46,7 +42,7 @@ class AutomationBatchI4bTest {
 
     /** An attack with Hope 3, Fear 9, a subtracted disadvantage die and Slayer Dice showing 1, 4 and 1. */
     private static ObjectNode attackRoll() {
-        return json("""
+        return obj("""
                 {"id":10,"ts":100,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12-1d6+3d6+2",
                  "rolls":[3,9,-4,1,4,1],"total":16,"outcome":"fear","source":"attack,action,trait:Strength",
                  "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[3],"total":3},
@@ -88,7 +84,7 @@ class AutomationBatchI4bTest {
         request.putObject("source").put("key", "f1").put("name", "Trick");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");
         ArrayNode ops = request.putArray("operations");
-        for (String op : operations) ops.add(json(op));
+        for (String op : operations) ops.add(obj(op));
         ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
         reference.set("rolls", roll.path("rolls").deepCopy());
         reference.set("total", roll.path("total").deepCopy());
@@ -121,7 +117,7 @@ class AutomationBatchI4bTest {
         // Without anyPool the host refuses a subtracted die, as before I4b.
         SourceAutomation.V2 plain = rules(catalogAutomation("domain-cards.json", "not-good-enough", null));
         assertThrows(IllegalArgumentException.class, () -> apply(request(attackRoll(), "trigger-reroll", "x",
-                editOp("reroll", List.of(2), false)), attackRoll(), rules(json("""
+                editOp("reroll", List.of(2), false)), attackRoll(), rules(obj("""
                 {"rules":[{"id":"trigger-reroll","label":"x","trigger":{"type":"roll","phase":"after","on":"any","activation":"optional"},
                  "steps":[{"type":"editDice","roll":{"expr":"event.roll"},"operation":"reroll","where":{"expr":"true"}}]}]}""")), 1));
         // An anyPool edit needs an anyPool step, and an anyPool step authorizes no plain edit.

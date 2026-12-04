@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -12,6 +13,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static dmmt.testkit.Json.obj;
 
 /**
  * G3c: a claim batch may also mark hp, stress or armor and gain hope of the inviting character (Share the Burden). The claimant
@@ -21,11 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class AutomationBatchG3cTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     private static final String RULES = """
             [{"id":"use","label":"Share","trigger":{"type":"action"},"invite":{"rules":["move"]},"steps":[]},
              {"id":"move","label":"Transfer","trigger":{"type":"claim"},"steps":[
@@ -34,17 +31,12 @@ class AutomationBatchG3cTest {
                {"type":"change","operation":"gain","resource":{"track":"hope"},"amount":1,"target":{"expr":"event.claim.source"}}]}]""";
 
     private static SourceAutomation.V2 rules() {
-        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":" + RULES + "}"), "Share")).v2("domain-cards", "Share");
+        return SourceAutomation.of(TestTexts.filled(obj("{\"rules\":" + RULES + "}"), "Share")).v2("domain-cards", "Share");
     }
 
     private static ObjectNode sheet(int stress, int hope) {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putObject("stress").put("on", stress).put("slots", 6);
-        sheet.putObject("hope").put("on", hope).put("slots", 6);
-        sheet.putObject("hp").put("on", 0).put("slots", 6);
-        sheet.putObject("armorTrack").put("on", 0).put("slots", 6);
-        sheet.putArray("effects");
-        return sheet;
+        return Sheets.blank().track("stress", stress, 6).track("hope", hope, 6).track("hp", 0, 6).track("armorTrack", 0, 6)
+                .emptyList("effects").build();
     }
 
     private static Map<String, ObjectNode> sheets(int casterStress, int casterHope) {
@@ -63,7 +55,7 @@ class AutomationBatchG3cTest {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "ally").put("rule", "move").put("label", "Transfer");
         request.putObject("source").put("key", "c1").put("name", "Share");
         request.putObject("sources").putObject("c1").putNull("expected").put("kind", "card").put("name", "Share");
-        for (String op : operations) request.withArray("operations").add(json(op));
+        for (String op : operations) request.withArray("operations").add(obj(op));
         request.putObject("claim").put("benefit", "move").putObject("message").put("id", 1).put("ts", 2);
         return request;
     }

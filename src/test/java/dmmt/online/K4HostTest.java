@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -41,10 +42,8 @@ class K4HostTest {
     }
 
     private static ObjectNode sheet(boolean withFeature, boolean v1) throws Exception {
-        ObjectNode sheet = (ObjectNode) MAPPER.readTree(("{'name':'Ash','level':5,'className':'Warrior','subclass':'Call of the Slayer',"
-                + "'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},'armorTrack':{'on':0,'slots':0},"
-                + "'hope':{'on':2,'slots':6},'features':[],'heritage':[],'loadout':[],'vault':[],'activeWeapons':[],'carriedWeapons':[],"
-                + "'carriedArmor':[],'inventory':[],'resources':{},'effects':[],'ancestry':'Human','community':'Loreborne'}").replace('\'', '"'));
+        ObjectNode sheet = Sheets.character().level(5).put("className", "Warrior").put("subclass", "Call of the Slayer")
+                .emptyList("carriedArmor").put("ancestry", "Human").put("community", "Loreborne").build();
         if (withFeature) {
             ObjectNode feature = sheet.withArray("features").addObject();
             feature.put("name", "Martial Preparation").put("source", "Subclass mastery").put("text", "").put("instanceId", "feat-1");

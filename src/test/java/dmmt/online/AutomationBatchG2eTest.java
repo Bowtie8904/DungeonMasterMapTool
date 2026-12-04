@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,6 +17,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static dmmt.testkit.Json.obj;
 
 /**
  * G2e: the after-roll extra Duality die (v1 extraHopeDie), the report follow-up the host attaches as actionFollowUp (v1
@@ -25,13 +27,8 @@ class AutomationBatchG2eTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_DICE = 100;
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     private static ObjectNode dualityRoll(int hope) {
-        return json("""
+        return obj("""
                 {"id":7,"ts":70,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12+2",
                  "rolls":[%d,6],"total":%d,"outcome":"%s","source":"action,trait:Instinct",
                  "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[%d],"total":%d},
@@ -68,14 +65,11 @@ class AutomationBatchG2eTest {
     private static final String AFTER = "{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"any\",\"activation\":\"automatic\"}";
 
     private static SourceAutomation.V2 rules(String rules) {
-        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":" + rules + "}"), "Hallowed Hope")).v2("classes", "Hallowed Hope");
+        return SourceAutomation.of(TestTexts.filled(obj("{\"rules\":" + rules + "}"), "Hallowed Hope")).v2("classes", "Hallowed Hope");
     }
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Hallowed Hope");
-        sheet.putObject("hope").put("on", 3).put("slots", 6);
-        return sheet;
+        return Sheets.blank().feature("f1", "Hallowed Hope").track("hope", 3, 6).build();
     }
 
     private static ObjectNode request(String rule, JsonNode roll, String... operations) {
@@ -83,7 +77,7 @@ class AutomationBatchG2eTest {
         request.putObject("source").put("key", "f1").put("name", "Hallowed Hope");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Hallowed Hope");
         ArrayNode ops = request.putArray("operations");
-        for (String op : operations) ops.add(json(op));
+        for (String op : operations) ops.add(obj(op));
         if (roll != null) {
             ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
             reference.set("rolls", roll.path("rolls").deepCopy());
@@ -131,7 +125,7 @@ class AutomationBatchG2eTest {
                 + ",\"steps\":[{\"type\":\"dualityDice\",\"operation\":\"extraDie\",\"die\":\"fear\"}]}]");
         assertEquals(403, assertThrows(AutomationBatch.Rejection.class, () -> apply(request("extra", dualityRoll(3),
                 "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"extraDie\",\"die\":\"hope\"}"), dualityRoll(3), fear, 1)).status());
-        ObjectNode plain = json("""
+        ObjectNode plain = obj("""
                 {"id":7,"ts":70,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"1d6","rolls":[3],"total":3,"source":"damage"}""");
         assertThrows(RuntimeException.class, () -> apply(request("extra", plain,
                 "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"extraDie\",\"die\":\"hope\"}"), plain,
@@ -188,7 +182,7 @@ class AutomationBatchG2eTest {
         SourceAutomation.V2 rules = rules(FOLLOW_UP_RULES);
         AutomationBatch.Result result = apply(followUpRequest("use", "delve"), null, rules, 1);
         // v1: actionFollowUp {name: source name, id: action ID, label: follow-up label}; v2 adds the source key and rule it runs.
-        assertEquals(json("{\"name\":\"Hallowed Hope\",\"id\":\"delve\",\"label\":\"Thought Delver: deeper thoughts Spellcast\",\"source\":\"f1\",\"rule\":\"delve\"}"),
+        assertEquals(obj("{\"name\":\"Hallowed Hope\",\"id\":\"delve\",\"label\":\"Thought Delver: deeper thoughts Spellcast\",\"source\":\"f1\",\"rule\":\"delve\"}"),
                 result.messages().getFirst().followUp());
         // A rule that does not declare the follow-up, or a follow-up that is not a chat action, is refused.
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> apply(followUpRequest("plain", "delve"), null, rules, 1)).status());

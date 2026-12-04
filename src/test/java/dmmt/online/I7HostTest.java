@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,18 +38,13 @@ class I7HostTest {
     }
 
     private static ObjectNode sheet(JsonNode features, JsonNode... effects) {
-        try {
-            ObjectNode sheet = (ObjectNode) MAPPER.readTree(("{'name':'Ash','level':5,'proficiency':{'on':2},'traits':[],'hp':{'on':0,'slots':6},"
-                    + "'stress':{'on':1,'slots':6},'armorTrack':{'on':0,'slots':3},'hope':{'on':2,'slots':6},'heritage':[],'loadout':[],"
-                    + "'vault':[],'activeWeapons':[],'carriedWeapons':[],'carriedArmor':[],'inventory':[],'resources':{},"
-                    + "'className':'Druid','subclass':'Warden of the Elements','ancestry':'Human','community':'Wildborne'}").replace('\'', '"'));
-            sheet.set("features", features.deepCopy());
-            ArrayNode list = sheet.putArray("effects");
-            for (JsonNode effect : effects) list.add(effect.deepCopy());
-            return sheet;
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
+        return Sheets.character().level(5).proficiency(2).track("stress", 1, 6).track("armorTrack", 0, 3).emptyList("carriedArmor")
+                .put("className", "Druid").put("subclass", "Warden of the Elements").put("ancestry", "Human").put("community", "Wildborne")
+                .set("features", features.deepCopy())
+                .with(sheet -> {
+                    ArrayNode list = sheet.putArray("effects");
+                    for (JsonNode effect : effects) list.add(effect.deepCopy());
+                }).build();
     }
 
     private static ArrayNode feature(String name, JsonNode automation) {

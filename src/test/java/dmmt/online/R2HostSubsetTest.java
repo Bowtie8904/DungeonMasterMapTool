@@ -9,6 +9,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task R2, the P3 carried item on host evaluation-subset gaps: a browser-valid v2 source that reads Evasion, Armor Score,
@@ -19,21 +20,17 @@ class R2HostSubsetTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private static ObjectNode sheet(String rules) {
-        try {
-            ObjectNode sheet = (ObjectNode) JSON.readTree("""
-                    {"name":"Ari","level":2,"evasion":11,"proficiency":{"on":1},"traits":[{"name":"Agility","mod":2}],
-                     "hp":{"on":1,"slots":6},"stress":{"on":0,"slots":6},"hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":3},
-                     "activeArmor":{"name":"Leather","instanceId":"armor-1","score":3,"major":6,"severe":13,"automation":{"rules":[{"id":"evasion","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"evasion","value":1}]}]}},
-                     "features":[{"name":"Pack","instanceId":"pack","automation":{"rules":%s}}],
-                     "automationState":{"version":1,"sources":{"pack":{"source":{"kind":"feature","name":"Pack"},
-                       "entities":[{"id":"w1","kind":"wolf","name":"Wolf","stats":{"hp":4}},{"id":"w2","kind":"wolf","name":"Wolf","stats":{"hp":2}}]}}}}"""
-                    .formatted(rules));
-            // Task TX2b: the feature's rules get their required texts, named by the feature.
-            TestTexts.fill(sheet.path("features").get(0).path("automation"), "Pack");
-            return sheet;
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
+        ObjectNode sheet = obj("""
+                {"name":"Ari","level":2,"evasion":11,"proficiency":{"on":1},"traits":[{"name":"Agility","mod":2}],
+                 "hp":{"on":1,"slots":6},"stress":{"on":0,"slots":6},"hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":3},
+                 "activeArmor":{"name":"Leather","instanceId":"armor-1","score":3,"major":6,"severe":13,"automation":{"rules":[{"id":"evasion","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"evasion","value":1}]}]}},
+                 "features":[{"name":"Pack","instanceId":"pack","automation":{"rules":%s}}],
+                 "automationState":{"version":1,"sources":{"pack":{"source":{"kind":"feature","name":"Pack"},
+                   "entities":[{"id":"w1","kind":"wolf","name":"Wolf","stats":{"hp":4}},{"id":"w2","kind":"wolf","name":"Wolf","stats":{"hp":2}}]}}}}"""
+                .formatted(rules));
+        // Task TX2b: the feature's rules get their required texts, named by the feature.
+        TestTexts.fill(sheet.path("features").get(0).path("automation"), "Pack");
+        return sheet;
     }
 
     private static String modify(String stat, String expr) {

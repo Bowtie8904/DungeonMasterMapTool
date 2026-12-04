@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -43,12 +44,8 @@ class DeathMovesRD4Test {
 
     /** A dying character holding every death-move source of the catalogs in {@code directory}, rows as the browser saves them. */
     private static ObjectNode sheet(Path directory) throws Exception {
-        ObjectNode sheet = JSON.createObjectNode().put("level", 3);
-        sheet.putObject("hp").put("slots", 6).put("on", 6);
-        sheet.putObject("stress").put("slots", 6).put("on", 4);
-        sheet.putObject("hope").put("total", 6).put("slots", 6).put("on", 4);
-        sheet.putArray("effects");
-        sheet.putObject("resources").put("death-mask", 2);
+        ObjectNode sheet = Sheets.blank().level(3).track("hp", 6, 6).track("stress", 4, 6).track("hope", 4, 6, 6).emptyList("effects")
+                .with(s -> s.putObject("resources").put("death-mask", 2)).build();
         sheet.putArray("features").add(row(feature(entry(directory, "classes.json", "blood-hunter-order-of-the-ghost-slayer-mastery"), "Spectral Form"), "feat-1"));
         sheet.putArray("heritage").add(row(feature(entry(directory, "transformations.json", "reanimated"), "Won’t Stay Dead"), "heritage-1"));
         sheet.putArray("loadout").add(row(entry(directory, "domain-cards.json", "battle-hardened"), "card-1"))

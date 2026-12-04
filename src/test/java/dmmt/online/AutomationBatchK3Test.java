@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -24,10 +25,7 @@ class AutomationBatchK3Test {
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/k3-sunlight-batches.json");
 
     private static ObjectNode sheet(JsonNode start) {
-        ObjectNode sheet = MAPPER.createObjectNode().put("name", "Hero").put("level", start.path("level").asInt());
-        for (String key : new String[]{"hp", "stress", "hope", "armorTrack", "loadout", "automationState"})
-            if (start.has(key)) sheet.set(key, start.path(key).deepCopy());
-        return sheet;
+        return Sheets.hero(start, "hp", "stress", "hope", "armorTrack", "loadout", "automationState");
     }
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {

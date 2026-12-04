@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -31,10 +32,8 @@ class DmCustomEffectsV2Test {
         }
     }
 
-    private static ObjectNode sheet() throws Exception {
-        return (ObjectNode) MAPPER.readTree(("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6,'total':12},"
-                + "'stress':{'on':0,'slots':6,'total':12},'armorTrack':{'on':0,'slots':0},'hope':{'on':2,'slots':6},'features':[],'heritage':[],"
-                + "'loadout':[],'vault':[],'activeWeapons':[],'carriedWeapons':[],'inventory':[],'resources':{},'effects':[]}").replace('\'', '"'));
+    private static ObjectNode sheet() {
+        return Sheets.character().track("hp", 0, 6, 12).track("stress", 0, 6, 12).build();
     }
 
     private static ObjectNode fixtureCase(String name) throws Exception {

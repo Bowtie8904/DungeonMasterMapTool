@@ -10,6 +10,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task R2, the P3 carried malformed-data differences of {@link PassiveStatFold}, aligned with the browser's JavaScript:
@@ -22,13 +23,9 @@ class R2MalformedDataTest {
     private static final String PLUS_ONE = "{\"rules\":[{\"id\":\"p\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"modify\",\"stat\":\"proficiency\",\"value\":1}]}]}";
 
     private static ObjectNode sheet(String extra) {
-        try {
-            return (ObjectNode) JSON.readTree("""
-                    {"name":"Ari","level":2,"evasion":10,"proficiency":{"on":1},"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
-                     "hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":0},%s}""".formatted(extra));
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
+        return obj("""
+                {"name":"Ari","level":2,"evasion":10,"proficiency":{"on":1},"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
+                 "hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":0},%s}""".formatted(extra));
     }
 
     @Test
