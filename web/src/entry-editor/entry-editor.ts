@@ -31,22 +31,55 @@ function findByData(root: HTMLElement, key: 'focus' | 'pointer', value: string):
   return [...root.querySelectorAll('*')].find(node => (node as HTMLElement).dataset?.[key] === value) as HTMLElement | undefined;
 }
 
-/** "Centaur: Add 1 to the roll.": an entry's name and the summary of its first step of a type (in its own automation's names). */
+/** Lowercases a sentence's first letter to continue a sentence ("Add 1d6" → "add 1d6"), but not a name such as "HP" or "“Favor”". */
+const continued = (text: string) => /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+
+/**
+ * Task CE7: "Dark Whispers: Spend 1 Stress, then ask for a roll with the Spellcast trait.": an entry's name and the first behaviour
+ * step of a type with the steps around it (at most one before and one after) as one sentence, in its own automation's names.
+ */
 export function exampleWords(entry: Record<string, unknown>, type: string): string | undefined {
-  let found: { step: unknown; automation: unknown } | undefined;
+  let found: { steps: unknown[]; index: number; automation: unknown } | undefined;
   const visit = (value: unknown, automation: unknown): void => {
     if (found) return;
     if (Array.isArray(value)) value.forEach(item => visit(item, automation));
     else if (isObject(value)) {
-      if (value.type === type && automation !== undefined) { found = { step: value, automation }; return; }
+      // A behaviour holding the step among its own steps, with its neighbours.
+      if (automation !== undefined && isObject(value.trigger) && Array.isArray(value.steps)) {
+        const index = value.steps.findIndex(step => isObject(step) && step.type === type);
+        if (index >= 0) { found = { steps: value.steps, index, automation }; return; }
+      }
       for (const [key, child] of Object.entries(value)) visit(child, key === 'automation' ? child : automation);
     }
   };
   visit(entry, undefined);
+  if (!found) {
+    // Nested only (inside "If …" or an effect): that step alone.
+    const single = (value: unknown, automation: unknown): { steps: unknown[]; index: number; automation: unknown } | undefined => {
+      if (Array.isArray(value)) { for (const item of value) { const hit = single(item, automation); if (hit) return hit; } return undefined; }
+      if (!isObject(value)) return undefined;
+      if (value.type === type && automation !== undefined) return { steps: [value], index: 0, automation };
+      for (const [key, child] of Object.entries(value)) { const hit = single(child, key === 'automation' ? child : automation); if (hit) return hit; }
+      return undefined;
+    };
+    found = single(entry, undefined);
+  }
   if (!found) return undefined;
-  const line = summarizeSteps([found.step], { names: summaryNames(found.automation) })[0]?.text;
+  const { steps, index, automation } = found;
+  const options = { names: summaryNames(automation) };
+  const text = (step: unknown) => summarizeSteps([step], options)[0]?.text;
+  const own = text(steps[index]);
+  if (!own) return undefined;
+  // One neighbour that reads as a plain action (the next one, else the one before): no "If …:", "Damage: …" or "Only when …"
+  // heads, no custom formulas, so the example stays one short sentence.
+  const plain = (line: string | undefined): line is string => !!line && !line.includes(':') && !line.includes('formula') && !/^Only\b/.test(line);
+  const after = index + 1 < steps.length ? text(steps[index + 1]) : undefined;
+  const before = index > 0 ? text(steps[index - 1]) : undefined;
+  const neighbour = !plain(own) ? undefined : plain(after) ? { after } : plain(before) ? { before } : undefined;
+  const parts = [...neighbour?.before ? [neighbour.before] : [], own, ...neighbour?.after ? [neighbour.after] : []];
+  const sentence = parts.map((part, i) => (i ? continued(part) : part).replace(/\.$/, '')).join(EDITOR_WORDS.pickerThen);
   const name = typeof entry.name === 'string' ? entry.name : '';
-  return line ? `${name}: ${line}` : undefined;
+  return `${name}: ${sentence}${sentence.endsWith(':') || sentence.endsWith('"') ? '' : '.'}`;
 }
 
 export class EntryEditor {

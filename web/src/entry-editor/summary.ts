@@ -5,11 +5,11 @@
 // custom formula is quoted, a long one is "a custom formula". Pass `describeExpression` to word them differently.
 
 import { isObject } from '../automation-v2/diagnostics';
-import { AUDIENCE_SUBJECT, EVENTS, PERIOD_SHORT, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, TRACK_OPTIONS, VALUE_WORDS, WHEN_PHRASES }
-  from './descriptors';
+import { AUDIENCE_SUBJECT, EVENTS, NOUNS, PERIOD_SHORT, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, SUMMARY_TIDY, TRACK_ONE, TRACK_OPTIONS,
+  VALUE_WORDS, WHEN_PHRASES } from './descriptors';
 import { describeFormula, parseCharacter, parseCharacterList } from './expressions';
 import { CHARACTER_WORDS } from './expression-words';
-import type { FieldDescriptor, IdRef, StepDescriptor } from './types';
+import type { FieldDescriptor, IdRef, StepDescriptor, SummaryVariant } from './types';
 
 export interface SummaryLine {
   text: string;
@@ -62,6 +62,32 @@ export interface SummaryOptions {
 const isCharacterPick = (name: string, names: Partial<SummaryNames> | undefined) => names?.results?.[name] === STEPS.selectTargets.name;
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+
+/** A noun for one and for many ("Armor Slot", "Armor Slots"). */
+type Noun = { one: string; many: string };
+
+const PLAIN_AMOUNT = /^-?\d+(\.\d+)?( to -?\d+(\.\d+)?)?$/;
+
+/**
+ * Task CE7: an amount with its noun in the right number: "1 use", "3 uses", "1 to 3 characters"; "all Stress" for everything;
+ * a worked-out amount reads "Stress equal to your level".
+ */
+export function amountWords(amount: string, noun: Noun, kind: 'number' | 'all' | 'formula' = PLAIN_AMOUNT.test(amount) ? 'number' : 'formula'): string {
+  if (kind === 'all') return `${amount} ${noun.many}`;
+  if (kind === 'formula') return fill(VALUE_WORDS.equalTo, { noun: noun.many, amount });
+  return `${amount} ${amount === '1' ? noun.one : noun.many}`;
+}
+
+/** Task CE7: a "Uses per …" in words: "1 use per long rest", "3 uses per rest". */
+export function usesWords(max: unknown, per: unknown): string {
+  const period = typeof per === 'string' ? PERIOD_SHORT[per] : undefined;
+  return typeof max === 'number' && period ? fill(VALUE_WORDS.uses, { max: amountWords(String(max), NOUNS.use), period }) : VALUE_WORDS.usesUnknown;
+}
+
+/** Task CE7: fills `{value}` and `{value*noun}` (a `NOUNS` key) of a setting phrase. */
+const fillCount = (template: string, values: Record<string, string>) => template
+  .replace(/\{(\w+)\*(\w+)\}/g, (match, key: string, noun: string) => values[key] !== undefined && NOUNS[noun] ? amountWords(values[key], NOUNS[noun]) : match)
+  .replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'number' && Number.isFinite(value) || typeof value === 'boolean';
@@ -102,9 +128,7 @@ function refWords(ref: IdRef, id: string, names: Partial<SummaryNames>): string 
   switch (ref) {
     case 'counter': {
       const counter = names.counters?.[id];
-      if (!counter) return VALUE_WORDS.usesUnknown;
-      const period = typeof counter.per === 'string' ? PERIOD_SHORT[counter.per] : undefined;
-      return typeof counter.max === 'number' && period ? fill(VALUE_WORDS.uses, { max: String(counter.max), period }) : VALUE_WORDS.usesUnknown;
+      return counter ? usesWords(counter.max, counter.per) : VALUE_WORDS.usesUnknown;
     }
     case 'otherCounter': return VALUE_WORDS.otherUses;
     case 'resource':
@@ -149,6 +173,35 @@ class Words {
     return `${value.subtract === true ? '−' : ''}${count}d${sides}${bonus}`;
   }
 
+  /** Task CE7: what a resource field counts, for one and for many: "Armor Slot(s)", "point(s) of the shared pool", "“Favor”". */
+  resourceNoun(value: unknown): Noun | undefined {
+    if (!isObject(value)) return undefined;
+    if (typeof value.track === 'string') {
+      const many = this.resource(value);
+      return many === undefined ? undefined : { one: TRACK_ONE[value.track] ?? many, many };
+    }
+    if (typeof value.resource === 'string') {
+      const names = this.options.names ?? {};
+      const label = names.resources?.[value.resource];
+      if (label?.trim()) {
+        const words = fill(VALUE_WORDS.labelled, { label });
+        return { one: words, many: words };
+      }
+      return names.resources && Object.hasOwn(names.resources, value.resource) ? NOUNS.poolPoint : NOUNS.resourcePoint;
+    }
+    const words = this.expression(value);
+    return words === undefined ? undefined : { one: words, many: words };
+  }
+
+  /** Task CE7: an amount field with its noun ("3 Hope", "1 Armor Slot", "all Stress", "Hope equal to your level"). */
+  amount(value: unknown, descriptor: FieldDescriptor | undefined, noun: Noun): string | undefined {
+    if (typeof value === 'number' && Number.isFinite(value)) return amountWords(String(value), noun, 'number');
+    const words = this.value(value, descriptor);
+    if (words === undefined) return undefined;
+    const option = descriptor?.options?.some(item => item.value === value);
+    return amountWords(words, noun, option ? 'all' : isObject(value) ? 'formula' : undefined);
+  }
+
   resource(value: unknown): string | undefined {
     if (!isObject(value)) return undefined;
     if (typeof value.track === 'string') return TRACK_OPTIONS.find(option => option.value === value.track)?.label ?? `“${value.track}”`;
@@ -189,7 +242,8 @@ class Words {
         return Array.isArray(value) ? value.length ? fill(VALUE_WORDS.steps, { count: String(value.length) }) : VALUE_WORDS.noSteps : VALUE_WORDS.custom;
       case 'list':
         if (!Array.isArray(value)) return VALUE_WORDS.custom;
-        if (descriptor.options) return this.join(value.map(item => label(item) ?? (isScalar(item) ? String(item) : undefined)), VALUE_WORDS.andJoin);
+        // Task CE7: a list of fixed choices means "any of these" ("Severe or Massive").
+        if (descriptor.options) return this.join(value.map(item => label(item) ?? (isScalar(item) ? String(item) : undefined)), VALUE_WORDS.orJoin);
         return value.every(isScalar) ? this.join(value.map(String), VALUE_WORDS.listJoin) : fill(VALUE_WORDS.list, { count: String(value.length) });
       case 'numbers':
         return isObject(value) ? this.join(Object.entries(value).map(([key, item]) => {
@@ -246,7 +300,7 @@ function lookup(step: Record<string, unknown>, path: string[]): unknown {
 function render(template: string, resolve: (placeholder: string) => string | undefined): string | undefined {
   const placeholders = (part: string): string | undefined => {
     let missing = false;
-    const text = part.replace(/\{(\+?[\w.]+(?:\|\w+)?)\}/g, (_match, key: string) => {
+    const text = part.replace(/\{([+-]?[\w.]+(?:\*\w+)?(?:\|\w+)?)\}/g, (_match, key: string) => {
       const words = resolve(key);
       if (words === undefined) missing = true;
       return words ?? '';
@@ -265,14 +319,46 @@ function render(template: string, resolve: (placeholder: string) => string | und
   return rest === undefined ? undefined : out + rest;
 }
 
+/**
+ * Task CE7: whether a step field counts as set for a summary variant; a character field counts only when it names a character
+ * in words ("that character"), not "you" or a custom formula.
+ */
+function isSet(step: Record<string, unknown>, descriptor: StepDescriptor, key: string, words: Words): boolean {
+  const value = step[key];
+  if (value === undefined || value === null || value === false) return false;
+  const character = descriptor.fields[key]?.character;
+  return !character || words.character(value, character) !== undefined;
+}
+
+function variantMatches(variant: SummaryVariant, step: Record<string, unknown>, descriptor: StepDescriptor, words: Words): boolean {
+  const keys = typeof variant.when === 'string' ? [variant.when] : variant.when;
+  if (!keys.every(key => isSet(step, descriptor, key, words))) return false;
+  const value = step[keys[0]];
+  if (variant.is && !variant.is.includes(value as string | number | boolean)) return false;
+  if (variant.formula && !(isObject(value) && typeof value.expr === 'string')) return false;
+  return !variant.negative || typeof value === 'number' && value < 0;
+}
+
 function stepSentence(step: Record<string, unknown>, descriptor: StepDescriptor, words: Words): string {
   const resolve = (placeholder: string): string | undefined => {
     const [key, phrase] = placeholder.split('|');
     if (key === 'settings') {
       const settings = Object.entries(SETTING_PHRASES[step.type as string] ?? {})
         .filter(([name]) => step[name] !== undefined && step[name] !== false)
-        .map(([name, text]) => fill(text, { value: words.value(step[name], descriptor.fields[name]) ?? VALUE_WORDS.custom }));
+        .map(([name, text]) => fillCount(text, { value: words.value(step[name], descriptor.fields[name]) ?? VALUE_WORDS.custom }));
       return settings.length ? settings.join(VALUE_WORDS.listJoin) : undefined;
+    }
+    // Task CE7: an amount with its noun, "{amount*resource}" (the step's resource field) or "{count*die}" (`NOUNS`).
+    const counted = /^([\w.]+)\*(\w+)$/.exec(key);
+    if (counted) {
+      const [, field, nounKey] = counted;
+      const noun = descriptor.fields[nounKey] ? words.resourceNoun(step[nounKey]) : NOUNS[nounKey];
+      if (!noun) return undefined;
+      if (field === 'pick') {
+        const pick = resolve('pick');
+        return pick === undefined ? undefined : amountWords(pick, noun);
+      }
+      return words.amount(lookup(step, field.split('.')), fieldOf(descriptor, field.split('.')), noun);
     }
     if (key === 'pick') {
       const min = words.number(step.min);
@@ -280,22 +366,30 @@ function stepSentence(step: Record<string, unknown>, descriptor: StepDescriptor,
       if (min === undefined || max === undefined) return undefined;
       return min === max ? min : fill(VALUE_WORDS.range, { min, max });
     }
-    if (key.startsWith('+')) {
+    if (key.startsWith('+') || key.startsWith('-')) {
       const value = lookup(step, [key.slice(1)]);
-      if (typeof value === 'number') return value < 0 ? `−${-value}` : `+${value}`;
+      if (typeof value === 'number') return key.startsWith('-') ? String(Math.abs(value)) : value < 0 ? `−${-value}` : `+${value}`;
       return words.value(value, descriptor.fields[key.slice(1)]);
     }
     const path = key.split('.');
     const value = lookup(step, path);
     if (phrase !== undefined) {
       if (value === undefined) return undefined;
-      const phrases = descriptor.phrases?.[key];
+      const phrases = descriptor.phrases?.[`${key}|${phrase}`] ?? descriptor.phrases?.[key];
       if (phrases) return phrases[String(value)] ?? phrases['*'] ?? (key === 'operation' ? words.value(value, fieldOf(descriptor, path)) : '');
     }
     return words.value(value, fieldOf(descriptor, path));
   };
-  const text = render(descriptor.summary, resolve);
-  return capitalize((text ?? `${descriptor.name}.`).replace(/\s+/g, ' ').replace(/\s+([.,:)])/g, '$1').trim());
+  // Task CE7: the first variant for the step's settings that can be filled, else the usual sentence.
+  let text: string | undefined;
+  for (const variant of descriptor.variants ?? []) {
+    if (variantMatches(variant, step, descriptor, words)) text = render(variant.summary, resolve);
+    if (text !== undefined) break;
+  }
+  text ??= render(descriptor.summary, resolve);
+  let sentence = (text ?? `${descriptor.name}.`).replace(/\s+/g, ' ').replace(/\s+([.,:)])/g, '$1').trim();
+  for (const [pattern, replacement] of SUMMARY_TIDY) sentence = sentence.replace(pattern, replacement);
+  return capitalize(sentence);
 }
 
 /** The summary lines of a list of steps (a branch gives two: "If …" and "Otherwise"). */
@@ -404,7 +498,9 @@ function triggerParts(trigger: unknown, options: SummaryOptions): [string, strin
     }
     case 'watch': {
       const condition = words.expression(trigger.condition) ?? VALUE_WORDS.custom;
-      return [fill(WHEN_PHRASES.watch[trigger.edge === 'exit' ? 'exit' : 'enter'], { condition }), ''];
+      const edge = trigger.edge === 'exit' ? 'exit' : 'enter';
+      if (condition === VALUE_WORDS.always) return [WHEN_PHRASES.watchAlways[edge], ''];
+      return [fill(WHEN_PHRASES.watch[edge], { condition }), ''];
     }
     case 'claim': return [WHEN_PHRASES.claim, ''];
     default: return [capitalize(VALUE_WORDS.custom), ''];

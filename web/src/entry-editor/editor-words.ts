@@ -114,6 +114,8 @@ export const EDITOR_WORDS = {
   pickerClassNote: '“Class mechanics” holds the rare special cases (summons, companions, Beastform…).',
   pickerAdd: 'Add this step',
   pickerExample: 'Example from the catalog: {name}',
+  /** Joins the example's steps: "Spend 1 Stress, then ask for a roll". */
+  pickerThen: ', then ',
   pickerFields: 'You set:',
   close: 'Close',
   cancel: 'Cancel',
@@ -220,6 +222,40 @@ export const EDITOR_WORDS = {
   stay: 'Stay',
   failed: 'Could not save: {message}',
   loadFailed: 'Could not load: {message}',
+} as const;
+
+/**
+ * Task CE7: the "When" part read as a sentence with dropdowns in it (mockup Automation.html), one per kind of behaviour. `{field}`
+ * is that trigger field's control; fields a sentence does not name, and rare ones, are under "More settings". `options` words a
+ * dropdown's choices to fit the sentence (the values are the descriptors'); `toggles` is the text next to a tick box.
+ */
+export const WHEN_SENTENCES = {
+  passive: 'It is always on while the character has this.',
+  action: 'The player presses its button {timing}, {visibility}.',
+  roll: '{phase} {audience} {on} {scope}, it is {activation}{defaultOn}.',
+  event: 'It happens {event}.',
+  eventChoice: 'It happens {event}, and it is {activation}{defaultOn}.',
+  watch: 'It happens as soon as {condition} {edge}.',
+  claim: 'Another character claims it from a chat report this entry posted. {exclusive} {sourceOnly}',
+  options: {
+    timing: { action: 'any time', downtime: 'as a downtime move', rest: 'during a rest' },
+    visibility: { sheet: 'on the character sheet', chat: 'in the chat', both: 'on the sheet and in the chat' },
+    phase: { before: 'Before', after: 'After' },
+    audience: { self: 'you make', ally: 'an ally makes', any: 'anyone makes', otherPlayer: 'another player makes' },
+    scope: { any: 'with or without a weapon', sourceWeapon: 'with this weapon', primaryWeapon: 'with the primary weapon',
+      secondaryWeapon: 'with the secondary weapon', anyWeapon: 'with any weapon' },
+    activation: { automatic: 'something that always happens', optional: 'a choice the player may take', required: 'a choice the player must make' },
+    edge: { enter: 'becomes true', exit: 'stops being true' },
+  } as Readonly<Record<string, Readonly<Record<string, string>>>>,
+  /** A dropdown of a field the entry leaves out: what the game does then. */
+  unset: {
+    timing: 'any time', visibility: 'on the character sheet', audience: 'you make', scope: 'with or without a weapon', edge: 'becomes true',
+  } as Readonly<Record<string, string>>,
+  toggles: {
+    defaultOn: 'ticked at first',
+    exclusive: 'Only one character can claim it.',
+    sourceOnly: 'Only the character who posted the report can claim it.',
+  } as Readonly<Record<string, string>>,
 } as const;
 
 /** The words of the condition rows' own dropdowns. */

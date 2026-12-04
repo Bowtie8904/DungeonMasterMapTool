@@ -560,6 +560,10 @@ button.share-icon:disabled { opacity: .25; }
 .ee-rule-name { flex: 1; min-width: 160px; font-weight: 600; }
 .ee-rule-part h4, .ee-texts h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: .08em; color: var(--accent); }
 .ee-offer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+/* Task CE7: the "When" sentence with its dropdowns in the text. */
+.ee-when-sentence { margin: 2px 0 4px; font-size: 14px; line-height: 2.3; }
+.ee-when-sentence select, .ee-when-sentence .ee-inline { display: inline-flex; vertical-align: baseline; margin: 0 2px; }
+.ee-when-toggle { display: inline-flex; align-items: center; gap: 4px; margin: 0 2px; }
 .ee-step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .ee-step { border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; }
 .ee-step.open { border-color: var(--accent-border); }

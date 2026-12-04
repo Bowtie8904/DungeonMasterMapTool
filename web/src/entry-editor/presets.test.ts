@@ -328,10 +328,10 @@ describe('CE7 screens', () => {
     console.log(`CE7 A Soldier's Bond\n${JSON.stringify(rules[1].texts)} ${String(rules[1].label)}\n${lines.join('\n')}`);
     expect(lines).toEqual([
       'When you use it:',
-      '  1. Use one of its uses (1 per long rest).',
-      '  2. Ask the player to pick 1 of the connected party ("Choose allies").',
+      '  1. Use it once (1 use per long rest).',
+      '  2. Ask the player to pick 1 character from the connected party ("Choose allies").',
       '  3. For each picked character:',
-      '    - Gain 3 Hope of that character.',
+      '    - That character gains 3 Hope.',
       '  4. Gain 3 Hope.',
     ]);
     // Nothing was saved.

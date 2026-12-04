@@ -16,7 +16,7 @@ import { DURATION_OPTIONS, PERIOD_OPTIONS, SHAPES, STARTER_TEXTS, TRACK_OPTIONS,
 import { EDITOR_WORDS, words } from './editor-words';
 import { placementProblem, type StepPlace } from './contexts';
 import { childPointer, splitPointer, type EntryModel, type Json } from './model';
-import { rollTarget, type SummaryNames } from './summary';
+import { rollTarget, usesWords, type SummaryNames } from './summary';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
 import { button, el, focusKey, row, select } from './ui';
 
@@ -407,8 +407,12 @@ export function resourceControl(ctx: FieldContext, pointer: string, field: Field
   return control;
 }
 
-/** A dropdown of plain labels; a value it does not know is kept and offered as "custom". */
-export function choiceControl(ctx: FieldContext, pointer: string, field: FieldDescriptor, options: readonly ChoiceOption[] = field.options ?? []): HTMLElement {
+/**
+ * A dropdown of plain labels; a value it does not know is kept and offered as "custom". `unset` words the choice of a field that
+ * is not set (task CE7: what the game does then, such as "you make"), instead of "not set".
+ */
+export function choiceControl(ctx: FieldContext, pointer: string, field: FieldDescriptor, options: readonly ChoiceOption[] = field.options ?? [],
+  unset: string = EDITOR_WORDS.notSet): HTMLElement {
   const value = ctx.model.get(pointer);
   if (value !== undefined && typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean')
     return customChip(ctx, pointer, field.name, VALUE_WORDS.custom);
@@ -417,7 +421,7 @@ export function choiceControl(ctx: FieldContext, pointer: string, field: FieldDe
     const problem = option.placement && ctx.where ? placementProblem(option.placement, ctx.where) : undefined;
     return { value: key(option.value), label: option.label, ...problem && { disabled: option.value !== value, title: problem } };
   });
-  if (value === undefined) list.unshift({ value: 'unset', label: EDITOR_WORDS.notSet });
+  if (value === undefined) list.unshift({ value: 'unset', label: unset });
   else if (!options.some(option => option.value === value)) {
     // A value the dropdown does not offer: in words in the normal view (a particular feature's roll), as written in expert view.
     const words = typeof value === 'string' && value.startsWith('source:') ? rollTarget(value) : VALUE_WORDS.custom;
@@ -469,11 +473,11 @@ export function textControl(ctx: FieldContext, pointer: string, label: string, l
 function referenceOptions(ctx: FieldContext, ref: FieldDescriptor['ref']): Array<{ value: string; label: string }> | undefined {
   const names = ctx.names;
   switch (ref) {
-    case 'counter': return Object.entries(names.counters).map(([id, counter]) => ({ value: id,
-      label: typeof counter.max === 'number' && typeof counter.per === 'string'
-        ? words(VALUE_WORDS.uses, { max: counter.max, period: counter.per }) : VALUE_WORDS.usesUnknown }));
+    case 'counter': return Object.entries(names.counters).map(([id, counter]) => ({ value: id, label: usesWords(counter.max, counter.per) }));
     case 'resource': return Object.entries(names.resources).map(([id, label]) => ({ value: id, label: label ? `“${label}”` : VALUE_WORDS.sharedPool }));
-    case 'state': return Object.entries(names.states).map(([id, label]) => ({ value: id, label: label ? `“${label}”` : `${VALUE_WORDS.savedValue} (${id})` }));
+    // Task CE7: unlabelled saved values are told apart by their number, not their internal name.
+    case 'state': return Object.entries(names.states).map(([id, label], i, all) => ({ value: id,
+      label: label ? `“${label}”` : all.length > 1 ? `${VALUE_WORDS.savedValue} ${i + 1}` : VALUE_WORDS.savedValue }));
     case 'rule': return Object.entries(names.rules).map(([id, label]) => ({ value: id, label: label ? `“${label}”` : VALUE_WORDS.rule }));
     case 'effect': return Object.entries(names.effects).map(([key, name]) => ({ value: key, label: `“${name}”` }));
     default: return undefined;

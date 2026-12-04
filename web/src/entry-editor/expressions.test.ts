@@ -172,7 +172,7 @@ describe('CE2 patterns', () => {
     ['(event.roll.weapon && lower(event.roll.weaponRange) == "melee")', 'the roll uses a weapon and the range of the roll\'s weapon (in any case) is “melee”'],
     ['resources["favor"] >= 1', 'resource favor is at least 1'],
     ['contains(event.roll.tags, optionTag("damage"))', 'the roll uses one of this entry\'s roll options'],
-    ['(loadoutCount("Sage") >= 4)', 'your Sage cards in your loadout is at least 4'],
+    ['(loadoutCount("Sage") >= 4)', 'the number of your Sage cards in your loadout is at least 4'],
     ['(event.roll.kind != "damage") && ((event.roll.critical || event.roll.total >= 13))',
       'the kind of roll is not a damage roll and the roll is a critical success or totals at least 13'],
     ['(contains(event.roll.tags, "spellcast") || (contains(event.roll.tags, "attack") && event.roll.magic))',
