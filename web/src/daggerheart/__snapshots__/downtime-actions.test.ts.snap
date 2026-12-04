@@ -57,8 +57,8 @@ exports[`v2 downtime actions in the rest dialog > rolls a downtime table as v1 d
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Potioncraft Kit: Forage for ingredients",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Potioncraft Kit: Forage for ingredients",
+      "Move 1: Potioncraft Kit: Forage for ingredients | 5 core moves",
+      "Move 2: Potioncraft Kit: Forage for ingredients | 5 core moves",
     ],
   },
 }
@@ -98,8 +98,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Alconite Crystal: Downtime in salt water: recharge",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Alconite Crystal: Downtime in salt water: recharge",
+      "Move 1: Alconite Crystal: Downtime in salt water: recharge | 6 core moves",
+      "Move 2: Alconite Crystal: Downtime in salt water: recharge | 6 core moves",
     ],
   },
 }
@@ -139,8 +139,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Alconite Crystal: Downtime in salt water: recharge",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Alconite Crystal: Downtime in salt water: recharge",
+      "Move 1: Alconite Crystal: Downtime in salt water: recharge | 5 core moves",
+      "Move 2: Alconite Crystal: Downtime in salt water: recharge | 5 core moves",
     ],
   },
 }
@@ -178,8 +178,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Arcane Stuffing: Narrative downtime move",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Arcane Stuffing: Narrative downtime move",
+      "Move 1: Arcane Stuffing: Narrative downtime move | 6 core moves",
+      "Move 2: Arcane Stuffing: Narrative downtime move | 6 core moves",
     ],
   },
 }
@@ -217,8 +217,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Arcane Stuffing: Narrative downtime move",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Arcane Stuffing: Narrative downtime move",
+      "Move 1: Arcane Stuffing: Narrative downtime move | 5 core moves",
+      "Move 2: Arcane Stuffing: Narrative downtime move | 5 core moves",
     ],
   },
 }
@@ -262,8 +262,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Croakroot Pad: Meditate: ask the GM a question",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Croakroot Pad: Meditate: ask the GM a question",
+      "Move 1: Croakroot Pad: Meditate: ask the GM a question | 6 core moves",
+      "Move 2: Croakroot Pad: Meditate: ask the GM a question | 6 core moves",
     ],
   },
 }
@@ -307,8 +307,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Croakroot Pad: Meditate: ask the GM a question",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Croakroot Pad: Meditate: ask the GM a question",
+      "Move 1: Croakroot Pad: Meditate: ask the GM a question | 5 core moves",
+      "Move 2: Croakroot Pad: Meditate: ask the GM a question | 5 core moves",
     ],
   },
 }
@@ -342,8 +342,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Forager: Forage: roll a d6",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Forager: Forage: roll a d6",
+      "Move 1: Forager: Forage: roll a d6 | 6 core moves",
+      "Move 2: Forager: Forage: roll a d6 | 6 core moves",
     ],
   },
 }
@@ -377,8 +377,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Forager: Forage: roll a d6",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Forager: Forage: roll a d6",
+      "Move 1: Forager: Forage: roll a d6 | 5 core moves",
+      "Move 2: Forager: Forage: roll a d6 | 5 core moves",
     ],
   },
 }
@@ -422,8 +422,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Gyre Cap: Brew tea",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Gyre Cap: Brew tea",
+      "Move 1: Gyre Cap: Brew tea | 6 core moves",
+      "Move 2: Gyre Cap: Brew tea | 6 core moves",
     ],
   },
 }
@@ -467,8 +467,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Gyre Cap: Brew tea",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Gyre Cap: Brew tea",
+      "Move 1: Gyre Cap: Brew tea | 5 core moves",
+      "Move 2: Gyre Cap: Brew tea | 5 core moves",
     ],
   },
 }
@@ -506,8 +506,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Martyr’s Grass: Plant the sprig",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Martyr’s Grass: Plant the sprig",
+      "Move 1: Martyr’s Grass: Plant the sprig | 6 core moves",
+      "Move 2: Martyr’s Grass: Plant the sprig | 6 core moves",
     ],
   },
 }
@@ -545,8 +545,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Martyr’s Grass: Plant the sprig",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Martyr’s Grass: Plant the sprig",
+      "Move 1: Martyr’s Grass: Plant the sprig | 5 core moves",
+      "Move 2: Martyr’s Grass: Plant the sprig | 5 core moves",
     ],
   },
 }
@@ -585,8 +585,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Minor Stamina Potion Recipe: Craft a Minor Stamina Potion",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Minor Stamina Potion Recipe: Craft a Minor Stamina Potion",
+      "Move 1: Minor Stamina Potion Recipe: Craft a Minor Stamina Potion | 6 core moves",
+      "Move 2: Minor Stamina Potion Recipe: Craft a Minor Stamina Potion | 6 core moves",
     ],
   },
 }
@@ -625,8 +625,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Minor Stamina Potion Recipe: Craft a Minor Stamina Potion",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Minor Stamina Potion Recipe: Craft a Minor Stamina Potion",
+      "Move 1: Minor Stamina Potion Recipe: Craft a Minor Stamina Potion | 5 core moves",
+      "Move 2: Minor Stamina Potion Recipe: Craft a Minor Stamina Potion | 5 core moves",
     ],
   },
 }
@@ -670,8 +670,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Mucin of Slipperiness: Use",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Mucin of Slipperiness: Use",
+      "Move 1: Mucin of Slipperiness: Use | 6 core moves",
+      "Move 2: Mucin of Slipperiness: Use | 6 core moves",
     ],
   },
 }
@@ -715,8 +715,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Mucin of Slipperiness: Use",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Mucin of Slipperiness: Use",
+      "Move 1: Mucin of Slipperiness: Use | 5 core moves",
+      "Move 2: Mucin of Slipperiness: Use | 5 core moves",
     ],
   },
 }
@@ -754,8 +754,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Paragon’s Chain: Meditate on your principle",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Paragon’s Chain: Meditate on your principle",
+      "Move 1: Paragon’s Chain: Meditate on your principle | 6 core moves",
+      "Move 2: Paragon’s Chain: Meditate on your principle | 6 core moves",
     ],
   },
 }
@@ -793,8 +793,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Paragon’s Chain: Meditate on your principle",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Paragon’s Chain: Meditate on your principle",
+      "Move 1: Paragon’s Chain: Meditate on your principle | 5 core moves",
+      "Move 2: Paragon’s Chain: Meditate on your principle | 5 core moves",
     ],
   },
 }
@@ -832,8 +832,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Quill of Memory: Narrative downtime move",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Quill of Memory: Narrative downtime move",
+      "Move 1: Quill of Memory: Narrative downtime move | 6 core moves",
+      "Move 2: Quill of Memory: Narrative downtime move | 6 core moves",
     ],
   },
 }
@@ -871,8 +871,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Quill of Memory: Narrative downtime move",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Quill of Memory: Narrative downtime move",
+      "Move 1: Quill of Memory: Narrative downtime move | 5 core moves",
+      "Move 2: Quill of Memory: Narrative downtime move | 5 core moves",
     ],
   },
 }
@@ -905,8 +905,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Resonant Harness: Repair Vitreous armor",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Resonant Harness: Repair Vitreous armor",
+      "Move 1: Resonant Harness: Repair Vitreous armor | 6 core moves",
+      "Move 2: Resonant Harness: Repair Vitreous armor | 6 core moves",
     ],
   },
 }
@@ -939,8 +939,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Resonant Harness: Repair Vitreous armor",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Resonant Harness: Repair Vitreous armor",
+      "Move 1: Resonant Harness: Repair Vitreous armor | 5 core moves",
+      "Move 2: Resonant Harness: Repair Vitreous armor | 5 core moves",
     ],
   },
 }
@@ -980,8 +980,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Superior Alconite Crystal: Downtime in salt water: recharge",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Superior Alconite Crystal: Downtime in salt water: recharge",
+      "Move 1: Superior Alconite Crystal: Downtime in salt water: recharge | 6 core moves",
+      "Move 2: Superior Alconite Crystal: Downtime in salt water: recharge | 6 core moves",
     ],
   },
 }
@@ -1021,8 +1021,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Superior Alconite Crystal: Downtime in salt water: recharge",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Superior Alconite Crystal: Downtime in salt water: recharge",
+      "Move 1: Superior Alconite Crystal: Downtime in salt water: recharge | 5 core moves",
+      "Move 2: Superior Alconite Crystal: Downtime in salt water: recharge | 5 core moves",
     ],
   },
 }
@@ -1060,8 +1060,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Tome of Ancient Knowledge: Narrative downtime move",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Tome of Ancient Knowledge: Narrative downtime move",
+      "Move 1: Tome of Ancient Knowledge: Narrative downtime move | 6 core moves",
+      "Move 2: Tome of Ancient Knowledge: Narrative downtime move | 6 core moves",
     ],
   },
 }
@@ -1099,8 +1099,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tome of Ancient Knowledge: Narrative downtime move",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tome of Ancient Knowledge: Narrative downtime move",
+      "Move 1: Tome of Ancient Knowledge: Narrative downtime move | 5 core moves",
+      "Move 2: Tome of Ancient Knowledge: Narrative downtime move | 5 core moves",
     ],
   },
 }
@@ -1139,8 +1139,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Vial of Darksmoke Recipe: Craft a Vial of Darksmoke",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Vial of Darksmoke Recipe: Craft a Vial of Darksmoke",
+      "Move 1: Vial of Darksmoke Recipe: Craft a Vial of Darksmoke | 6 core moves",
+      "Move 2: Vial of Darksmoke Recipe: Craft a Vial of Darksmoke | 6 core moves",
     ],
   },
 }
@@ -1179,8 +1179,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Vial of Darksmoke Recipe: Craft a Vial of Darksmoke",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Vial of Darksmoke Recipe: Craft a Vial of Darksmoke",
+      "Move 1: Vial of Darksmoke Recipe: Craft a Vial of Darksmoke | 5 core moves",
+      "Move 2: Vial of Darksmoke Recipe: Craft a Vial of Darksmoke | 5 core moves",
     ],
   },
 }
@@ -1215,8 +1215,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Favor: Downtime tribute",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Favor: Downtime tribute",
+      "Move 1: Favor: Downtime tribute | 6 core moves",
+      "Move 2: Favor: Downtime tribute | 6 core moves",
     ],
   },
 }
@@ -1251,8 +1251,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Favor: Downtime tribute",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Favor: Downtime tribute",
+      "Move 1: Favor: Downtime tribute | 5 core moves",
+      "Move 2: Favor: Downtime tribute | 5 core moves",
     ],
   },
 }
@@ -1290,8 +1290,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Witherroot Charm: Purge the charm",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project | Witherroot Charm: Purge the charm",
+      "Move 1: Witherroot Charm: Purge the charm | 6 core moves",
+      "Move 2: Witherroot Charm: Purge the charm | 6 core moves",
     ],
   },
 }
@@ -1331,8 +1331,8 @@ exports[`v2 downtime actions in the rest dialog > runs every newly live downtime
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Witherroot Charm: Purge the charm",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Witherroot Charm: Purge the charm",
+      "Move 1: Witherroot Charm: Purge the charm | 5 core moves",
+      "Move 2: Witherroot Charm: Purge the charm | 5 core moves",
     ],
   },
 }
@@ -1368,8 +1368,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1407,8 +1407,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1446,8 +1446,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1483,8 +1483,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1522,8 +1522,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1561,8 +1561,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1598,8 +1598,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1637,8 +1637,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1674,8 +1674,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1711,8 +1711,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1750,8 +1750,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1787,8 +1787,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1820,9 +1820,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Extra move (Celestial Trance): Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+      "Extra move (Celestial Trance): 6 core moves",
     ],
   },
 }
@@ -1854,9 +1854,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Extra move (Celestial Trance): Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+      "Extra move (Celestial Trance): 6 core moves",
     ],
   },
 }
@@ -1888,9 +1888,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Extra move (Celestial Trance): Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+      "Extra move (Celestial Trance): 5 core moves",
     ],
   },
 }
@@ -1922,9 +1922,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Extra move (Celestial Trance): Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+      "Extra move (Celestial Trance): 5 core moves",
     ],
   },
 }
@@ -1960,8 +1960,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1999,8 +1999,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2038,8 +2038,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2075,8 +2075,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2114,8 +2114,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2153,8 +2153,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2195,8 +2195,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2245,8 +2245,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2295,8 +2295,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2337,8 +2337,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2387,8 +2387,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2437,8 +2437,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2474,8 +2474,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2511,8 +2511,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2550,8 +2550,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2587,8 +2587,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2624,8 +2624,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2663,8 +2663,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2705,8 +2705,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2749,8 +2749,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2793,8 +2793,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -2835,8 +2835,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2879,8 +2879,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2923,8 +2923,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -2968,8 +2968,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -3010,8 +3010,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -3052,8 +3052,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -3097,8 +3097,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -3139,8 +3139,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -3181,8 +3181,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -3219,9 +3219,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Extra move (Timekeeper’s Pendant): Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+      "Extra move (Timekeeper’s Pendant): 6 core moves",
     ],
   },
 }
@@ -3258,9 +3258,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Extra move (Timekeeper’s Pendant): Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+      "Extra move (Timekeeper’s Pendant): 6 core moves",
     ],
   },
 }
@@ -3297,9 +3297,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Extra move (Timekeeper’s Pendant): Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+      "Extra move (Timekeeper’s Pendant): 5 core moves",
     ],
   },
 }
@@ -3336,9 +3336,9 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Extra move (Timekeeper’s Pendant): Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+      "Extra move (Timekeeper’s Pendant): 5 core moves",
     ],
   },
 }
@@ -3374,8 +3374,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -3413,8 +3413,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -3452,8 +3452,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -3489,8 +3489,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -3528,8 +3528,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -3567,8 +3567,8 @@ exports[`v2 rest choices in the rest dialog > applies every newly live rest choi
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -3643,9 +3643,9 @@ exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra mo
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Extra move (Celestial Trance): Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+      "Extra move (Celestial Trance): 6 core moves",
     ],
   },
 }
@@ -3745,9 +3745,9 @@ exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra mo
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Extra move (Celestial Trance): Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+      "Extra move (Celestial Trance): 5 core moves",
     ],
   },
 }
@@ -3824,9 +3824,9 @@ exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra mo
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Extra move (Celestial Trance): Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
+      "Extra move (Celestial Trance): 6 core moves",
     ],
   },
 }
@@ -3903,9 +3903,9 @@ exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra mo
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Extra move (Celestial Trance): Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
+      "Extra move (Celestial Trance): 5 core moves",
     ],
   },
 }
@@ -3943,8 +3943,8 @@ exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra mo
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -3983,8 +3983,8 @@ exports[`v2 rest choices in the rest dialog > resolves v1's rest order: extra mo
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }

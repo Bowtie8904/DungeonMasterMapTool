@@ -9,7 +9,7 @@ import { syncAutomationState } from './automation-state';
 // sheet are pinned by snapshot. The rest's order (extra-move benefits, moves and their benefits, the other benefits, the rest's own
 // loss, expiry and resets, then the noRecovery benefits) is checked on one sheet holding a benefit of every point.
 
-import { dice, optionsFor, picksFor, sheet, state, uses, type Pick } from '../test-support/rest';
+import { dice, optionsFor, picksFor, restView, sheet, state, uses, type Pick } from '../test-support/rest';
 import { withTexts } from '../test-support/automation-texts';
 
 const warlock = { slot: 'feature', category: 'classes', id: 'warlock', feature: 'Favor' } as const;
@@ -18,8 +18,7 @@ const warlock = { slot: 'feature', category: 'classes', id: 'warlock', feature: 
 function rest(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
   setup?: (c: CharacterSheet) => void } = {}) {
   const c = sheet(picks, options.setup);
-  const view = { slots: restSlots(c, kind).map(slot => `${slot.label}: ${slot.moves.map(move => move.label).join(' | ')}`),
-    passives: restPassives(c, kind).map(item => [item.label, item.defaultOn]) };
+  const view = restView(c, kind);
   const o = optionsFor(c, kind, options.switches ?? {});
   const slots = restSlots(c, kind, o).map(slot => slot.label);
   const r = resolveRest(c, kind, picksFor(c, kind, moves, o), o, dice(...options.faces ?? [3, 5, 2]));

@@ -3,7 +3,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived, type RestKind } from './engine';
 import { resolveRest, restPassives, restSlots } from './rest';
 import { syncAutomationState } from './automation-state';
-import { dice, hasRules, liveFiles, lookup, optionsFor, picksFor, sheet, state, type Pick } from '../test-support/rest';
+import { dice, hasRules, liveFiles, lookup, optionsFor, picksFor, restView, sheet, state, type Pick } from '../test-support/rest';
 import type { Automation, Rule } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/rest-benefits.json';
 
@@ -16,8 +16,7 @@ function compare(picks: Pick[], kind: RestKind, moves: string[], options: { swit
   allies?: boolean[]; setup?: (c: CharacterSheet) => void } = {}) {
   const v2 = sheet(picks, options.setup);
   for (const pick of picks) expect(hasRules(lookup(liveFiles, pick).automation), pick.id).toBe(true);
-  const view = { slots: restSlots(v2, kind).map(slot => `${slot.label}: ${slot.moves.map(move => move.label).join(' | ')}`),
-    passives: restPassives(v2, kind).map(item => [item.label, item.defaultOn]) };
+  const view = restView(v2, kind);
   const o = optionsFor(v2, kind, options.switches ?? {});
   const slots = restSlots(v2, kind, o).map(slot => slot.label);
   const r2 = resolveRest(v2, kind, picksFor(v2, kind, moves, o, options.allies), o, dice(...options.faces ?? [3, 5, 2]));

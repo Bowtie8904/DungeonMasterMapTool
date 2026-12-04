@@ -63,8 +63,8 @@ exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -107,8 +107,8 @@ exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -153,8 +153,8 @@ exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -197,8 +197,8 @@ exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -243,8 +243,8 @@ exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -287,8 +287,8 @@ exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -334,8 +334,8 @@ exports[`the live Hopekeeper Locket matches v1 > imbues in a long rest only with
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -375,8 +375,8 @@ exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and 
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -418,8 +418,8 @@ exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and 
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -468,8 +468,8 @@ exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and 
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -511,8 +511,8 @@ exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and 
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -545,8 +545,8 @@ exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and 
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -586,8 +586,8 @@ exports[`the live Soothing Speech move modifier matches v1 > adds its bonus and 
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -639,8 +639,8 @@ exports[`the live consumable rest benefits match their v1 originals > Pipeweed a
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -692,8 +692,8 @@ exports[`the live consumable rest benefits match their v1 originals > Pipeweed a
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -754,8 +754,8 @@ exports[`the live consumable rest benefits match their v1 originals > Pipeweed a
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -796,8 +796,8 @@ exports[`the live consumable rest benefits match their v1 originals > Potion of 
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -861,8 +861,8 @@ exports[`the live consumable rest benefits match their v1 originals > Potion of 
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -903,8 +903,8 @@ exports[`the live consumable rest benefits match their v1 originals > Potion of 
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -951,8 +951,8 @@ exports[`the live consumable rest benefits match their v1 originals > Potion of 
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -995,8 +995,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sleeping S
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1037,8 +1037,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sleeping S
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1074,8 +1074,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sleeping S
   "view": {
     "passives": [],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1120,8 +1120,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1177,8 +1177,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1234,8 +1234,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1300,8 +1300,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
-      "Move 2: Tend to Wounds (1d4+Tier HP) | Clear Stress (1d4+Tier) | Repair Armor (1d4+Tier Armor Slots) | Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope",
+      "Move 1: 5 core moves",
+      "Move 2: 5 core moves",
     ],
   },
 }
@@ -1346,8 +1346,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1403,8 +1403,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1460,8 +1460,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }
@@ -1526,8 +1526,8 @@ exports[`the live consumable rest benefits match their v1 originals > Sweet Moss
       ],
     ],
     "slots": [
-      "Move 1: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
-      "Move 2: Prepare (alone): gain 1 Hope | Prepare (with others): gain 2 Hope | Tend to All Wounds (clear all HP) | Clear All Stress | Repair All Armor | Work on a Project",
+      "Move 1: 6 core moves",
+      "Move 2: 6 core moves",
     ],
   },
 }

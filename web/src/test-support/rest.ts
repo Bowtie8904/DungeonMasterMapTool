@@ -51,6 +51,21 @@ export function sheet(picks: Pick[], setup: (c: CharacterSheet) => void = () => 
   return c;
 }
 
+/**
+ * The rest dialog as the rest snapshots pin it: each slot lists the moves other than the core moves an empty sheet offers, then
+ * how many core moves it keeps; the passive benefits come with their default state.
+ */
+export function restView(c: CharacterSheet, kind: RestKind): { slots: string[]; passives: Array<[string, boolean]> } {
+  const core = new Set(restSlots(sheet([]), kind).flatMap(slot => slot.moves.map(move => move.label)));
+  return {
+    slots: restSlots(c, kind).map(slot => {
+      const own = slot.moves.filter(move => !core.has(move.label)).map(move => move.label);
+      return `${slot.label}: ${[...own, `${slot.moves.length - own.length} core moves`].join(' | ')}`;
+    }),
+    passives: restPassives(c, kind).map(item => [item.label, item.defaultOn]),
+  };
+}
+
 /** Rolls a fixed cycle of faces, whatever the dice expression. */
 export const dice = (...faces: number[]) => { let i = 0; return () => faces[i++ % faces.length]; };
 
