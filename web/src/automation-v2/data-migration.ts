@@ -56,6 +56,7 @@ import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertStoredCopies } from '../daggerheart/stored-copies';
 import { sourceInstances, syncAutomationState, type CounterState, type SourceInstance, type StateValue } from '../daggerheart/automation-state';
 import { poolDieFace } from '../daggerheart/dice-pool-v2';
+import { legacyFeatureOrigin } from '../daggerheart/feature-origin';
 
 type Json = any;
 type Row = Record<string, Json>;
@@ -683,6 +684,30 @@ function convertEffects(sheet: Row, ctx: SheetContext, findings: Finding[]): voi
   });
 }
 
+/**
+ * Task TX4: what the app still read from shown text gets its structured field. A class or heritage row without an `origin` gets the
+ * one its stored source text names (`legacyFeatureOrigin`, as a load does); an effect named Vulnerable that is neither a token
+ * condition nor the host's full-Stress effect is marked `vulnerable: true` (OnlineTokenConditions.markLegacyVulnerable, as the host's
+ * load does). Rows whose source names no origin (written by hand) are left as they are.
+ */
+function structureShownTexts(sheet: Row, ctx: SheetContext, findings: Finding[]): void {
+  for (const list of ['features', 'heritage']) for (const row of rowsOf(sheet, list)) {
+    if (row.origin !== undefined) continue;
+    const origin = legacyFeatureOrigin(row.source);
+    if (!origin) continue;
+    row.origin = origin;
+    findings.push({ owner: ctx.owner, where: at(list, row), status: 'converted',
+      reason: `Origin ${JSON.stringify(origin)} from its source "${String(row.source)}" (task TX4)` });
+  }
+  for (const effect of Array.isArray(sheet.effects) ? sheet.effects : []) {
+    if (!isObject(effect) || effect.vulnerable !== undefined || isObject(effect.onlineCondition) || effect.appliedByFullStress === true
+      || effect.id === 'full-stress:vulnerable' || typeof effect.name !== 'string' || effect.name.trim().toLowerCase() !== 'vulnerable') continue;
+    effect.vulnerable = true;
+    findings.push({ owner: ctx.owner, where: `effects "${effect.name}" (${String(effect.id)})`, status: 'converted',
+      reason: 'Marked vulnerable: true, so full Stress keeps it as the character\'s Vulnerable (task TX4)' });
+  }
+}
+
 /** Any v1 automation still on the sheet that no step above handles, by JSON Pointer. */
 function residualV1(sheet: Row, ctx: SheetContext, findings: Finding[], reported: ReadonlySet<string>): void {
   const walk = (value: unknown, path: string, label: string): void => {
@@ -917,6 +942,7 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
     const reported = new Set(findings.filter(finding => finding.status !== 'converted' && finding.status !== 'followed-catalog')
       .map(finding => /"(.*)"/.exec(finding.where)?.[1] ?? ''));
     residualV1(json, ctx, findings, reported);
+    structureShownTexts(json, ctx, findings);
     const changed = !same(json, sheet.json);
     const plan: CharacterPlan = { file: sheet.path, campaign: sheet.campaign, actor: sheet.actor, name: sheet.name, before: sheet.text,
       findings, differences: [], verified: true };

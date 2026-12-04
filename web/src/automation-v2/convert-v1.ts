@@ -6868,6 +6868,8 @@ const MANUAL_STATS = new Set(['hp', 'stress', 'proficiency', 'evasion', ...TRAIT
 export type EffectInstance = Omit<Effect, 'duration' | 'onlineCondition'> & { id: string; until: Effect['duration'] | 'permanent';
   source?: string; sourceActorId?: string; sourceKey?: string; manualChanges?: Record<string, number>;
   onlineCondition?: NonNullable<Effect['onlineCondition']> & { tokenId?: string }; appliedByFullStress?: true;
+  /** Task TX4: the effect makes its holder Vulnerable (OnlineTokenConditions.VULNERABLE_FIELD), host instance data. */
+  vulnerable?: true;
   dmManaged?: true; permanentGrants?: PermanentGrant[]; vitality?: true;
   /** Task L3: the saved bindings (`params`), seeded with a v1 stored-value effect's stored amount. */
   params?: Record<string, number> };
@@ -6893,7 +6895,8 @@ export interface EffectInstanceOptions {
  * - `manualChanges` is accepted only on the Manual override (`source: "manual:armor-slots"`) and kept verbatim: the deltas sheet
  *   edit mode already applied to the base fields, recorded for display and reversal and never folded as modifiers. Its Armor
  *   adjustment (an `armorScore` modifier) becomes a passive `modify` like any effect modifier.
- * - A map token condition's `onlineCondition.tokenId` and `appliedByFullStress` (written by the host, OnlineTokenConditions) stay.
+ * - A map token condition's `onlineCondition.tokenId` and `appliedByFullStress` (written by the host, OnlineTokenConditions) stay, as
+ *   does task TX4's `vulnerable` marker.
  * - Task L3: a stored-value effect (v1 `storeRoll`/`storeHalvedDamage` wrote the stored amount as the value of its roll option `stored`)
  *   keeps that option's value and gets it as the saved binding `params.stored`, which a converted source's
  *   `effectParam(<name>, "stored", 0)` reads, so a later stored amount adds to it as in v1.
@@ -6909,7 +6912,7 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
     if (input.helpAlly !== undefined) return convertV1HelpEffect(value, path);
     // Task Z3: a die of a v1 dice pool.
     if (input.dicePool !== undefined) return convertV1PoolDie(input, path);
-    const { id, source, sourceActorId, sourceKey, manualChanges, onlineCondition, appliedByFullStress, unloadedWeapon, ...definition } = input;
+    const { id, source, sourceActorId, sourceKey, manualChanges, onlineCondition, appliedByFullStress, unloadedWeapon, vulnerable, ...definition } = input;
     const instanceId = text(id, `${path}/id`);
     if (instanceId.length > 300) reject(`${path}/id`, 'v1-bounds', 'An effect ID has at most 300 characters');
     if (source !== undefined) text(source, `${path}/source`, true);
@@ -6943,6 +6946,7 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
     }
     if (appliedByFullStress !== undefined && appliedByFullStress !== true)
       reject(`${path}/appliedByFullStress`, 'v1-shape', 'Expected true');
+    if (vulnerable !== undefined && vulnerable !== true) reject(`${path}/vulnerable`, 'v1-shape', 'Expected true');
     const { duration, onlineCondition: condition, ...effect } = convertV1Effect(definition, false, path);
     const stored = Array.isArray(definition.rollOptions)
       ? definition.rollOptions.find(option => isObject(option) && option.id === 'stored') as LegacyObject | undefined : undefined;
@@ -6955,7 +6959,8 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
       ...key !== undefined && { sourceKey: key },
       ...changes !== undefined && { manualChanges: changes },
       ...unloadedWeapon !== undefined && { unloadedWeapon: unloadedWeapon as string },
-      ...appliedByFullStress === true && { appliedByFullStress: true } };
+      ...appliedByFullStress === true && { appliedByFullStress: true },
+      ...vulnerable === true && { vulnerable: true } };
   } catch (error) {
     if (!(error instanceof CatalogValidationError)) throw error;
     throw new CatalogValidationError(error.diagnostics, value);

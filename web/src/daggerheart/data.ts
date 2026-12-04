@@ -5,6 +5,7 @@ import type { ActiveEffect } from './engine';
 import type { Reset } from '../automation-v2/schema';
 import { syncDeathState } from './death';
 import { migrateVitality } from './vitality';
+import { fillLegacyOrigins, type FeatureOrigin } from './feature-origin';
 import { syncAutomationState, type AutomationState } from './automation-state';
 import { ignoresBurden } from './creation-declarations';
 import type { Automation } from '../automation-v2/v1-types';
@@ -129,6 +130,8 @@ export interface Feature {
   instanceId?: string;
   catalog?: CatalogLink;
   source: string;
+  /** Task TX4: where the row comes from, as data; the shown `source` text is never read to decide anything. */
+  origin?: FeatureOrigin;
   name: string;
   text: string;
   hope?: boolean;
@@ -477,6 +480,9 @@ export function normalizeSheet(stored: Partial<CharacterSheet>, name: string): C
   const sheet = { ...base, ...stored } as CharacterSheet;
   if (!stored.mancer) sheet.mancer = { done: true };
   migrateVitality(sheet);
+  // Task TX4 (legacy read, rows stored before it): a class or heritage row without an origin gets the one its source text named.
+  fillLegacyOrigins(sheet.features);
+  fillLegacyOrigins(sheet.heritage);
   syncDeathState(sheet);
   syncAutomationState(sheet, { copyRows: true });
   return sheet;
@@ -517,14 +523,14 @@ export function mockCharacter(): CharacterSheet {
       { name: 'Fast Learner, always the first to pick up a new trick on the trail', mod: 2 },
     ],
     features: [
-      { source: 'Class feature - Ranger', name: 'Class feature name', text: 'Feature text comes from the class data.' },
+      { source: 'Class feature - Ranger', origin: { kind: 'class', name: 'Ranger' }, name: 'Class feature name', text: 'Feature text comes from the class data.' },
       { source: 'Hope feature - spend 3 Hope', name: 'Class Hope feature', text: 'Class Hope feature text comes from the class data.', hope: true, cost: 3 },
-      { source: 'Subclass foundation - Wayfinder', name: 'Foundation feature (Spellcast: Instinct)', text: 'Foundation feature text and Spellcast trait come from the subclass card.' },
+      { source: 'Subclass foundation - Wayfinder', origin: { kind: 'subclass', name: 'Wayfinder', stage: 'foundation' }, name: 'Foundation feature (Spellcast: Instinct)', text: 'Foundation feature text and Spellcast trait come from the subclass card.' },
     ],
     heritage: [
-      { source: 'Ancestry - Human (first)', name: 'Ancestry feature one', text: 'Text from the ancestry card.' },
-      { source: 'Ancestry - Human (second)', name: 'Ancestry feature two', text: 'Ancestry feature text.' },
-      { source: 'Community - Wildborne', name: 'Community feature', text: 'Community feature text from the community card.' },
+      { source: 'Ancestry - Human (first)', origin: { kind: 'ancestry', name: 'Human', slot: 'first' }, name: 'Ancestry feature one', text: 'Text from the ancestry card.' },
+      { source: 'Ancestry - Human (second)', origin: { kind: 'ancestry', name: 'Human', slot: 'second' }, name: 'Ancestry feature two', text: 'Ancestry feature text.' },
+      { source: 'Community - Wildborne', origin: { kind: 'community', name: 'Wildborne' }, name: 'Community feature', text: 'Community feature text from the community card.' },
     ],
     activeWeapons: [{ name: 'Shortbow', slot: 'Primary', damageType: 'phys', trait: 'Agility', range: 'Far', damage: '2d6+3', hands: 2, tier: 1 }],
     activeArmor: { name: 'Gambeson Armor', score: 3, major: 5, severe: 11, tier: 1, feature: flexible, automation: flexibleAuto },

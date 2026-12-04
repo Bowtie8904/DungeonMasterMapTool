@@ -115,12 +115,55 @@ export interface RestDie {
   recovery?: number;
   cleared?: number;
   used?: boolean;
+  /** Task TX4: the die's report line as data (only on a posted report's dice, `reportedRestDice`). */
+  text?: RestDieText;
+}
+
+/**
+ * Task TX4: a rest die's report line: `template` fills to the line with `values`, where `{roll}` is the die's shown result and
+ * `{cleared}` (when the line states it) the amount it cleared. A reroll restates the line from these, never by matching its text.
+ */
+export interface RestDieText { template: string; values: { roll: string; cleared?: string } }
+
+// Task TX4: while the rest's report lines are composed, a die's shown result and the amount it cleared are marked with private-use
+// characters (never shown); `structureRestLines` turns them into each die's `RestDieText` and strips them.
+const ROLL_MARK = '\uE000', CLEARED_MARK = '\uE001', END_MARK = '\uE002';
+const markRoll = (text: string): string => `${ROLL_MARK}${text}${END_MARK}`;
+const markCleared = (amount: number): string => `${CLEARED_MARK}${amount}${END_MARK}`;
+const escapeTemplate = (text: string): string => text.replace(/[{}]/g, brace => brace + brace);
+
+/** Task TX4: strips the marks of `lines` (in place) and returns the structured line of each die (null: its line shows no result). */
+function structureRestLines(lines: string[], dice: readonly RestDie[]): (RestDieText | null)[] {
+  const texts: (RestDieText | null)[] = dice.map(() => null);
+  lines.forEach((line, index) => {
+    if (!/[\uE000-\uE002]/.test(line)) return;
+    const parts: Array<{ kind?: 'roll' | 'cleared'; text: string }> = [];
+    for (const match of line.matchAll(/([\uE000\uE001])([^\uE000-\uE002]*)\uE002|[^\uE000-\uE002]+/g))
+      parts.push(match[1] ? { kind: match[1] === ROLL_MARK ? 'roll' : 'cleared', text: match[2] } : { text: match[0] });
+    lines[index] = parts.map(part => part.text).join('');
+    const onLine = dice.flatMap((die, at) => die.line === index ? [at] : []);
+    const rolls = parts.filter(part => part.kind === 'roll');
+    const cleared = parts.filter(part => part.kind === 'cleared');
+    onLine.forEach((at, k) => {
+      if (!rolls[k]) return;
+      const template = parts.map(part => part === rolls[k] ? '{roll}' : part === cleared[k] ? '{cleared}' : escapeTemplate(part.text)).join('');
+      texts[at] = { template, values: { roll: rolls[k].text, ...cleared[k] && { cleared: cleared[k].text } } };
+    });
+  });
+  return texts;
+}
+
+/** Task TX4: the dice of a posted rest report, each with its structured line (`RestResult.diceText`). */
+export function reportedRestDice(result: RestResult): RestDie[] | undefined {
+  return result.dice?.map((die, at) => result.diceText?.[at] ? { ...die, text: result.diceText[at]! } : die);
 }
 /**
  * `allies` (task Z2): the operations the rest's v2 rules staged on other characters, by rule run; the rest is then committed through
  * the host's rest request, which applies them to those characters' saved sheets in its transaction.
  */
-export interface RestResult { lines: string[]; dice?: RestDie[]; allies?: RestAllyRun[] }
+export interface RestResult { lines: string[]; dice?: RestDie[]; allies?: RestAllyRun[];
+  /** Task TX4: the structured line of each die (by index), sent with the report's dice (`reportedRestDice`). */
+  diceText?: (RestDieText | null)[] }
 
 export function resolveRest(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions = {}, roll: DiceRoll = rollLocal,
   context: RestContext = {}): RestResult {
@@ -193,9 +236,9 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   const dice = (expr: string): { value: number; text: string } => {
     const first = roll(expr);
     rolledDice.push({ line: lines.length, expression: expr, value: first });
-    if (!reroll) return { value: first, text: String(first) };
+    if (!reroll) return { value: first, text: markRoll(String(first)) };
     const second = roll(expr);
-    return { value: Math.max(first, second), text: `${first}/${second}, kept ${Math.max(first, second)}` };
+    return { value: Math.max(first, second), text: markRoll(`${first}/${second}, kept ${Math.max(first, second)}`) };
   };
   const floor = (t: typeof c.hp) => t === c.hp ? hpHealingFloor(c) : 0;
   const clear = (t: typeof c.hp, n: number): number => { const k = Math.min(Math.max(0, t.on - floor(t)), Math.max(0, n)); t.on -= k; return k; };
@@ -251,22 +294,22 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       case 'tend': {
         const r = dice(`1d4+${tier}`);
         if (p.ally) {
-          lines.push(`Tend to Wounds on an ally: clears ${r.value + bonus} HP (1d4+${tier} = ${r.text}${bonusText})`);
-        } else lines.push(`Tend to Wounds on self: clears ${recovery(c.hp, 'hp', r.value + bonus)} HP (1d4+${tier} = ${r.text}${bonusText})`);
+          lines.push(`Tend to Wounds on an ally: clears ${markCleared(r.value + bonus)} HP (1d4+${tier} = ${r.text}${bonusText})`);
+        } else lines.push(`Tend to Wounds on self: clears ${markCleared(recovery(c.hp, 'hp', r.value + bonus))} HP (1d4+${tier} = ${r.text}${bonusText})`);
         break;
       }
       case 'stress': {
         const r = dice(`1d4+${tier}`);
-        lines.push(`Clear Stress: clears ${recovery(c.stress, 'stress', r.value + bonus)} Stress (1d4+${tier} = ${r.text}${bonusText})`);
+        lines.push(`Clear Stress: clears ${markCleared(recovery(c.stress, 'stress', r.value + bonus))} Stress (1d4+${tier} = ${r.text}${bonusText})`);
         break;
       }
       case 'repair': {
         const r = dice(`1d4+${tier}`);
-        if (p.ally) lines.push(`Repair Armor on an ally: clears ${r.value + bonus} Armor Slots (1d4+${tier} = ${r.text}${bonusText})`);
+        if (p.ally) lines.push(`Repair Armor on an ally: clears ${markCleared(r.value + bonus)} Armor Slots (1d4+${tier} = ${r.text}${bonusText})`);
         else {
           const requested = r.value + bonus;
           const cleared = recovery(c.armorTrack, 'armor', requested);
-          lines.push(`Repair Armor: clears ${cleared} Armor Slots (1d4+${tier} = ${r.text}${bonusText})`);
+          lines.push(`Repair Armor: clears ${markCleared(cleared)} Armor Slots (1d4+${tier} = ${r.text}${bonusText})`);
           const overflow = armorOverflowHope(c, requested, cleared);
           if (overflow) lines.push(overflow);
         }
@@ -316,7 +359,8 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   }
   for (const choice of ended) v2Run(choice, restEvent(), true);
   syncDerived(c);
-  return { lines, dice: rolledDice, ...allyRuns.length && { allies: allyRuns } };
+  const diceText = structureRestLines(lines, rolledDice);
+  return { lines, dice: rolledDice, ...allyRuns.length && { allies: allyRuns }, ...diceText.some(Boolean) && { diceText } };
 }
 
 /**

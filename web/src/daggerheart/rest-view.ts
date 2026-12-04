@@ -5,7 +5,7 @@ import type { DiceRoll, RestKind } from './engine';
 import type { FeatureRequest } from '../api';
 import {
   RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restChangesAncestry, restPassives, restSlots, restSummary,
-  shortRestBlocker,
+  reportedRestDice, shortRestBlocker,
 } from './rest';
 import { runV2RestRule, v2RestChoices, v2RestId, v2RestQuestions, v2RestRule, v2RestTargetQuestion, type RestQuestion } from './rest-v2';
 import type { ActorSnapshot } from '../automation-v2/evaluate';
@@ -211,7 +211,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
           rollsRecorded = true;
         }
         return {
-          request: { kind, picks: committedPicks, options: committedOptions, sheet: next, result,
+          // Task TX4: the posted report's dice carry their structured lines.
+          request: { kind, picks: committedPicks, options: committedOptions, sheet: next, result: { ...result, dice: reportedRestDice(result) },
             report: restSummary(next, kind, committedPicks, result) },
           result,
         };

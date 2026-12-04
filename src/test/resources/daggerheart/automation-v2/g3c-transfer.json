@@ -225,7 +225,17 @@
      {
       "type": "report",
       "source": "claim:caster:burden-v2",
-      "text": "Transferred 2 Stress from Ally to Caster; Caster gained 2 Hope."
+      "text": "Transferred 2 Stress from Ally to Caster; Caster gained 2 Hope.",
+      "template": "Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.",
+      "values": {
+       "amount": "2",
+       "from": "Ally",
+       "to": "Caster",
+       "hope": "2"
+      },
+      "changes": {
+       "hope": 1
+      }
      }
     ],
     "label": "Transfer Stress",
@@ -333,7 +343,17 @@
      {
       "type": "report",
       "source": "claim:caster:burden-v2",
-      "text": "Transferred 2 Stress from Ally to Caster; Caster gained 1 Hope."
+      "text": "Transferred 2 Stress from Ally to Caster; Caster gained 1 Hope.",
+      "template": "Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.",
+      "values": {
+       "amount": "2",
+       "from": "Ally",
+       "to": "Caster",
+       "hope": "1"
+      },
+      "changes": {
+       "hope": 1
+      }
      }
     ],
     "label": "Transfer Stress",

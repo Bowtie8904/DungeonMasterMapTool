@@ -89,6 +89,11 @@
       "heritage": [
         {
           "source": "Ancestry - Human (first)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Human",
+            "slot": "first"
+          },
           "name": "High Stamina",
           "text": "Gain an additional Stress slot at character creation.",
           "automation": {
@@ -111,6 +116,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -275,6 +284,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -474,6 +487,10 @@
       "heritage": [
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -638,6 +655,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -770,6 +791,11 @@
         },
         {
           "source": "Ancestry - Giant (first)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Giant",
+            "slot": "first"
+          },
           "name": "Endurance",
           "text": "Gain an additional Hit Point slot at character creation.",
           "automation": {
@@ -894,6 +920,11 @@
       "heritage": [
         {
           "source": "Ancestry - Giant (first)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Giant",
+            "slot": "first"
+          },
           "name": "Endurance",
           "text": "Gain an additional Hit Point slot at character creation.",
           "automation": {
@@ -916,6 +947,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -1080,6 +1115,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -1283,6 +1322,10 @@
       "heritage": [
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -1447,6 +1490,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -1579,6 +1626,11 @@
         },
         {
           "source": "Ancestry - Simiah (second)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Simiah",
+            "slot": "second"
+          },
           "name": "Nimble",
           "text": "Gain a permanent +1 bonus to your Evasion at character creation.",
           "automation": {
@@ -1707,12 +1759,21 @@
       "heritage": [
         {
           "source": "Ancestry - Giant (second)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Giant",
+            "slot": "second"
+          },
           "name": "Reach",
           "text": "Treat any weapon, ability, spell, or other feature that has a Melee range as though it has a Very Close range instead.",
           "instanceId": "heritage-1"
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -1877,6 +1938,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -2076,6 +2141,10 @@
       "heritage": [
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -2240,6 +2309,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -2372,6 +2445,11 @@
         },
         {
           "source": "Ancestry - Galapa (second)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Galapa",
+            "slot": "second"
+          },
           "name": "Retract",
           "text": "**Mark a Stress** to retract into your shell. While in your shell, you have resistance to physical damage, you have disadvantage on action rolls, and you can’t move.",
           "automation": {
@@ -2607,6 +2685,11 @@
       "heritage": [
         {
           "source": "Ancestry - Galapa (second)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Galapa",
+            "slot": "second"
+          },
           "name": "Retract",
           "text": "**Mark a Stress** to retract into your shell. While in your shell, you have resistance to physical damage, you have disadvantage on action rolls, and you can’t move.",
           "automation": {
@@ -2740,6 +2823,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -2904,6 +2991,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -3103,6 +3194,10 @@
       "heritage": [
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Change Shape",
           "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
           "automation": {
@@ -3267,6 +3362,10 @@
         },
         {
           "source": "Transformation - Shapeshifter",
+          "origin": {
+            "kind": "transformation",
+            "name": "Shapeshifter"
+          },
           "name": "Only Skin Deep",
           "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
           "automation": {
@@ -3399,6 +3498,11 @@
         },
         {
           "source": "Ancestry - Galapa (first)",
+          "origin": {
+            "kind": "ancestry",
+            "name": "Galapa",
+            "slot": "first"
+          },
           "name": "Shell",
           "text": "Gain a bonus to your damage thresholds equal to your Proficiency.",
           "automation": {

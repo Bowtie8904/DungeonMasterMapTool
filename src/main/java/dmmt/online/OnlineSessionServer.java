@@ -2959,13 +2959,12 @@ public final class OnlineSessionServer {
                             if (inviter == null || !"gain".equals(gain.operation())) continue;
                             String reported = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.reported());
                             String applied = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.applied());
-                            // A claim rule's own report step that names the gain (Share the Burden: "...; Caster gained 1 Hope.")
-                            // carries no structure yet: its "gained N Hope" is still corrected in the text, as before (TX2c/TX3).
-                            String reportedPart = "gained " + gain.reported() + " " + TextTemplates.trackNoun(gain.track(), gain.reported());
-                            String appliedPart = "gained " + gain.applied() + " " + TextTemplates.trackNoun(gain.track(), gain.applied());
-                            lines.replaceAll(line -> line.equals(reported) ? applied
-                                    : "hope".equals(gain.track()) && line.contains(inviter.getName()) ? line.replace(reportedPart, appliedPart) : line);
+                            lines.replaceAll(line -> line.equals(reported) ? applied : line);
                         }
+                        // Task TX4: a claim rule's own report step that states the gain (Share the Burden: "...; Caster gained 1 Hope.")
+                        // is restated from its template and values with the applied amount (AutomationBatch.LineCorrection).
+                        for (AutomationBatch.LineCorrection correction : batch.lineCorrections())
+                            lines.replaceAll(line -> line.equals(correction.reported()) ? correction.applied() : line);
                     }
                     if (i < postedLines.size()) lines.addAll(postedLines.get(i));
                     if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
@@ -4341,7 +4340,7 @@ public final class OnlineSessionServer {
      * kept value adds within the die's recovery and the recoverable track, the report's line shows both results and who rerolled, and
      * the die is marked used. Returns v1's action report lines.
      */
-    private static List<String> applyRestDieReroll(ObjectNode message, ObjectNode die, int rolled, Campaign.Actor recipient,
+    static List<String> applyRestDieReroll(ObjectNode message, ObjectNode die, int rolled, Campaign.Actor recipient,
                                                    ObjectNode recipientSheet, String featureName, String rollerName) {
         int previous = die.path("value").asInt();
         int kept = Math.max(previous, rolled);
@@ -4349,6 +4348,16 @@ public final class OnlineSessionServer {
         String[] lines = message.path("text").asText().split("\n", -1);
         int line = die.path("line").asInt() + 2;
         if (line >= lines.length) throw new IllegalArgumentException("That downtime die is not visible on the report.");
+        // Task TX4: a die with its structured line is restated from it; the text edits below are read only for the dice of reports
+        // stored before (legacy, no "text").
+        ObjectNode structured = die.get("text") instanceof ObjectNode text ? restDieText(text) : null;
+        String prefix = null;
+        if (structured != null) {
+            String shown = restDieLine(structured);
+            if (!lines[line].endsWith(shown)) throw new IllegalArgumentException("That downtime die is not visible on the report.");
+            prefix = lines[line].substring(0, lines[line].length() - shown.length());
+        }
+        ObjectNode values = structured == null ? null : (ObjectNode) structured.get("values");
         int applied = improvement;
         if (die.has("resource")) {
             ObjectNode track = requireTrack(recipientSheet, die.path("resource").asText());
@@ -4358,14 +4367,25 @@ public final class OnlineSessionServer {
             track.put("on", track.path("on").asInt() - applied);
             die.put("recovery", Math.max(0, die.path("recovery").asInt() - applied));
             int beforeClear = die.path("cleared").asInt();
-            lines[line] = lines[line].replaceFirst("(clears|cleared) " + beforeClear + "\\b", "$1 " + (beforeClear + applied));
+            if (values != null) {
+                if (values.has("cleared")) values.put("cleared", String.valueOf(beforeClear + applied));
+            } else lines[line] = lines[line].replaceFirst("(clears|cleared) " + beforeClear + "\\b", "$1 " + (beforeClear + applied));
             die.put("cleared", beforeClear + applied);
         } else if (improvement > 0) {
-            var clears = java.util.regex.Pattern.compile("clears (\\d+)").matcher(lines[line]);
-            if (clears.find()) lines[line] = clears.replaceFirst("clears " + (Integer.parseInt(clears.group(1)) + improvement));
+            if (values != null) {
+                if (values.has("cleared")) values.put("cleared", String.valueOf(Integer.parseInt(values.path("cleared").asText()) + improvement));
+            } else {
+                var clears = java.util.regex.Pattern.compile("clears (\\d+)").matcher(lines[line]);
+                if (clears.find()) lines[line] = clears.replaceFirst("clears " + (Integer.parseInt(clears.group(1)) + improvement));
+            }
         }
-        lines[line] = lines[line].replaceFirst(java.util.regex.Pattern.quote(die.path("expression").asText() + " = " + previous) + "(?![\\d/])",
-                java.util.regex.Matcher.quoteReplacement(die.path("expression").asText() + " = " + previous + "/" + rolled + ", kept " + kept));
+        String rerolled = previous + "/" + rolled + ", kept " + kept;
+        if (values != null) {
+            values.put("roll", rerolled);
+            lines[line] = prefix + restDieLine(structured);
+            die.set("text", structured);
+        } else lines[line] = lines[line].replaceFirst(java.util.regex.Pattern.quote(die.path("expression").asText() + " = " + previous) + "(?![\\d/])",
+                java.util.regex.Matcher.quoteReplacement(die.path("expression").asText() + " = " + rerolled));
         lines[line] += " (" + featureName + ": " + rollerName + ")";
         die.put("value", kept).put("used", true);
         message.put("text", String.join("\n", lines));
@@ -4384,6 +4404,30 @@ public final class OnlineSessionServer {
             report.add(TextCatalog.sharedText("rest.reroll.noImprovement"));
         }
         return report;
+    }
+
+    /**
+     * Task TX4: a rest die's structured report line ({@code RestDieText} in rest.ts), checked and copied: a template of at most 1000
+     * characters and its values {@code roll} (the die's shown result) and optional {@code cleared} (a whole number), or null.
+     */
+    static ObjectNode restDieText(JsonNode raw) {
+        if (!(raw instanceof ObjectNode text) || !text.path("template").isTextual() || text.path("template").asText().length() > 1000
+                || !(text.path("values") instanceof ObjectNode values)) return null;
+        for (var entry : values.properties())
+            if (!Set.of("roll", "cleared").contains(entry.getKey()) || !entry.getValue().isTextual()) return null;
+        if (!values.path("roll").isTextual() || values.path("roll").asText().length() > 100
+                || values.has("cleared") && !values.path("cleared").asText().matches("\\d{1,4}")) return null;
+        ObjectNode copy = MAPPER.createObjectNode().put("template", text.path("template").asText());
+        ObjectNode filled = copy.putObject("values").put("roll", values.path("roll").asText());
+        if (values.has("cleared")) filled.put("cleared", values.path("cleared").asText());
+        return copy;
+    }
+
+    /** Task TX4: the report line a rest die's structured line fills to. */
+    static String restDieLine(ObjectNode text) {
+        Map<String, Object> values = new java.util.LinkedHashMap<>();
+        text.path("values").properties().forEach(entry -> values.put(entry.getKey(), entry.getValue().asText()));
+        return TextTemplates.format(text.path("template").asText(), values);
     }
 
     void broadcastChatUpdate(ObjectNode message) {
@@ -5587,6 +5631,9 @@ public final class OnlineSessionServer {
         JsonNode sheet = MAPPER.readTree(stored);
         if (!(sheet instanceof ObjectNode object))
             throw new IOException("Invalid stored sheet");
+        // Task TX4 (legacy reads of sheets stored before it): feature rows get their origins, a named Vulnerable effect its marker.
+        FeatureOrigins.fillLegacy(object);
+        OnlineTokenConditions.markLegacyVulnerable(object);
         refreshCatalogSheet(object);
         SpecialCardActions.migrateVitality(object);
         if (operation != null) {
@@ -6508,8 +6555,12 @@ public final class OnlineSessionServer {
                     if (!expression.replaceAll("\\s", "").matches("(?i)\\d*d\\d+(?:[+-]\\d+)*") || !raw.path("value").isInt()
                             || raw.path("value").asInt() < 0 || line < 0)
                         throw new IllegalArgumentException("Invalid downtime die.");
-                    if (line + 2 >= lines.length || !lines[line + 2].contains(expression + " = " + raw.path("value").asInt())) continue;
+                    // Task TX4: a die is kept when its structured line fills to the report line it names (the line's end, after the
+                    // report's bullet); a die without one, or whose line is not shown (clipped), cannot be rerolled.
+                    ObjectNode dieText = restDieText(raw.path("text"));
+                    if (dieText == null || line + 2 >= lines.length || !lines[line + 2].endsWith(restDieLine(dieText))) continue;
                     ObjectNode die = dice.addObject().put("line", line).put("expression", expression).put("value", raw.path("value").asInt());
+                    die.set("text", dieText);
                     if (raw.has("resource")) {
                         String resource = raw.path("resource").asText();
                         if (!List.of("hp", "stress", "armor").contains(resource) || !raw.path("recovery").isInt()

@@ -64,10 +64,11 @@ final class AutomationBatch {
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
                   List<InviterGain> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
-                  List<Borrowing> borrowings, List<Help> helps, List<AncestryChange> ancestries, List<RestReroll> restRerolls) {
+                  List<Borrowing> borrowings, List<Help> helps, List<AncestryChange> ancestries, List<RestReroll> restRerolls,
+                  List<LineCorrection> lineCorrections) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
             this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         }
     }
 
@@ -115,7 +116,16 @@ final class AutomationBatch {
      * line names (the live sheet capped it). Task TX2a: the host rebuilds that report line from these fields (TextTemplates), it does
      * not edit the shown text.
      */
-    record InviterGain(String track, String operation, int reported, int applied) { }
+    record InviterGain(String track, String operation, int reported, int applied, int index) {
+        InviterGain at(int operation) { return new InviterGain(track, this.operation, reported, applied, operation); }
+    }
+
+    /**
+     * Task TX4: a claimant's report line {@code reported} that states a change of the inviting character's track the live sheet applied
+     * differently, and the line {@code applied} restated from the report step's template and values with the applied amount (the
+     * report operation's {@code template}, {@code values} and {@code changes}), never by editing the shown text.
+     */
+    record LineCorrection(String reported, String applied) { }
 
     record Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp, Invite invite) {
         Message(String title, List<String> lines, ObjectNode rollSource) { this(title, lines, rollSource, null, null); }
@@ -341,6 +351,7 @@ final class AutomationBatch {
         List<List<String>> postedReports = new ArrayList<>();
         // Task G3c: {staged, applied} Hope of a claim's gain for the inviting character, when its live sheet capped it differently.
         List<InviterGain> inviterGains = new ArrayList<>();
+        List<LineCorrection> lineCorrections = new ArrayList<>();
         // Task H1: rolls the batch posts again without some of their dice (repostRoll).
         List<ObjectNode> reposted = new ArrayList<>();
         for (int r = 0; r < runs.size(); r++) postedReports.add(new ArrayList<>());
@@ -375,8 +386,10 @@ final class AutomationBatch {
             switch (type) {
                 case "spend", "change" -> {
                     // Pool and state writes are checked from the running source of the operation's own run (F1 multi-run batches).
+                    int gainsBefore = inviterGains.size();
                     validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, run.source(),
                             claim == null ? null : claim.sourceActorId(), inviterGains);
+                    for (int g = gainsBefore; g < inviterGains.size(); g++) inviterGains.set(g, inviterGains.get(g).at(i));
                     if (claim == null) reports.addAll(targetArmorCleared(op, type, sheets, actorId, nextFear, disabledActors));
                 }
                 case "changeFear" -> {
@@ -709,9 +722,11 @@ final class AutomationBatch {
                 case "helpAlly" -> helps.add(help(op, operations, runStart, i, run, sheets, sourceMetadata, posted, sourceKey,
                         rulesOfSource, claim != null, helps.isEmpty(), actorId));
                 case "report" -> {
-                    closed(op, Set.of("type", "source", "text"), Set.of("type", "source", "text"));
+                    closed(op, Set.of("type", "source", "text", "template", "values", "changes"), Set.of("type", "source", "text"));
                     sourceKey(op, sourceMetadata, actorId);
-                    reports.add(text(op.path("text"), "report text", 0, 1000));
+                    String reported = text(op.path("text"), "report text", 0, 1000);
+                    reports.add(reported);
+                    reportCorrection(op, i, operations, reported, inviterGains, actorId).ifPresent(lineCorrections::add);
                 }
                 case "rollModifier", "rollOutcome", "dualityDice", "rollReward" -> {
                     int from = runPosted.size();
@@ -751,7 +766,39 @@ final class AutomationBatch {
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
         return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages,
                 postedReports.stream().map(List::copyOf).toList(), inviterGains, List.copyOf(reposted), List.copyOf(countdowns),
-                List.copyOf(hostRolls), List.copyOf(borrowings), List.copyOf(helps), List.copyOf(ancestries), List.copyOf(restRerolls));
+                List.copyOf(hostRolls), List.copyOf(borrowings), List.copyOf(helps), List.copyOf(ancestries), List.copyOf(restRerolls),
+                List.copyOf(lineCorrections));
+    }
+
+    /**
+     * Task TX4: a report operation's structured form ({@code template}, its {@code values} and {@code changes}: placeholder -> how many
+     * operations back the {@code change} it states is), checked to fill to the operation's text. When a stated change is a gain of the
+     * inviting character the live sheet applied differently, the line restated with the applied amount.
+     */
+    private static java.util.Optional<LineCorrection> reportCorrection(JsonNode op, int index, JsonNode operations, String reported,
+                                                                      List<InviterGain> inviterGains, String actorId) {
+        if (!op.has("template") && !op.has("values") && !op.has("changes")) return java.util.Optional.empty();
+        String template = text(op.path("template"), "report template", 0, 1000);
+        ObjectNode values = object(op.path("values"), "report values");
+        ObjectNode changes = object(op.path("changes"), "report changes");
+        if (values.size() > 100 || changes.isEmpty() || changes.size() > 100) reject(400, "Invalid report values.", actorId);
+        Map<String, Object> filled = new LinkedHashMap<>();
+        values.properties().forEach(entry -> filled.put(entry.getKey(), text(entry.getValue(), "report value", 0, 1000)));
+        if (!TextTemplates.format(template, filled).equals(reported)) reject(400, "The report text does not match its template.", actorId);
+        Map<String, Object> applied = new LinkedHashMap<>(filled);
+        boolean differs = false;
+        for (var entry : changes.properties()) {
+            if (!filled.containsKey(entry.getKey())) reject(400, "A report change names no value of its text.", actorId);
+            int back = boundedInt(entry.getValue(), "report change", 1, index, actorId);
+            if (!"change".equals(operations.path(index - back).path("type").asText()))
+                reject(400, "A report change must name a change operation.", actorId);
+            for (InviterGain gain : inviterGains)
+                if (gain.index() == index - back && "gain".equals(gain.operation())) {
+                    applied.put(entry.getKey(), String.valueOf(gain.applied()));
+                    differs = true;
+                }
+        }
+        return differs ? java.util.Optional.of(new LineCorrection(reported, TextTemplates.format(template, applied))) : java.util.Optional.empty();
     }
 
     /**
@@ -1309,7 +1356,7 @@ final class AutomationBatch {
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
             if (!foreign) checkAfter(op.path("after"), next, "resource", actorId);
             else if (amountTrack && (int) (next - current) != (int) op.path("amount").asDouble())
-                inviterGains.add(new InviterGain(target, type.equals("spend") ? "spend" : op.path("operation").asText(), (int) op.path("amount").asDouble(), (int) (next - current)));
+                inviterGains.add(new InviterGain(target, type.equals("spend") ? "spend" : op.path("operation").asText(), (int) op.path("amount").asDouble(), (int) (next - current), -1));
             if (target.equals("gold")) {
                 if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
                 sheet.put("gold", (long) next);

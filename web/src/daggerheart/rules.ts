@@ -13,6 +13,7 @@ import { applyCompanionTraining, buildCompanion, companionChoiceProblems, compan
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds, syncAutomationState } from './automation-state';
+import { featureOrigin, type FeatureOrigin } from './feature-origin';
 import { grantedWeaponName } from './generated-weapon';
 import type { Automation } from '../automation-v2/v1-types';
 
@@ -47,15 +48,16 @@ export function setTransformation(d: RulesData, c: CharacterSheet, name: string,
   if (single && !ancestryFeatureChoices(d.ancestries, c.ancestry).some((f) => f.name === ancestryFeature)) throw new Error('Choose the ancestry feature to retain.');
   if (single || c.ancestryFeature) replaceAncestry(d.ancestries, c, c.ancestry, single ? ancestryFeature : undefined);
   if (c.transformation !== entry?.name) {
-    const old = c.heritage.filter((f) => f.source.startsWith(TRANSFORMATION_SOURCE)).map((f) => f.name);
+    const old = c.heritage.filter((f) => featureOrigin(f)?.kind === 'transformation').map((f) => f.name);
     c.effects = c.effects.filter((e) => !old.some((name) => e.source === name || e.source?.startsWith(`${name} - `)));
   }
-  const retained = c.transformation === entry?.name ? c.heritage.filter((f) => f.source.startsWith(TRANSFORMATION_SOURCE)) : [];
-  c.heritage = c.heritage.filter((f) => !f.source.startsWith(TRANSFORMATION_SOURCE));
+  const retained = c.transformation === entry?.name ? c.heritage.filter((f) => featureOrigin(f)?.kind === 'transformation') : [];
+  c.heritage = c.heritage.filter((f) => featureOrigin(f)?.kind !== 'transformation');
   c.transformation = entry?.name;
   const added: Feature[] = [];
-  if (entry?.automation) added.push({ source: `${TRANSFORMATION_SOURCE}${entry.name}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
-  for (const f of entry?.features ?? []) added.push(toFeature(`${TRANSFORMATION_SOURCE}${entry!.name}`, f));
+  const origin: FeatureOrigin | undefined = entry && { kind: 'transformation', name: entry.name };
+  if (entry?.automation) added.push({ source: `${TRANSFORMATION_SOURCE}${entry.name}`, origin, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+  for (const f of entry?.features ?? []) added.push(toFeature(`${TRANSFORMATION_SOURCE}${entry!.name}`, f, origin));
   carryInstanceIds(retained, added);
   c.heritage.push(...added);
   if (c.mancer?.choices) c.mancer.choices.transformation = entry?.name;
@@ -74,7 +76,7 @@ export function ancestryFeatureChoices(entries: CompendiumEntry[], ancestry: str
   return names.flatMap((name, i) => {
     const entry = entries.find((e) => e.name === name);
     return (entry?.features ?? []).flatMap((f, j) => names.length > 1 && i !== j ? []
-      : [toFeature(`Ancestry - ${name} (${j === 0 ? 'first' : 'second'})`, f)]);
+      : [toFeature(`Ancestry - ${name} (${j === 0 ? 'first' : 'second'})`, f, { kind: 'ancestry', name, slot: j === 0 ? 'first' : 'second' })]);
   });
 }
 
@@ -83,8 +85,8 @@ export function replaceAncestry(entries: CompendiumEntry[], c: CharacterSheet, a
   if (!choices.length || (feature !== undefined && !choices.some((f) => f.name === feature))) throw new Error('Choose a valid ancestry and feature.');
   const next = feature ? choices.filter((f) => f.name === feature) : choices;
   const entry = entries.find((e) => e.name === ancestry);
-  if (!feature && entry?.automation) next.push({ source: `Ancestry - ${ancestry}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
-  const old = c.heritage.filter((f) => f.source.startsWith('Ancestry - '));
+  if (!feature && entry?.automation) next.push({ source: `Ancestry - ${ancestry}`, origin: { kind: 'ancestry', name: ancestry }, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+  const old = c.heritage.filter((f) => featureOrigin(f)?.kind === 'ancestry');
   carryInstanceIds(old, next);
   const removed = old.filter((f) => !next.some((n) => n.name === f.name)).map((f) => f.name);
   c.effects = c.effects.filter((e) => !removed.some((name) => e.source === name || e.source?.startsWith(`${name} - `)));
@@ -97,7 +99,7 @@ export function replaceAncestry(entries: CompendiumEntry[], c: CharacterSheet, a
       c[stat].on = Math.min(c[stat].on, c[stat].slots);
     }
   }
-  c.heritage = [...c.heritage.filter((f) => !f.source.startsWith('Ancestry - ')), ...next];
+  c.heritage = [...c.heritage.filter((f) => featureOrigin(f)?.kind !== 'ancestry'), ...next];
   c.ancestry = ancestry;
   c.ancestryFeature = feature;
   if (c.testingBuild) {
@@ -306,10 +308,11 @@ export function creationIgnoresWeaponBurden(d: RulesData, ch: CreationChoices): 
   return findClass(d, ch.className)?.features?.some(f => ignoresBurden(f.automation)) ?? false;
 }
 
-function toFeature(source: string, f: { name: string; text: string; type?: string; automation?: Automation }): Feature {
+/** A feature row (task TX4: `origin` says where it comes from; `source` is only shown). */
+function toFeature(source: string, f: { name: string; text: string; type?: string; automation?: Automation }, origin?: FeatureOrigin): Feature {
   const hope = f.type === 'hope';
   const cost = hope ? Number(/spend (\d+) hope/i.exec(f.text)?.[1] ?? 3) : undefined;
-  return { source, name: f.name, text: f.text, hope: hope || undefined, cost, automation: f.automation };
+  return { source, ...origin && { origin }, name: f.name, text: f.text, hope: hope || undefined, cost, automation: f.automation };
 }
 
 function markSpellcast(c: CharacterSheet, trait?: string): void {
@@ -347,10 +350,11 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   syncBackgroundDetails(d.classes, c, ch.backgroundDetails);
   for (const t of c.traits) t.mod = ch.traits[t.name] ?? 0;
 
-  for (const f of cls.features ?? []) c.features.push(toFeature(f.type === 'hope' ? 'Hope feature' : `Class feature - ${cls.name}`, f));
+  for (const f of cls.features ?? []) c.features.push(toFeature(f.type === 'hope' ? 'Hope feature' : `Class feature - ${cls.name}`, f,
+    { kind: f.type === 'hope' ? 'hope' : 'class', name: cls.name }));
   const foundation = subclassCard(d, ch.subclass, 'foundation');
   c.subclass = shortSubclass(ch.subclass);
-  for (const f of foundation?.features ?? []) c.features.push(toFeature(`Subclass foundation - ${c.subclass}`, f));
+  for (const f of foundation?.features ?? []) c.features.push(toFeature(`Subclass foundation - ${c.subclass}`, f, { kind: 'subclass', name: c.subclass, stage: 'foundation' }));
   if (foundation?.features?.some(f => elementChoices(f.automation).length)) {
     const elements = foundation.features.flatMap(f => elementChoices(f.automation));
     if (!elements.includes(ch.element ?? '') && !prev?.testingCharacter) throw new Error('Choose your Elementalist element.');
@@ -373,17 +377,18 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   ancestryFeatures(d, ch).forEach((f, i) => {
     if (!f) return;
     const label = i === 0 ? 'first' : 'second';
-    const feature = 'source' in f ? f : toFeature(`Ancestry - ${i === 0 ? ch.ancestry : ch.ancestry2 || ch.ancestry} (${label})`, f);
+    const named = i === 0 ? ch.ancestry : ch.ancestry2 || ch.ancestry;
+    const feature = 'source' in f ? f : toFeature(`Ancestry - ${named} (${label})`, f, { kind: 'ancestry', name: named, slot: label as 'first' | 'second' });
     c.heritage.push(feature);
   });
   const ancestry = wholeAncestry(d, ch);
-  if (ancestry?.automation) c.heritage.push({ source: `Ancestry - ${ancestry.name}`, name: ancestry.name, text: ancestry.text ?? '', automation: ancestry.automation });
+  if (ancestry?.automation) c.heritage.push({ source: `Ancestry - ${ancestry.name}`, origin: { kind: 'ancestry', name: ancestry.name }, name: ancestry.name, text: ancestry.text ?? '', automation: ancestry.automation });
   c.community = ch.community;
-  for (const f of d.communities.find((e) => e.name === ch.community)?.features ?? []) c.heritage.push(toFeature(`Community - ${ch.community}`, f));
+  for (const f of d.communities.find((e) => e.name === ch.community)?.features ?? []) c.heritage.push(toFeature(`Community - ${ch.community}`, f, { kind: 'community', name: ch.community }));
 
   setTransformation(d, c, ch.transformation ?? '', ch.ancestryFeature);
   for (const entry of creationEntries(d, ch).filter((e) => e !== d.transformations.find((t) => t.name === ch.transformation))) {
-    if (entry.automation) c.features.push({ source: `Creation - ${entry.name}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+    if (entry.automation) c.features.push({ source: `Creation - ${entry.name}`, origin: { kind: 'creation', name: entry.name }, name: entry.name, text: entry.text ?? '', automation: entry.automation });
   }
 
   const unarmed = creationUnarmedWeapon(d, ch);
@@ -607,16 +612,17 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
         const stage = subclassStageOf(c);
         const next = STAGES[STAGES.indexOf(stage) + 1];
         const card = next ? subclassCard(d, `${c.className}: ${c.subclass}`, next) : undefined;
-        for (const f of card?.features ?? []) c.features.push(toFeature(`Subclass ${next} - ${c.subclass}`, f));
+        for (const f of card?.features ?? []) c.features.push(toFeature(`Subclass ${next} - ${c.subclass}`, f, { kind: 'subclass', name: c.subclass, stage: next }));
         break;
       }
       case 'multiclass': {
         const m = a.multiclass;
         const cls = m ? findClass(d, m.className) : undefined;
         if (!m || !cls) break;
-        for (const f of (cls.features ?? []).filter((x) => x.type !== 'hope')) c.features.push(toFeature(`Multiclass ${cls.name} - class feature`, f));
+        for (const f of (cls.features ?? []).filter((x) => x.type !== 'hope')) c.features.push(toFeature(`Multiclass ${cls.name} - class feature`, f, { kind: 'multiclass', name: cls.name }));
         const card = subclassCard(d, m.subclass, 'foundation');
-        for (const f of card?.features ?? []) c.features.push(toFeature(`Multiclass ${cls.name} - ${shortSubclass(m.subclass)} foundation`, f));
+        for (const f of card?.features ?? []) c.features.push(toFeature(`Multiclass ${cls.name} - ${shortSubclass(m.subclass)} foundation`, f,
+          { kind: 'multiclass', name: cls.name, subclass: shortSubclass(m.subclass), stage: 'foundation' }));
         markSpellcast(c, card?.spellcastTrait);
         if (!c.domains.includes(m.domain)) c.domains.push(m.domain);
         break;

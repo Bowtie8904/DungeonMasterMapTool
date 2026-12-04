@@ -1,6 +1,7 @@
 import type { CharacterSheet, CompanionChoices, CompanionTraining, Feature, RangerCompanion, Weapon } from './data';
 import type { DiceRoll } from './engine';
 import { hpHealingFloor } from './death';
+import { featureOrigin } from './feature-origin';
 import type { Automation } from '../automation-v2/v1-types';
 import { companionText } from '../automation-v2/required-texts';
 import type { CompanionText, CompanionTexts } from '../automation-v2/schema';
@@ -97,10 +98,12 @@ export function emptyCompanionChoices(): CompanionChoices {
 }
 
 export function companionStartLevel(c: CharacterSheet): number {
-  const source = c.features.find(f => companionDeclaration(f.automation))?.source ?? '';
-  if (!source.startsWith('Multiclass ')) return 1;
-  const record = c.levelUps?.find(r => r.advancements.some(a => a.multiclass && source.includes(a.multiclass.className)
-    && source.includes(a.multiclass.subclass.replace(/^[^:]+:\s*/, ''))));
+  // Task TX4: a companion from a multiclass subclass starts at the level of that multiclass (read from the row's origin).
+  const row = c.features.find(f => companionDeclaration(f.automation));
+  const origin = row && featureOrigin(row);
+  if (origin?.kind !== 'multiclass') return 1;
+  const record = c.levelUps?.find(r => r.advancements.some(a => a.multiclass && origin.name === a.multiclass.className
+    && origin.subclass === a.multiclass.subclass.replace(/^[^:]+:\s*/, '')));
   return record?.level ?? c.level;
 }
 

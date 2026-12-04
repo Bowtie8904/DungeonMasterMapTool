@@ -2,6 +2,7 @@
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
 import { CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, signed, tierOf } from './data';
+import { featureOrigin } from './feature-origin';
 import type { RollContribution, RollSource } from '../protocol';
 import { hpHealingFloor, syncDeathState } from './death';
 import { syncGeneratedWeapon } from './generated-weapon';
@@ -602,12 +603,12 @@ export function rollOptionSourceIndex(c: CharacterSheet, _targets: readonly stri
   return fallback < 0 ? Number.MAX_SAFE_INTEGER : fallback;
 }
 
+/** The name a feature row's rolls show as their origin: its entry's (task TX4: read from `origin`), else its source as written. */
 export function featureRollOrigin(c: CharacterSheet, f: Feature): string {
-  if (f.source === 'Hope feature') return c.className || f.source;
-  const multiclass = /^Multiclass (.+?) - (?:class feature|(.+) (?:foundation|specialization|mastery))$/.exec(f.source);
-  if (multiclass) return multiclass[2] || multiclass[1];
-  const origin = f.source.replace(/^(?:Ancestry|Community|Transformation|Class feature|Creation|Subclass (?:foundation|specialization|mastery)) - /, '');
-  return f.source.startsWith('Ancestry - ') ? origin.replace(/ \((?:first|second)\)$/, '') : origin;
+  const origin = featureOrigin(f);
+  if (origin?.kind === 'hope') return c.className || f.source;
+  if (origin?.kind === 'multiclass') return origin.subclass || origin.name || f.source;
+  return origin?.name ?? f.source;
 }
 
 /** Variables available to action texts. Undefined values leave their placeholder literal. */

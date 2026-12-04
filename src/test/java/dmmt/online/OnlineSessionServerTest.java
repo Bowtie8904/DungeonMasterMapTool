@@ -5162,6 +5162,47 @@ class OnlineSessionServerTest {
         assertFalse(said.path("text").asText().contains("gained 1 Hope"), said.path("text").asText());
     }
 
+    /**
+     * Task TX4: the claim rule's own report line is restated from the report operation's template and values, so a reworded report
+     * step still shows the Hope the caster really gained (the host no longer looks for "gained N Hope" in the text), and a report
+     * whose text does not fill from its template is refused.
+     */
+    @Test
+    void v2ShareTheBurdenRestatesARewordedClaimReportFromItsTemplate() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        compendiumDir = null;
+        JsonNode item = g3cFixture().path("cases").path(1);
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
+        assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
+        JsonNode report = lastInvitation();
+        ObjectNode caster = (ObjectNode) savedSheet("caster");
+        caster.withObject("/hope").put("on", 0);
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        String reworded = "Ally passes 2 Stress over; Caster takes +1 Hoffnung in return.";
+        java.util.function.UnaryOperator<ObjectNode> reword = batch -> {
+            for (JsonNode op : batch.path("operations"))
+                if ("report".equals(op.path("type").asText()))
+                    ((ObjectNode) op).put("text", reworded).put("template", "{from} passes {amount} Stress over; {to} takes +{hope} Hoffnung in return.");
+            ArrayNode lines = (ArrayNode) batch.path("reports").path(0).path("lines");
+            for (int i = 0; i < lines.size(); i++) if (lines.get(i).asText().startsWith("Transferred")) lines.set(i, MAPPER.getNodeFactory().textNode(reworded));
+            return batch;
+        };
+        ObjectNode mismatched = reword.apply(burdenClaim(item, report, "ally"));
+        for (JsonNode op : mismatched.path("operations"))
+            if ("report".equals(op.path("type").asText())) ((ObjectNode) op).put("text", "Something else entirely.");
+        assertEquals(400, automationBatchHttp(allyCookie, mismatched).statusCode());
+        var applied = automationBatchHttp(allyCookie, reword.apply(burdenClaim(item, report, "ally")));
+        assertEquals(200, applied.statusCode(), applied.body());
+        assertEquals(2, savedSheet("caster").path("hope").path("on").asInt());
+        JsonNode said = dmMessages.stream().filter(m -> m.path("text").asText().contains("passes 2 Stress")).reduce((a, b) -> b).orElseThrow();
+        assertTrue(said.path("text").asText().contains("Caster takes +2 Hoffnung in return."), said.path("text").asText());
+        assertFalse(said.path("text").asText().contains("+1 Hoffnung"), said.path("text").asText());
+    }
+
     @Test
     void v2ShareTheBurdenCannotBeClaimedByTheCasterItselfOrOfADisabledCaster() throws Exception {
         String allyCookie = allyCookie("ally-player");
@@ -5821,10 +5862,18 @@ class OnlineSessionServerTest {
         try {
             ObjectNode chat = MAPPER.createObjectNode().put("type", "chat").put("actorId", "target")
                     .put("text", "SHORT REST\nAlly\n• Tend to Wounds on self: clears 2 HP (1d4+1 = 2)");
-            chat.putArray("restDice").addObject().put("line", 0).put("expression", "1d4+1").put("value", 2)
+            ArrayNode restDice = chat.putArray("restDice");
+            ObjectNode restDie = restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2)
                     .put("resource", "hp").put("recovery", 4).put("cleared", 2);
+            // Task TX4: the die's line as data; a die without it (or whose line it does not fill to) is not kept.
+            restDie.putObject("text").put("template", "Tend to Wounds on self: clears {cleared} HP (1d4+1 = {roll})")
+                    .putObject("values").put("roll", "2").put("cleared", "2");
+            restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2);
+            restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2).putObject("text")
+                    .put("template", "Clear Stress: {roll}").putObject("values").put("roll", "2");
             targetWs.sendText(chat.toString(), true).join();
             JsonNode report = sourceInbox.next("chat");
+            assertEquals(1, report.path("restDice").size(), report.toString());
             // A stale value (the report shows 2) and a rule without the step are refused, changing nothing.
             assertEquals(409, automationBatchHttp(cookie, oasisRerollBatch("source", report, null, 3, 4)).statusCode());
             ObjectNode foreign = oasisRerollBatch("source", report, null, 2, 4).put("rule", "limits");

@@ -7,6 +7,7 @@ import dmmt.online.automation.CatalogSources;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /** Refreshes catalog-owned fields, keeping overrides and all mutable character state. */
 final class CatalogSheets {
@@ -17,6 +18,8 @@ final class CatalogSheets {
     }
 
     static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous) {
+        // Task TX4: rows are matched and renamed by their origins; rows stored before have theirs read from their source text.
+        FeatureOrigins.fillLegacy(sheet);
         for (ObjectNode file : files) {
             String category = file.path("category").asText();
             switch (category) {
@@ -70,12 +73,19 @@ final class CatalogSheets {
                             || row.path("name").equals(feature.path("name")));
                 if (exists) continue;
                 String source = learned.path("source").asText();
+                JsonNode learnedOrigin = FeatureOrigins.of(learned);
+                ObjectNode origin = learnedOrigin == null ? null : learnedOrigin.deepCopy();
                 boolean hope = "hope".equals(feature.path("type").asText());
                 if ("class".equals(entry.path("kind").asText())) {
-                    if (source.startsWith("Multiclass") && hope) continue;
-                    if (!source.startsWith("Multiclass")) source = hope ? "Hope feature" : "Class feature - " + entry.path("name").asText();
+                    boolean multiclass = "multiclass".equals(FeatureOrigins.kind(learned));
+                    if (multiclass && hope) continue;
+                    if (!multiclass) {
+                        source = hope ? "Hope feature" : "Class feature - " + entry.path("name").asText();
+                        origin = FeatureOrigins.origin(hope ? "hope" : "class").put("name", entry.path("name").asText());
+                    }
                 }
                 ObjectNode row = sheet.objectNode().put("source", source);
+                if (origin != null) row.set("origin", origin);
                 ObjectNode values = sheet.objectNode(); copy(feature, values, "name", "text", "automation");
                 copy(feature, row, "name", "text", "automation");
                 if (hope) row.put("hope", true).put("cost", 3);
@@ -122,17 +132,22 @@ final class CatalogSheets {
         for (String list : List.of("features", "heritage"))
             for (JsonNode feature : sheet.path(list))
                 if (feature instanceof ObjectNode row && category.equals(row.path("catalog").path("category").asText())
-                        && row.path("catalog").path("id").equals(entry.path("id"))) {
-                    String source = row.path("source").asText();
-                    if (source.startsWith("Multiclass ")) {
-                        int split = source.indexOf(" - ");
-                        if (split >= 0) row.put("source", "subclass".equals(entry.path("kind").asText())
-                                ? source.substring(0, split) + " - " + name + " " + entry.path("stage").asText()
-                                : "Multiclass " + name + " - class feature");
-                    } else if (source.contains(" - ")) {
-                        String suffix = source.endsWith(" (first)") ? " (first)" : source.endsWith(" (second)") ? " (second)" : "";
-                        row.put("source", source.substring(0, source.indexOf(" - ") + 3) + name + suffix);
+                        && row.path("catalog").path("id").equals(entry.path("id"))
+                        && FeatureOrigins.of(row) instanceof ObjectNode origin) {
+                    // Task TX4: the renamed entry's name goes into the row's origin, and the shown source is worded again from it.
+                    boolean subclass = "subclass".equals(entry.path("kind").asText());
+                    switch (origin.path("kind").asText()) {
+                        case "multiclass" -> {
+                            if (subclass) origin.put("subclass", name).put("stage", entry.path("stage").asText());
+                            else {
+                                origin.put("name", name);
+                                origin.remove(List.of("subclass", "stage"));
+                            }
+                        }
+                        default -> origin.put("name", name);
                     }
+                    String source = FeatureOrigins.sourceText(origin);
+                    if (source != null) row.put("source", source);
                 }
     }
 
@@ -212,14 +227,24 @@ final class CatalogSheets {
             JsonNode original = entry.has("_editorOriginal") ? entry.get("_editorOriginal") : entry;
             JsonNode link = row.path("catalog");
             boolean linked = category.equals(link.path("category").asText()) && link.path("id").equals(entry.path("id"));
-            String source = row.path("source").asText();
+            // Task TX4: an unlinked row is a candidate of the entry its origin names (never read from its shown source).
+            JsonNode origin = FeatureOrigins.of(row);
+            String kind = origin == null ? "" : origin.path("kind").asText();
             String oldName = original.path("name").asText();
-            boolean candidate = source.contains(oldName) || source.contains(entry.path("name").asText());
+            Set<String> names = new java.util.HashSet<>(List.of(oldName, entry.path("name").asText()));
+            boolean candidate = switch (category) {
+                case "ancestries" -> kind.equals("ancestry") && names.contains(origin.path("name").asText());
+                case "communities" -> kind.equals("community") && names.contains(origin.path("name").asText());
+                case "transformations" -> kind.equals("transformation") && names.contains(origin.path("name").asText());
+                default -> false;
+            };
             if ("classes".equals(category)) {
                 if ("subclass".equals(entry.path("kind").asText())) {
                     String shortName = oldName.replaceFirst("^[^:]+:\\s*", "");
-                    candidate = source.contains(shortName) && source.toLowerCase(Locale.ROOT).contains(entry.path("stage").asText());
-                } else candidate |= source.equals("Hope feature") && sheet.path("className").asText().equals(oldName);
+                    String rowSubclass = kind.equals("multiclass") ? origin.path("subclass").asText() : kind.equals("subclass") ? origin.path("name").asText() : "";
+                    candidate = !rowSubclass.isEmpty() && rowSubclass.equals(shortName) && origin.path("stage").asText().equals(entry.path("stage").asText());
+                } else candidate = (kind.equals("class") || kind.equals("multiclass") && !origin.has("subclass")) && names.contains(origin.path("name").asText())
+                        || kind.equals("hope") && (origin.has("name") ? names.contains(origin.path("name").asText()) : sheet.path("className").asText().equals(oldName));
             }
             if (!linked && (link.has("id") || !candidate)) continue;
             if (row.path("name").equals(entry.path("name")) || row.path("name").equals(original.path("name"))) {

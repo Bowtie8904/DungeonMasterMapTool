@@ -266,6 +266,9 @@
        },
        "featureId": "20f8a36e-7b84-3b81-b990-d1a61dbb5768"
       },
+      "origin": {
+       "kind": "hope"
+      },
       "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
       "automation": {
        "rules": [
@@ -345,6 +348,10 @@
         }
        },
        "featureId": "4fa3849a-b80f-3e5c-a2d6-d87d0a72a691"
+      },
+      "origin": {
+       "kind": "class",
+       "name": "Brawler"
       },
       "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
       "automation": {
@@ -504,6 +511,10 @@
        },
        "featureId": "02bd9617-d5a6-36e2-b4f7-efe60e79c731"
       },
+      "origin": {
+       "kind": "class",
+       "name": "Brawler"
+      },
       "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
       "automation": {
        "rules": [
@@ -639,6 +650,11 @@
        },
        "featureId": "b480738c-27f8-3b99-873c-03d9d8076ace"
       },
+      "origin": {
+       "kind": "subclass",
+       "name": "Juggernaut",
+       "stage": "foundation"
+      },
       "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
       "automation": {
        "rules": [
@@ -722,6 +738,11 @@
        },
        "featureId": "4765da0d-0d75-3356-8030-4541b335bbf0"
       },
+      "origin": {
+       "kind": "subclass",
+       "name": "Juggernaut",
+       "stage": "foundation"
+      },
       "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
       "automation": {
        "rules": [
@@ -790,6 +811,11 @@
        },
        "featureId": "38c04764-e2be-3bc9-8024-56b87cfb7b2d"
       },
+      "origin": {
+       "kind": "ancestry",
+       "name": "Faun",
+       "slot": "first"
+      },
       "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease."
      },
      {
@@ -845,6 +871,11 @@
         }
        },
        "featureId": "d2bbb109-0aa3-3d7e-b02f-d1d1a3765c94"
+      },
+      "origin": {
+       "kind": "ancestry",
+       "name": "Faun",
+       "slot": "second"
       },
       "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
       "automation": {
@@ -928,6 +959,10 @@
         }
        },
        "featureId": "bb7534dd-d0ba-3c36-a0a4-ded69f77070a"
+      },
+      "origin": {
+       "kind": "community",
+       "name": "Frostborne"
       },
       "text": "When you take a rest, you clear a Hit Point.",
       "automation": {
@@ -2104,6 +2139,9 @@
        },
        "featureId": "20f8a36e-7b84-3b81-b990-d1a61dbb5768"
       },
+      "origin": {
+       "kind": "hope"
+      },
       "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
       "automation": {
        "rules": [
@@ -2184,6 +2222,10 @@
         }
        },
        "featureId": "4fa3849a-b80f-3e5c-a2d6-d87d0a72a691"
+      },
+      "origin": {
+       "kind": "class",
+       "name": "Brawler"
       },
       "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
       "automation": {
@@ -2344,6 +2386,10 @@
        },
        "featureId": "02bd9617-d5a6-36e2-b4f7-efe60e79c731"
       },
+      "origin": {
+       "kind": "class",
+       "name": "Brawler"
+      },
       "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
       "automation": {
        "rules": [
@@ -2480,6 +2526,11 @@
        },
        "featureId": "b480738c-27f8-3b99-873c-03d9d8076ace"
       },
+      "origin": {
+       "kind": "subclass",
+       "name": "Juggernaut",
+       "stage": "foundation"
+      },
       "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
       "automation": {
        "rules": [
@@ -2564,6 +2615,11 @@
        },
        "featureId": "4765da0d-0d75-3356-8030-4541b335bbf0"
       },
+      "origin": {
+       "kind": "subclass",
+       "name": "Juggernaut",
+       "stage": "foundation"
+      },
       "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
       "automation": {
        "rules": [
@@ -2633,6 +2689,11 @@
        },
        "featureId": "38c04764-e2be-3bc9-8024-56b87cfb7b2d"
       },
+      "origin": {
+       "kind": "ancestry",
+       "name": "Faun",
+       "slot": "first"
+      },
       "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease.",
       "instanceId": "heritage-6"
      },
@@ -2689,6 +2750,11 @@
         }
        },
        "featureId": "d2bbb109-0aa3-3d7e-b02f-d1d1a3765c94"
+      },
+      "origin": {
+       "kind": "ancestry",
+       "name": "Faun",
+       "slot": "second"
       },
       "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
       "automation": {
@@ -2773,6 +2839,10 @@
         }
        },
        "featureId": "bb7534dd-d0ba-3c36-a0a4-ded69f77070a"
+      },
+      "origin": {
+       "kind": "community",
+       "name": "Frostborne"
       },
       "text": "When you take a rest, you clear a Hit Point.",
       "automation": {
@@ -3969,6 +4039,9 @@
        },
        "featureId": "20f8a36e-7b84-3b81-b990-d1a61dbb5768"
       },
+      "origin": {
+       "kind": "hope"
+      },
       "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
       "automation": {
        "rules": [
@@ -4049,6 +4122,10 @@
         }
        },
        "featureId": "4fa3849a-b80f-3e5c-a2d6-d87d0a72a691"
+      },
+      "origin": {
+       "kind": "class",
+       "name": "Brawler"
       },
       "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
       "automation": {
@@ -4209,6 +4286,10 @@
        },
        "featureId": "02bd9617-d5a6-36e2-b4f7-efe60e79c731"
       },
+      "origin": {
+       "kind": "class",
+       "name": "Brawler"
+      },
       "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
       "automation": {
        "rules": [
@@ -4345,6 +4426,11 @@
        },
        "featureId": "b480738c-27f8-3b99-873c-03d9d8076ace"
       },
+      "origin": {
+       "kind": "subclass",
+       "name": "Juggernaut",
+       "stage": "foundation"
+      },
       "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
       "automation": {
        "rules": [
@@ -4429,6 +4515,11 @@
        },
        "featureId": "4765da0d-0d75-3356-8030-4541b335bbf0"
       },
+      "origin": {
+       "kind": "subclass",
+       "name": "Juggernaut",
+       "stage": "foundation"
+      },
       "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
       "automation": {
        "rules": [
@@ -4498,6 +4589,11 @@
        },
        "featureId": "38c04764-e2be-3bc9-8024-56b87cfb7b2d"
       },
+      "origin": {
+       "kind": "ancestry",
+       "name": "Faun",
+       "slot": "first"
+      },
       "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease.",
       "instanceId": "heritage-6"
      },
@@ -4554,6 +4650,11 @@
         }
        },
        "featureId": "d2bbb109-0aa3-3d7e-b02f-d1d1a3765c94"
+      },
+      "origin": {
+       "kind": "ancestry",
+       "name": "Faun",
+       "slot": "second"
       },
       "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
       "automation": {
@@ -4638,6 +4739,10 @@
         }
        },
        "featureId": "bb7534dd-d0ba-3c36-a0a4-ded69f77070a"
+      },
+      "origin": {
+       "kind": "community",
+       "name": "Frostborne"
       },
       "text": "When you take a rest, you clear a Hit Point.",
       "automation": {
