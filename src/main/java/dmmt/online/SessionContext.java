@@ -30,6 +30,7 @@ final class SessionContext {
     private volatile TextCatalog texts;
 
     final ClientChannels channels;
+    final PlayerSessions players;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -42,6 +43,7 @@ final class SessionContext {
         this.assets = assets;
         this.host = host;
         this.channels = new ClientChannels(this);
+        this.players = new PlayerSessions(this);
     }
 
     Campaign campaign() {

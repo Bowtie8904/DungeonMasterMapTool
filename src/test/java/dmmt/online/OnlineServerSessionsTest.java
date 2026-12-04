@@ -23,10 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OnlineServerSessionsTest extends OnlineServerTestBase {
     @Test
     void rosterPingUpdatesOnlyWhenMateriallyDifferent() {
-        assertFalse(OnlineSessionServer.rosterPingChanged(40, 59));
-        assertTrue(OnlineSessionServer.rosterPingChanged(40, 60));
-        assertTrue(OnlineSessionServer.rosterPingChanged(-1, 0));
-        assertTrue(OnlineSessionServer.rosterPingChanged(0, -1));
+        assertFalse(PlayerSessions.rosterPingChanged(40, 59));
+        assertTrue(PlayerSessions.rosterPingChanged(40, 60));
+        assertTrue(PlayerSessions.rosterPingChanged(-1, 0));
+        assertTrue(PlayerSessions.rosterPingChanged(0, -1));
     }
 
     @Test
@@ -197,11 +197,11 @@ class OnlineServerSessionsTest extends OnlineServerTestBase {
 
     @Test
     void abandonedLoginReservationExpires() throws Exception {
-        assertEquals(30_000, server.loginReservationMillis);
-        server.loginReservationMillis = 500;
+        assertEquals(30_000, server.session().players.loginReservationMillis);
+        server.session().players.loginReservationMillis = 500;
         String cookie = cookie();
         assertTrue(availablePlayers().isEmpty());
-        Thread.sleep(server.loginReservationMillis + 200);
+        Thread.sleep(server.session().players.loginReservationMillis + 200);
         assertEquals(1, availablePlayers().size());
         assertEquals(200, login("secret").statusCode());
         assertThrows(Exception.class, () -> connect(cookie, new Inbox()));
@@ -228,11 +228,11 @@ class OnlineServerSessionsTest extends OnlineServerTestBase {
 
     @Test
     void cloudflareClientAddressIsTrustedOnlyFromLoopback() {
-        assertEquals("cf:2001:db8::1", OnlineSessionServer.loginClientAddress("127.0.0.1", " 2001:DB8::1 "));
-        assertEquals("cf:203.0.113.7", OnlineSessionServer.loginClientAddress("0:0:0:0:0:0:0:1", "203.0.113.7"));
-        assertEquals("192.168.1.20", OnlineSessionServer.loginClientAddress("192.168.1.20", "203.0.113.7"));
-        assertEquals("127.0.0.1", OnlineSessionServer.loginClientAddress("127.0.0.1", null));
-        assertEquals("127.0.0.1", OnlineSessionServer.loginClientAddress("127.0.0.1", "not an ip"));
+        assertEquals("cf:2001:db8::1", PlayerSessions.loginClientAddress("127.0.0.1", " 2001:DB8::1 "));
+        assertEquals("cf:203.0.113.7", PlayerSessions.loginClientAddress("0:0:0:0:0:0:0:1", "203.0.113.7"));
+        assertEquals("192.168.1.20", PlayerSessions.loginClientAddress("192.168.1.20", "203.0.113.7"));
+        assertEquals("127.0.0.1", PlayerSessions.loginClientAddress("127.0.0.1", null));
+        assertEquals("127.0.0.1", PlayerSessions.loginClientAddress("127.0.0.1", "not an ip"));
     }
 
     private HttpResponse<String> tunnelLogin(String player, String password, String clientIp) throws Exception {

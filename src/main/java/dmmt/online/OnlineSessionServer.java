@@ -178,7 +178,6 @@ public final class OnlineSessionServer {
     private final CampaignNotes notes;
     private final AssetRegistry assets;
     private final Host host;
-    private final LoginRateLimiter limiter;
     private final HostCatalog hostCatalog;
     // Per request thread: the HTTP or WebSocket handler that set it.
     private final ThreadLocal<SheetOperation> sheetOperation = new ThreadLocal<>();
@@ -187,16 +186,10 @@ public final class OnlineSessionServer {
     private final Object handoutsLock = new Object();
     // Guarded by handoutsLock.
     private CampaignHandouts handouts;
-    private final SecureRandom secureRandom = new SecureRandom();
-    private final String dmCompendiumToken = UUID.randomUUID() + "-" + UUID.randomUUID();
     // Used under this (roll handlers); java.util.Random is thread-safe anyway.
     private final Random diceRandom = new Random();
-    // Concurrent map; compound updates happen under this.
-    private final Map<String, String> sessions = new ConcurrentHashMap<>();
     // Guarded by this.
-    private final ChatActionReports chatActions = new ChatActionReports();
-    // Guarded by this (handleLogin, onConnect, onDisconnect, kick, stop).
-    private final Map<String, LoginClaim> loginClaims = new HashMap<>();
+    final ChatActionReports chatActions = new ChatActionReports();
     // Concurrent set.
     private final Set<String> sessionRolls = ConcurrentHashMap.newKeySet();
     // Guarded by this (onRoll and completeRoll, which onRoll calls).
@@ -206,10 +199,8 @@ public final class OnlineSessionServer {
             return size() > 512;
         }
     };
-    /** How long an unconnected login keeps its player reserved; volatile, tests shorten it instead of waiting the full time. */
-    volatile long loginReservationMillis = LOGIN_RESERVATION_MILLIS;
     // Volatile: written under this, read anywhere.
-    private volatile boolean paused;
+    volatile boolean paused;
     // Volatile: the last audio state, written under this, read on connect.
     private volatile String audioJson;
     // Written under this and the lifecycle lock (start, stop); isRunning() and port() read it without a lock.
@@ -217,7 +208,7 @@ public final class OnlineSessionServer {
     /** Serializes {@link #start()} and {@link #stop()}; taken before the server's own monitor. */
     private final Object lifecycle = new Object();
     // Guarded by this.
-    private final Map<String, MapChannel> channels = new LinkedHashMap<>();
+    final Map<String, MapChannel> channels = new LinkedHashMap<>();
     /**
      * Explicit player map assignments; players without one (or whose map is not published) use {@link #defaultMapKey}.
      * Guarded by this.
@@ -241,21 +232,8 @@ public final class OnlineSessionServer {
             return size() > 512;
         }
     };
-    // Guarded by this.
-    private final Map<String, Long> publishedRosterPing = new HashMap<>();
-    // Concurrent map; grants are created and revoked under this.
-    private final Map<String, DmSheetGrant> dmSheetGrants = new ConcurrentHashMap<>();
-    /**
-     * The DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
-     * dropped on stop; only loopback connections that present it are accepted. Its connections are kept apart from
-     * {@link #clients}: they are no player, so they never count for the roster, {@code maxPlayers} or login claims.
-     * Volatile: set when hosting starts, cleared by stop().
-     */
-    private volatile String dmChatToken;
     // Written under this and the lifecycle lock (start, stop).
     private ScheduledExecutorService pinger;
-    // Guarded by this (pingClients).
-    private long pingCounter;
     /**
      * Removals already told about, by actor and feature (a sheet is hydrated many times before its next save drops the row).
      * Concurrent set.
@@ -325,11 +303,6 @@ public final class OnlineSessionServer {
         return operation.catalogs;
     }
 
-    private record LoginClaim(String token, long expiresAt) {
-    }
-
-    static final long LOGIN_RESERVATION_MILLIS = 30_000;
-
     /** Published state of one map; players assigned to the same map share its sequence, delta log and measurements. */
     private static final class MapChannel {
         final String key;
@@ -346,64 +319,25 @@ public final class OnlineSessionServer {
         }
     }
 
-    private record DmSheetGrant(String actorId, String ownerId) { }
-
-    public synchronized String dmSheetUrl(String actorId) {
-        Campaign.Actor actor = campaign() == null ? null : campaign().actor(actorId);
-        if (!isRunning() || actor == null || campaign().player(actor.getOwnerId()) == null)
-            throw new IllegalArgumentException("Start hosting this actor's campaign and assign it to a player before opening its sheet.");
-        String token = UUID.randomUUID().toString();
-        dmSheetGrants.put(token, new DmSheetGrant(actorId, actor.getOwnerId()));
-        return "http://127.0.0.1:" + port() + "/sheet/" + actorId + "?dm-sheet=1#" + token;
+    public String dmSheetUrl(String actorId) {
+        return session.players.dmSheetUrl(actorId);
     }
 
-    public synchronized void revokeDmSheet(String url) {
-        String token = URI.create(url).getFragment();
-        DmSheetGrant grant = dmSheetGrants.remove(token);
-        if (grant == null) return;
-        for (OnlineClient client : new ArrayList<>(session.channels.clients.values()))
-            if (token.equals(client.dmToken)) session.channels.closeAfterFlush(client.ctx, 1001, "DM sheet closed");
-    }
-
-    private DmSheetGrant dmSheetGrant(String address, String token) {
-        if (!("127.0.0.1".equals(address) || "::1".equals(address) || "0:0:0:0:0:0:0:1".equals(address)))
-            return null;
-        DmSheetGrant grant = token == null ? null : dmSheetGrants.get(token);
-        Campaign.Actor actor = grant == null || campaign() == null ? null : campaign().actor(grant.actorId());
-        return actor != null && grant.ownerId().equals(actor.getOwnerId())
-                && campaign().player(grant.ownerId()) != null ? grant : null;
+    public void revokeDmSheet(String url) {
+        session.players.revokeDmSheet(url);
     }
 
     static final int DM_CHAT_HISTORY = 200;
 
     /** A local-only capability for the DM's embedded chat page; never include this URL in invite links or snapshots. */
     public String dmChatUrl() {
-        String token = dmChatToken;
-        if (!isRunning() || token == null) throw new IllegalStateException("Start hosting a campaign before opening the chat.");
-        return "http://127.0.0.1:" + port() + "/?dm-chat=1#" + token;
+        return session.players.dmChatUrl();
     }
 
     /** Whether a connection from {@code address} presenting {@code token} is the hosting DM's chat page. */
     boolean dmChatAuthorized(String address, String token) {
-        String expected = dmChatToken;
-        if (expected == null || token == null || address == null) return false;
-        if (!("127.0.0.1".equals(address) || "::1".equals(address) || "0:0:0:0:0:0:0:1".equals(address))) return false;
-        return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
+        return session.players.dmChatAuthorized(address, token);
     }
-
-    private boolean isDmChat(Context ctx) {
-        String authorization = ctx.header("Authorization");
-        return authorization != null && authorization.startsWith("Bearer ")
-                && dmChatAuthorized(ctx.req().getRemoteAddr(), authorization.substring(7));
-    }
-
-    private String newDmChatToken() {
-        byte[] bytes = new byte[32];
-        secureRandom.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    static final long PING_INTERVAL_SECONDS = 3;
 
     public OnlineSessionServer(Config config, Campaign campaign, CampaignStore store, AssetRegistry assets, Host host) {
         this.session = new SessionContext(this, config, campaign, store, assets, host);
@@ -415,7 +349,6 @@ public final class OnlineSessionServer {
                 .stream().mapToLong(m -> m.path("id").asLong()).max().orElse(0));
         this.assets = assets;
         this.host = host;
-        this.limiter = new LoginRateLimiter(config.loginMaxFailures(), config.loginLockoutSeconds() * 1000L);
     }
 
     // ---- lifecycle ----
@@ -439,9 +372,9 @@ public final class OnlineSessionServer {
         session.texts(snapshot);
         TextCatalog.useHosting(snapshot);
         session.channels.sessionId = UUID.randomUUID().toString();
-        dmSheetGrants.clear();
+        session.players.dmSheetGrants.clear();
         session.channels.dmChatClients.clear();
-        dmChatToken = newDmChatToken();
+        session.players.dmChatToken = session.players.newDmChatToken();
         sessionRolls.clear();
         Javalin javalin = Javalin.create(cfg -> {
             cfg.showJavalinBanner = false;
@@ -458,9 +391,9 @@ public final class OnlineSessionServer {
                         public void doFilter(ServletRequest req, ServletResponse res,
                                              FilterChain chain) throws IOException, ServletException {
                             HttpServletRequest request = (HttpServletRequest) req;
-                            if (playerOf(cookieValue(request.getHeader("Cookie"))) == null
-                                    && dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) == null
-                                    && !dmChatAuthorized(request.getRemoteAddr(), request.getParameter("dm-chat"))) {
+                            if (session.players.playerOf(PlayerSessions.cookieValue(request.getHeader("Cookie"))) == null
+                                    && session.players.dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) == null
+                                    && !session.players.dmChatAuthorized(request.getRemoteAddr(), request.getParameter("dm-chat"))) {
                                 ((HttpServletResponse) res).sendError(401, "Login required");
                                 return;
                             }
@@ -468,11 +401,11 @@ public final class OnlineSessionServer {
                         }
                     }), "/ws", EnumSet.of(DispatcherType.REQUEST)));
         });
-        javalin.get("/api/session", this::handleSession);
-        javalin.post("/api/login", this::handleLogin);
-        javalin.post("/api/logout", this::handleLogout);
-        javalin.get("/api/preferences", ctx -> handlePreferences(ctx, false));
-        javalin.put("/api/preferences", ctx -> handlePreferences(ctx, true));
+        javalin.get("/api/session", session.players::handleSession);
+        javalin.post("/api/login", session.players::handleLogin);
+        javalin.post("/api/logout", session.players::handleLogout);
+        javalin.get("/api/preferences", ctx -> session.players.handlePreferences(ctx, false));
+        javalin.put("/api/preferences", ctx -> session.players.handlePreferences(ctx, true));
         javalin.get("/api/sheet/{id}", ctx -> withSheetOperation(ctx, this::handleSheet));
         javalin.get("/api/copycat/{id}", ctx -> withSheetOperation(ctx, this::handleCopycatCandidates));
         javalin.get("/api/splendor/{id}", ctx -> withSheetOperation(ctx, this::handleSplendorCandidates));
@@ -522,7 +455,7 @@ public final class OnlineSessionServer {
                     sheetOperation.remove();
                 }
             });
-            ws.onClose(ctx -> onDisconnect(ctx.sessionId()));
+            ws.onClose(ctx -> session.players.onDisconnect(ctx.sessionId()));
         });
         javalin.start(config.port());
         app = javalin;
@@ -537,28 +470,13 @@ public final class OnlineSessionServer {
             thread.setDaemon(true);
             return thread;
         });
-        pinger.scheduleWithFixedDelay(this::pingClients, 1, PING_INTERVAL_SECONDS,
+        pinger.scheduleWithFixedDelay(session.players::pingClients, 1, PlayerSessions.PING_INTERVAL_SECONDS,
                 TimeUnit.SECONDS);
     }
 
     /** Sends an application-level ping; the browser answers with {@code pong} so the DM sees each player's latency. */
-    synchronized void pingClients() {
-        for (OnlineClient client : session.channels.clients.values()) {
-            long id = ++pingCounter;
-            client.pingId = id;
-            client.pingSentNanos = System.nanoTime();
-            session.channels.sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
-        }
-        // Keeps the DM chat page's socket from idling out; it needs no answer.
-        session.channels.sendToDmChat("{\"type\":\"ping\",\"id\":0}");
-    }
-
-    private synchronized void onPong(OnlineClient client, long id) {
-        if (id != 0 && id == client.pingId && client.pingSentNanos != 0) {
-            client.rttMs = Math.max(0, (System.nanoTime() - client.pingSentNanos) / 1_000_000L);
-            client.pingSentNanos = 0;
-            publishRosterIfPingChanged();
-        }
+    void pingClients() {
+        session.players.pingClients();
     }
 
     /**
@@ -590,7 +508,7 @@ public final class OnlineSessionServer {
                     }
                 }
                 session.channels.clients.clear();
-                dmChatToken = null;
+                session.players.dmChatToken = null;
                 for (ClientChannels.DmChatClient chat : new ArrayList<>(session.channels.dmChatClients.values())) {
                     try {
                         session.channels.sendTo(chat.ctx(), "{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
@@ -616,9 +534,9 @@ public final class OnlineSessionServer {
             }
             synchronized (this) {
                 session.channels.outboxes.clear();
-                dmSheetGrants.clear();
-                sessions.clear();
-                loginClaims.clear();
+                session.players.dmSheetGrants.clear();
+                session.players.sessions.clear();
+                session.players.loginClaims.clear();
                 sessionRolls.clear();
             }
             stopping.stop();
@@ -626,11 +544,11 @@ public final class OnlineSessionServer {
                 app = null;
                 session.channels.clients.clear();
                 session.channels.dmChatClients.clear();
-                dmChatToken = null;
+                session.players.dmChatToken = null;
                 session.channels.outboxes.clear();
-                dmSheetGrants.clear();
-                sessions.clear();
-                loginClaims.clear();
+                session.players.dmSheetGrants.clear();
+                session.players.sessions.clear();
+                session.players.loginClaims.clear();
                 sessionRolls.clear();
                 channels.clear();
                 playerMapKeys.clear();
@@ -651,25 +569,11 @@ public final class OnlineSessionServer {
 
     /** A local-only capability for the embedded DM window; never include this URL in invite links or snapshots. */
     public String dmCompendiumUrl() {
-        if (!isRunning()) throw new IllegalStateException("Start hosting a campaign before opening the compendium.");
-        return "http://127.0.0.1:" + port() + "/?dm-compendium=1#" + dmCompendiumToken;
-    }
-
-    private boolean isDmCompendium(Context ctx) {
-        String address = ctx.req().getRemoteAddr();
-        return ("127.0.0.1".equals(address) || "::1".equals(address)
-                || "0:0:0:0:0:0:0:1".equals(address))
-                && ("Bearer " + dmCompendiumToken).equals(ctx.header("Authorization"));
-    }
-
-    private boolean requireDmCompendium(Context ctx) {
-        if (isDmCompendium(ctx)) return true;
-        json(ctx, 403, errorBody("Only the hosting DM can use this compendium control."));
-        return false;
+        return session.players.dmCompendiumUrl();
     }
 
     private synchronized void handleDmCompendiumActors(Context ctx) {
-        if (!requireDmCompendium(ctx)) return;
+        if (!session.players.requireDmCompendium(ctx)) return;
         ArrayNode actors = MAPPER.createArrayNode();
         for (Campaign.Actor actor : campaign().getActors()) {
             Campaign.Player owner = campaign().player(actor.getOwnerId());
@@ -681,7 +585,7 @@ public final class OnlineSessionServer {
 
     /** "Customize copy" support: reads a copyable catalog (the combined envelope and its revision). Copies are saved as new entries. */
     private synchronized void handleCatalogCopy(Context ctx) {
-        if (!requireDmCompendium(ctx)) return;
+        if (!session.players.requireDmCompendium(ctx)) return;
         ctx.header("Cache-Control", "no-store");
         String category = ctx.pathParam("category");
         try {
@@ -706,7 +610,7 @@ public final class OnlineSessionServer {
      * {@code catalogChanged}, so every compendium reloads and open sheets request current rules (linked rows follow).
      */
     private synchronized void handleCatalogEntry(Context ctx, String action) {
-        if (!requireDmCompendium(ctx)) return;
+        if (!session.players.requireDmCompendium(ctx)) return;
         ctx.header("Cache-Control", "no-store");
         String category = ctx.pathParam("category");
         Path directory = host.compendiumDirectory();
@@ -868,7 +772,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleDmCompendiumAction(Context ctx, boolean link) {
-        if (!requireDmCompendium(ctx)) return;
+        if (!session.players.requireDmCompendium(ctx)) return;
         if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
             json(ctx, 413, errorBody("Compendium request is too large."));
             return;
@@ -916,12 +820,17 @@ public final class OnlineSessionServer {
     public synchronized void setCampaign(Campaign campaign) {
         Campaign previous = session.campaign();
         boolean switched = previous != null && !previous.getId().equals(campaign.getId());
-        if (switched) dmSheetGrants.clear();
+        if (switched) session.players.dmSheetGrants.clear();
         session.campaign(campaign);
         sharedCards.clear();
         if (switched) for (ClientChannels.DmChatClient chat : session.channels.dmChatClients.values()) session.channels.sendTo(chat.ctx(), dmChatHistoryJson());
-        publishRoster();
+        session.players.publishRoster();
         host.rosterChanged();
+    }
+
+    /** The shared context of this server's services (tests reach service state through it). */
+    SessionContext session() {
+        return session;
     }
 
     public Campaign campaign() {
@@ -981,7 +890,7 @@ public final class OnlineSessionServer {
     }
 
     private void handleHandoutList(Context ctx) {
-        String player = requirePlayer(ctx);
+        String player = session.players.requirePlayer(ctx);
         if (player == null) return;
         ctx.header("Cache-Control", "no-store");
         try {
@@ -992,7 +901,7 @@ public final class OnlineSessionServer {
     }
 
     private void handleHandoutImage(Context ctx) {
-        String player = requirePlayer(ctx);
+        String player = session.players.requirePlayer(ctx);
         if (player == null) return;
         String id = ctx.pathParam("id");
         if (!CampaignStore.safeId(id)) {
@@ -1242,80 +1151,7 @@ public final class OnlineSessionServer {
     }
 
     public List<RosterEntry> roster() {
-        Map<String, long[]> stats = new LinkedHashMap<>();
-        Map<String, String> names = new HashMap<>();
-        for (OnlineClient client : session.channels.clients.values()) {
-            if (client.dmActorId != null) continue;
-            long[] s = stats.computeIfAbsent(client.playerId, k -> new long[]{0, -1});
-            s[0]++;
-            if (client.rttMs >= 0 && (s[1] < 0 || client.rttMs < s[1])) {
-                s[1] = client.rttMs;
-            }
-            names.put(client.playerId, client.playerName);
-        }
-        List<RosterEntry> result = new ArrayList<>();
-        stats.forEach((id, s) -> {
-            Campaign.Player player = campaign().player(id);
-            if (player != null) {
-                Campaign.Actor actor = chatActor(id);
-                result.add(new RosterEntry(id, names.get(id), (int) s[0], s[1],
-                        actor == null ? "" : actor.getName(), player.getColor(), rosterPronouns(actor)));
-            }
-        });
-        return result;
-    }
-
-    private String rosterPronouns(Campaign.Actor actor) {
-        if (actor == null) return "";
-        try {
-            String stored = store.loadSheet(campaign().getId(), actor.getId());
-            return stored == null ? "" : sheetPronouns(MAPPER.readTree(stored));
-        } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not read pronouns for actor " + actor.getId(), e);
-            return "";
-        }
-    }
-
-    private static String sheetPronouns(JsonNode sheet) {
-        if (sheet == null) return "";
-        JsonNode description = sheet.path("description").path("Pronouns");
-        String background = description.isTextual() ? description.asText() : "";
-        if (!background.isBlank()) return background;
-        JsonNode pronouns = sheet.path("pronouns");
-        String value = pronouns.isTextual() ? pronouns.asText() : "";
-        return value.isBlank() ? "" : value;
-    }
-
-    private synchronized void publishRoster() {
-        List<RosterEntry> entries = roster();
-        ObjectNode out = MAPPER.createObjectNode().put("type", "roster");
-        out.put("dmColor", campaign().getDmColor());
-        out.set("players", MAPPER.valueToTree(entries));
-        publishedRosterPing.clear();
-        for (RosterEntry entry : entries) publishedRosterPing.put(entry.playerId(), entry.pingMs());
-        session.channels.broadcast(out.toString());
-        session.channels.sendToDmChat(out.toString());
-    }
-
-    private void publishRosterIfPingChanged() {
-        Map<String, Long> currentPing = new HashMap<>();
-        for (OnlineClient connected : session.channels.clients.values()) {
-            if (connected.dmActorId != null) continue;
-            currentPing.merge(connected.playerId, connected.rttMs,
-                    (before, next) -> before < 0 || next >= 0 && next < before ? next : before);
-        }
-        for (Map.Entry<String, Long> entry : currentPing.entrySet()) {
-            Long previous = publishedRosterPing.get(entry.getKey());
-            if (previous == null || rosterPingChanged(previous, entry.getValue())) {
-                publishRoster();
-                return;
-            }
-        }
-    }
-
-    static boolean rosterPingChanged(long previous, long current) {
-        if ((previous < 0) != (current < 0)) return true;
-        return previous >= 0 && Math.abs(previous - current) >= 20;
+        return session.players.roster();
     }
 
     /** Measurements on the DM's open map; empty while no players are on it. */
@@ -1390,18 +1226,8 @@ public final class OnlineSessionServer {
     }
 
     /** Ends all connections and login sessions of a player (kick, password reset). */
-    public synchronized void kick(String playerId, String reason) {
-        sessions.values().removeIf(playerId::equals);
-        loginClaims.remove(playerId);
-        for (OnlineClient client : new ArrayList<>(session.channels.clients.values())) {
-            if (client.dmActorId == null && client.playerId.equals(playerId)) {
-                session.channels.sendTo(client.ctx, "{\"type\":\"kicked\",\"reason\":" + MAPPER.valueToTree(reason) + "}");
-                session.channels.clients.remove(client.ctx.sessionId());
-                session.channels.closeAfterFlush(client.ctx, 1008, reason);
-            }
-        }
-        host.rosterChanged();
-        publishRoster();
+    public void kick(String playerId, String reason) {
+        session.players.kick(playerId, reason);
     }
 
     /** Recent chat the DM may see: public messages and whispers to or from the DM, with secret rolls unmasked. */
@@ -1568,48 +1394,6 @@ public final class OnlineSessionServer {
 
     // ---- HTTP ----
 
-    private static String cookieValue(String header) {
-        if (header == null) {
-            return null;
-        }
-        for (String part : header.split(";")) {
-            String trimmed = part.trim();
-            if (trimmed.startsWith(OnlineProtocol.COOKIE + "=")) {
-                return trimmed.substring(OnlineProtocol.COOKIE.length() + 1);
-            }
-        }
-        return null;
-    }
-
-    private String playerOf(String token) {
-        return token == null ? null : sessions.get(token);
-    }
-
-    private LoginClaim loginClaim(String playerId) {
-        LoginClaim claim = loginClaims.get(playerId);
-        if (claim != null && claim.expiresAt() <= System.currentTimeMillis()) {
-            loginClaims.remove(playerId);
-            return null;
-        }
-        return claim;
-    }
-
-    private synchronized void onDisconnect(String sessionId) {
-        OnlineOutbox outbox = session.channels.outboxes.remove(sessionId);
-        if (outbox != null) outbox.discard();
-        if (session.channels.dmChatClients.remove(sessionId) != null) return;
-        OnlineClient removed = session.channels.clients.remove(sessionId);
-        if (removed != null) {
-            if (removed.dmActorId != null) return;
-            chatActions.disconnect(sessionId).forEach(this::toDm);
-            if (session.channels.clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
-                loginClaims.remove(removed.playerId);
-            }
-            host.rosterChanged();
-            publishRoster();
-        }
-    }
-
     private void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }
@@ -1618,216 +1402,10 @@ public final class OnlineSessionServer {
         return MAPPER.createObjectNode().put("error", message);
     }
 
-    private synchronized void handleSession(Context ctx) {
-        Campaign c = campaign();
-        ObjectNode body = MAPPER.createObjectNode();
-        body.put("protocol", OnlineProtocol.VERSION);
-        body.put("sessionName", config.sessionName());
-        body.put("campaignName", c == null ? "" : c.getName());
-        body.put("paused", paused);
-        body.put("maxPlayers", config.maxPlayers());
-        ArrayNode players = body.putArray("players");
-        if (c != null) {
-            for (Campaign.Player player : c.getPlayers()) {
-                if (loginClaim(player.getId()) == null) {
-                    players.addObject().put("id", player.getId()).put("name", player.getName());
-                }
-            }
-        }
-        ctx.header("Cache-Control", "no-store");
-        json(ctx, 200, body);
-    }
-
-    /**
-     * Address used for login rate limiting. A local tunnel such as cloudflared makes every request arrive from
-     * loopback, so the client address Cloudflare reports is trusted only on loopback connections.
-     */
-    static String loginClientAddress(String remoteAddr, String cfConnectingIp) {
-        String remote = remoteAddr == null ? "" : remoteAddr;
-        if (!isLoopbackLiteral(remote) || cfConnectingIp == null) {
-            return remote;
-        }
-        String forwarded = cfConnectingIp.strip();
-        if (forwarded.isEmpty() || forwarded.length() > 45 || !forwarded.matches("[0-9A-Fa-f:.]+")) {
-            return remote;
-        }
-        return "cf:" + forwarded.toLowerCase(Locale.ROOT);
-    }
-
-    private static boolean isLoopbackLiteral(String address) {
-        String a = address.startsWith("[") && address.endsWith("]") ? address.substring(1, address.length() - 1) : address;
-        return a.startsWith("127.") || a.equals("::1") || a.equals("0:0:0:0:0:0:0:1") || a.startsWith("::ffff:127.");
-    }
-
-    private void handleLogin(Context ctx) {
-        JsonNode body;
-        try {
-            body = MAPPER.readTree(ctx.body());
-        } catch (IOException e) {
-            json(ctx, 400, errorBody("Invalid request"));
-            return;
-        }
-        String playerId = body.path("playerId").asText("");
-        String password = body.path("password").asText("");
-        String ipKey = "ip:" + loginClientAddress(ctx.req().getRemoteAddr(), ctx.header("CF-Connecting-IP"));
-        String playerKey = "player:" + playerId;
-        long wait = Math.max(limiter.retryAfterSeconds(ipKey), limiter.retryAfterSeconds(playerKey));
-        if (wait > 0) {
-            ObjectNode out = errorBody("Too many failed attempts");
-            out.put("retryAfterSeconds", wait);
-            ctx.header("Retry-After", String.valueOf(wait));
-            json(ctx, 429, out);
-            return;
-        }
-        Campaign c = campaign();
-        Campaign.Player player = c == null ? null : c.player(playerId);
-        boolean ok = player != null && PasswordHasher.verify(password, player.getPasswordHash());
-        if (!ok) {
-            limiter.recordFailure(ipKey);
-            limiter.recordFailure(playerKey);
-            json(ctx, 401, errorBody("Wrong player or password"));
-            return;
-        }
-        limiter.recordSuccess(ipKey);
-        limiter.recordSuccess(playerKey);
-        synchronized (this) {
-            LoginClaim claim = loginClaim(playerId);
-            String existingToken = ctx.cookie(OnlineProtocol.COOKIE);
-            if (claim != null && !claim.token().equals(existingToken)) {
-                json(ctx, 409, errorBody("This player account is already connected. Choose another player."));
-                return;
-            }
-            String token;
-            if (claim != null) {
-                token = claim.token();
-            } else {
-                byte[] raw = new byte[32];
-                secureRandom.nextBytes(raw);
-                token = HexFormat.of().formatHex(raw);
-                sessions.values().removeIf(playerId::equals);
-                sessions.put(token, playerId);
-            }
-            long expiresAt = claim != null && claim.expiresAt() == Long.MAX_VALUE
-                    ? Long.MAX_VALUE : System.currentTimeMillis() + loginReservationMillis;
-            loginClaims.put(playerId, new LoginClaim(token, expiresAt));
-            ctx.header("Set-Cookie", OnlineProtocol.COOKIE + "=" + token + "; Path=/; HttpOnly; SameSite=Strict");
-            json(ctx, 200, MAPPER.createObjectNode().put("playerId", player.getId()).put("playerName", player.getName()));
-        }
-    }
-
-    private synchronized void handleLogout(Context ctx) {
-        String token = ctx.cookie(OnlineProtocol.COOKIE);
-        String playerId = playerOf(token);
-        if (playerId != null) {
-            kick(playerId, "Logged out");
-        }
-        ctx.header("Set-Cookie", OnlineProtocol.COOKIE + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict");
-        json(ctx, 200, MAPPER.createObjectNode().put("ok", true));
-    }
-
-    private String requirePlayer(Context ctx) {
-        String authorization = ctx.header("Authorization");
-        if (authorization != null && authorization.startsWith("Bearer ")) {
-            DmSheetGrant grant = dmSheetGrant(ctx.req().getRemoteAddr(), authorization.substring(7));
-            if (grant != null) {
-                String path = ctx.path();
-                if (path.equals("/api/preferences") || path.equals("/api/sheet/" + grant.actorId())
-                        || path.equals("/api/sheet/" + grant.actorId() + "/demiplane")
-                        || path.equals("/api/actors/" + grant.actorId() + "/artwork")
-                        || path.equals("/api/copycat/" + grant.actorId())
-                        || path.equals("/api/splendor/" + grant.actorId())
-                        || path.equals("/api/death-move/" + grant.actorId())
-                        || path.startsWith("/api/compendium") || path.equals("/api/texts") || path.startsWith("/a/") || path.startsWith("/t/"))
-                    return grant.ownerId();
-                if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                        "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)) {
-                    try {
-                        JsonNode body = MAPPER.readTree(ctx.body());
-                        if (body != null && grant.actorId().equals(body.path("actorId").asText())) return grant.ownerId();
-                    } catch (IOException e) {
-                        json(ctx, 400, errorBody("Invalid character sheet request."));
-                        return null;
-                    }
-                }
-                json(ctx, 403, errorBody("This DM sheet can only control its own character."));
-                return null;
-            }
-            json(ctx, 403, errorBody("The DM sheet session has expired. Close and reopen it while hosting."));
-            return null;
-        }
-        String playerId = playerOf(ctx.cookie(OnlineProtocol.COOKIE));
-        if (playerId == null) {
-            json(ctx, 401, errorBody("Login required"));
-            return null;
-        }
-        String path = ctx.path();
-        String actorId = null;
-        if ("PUT".equals(ctx.method().name()) && (path.startsWith("/api/sheet/") || path.startsWith("/api/actors/"))) {
-            actorId = ctx.pathParam("id");
-        } else if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)
-                || path.startsWith("/api/chat-cards/") && path.endsWith("/grab")) {
-            try {
-                JsonNode request = MAPPER.readTree(ctx.body());
-                if (request != null) actorId = request.path("actorId").asText(null);
-            } catch (IOException e) {
-                json(ctx, 400, errorBody("Invalid character request."));
-                return null;
-            }
-        }
-        Campaign.Actor actor = campaign() == null ? null : campaign().actor(actorId);
-        if (actor != null && actor.isDisabled()) {
-            json(ctx, 403, errorBody("This actor is disabled and its sheet is read-only."));
-            return null;
-        }
-        return playerId;
-    }
-
-    private synchronized void handlePreferences(Context ctx, boolean save) {
-        String playerId = requirePlayer(ctx);
-        if (playerId == null) return;
-        ctx.header("Cache-Control", "no-store");
-        String authorization = ctx.header("Authorization");
-        boolean dm = authorization != null && authorization.startsWith("Bearer ");
-        Campaign.Player player = dm ? null : campaign().player(playerId);
-        if (!dm && player == null) {
-            json(ctx, 403, errorBody("The player account is no longer available."));
-            return;
-        }
-        String previous = dm ? campaign().getDmDomainCardView() : player.getDomainCardView();
-        if (save) {
-            try {
-                JsonNode request = MAPPER.readTree(ctx.body());
-                JsonNode value = request == null ? null : request.get("domainCardView");
-                if (value == null || !value.isTextual() || !List.of("card", "list").contains(value.asText())) {
-                    json(ctx, 400, errorBody("Domain card view must be card or list."));
-                    return;
-                }
-                if (dm) campaign().setDmDomainCardView(value.asText());
-                else player.setDomainCardView(value.asText());
-            } catch (IOException e) {
-                json(ctx, 400, errorBody("Invalid preference request."));
-                return;
-            }
-            try {
-                store.save(campaign());
-            } catch (IOException e) {
-                if (dm) campaign().setDmDomainCardView(previous);
-                else player.setDomainCardView(previous);
-                json(ctx, 500, errorBody("Could not save the domain card view preference: " + e.getMessage()));
-                return;
-            }
-        }
-        String view = dm ? campaign().getDmDomainCardView() : player.getDomainCardView();
-        json(ctx, 200, MAPPER.createObjectNode()
-                .put("userId", dm ? "dm:" + campaign().getId() : playerId)
-                .put("domainCardView", "list".equals(view) ? "list" : "card"));
-    }
-
     private static final Pattern COMPENDIUM_NAME = Pattern.compile("[a-z0-9-]{1,64}");
 
     private synchronized void handleNotes(Context ctx, String operation) {
-        String player = requirePlayer(ctx);
+        String player = session.players.requirePlayer(ctx);
         if (player == null) return;
         ctx.header("Cache-Control", "no-store");
         Campaign c = campaign();
@@ -1882,7 +1460,7 @@ public final class OnlineSessionServer {
     }
 
     private void handleCompendiumIndex(Context ctx) {
-        if (!isDmCompendium(ctx) && requirePlayer(ctx) == null) {
+        if (!session.players.isDmCompendium(ctx) && session.players.requirePlayer(ctx) == null) {
             return;
         }
         ArrayNode categories = MAPPER.createArrayNode();
@@ -1906,7 +1484,7 @@ public final class OnlineSessionServer {
         ObjectNode body = MAPPER.createObjectNode();
         body.set("categories", categories);
         // The DM window polls the index; a content revision picks up direct JSON file edits.
-        if (isDmCompendium(ctx)) {
+        if (session.players.isDmCompendium(ctx)) {
             try {
                 StringBuilder revisions = new StringBuilder();
                 for (String category : CatalogFiles.CATEGORIES) {
@@ -1946,7 +1524,7 @@ public final class OnlineSessionServer {
      * uses (read when hosting started), so pages and host agree for the whole session.
      */
     private void handleTexts(Context ctx) {
-        if (!isDmCompendium(ctx) && !isDmChat(ctx) && requirePlayer(ctx) == null) {
+        if (!session.players.isDmCompendium(ctx) && !session.players.isDmChat(ctx) && session.players.requirePlayer(ctx) == null) {
             return;
         }
         try {
@@ -1960,7 +1538,7 @@ public final class OnlineSessionServer {
     }
 
     private void handleCompendiumCategory(Context ctx) {
-        if (!isDmCompendium(ctx) && requirePlayer(ctx) == null) {
+        if (!session.players.isDmCompendium(ctx) && session.players.requirePlayer(ctx) == null) {
             return;
         }
         String name = ctx.pathParam("category");
@@ -1983,7 +1561,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleSheet(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) {
             return;
         }
@@ -2047,7 +1625,7 @@ public final class OnlineSessionServer {
     private void handleDemiplaneImport(Context ctx) {
         ctx.header("Cache-Control", "no-store");
         synchronized (this) {
-            String playerId = requirePlayer(ctx);
+            String playerId = session.players.requirePlayer(ctx);
             if (playerId == null) return;
             Campaign.Actor actor = campaign() == null ? null : campaign().actor(ctx.pathParam("id"));
             if (actor == null || !playerId.equals(actor.getOwnerId()) || actor.isDisabled()) {
@@ -2089,7 +1667,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleSheetSave(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) {
             return;
         }
@@ -2201,8 +1779,8 @@ public final class OnlineSessionServer {
                 else store.saveSheet(c.getId(), actor.getId(), saved.toString());
                 host.actorSheetChanged(actor.getId());
             }
-            if (renamed || !sheetPronouns(saved).equals(sheetPronouns(previous))) {
-                publishRoster();
+            if (renamed || !PlayerSessions.sheetPronouns(saved).equals(PlayerSessions.sheetPronouns(previous))) {
+                session.players.publishRoster();
                 host.rosterChanged();
             }
             if (renamed) {
@@ -2268,7 +1846,7 @@ public final class OnlineSessionServer {
         if (sheet != null) setSheetName(sheet, name);
         store.renameActor(campaign(), actor, name, sheet);
         sheetChanged(actorId);
-        publishRoster();
+        session.players.publishRoster();
         host.campaignChanged(campaign());
     }
 
@@ -2528,7 +2106,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleDeathOptions(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         try {
             Campaign.Actor actor = ownedActor(playerId, ctx.pathParam("id"));
@@ -2544,7 +2122,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleDeathRecovery(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
             json(ctx, 413, errorBody("Death recovery request is too large."));
@@ -2579,7 +2157,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleDeathMove(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
             json(ctx, 413, errorBody("Death move request is too large."));
@@ -2647,7 +2225,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleCopycatCandidates(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         try {
             Campaign.Actor borrower = ownedActor(playerId, ctx.pathParam("id"));
@@ -2744,7 +2322,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleSplendorCandidates(Context ctx) {
-        String player = requirePlayer(ctx);
+        String player = session.players.requirePlayer(ctx);
         if (player == null) return;
         try {
             Campaign.Actor caster = ownedActor(player, ctx.pathParam("id"));
@@ -2795,7 +2373,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleAutomationBatch(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         if (ctx.bodyAsBytes().length > AutomationBatch.MAX_BATCH_BYTES) {
             json(ctx, 413, errorBody("Automation batch is too large; split the workflow into a smaller action."));
@@ -3243,7 +2821,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleFeature(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         int requestBytes = ctx.bodyAsBytes().length;
         if (requestBytes > (long) MAX_SHEET_BYTES + config.maxMessageBytes()) {
@@ -4594,7 +4172,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleRollReward(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
             json(ctx, 413, errorBody("Roll reward request is too large."));
@@ -5598,7 +5176,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleDamageTaken(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         try {
             JsonNode request = MAPPER.readTree(ctx.body());
@@ -5685,7 +5263,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleShareCard(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null)
             return;
         try {
@@ -5795,7 +5373,7 @@ public final class OnlineSessionServer {
 
     private synchronized void handleCardStock(Context ctx) {
         // The DM chat page reads the stock of every card the DM can see (public, or whispered to or from the DM).
-        String playerId = isDmChat(ctx) ? "dm" : requirePlayer(ctx);
+        String playerId = session.players.isDmChat(ctx) ? "dm" : session.players.requirePlayer(ctx);
         if (playerId == null)
             return;
         try {
@@ -5812,7 +5390,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleGrabCard(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null)
             return;
         try {
@@ -5965,7 +5543,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleArtworkSettings(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         Campaign.Actor actor = campaign() == null ? null : campaign().actor(ctx.pathParam("id"));
         if (actor == null || !playerId.equals(actor.getOwnerId())) {
@@ -5988,7 +5566,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleArtwork(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) {
             return;
         }
@@ -6133,16 +5711,16 @@ public final class OnlineSessionServer {
             return;
         }
         String token = ctx.cookie(OnlineProtocol.COOKIE);
-        DmSheetGrant grant = dmSheetGrant(ctx.session.getRemoteAddress() instanceof InetSocketAddress address
+        PlayerSessions.DmSheetGrant grant = session.players.dmSheetGrant(ctx.session.getRemoteAddress() instanceof InetSocketAddress address
                 ? address.getAddress().getHostAddress() : "", ctx.queryParam("dm-sheet"));
-        String playerId = grant == null ? playerOf(token) : grant.ownerId();
+        String playerId = grant == null ? session.players.playerOf(token) : grant.ownerId();
         Campaign c = campaign();
         Campaign.Player player = c == null ? null : c.player(playerId);
         if (player == null) {
             ctx.closeSession(1008, "Login required");
             return;
         }
-        LoginClaim claim = loginClaim(playerId);
+        PlayerSessions.LoginClaim claim = session.players.loginClaim(playerId);
         if (grant == null && claim != null && !claim.token().equals(token)) {
             ctx.closeSession(1008, "Player account already connected");
             return;
@@ -6158,7 +5736,7 @@ public final class OnlineSessionServer {
         client.dmActorId = grant == null ? null : grant.actorId();
         client.dmToken = grant == null ? null : ctx.queryParam("dm-sheet");
         client.fullSheets = "1".equals(ctx.queryParam("sheet-sync"));
-        if (grant == null) loginClaims.put(playerId, new LoginClaim(token, Long.MAX_VALUE));
+        if (grant == null) session.players.loginClaims.put(playerId, new PlayerSessions.LoginClaim(token, Long.MAX_VALUE));
         synchronized (this) {
             session.channels.clients.put(ctx.sessionId(), client);
             ObjectNode hello = MAPPER.createObjectNode();
@@ -6184,7 +5762,7 @@ public final class OnlineSessionServer {
             session.channels.sendTo(ctx, measurementsJson(channelOf(client)));
         }
         host.rosterChanged();
-        publishRoster();
+        session.players.publishRoster();
     }
 
     private void onMessage(WsContext ctx, String text) throws IOException {
@@ -6211,7 +5789,7 @@ public final class OnlineSessionServer {
             }
         }
         if (client.dmActorId != null) {
-            if (!dmSheetGrants.containsKey(client.dmToken)
+            if (!session.players.dmSheetGrants.containsKey(client.dmToken)
                     || campaign().actor(client.dmActorId) == null
                     || !client.playerId.equals(campaign().actor(client.dmActorId).getOwnerId())) {
                 ctx.closeSession(1008, "The DM sheet session has expired.");
@@ -6234,7 +5812,7 @@ public final class OnlineSessionServer {
                 out.put("serverTime", System.currentTimeMillis());
                 session.channels.sendTo(ctx, out.toString());
             }
-            case "pong" -> onPong(client, msg.path("id").asLong(0));
+            case "pong" -> session.players.onPong(client, msg.path("id").asLong(0));
             case "command" -> onCommand(client, msg);
             case "measurement" -> onMeasurement(client, msg);
             case "chat" -> onChat(client, msg);
@@ -6474,7 +6052,7 @@ public final class OnlineSessionServer {
         return out.toString();
     }
 
-    private Campaign.Actor chatActor(String playerId) {
+    Campaign.Actor chatActor(String playerId) {
         Campaign c = campaign();
         if (c == null || playerId == null || c.player(playerId) == null) return null;
         return c.getActors().stream()
@@ -7290,7 +6868,7 @@ public final class OnlineSessionServer {
      * Everything the DM's chat receives: the native panel through {@link Host#dmMessage} and the DM chat pages, which get the
      * same events unmasked ({@code secretReal} kept). A {@code chatUpdate} of a player-to-player whisper is not sent to the pages.
      */
-    private void toDm(JsonNode message) {
+    void toDm(JsonNode message) {
         host.dmMessage(message);
         if (session.channels.dmChatClients.isEmpty()) return;
         if ("chatUpdate".equals(message.path("type").asText()) && !dmMaySee(message.path("message"))) return;
@@ -7307,7 +6885,7 @@ public final class OnlineSessionServer {
                 ? remote.getAddress().getHostAddress() : "";
         String token = ctx.queryParam("dm-chat");
         Campaign c = campaign();
-        if (c == null || !dmChatAuthorized(address, token)) {
+        if (c == null || !session.players.dmChatAuthorized(address, token)) {
             ctx.closeSession(1008, "DM chat access denied");
             return;
         }
@@ -7319,7 +6897,7 @@ public final class OnlineSessionServer {
         hello.put("historyLimit", DM_CHAT_HISTORY);
         session.channels.sendTo(ctx, hello.toString());
         ObjectNode roster = MAPPER.createObjectNode().put("type", "roster").put("dmColor", c.getDmColor());
-        roster.set("players", MAPPER.valueToTree(roster()));
+        roster.set("players", MAPPER.valueToTree(session.players.roster()));
         session.channels.sendTo(ctx, roster.toString());
         session.channels.sendTo(ctx, dmChatHistoryJson());
     }
@@ -7336,7 +6914,7 @@ public final class OnlineSessionServer {
     }
 
     private void onDmChatMessage(ClientChannels.DmChatClient chat, String text) throws IOException {
-        String current = dmChatToken;
+        String current = session.players.dmChatToken;
         if (current == null || !MessageDigest.isEqual(current.getBytes(StandardCharsets.UTF_8),
                 chat.token().getBytes(StandardCharsets.UTF_8))) {
             session.channels.dmChatClients.remove(chat.ctx().sessionId());
