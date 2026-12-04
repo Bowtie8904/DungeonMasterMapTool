@@ -73,7 +73,7 @@ final class LibraryCell extends TreeCell<Entry>
             if (entry != null && entry.isMap() && event.getButton() == MouseButton.PRIMARY
                     && event.getClickCount() == 2)
             {
-                browser.openMap(entry.mapFile());
+                browser.commands.openMap(entry.mapFile());
                 event.consume();
             }
         });

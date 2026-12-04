@@ -37,7 +37,6 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashSet;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -53,6 +52,7 @@ public class MapBrowser extends VBox
     final LibraryContextMenu contextMenu = new LibraryContextMenu(this);
     final LocalLibrarySource local = new LocalLibrarySource(this);
     final RemoteLibrarySource remote = new RemoteLibrarySource(this);
+    final LibraryCommands commands = new LibraryCommands(this);
     static final Log LOG = Log.of(MapBrowser.class);
 
     final Label catalogStatus = new Label();
@@ -328,7 +328,7 @@ public class MapBrowser extends VBox
         HBox.setHgrow(titleSpacer, Priority.ALWAYS);
         HBox titleRow = new HBox(4, title, titleSpacer,
                                  Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE, "New folder in the selected folder",
-                                              () -> createFolder(selectedFolder())),
+                                              () -> commands.createFolder(selectedFolder())),
                                  Icons.button(MaterialDesignR.REFRESH, "Reload the library from disk", this::refresh));
         titleRow.getStyleClass().add("toolbar-row");
         return titleRow;
@@ -344,12 +344,12 @@ public class MapBrowser extends VBox
                              }),
                 Icons.button(MaterialDesignF.FILE_IMPORT_OUTLINE,
                              "Import one or more .dd2vtt or .uvtt maps",
-                             () -> importAction("import", selectedFolder())),
+                             () -> commands.importAction("import", selectedFolder())),
                 Icons.button(MaterialDesignF.FOLDER_DOWNLOAD_OUTLINE, "Import all maps from a folder",
-                             () -> importAction("importFolder", selectedFolder())),
+                             () -> commands.importAction("importFolder", selectedFolder())),
                 Icons.button(MaterialDesignL.LAYERS_PLUS,
                              "Import a multilevel map: several .dd2vtt or .uvtt levels (e.g. building floors) as one map",
-                             () -> importAction("importMultiLevel", selectedFolder())),
+                             () -> commands.importAction("importMultiLevel", selectedFolder())),
                 Icons.button(MaterialDesignC.CONTENT_SAVE_OUTLINE, "Save the open map (Ctrl+S)", host::saveMap));
         actions.getStyleClass().add("toolbar-row");
         return actions;
@@ -395,12 +395,12 @@ public class MapBrowser extends VBox
         boolean single = tree.getSelectionModel().getSelectedItems().size() == 1;
         if (event.getCode() == KeyCode.ENTER && single && entry.isMap())
         {
-            openMap(entry.mapFile());
+            commands.openMap(entry.mapFile());
             event.consume();
         }
         else if (event.getCode() == KeyCode.F2 && single && !isRoot(entry))
         {
-            rename(entry);
+            commands.rename(entry);
             event.consume();
         }
         else if (event.getCode() == KeyCode.DELETE && !isRoot(entry))
@@ -408,11 +408,11 @@ public class MapBrowser extends VBox
             java.util.List<Entry> maps = selectedMaps();
             if (!maps.isEmpty())
             {
-                deleteMaps(maps);
+                commands.deleteMaps(maps);
             }
             else if (single)
             {
-                delete(entry);
+                commands.delete(entry);
             }
             event.consume();
         }
@@ -735,72 +735,6 @@ public class MapBrowser extends VBox
         return getScene() == null ? null : getScene().getWindow();
     }
 
-    // ---- Actions ----
-
-    /** The library the actions go to: the host's while a remote editor connection is open, else the one on this PC. */
-    private LibrarySource source()
-    {
-        return remote.remoteConnection != null ? remote : local;
-    }
-
-    void createFolder(Path parent)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        Optional<String> name = Dialogs.askText(window(), "New folder",
-                                                "Create a folder in \"" + folderLabel(parent) + "\"", MaterialDesignF.FOLDER_PLUS_OUTLINE, "Create", "",
-                                                MapLocationDialog::nameProblem);
-        if (name.isEmpty())
-        {
-            return;
-        }
-        source().createFolder(parent, name.get(), snapshot);
-    }
-
-    void rename(Entry entry)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        String kind = entry.isFolder() ? "folder" : "map";
-        Optional<String> name = Dialogs.askText(window(), "Rename " + kind, "Rename \"" + entry.name() + "\"",
-                                                MaterialDesignR.RENAME_BOX, "Rename", entry.name(), MapLocationDialog::nameProblem);
-        if (name.isEmpty() || name.get().equals(entry.name()))
-        {
-            return;
-        }
-        source().rename(entry, name.get(), snapshot);
-    }
-
-    void copyMaps(java.util.List<Entry> maps)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().copy(maps);
-    }
-
-    void deleteMaps(java.util.List<Entry> maps)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        if (maps.size() == 1)
-        {
-            delete(maps.get(0));
-            return;
-        }
-        String names = String.join("\n", maps.stream().map(Entry::name).toList());
-        boolean confirmed = Dialogs.confirmDanger(window(), "Delete maps", "Delete " + maps.size() + " maps?",
-                                                  "These maps and all of their images and saved state will be permanently deleted from disk:\n\n"
-                                                          + names + "\n\nThis cannot be undone.", "Delete");
-        if (!confirmed)
-        {
-            return;
-        }
-        source().deleteMaps(maps, snapshot);
-    }
-
     Path affectedOpenMap(java.util.List<Entry> maps)
     {
         return maps.stream().filter(this::isOpenMap).map(Entry::path).findFirst().orElse(null);
@@ -815,64 +749,6 @@ public class MapBrowser extends VBox
         }
     }
 
-    void delete(Entry entry)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        Object snapshot = source().snapshot();
-        String message;
-        if (entry.isMap())
-        {
-            message = "The map \"" + entry.name() + "\" and all of its images and saved state will be permanently "
-                    + "deleted from disk.";
-        }
-        else
-        {
-            int maps = MapLibraryService.countMaps(entry);
-            message = "The folder \"" + entry.name() + "\" " + (maps == 0 ? "(empty) "
-                                                                          : "and the " + maps + (maps == 1 ? " map" : " maps") + " inside it ")
-                    + "will be permanently deleted from disk.";
-        }
-        boolean confirmed = Dialogs.confirmDanger(window(), "Delete " + (entry.isMap() ? "map" : "folder"),
-                                                  "Delete \"" + entry.name() + "\"?", message + "\n\nThis cannot be undone.", "Delete");
-        if (!confirmed)
-        {
-            return;
-        }
-        source().delete(entry, snapshot);
-    }
-
-    void move(Entry entry, Path targetFolder)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().move(entry, targetFolder);
-    }
-
-    void openMap(Path path)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().open(path);
-    }
-
-    void importAction(String action, Path destination)
-    {
-        if (remote.remoteActionUnavailable())
-            return;
-        source().importMaps(action, destination);
-    }
-
-    void exportAction(java.util.List<Entry> maps)
-    {
-        source().export(maps);
-    }
-
-    void manageLevelsAction(Entry entry)
-    {
-        source().manageLevels(entry);
-    }
-
     void remapExpanded(Path oldFolder, Path newFolder)
     {
         Path oldNormalized = oldFolder.toAbsolutePath().normalize();
@@ -884,10 +760,5 @@ public class MapBrowser extends VBox
         }
         expandedFolders.clear();
         expandedFolders.addAll(updated);
-    }
-
-    String folderLabel(Path folder)
-    {
-        return source().folderLabel(folder);
     }
 }

@@ -37,7 +37,7 @@ final class RecentMapsList {
         this.browser = browser;
         this.recentMaps = recentMaps;
         previousButton = Icons.button(MaterialDesignA.ARROW_LEFT, "Previous map",
-                                      () -> browser.openMap(previousMap));
+                                      () -> browser.commands.openMap(previousMap));
         previousButton.setId("previous-map");
         previousButton.setDisable(true);
     }
@@ -60,7 +60,7 @@ final class RecentMapsList {
             Path selected = list.getSelectionModel().getSelectedItem();
             if (event.getCode() == KeyCode.ENTER && selected != null)
             {
-                browser.openMap(selected);
+                browser.commands.openMap(selected);
                 event.consume();
             }
         });
@@ -109,7 +109,7 @@ final class RecentMapsList {
             setOnMouseClicked(event -> {
                 if (getItem() != null && event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2)
                 {
-                    browser.openMap(getItem());
+                    browser.commands.openMap(getItem());
                     event.consume();
                 }
             });

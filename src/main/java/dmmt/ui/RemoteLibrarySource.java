@@ -163,7 +163,7 @@ final class RemoteLibrarySource implements LibrarySource {
     {
         Entry current = remoteEntries.get(remoteCurrent);
         if (current != null && current.isMultiLevel())
-            browser.manageLevelsAction(current);
+            browser.commands.manageLevelsAction(current);
     }
 
     void refreshRemoteLevels()
@@ -219,17 +219,17 @@ final class RemoteLibrarySource implements LibrarySource {
 
     void remoteNewMap() { dispatchRemote("new", java.util.List.of(), browser.selectedFolder()); }
 
-    void remoteImportMaps() { browser.importAction("import", browser.selectedFolder()); }
+    void remoteImportMaps() { browser.commands.importAction("import", browser.selectedFolder()); }
 
-    void remoteImportFolder() { browser.importAction("importFolder", browser.selectedFolder()); }
+    void remoteImportFolder() { browser.commands.importAction("importFolder", browser.selectedFolder()); }
 
-    void remoteImportMultiLevelMap() { browser.importAction("importMultiLevel", browser.selectedFolder()); }
+    void remoteImportMultiLevelMap() { browser.commands.importAction("importMultiLevel", browser.selectedFolder()); }
 
     void remoteExportMaps() {
         var maps = browser.selectedMaps();
         Entry current = remoteEntries.get(remoteCurrent);
         if (maps.isEmpty() && current != null) maps = java.util.List.of(current);
-        if (!maps.isEmpty()) browser.exportAction(maps);
+        if (!maps.isEmpty()) browser.commands.exportAction(maps);
     }
 
     java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> sendRemote(String action, java.util.List<Entry> selected, Path destination, String name,
