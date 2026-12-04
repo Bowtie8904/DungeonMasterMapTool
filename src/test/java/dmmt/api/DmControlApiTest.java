@@ -1,8 +1,8 @@
 package dmmt.api;
 
+import dmmt.testkit.Fx;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.DungeonMasterMapToolApplication;
-import dmmt.FxTestSupport;
 import dmmt.model.DmProject;
 import dmmt.service.AppSettings;
 import dmmt.ui.ControlVisibility;
@@ -32,12 +32,12 @@ class DmControlApiTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void apiNamesAreIndependentOfTooltipsAndDynamicNamesStayLive() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DmControlApi api = new DmControlApi(new ControlVisibility());
             Button torch = new Button("A long UI label");
             torch.setAccessibleText("A long tooltip describing the default torch");
@@ -61,7 +61,7 @@ class DmControlApiTest {
 
     @Test
     void tooltipMappingIsSharedByUiDiscoveryCommandsAndLaterRefreshes() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             ControlVisibility registry = new ControlVisibility();
             Slider slider = new Slider(0, 1, .5);
             Label label = new Label("Opacity");
@@ -112,7 +112,7 @@ class DmControlApiTest {
 
     @Test
     void invokesActionsTogglesColorAndConverterDropdownWithoutUnsafeCasts() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DmControlApi api = new DmControlApi(new ControlVisibility());
             int[] actions = {0};
             Button button = new Button();
@@ -159,7 +159,7 @@ class DmControlApiTest {
 
     @Test
     void skinnedDropdownInvokesItsHandlerExactlyOncePerCommand() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             ComboBox<String> combo = new ComboBox<>();
             combo.getItems().setAll("First", "Second");
             combo.setValue("First");
@@ -177,7 +177,7 @@ class DmControlApiTest {
 
     @Test
     void clampsNumericControlsValidatesStrictlyAndCommitsSliderGesture() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Slider slider = new Slider(0, 10, 4);
             List<String> events = new ArrayList<>();
             slider.setOnMousePressed(event -> events.add("press:" + slider.getValue()));
@@ -228,7 +228,7 @@ class DmControlApiTest {
 
     @Test
     void registrySnapshotAndWrappedMenusPreserveExistingItemsAndCopyLiveValues() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             ControlVisibility registry = new ControlVisibility();
             Slider slider = new Slider(0, 1, .25);
             Label label = new Label("opacity");
@@ -267,7 +267,7 @@ class DmControlApiTest {
 
     @Test
     void actualSidebarCoversEveryActionableSettingIncludingWrappedRows() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             String previous = System.getProperty(AppSettings.SYSTEM_PROPERTY);
             System.setProperty(AppSettings.SYSTEM_PROPERTY, dir.resolve("api-panel.ini").toString());
             Stage owner = new Stage();
@@ -318,7 +318,7 @@ class DmControlApiTest {
 
     @Test
     void dropdownIndexUsesUiOrderValidatesBeforeChangingAndCopiesCurrentIndex() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DmControlApi api = new DmControlApi(new ControlVisibility());
             ComboBox<String> combo = new ComboBox<>();
             combo.getItems().setAll("First long name", "Second long name", "Third long name");
@@ -348,7 +348,7 @@ class DmControlApiTest {
 
     @Test
     void keyImagesRenderWithoutTheApiAndWithoutStealingTheLiveGraphic() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DmControlApi api = new DmControlApi(new ControlVisibility());
             Button button = new Button();
             var original = new org.kordamp.ikonli.javafx.FontIcon(
@@ -380,7 +380,7 @@ class DmControlApiTest {
 
     @Test
     void replacingAGroupKeepsOneMenuPerReusedControlAndGivesNewOnesKeyImages() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DmControlApi api = new DmControlApi(new ControlVisibility());
             Slider volume = new Slider(0, 1, .5);
             Button first = new Button();
@@ -407,7 +407,7 @@ class DmControlApiTest {
 
     @Test
     void keyImageUrlsCanBeCopiedForEveryVariantOfAControl() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DmControlApi api = new DmControlApi(new ControlVisibility());
             Button button = new Button();
             Slider slider = new Slider(0, 1, .5);
@@ -432,7 +432,7 @@ class DmControlApiTest {
 
     @Test
     void urlMenuOptionsAreHiddenByDefaultAndCanBeToggledWithoutRemovingOtherItems() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DmControlApi api = new DmControlApi(new ControlVisibility());
             Button button = new Button();
             javafx.scene.control.ContextMenu existing = new javafx.scene.control.ContextMenu(
@@ -469,11 +469,4 @@ class DmControlApiTest {
         assertEquals(status, assertThrows(LocalApiServer.ApiException.class, action::run).status());
     }
 
-    private static void onFx(CheckedAction action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> { action.run(); return null; });
-        Platform.runLater(task);
-        task.get(30, TimeUnit.SECONDS);
-    }
-
-    private interface CheckedAction { void run() throws Exception; }
 }

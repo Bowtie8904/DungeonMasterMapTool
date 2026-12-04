@@ -1,5 +1,7 @@
 package dmmt.audio;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -251,12 +253,8 @@ class AudioPreparationQueueTest {
         }
     }
 
-    private static void await(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
-            Thread.sleep(10);
-        }
-        assertTrue(condition.getAsBoolean(), "Queue did not reach the expected state.");
+    private static void await(BooleanSupplier condition) throws Exception {
+        Await.until(Duration.ofSeconds(10), "Queue did not reach the expected state.", condition::getAsBoolean);
     }
 
     private static final class BlockingLibrary extends AudioLibraryService {

@@ -1,5 +1,7 @@
 package dmmt.remote;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
 import dmmt.model.DmProject;
 import dmmt.render.OverlayTextures;
 import dmmt.service.AppSettings;
@@ -501,13 +503,8 @@ class RemoteSessionLifecycleTest {
         assertFalse(thread.isAlive());
     }
 
-    private static void await(Condition condition) throws Exception {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!condition.get()) {
-            if (System.nanoTime() > end) fail("Remote lifecycle did not reach the expected state.");
-            Thread.sleep(10);
-        }
+    private static void await(Callable<Boolean> condition) throws Exception {
+        Await.until(Duration.ofSeconds(10), "Remote lifecycle did not reach the expected state.", condition);
     }
 
-    private interface Condition { boolean get() throws Exception; }
 }

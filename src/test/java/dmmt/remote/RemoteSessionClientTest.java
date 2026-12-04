@@ -1,5 +1,7 @@
 package dmmt.remote;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
 import org.junit.jupiter.api.AfterEach;
@@ -118,12 +120,6 @@ class RemoteSessionClientTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-        while (!condition.call()) {
-            if (System.nanoTime() > deadline) {
-                fail("Remote client did not reach the expected phase in time.");
-            }
-            Thread.sleep(10);
-        }
+        Await.until(Duration.ofSeconds(8), "Remote client did not reach the expected phase in time.", condition);
     }
 }

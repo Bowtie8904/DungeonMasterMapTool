@@ -1,6 +1,6 @@
 package dmmt.remote;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.ui.HandoutWindow;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.BeforeAll;
@@ -24,7 +24,7 @@ class RemoteHandoutLinkTest
     @BeforeAll
     static void startFx() throws Exception
     {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

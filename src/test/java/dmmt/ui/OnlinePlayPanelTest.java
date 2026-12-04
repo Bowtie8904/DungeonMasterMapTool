@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import dmmt.online.OnlineSessionServer;
@@ -31,7 +31,7 @@ class OnlinePlayPanelTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

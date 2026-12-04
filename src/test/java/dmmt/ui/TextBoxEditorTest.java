@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
@@ -19,14 +19,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class TextBoxEditorTest {
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void caretMatchesEmptyTextColorAndImmediateColorChanges() throws Exception {
-        Fixture fixture = onFx(() -> new Fixture());
+        Fixture fixture = Fx.call(() -> new Fixture());
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 fixture.editor.setBoxColors("#1E1E1E99", "#00000000");
                 fixture.editor.show(List.of(), 30, "#EEEEEE");
                 fixture.assertCaret("#EEEEEE");
@@ -38,15 +38,15 @@ class TextBoxEditorTest {
                 return null;
             });
         } finally {
-            onFx(() -> { fixture.close(); return null; });
+            Fx.call(() -> { fixture.close(); return null; });
         }
     }
 
     @Test
     void caretTracksStyledRunsSelectionsAndReopening() throws Exception {
-        Fixture fixture = onFx(() -> new Fixture());
+        Fixture fixture = Fx.call(() -> new Fixture());
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 fixture.editor.show(List.of(
                         DmProject.TextRun.builder().text("Light").fontSize(30).color("#EEEEEE").build(),
                         DmProject.TextRun.builder().text("Gold").fontSize(30).color("#FFCC00").build()),
@@ -55,19 +55,19 @@ class TextBoxEditorTest {
                 fixture.editor.node().moveTo(2);
                 return null;
             });
-            onFx(() -> {
+            Fx.call(() -> {
                 fixture.assertCaret("#EEEEEE");
                 fixture.editor.node().selectRange(5, 9);
                 return null;
             });
-            onFx(() -> {
+            Fx.call(() -> {
                 fixture.assertCaret("#FFCC00");
                 fixture.editor.applyTextColor("#66CCFF");
                 fixture.assertCaret("#66CCFF");
                 fixture.editor.node().replaceSelection("Blue");
                 return null;
             });
-            onFx(() -> {
+            Fx.call(() -> {
                 fixture.assertCaret("#66CCFF");
                 fixture.editor.hide();
                 fixture.editor.show(List.of(), 30, "#FFFFFF");
@@ -75,7 +75,7 @@ class TextBoxEditorTest {
                 return null;
             });
         } finally {
-            onFx(() -> { fixture.close(); return null; });
+            Fx.call(() -> { fixture.close(); return null; });
         }
     }
 
@@ -109,9 +109,4 @@ class TextBoxEditorTest {
         }
     }
 
-    private static <T> T onFx(java.util.concurrent.Callable<T> action) throws Exception {
-        FutureTask<T> task = new FutureTask<>(action);
-        javafx.application.Platform.runLater(task);
-        return task.get(15, TimeUnit.SECONDS);
-    }
 }

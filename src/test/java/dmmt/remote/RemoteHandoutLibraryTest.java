@@ -1,6 +1,6 @@
 package dmmt.remote;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.ui.HandoutWindow;
 import dmmt.ui.RecentHandouts;
 import javafx.scene.image.WritableImage;
@@ -25,7 +25,7 @@ class RemoteHandoutLibraryTest
     @BeforeAll
     static void startFx() throws Exception
     {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

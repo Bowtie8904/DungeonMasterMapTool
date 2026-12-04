@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -194,9 +196,8 @@ class DmChatServerTest {
         return MAPPER.createObjectNode().put("type", type);
     }
 
-    private static void awaitSize(java.util.function.Supplier<Integer> size, int expected) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (size.get() < expected && System.nanoTime() < end) Thread.sleep(10);
+    private static void awaitSize(java.util.function.Supplier<Integer> size, int expected) throws Exception {
+        Await.quietly(Duration.ofSeconds(5), () -> size.get() >= expected);
         assertEquals(expected, size.get());
     }
 

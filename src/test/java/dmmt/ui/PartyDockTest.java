@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import javafx.application.Platform;
@@ -23,7 +23,7 @@ class PartyDockTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

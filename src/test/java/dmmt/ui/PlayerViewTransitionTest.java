@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.DungeonMasterMapToolApplication;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
@@ -33,7 +33,7 @@ class PlayerViewTransitionTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -99,7 +99,7 @@ class PlayerViewTransitionTest {
 
     @Test
     void capturesCompositeWaitsForNewFrameAndHandlesInterruptedFadeAndCleanup() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Canvas base = new Canvas(32, 32);
             base.getGraphicsContext2D().setFill(Color.RED);
             base.getGraphicsContext2D().fillRect(0, 0, 32, 32);
@@ -148,7 +148,7 @@ class PlayerViewTransitionTest {
 
     @Test
     void applicationTransitionsLiveSwitchesAndChangedUnfreezeButNotFrozenSwitches() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             System.setProperty(AppSettings.SYSTEM_PROPERTY, temp.resolve("settings.ini").toString());
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             DmProject current = project();
@@ -240,26 +240,4 @@ class PlayerViewTransitionTest {
         assertTrue(changed(before, after));
     }
 
-    private static void onFx(CheckedRunnable action) throws Exception {
-        String original = System.getProperty(AppSettings.SYSTEM_PROPERTY);
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            try {
-                action.run();
-            } finally {
-                if (original == null) {
-                    System.clearProperty(AppSettings.SYSTEM_PROPERTY);
-                } else {
-                    System.setProperty(AppSettings.SYSTEM_PROPERTY, original);
-                }
-                Tuning.apply(key -> null);
-            }
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
-    }
-
-    private interface CheckedRunnable {
-        void run() throws Exception;
-    }
 }

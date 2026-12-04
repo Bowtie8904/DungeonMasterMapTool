@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import javafx.animation.Animation;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -21,12 +21,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class ScrollingLabelTest {
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void fixedWidthReadoutScrollsOnlyOverflowWithPausesAndRestarts() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             ScrollingLabel readout = new ScrollingLabel(180);
             StackPane root = new StackPane(readout);
             Scene scene = new Scene(root, 360, 40);
@@ -81,7 +81,7 @@ class ScrollingLabelTest {
 
     @Test
     void hiddenDetachedAndDisposedDisplaysDoNotAnimate() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             ScrollingLabel readout = new ScrollingLabel(180);
             readout.setText("Another long track name that needs to scroll across the fixed width display");
             StackPane root = new StackPane(readout);
@@ -120,16 +120,4 @@ class ScrollingLabelTest {
         return (Timeline) field.get(readout);
     }
 
-    private static void onFx(CheckedRunnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
-    }
-
-    private interface CheckedRunnable {
-        void run() throws Exception;
-    }
 }

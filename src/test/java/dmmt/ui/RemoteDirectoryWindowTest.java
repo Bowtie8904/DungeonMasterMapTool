@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.remote.RemoteDirectories;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RemoteDirectoryWindowTest {
-    @BeforeAll static void startFx() throws Exception { FxTestSupport.startJavaFx(); }
+    @BeforeAll static void startFx() throws Exception { Fx.start(); }
 
     @Test
     void hostPathsAreNeverResolvedLocallyAndOnlyAcceptedDirectoryCanBeChosen() throws Exception {
@@ -29,7 +29,7 @@ class RemoteDirectoryWindowTest {
         var chosen = new AtomicReference<String>();
         var stage = new AtomicReference<Stage>();
         try {
-            onFx(() -> {
+            Fx.run(() -> {
                 RemoteDirectoryWindow.show(null, query -> {
                     queries.add(query);
                     var result = new CompletableFuture<RemoteDirectories.Listing>();
@@ -42,7 +42,7 @@ class RemoteDirectoryWindowTest {
                 replies.getFirst().complete(new RemoteDirectories.Listing(null, null,
                         List.of(new RemoteDirectories.Entry("Host root", "/host-only")), 0, false, null));
             });
-            onFx(() -> {
+            Fx.run(() -> {
                 assertTrue(button(stage.get(), "Use this host folder").isDisabled());
                 ((TextField) stage.get().getScene().lookup("#remote-directory-path")).setText("/host-only/maps");
                 button(stage.get(), "Open host path").fire();
@@ -51,7 +51,7 @@ class RemoteDirectoryWindowTest {
                 replies.getLast().complete(new RemoteDirectories.Listing("/host-only/maps", "/host-only",
                         List.of(new RemoteDirectories.Entry("Next", "/host-only/maps/next")), 0, true, null));
             });
-            onFx(() -> {
+            Fx.run(() -> {
                 assertFalse(button(stage.get(), "Use this host folder").isDisabled());
                 button(stage.get(), "Next").fire();
                 assertEquals(128, queries.getLast().offset());
@@ -59,13 +59,13 @@ class RemoteDirectoryWindowTest {
                 replies.getLast().complete(new RemoteDirectories.Listing("/host-only/maps", "/host-only",
                         List.of(), 128, false, null));
             });
-            onFx(() -> {
+            Fx.run(() -> {
                 assertFalse(button(stage.get(), "Previous").isDisabled());
                 button(stage.get(), "Use this host folder").fire();
                 assertEquals("/host-only/maps", chosen.get());
                 assertFalse(stage.get().isShowing());
             });
-        } finally { onFx(() -> { if (stage.get() != null) stage.get().close(); }); }
+        } finally { Fx.run(() -> { if (stage.get() != null) stage.get().close(); }); }
     }
 
     @Test
@@ -74,7 +74,7 @@ class RemoteDirectoryWindowTest {
         var chosen = new AtomicReference<String>();
         var stage = new AtomicReference<Stage>();
         try {
-            onFx(() -> {
+            Fx.run(() -> {
                 RemoteDirectoryWindow.show(null, query -> {
                     var result = new CompletableFuture<RemoteDirectories.Listing>();
                     requests.add(result);
@@ -83,7 +83,7 @@ class RemoteDirectoryWindowTest {
                 stage.set(stage());
                 requests.getFirst().completeExceptionally(new java.io.IOException("Disconnected"));
             });
-            onFx(() -> {
+            Fx.run(() -> {
                 assertTrue(button(stage.get(), "Use this host folder").isDisabled());
                 assertFalse(button(stage.get(), "Host roots").isDisabled());
                 button(stage.get(), "Host roots").fire();
@@ -93,7 +93,7 @@ class RemoteDirectoryWindowTest {
                 assertFalse(requests.getLast().complete(new RemoteDirectories.Listing("/late", null, List.of(), 0, false, null)));
                 assertNull(chosen.get());
             });
-        } finally { onFx(() -> { if (stage.get() != null) stage.get().close(); }); }
+        } finally { Fx.run(() -> { if (stage.get() != null) stage.get().close(); }); }
     }
 
     private static Stage stage() {
@@ -107,20 +107,4 @@ class RemoteDirectoryWindowTest {
                 node instanceof Button button && button.getText().equals(text)).map(Button.class::cast).findFirst().orElseThrow();
     }
 
-    private static void onFx(Action action) throws Exception {
-        var task = new FutureTask<Void>(() -> {
-            action.run();
-            for (var window : Window.getWindows()) {
-                if (window.getScene() != null) {
-                    window.getScene().getRoot().applyCss();
-                    window.getScene().getRoot().layout();
-                }
-            }
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
-    }
-
-    private interface Action { void run() throws Exception; }
 }

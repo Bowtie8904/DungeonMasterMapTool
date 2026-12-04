@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.online.AssetRegistry;
 import dmmt.online.Campaign;
 import dmmt.online.CampaignStore;
@@ -29,7 +29,7 @@ class CompendiumWindowTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -74,7 +74,7 @@ class CompendiumWindowTest {
         CompendiumWindow window = new CompendiumWindow();
         AtomicBoolean closed = new AtomicBoolean();
         Stage[] stage = new Stage[1];
-        StackPane desktop = fx(() -> {
+        StackPane desktop = Fx.call(() -> {
             StackPane pane = new StackPane();
             stage[0] = new Stage();
             stage[0].setScene(new Scene(pane, 1250, 900));
@@ -84,70 +84,70 @@ class CompendiumWindowTest {
             return pane;
         });
         try {
-            WebView web = fx(() -> (WebView) desktop.lookup(".web-view"));
+            WebView web = Fx.call(() -> (WebView) desktop.lookup(".web-view"));
             assertNotNull(web);
             String text = "";
             for (int attempt = 0; attempt < 150; attempt++) {
-                text = fx(() -> String.valueOf(web.getEngine().executeScript("document.body.textContent")));
+                text = Fx.call(() -> String.valueOf(web.getEngine().executeScript("document.body.textContent")));
                 if (text.contains("Embedded torch")) break;
                 Thread.sleep(100);
             }
             assertTrue(text.contains("Embedded torch"), "Real browser bundle must load in JavaFX WebView: " + text);
             for (int attempt = 0; attempt < 100; attempt++) {
-                if ("true".equals(fx(() -> String.valueOf(web.getEngine().executeScript(
+                if ("true".equals(Fx.call(() -> String.valueOf(web.getEngine().executeScript(
                         "Boolean(document.querySelector('.cmp-row img')?.naturalWidth > 0)"))))) break;
                 Thread.sleep(50);
             }
-            assertEquals(image, fx(() -> String.valueOf(web.getEngine().executeScript(
+            assertEquals(image, Fx.call(() -> String.valueOf(web.getEngine().executeScript(
                     "document.querySelector('.cmp-row img').getAttribute('src')"))));
-            assertEquals("true", fx(() -> String.valueOf(web.getEngine().executeScript(
+            assertEquals("true", Fx.call(() -> String.valueOf(web.getEngine().executeScript(
                     "document.querySelector('.cmp-row img').naturalWidth > 0"))), "Bundled SVG must load in the embedded compendium");
-            assertEquals("0", fx(() -> String.valueOf(web.getEngine().executeScript("location.hash.length"))));
-            assertEquals("1", fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.cmp-table').length"))));
-            assertEquals("0", fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.dh-win-minimize, .dh-win-popout').length"))));
+            assertEquals("0", Fx.call(() -> String.valueOf(web.getEngine().executeScript("location.hash.length"))));
+            assertEquals("1", Fx.call(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.cmp-table').length"))));
+            assertEquals("0", Fx.call(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.dh-win-minimize, .dh-win-popout').length"))));
             assertReadableCatalogControls(web, ".compendium");
-            assertEquals("true", fx(() -> String.valueOf(web.getEngine().executeScript("""
+            assertEquals("true", Fx.call(() -> String.valueOf(web.getEngine().executeScript("""
                     document.querySelectorAll('.catalog-tabs, .catalog-editor, .catalog-nav, .catalog-save-bar').length === 0
                       && !document.body.textContent.includes('Edit JSON catalogs')
                       && typeof window.dmmtRequestCloseCatalog === 'undefined'
                       && typeof window.dmmtCanCloseCatalog === 'undefined'
                     """))), "The legacy JSON catalog editor and its close hooks must not be reachable");
-            assertTrue(fx(() -> String.valueOf(web.getEngine().executeScript("document.body.textContent"))).contains("Embedded torch"));
-            fx(() -> { web.getEngine().executeScript("document.querySelector('.cmp-add-icon').click()"); return null; });
+            assertTrue(Fx.call(() -> String.valueOf(web.getEngine().executeScript("document.body.textContent"))).contains("Embedded torch"));
+            Fx.call(() -> { web.getEngine().executeScript("document.querySelector('.cmp-add-icon').click()"); return null; });
             for (int attempt = 0; attempt < 50 && !store.loadSheet(campaign.getId(), "hero").contains("Embedded torch"); attempt++)
                 Thread.sleep(100);
             assertTrue(store.loadSheet(campaign.getId(), "hero").contains("Embedded torch"), "Real embedded Add must persist for an offline owner");
-            fx(() -> { web.getEngine().executeScript("document.querySelector('.cmp-action-buttons button:not(.cmp-add-icon)').click()"); return null; });
+            Fx.call(() -> { web.getEngine().executeScript("document.querySelector('.cmp-action-buttons button:not(.cmp-add-icon)').click()"); return null; });
             for (int attempt = 0; attempt < 50 && server.dmHistory(20).isEmpty(); attempt++)
                 Thread.sleep(100);
             assertEquals("dm", server.dmHistory(20).getFirst().path("fromId").asText());
             CompendiumWindow sheet = new CompendiumWindow();
             String sheetUrl = server.dmSheetUrl("hero");
             AtomicBoolean sheetClosed = new AtomicBoolean();
-            fx(() -> { sheet.showSheet(desktop, server, "Hero", sheetUrl, () -> {
+            Fx.call(() -> { sheet.showSheet(desktop, server, "Hero", sheetUrl, () -> {
                 server.revokeDmSheet(sheetUrl);
                 sheetClosed.set(true);
             }); return null; });
-            WebView sheetWeb = fx(() -> (WebView) desktop.lookupAll(".web-view").stream().filter(node -> node != web).findFirst().orElseThrow());
+            WebView sheetWeb = Fx.call(() -> (WebView) desktop.lookupAll(".web-view").stream().filter(node -> node != web).findFirst().orElseThrow());
             try {
                 String sheetText = "";
                 for (int attempt = 0; attempt < 150; attempt++) {
-                    sheetText = fx(() -> String.valueOf(sheetWeb.getEngine().executeScript("document.body.textContent")));
+                    sheetText = Fx.call(() -> String.valueOf(sheetWeb.getEngine().executeScript("document.body.textContent")));
                     if (sheetText.contains("Background") && sheetText.contains("Hero")) break;
                     Thread.sleep(100);
                 }
                 assertTrue(sheetText.contains("Background") && sheetText.contains("Hero"),
                         "Real character sheet must render in WebView without a player login: " + sheetText);
                 assertTrue(server.roster().isEmpty(), "DM sheets must not connect offline owners");
-                assertEquals("0", fx(() -> String.valueOf(sheetWeb.getEngine().executeScript("location.hash.length"))));
+                assertEquals("0", Fx.call(() -> String.valueOf(sheetWeb.getEngine().executeScript("location.hash.length"))));
                 var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                fx(() -> { sheetWeb.getEngine().executeScript("document.querySelector('[data-kind=\"hope\"] button').click()"); return null; });
+                Fx.call(() -> { sheetWeb.getEngine().executeScript("document.querySelector('[data-kind=\"hope\"] button').click()"); return null; });
                 for (int attempt = 0; attempt < 100
                         && mapper.readTree(store.loadSheet(campaign.getId(), "hero")).path("hope").path("on").asInt() != 1; attempt++)
                     Thread.sleep(100);
                 var saved = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(store.loadSheet(campaign.getId(), "hero"));
                 assertEquals(1, saved.path("hope").path("on").asInt(), "DM resource edits must persist: "
-                        + fx(() -> String.valueOf(sheetWeb.getEngine().executeScript("document.body.textContent"))));
+                        + Fx.call(() -> String.valueOf(sheetWeb.getEngine().executeScript("document.body.textContent"))));
                 ((com.fasterxml.jackson.databind.node.ObjectNode) saved.path("hope")).put("on", 3);
                 String dmToken = java.net.URI.create(sheetUrl).getFragment();
                 var response = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
@@ -158,13 +158,13 @@ class CompendiumWindowTest {
                 assertEquals(200, response.statusCode(), response.body());
                 String marked = "";
                 for (int attempt = 0; attempt < 100; attempt++) {
-                    marked = fx(() -> String.valueOf(sheetWeb.getEngine().executeScript(
+                    marked = Fx.call(() -> String.valueOf(sheetWeb.getEngine().executeScript(
                             "document.querySelectorAll('[data-kind=\"hope\"] button.on').length")));
                     if ("3".equals(marked)) break;
                     Thread.sleep(100);
                 }
                 assertEquals("3", marked, "Saved edits from another client must appear live in the DM's WebView");
-                fx(() -> {
+                Fx.call(() -> {
                     sheetWeb.getEngine().executeScript("document.querySelectorAll('[data-kind=\"hope\"] button')[1].click()");
                     sheet.requestClose();
                     return null;
@@ -173,9 +173,9 @@ class CompendiumWindowTest {
                 assertTrue(sheetClosed.get(), "Closing must flush pending edits before disposing the WebView");
                 assertEquals(2, mapper.readTree(store.loadSheet(campaign.getId(), "hero")).path("hope").path("on").asInt());
             } finally {
-                fx(() -> { sheet.close(); return null; });
+                Fx.call(() -> { sheet.close(); return null; });
             }
-            fx(() -> {
+            Fx.call(() -> {
                 window.show(desktop, server, () -> closed.set(true));
                 assertEquals(1, desktop.lookupAll(".compendium-window").size());
                 desktop.resize(500, 300);
@@ -199,13 +199,13 @@ class CompendiumWindowTest {
                 return null;
             });
         } finally {
-            fx(() -> { window.close(); stage[0].close(); return null; });
+            Fx.call(() -> { window.close(); stage[0].close(); return null; });
             server.stop();
         }
     }
 
     private static void assertReadableCatalogControls(WebView web, String selector) throws Exception {
-        String problems = fx(() -> String.valueOf(web.getEngine().executeScript("""
+        String problems = Fx.call(() -> String.valueOf(web.getEngine().executeScript("""
                 (() => {
                   const root = document.querySelector('%s');
                   const inputs = Array.from(root.querySelectorAll('input:not([type="checkbox"]), textarea, select, option'));
@@ -237,9 +237,4 @@ class CompendiumWindowTest {
         assertEquals("", problems, "Compendium controls must have at least 4.5:1 text contrast in the actual WebView");
     }
 
-    private static <T> T fx(Callable<T> action) throws Exception {
-        FutureTask<T> task = new FutureTask<>(action);
-        Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
-    }
 }

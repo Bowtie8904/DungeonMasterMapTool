@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionServer;
 import javafx.application.Platform;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConnectedPlayersOverlayTest {
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

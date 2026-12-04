@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.api.DmControlApi;
 import dmmt.api.LocalApiServer;
 import dmmt.online.Campaign;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CountdownOverlayTest {
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

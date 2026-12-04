@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -34,16 +36,7 @@ class OnlineOutboxTest {
     }
 
     private static void await(Runnable check) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (true) {
-            try {
-                check.run();
-                return;
-            } catch (AssertionError failure) {
-                if (System.nanoTime() > end) throw failure;
-                Thread.sleep(5);
-            }
-        }
+        Await.asserted(Duration.ofSeconds(5), check);
     }
 
     @Test

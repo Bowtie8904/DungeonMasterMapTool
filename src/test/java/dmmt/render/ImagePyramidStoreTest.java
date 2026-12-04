@@ -1,5 +1,6 @@
 package dmmt.render;
 
+import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ImagePyramidStoreTest {
     @Test
     void migratesLegacyCacheAndReusesPyramidAfterAssetPackageMove(@TempDir Path directory) throws Exception {
-        dmmt.FxTestSupport.startJavaFx();
+        Fx.start();
         Path sourceDir = Files.createDirectory(directory.resolve("old"));
         Path asset = sourceDir.resolve("large.png");
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4500, 20,
@@ -49,7 +50,7 @@ class ImagePyramidStoreTest {
     }
     @Test
     void recoversImageAndPyramidWorkDroppedBySchedulerShutdownInSameJvm(@TempDir Path directory) throws Exception {
-        dmmt.FxTestSupport.startJavaFx();
+        Fx.start();
         Path asset = directory.resolve("large.png");
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4500, 20,
                 java.awt.image.BufferedImage.TYPE_INT_RGB), "png", asset.toFile());

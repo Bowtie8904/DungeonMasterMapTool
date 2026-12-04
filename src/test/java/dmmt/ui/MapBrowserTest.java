@@ -1,7 +1,7 @@
 package dmmt.ui;
 
+import dmmt.testkit.Fx;
 import dmmt.DungeonMasterMapToolApplication;
-import dmmt.FxTestSupport;
 import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
 import dmmt.service.AppSettings;
@@ -62,18 +62,12 @@ class MapBrowserTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
-    }
-
-    private static void onFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(action, null);
-        Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        Fx.start();
     }
 
     @Test
     void playerMapAndLevelAppearInTreeAndRecentMapsAndClearOnStop() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture f = new Fixture();
             Path player = f.entry(1).mapFile();
             Path current = f.entry(0).mapFile();
@@ -143,7 +137,7 @@ class MapBrowserTest {
         var pending = new CompletableFuture<dmmt.remote.RemoteMapCatalog.Listing>();
         var listing = remoteListing();
         var before = new java.util.concurrent.atomic.AtomicReference<String>();
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.select(0, 1);
@@ -158,7 +152,7 @@ class MapBrowserTest {
             assertNull(f.tree.getRoot());
             pending.complete(listing);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             var f = fixture.get();
             assertEquals(List.of("Host folder", "Host meadow"), f.tree.getRoot().getChildren().stream()
                     .map(item -> item.getValue().name()).toList());
@@ -191,13 +185,13 @@ class MapBrowserTest {
             @Override public boolean cancel(boolean mayInterruptIfRunning) { return false; }
         };
         var queries = new java.util.concurrent.atomic.AtomicInteger();
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.beginRemote(() -> queries.incrementAndGet() == 1
                     ? CompletableFuture.failedFuture(new IOException("Disconnected")) : late);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             var f = fixture.get();
             assertTrue(((Label) f.browser.lookup("#map-catalog-status")).getText().contains("Could not read"));
             f.browser.refresh();
@@ -205,7 +199,7 @@ class MapBrowserTest {
             f.browser.endRemote();
             late.complete(remoteListing());
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals("Ordinary", fixture.get().tree.getRoot().getChildren().getFirst().getValue().name());
             assertEquals("", ((Label) fixture.get().browser.lookup("#map-catalog-status")).getText());
         });
@@ -236,13 +230,13 @@ class MapBrowserTest {
         var scrollbar = new java.util.concurrent.atomic.AtomicReference<ScrollBar>();
         var scrollValue = new java.util.concurrent.atomic.AtomicReference<Double>();
         var statuses = new ArrayList<String>();
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.beginRemote(() -> requests.incrementAndGet() == 1
                     ? CompletableFuture.completedFuture(listing) : next);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             var f = fixture.get();
             Stage window = new Stage();
             stage.set(window);
@@ -267,7 +261,7 @@ class MapBrowserTest {
             assertTrue(statuses.isEmpty(), "A background/unchanged refresh must not flash Loading.");
             next.complete(listing);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             try {
                 var f = fixture.get();
                 f.browser.layout();
@@ -290,14 +284,14 @@ class MapBrowserTest {
         var failure = new IOException("Preview transfer failed");
         var failures = new ArrayList<Throwable>();
         connection.preview = () -> CompletableFuture.failedFuture(new java.util.concurrent.CompletionException(failure));
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.setRemoteErrorHandler(failures::add);
             f.browser.beginRemote(connection);
         });
-        onFx(() -> requestRemoteThumbnail(fixture.get()));
-        onFx(() -> {
+        Fx.run(() -> requestRemoteThumbnail(fixture.get()));
+        Fx.run(() -> {
             assertEquals(List.of(failure), failures);
             for (int i = 0; i < 20; i++) requestRemoteThumbnail(fixture.get());
             assertEquals(1, connection.previewRequests);
@@ -305,12 +299,12 @@ class MapBrowserTest {
             connection.preview = () -> CompletableFuture.completedFuture(com.fasterxml.jackson.databind.node.NullNode.getInstance());
             fixture.get().browser.refresh();
         });
-        onFx(() -> {
+        Fx.run(() -> {
             requestRemoteThumbnail(fixture.get());
             assertEquals(2, connection.previewRequests);
         });
         awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
-        onFx(() -> {
+        Fx.run(() -> {
             requestRemoteThumbnail(fixture.get());
             assertEquals(2, connection.previewRequests, "A successful absent preview may be cached.");
             assertEquals(List.of(failure), failures);
@@ -325,27 +319,27 @@ class MapBrowserTest {
         var failure = new IOException("Host library unavailable");
         var failures = new ArrayList<Throwable>();
         connection.catalogFailure = failure;
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.setRemoteErrorHandler(failures::add);
             f.browser.beginRemote(connection);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals(List.of(failure), failures);
             fixture.get().browser.tickRemote();
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals(List.of(failure), failures, "Repeated background polling failures must not flood the error handler.");
             assertTrue(((Label) fixture.get().browser.lookup("#map-catalog-status")).getText().contains("Could not read"));
             fixture.get().browser.refresh();
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals(List.of(failure, failure), failures);
             connection.catalogFailure = null;
             fixture.get().browser.refresh();
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertNotNull(fixture.get().tree.getRoot());
             fixture.get().browser.endRemote();
         });
@@ -359,13 +353,13 @@ class MapBrowserTest {
         var current = new CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
         var failures = new ArrayList<Throwable>();
         connection.preview = () -> connection.previewRequests == 1 ? stale : current;
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.setRemoteErrorHandler(failures::add);
             f.browser.beginRemote(connection);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             requestRemoteThumbnail(fixture.get());
             var old = connection.listing;
             var map = old.nodes().get(1);
@@ -374,13 +368,13 @@ class MapBrowserTest {
                             map.kind(), List.of("New tag"), 0, map.stamp() + 1)), old.current(), "Changed map", old.recent());
             fixture.get().browser.refresh();
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals("Changed map", fixture.get().entry(0).name());
             requestRemoteThumbnail(fixture.get());
             assertEquals(2, connection.previewRequests);
             stale.completeExceptionally(new IOException("Obsolete preview"));
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertTrue(failures.isEmpty(), "Obsolete preview failures must not reach the active browser.");
             assertFalse(browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
             requestRemoteThumbnail(fixture.get());
@@ -388,7 +382,7 @@ class MapBrowserTest {
             current.complete(com.fasterxml.jackson.databind.node.NullNode.getInstance());
         });
         awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
-        onFx(() -> fixture.get().browser.endRemote());
+        Fx.run(() -> fixture.get().browser.endRemote());
     }
 
     @Test
@@ -397,7 +391,7 @@ class MapBrowserTest {
         var connection = new BrowserConnection();
         var failure = new IOException("Host operation rejected");
         var failures = new ArrayList<Throwable>();
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.setRemoteErrorHandler(error -> {
@@ -406,9 +400,9 @@ class MapBrowserTest {
             });
             f.browser.beginRemote(connection);
         });
-        onFx(() -> fixture.get().browser.remoteWorkflow("open", List.of(fixture.get().entry(0)), null, null, null));
+        Fx.run(() -> fixture.get().browser.remoteWorkflow("open", List.of(fixture.get().entry(0)), null, null, null));
         connection.operation.completeExceptionally(new java.util.concurrent.CompletionException(failure));
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals(List.of(failure), failures);
             assertTrue(((Label) fixture.get().browser.lookup("#map-catalog-status")).getText().contains("operation failed"));
             fixture.get().browser.endRemote();
@@ -426,15 +420,15 @@ class MapBrowserTest {
         var descriptor = new dmmt.remote.RemoteAssetStore.AssetDescriptor("0".repeat(64), java.nio.file.Files.size(png));
         connection.preview = () -> CompletableFuture.completedFuture(connection.mapper.valueToTree(descriptor));
         var root = new java.util.concurrent.atomic.AtomicReference<TreeItem<Entry>>();
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.setRemoteErrorHandler(failure -> fail("Unexpected preview failure", failure));
             f.browser.beginRemote(connection);
         });
-        onFx(() -> requestRemoteThumbnail(fixture.get()));
+        Fx.run(() -> requestRemoteThumbnail(fixture.get()));
         awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals(2, requestRemoteThumbnail(fixture.get()).getWidth());
             root.set(fixture.get().tree.getRoot());
             var old = connection.listing;
@@ -442,7 +436,7 @@ class MapBrowserTest {
                     old.current(), old.currentLabel(), old.recent());
             fixture.get().browser.refresh();
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertSame(root.get(), fixture.get().tree.getRoot());
             assertNotNull(requestRemoteThumbnail(fixture.get()));
             assertEquals(1, connection.previewRequests);
@@ -454,12 +448,12 @@ class MapBrowserTest {
                     old.current(), old.currentLabel(), old.recent());
             fixture.get().browser.refresh();
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertNull(requestRemoteThumbnail(fixture.get()));
             assertEquals(2, connection.previewRequests);
         });
         awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals(3, requestRemoteThumbnail(fixture.get()).getHeight());
             fixture.get().browser.endRemote();
         });
@@ -486,14 +480,7 @@ class MapBrowserTest {
     }
 
     private static void awaitFx(java.util.function.BooleanSupplier condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        var ready = new java.util.concurrent.atomic.AtomicBoolean();
-        do {
-            onFx(() -> ready.set(condition.getAsBoolean()));
-            if (ready.get()) return;
-            Thread.sleep(10);
-        } while (System.nanoTime() < deadline);
-        fail("Remote thumbnail did not finish.");
+        Fx.await(java.time.Duration.ofSeconds(5), "Remote thumbnail did not finish.", condition);
     }
 
     private static final class BrowserConnection implements dmmt.remote.RemoteOperations.Connection {
@@ -541,19 +528,19 @@ class MapBrowserTest {
     @Test
     void libraryDragAllowsLocalAndRemoteControlButNotReadOnlyCatalogOrRoot() throws Exception {
         var fixture = new java.util.concurrent.atomic.AtomicReference<Fixture>();
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             assertTrue(f.browser.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
             f.browser.beginRemote(() -> CompletableFuture.completedFuture(remoteListing()));
         });
-        onFx(() -> {
+        Fx.run(() -> {
             var f = fixture.get();
             assertFalse(f.browser.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
             f.browser.endRemote();
             f.browser.beginRemote(new BrowserConnection());
         });
-        onFx(() -> {
+        Fx.run(() -> {
             var f = fixture.get();
             try {
                 assertTrue(f.browser.canStartLibraryDrag(f.entry(0), MouseButton.PRIMARY));
@@ -583,13 +570,13 @@ class MapBrowserTest {
                 dmmt.remote.RemoteMapCatalog.Kind.FOLDER, List.of(), 0, 1));
         connection.listing = new dmmt.remote.RemoteMaps.Listing(connection.listing.context(), 7, nodes,
                 connection.listing.current(), connection.listing.currentLabel(), connection.listing.recent());
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.library.forbidLocalScan = true;
             f.browser.beginRemote(connection);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             var f = fixture.get();
             try {
                 var entries = f.tree.getRoot().getChildren().stream().map(TreeItem::getValue)
@@ -647,13 +634,13 @@ class MapBrowserTest {
                 public CompletableFuture<dmmt.remote.RemoteAssetStore.AssetDescriptor> upload(Path path) { throw new AssertionError("Unexpected upload"); }
                 public CompletableFuture<Path> download(dmmt.remote.RemoteAssetStore.AssetDescriptor asset) { throw new AssertionError("Unexpected download"); }
             };
-            onFx(() -> {
+            Fx.run(() -> {
                 var f = new Fixture();
                 fixture.set(f);
                 f.library.forbidLocalScan = true;
                 f.browser.beginRemote(connection);
             });
-            onFx(() -> {
+            Fx.run(() -> {
                 var f = fixture.get();
                 var entry = f.tree.getRoot().getChildren().getFirst().getValue();
                 f.tree.getSelectionModel().select(f.tree.getRoot().getChildren().getFirst());
@@ -730,13 +717,13 @@ class MapBrowserTest {
             public CompletableFuture<dmmt.remote.RemoteAssetStore.AssetDescriptor> upload(Path file) { throw new AssertionError(); }
             public CompletableFuture<Path> download(dmmt.remote.RemoteAssetStore.AssetDescriptor asset) { throw new AssertionError(); }
         };
-        onFx(() -> {
+        Fx.run(() -> {
             var f = new Fixture();
             fixture.set(f);
             f.browser.setRemoteLevelsChanged(notifications::incrementAndGet);
             f.browser.beginRemote(connection);
         });
-        onFx(() -> {
+        Fx.run(() -> {
             var browser = fixture.get().browser;
             assertEquals(List.of("Ground", "Roof"), browser.remoteLevels().stream().map(dmmt.remote.RemoteMaps.Level::name).toList());
             assertEquals("ground", browser.remoteCurrentLevelId());
@@ -747,7 +734,7 @@ class MapBrowserTest {
             assertEquals(9, sent.get().path("revision").asInt());
             browser.remoteOpenLevel("missing");
         });
-        onFx(() -> {
+        Fx.run(() -> {
             assertEquals(1, notifications.get(), "Unchanged accepted metadata must not rebuild the selector.");
             fixture.get().browser.endRemote();
             assertTrue(fixture.get().browser.remoteLevels().isEmpty());
@@ -756,7 +743,7 @@ class MapBrowserTest {
 
     @Test
     void multipleMapsEnableOnlyTagAddDuplicateAndDeleteForEitherMapKind() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             fixture.select(0, 1);
             for (TreeItem<Entry> map : fixture.tree.getRoot().getChildren().subList(0, 2)) {
@@ -773,7 +760,7 @@ class MapBrowserTest {
 
     @Test
     void singleMapDisablesMultilevelCreationOnly() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             for (int index = 0; index < 2; index++) {
                 fixture.select(index);
@@ -788,7 +775,7 @@ class MapBrowserTest {
 
     @Test
     void multipleOrdinaryMapsEnableMultilevelCreationAndPassTheEntireSelection() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             Path path = dir.resolve("Second");
             Entry second = new Entry(MapLibraryService.Kind.MAP, "Second", path,
@@ -811,7 +798,7 @@ class MapBrowserTest {
 
     @Test
     void mixedSelectionDisablesAllActionsIncludingFolderDelete() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             fixture.select(0, 2);
             for (int index : new int[]{0, 2}) {
@@ -826,7 +813,7 @@ class MapBrowserTest {
 
     @Test
     void tagMenuPassesSingleAndMultipleSelectionsToHost() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             fixture.select(0);
             menuItem(fixture.browser.buildMenu(fixture.entry(0)), "Manage tags…").fire();
@@ -839,7 +826,7 @@ class MapBrowserTest {
 
     @Test
     void tagDialogSuggestsWithoutAutocompletingAndPreventsCaseInsensitiveDuplicates() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Dialog<MapTagsDialog.Result> dialog = MapTagsDialog.create(null, "Haven", 1, false,
                     List.of("Forest"), List.of("Tavern", "TAVERN", "Castle"));
             DialogPane pane = dialog.getDialogPane();
@@ -875,7 +862,7 @@ class MapBrowserTest {
 
     @Test
     void overlaySuggestionsLimitToFiveNavigateWithoutCompletingAndDismissCleanly() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             TextField input = new TextField("T");
             Stage stage = new Stage();
             stage.setScene(new Scene(new javafx.scene.layout.VBox(input), 400, 300));
@@ -927,7 +914,7 @@ class MapBrowserTest {
 
     @Test
     void suggestionsRankByFitBeforeLimitingToFiveAndRerankAsInputChanges() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             TextField input = new TextField("tav");
             TagSuggestions popup = new TagSuggestions(input);
             List<String> matches = List.of("OLD TAVERN", "A TAVERN", "TAVERN DISTRICT", "TAVERNS",
@@ -945,7 +932,7 @@ class MapBrowserTest {
 
     @Test
     void tagRemovalDoesNotAddPendingInputAndCancelDiscardsEdits() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Dialog<MapTagsDialog.Result> dialog = MapTagsDialog.create(null, "Tower", 1, true,
                     List.of("Tavern", "Forest"), List.of());
             DialogPane pane = dialog.getDialogPane();
@@ -964,7 +951,7 @@ class MapBrowserTest {
 
     @Test
     void bulkTagDialogCannotRemoveExistingTagsAndApplyAddsPendingInput() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Dialog<MapTagsDialog.Result> dialog = MapTagsDialog.create(null, "Haven", 2, false,
                     List.of("Forest"), List.of("Tavern"));
             DialogPane pane = dialog.getDialogPane();
@@ -1035,7 +1022,7 @@ class MapBrowserTest {
             Platform.runLater(setup);
             ApplicationTagsFixture fixture = setup.get(10, TimeUnit.SECONDS);
             completed.get(15, TimeUnit.SECONDS);
-            onFx(() -> {
+            Fx.run(() -> {
                 assertEquals(List.of("ROOF", "TOWN"), fixture.live.getMap().getTags());
                 assertDoesNotThrow(() -> {
                     DmProject persisted = fixture.projects.load(fixture.openFile);
@@ -1123,7 +1110,7 @@ class MapBrowserTest {
 
     @Test
     void duplicateCopiesEverySelectedMapAndSavesTheSelectedOpenMapFirst() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             fixture.select(0, 1);
             Entry ordinary = fixture.entry(0);
@@ -1139,7 +1126,7 @@ class MapBrowserTest {
     @Test
     void deleteMenuAndKeyDeleteAllSelectedMapsWithOneConfirmation() throws Exception {
         for (boolean keyboard : new boolean[]{false, true}) {
-            onFx(() -> {
+            Fx.run(() -> {
                 Fixture fixture = new Fixture();
                 fixture.select(0, 1);
                 List<Entry> maps = List.of(fixture.entry(0), fixture.entry(1));
@@ -1163,7 +1150,7 @@ class MapBrowserTest {
 
     @Test
     void cancellingBatchDeleteLeavesEveryMapUntouched() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             fixture.select(0, 1);
             FutureTask<Void> confirmation = answerDeleteDialog(false);
@@ -1176,7 +1163,7 @@ class MapBrowserTest {
 
     @Test
     void enterAndRenameDoNotActOnMultipleMaps() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             fixture.select(0, 1);
             fixture.tree.getOnKeyPressed().handle(key(KeyCode.ENTER));
@@ -1188,7 +1175,7 @@ class MapBrowserTest {
 
     @Test
     void rightClickPreservesSelectedMapsAndReplacesSelectionForAnUnselectedMap() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Fixture fixture = new Fixture();
             Stage stage = new Stage();
             stage.setScene(new Scene(fixture.browser, 400, 600));

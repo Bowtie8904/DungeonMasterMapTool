@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.remote.RemoteFailure;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
@@ -20,12 +20,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class RemoteErrorDialogsTest {
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void stackTraceIsExpandableReadOnlySelectableAndCopyDoesNotCloseDialog() throws Exception {
-        fx(() -> {
+        Fx.call(() -> {
             var failure = RemoteFailure.capture("Host map artwork failed.", new IOException("Missing image.png"));
             var dialog = RemoteErrorDialogs.create(null, failure);
             try {
@@ -51,7 +51,7 @@ class RemoteErrorDialogsTest {
 
     @Test
     void overflowingFailuresKeepTheQueueBoundedAndNotifyTheUser() throws Exception {
-        fx(() -> {
+        Fx.call(() -> {
             var presenter = new RemoteErrorDialogs(null);
             for (int i = 0; i < 18; i++) {
                 presenter.report(RemoteFailure.capture("Failure " + i, new IOException("Missing artwork")));
@@ -77,7 +77,7 @@ class RemoteErrorDialogsTest {
 
     @Test
     void repeatedPollingFailuresShowOnceAndDistinctFailuresQueueBehindOneDialog() throws Exception {
-        fx(() -> {
+        Fx.call(() -> {
             var presenter = new RemoteErrorDialogs(null);
             var first = RemoteFailure.capture("Host failed.", new IOException("Missing artwork"));
             long baseline = Window.getWindows().stream().filter(Window::isShowing).count();
@@ -101,9 +101,4 @@ class RemoteErrorDialogsTest {
         });
     }
 
-    private static <T> T fx(Callable<T> action) throws Exception {
-        var task = new FutureTask<>(action);
-        Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
-    }
 }

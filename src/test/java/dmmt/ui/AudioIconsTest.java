@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -24,12 +24,12 @@ class AudioIconsTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void tintedIconsKeepTheirGlyphAndColourAfterTheStylesheetIsApplied() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             FontIcon category = assertInstanceOf(FontIcon.class,
                     AudioIcons.tinted("mdi2s-sword-cross", "#FF8800", 22));
             FontIcon effect = assertInstanceOf(FontIcon.class,
@@ -84,7 +84,7 @@ class AudioIconsTest {
 
     @Test
     void customWildernessIconsRenderTintedAsVectorArtwork() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             Node caveNode = AudioIcons.tinted(AudioCustomIkon.CAVE.getDescription(), "#33CCFF", 24);
             AudioCustomIconView cave = assertInstanceOf(AudioCustomIconView.class, caveNode);
             Node mountainNode = AudioIcons.tintedEffect(AudioCustomIkon.MOUNTAIN.getDescription(), "#FF8800", 20);
@@ -104,12 +104,4 @@ class AudioIconsTest {
         });
     }
 
-    private static void onFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(30, TimeUnit.SECONDS);
-    }
 }

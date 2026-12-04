@@ -1,6 +1,7 @@
 package dmmt.render;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
+import java.time.Duration;
 import dmmt.service.Tuning;
 import javafx.application.Platform;
 import javafx.scene.SnapshotParameters;
@@ -21,12 +22,12 @@ class WeatherParticleRenderTest {
     private static WritableImage snowSprite;
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void particleCandidatesPreserveCoverageAndColor() throws Exception {
-        onFx(() -> {
+        Fx.run(Duration.ofMinutes(1), () -> {
             Tuning.reset();
             for (boolean snow : new boolean[]{false, true}) {
                 WritableImage original = snapshot(snow, false, 2.3);
@@ -134,12 +135,4 @@ class WeatherParticleRenderTest {
         return samples[samples.length / 2] / 1e6;
     }
 
-    private static void onFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(60, TimeUnit.SECONDS);
-    }
 }

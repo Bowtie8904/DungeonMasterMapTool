@@ -1,5 +1,8 @@
 package dmmt.remote;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
+import dmmt.testkit.Fx;
 import dmmt.render.OverlayTextures;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
@@ -427,7 +430,7 @@ class RemoteSessionTransportTest {
 
     @Test
     void handoutPngUploadsPresentationAndReceiptRecoveryUseApprovedTlsConnections() throws Exception {
-        dmmt.FxTestSupport.startJavaFx();
+        Fx.start();
         try (var host = new Host(directory.resolve("handouts.ini")); var client = host.client(host.code())) {
             client.enableHandouts();
             await(() -> client.phase() == RemoteSessionClient.Phase.AWAITING_APPROVAL);
@@ -872,13 +875,7 @@ class RemoteSessionTransportTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-        while (!condition.call()) {
-            if (System.nanoTime() > deadline) {
-                fail("Remote session did not reach the expected state in time.");
-            }
-            Thread.sleep(10);
-        }
+        Await.until(Duration.ofSeconds(8), "Remote session did not reach the expected state in time.", condition);
     }
 
     static final class Host implements AutoCloseable {

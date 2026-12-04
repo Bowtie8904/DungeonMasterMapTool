@@ -1,7 +1,7 @@
 package dmmt.render;
 
+import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
-import dmmt.FxTestSupport;
 import dmmt.lighting.LightingEngine;
 import dmmt.service.Tuning;
 import javafx.application.Platform;
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class CanvasMapRendererTest {
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @AfterEach
