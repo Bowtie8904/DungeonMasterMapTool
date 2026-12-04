@@ -1071,7 +1071,9 @@ class MapBrowserTest {
             field(state(app), "project", live);
             field(state(app), "projectFile", openFile);
             field(app, "mapLibrary", library);
-            field(app, "statusLabel", status);
+            Field statusBar = app.getClass().getDeclaredField("statusBarView");
+            statusBar.setAccessible(true);
+            field(statusBar.get(app), "statusLabel", status);
             Object libraryActions = libraryActions(app);
             Method createHost = libraryActions.getClass().getDeclaredMethod("createBrowserHost");
             createHost.setAccessible(true);

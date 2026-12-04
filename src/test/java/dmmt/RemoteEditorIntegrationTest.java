@@ -47,7 +47,7 @@ class RemoteEditorIntegrationTest {
         onFx(() -> fixture.set(clientFixture(false, false, true)));
         try {
             awaitFx(() -> {
-                var browser = (dmmt.ui.MapBrowser) get(fixture.get().client, "mapBrowser");
+                var browser = (dmmt.ui.MapBrowser) fixture.get().client.mapBrowser;
                 var tree = (javafx.scene.control.TreeView<?>) browser.getChildren().stream()
                         .filter(javafx.scene.control.TreeView.class::isInstance).findFirst().orElseThrow();
                 return tree.getRoot() != null && tree.getRoot().getChildren().size() == 1
@@ -55,9 +55,9 @@ class RemoteEditorIntegrationTest {
             });
             onFx(() -> {
                 var f = fixture.get();
-                var browser = (dmmt.ui.MapBrowser) get(f.client, "mapBrowser");
+                var browser = (dmmt.ui.MapBrowser) f.client.mapBrowser;
                 assertTrue(((javafx.scene.control.TextField) browser.lookup(".search-field")).getText().isEmpty());
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 assertEquals("Local-only map", ((javafx.scene.control.TextField) browser.lookup(".search-field")).getText());
                 var tree = (javafx.scene.control.TreeView<?>) browser.getChildren().stream()
@@ -69,7 +69,7 @@ class RemoteEditorIntegrationTest {
         } finally {
             onFx(() -> {
                 var f = fixture.get();
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 f.settings.close();
                 f.host.app.remoteWorkspace.endRemoteWorkspace();
@@ -85,7 +85,7 @@ class RemoteEditorIntegrationTest {
         onFx(() -> {
             var f = clientFixture();
             fixture.set(f);
-            set(f.host.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService()));
+            f.host.app.mapLibrary = new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService());
             f.client.mapSession.handleSave();
             Platform.runLater(() -> {
                 try {
@@ -116,7 +116,7 @@ class RemoteEditorIntegrationTest {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
                 return java.nio.file.Files.isRegularFile(file) && !(boolean) f.host.app.state.isIoBusy()
-                        && !((dmmt.remote.RemoteSaveLink) get(f.client, "remoteSaveLink")).busy();
+                        && !((dmmt.remote.RemoteSaveLink) f.client.remoteSaveLink).busy();
             });
             onFx(() -> {
                 assertEquals(file, fixture.get().host.app.state.getProjectFile());
@@ -125,7 +125,7 @@ class RemoteEditorIntegrationTest {
         } finally {
             onFx(() -> {
                 var f = fixture.get();
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 f.settings.close();
                 f.host.app.remoteWorkspace.endRemoteWorkspace();
@@ -141,7 +141,7 @@ class RemoteEditorIntegrationTest {
         onFx(() -> {
             var f = clientFixture();
             fixture.set(f);
-            set(f.host.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService()));
+            f.host.app.mapLibrary = new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService());
             f.host.app.state.setProjectFile(file);
             assertTrue(f.replica.canEdit());
             var project = f.client.state.getProject();
@@ -154,22 +154,22 @@ class RemoteEditorIntegrationTest {
             awaitFx(() -> {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-                var link = (dmmt.remote.RemoteSaveLink) get(f.client, "remoteSaveLink");
-                return !(boolean) get(f.client, "remoteSaveQueued") && !link.busy()
+                var link = (dmmt.remote.RemoteSaveLink) f.client.remoteSaveLink;
+                return !(boolean) f.client.remoteSaveQueued && !link.busy()
                         && !(boolean) f.host.app.state.isIoBusy() && java.nio.file.Files.isRegularFile(file);
             });
             assertEquals(55, new dmmt.service.ProjectService().load(file).getTokens().getFirst().getX());
             onFx(() -> {
                 var f = fixture.get();
                 assertNull(f.client.state.getProjectFile(), "B must not adopt or persist A's filesystem target.");
-                assertNull(get(f.client, "mapLibrary"), "Save must not require B's local map library.");
+                assertNull(f.client.mapLibrary, "Save must not require B's local map library.");
                 assertFalse((boolean) f.client.state.isIoBusy());
                 assertEquals(13, f.local.getTokens().getFirst().getX(), "The retained local map stays untouched.");
             });
         } finally {
             onFx(() -> {
                 var f = fixture.get();
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 f.settings.close();
                 f.host.app.remoteWorkspace.endRemoteWorkspace();
@@ -186,7 +186,7 @@ class RemoteEditorIntegrationTest {
         onFx(() -> {
             var f = fixture();
             fixture.set(f);
-            set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService()));
+            f.app.mapLibrary = new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService());
             var state = f.host.saves().state();
             result.set(f.host.saves().exchange(new dmmt.remote.RemoteSaves.Query(new dmmt.remote.RemoteSaves.Request(
                     state.sessionId(), state.contextId(), UUID.randomUUID(), state.nextSequence(), state.revision(),
@@ -211,7 +211,7 @@ class RemoteEditorIntegrationTest {
         onFx(() -> {
             var f = fixture();
             fixture.set(f);
-            set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService()));
+            f.app.mapLibrary = new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService());
             f.app.state.setProjectFile(file);
             var state = f.host.saves().state();
             result.set(f.host.saves().exchange(new dmmt.remote.RemoteSaves.Query(new dmmt.remote.RemoteSaves.Request(
@@ -245,7 +245,7 @@ class RemoteEditorIntegrationTest {
         onFx(() -> {
             var f = fixture();
             fixture.set(f);
-            set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService()));
+            f.app.mapLibrary = new dmmt.service.MapLibraryService(root, new dmmt.service.ProjectService());
             var state = f.host.saves().state();
             request.set(new dmmt.remote.RemoteSaves.Request(state.sessionId(), state.contextId(), UUID.randomUUID(),
                     state.nextSequence(), state.revision(), "New dungeon", root.toString()));
@@ -282,7 +282,7 @@ class RemoteEditorIntegrationTest {
         onFx(() -> {
             var f = fixture();
             fixture.set(f);
-            set(f.app, "mapLibrary", library);
+            f.app.mapLibrary = library;
             f.app.state.setProject(loaded.project());
             f.app.state.setProjectFile(loaded.levelFile());
             f.app.state.setMultiLevelFile(created.manifestFile());
@@ -316,12 +316,12 @@ class RemoteEditorIntegrationTest {
             for (int i = 0; i < 100; i++) {
                 app.remoteWorkspace.remoteFrameBoundary();
                 app.remoteWorkspace.requestRemoteWorkspaceCommit();
-                invoke(app, "handoutsChanged");
+                app.handoutsChanged();
             }
             for (String name : java.util.List.of("remoteSessionWorker", "remoteHostingController",
                     "remoteConnectionController", "remoteWorkspaceHost", "remoteWorkspaceReplica",
                     "remoteHandoutHost", "remoteHandoutLibrary", "remoteSettingsLink", "remoteViewStamp", "remoteSaveLink")) {
-                assertNull(get(FxTestSupport.fieldOwner(app, name), name), name + " must remain uninitialized in standalone mode.");
+                assertNull(FxTestSupport.remotePart(app, name), name + " must remain uninitialized in standalone mode.");
             }
             assertFalse((boolean) app.remoteWorkspace.remoteCommitPending);
             assertFalse((boolean) app.remoteWorkspace.remoteCommitScheduled);
@@ -360,10 +360,10 @@ class RemoteEditorIntegrationTest {
                 f.app.state.setProject(null);
                 f.app.remoteWorkspace.remoteFrameBoundary();
                 f.app.remoteWorkspace.requestRemoteWorkspaceCommit();
-                invoke(f.app, "handoutsChanged");
+                f.app.handoutsChanged();
                 for (String name : java.util.List.of("remoteWorkspaceHost", "remoteHandoutHost",
                         "remoteHandoutLibrary", "remotePlayerHost", "remoteViewStamp")) {
-                    assertNull(get(FxTestSupport.fieldOwner(f.app, name), name), name + " must be detached on stop.");
+                    assertNull(FxTestSupport.remotePart(f.app, name), name + " must be detached on stop.");
                 }
                 assertFalse((boolean) f.app.remoteWorkspace.remoteCommitPending);
                 f.app.state.setProject(f.project);
@@ -393,50 +393,50 @@ class RemoteEditorIntegrationTest {
             awaitFx(() -> {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-                var link = (dmmt.remote.RemoteHandoutLink) get(f.client, "remoteHandoutLink");
+                var link = (dmmt.remote.RemoteHandoutLink) f.client.remoteHandoutLink;
                 return link.canEdit();
             });
             onFx(() -> {
                 var f = fixture.get();
-                var window = (dmmt.ui.HandoutWindow) get(f.client, "handoutWindow");
+                var window = (dmmt.ui.HandoutWindow) f.client.handoutWindow;
                 assertNull(get(window, "recents"), "Remote board must not open the standalone client recent library.");
                 window.applySnapshot(new dmmt.ui.HandoutWindow.Snapshot(
                         java.util.List.of(new javafx.scene.image.WritableImage(12, 8)), 90, true, true, java.util.List.of(0)));
-                invoke(f.client, "handoutsChanged");
+                f.client.handoutsChanged();
             });
             awaitFx(() -> {
                 var f = fixture.get();
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-                return ((dmmt.remote.RemoteHandoutLink) get(f.client, "remoteHandoutLink")).canEdit();
+                return ((dmmt.remote.RemoteHandoutLink) f.client.remoteHandoutLink).canEdit();
             });
             onFx(() -> {
                 var f = fixture.get();
-                var host = (dmmt.ui.HandoutWindow) get(f.host.app, "handoutWindow");
+                var host = (dmmt.ui.HandoutWindow) f.host.app.handoutWindow;
                 assertNotNull(host, () -> f.host.host.handouts().exchange(new dmmt.remote.RemoteHandouts.Query(null), () -> {}).join().toString());
                 assertTrue(host.isShownToPlayers());
                 assertEquals(90, host.getRotation());
                 assertTrue(host.isMirrored());
                 assertEquals(1, host.getImages().size());
-                var local = get(f.client, "retainedLocalHandoutWindow");
-                assertNotSame(local, get(f.client, "handoutWindow"));
-                set(f.client, "stopping", true);
+                var local = f.client.retainedLocalHandoutWindow;
+                assertNotSame(local, f.client.handoutWindow);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 assertTrue(host.isShownToPlayers(), "Disconnect must leave A's handout output running.");
-                assertSame(local, get(f.client, "handoutWindow"));
+                assertSame(local, f.client.handoutWindow);
                 assertEquals(7, ((dmmt.ui.HandoutWindow) local).getImages().getFirst().getWidth());
                 assertNull(f.client.playerWindow.playerStage);
             });
         } finally {
             onFx(() -> {
                 var f = fixture.get();
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 f.settings.close();
                 f.host.app.remoteWorkspace.endRemoteWorkspace();
                 f.host.app.playerWindow.closePlayerWindow();
-                var hostWindow = (dmmt.ui.HandoutWindow) get(f.host.app, "handoutWindow");
+                var hostWindow = (dmmt.ui.HandoutWindow) f.host.app.handoutWindow;
                 if (hostWindow != null) hostWindow.close();
-                var local = (dmmt.ui.HandoutWindow) get(f.client, "handoutWindow");
+                var local = (dmmt.ui.HandoutWindow) f.client.handoutWindow;
                 if (local != null) local.close();
             });
         }
@@ -460,14 +460,14 @@ class RemoteEditorIntegrationTest {
             try {
                 var tile = new javafx.scene.control.Spinner<Double>(0.1, 10, 1, 0.05);
                 f.host.app.controls.tileInchesSpinner = tile;
-                ((AppSettings) get(f.client, "preferences")).putDouble("player.tileInches", 2);
+                ((AppSettings) f.client.preferences).putDouble("player.tileInches", 2);
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-                assertEquals(2, ((AppSettings) get(f.host.app, "preferences")).getDouble("player.tileInches", 0));
+                assertEquals(2, ((AppSettings) f.host.app.preferences).getDouble("player.tileInches", 0));
                 assertEquals(1, tile.getValue());
                 f.host.app.remoteSession.remoteSessionLifecycleBoundary();
                 assertEquals(2, tile.getValue());
             } finally {
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 f.settings.close();
                 f.host.app.remoteWorkspace.endRemoteWorkspace();
@@ -495,12 +495,12 @@ class RemoteEditorIntegrationTest {
             assertNull(f.client.playerWindow.playerCanvas);
             assertNull(f.client.playerWindow.playerStage);
             f.client.playerWindow.controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, true, 0);
-            assertTrue((boolean) get(f.host.app, "showScaleTestSquare"));
+            assertTrue((boolean) f.host.app.showScaleTestSquare);
         });
         onFx(() -> {
             var f = fixture.get();
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
-            assertTrue((boolean) get(f.client, "showScaleTestSquare"));
+            assertTrue((boolean) f.client.showScaleTestSquare);
             int history = f.host.app.editorHistory.undoEntries().size();
             f.client.canvas.addPing(125.0, 200.0);
             assertEquals(1, f.host.project.getActivePings().size());
@@ -523,7 +523,7 @@ class RemoteEditorIntegrationTest {
             assertEquals(40, ((dmmt.render.CanvasMapRenderer.LaserPoint) receivedHost.getLast()).x());
             assertEquals(80, ((dmmt.render.CanvasMapRenderer.LaserPoint) receivedClient.getLast()).x());
             assertEquals(1, ((java.util.List<?>) f.host.app.playerWindow.laserTrail).size());
-            var hostSettings = (AppSettings) get(f.host.app, "preferences");
+            var hostSettings = (AppSettings) f.host.app.preferences;
             int priorTrail = dmmt.service.Tuning.LASER_TRAIL_MS.get();
             try {
                 hostSettings.applyEdit("laser.trailMs", "0");
@@ -550,7 +550,7 @@ class RemoteEditorIntegrationTest {
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
                 assertTrue(((java.util.List<?>) f.client.playerWindow.remoteLaserTrail).isEmpty());
             } finally {
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 f.settings.close();
                 f.host.app.remoteWorkspace.endRemoteWorkspace();
@@ -567,7 +567,7 @@ class RemoteEditorIntegrationTest {
             context.set(f);
             assertNotSame(f.local, f.client.state.getProject());
             assertTrue(f.replica.canEdit());
-            assertEquals("0.4", ((AppSettings) get(f.client, "preferences")).get("ui.gridOpacity", null));
+            assertEquals("0.4", ((AppSettings) f.client.preferences).get("ui.gridOpacity", null));
             var live = f.client.state.getProject();
             var token = live.getTokens().getFirst();
             f.client.editorHistory.execute("Client move",
@@ -588,12 +588,12 @@ class RemoteEditorIntegrationTest {
             try {
                 assertTrue(f.replica.canEdit());
                 assertEquals(0, (f.client.state.getProject()).getTokens().getFirst().getX());
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 assertSame(f.local, f.client.state.getProject());
                 assertEquals("local-token", f.client.state.getSelectedTokenId());
                 assertEquals(1, f.client.editorHistory.undoEntries().size());
-                assertEquals("0.9", ((AppSettings) get(f.client, "preferences")).get("ui.gridOpacity", null));
+                assertEquals("0.9", ((AppSettings) f.client.preferences).get("ui.gridOpacity", null));
                 f.client.editorHistory.undo();
                 assertEquals(3, f.local.getTokens().getFirst().getX());
             } finally {
@@ -615,7 +615,7 @@ class RemoteEditorIntegrationTest {
                 live.getLighting().getLights().add(DmProject.LightSource.builder().id("local-preview-light")
                         .x(300).y(300).range(140).castsShadows(false)
                         .revealMode(DmProject.RevealMode.PERSISTENT).build());
-                invoke(f.client, "updateWorkspaceLighting");
+                f.client.updateWorkspaceLighting();
                 assertEquals(before, mask.copyBits());
                 f.client.playerWindow.setPlayerFrozen(true);
                 assertNull(f.client.playerWindow.frozenPlayerProject);
@@ -632,7 +632,7 @@ class RemoteEditorIntegrationTest {
                 assertEquals(0, f.host.project.getTokens().getFirst().getX());
                 assertEquals(13, f.local.getTokens().getFirst().getX());
             } finally {
-                set(f.client, "stopping", true);
+                f.client.stopping = true;
                 f.client.remoteWorkspace.endRemoteReplica();
                 f.settings.close();
                 f.host.app.remoteWorkspace.endRemoteWorkspace();
@@ -666,23 +666,23 @@ class RemoteEditorIntegrationTest {
         client.state.setSelectedTokenId(token.getId());
         client.editorHistory.execute("Original local move",
                 (Runnable) () -> token.setX(13), (Runnable) () -> token.setX(3));
-        var preferences = (AppSettings) get(client, "preferences");
+        var preferences = (AppSettings) client.preferences;
         if (includeMapBrowser) {
             var service = new dmmt.service.ProjectService();
             Path hostRoot = java.nio.file.Files.createDirectory(directory.resolve("host-map-browser"));
             java.nio.file.Files.writeString(hostRoot.resolve("Host-only map.dmmap"), "{}");
-            set(host.app, "mapLibrary", new dmmt.service.MapLibraryService(hostRoot, service));
+            host.app.mapLibrary = new dmmt.service.MapLibraryService(hostRoot, service);
             Path localRoot = java.nio.file.Files.createDirectory(directory.resolve("local-map-browser"));
             java.nio.file.Files.writeString(localRoot.resolve("Local-only map.dmmap"), "{}");
             var localLibrary = new dmmt.service.MapLibraryService(localRoot, service);
-            set(client, "mapLibrary", localLibrary);
+            client.mapLibrary = localLibrary;
             var browser = new dmmt.ui.MapBrowser(localLibrary, (dmmt.ui.MapBrowser.Host) client.library.createBrowserHost(),
                     new dmmt.service.RecentMaps(preferences));
-            set(client, "mapBrowser", browser);
+            client.mapBrowser = browser;
             ((javafx.scene.control.TextField) browser.lookup(".search-field")).setText("Local-only map");
         }
         preferences.applyEdit("ui.gridOpacity", "0.9");
-        var hostPreferences = (AppSettings) get(host.app, "preferences");
+        var hostPreferences = (AppSettings) host.app.preferences;
         hostPreferences.applyEdit("ui.gridOpacity", "0.4");
         var settings = new HostSettingsAuthority(hostPreferences);
         var connected = new java.util.concurrent.atomic.AtomicBoolean(true);
@@ -776,7 +776,7 @@ class RemoteEditorIntegrationTest {
             var localHandout = new dmmt.ui.HandoutWindow(null, java.util.List.of(), () -> true, () -> {}, () -> {});
             localHandout.applySnapshot(new dmmt.ui.HandoutWindow.Snapshot(
                     java.util.List.of(new javafx.scene.image.WritableImage(7, 5)), 0, false, false, null));
-            set(client, "handoutWindow", localHandout);
+            client.handoutWindow = localHandout;
         }
         var replica = client.remoteWorkspace.beginRemoteReplica(wire, settingsWire, host.store,
                 directory.resolve("client-cache"), Runnable::run);
@@ -953,18 +953,18 @@ class RemoteEditorIntegrationTest {
                 var host = f.app.remoteWorkspace.beginRemoteWorkspace(f.store, directory.resolve("cache"), Runnable::run);
                 var before = f.project.getFog().getMask().copyBits();
                 f.app.state.setSelectedLight(light);
-                f.app.canvas.draggingLight = true;
+                f.app.lightEditing.draggingLight = true;
                 light.setX(700);
                 var baseline = host.state();
                 var client = baseline.document().materialize(new DmProject.CameraState());
                 client.getWeather().setType("RAIN");
                 assertEquals(RemoteWorkspaceAuthority.Status.ACCEPTED, host.execute(RemoteWorkspaceAuthority.diff(
                         baseline, RemoteProjectDocument.capture(client), "Rain")).status());
-                ((dmmt.lighting.LightingEngine) get(f.app, "lightingEngine")).update(f.project);
+                ((dmmt.lighting.LightingEngine) f.app.lightingEngine).update(f.project);
                 assertNotEquals(before, f.project.getFog().getMask().copyBits());
                 assertEquals(before, host.state().document().materialize(
                         new DmProject.CameraState()).getFog().getMask().copyBits());
-                f.app.canvas.draggingLight = false;
+                f.app.lightEditing.draggingLight = false;
             } finally {
                 f.app.remoteWorkspace.endRemoteWorkspace();
             }
@@ -1001,10 +1001,10 @@ class RemoteEditorIntegrationTest {
             try {
                 var initial = f.host.state().contextId();
                 var other = new DmProject();
-                invoke(f.app, "switchProject", other, null);
+                f.app.switchProject(other, null);
                 var second = f.host.state().contextId();
                 assertNotEquals(initial, second);
-                invoke(f.app, "switchProject", f.project, null);
+                f.app.switchProject(f.project, null);
                 assertNotEquals(initial, f.host.state().contextId());
                 assertNotEquals(second, f.host.state().contextId());
             } finally {
@@ -1017,7 +1017,7 @@ class RemoteEditorIntegrationTest {
     void hostMapOperationsCreateRenameAndRejectStaleWorkspaceConfirmations() throws Exception {
         Fixture f = fxValue(this::fixture);
         Path root = Files.createDirectory(directory.resolve("remote-map-actions"));
-        onFx(() -> set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new ProjectService())));
+        onFx(() -> f.app.mapLibrary = new dmmt.service.MapLibraryService(root, new ProjectService()));
         var mapper = dmmt.service.JsonMappers.create();
         try {
             var listing = mapper.treeToValue(operationQuery(f, "maps", "list", mapper.nullNode()),
@@ -1078,7 +1078,7 @@ class RemoteEditorIntegrationTest {
     void importingOneFileAsAFolderDoesNotLeaveTheUnsavedHostWorkspace() throws Exception {
         Fixture f = fxValue(this::fixture);
         Path root = Files.createDirectory(directory.resolve("remote-folder-import"));
-        onFx(() -> set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(root, new ProjectService())));
+        onFx(() -> f.app.mapLibrary = new dmmt.service.MapLibraryService(root, new ProjectService()));
         Path source = Files.writeString(directory.resolve("FolderSource.uvtt"), "{\"pixels_per_grid\":100}");
         var asset = f.store.publishRequiredAsset(source);
         Files.delete(source);
@@ -1116,7 +1116,7 @@ class RemoteEditorIntegrationTest {
                 var api = new dmmt.api.DmControlApi(new dmmt.ui.ControlVisibility());
                 api.add("audio.play", new javafx.scene.control.Button("Play"));
                 api.add("ui.settings", new javafx.scene.control.Button("Settings"));
-                set(f.app, "controlApi", api);
+                f.app.controlApi = api;
                 assertEquals(1, api.describe(List.of("audio.play")).size());
                 f.app.controls.registerAudioApiControls();
                 assertTrue(api.describe(List.of("audio.play")).isEmpty());

@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.lighting.LightingEngine;
 import dmmt.model.DmProject;
@@ -80,6 +81,33 @@ final class PlayerWindowController {
             return;
         }
         LOG.info("Opening player window.");
+        StackPane root = createPlayerLayers();
+        playerTransition = new PlayerViewTransition(root);
+        Scene scene = new Scene(root, 1280, 720, Color.BLACK);
+
+        playerStage = new Stage(StageStyle.UNDECORATED);
+        playerStage.setTitle("Player View");
+        playerStage.getIcons().setAll(Icons.playerWindowIcons());
+        playerStage.setScene(scene);
+        playerStage.setOnHidden(event -> playerWindowHidden());
+
+        Screen target = resolveSelectedPlayerScreen();
+        Rectangle2D bounds = target.getBounds();
+        playerStage.setX(bounds.getMinX());
+        playerStage.setY(bounds.getMinY());
+        playerStage.setWidth(bounds.getWidth());
+        playerStage.setHeight(bounds.getHeight());
+        playerStage.show();
+        if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
+        boolean windowsIntegrationReady = WindowsPlayerWindow.configure(playerStage);
+        syncPlayerWindowToggle();
+        updatePlayerOutputStatus();
+        app.status(windowsIntegrationReady ? "Player window opened."
+                : "Player window opened, but Windows taskbar/Peek integration failed; see error output.");
+    }
+
+    /** The player render layers, sized with the window. */
+    private StackPane createPlayerLayers() {
         playerBaseCanvas = new Canvas(1280, 720);
         playerTokenCanvas = new Canvas(1280, 720);
         playerTokenState = new CanvasMapRenderer.TokenLayerState();
@@ -121,47 +149,29 @@ final class PlayerWindowController {
         playerFogMaskCanvas.heightProperty().bind(root.heightProperty());
         playerFogCanvas.widthProperty().bind(root.widthProperty());
         playerFogCanvas.heightProperty().bind(root.heightProperty());
-        playerTransition = new PlayerViewTransition(root);
-        Scene scene = new Scene(root, 1280, 720, Color.BLACK);
+        return root;
+    }
 
-        playerStage = new Stage(StageStyle.UNDECORATED);
-        playerStage.setTitle("Player View");
-        playerStage.getIcons().setAll(Icons.playerWindowIcons());
-        playerStage.setScene(scene);
-        playerStage.setOnHidden(event -> {
-            app.playerViewport.finishPlayerViewportDrag();
-            playerTransition.cancel();
-            playerTransition = null;
-            playerStage = null;
-            playerCanvas = null;
-            playerWeatherCanvas = null;
-            playerLightningCanvas = null;
-            playerForegroundCanvas = null;
-            playerBaseCanvas = null;
-            playerTokenCanvas = null;
-            playerTokenState = new CanvasMapRenderer.TokenLayerState();
-            playerBrightCoreCanvas = null;
-            playerAmbientCanvas = null;
-            playerFogMaskCanvas = null;
-            playerFogCanvas = null;
-            if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
-            syncPlayerWindowToggle();
-            updatePlayerOutputStatus();
-        });
-
-        Screen target = resolveSelectedPlayerScreen();
-        Rectangle2D bounds = target.getBounds();
-        playerStage.setX(bounds.getMinX());
-        playerStage.setY(bounds.getMinY());
-        playerStage.setWidth(bounds.getWidth());
-        playerStage.setHeight(bounds.getHeight());
-        playerStage.show();
+    /** Drops the closed window's layers; the player output and its toggle follow. */
+    private void playerWindowHidden() {
+        app.playerViewport.finishPlayerViewportDrag();
+        playerTransition.cancel();
+        playerTransition = null;
+        playerStage = null;
+        playerCanvas = null;
+        playerWeatherCanvas = null;
+        playerLightningCanvas = null;
+        playerForegroundCanvas = null;
+        playerBaseCanvas = null;
+        playerTokenCanvas = null;
+        playerTokenState = new CanvasMapRenderer.TokenLayerState();
+        playerBrightCoreCanvas = null;
+        playerAmbientCanvas = null;
+        playerFogMaskCanvas = null;
+        playerFogCanvas = null;
         if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
-        boolean windowsIntegrationReady = WindowsPlayerWindow.configure(playerStage);
         syncPlayerWindowToggle();
         updatePlayerOutputStatus();
-        app.status(windowsIntegrationReady ? "Player window opened."
-                : "Player window opened, but Windows taskbar/Peek integration failed; see error output.");
     }
 
     void closePlayerWindow() {
@@ -321,18 +331,7 @@ final class PlayerWindowController {
         }
         GraphicsContext gc = playerCanvas.getGraphicsContext2D();
         if (app.handoutWindow != null && app.handoutWindow.isShownToPlayers()) {
-            playerTransition.cancel();
-            app.renderer.invalidatePlayerLayerCaches();
-            playerRenderer.invalidatePlayerLayerCaches();
-            for (Canvas layer : List.of(playerBaseCanvas, playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas,
-                    playerForegroundCanvas, playerFogMaskCanvas, playerFogCanvas, playerBrightCoreCanvas, playerAmbientCanvas)) {
-                layer.setVisible(false);
-            }
-            playerCanvas.setVisible(true);
-            gc.setFill(Color.BLACK);
-            gc.fillRect(0, 0, playerCanvas.getWidth(), playerCanvas.getHeight());
-            HandoutWindow.drawBoard(gc, app.handoutWindow.getImages(), app.handoutWindow.getRotation(),
-                    playerCanvas.getWidth(), playerCanvas.getHeight(), app.handoutWindow.isMirrored());
+            renderHandoutBoard(gc);
             return;
         }
         boolean frozen = frozenPlayerProject != null;
@@ -378,6 +377,32 @@ final class PlayerWindowController {
                 true
         );
         FrameProfiler.lap("player fog", section);
+        boolean pointers = renderPlayerPointers(playerView, shown, frozen);
+        playerFogCanvas.setVisible(pointers);
+        playerTransition.frameRendered();
+    }
+
+    /** Handouts shown to players replace the map: only the board is drawn, on black. */
+    private void renderHandoutBoard(GraphicsContext gc) {
+        playerTransition.cancel();
+        app.renderer.invalidatePlayerLayerCaches();
+        playerRenderer.invalidatePlayerLayerCaches();
+        for (Canvas layer : List.of(playerBaseCanvas, playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas,
+                playerForegroundCanvas, playerFogMaskCanvas, playerFogCanvas, playerBrightCoreCanvas, playerAmbientCanvas)) {
+            layer.setVisible(false);
+        }
+        playerCanvas.setVisible(true);
+        gc.setFill(Color.BLACK);
+        gc.fillRect(0, 0, playerCanvas.getWidth(), playerCanvas.getHeight());
+        HandoutWindow.drawBoard(gc, app.handoutWindow.getImages(), app.handoutWindow.getRotation(),
+                playerCanvas.getWidth(), playerCanvas.getHeight(), app.handoutWindow.isMirrored());
+    }
+
+    /**
+     * Laser, pings and the scale test square on the fog overlay; returns whether any is shown. The overlay is drawn
+     * once more after the last one disappears, to clear it.
+     */
+    private boolean renderPlayerPointers(CanvasMapRenderer playerView, DmProject shown, boolean frozen) {
         long pointerTime = System.currentTimeMillis();
         shown.getActivePings().removeIf(p -> pointerTime - p.getCreatedAtMillis() > p.getDurationMillis());
         boolean pointers = app.showScaleTestSquare || (!frozen && (!laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()))
@@ -395,8 +420,7 @@ final class PlayerWindowController {
                 drawScaleTestSquare(playerFogCanvas.getGraphicsContext2D());
             }
         }
-        playerFogCanvas.setVisible(pointers);
-        playerTransition.frameRendered();
+        return pointers;
     }
 
     void capturePlayerTransition() {
@@ -473,8 +497,8 @@ final class PlayerWindowController {
 
     void applyScaleTo(DmProject.CameraState camera, DmProject target, double ppi) {
         double cell = Math.max(1, target.getMap().getGrid().getPixelsPerCell());
-        double step = app.clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
-        double zoom = app.clamp(ppi * app.controls.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
+        double step = EditorMath.clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
+        double zoom = EditorMath.clamp(ppi * app.controls.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
                 Math.min(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()), Math.max(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()));
         if (Math.abs(camera.getZoom() - zoom) > 1e-4) {
             camera.setZoom(zoom);

@@ -1,6 +1,7 @@
 package dmmt;
 
 import javafx.application.Platform;
+import javafx.scene.canvas.Canvas;
 
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -9,23 +10,65 @@ public final class FxTestSupport {
     private FxTestSupport() {
     }
 
+    /** Sets one of the gesture and pointer-mode flags, named as in the class that owns it, for tests that loop over them. */
+    static void setGestureFlag(DungeonMasterMapToolApplication app, String flag, boolean value) {
+        switch (flag) {
+            case "draggingLight" -> app.lightEditing.draggingLight = value;
+            case "draggingLayer" -> app.imageLayers.draggingLayer = value;
+            case "resizingLayer" -> app.imageLayers.resizingLayer = value;
+            case "draggingOverlay" -> app.overlayEditing.draggingOverlay = value;
+            case "resizingOverlay" -> app.overlayEditing.resizingOverlay = value;
+            case "draggingText" -> app.textEditing.draggingText = value;
+            case "draggingToken" -> app.tokenEditing.draggingToken = value;
+            case "resizingToken" -> app.tokenEditing.resizingToken = value;
+            case "rotatingToken" -> app.tokenEditing.rotatingToken = value;
+            case "draggingPlayerViewport" -> app.playerViewport.draggingPlayerViewport = value;
+            case "panningDmCamera" -> app.canvas.panningDmCamera = value;
+            case "canvasMouseDown" -> app.canvas.canvasMouseDown = value;
+            case "pingArmed" -> app.canvas.pingArmed = value;
+            case "laserToolActive" -> app.canvas.laserToolActive = value;
+            case "laserActive" -> app.playerWindow.laserActive = value;
+            case "draggingGroup" -> app.groupSelection.draggingGroup = value;
+            case "marqueeActive" -> app.groupSelection.marqueeActive = value;
+            case "fogDragging" -> app.fogEditing.fogDragging = value;
+            default -> throw new IllegalArgumentException("Unknown gesture flag: " + flag);
+        }
+    }
+
+    /** The remote session and workspace parts, named as in the class that owns them. */
+    static Object remotePart(DungeonMasterMapToolApplication app, String name) {
+        return switch (name) {
+            case "remoteSessionWorker" -> app.remoteSession.remoteSessionWorker;
+            case "remoteHostingController" -> app.remoteSession.remoteHostingController;
+            case "remoteConnectionController" -> app.remoteSession.remoteConnectionController;
+            case "remoteWorkspaceHost" -> app.remoteWorkspace.remoteWorkspaceHost;
+            case "remoteWorkspaceReplica" -> app.remoteWorkspace.remoteWorkspaceReplica;
+            case "remoteViewStamp" -> app.remoteWorkspace.remoteViewStamp;
+            case "remoteHandoutHost" -> app.remoteHandoutHost;
+            case "remoteHandoutLibrary" -> app.remoteHandoutLibrary;
+            case "remoteSettingsLink" -> app.remoteSettingsLink;
+            case "remoteSaveLink" -> app.remoteSaveLink;
+            case "remotePlayerHost" -> app.remotePlayerHost;
+            default -> throw new IllegalArgumentException("Unknown remote part: " + name);
+        };
+    }
+
     /**
-     * The object that declares the field {@code name}: the application itself or one of the collaborators it holds in
-     * its fields. For tests that toggle many state flags by name.
+     * Gives the DM view the map canvas, the fog overlay canvas and fresh 400 x 300 canvases for the other render layers,
+     * as {@code start} would.
      */
-    public static Object fieldOwner(Object app, String name) throws ReflectiveOperationException {
-        Class<?> type = app.getClass();
-        if (java.util.Arrays.stream(type.getDeclaredFields()).anyMatch(field -> field.getName().equals(name))) {
-            return app;
-        }
-        for (java.lang.reflect.Field field : type.getDeclaredFields()) {
-            if (field.getType().getPackageName().equals("dmmt") && field.getType() != type
-                    && java.util.Arrays.stream(field.getType().getDeclaredFields()).anyMatch(f -> f.getName().equals(name))) {
-                field.setAccessible(true);
-                return field.get(app);
-            }
-        }
-        throw new NoSuchFieldException(name);
+    static void installMapCanvases(DungeonMasterMapToolApplication app, Canvas mapCanvas, Canvas fogCanvas) {
+        app.dmCanvas = mapCanvas;
+        app.dmFogCanvas = fogCanvas;
+        app.dmBaseCanvas = new Canvas(400, 300);
+        app.dmForegroundCanvas = new Canvas(400, 300);
+        DmMapView view = app.mapView;
+        view.floorEffectsCanvas = new Canvas(400, 300);
+        view.brightCoreCanvas = new Canvas(400, 300);
+        view.ambientCanvas = new Canvas(400, 300);
+        view.weatherCanvas = new Canvas(400, 300);
+        view.lightningCanvas = new Canvas(400, 300);
+        view.fogMaskCanvas = new Canvas(400, 300);
     }
 
     public static void startJavaFx() throws Exception {

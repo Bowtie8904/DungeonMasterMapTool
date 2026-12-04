@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
@@ -49,6 +50,18 @@ final class TextEditing {
 
     TextEditing(DungeonMasterMapToolApplication app) {
         this.app = app;
+    }
+
+    static int textMinFont() {
+        return Math.min(Tuning.TEXT_MIN_FONT.get(), Tuning.TEXT_MAX_FONT.get());
+    }
+
+    static int textMaxFont() {
+        return Math.max(Tuning.TEXT_MIN_FONT.get(), Tuning.TEXT_MAX_FONT.get());
+    }
+
+    static int clampFontSize(int size) {
+        return Math.max(textMinFont(), Math.min(textMaxFont(), size));
     }
 
     void initTextEditor() {
@@ -257,7 +270,7 @@ final class TextEditing {
         double bestDistance = reach;
         for (int handle = 0; handle < TEXT_HANDLE_COUNT; handle++) {
             double[] p = textHandlePosition(box, handle);
-            double d = app.distance(worldX, worldY, p[0], p[1]);
+            double d = EditorMath.distance(worldX, worldY, p[0], p[1]);
             if (d <= bestDistance) {
                 bestDistance = d;
                 best = handle;
@@ -386,7 +399,7 @@ final class TextEditing {
         app.state.setSelectedLayer(null);
         app.state.setSelectedLight(null);
         syncTextControls(box);
-        syncTextStyleControls(DungeonMasterMapToolApplication.clampFontSize(Tuning.ROOM_LABEL_FONT_SIZE.get()), Tuning.ROOM_LABEL_TEXT_COLOR.get());
+        syncTextStyleControls(TextEditing.clampFontSize(Tuning.ROOM_LABEL_FONT_SIZE.get()), Tuning.ROOM_LABEL_TEXT_COLOR.get());
         beginTextEdit(box, true);
         app.controls.updateSelectionControls();
     }
@@ -611,7 +624,7 @@ final class TextEditing {
         }
         app.controls.syncingControls = true;
         try {
-            app.controls.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(settings.getFontSize()));
+            app.controls.textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(settings.getFontSize()));
             app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(settings.getTextColor()));
             app.controls.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(settings.getBackgroundColor()));
             app.controls.textBorderPicker.setValue(CanvasMapRenderer.parseColor(settings.getBorderColor()));
@@ -626,7 +639,7 @@ final class TextEditing {
         try {
             if (!box.getRuns().isEmpty()) {
                 DmProject.TextRun last = box.getRuns().get(box.getRuns().size() - 1);
-                app.controls.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(last.getFontSize()));
+                app.controls.textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(last.getFontSize()));
                 app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(last.getColor()));
             }
             app.controls.textBackgroundPicker.setValue(CanvasMapRenderer.parseColor(box.getBackgroundColor()));
@@ -642,7 +655,7 @@ final class TextEditing {
     void syncTextStyleControls(int size, String color) {
         app.controls.syncingControls = true;
         try {
-            app.controls.textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(size));
+            app.controls.textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(size));
             app.controls.textColorPicker.setValue(CanvasMapRenderer.parseColor(color));
         } finally {
             app.controls.syncingControls = false;
@@ -680,5 +693,45 @@ final class TextEditing {
                 (int) Math.round(color.getGreen() * 255),
                 (int) Math.round(color.getBlue() * 255),
                 (int) Math.round(color.getOpacity() * 255));
+    }
+
+    /** Moves or resizes the selected text box while it is dragged; false when no text drag runs. */
+    boolean dragText(double worldX, double worldY) {
+        if (draggingText) {
+            DmProject.TextBox moving = findTextBox(app.state.getSelectedTextId());
+            if (moving != null) {
+                if (!EditorMath.same(worldX, textLastX) || !EditorMath.same(worldY, textLastY)) {
+                    moving.setRoomLabelAnchored(false);
+                }
+                moving.setX(moving.getX() + worldX - textLastX);
+                moving.setY(moving.getY() + worldY - textLastY);
+            }
+            textLastX = worldX;
+            textLastY = worldY;
+            return true;
+        }
+        if (resizingTextHandle >= 0) {
+            DmProject.TextBox resizing = findTextBox(app.state.getSelectedTextId());
+            if (resizing != null && textDragBefore != null) {
+                resizeText(resizing, textDragBefore, resizingTextHandle, worldX, worldY);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Records a finished move or resize of the selected text box; false when no text drag ran. */
+    boolean finishTextDrag() {
+        if (!draggingText && resizingTextHandle < 0) {
+            return false;
+        }
+        DmProject.TextBox changed = findTextBox(app.state.getSelectedTextId());
+        if (changed != null && textDragBefore != null && !textDragBefore.equals(changed)) {
+            recordTextChange(draggingText ? "Move text" : "Resize text", changed.getId(), textDragBefore, cloneText(changed));
+        }
+        draggingText = false;
+        resizingTextHandle = -1;
+        textDragBefore = null;
+        return true;
     }
 }

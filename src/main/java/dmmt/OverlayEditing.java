@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
@@ -166,7 +167,7 @@ final class OverlayEditing {
     void updateOverlayDraw(double worldX, double worldY) {
         DmProject.OverlayShape shape = draftOverlay;
         switch (shape.getType()) {
-            case "circle" -> shape.setRadius(app.distance(overlayStartX, overlayStartY, worldX, worldY));
+            case "circle" -> shape.setRadius(EditorMath.distance(overlayStartX, overlayStartY, worldX, worldY));
             case "rect" -> {
                 shape.setX(Math.min(overlayStartX, worldX));
                 shape.setY(Math.min(overlayStartY, worldY));
@@ -182,7 +183,7 @@ final class OverlayEditing {
                 List<Double> points = shape.getPoints();
                 double lastX = points.get(points.size() - 2);
                 double lastY = points.getLast();
-                if (app.distance(lastX, lastY, worldX, worldY) >= Math.max(2, shape.getStrokeWidth() / 8.0)) {
+                if (EditorMath.distance(lastX, lastY, worldX, worldY) >= Math.max(2, shape.getStrokeWidth() / 8.0)) {
                     points.add(worldX);
                     points.add(worldY);
                 }
@@ -196,7 +197,7 @@ final class OverlayEditing {
         boolean tooSmall = switch (shape.getType()) {
             case "circle" -> shape.getRadius() < 3;
             case "rect" -> shape.getWidth() < 3 || shape.getHeight() < 3;
-            case "line" -> app.distance(shape.getPoints().get(0), shape.getPoints().get(1),
+            case "line" -> EditorMath.distance(shape.getPoints().get(0), shape.getPoints().get(1),
                     shape.getPoints().get(2), shape.getPoints().get(3)) < 3;
             default -> false;
         };
@@ -214,7 +215,7 @@ final class OverlayEditing {
         for (int i = overlays.size() - 1; i >= 0; i--) {
             DmProject.OverlayShape shape = overlays.get(i);
             boolean hit = switch (shape.getType() == null ? "" : shape.getType()) {
-                case "circle" -> app.distance(worldX, worldY, shape.getX(), shape.getY()) <= shape.getRadius();
+                case "circle" -> EditorMath.distance(worldX, worldY, shape.getX(), shape.getY()) <= shape.getRadius();
                 case "rect" -> worldX >= shape.getX() && worldX <= shape.getX() + shape.getWidth()
                         && worldY >= shape.getY() && worldY <= shape.getY() + shape.getHeight();
                 case "brush", "pen", "line" -> brushHit(shape, worldX, worldY, shape.getStrokeWidth() / 2.0 + tolerance);
@@ -231,10 +232,10 @@ final class OverlayEditing {
         List<Double> points = shape.getPoints();
         int n = points.size() / 2;
         if (n == 1) {
-            return app.distance(worldX, worldY, points.get(0), points.get(1)) <= reach;
+            return EditorMath.distance(worldX, worldY, points.get(0), points.get(1)) <= reach;
         }
         for (int i = 0; i + 1 < n; i++) {
-            if (app.pointToSegmentDistance(worldX, worldY,
+            if (EditorMath.pointToSegmentDistance(worldX, worldY,
                     points.get(2 * i), points.get(2 * i + 1), points.get(2 * i + 2), points.get(2 * i + 3)) <= reach) {
                 return true;
             }
@@ -283,7 +284,7 @@ final class OverlayEditing {
 
     boolean isOnOverlayHandle(DmProject.OverlayShape shape, double worldX, double worldY, double zoom) {
         double[] handle = overlayHandle(shape);
-        return handle != null && app.distance(worldX, worldY, handle[0], handle[1]) < Tuning.SHAPE_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
+        return handle != null && EditorMath.distance(worldX, worldY, handle[0], handle[1]) < Tuning.SHAPE_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
     }
 
     /** Stretches the shape so that its bottom-right handle follows the mouse; always derived from the state before the drag. */
@@ -509,12 +510,86 @@ final class OverlayEditing {
         if (circle) {
             cx = app.renderer.worldToScreenX(shape.getX(), w, cam);
             cy = app.renderer.worldToScreenY(shape.getY(), h, cam);
-            text = DmCanvasController.formatTiles(shape.getRadius() / cell);
+            text = MapToolIndicators.formatTiles(shape.getRadius() / cell);
         } else {
             cx = app.renderer.worldToScreenX(shape.getX() + shape.getWidth() / 2.0, w, cam);
             cy = app.renderer.worldToScreenY(shape.getY() + shape.getHeight() / 2.0, h, cam);
-            text = DmCanvasController.formatTiles(shape.getWidth() / cell) + " x " + DmCanvasController.formatTiles(shape.getHeight() / cell);
+            text = MapToolIndicators.formatTiles(shape.getWidth() / cell) + " x " + MapToolIndicators.formatTiles(shape.getHeight() / cell);
         }
-        app.canvas.drawSizeLabel(gc, text, cx, cy);
+        app.indicators.drawSizeLabel(gc, text, cx, cy);
+    }
+
+    /**
+     * Select tool press on effects: starts resizing the selected effect at its handle, or selects and starts moving the
+     * effect under the cursor. False when the press hit no effect.
+     */
+    boolean pressOverlayWithSelectTool(double worldX, double worldY, double zoom) {
+        DmProject.OverlayShape handleOverlay = findOverlay(app.state.getSelectedOverlayId());
+        if (isOnOverlayHandle(handleOverlay, worldX, worldY, zoom)) {
+            app.state.setSelectedLayer(null);
+            app.state.setSelectedLight(null);
+            resizingOverlay = true;
+            overlayDragBefore = cloneOverlay(handleOverlay);
+            return true;
+        }
+        DmProject.OverlayShape hitOverlay = pickOverlay(worldX, worldY, zoom);
+        if (hitOverlay == null) {
+            return false;
+        }
+        app.state.setSelectedOverlayId(hitOverlay.getId());
+        app.state.setSelectedLayer(null);
+        app.state.setSelectedLight(null);
+        draggingOverlay = true;
+        overlayDragBefore = cloneOverlay(hitOverlay);
+        overlayLastX = worldX;
+        overlayLastY = worldY;
+        syncOverlayControls(hitOverlay);
+        return true;
+    }
+
+    /** Moves or resizes the selected effect while it is dragged; false when no effect drag runs. */
+    boolean dragOverlay(double worldX, double worldY) {
+        if (draggingOverlay) {
+            DmProject.OverlayShape moving = findOverlay(app.state.getSelectedOverlayId());
+            if (moving != null) {
+                translateOverlay(moving, worldX - overlayLastX, worldY - overlayLastY);
+            }
+            overlayLastX = worldX;
+            overlayLastY = worldY;
+            return true;
+        }
+        if (resizingOverlay) {
+            DmProject.OverlayShape resizing = findOverlay(app.state.getSelectedOverlayId());
+            if (resizing != null && overlayDragBefore != null) {
+                resizeOverlay(resizing, overlayDragBefore, worldX, worldY);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Records a finished move or resize of the selected effect; false when no effect drag ran. */
+    boolean finishOverlayDrag() {
+        if (draggingOverlay) {
+            DmProject.OverlayShape moved = findOverlay(app.state.getSelectedOverlayId());
+            if (moved != null && overlayDragBefore != null
+                    && (!EditorMath.same(moved.getX(), overlayDragBefore.getX()) || !EditorMath.same(moved.getY(), overlayDragBefore.getY())
+                    || !moved.getPoints().equals(overlayDragBefore.getPoints()))) {
+                recordOverlayChange("Move effect", moved.getId(), overlayDragBefore, cloneOverlay(moved));
+            }
+            draggingOverlay = false;
+            overlayDragBefore = null;
+            return true;
+        }
+        if (resizingOverlay) {
+            DmProject.OverlayShape resized = findOverlay(app.state.getSelectedOverlayId());
+            if (resized != null && overlayDragBefore != null && !overlayDragBefore.equals(resized)) {
+                recordOverlayChange("Resize effect", resized.getId(), overlayDragBefore, cloneOverlay(resized));
+            }
+            resizingOverlay = false;
+            overlayDragBefore = null;
+            return true;
+        }
+        return false;
     }
 }

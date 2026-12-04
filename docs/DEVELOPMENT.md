@@ -130,4 +130,20 @@ These rules apply to all new and changed code. Existing code is brought in line 
   with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
   change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
 
+## Recipes
+
+### Add an editor tool
+
+1. Add a constant to `EditorTool` (`dmmt.app.editor`) with its label, description, icon and the `reveal` and `rect`
+   flags; extend the classification methods (`isFogTool`, `supportsBrushSize`, ...) if the tool belongs to a family.
+2. Write its handler in the root package `dmmt`: extend `EditorToolHandler`, which supplies the status text and
+   cursor, and override the `ToolHandler` methods the tool needs (`onPress`, `onDrag`, `onRelease`, `onAltScroll`,
+   `onScroll`, `drawPreview`). Keep gesture state in the editing class that owns the edited elements and act only
+   while that state is set; record finished edits through `EditorHistory`.
+3. Register the handler in `DmCanvasController.createToolHandlers`. `EditorToolHandlersTest` fails for a tool without
+   a handler.
+4. Put the tool's button into a row of a DM controls section (`MapToolSections`, `EffectTextSections`) and register the
+   row with `dmControlVisibility`; a new control id also needs an entry in `AppSettings.SIDEBAR_CONTROLS`.
+5. Cover the tool's gestures with a test that drives the canvas handlers, like `MapBuildingToolsTest`.
+
 ---

@@ -23,7 +23,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Field;
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -104,9 +103,9 @@ class OnlineMapSwitchTest {
                 assertEquals(java.util.List.of("LATEST STATE"), f.projects.load(f.initialFile).getMap().getTags());
 
                 Files.delete(f.otherFile);
-                InvocationTargetException failure = assertThrows(InvocationTargetException.class,
+                IllegalStateException failure = assertThrows(IllegalStateException.class,
                         () -> f.switchTo(f.initial, f.initialFile));
-                assertTrue(failure.getCause().getMessage().contains("players' map"));
+                assertTrue(failure.getMessage().contains("players' map"));
                 assertSame(f.other, f.app.state.getProject());
                 assertNull(f.parkedProject(), "a failed switch must not leave the current map parked");
             } finally {
@@ -243,7 +242,7 @@ class OnlineMapSwitchTest {
                 assertSame(f.initial, f.parkedProject());
                 Field running = dmmt.app.LocalApiRoutes.class.getDeclaredField("actionRunning");
                 running.setAccessible(true);
-                running.set(f.app.localApiRoutes, true);
+                running.set(f.app.localApi.routes, true);
                 assertThrows(dmmt.api.LocalApiServer.ApiException.class, () -> f.app.onlineMaps.pullOnlinePlayers());
                 assertSame(f.initial, f.parkedProject());
             } finally {
@@ -470,9 +469,7 @@ class OnlineMapSwitchTest {
         }
 
         void switchTo(DmProject next, Path path) throws Exception {
-            var method = DungeonMasterMapToolApplication.class.getDeclaredMethod("switchProject", DmProject.class, Path.class);
-            method.setAccessible(true);
-            method.invoke(app, next, path);
+            app.switchProject(next, path);
         }
 
         void call(String name) throws Exception {
@@ -483,10 +480,7 @@ class OnlineMapSwitchTest {
 
         void switchToLevel(Path manifest, MultiLevelService.LoadedLevel loaded) throws Exception {
             var level = MapSessionController.LevelContext.of(manifest, loaded);
-            var method = DungeonMasterMapToolApplication.class.getDeclaredMethod(
-                    "switchProject", DmProject.class, Path.class, MapSessionController.LevelContext.class);
-            method.setAccessible(true);
-            method.invoke(app, loaded.project(), loaded.levelFile(), level);
+            app.switchProject(loaded.project(), loaded.levelFile(), level);
         }
 
         Object get(String name) throws Exception {

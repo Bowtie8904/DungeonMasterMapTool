@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
@@ -36,6 +37,13 @@ import javafx.scene.shape.Rectangle;
 final class LightEditing {
     private final DungeonMasterMapToolApplication app;
     ContextMenu activeLightMenu;
+    boolean draggingLight;
+    private double dragOffsetX;
+    private double dragOffsetY;
+    private double startLightX;
+    private double startLightY;
+    /** Fog before a light drag, so undo also restores what the light revealed on its way. */
+    private FogMask.Snapshot lightDragFogBefore;
 
     LightEditing(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -62,6 +70,28 @@ final class LightEditing {
         power.setSelected(light.isEnabled());
         power.setOnAction(e -> updateLight(id, power.isSelected() ? "Turn light on" : "Turn light off", l -> l.setEnabled(power.isSelected())));
 
+        Menu revealMenu = revealMenu(light, id);
+        Menu rangeMenu = rangeMenu(light, id);
+        Menu flickerMenu = flickerMenu(light, id);
+        Menu colorMenu = colorMenu(light, id);
+        Menu brightnessMenu = brightnessMenu(light, id);
+
+        CheckMenuItem shadows = new CheckMenuItem("Blocked by walls");
+        shadows.setSelected(light.isCastsShadows());
+        shadows.setOnAction(e -> updateLight(id, "Toggle light wall blocking", l -> l.setCastsShadows(shadows.isSelected())));
+
+        List<MenuItem> items = new ArrayList<>(List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
+        if (withRemove) {
+            MenuItem remove = new MenuItem("Remove light");
+            remove.setOnAction(e -> removeLight(id));
+            items.add(new SeparatorMenuItem());
+            items.add(remove);
+        }
+        return items;
+    }
+
+    /** Fog reveal mode of the light. */
+    private Menu revealMenu(DmProject.LightSource light, String id) {
         Menu revealMenu = new Menu("Fog reveal");
         ToggleGroup revealGroup = new ToggleGroup();
         Object[][] revealOptions = {
@@ -78,7 +108,11 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light reveal mode", l -> l.setRevealMode(mode)));
             revealMenu.getItems().add(item);
         }
+        return revealMenu;
+    }
 
+    /** Range presets in tiles. */
+    private Menu rangeMenu(DmProject.LightSource light, String id) {
         double cell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
         Menu rangeMenu = new Menu("Range (" + lightValue(light.getRange() / cell) + " tiles)");
         ToggleGroup rangeGroup = new ToggleGroup();
@@ -89,7 +123,11 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light range", l -> l.setRange(tiles * cell)));
             rangeMenu.getItems().add(item);
         }
+        return rangeMenu;
+    }
 
+    /** Flicker presets; the first preset without strength turns flicker off. */
+    private Menu flickerMenu(DmProject.LightSource light, String id) {
         var currentFlicker = light.getFlicker();
         Menu flickerMenu = new Menu(currentFlicker == null || !currentFlicker.isEnabled() ? "Flicker (off)"
                 : "Flicker (" + lightValue(currentFlicker.getStrength()) + ", speed " + lightValue(currentFlicker.getSpeed()) + ")");
@@ -102,7 +140,7 @@ final class LightEditing {
             DmProject.Flicker current = light.getFlicker();
             boolean selected = off
                     ? current == null || !current.isEnabled()
-                    : current != null && current.isEnabled() && app.same(current.getStrength(), strength) && app.same(current.getSpeed(), speed);
+                    : current != null && current.isEnabled() && EditorMath.same(current.getStrength(), strength) && EditorMath.same(current.getSpeed(), speed);
             RadioMenuItem item = new RadioMenuItem(name);
             item.setToggleGroup(flickerGroup);
             item.setSelected(selected);
@@ -117,7 +155,11 @@ final class LightEditing {
             }));
             flickerMenu.getItems().add(item);
         }
+        return flickerMenu;
+    }
 
+    /** Color presets with a swatch. */
+    private Menu colorMenu(DmProject.LightSource light, String id) {
         Menu colorMenu = new Menu("Color (" + light.getColor() + ")");
         ToggleGroup colorGroup = new ToggleGroup();
         for (Tuning.Choice<String> option : Tuning.lightMenuColors()) {
@@ -130,7 +172,11 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light color", l -> l.setColor(color)));
             colorMenu.getItems().add(item);
         }
+        return colorMenu;
+    }
 
+    /** Brightness presets. */
+    private Menu brightnessMenu(DmProject.LightSource light, String id) {
         Menu brightnessMenu = new Menu("Brightness (" + lightValue(light.getIntensity() * 100) + "%)");
         ToggleGroup brightnessGroup = new ToggleGroup();
         for (Tuning.Choice<Double> option : Tuning.lightMenuBrightness()) {
@@ -141,19 +187,7 @@ final class LightEditing {
             item.setOnAction(e -> updateLight(id, "Change light brightness", l -> l.setIntensity(value)));
             brightnessMenu.getItems().add(item);
         }
-
-        CheckMenuItem shadows = new CheckMenuItem("Blocked by walls");
-        shadows.setSelected(light.isCastsShadows());
-        shadows.setOnAction(e -> updateLight(id, "Toggle light wall blocking", l -> l.setCastsShadows(shadows.isSelected())));
-
-        List<MenuItem> items = new ArrayList<>(List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
-        if (withRemove) {
-            MenuItem remove = new MenuItem("Remove light");
-            remove.setOnAction(e -> removeLight(id));
-            items.add(new SeparatorMenuItem());
-            items.add(remove);
-        }
-        return items;
+        return brightnessMenu;
     }
 
     static String lightValue(double value) {
@@ -493,7 +527,7 @@ final class LightEditing {
         DmProject.LightSource nearest = null;
         double best = maxDistance;
         for (DmProject.LightSource light : app.state.getProject().getLighting().getLights()) {
-            double d = app.distance(x, y, light.getX(), light.getY());
+            double d = EditorMath.distance(x, y, light.getX(), light.getY());
             if (d < best) {
                 best = d;
                 nearest = light;
@@ -519,5 +553,60 @@ final class LightEditing {
                         .speed(source.getFlicker() != null ? source.getFlicker().getSpeed() : Tuning.LIGHT_DEFAULT_FLICKER_SPEED.get())
                         .build())
                 .build();
+    }
+
+    /** Select tool press: selects the light under the cursor and starts dragging it; false when there is none. */
+    boolean pressLight(double worldX, double worldY, double zoom) {
+        app.state.setSelectedLight(pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom)));
+        DmProject.LightSource light = app.state.getSelectedLight();
+        if (light == null) {
+            return false;
+        }
+        draggingLight = true;
+        dragOffsetX = worldX - light.getX();
+        dragOffsetY = worldY - light.getY();
+        startLightX = light.getX();
+        startLightY = light.getY();
+        lightDragFogBefore = app.editorHistory.snapshotFog();
+        app.state.setSelectedLayer(null);
+        app.state.setSelectedOverlayId(null);
+        app.state.setSelectedTextId(null);
+        return true;
+    }
+
+    /** Moves the selected light while it is dragged; false when no light drag runs. */
+    boolean dragLight(double worldX, double worldY) {
+        if (app.state.getSelectedLight() == null || !draggingLight) {
+            return false;
+        }
+        app.state.getSelectedLight().setX(worldX - dragOffsetX);
+        app.state.getSelectedLight().setY(worldY - dragOffsetY);
+        return true;
+    }
+
+    /** Records a finished light drag, with the fog it revealed, as one history step. */
+    void recordLightDrag() {
+        DmProject.LightSource selected = app.state.getSelectedLight();
+        if (!draggingLight || selected == null) {
+            return;
+        }
+        if (!EditorMath.same(startLightX, selected.getX()) || !EditorMath.same(startLightY, selected.getY())) {
+            String lightId = selected.getId();
+            double beforeX = startLightX;
+            double beforeY = startLightY;
+            double afterX = selected.getX();
+            double afterY = selected.getY();
+            app.editorHistory.recordWithFog("Move light", lightDragFogBefore,
+                    () -> moveLight(lightId, afterX, afterY), () -> moveLight(lightId, beforeX, beforeY));
+        }
+        lightDragFogBefore = null;
+    }
+
+    private void moveLight(String lightId, double x, double y) {
+        DmProject.LightSource light = findLightById(lightId);
+        if (light != null) {
+            light.setX(x);
+            light.setY(y);
+        }
     }
 }

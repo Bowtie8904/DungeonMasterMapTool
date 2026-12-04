@@ -77,7 +77,7 @@ final class RemoteSessionCoordinator {
         if (app.stopping || app.remoteWorkspace.remoteWorkspaceReplica != null || app.remoteWorkspace.remoteWorkspaceHost != null
                 || remoteHostingController != null && remoteHostingController.active()
                 || remoteConnectionController != null && remoteConnectionController.active()
-                || app.state.isIoBusy() || app.mapSession.imageAddTask != null || !app.mapSession.pendingImageAdds.isEmpty()) {
+                || app.state.isIoBusy() || app.imageImport.imageAddTask != null || !app.imageImport.pendingImageAdds.isEmpty()) {
             throw new IllegalStateException("Finish or stop the current workspace operation before connecting.");
         }
         app.groupSelection.finishNudge();
@@ -90,7 +90,7 @@ final class RemoteSessionCoordinator {
             if (app.stopping || app.remoteWorkspace.retainedLocalWorkspace != null || app.remoteWorkspace.remoteWorkspaceHost != null
                     || remoteHostingController != null && remoteHostingController.active()
                     || remoteConnectionController != null && remoteConnectionController.active()
-                    || app.state.isIoBusy() || app.mapSession.imageAddTask != null || !app.mapSession.pendingImageAdds.isEmpty()
+                    || app.state.isIoBusy() || app.imageImport.imageAddTask != null || !app.imageImport.pendingImageAdds.isEmpty()
                     || app.remoteWorkspace.remoteWorkspaceGestureInProgress()) {
                 app.status("The local workspace is busy or its session role changed; remote connection was not started.");
                 return;

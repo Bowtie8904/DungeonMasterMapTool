@@ -9,6 +9,46 @@ This is a short reference to durable project structure and cross-cutting contrac
 - `dmmap-daggerheart/<category>/` contains the editable Daggerheart catalogs, one JSON file per entry plus `_category.json` (envelope fields and entry order). The host (`CatalogFolders`, `HostCatalog`) reads each folder once, caches it and serves each category as one combined envelope, so the browser and HTTP formats are those of the former single files; old single `<category>.json` files are converted on first read. `docs/DAGGERHEART_DATA.md` defines the layout, envelope and automation metadata.
 - `docs/SETTINGS.md` is the settings reference; `docs/API.md` documents the local DM control API.
 
+## Desktop application
+
+`DungeonMasterMapToolApplication` builds the DM window and wires the editor together. Its `start` runs one named step
+after another: render settings, the empty map and library, the map area with its overlays and DM controls, the library
+sidebar, the status bar and local API controls, then the scene. The application holds the shared state and creates one
+collaborator per area of the editor in fields declared at the end of the class.
+
+- `dmmt.app.editor`: `EditorState` (the open map, its files, the active tool, the selection and `ioBusy`),
+  `EditorHistory` (undo and redo with fog snapshots), the `EditorTool` enum and `EditorMath`.
+- `dmmt.app`: `LocalApiRoutes` (the local API route table) and `BackgroundRunner` (background file work that sets and
+  clears `ioBusy`). Both talk to the editor only through a small `Host` interface.
+- Root package `dmmt`, one package-private class per area:
+  - map view and input: `DmMapView` (render layers and the retained pointer overlay), `FrameLoop`,
+    `RenderDiagnostics`, `DmCanvasController` (shared mouse and wheel gestures), `DmSceneInput` (keyboard shortcuts),
+    `MapDropTarget`, `MapToolIndicators`, `OnlineMeasuring`, `PlayerViewportDragging`;
+  - editor tools: `ToolHandler` with one handler per `EditorTool` (`SelectToolHandler`, `FogPaintToolHandler`,
+    `EffectDrawToolHandler`, `TextToolHandler`, `LightPlaceToolHandler`, `RoomToolHandlers`, `WallToolHandlers`);
+  - editing: `ImageLayerEditing`, `ImageLayerImport`, `WallPortalEditing`, `OverlayEditing`, `TextEditing`,
+    `TokenEditing`, `LightEditing`, `FogEditing`, `GroupSelection`, `SelectionClipboard`;
+  - map session: `MapSessionController` (new, open, save, switch), `MapActivation` (making a map the open one),
+    `AutoSave`, `MultiLevelController`, `LibraryActions`;
+  - controls: `ControlsPanel` with the section builders `MapToolSections`, `EffectTextSections` and
+    `PlayerViewSections`, `AtmosphereControls`, `ApplicationStatusBar`;
+  - player output: `PlayerWindowController`;
+  - local API: `LocalApiHosting` (the server and the routes' host);
+  - DM Link: `RemoteSessionCoordinator`, `RemoteWorkspaceCoordinator`, `RemoteHostServices`,
+    `RemoteProtectedTargets`, `RemoteMapOperations`, `RemoteMapRequest`;
+  - Online Play: `OnlinePlayController`, `OnlineMapCoordinator`.
+
+The collaborators live in the root package because `ArchitectureTest` allows only `dmmt` and `dmmt.ui..` to depend on
+`dmmt.ui`, and every one of them builds or drives JavaFX views from `dmmt.ui`. Most reach shared state through the
+application's package-private fields; classes that need only a little take a `Host` interface instead (`EditorHistory`,
+`LocalApiRoutes`, `BackgroundRunner`, `MapToolIndicators`). Tests in the root package use these package-private members
+directly.
+
+Everything in the editor runs on the JavaFX application thread. Background work goes through `BackgroundRunner`, which
+sets `EditorState#isIoBusy()` while it runs; edits and local API actions wait while it is set. Ending gestures before
+an undo or redo follows a fixed order: the wall draft, the arrow-key nudge, the player viewport drag, then the text
+edit. A map switch requested through the local API does not count as user input.
+
 ## Contracts to preserve
 
 - Maps use a versioned `.dmmap` JSON format. Reuse the existing model, persistence services and migration paths when changing saved data.
