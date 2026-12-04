@@ -16,7 +16,14 @@
     "steps": [
      {
       "type": "deathMove",
-      "kind": "unbreakable"
+      "kind": "unbreakable",
+      "texts": {
+       "title": "Unbreakable",
+       "description": "Prevent death, recover a host-rolled d6 HP and move Unbreakable to your vault.",
+       "result": "Cleared {amount} HP instead of a death move; moved Unbreakable to the vault.",
+       "contribution": "Unbreakable",
+       "blocked": "Unbreakable must be in the active loadout."
+      }
      }
     ]
    },

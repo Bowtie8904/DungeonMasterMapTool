@@ -341,7 +341,13 @@ export interface RollMessage {
   /** Additional result rendered on a feature-check roll card. */
   featureRoll?: { name: string; result: number; consequence: string };
   deathMove?: 'avoid' | 'risk';
-  deathResult?: { outcome: 'hope' | 'fear' | 'crit'; hope: number; fear: number; adjustedHope: number; bonus: number; budget: number; claimed: boolean; undying: boolean; converted?: boolean };
+  deathResult?: { outcome: 'hope' | 'fear' | 'crit'; hope: number; fear: number; adjustedHope: number; bonus: number; budget: number; claimed: boolean; undying: boolean; converted?: boolean;
+    /**
+     * Task TX3c: the texts of the character's alternative recovery (Won't Stay Dead), from its death-move declaration: the chat
+     * button and badge `title`, the recovery dialog's `confirm` button and `description` (a template of `{before}` and `{after}`,
+     * the permanent HP). Rolls posted before TX3c lack it (stored chat history keeps the old wording).
+     */
+    undyingTexts?: { title: string; confirm: string; description: string } };
   /**
    * Feature actions already applied to this roll, keyed by actor and action id. Automation v2 after-roll rules add their
    * per-roll claims here as `<actor>:v2:<source>:<rule>` and `<actor>:v2:[<source>:]group:<group>` (G2b).

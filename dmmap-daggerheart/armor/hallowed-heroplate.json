@@ -40,7 +40,12 @@
       "moves": [
        "risk"
       ],
-      "counter": "source"
+      "counter": "source",
+      "texts": {
+       "field": "Optional Hope spend (Blessed)",
+       "wrongMove": "Blessed only applies to Risk It All.",
+       "notEnough": "Not enough Hope for Blessed."
+      }
      }
     ]
    },

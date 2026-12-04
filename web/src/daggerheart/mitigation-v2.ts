@@ -10,7 +10,7 @@ import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { ruleText } from '../automation-v2/required-texts';
+import { ruleText, stepText } from '../automation-v2/required-texts';
 import { counterUses, fillBoundTexts, isSourcePoolKey, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport,
   ruleValue, sourcePoolLabel, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { RuntimeValue } from '../automation-v2/evaluate';
@@ -119,6 +119,8 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
     if (step.type === 'companionIntercept') {
       once('companionIntercept');
       option.companionIntercept = true;
+      // Task TX3c: the confirmation the damage dialog asks, the step's own text.
+      option.interceptConfirm = stepText(step, 'confirm');
       if (step.armored) option.companionArmored = true;
       return;
     }

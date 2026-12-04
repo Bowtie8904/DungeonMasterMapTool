@@ -228,7 +228,7 @@ public final class DiceRoller {
         List<Integer> faces = new ArrayList<>();
         int previous = 0;
         while (true) {
-            if (faces.size() >= maxDice) throw new IllegalArgumentException("Combo Strike exceeded the host's dice limit. No partial result was applied.");
+            if (faces.size() >= maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("roll.blocked.comboDiceLimit"));
             int face = random.nextInt(sides) + 1;
             faces.add(face);
             if (face < previous) return faces;

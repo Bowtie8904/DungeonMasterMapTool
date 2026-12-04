@@ -516,7 +516,12 @@
                       "stat": "evasion",
                       "value": 2
                     }
-                  ]
+                  ],
+                  "texts": {
+                    "weaponFeature": "Companion",
+                    "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
+                    "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                  }
                 }
               ]
             },
@@ -734,7 +739,8 @@
                   "operation": "replaceHp"
                 },
                 {
-                  "type": "companionIntercept"
+                  "type": "companionIntercept",
+                  "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                 }
               ],
               "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
@@ -791,7 +797,8 @@
                 },
                 {
                   "type": "companionIntercept",
-                  "armored": true
+                  "armored": true,
+                  "confirm": "Confirm this is attack damage and you are within Close range of your available companion. They take the damage instead, using the selected Stress or Armored option."
                 }
               ],
               "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",

@@ -28,7 +28,7 @@ import { isPermanentEffect, removePermanentEffect } from './permanent-effect';
 import { openDemiplaneImport } from './demiplane-view';
 
 import { openCompanionMancer, openLevelUp, openMancer, openTransformation } from './mancer';
-import { companionAvailable, companionFeatures, companionRules, companionWeapon, armoredTraining, companionHopeTraining, markCompanionDamage, resolveBonded } from './companion';
+import { companionAvailable, companionFeatures, companionRules, companionWeapon, armoredOptionName, armoredTraining, companionHopeTraining, markCompanionDamage, resolveBonded } from './companion';
 import { inline, rich } from './rich';
 import { MAX_LEVEL, shortSubclass } from './rules';
 import { openTestingEditor } from './testing-view';
@@ -79,6 +79,8 @@ export interface RollRequest {
     /** The selected v2 options' source instance keys and rule IDs, whose outgoingDamage settings the host reads (task R2). */
     v2Options?: Array<{ source: string; rule: string }> };
   damageRules?: { comboDie?: number; maximumOnes?: boolean; rerollBelow?: number; matchingDice?: boolean;
+    /** Task TX3c: the labels of the host's maximum-ones and reroll-below breakdown notes (the sources that set them). */
+    maximumOnesLabel?: string; rerollBelowLabel?: string;
     weaponRules?: { onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat'; label?: string; rollSource?: RollSource } };
   label: string;
   expression: string;
@@ -1645,7 +1647,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     dialog.append(el('h4', {}, 'Companion takes damage'),
       el('label', {}, 'Damage taken', amount), type,
-      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, `${armoredName ?? 'Armored'}: mark one owner Armor Slot instead of Stress`)),
+      // Task TX3c: named by the companion declaration's armored option (trained or not), not by code.
+      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, `${armoredOptionName(c)}: mark one owner Armor Slot instead of Stress`)),
       error, el('div', { class: 'acts' }, cancel, apply));
     document.body.append(dialog);
     dialog.showModal();
@@ -1662,12 +1665,14 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       // A v1 Vitality effect and (task I5) any v2 permanent effect are removed only in edit mode, which reverses their grants.
       const vitality = isVitalityEffect(e) || isPermanentEffect(e);
       const weaponBuff = e.id === GENERATED_WEAPON_EFFECT;
-      dismiss.disabled = !!e.dmManaged || !!e.lockedHp || !!e.earthAuraGrant || weaponBuff || (manual || vitality) && !canEdit();
+      const partyGrant = !!e.partyGrantFrom || !!e.earthAuraGrant;
+      dismiss.disabled = !!e.dmManaged || !!e.lockedHp || partyGrant || weaponBuff || (manual || vitality) && !canEdit();
       if (e.dmManaged) dismiss.title = 'Only the DM can remove this effect.';
       if (weaponBuff) dismiss.title = `Ends when ${e.source ?? 'the generated weapon'} is no longer your only active weapon.`;
       if (manual && !canEdit()) dismiss.title = 'Enable edit mode to remove the manual adjustments.';
       if (vitality && !canEdit()) dismiss.title = `Enable edit mode to remove ${e.name} and reverse its benefits.`;
-      if (e.earthAuraGrant) dismiss.title = 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.';
+      // Task TX3c: a party grant's copy says why by its grant's `dismiss` text.
+      if (e.partyGrantDismiss) dismiss.title = e.partyGrantDismiss;
       if (e.lockedHp) dismiss.title = 'This HP lock ends only when you rest.';
       dismiss.addEventListener('click', () => {
         if (e.dmManaged || weaponBuff || (manual || vitality) && !canEdit()) return;
@@ -2703,7 +2708,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         if (index >= offset && index < offset + count) {
           const sides = maximizableDamageDice(part.expression).find(die => die.index === index - offset)?.sides;
           part.expression = maximizeDamageDie(part.expression, index - offset);
-          part.notes = [...(part.notes ?? []), { label: 'Versatile Fighter', impact: 'One damage die maximized instead of rolled' }];
+          // Task TX3c: the note names the option that maximized the die (its shown name), with the shared impact.
+          const maximizer = v2Outgoing().find(s => s.maximizeDie);
+          part.notes = [...(part.notes ?? []), { label: maximizer?.maximizeLabel ?? '', impact: sharedText('damage.note.maximizedDie') }];
           // Task H1: on dice an option tags, the maximized die stays a die of the roll (at its maximum), as v1's Deathrun kept it.
           if (part.option && sides) part.maximized = [...part.maximized ?? [], sides];
           break;
@@ -2820,10 +2827,13 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         ...(combos() > 0 || v2Outgoing().some(s => s.matchingDice) || staged?.rerollBelow !== undefined || damagePool(weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(v2Outgoing().some(s => s.matchingDice) ? { matchingDice: true } : {}),
           ...(combos() > 0 ? { comboDie: comboDie(c) } : {}),
-          ...(damagePool(weapon, pools)?.maximumOnes ? { maximumOnes: true } : {}),
+          ...(damagePool(weapon, pools)?.maximumOnes ? { maximumOnes: true, ...damagePool(weapon, pools)?.maximumOnesLabel
+            ? { maximumOnesLabel: damagePool(weapon, pools)!.maximumOnesLabel } : {} } : {}),
           ...(weaponRules ? { weaponRules: { ...weaponRules, rollSource: ruleSource } } : {}),
           // The v2 options' value, evaluated when they were staged (task I4b).
-          ...(staged?.rerollBelow !== undefined ? { rerollBelow: staged.rerollBelow } : {}),
+          ...(staged?.rerollBelow !== undefined ? { rerollBelow: staged.rerollBelow,
+            // Task TX3c: the host's reroll note is labelled by the option that set the value (its `texts.name`).
+            ...staged.rerollBelowLabel !== undefined && { rerollBelowLabel: staged.rerollBelowLabel } } : {}),
         } } : {}),
         ...damageParts(b),
         ...(halfProficiency ? { weaponDamage: {

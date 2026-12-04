@@ -130,3 +130,23 @@ Everything else the host and the browser both build already read the same (TX0);
 (for example `track.*`, `blocked.notEnough*`, `blocked.noUses.*`, `report.gain`, `report.literal.*`, `damage.used`,
 `damage.armorMarked`, `help.helperArmor`, `help.effect.*`, `death.title.*`, `death.blocked.crossed`, `roll.breakdown.*`,
 `chat.reactionPrompt`, `report.effectEndedTitle`). No maintained golden or snapshot changed.
+
+## TX3c: refusals on crafted-request paths and old tabs (2026-12-04)
+
+Entry wording moved into the entries' data. Where a message named an entry the request does not have, or an old browser tab
+sends a request without the new label, the wording changed. None of these is reachable from the current sheet and dialogs;
+no maintained golden or snapshot changed for them.
+
+| Before | After | Where |
+|---|---|---|
+| `Won't Stay Dead is not available for this roll.` when the character has no Won't Stay Dead source | `death.refuse.unavailable` ("This death move is not available on the character."); with a source, its declaration's `unavailable` text as before | DeathMoves.recover |
+| `Won't Stay Dead; Applied recovery: ...` when the source disappears between the conversion and the recovery | `Applied recovery: ...` (no prefix: the source's `applied` text is gone) | DeathMoves.recover |
+| `The Mask is not carried.` | `death.refuse.bonusUnavailable` ("This death-move bonus is not available on the character.") | DeathMoves.take, mask without a source |
+| `Blessed is not available on equipped armor.` / `Blessed only applies to Risk It All.` without a Hope-spend source | `death.refuse.bonusUnavailable` | DeathMoves.take |
+| an Exacting / Deadly Raptor note on a damage roll from a tab older than TX3c | no note (the request names no label) | OnlineSessionServer damage notes |
+| `Brutal` / `Recursive` as the extra-dice label of a request without a weapon rule label (an old tab) | `damage.note.weaponFeature` ("Weapon feature") | OnlineSessionServer damage notes |
+
+One maintained snapshot changed because its old value was a code literal unrelated to the test input: the three
+`D2-c1 maximizeDie parity` cases in d2c1-sheet-parity.test.ts.snap now label the maximized-die note with the option's shown
+name (the fixture's "Ward") instead of the fixed "Versatile Fighter". The maintained Versatile Fighter card still shows
+"Versatile Fighter" (its `texts.name`).

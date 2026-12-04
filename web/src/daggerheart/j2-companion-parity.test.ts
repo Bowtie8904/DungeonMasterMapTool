@@ -126,7 +126,9 @@ describe('J2 conversion', () => {
     // v1 declared the companion as the foundation's `automation.companion` (the frozen v1 catalog).
     const one = classes.find(item => item.id === 'ranger-beastbound-foundation')!.features!
       .map(f => (f.automation as { companion?: typeof two } | undefined)?.companion).find(Boolean)!;
-    const { type, options, ...rest } = two as typeof two & { type: string };
+    // Task TX3c: plus the attack row and command texts v1 kept in code (the converter writes them).
+    const { type, options, texts, ...rest } = two as typeof two & { type: string; texts?: Record<string, string> };
+    expect(Object.keys(texts ?? {})).toEqual(['weaponFeature', 'weaponText', 'command']);
     expect(type).toBe('companion');
     const { options: v1Options, ...v1Rest } = one;
     expect(v1Rest).toEqual({ evasion: 10, stress: 3, maxStress: 6, damage: 'd6', range: 'Melee', dice: ['d6', 'd8', 'd10', 'd12'],

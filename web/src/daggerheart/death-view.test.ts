@@ -103,8 +103,12 @@ describe('death-move dialogs', () => {
     c.hope.on = 3;
     const take = vi.fn().mockResolvedValue(undefined);
     const load = vi.fn().mockResolvedValue({
-      options: [{ move: 'risk', label: 'Risk It All' }, { move: 'spectral', label: 'Spectral Form', disabled: 'Blocked for this trigger' }],
-      bonuses: [{ key: 'blessed', label: 'Blessed', kind: 'hopeSpend', moves: ['risk'] }, { key: 'mask', label: 'Mask', kind: 'mask', moves: ['risk'], bonus: 1 }], undying: true,
+      options: [{ move: 'risk', label: 'Risk It All' }, { move: 'spectral', label: 'Spectral Form', disabled: 'Blocked for this trigger',
+        description: 'Become spectral.' }],
+      // Task TX3c: the bonuses' field labels and the Mask's confirmation come from their declarations, sent by the host.
+      bonuses: [{ key: 'blessed', label: 'Blessed', kind: 'hopeSpend', moves: ['risk'], field: 'Optional Hope spend (Blessed)' },
+        { key: 'mask', label: 'Mask', kind: 'mask', moves: ['risk'], bonus: 1, field: 'Spend one Mask token (+1 Hope)',
+          confirm: 'I confirm I am wearing the mask', confirmMissing: 'Confirm you are wearing the mask before spending a token.' }], undying: true,
     });
     openDeathDialog(r, c, take, load);
     const box = r as unknown as Element;
@@ -112,6 +116,8 @@ describe('death-move dialogs', () => {
     expect(confirm.disabled).toBe(true);
     await Promise.resolve();
     const [spend, mask, wearing] = box.all('input');
+    expect(box.text).toContain('Optional Hope spend (Blessed)');
+    expect(box.text).toContain('I confirm I am wearing the mask');
     spend.value = '2';
     mask.checked = true;
     await confirm.fire('click');
@@ -177,5 +183,30 @@ describe('death-move dialogs', () => {
     await box.all('button').find(b => b.text === "Confirm Won't Stay Dead")!.fire('click');
     expect(submit).toHaveBeenCalledWith({ undying: true });
     expect(box.text).toContain('Already resolved');
+  });
+
+  it('words the alternative recovery by the texts its source declares, sent with the roll (task TX3c)', async () => {
+    const r = root();
+    const c = emptyCharacter('Aria');
+    c.hp.on = c.hp.slots = 6;
+    c.permanentHp = 1;
+    const submit = vi.fn().mockResolvedValue(undefined);
+    openDeathRecovery(r, c, { deathResult: { outcome: 'fear', undying: true, claimed: false,
+      undyingTexts: { title: 'Rise again', confirm: 'Rise', description: 'Mark it ({before} to {after}).' } } } as RollMessage, submit);
+    const box = r as unknown as Element;
+    expect(box.text).toContain('Rise again');
+    expect(box.text).toContain('Mark it (1 to 2).');
+    await box.all('button').find(b => b.text === 'Rise')!.fire('click');
+    expect(submit).toHaveBeenCalledWith({ undying: true });
+  });
+
+  it('shows a source move\'s description from the host\'s options (task TX3c)', async () => {
+    const r = root();
+    const c = emptyCharacter('Aria');
+    c.hp.on = c.hp.slots = 6;
+    openDeathDialog(r, c, vi.fn(), async () => ({ options: [{ move: 'egg', label: 'Break it', description: 'Hatch the egg.' }], bonuses: [], undying: false }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect((r as unknown as Element).text).toContain('Hatch the egg.');
   });
 });

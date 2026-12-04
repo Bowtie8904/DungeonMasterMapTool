@@ -139,7 +139,9 @@ export function validateTexts(texts: unknown, where: string): string[] {
 export function validateCatalogTexts(file: string, value: unknown, path = ''): string[] {
   if (Array.isArray(value)) return value.flatMap((v, i) => validateCatalogTexts(file, v, `${path}[${i}]`));
   if (!value || typeof value !== 'object') return [];
-  return Object.entries(value).flatMap(([key, child]) => key === 'texts'
+  // Task TX3c: a step's own texts (a death move's, the companion's) are not rule texts; the schema and the validators check them.
+  const step = ['deathMove', 'companion'].includes((value as { type?: unknown }).type as string);
+  return Object.entries(value).flatMap(([key, child]) => key === 'texts' && !step
     ? validateTexts(child, `${file} ${path}.texts`.trim())
     : validateCatalogTexts(file, child, path ? `${path}.${key}` : key));
 }

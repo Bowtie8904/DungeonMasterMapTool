@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, COMPANION_TEXTS, CURRENT_TRACKS, DEATH_MOVE_TEXTS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type CompanionText, type DeathMoveText, type DefinitionKind,
   type Dice, type Effect, type FormStep, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -133,8 +133,10 @@ export const DEATH_MOVE_ACTION_CONTEXT = 'A death-move action (move) must be dir
 export const LIFE_WARD_CONTEXT = 'A lifeWard death move is declared by an effect, every other death-move kind by a source';
 /** Task Z1: an itemHolder link names the item its effect follows, and only it does. */
 export const LINKED_ITEM_CONTEXT = 'A link to the item holder names its item (item), and only such a link does';
-export const DEATH_MOVE_SHAPE = 'deathMove needs a kind (a death-move declaration) or a move (a death-move action)';
-export const DEATH_MOVE_FIELDS = 'A death-move action (move) has no kind, moves, bonus or counter';
+/** Task TX3c: a party grant's effect cannot grant another (identical in the host's AutomationValidator). */
+export const PARTY_GRANT_NESTED = 'A granted effect cannot grant another';
+export const DEATH_MOVE_SHAPE ='deathMove needs a kind (a death-move declaration) or a move (a death-move action)';
+export const DEATH_MOVE_FIELDS = 'A death-move action (move) has no kind, moves, bonus, counter or texts';
 export const EXPIRY_CONTEXT = 'An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, '
   + 'stress, hope, armor or a resource of the source, and report steps without values';
 const CONSEQUENCE_TRACKS = ['hp', 'stress', 'hope', 'armor'];
@@ -446,24 +448,41 @@ export function missingTextMessage(field: RequiredText): string {
  * `minimumCount` and a `summonEntities`; the breakdown `label` of a `damageRules` step that adds damage dice rules (not only the
  * damage type choice); the `label` of a `bindPool` the sheet shows (`display`) or names in costs (`actor: "source"`).
  */
-export function requiredStepTexts(step: Step): ('unavailable' | 'label')[] {
+export function requiredStepTexts(step: Step): RequiredStepText[] {
   switch (step.type) {
     case 'requestAmount': return step.inline ? [] : ['unavailable'];
     case 'repostRoll': case 'summonEntities': return ['unavailable'];
     case 'requestChatRoll': return step.minimumCount !== undefined ? ['unavailable'] : [];
     case 'damageRules': return DAMAGE_RULE_FIELDS.some(field => step[field] !== undefined) ? ['label'] : [];
     case 'bindPool': return step.display !== undefined || step.actor === 'source' ? ['label'] : [];
+    // Task TX3c: a death-move declaration's texts by its kind (`DEATH_MOVE_TEXTS`), in its `texts` object.
+    case 'deathMove': return step.move === undefined && step.kind !== undefined && Object.hasOwn(DEATH_MOVE_TEXTS, step.kind)
+      ? DEATH_MOVE_TEXTS[step.kind].map(field => `texts.${field}` as const) : [];
+    // Task TX3c: the companion's attack row and command texts.
+    case 'companion': return COMPANION_TEXTS.map(field => `texts.${field}` as const);
+    case 'companionIntercept': return ['confirm'];
     default: return [];
   }
+}
+
+/** Task TX3b/TX3c: a required step text: a field of the step, or (`texts.<field>`) of its `texts` object. */
+export type RequiredStepText = 'unavailable' | 'label' | 'confirm' | `texts.${DeathMoveText | CompanionText}`;
+
+/** Task TX3c: a step's value of a required text field (`requiredStepTexts`), read from its `texts` object for `texts.<field>`. */
+export function stepTextValue(step: Step, field: RequiredStepText): unknown {
+  const record = step as Record<string, unknown>;
+  if (!field.startsWith('texts.')) return record[field];
+  const texts = record.texts;
+  return isObject(texts) ? texts[field.slice('texts.'.length)] : undefined;
 }
 
 /** The damage dice rules of a `damageRules` step (every field but the damage type choice and the label). */
 const DAMAGE_RULE_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode'] as const;
 
 /** Task TX3b: the required step texts (`requiredStepTexts`) a step does not set (blank counts as missing). */
-export function missingStepTexts(step: Step): ('unavailable' | 'label')[] {
+export function missingStepTexts(step: Step): RequiredStepText[] {
   return requiredStepTexts(step).filter(field => {
-    const value = (step as Record<string, unknown>)[field];
+    const value = stepTextValue(step, field);
     return typeof value !== 'string' || !value.trim();
   });
 }
@@ -607,7 +626,8 @@ class Validator {
           // Task RD4: a death-move action opens the core dialog; a declaration is read by the code-owned death resolution.
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
           if (step.move !== undefined) {
-            if (step.kind !== undefined || step.moves !== undefined || step.bonus !== undefined || step.counter !== undefined)
+            if (step.kind !== undefined || step.moves !== undefined || step.bonus !== undefined || step.counter !== undefined
+              || step.texts !== undefined)
               reject(at, 'value', DEATH_MOVE_FIELDS);
             if (rule.trigger.type !== 'action' || (rule.trigger.timing ?? 'action') !== 'action')
               reject(at, 'context', DEATH_MOVE_ACTION_CONTEXT);
@@ -1009,9 +1029,19 @@ class Validator {
         reject(`${path}/linked/${effect.linked.item === undefined ? 'to' : 'item'}`, 'context', LINKED_ITEM_CONTEXT);
       const linked = effect.linked.effect;
       if (linked.linked) reject(`${path}/linked/effect/linked`, 'context', 'A linked effect cannot grant another');
+      if (linked.partyGrant) reject(`${path}/linked/effect/partyGrant`, 'context', 'A linked effect cannot grant another');
       if (linked.bindings !== undefined) reject(`${path}/linked/effect/bindings`, 'context', 'The host gives a linked effect without evaluating bindings');
       if (typeof linked.lockedHp === 'object') reject(`${path}/linked/effect/lockedHp`, 'context', 'The host gives a linked effect without evaluating an expression');
       this.effect(linked, `${path}/linked/effect`, context);
+    }
+    // Task TX3c: the host gives a party grant's effect as it is stored (no bindings or expressions), one level only.
+    if (effect.partyGrant) {
+      const granted = effect.partyGrant.effect;
+      for (const field of ['linked', 'partyGrant'] as const)
+        if (granted[field]) reject(`${path}/partyGrant/effect/${field}`, 'context', PARTY_GRANT_NESTED);
+      if (granted.bindings !== undefined) reject(`${path}/partyGrant/effect/bindings`, 'context', 'The host gives a granted effect without evaluating bindings');
+      if (typeof granted.lockedHp === 'object') reject(`${path}/partyGrant/effect/lockedHp`, 'context', 'The host gives a granted effect without evaluating an expression');
+      this.effect(granted, `${path}/partyGrant/effect`, context);
     }
   }
 
@@ -1839,7 +1869,7 @@ class Validator {
       }
       // Task TX3b: the step's player-visible texts are explicit (checked last, so its other problems are named first).
       const missing = missingStepTexts(step)[0];
-      if (missing) reject(`${at}/${missing}`, 'texts', missingStepTextMessage(missing));
+      if (missing) reject(`${at}/${missing.replace('.', '/')}`, 'texts', missingStepTextMessage(missing));
     });
   }
 

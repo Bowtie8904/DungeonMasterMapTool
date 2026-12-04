@@ -121,6 +121,17 @@ describe('Beastbound Ranger companions', () => {
     expect(damageExpression(weapon.damage, derivedStats(c).proficiency, rollBonus(c, ['damage'], weapon))).toBe('3d6');
     expect(rollSourceFor(c, `weapon:${weapon.name}`)?.source).toContain('Companion');
   });
+  it('words the attack row and command from the companion declaration\'s texts (task TX3c)', () => {
+    const c = ranger();
+    const step = companionRules(c) as unknown as { texts: Record<string, string> };
+    step.texts = { weaponFeature: 'Pet', weaponText: 'Pet attacks.', command: 'Pet commands.' };
+    const weapon = companionWeapon(c)!;
+    expect(weapon.feature).toEqual({ name: 'Pet', text: 'Pet attacks.' });
+    expect(rollSourceFor(c, `weapon:${weapon.name}`)?.text).toBe('Pet commands.');
+    // An untrained Armored option is named by the declaration, not by code, in its refusal.
+    c.activeArmor = { name: 'Armor', score: 3, tier: 1 }; syncDerived(c);
+    expect(() => markCompanionDamage(c, true)).toThrow(/^Armored requires an available owner Armor Slot\.$/);
+  });
   it('marks one Stress per damage, offers Armored and locks out a full-stress companion until a long rest', () => {
     const c = ranger();
     train(c, [{ id: 'armored' }, { id: 'resilient' }, { id: 'resilient' }, { id: 'resilient' }]);

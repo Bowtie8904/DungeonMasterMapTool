@@ -159,7 +159,8 @@ const V1_SPECIALIST_OFFERED = [true, false, false, false];
 const proficiencyDice = ['Sword damage (Proficiency 3)', '3d8', [{ label: 'Base Proficiency', impact: '3 dice' }]];
 const V1_SLAYER_REQUEST = { label: 'Sword damage', expression: '3d8+1d6', contributions: [proficiencyDice,
   ['Class - Trick - Slayer Dice', '0+1d6', [{ label: 'Dice resource', impact: 'slayer-dice' }]]] };
-const V1_RAPTOR_REQUEST = { label: 'Sword damage', expression: '3d8', damageRules: { rerollBelow: 3 }, contributions: [proficiencyDice,
+// Task TX3c: plus the label of the host's reroll note (the option's shown name), which v1's request lacked.
+const V1_RAPTOR_REQUEST = { label: 'Sword damage', expression: '3d8', damageRules: { rerollBelow: 3, rerollBelowLabel: 'Trick' }, contributions: [proficiencyDice,
   ['Class - Trick - Deadly Raptor: reroll dice below Proficiency', '0', []]] };
 
 describe('I4b damageDice and damageDiceBelow: the chat card dice dialog through to the host', () => {
@@ -350,7 +351,7 @@ describe('I4b roll options: dice of a pool and damage rerolls', () => {
     const automation = { rollOptions: [JSON.parse(raptor)] } as Automation;
     const v2 = await damageRoll(automation, true);
     expect(v2.request).toEqual(V1_RAPTOR_REQUEST);
-    expect(v2.request!.damageRules).toEqual({ rerollBelow: derivedStats(v2.c).proficiency });
+    expect(v2.request!.damageRules).toEqual({ rerollBelow: derivedStats(v2.c).proficiency, rerollBelowLabel: 'Trick' });
     expect(derivedStats(v2.c).proficiency).toBe(3);
   });
 });

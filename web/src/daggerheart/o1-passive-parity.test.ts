@@ -11,7 +11,7 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter, TRAIT_ORDER, type CharacterSheet, type DomainCard, type TraitName } from './data';
 import { derivedStat, derivedStats, setGmFear, statBreakdown, statProblems, statSources, syncDerived, traitContributions, traitTotal, withDerivedValues, type ActiveEffect } from './engine';
 import { setDisabledCopycatSources } from './copycat';
-import { renderSheetView, SheetBus } from './view';
+import { renderSheetView, SheetBus } from './view';
 import type { Automation } from '../automation-v2/v1-types';
 
 afterEach(() => { setGmFear(0); setDisabledCopycatSources([]); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -394,7 +394,8 @@ describe('O1 review: cycles, whole numbers, caching and other sources', () => {
       const make = (path: string) => convertV1Automation(auto, 'classes', path) as unknown as Automation;
       c.features = [{ source: 'Class', name: 'Companion', text: '', automation: { rules: [{ id: 'companion', trigger: { type: 'passive' },
         steps: [{ type: 'companion', evasion: 10, stress: 2, maxStress: 6, damage: 'd6', range: 'Melee', dice: ['d6'], ranges: ['Melee'],
-          options: [{ id: 'swift', name: 'Swift', text: '', max: 1, automation: make('/t') }] }] }] } as unknown as Automation }];
+          options: [{ id: 'swift', name: 'Swift', text: '', max: 1, automation: make('/t') }],
+          texts: { weaponFeature: 'Companion', weaponText: 'Commands.', command: 'Command.' } }] }] } as unknown as Automation }];
       c.companion = { training: [{ id: 'swift' }] } as unknown as CharacterSheet['companion'];
       c.effects.push({ id: 'wild', name: 'Wild Form', kind: 'buff', until: 'manual', sourceActorId: 'druid-1',
         features: [{ source: 'Form', name: 'Thick Fur', text: '', automation: make('/e') }] } as unknown as ActiveEffect);

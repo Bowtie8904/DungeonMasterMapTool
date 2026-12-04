@@ -1,8 +1,9 @@
 import { el } from '../login';
 import type { CharacterSheet } from './data';
-import { basicDeathOptions, canMakeDeathMove, recoverableHp, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
+import { basicDeathOptions, canMakeDeathMove, recoverableHp, undyingTexts, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import type { RollMessage } from '../protocol';
 import { sharedText } from './text-catalog';
+import { formatText } from './texts';
 
 export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (move: DeathMove, extras?: DeathMoveExtras) => Promise<void>, load?: () => Promise<DeathOptions>, initial?: string): void {
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
@@ -11,42 +12,42 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     el('option', { value: 'blaze' }, sharedText('death.title.blaze')),
     el('option', { value: 'avoid' }, sharedText('death.title.avoid')),
     el('option', { value: 'risk' }, sharedText('death.title.risk')));
-  // Task TX2c: the core moves' descriptions are shared texts; the source moves' belong to their entries (task TX3b).
-  const descriptions: Record<DeathMove, string> = {
+  // Task TX2c: the core moves' descriptions are shared texts; a source move's is its declaration's, sent with the host's options
+  // (task TX3c).
+  const descriptions: Partial<Record<DeathMove, string>> = {
     blaze: sharedText('death.text.blaze'),
     avoid: sharedText('death.text.avoid'),
     risk: sharedText('death.text.risk'),
-    spectral: 'Clear 1 HP and enter Spectral Form: physical resistance and movement through walls and closed doors. Clearing further HP ends the form. Reaching full HP ends it and prevents choosing it for that trigger. Repositioning inside solid objects is GM-controlled.',
-    egg: 'Consume one Cathartoid Egg and record your narrative transformation. This does not heal HP or change your build. Agree the transformation with your GM.',
-    battleHardened: 'Spend 1 Hope to prevent death and clear 1 HP. Requires the active card and an unused long-rest use.',
-    unbreakable: 'Prevent death, recover a host-rolled d6 HP and move Unbreakable to your vault.',
   };
-  const description = el('p', {}, descriptions.blaze);
+  const description = el('p', {}, descriptions.blaze!);
   const fields = el('div', { class: 'dh-roll-options' });
   const notes = el('div', {});
   let options = basicDeathOptions();
   let extras: () => DeathMoveExtras = () => ({});
   let validateExtras: () => string | undefined = () => undefined;
+  let maskRefusal = '';
   const paint = () => {
     const move = select.value as DeathMove;
-    description.textContent = descriptions[move] ?? '';
+    description.textContent = descriptions[move] ?? options.options.find(o => o.move === move)?.description ?? '';
     fields.replaceChildren();
     const reason = options.options.find(o => o.move === move)?.disabled;
     if (reason) fields.append(el('p', { class: 'error' }, reason));
     const relevant = options.bonuses.filter(b => b.moves.includes(move));
     const spendBonus = relevant.find(b => b.kind === 'hopeSpend');
     const maskBonus = relevant.find(b => b.kind === 'mask');
-    const spend = el('input', { type: 'number', min: '0', max: String(c.hope.on), step: '1', value: '0', ariaLabel: 'Blessed Hope spend' });
-    const mask = el('input', { type: 'checkbox', ariaLabel: 'Spend a Mask token' });
-    const wearing = el('input', { type: 'checkbox', ariaLabel: 'Wearing the death mask' });
+    // Task TX3c: the bonuses' field labels are their declarations' texts (sent with the host's options).
+    const spend = el('input', { type: 'number', min: '0', max: String(c.hope.on), step: '1', value: '0', ariaLabel: spendBonus?.field ?? '' });
+    const mask = el('input', { type: 'checkbox', ariaLabel: maskBonus?.field ?? '' });
+    const wearing = el('input', { type: 'checkbox', ariaLabel: maskBonus?.confirm ?? '' });
     for (const bonus of relevant) {
       fields.append(el('p', { class: 'muted' }, `${bonus.label}${bonus.bonus !== undefined ? ` (+${bonus.bonus} Hope)` : ''}${bonus.disabled ? ` — ${bonus.disabled}` : ''}`));
     }
-    if (spendBonus) { spend.disabled = !!spendBonus.disabled; fields.append(el('label', {}, 'Optional Hope spend (Blessed)', spend)); }
+    if (spendBonus) { spend.disabled = !!spendBonus.disabled; fields.append(el('label', {}, spendBonus.field ?? '', spend)); }
     if (maskBonus) {
       mask.disabled = wearing.disabled = !!maskBonus.disabled;
-      fields.append(el('label', {}, 'Spend one Mask token (+1 Hope)', mask), el('label', {}, 'I confirm I am wearing the mask', wearing));
+      fields.append(el('label', {}, maskBonus.field ?? '', mask), el('label', {}, maskBonus.confirm ?? '', wearing));
     }
+    maskRefusal = maskBonus?.confirmMissing ?? '';
     extras = () => ({
       ...(spendBonus && !spend.disabled && spend.valueAsNumber > 0 ? { blessedHope: spend.valueAsNumber } : {}),
       ...(maskBonus && !mask.disabled && mask.checked ? { mask: true, wearingMask: wearing.checked } : {}),
@@ -66,7 +67,7 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     if (invalid) { error.textContent = invalid; return; }
     const values = extras();
     if (values.blessedHope !== undefined && (!Number.isInteger(values.blessedHope) || values.blessedHope > c.hope.on)) { error.textContent = 'Enter a whole Hope spend within your available Hope.'; return; }
-    if (values.mask && !values.wearingMask) { error.textContent = 'Confirm you are wearing the mask before spending a token.'; return; }
+    if (values.mask && !values.wearingMask) { error.textContent = maskRefusal; return; }
     confirm.disabled = select.disabled = cancel.disabled = true;
     try {
       if (Object.keys(values).length) await take(select.value as DeathMove, values);
@@ -124,8 +125,9 @@ export function openDeathRecovery(root: HTMLElement, c: CharacterSheet, roll: Ro
   update();
   const failed = result.outcome === 'fear' && !result.converted;
   const critical = result.outcome === 'crit';
+  const undying = undyingTexts(roll);
   const cancel = el('button', { type: 'button' }, 'Cancel');
-  const apply = el('button', { type: 'button', class: 'primary' }, failed ? "Confirm Won't Stay Dead" : critical ? 'Clear all HP and Stress' : 'Apply recovery');
+  const apply = el('button', { type: 'button', class: 'primary' }, failed ? undying.confirm : critical ? 'Clear all HP and Stress' : 'Apply recovery');
   const close = () => { backdrop.remove(); onClose?.(); };
   cancel.addEventListener('click', close);
   apply.addEventListener('click', async () => {
@@ -141,8 +143,8 @@ export function openDeathRecovery(root: HTMLElement, c: CharacterSheet, roll: Ro
     catch (e) { error.textContent = (e as Error).message; apply.disabled = cancel.disabled = false; }
   });
   backdrop.append(el('div', { class: 'dh-rolldlg', role: 'dialog', ariaLabel: 'Death recovery', ariaModal: 'true' },
-    el('h4', {}, failed ? "Won't Stay Dead" : 'Risk It All recovery'),
-    failed ? el('p', {}, `Permanently mark one HP (${c.permanentHp ?? 0} → ${(c.permanentHp ?? 0) + 1}). This HP can never be healed or cleared by rest. If this is your last nonpermanent HP, you cannot recover. Confirm with your GM.`)
+    el('h4', {}, failed ? undying.title : 'Risk It All recovery'),
+    failed ? el('p', {}, formatText(undying.description, { before: c.permanentHp ?? 0, after: (c.permanentHp ?? 0) + 1 }))
       : critical ? el('p', {}, 'Clear all recoverable marked HP and Stress. Permanent HP remain marked.') : el('div', {}, controls, total),
     error, el('div', { class: 'acts' }, cancel, apply)));
   root.append(backdrop);

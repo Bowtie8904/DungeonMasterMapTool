@@ -35,7 +35,13 @@
        "risk",
        "avoid"
       ],
-      "bonus": 1
+      "bonus": 1,
+      "texts": {
+       "field": "Spend one Mask token (+1 Hope)",
+       "confirm": "I confirm I am wearing the mask",
+       "confirmMissing": "Confirm you are wearing the mask before spending a token.",
+       "blocked": "No Mask tokens."
+      }
      }
     ]
    },
