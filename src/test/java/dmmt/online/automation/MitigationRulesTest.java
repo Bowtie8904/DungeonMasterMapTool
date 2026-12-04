@@ -78,27 +78,17 @@ class MitigationRulesTest {
         return MAPPER.readTree(OPTIONS.toFile()).path(group);
     }
 
-    /** The maintained catalog entry {@code id} of {@code file}. */
-    private static JsonNode entry(String file, String id) {
-        for (JsonNode candidate : dmmt.online.LiveCatalogs.read(file).path("entries")) if (id.equals(candidate.path("id").asText())) return candidate;
-        throw new AssertionError("Missing " + id);
-    }
-
-    /** The automation an expected-options record names: a source path inside its entry, or an effect the entry applies (as held, category classes). */
+    /** The automation of an expected-options record: its source's automation, or the effect it applies (as held, category classes). */
     private static SourceAutomation.V2 automationOf(JsonNode record) {
-        String file = record.path("file").asText();
-        JsonNode entry = entry(file, record.path("id").asText());
+        String name = record.path("name").asText();
         if (record.has("effect")) {
-            String name = record.path("effect").asText();
-            List<JsonNode> live = find(entry, node -> name.equals(node.path("key").asText()) && node.has("stacking"));
-            assertFalse(live.isEmpty(), record.path("id").asText() + " " + name);
-            SourceAutomation automation = SourceAutomation.of(live.get(0).path("automation"));
+            JsonNode effect = record.path("effect");
+            SourceAutomation automation = SourceAutomation.of(effect.path("automation"));
             assertTrue(automation.isV2(), name);
-            return automation.v2("classes", name);
+            return automation.v2("classes", effect.path("name").asText());
         }
-        JsonNode live = at(entry, record.path("source").asText());
-        assertTrue(live.has("rules"), record.path("id").asText() + record.path("source").asText());
-        return SourceAutomation.of(live).v2(file.replace(".json", ""), entry.path("name").asText());
+        assertTrue(record.path("automation").has("rules"), name);
+        return SourceAutomation.of(record.path("automation")).v2(record.path("category").asText(), name);
     }
 
     /** Asserts every expected option of {@code group} and returns the options the host read. */
@@ -108,7 +98,7 @@ class MitigationRulesTest {
             SourceAutomation.V2 v2 = automationOf(record);
             for (JsonNode option : record.path("options")) {
                 JsonNode actual = MitigationRules.legacyOption(v2, option.path("id").asText());
-                assertEquals(option, actual, record.path("id").asText() + " " + option.path("id").asText());
+                assertEquals(option, actual, record.path("name").asText() + " " + option.path("id").asText());
                 read.add(actual);
             }
         }
@@ -116,22 +106,23 @@ class MitigationRulesTest {
     }
 
     /**
-     * The damage.before rules of maintained entries read as the gates, costs and Armor Slot costs listed in
-     * mitigation-options.json (the fields resolveBoneValorDamage reads: passive, the stage gates, costs and Armor Slot costs).
+     * The damage.before rules of the test sources (one per option shape, modelled on the catalog's options) read as the gates,
+     * costs and Armor Slot costs listed in mitigation-options.json (the fields resolveBoneValorDamage reads: passive, the stage
+     * gates, costs and Armor Slot costs).
      */
     @Test
-    void readsTheGatesAndCostsOfTheMaintainedCatalogOptions() throws Exception {
-        assertEquals(8, assertOptions("gatesAndCosts").size());
+    void readsTheGatesAndCostsOfTheOptions() throws Exception {
+        assertEquals(7, assertOptions("gatesAndCosts").size());
     }
 
     /**
-     * The damage.before rules of maintained entries read as listed in mitigation-options.json, including what the host settles
+     * The damage.before rules of the test sources read as listed in mitigation-options.json, including what the host settles
      * itself (quantity, Fear, Hope, Stress, the recovery choice and the hidden roll).
      */
     @Test
-    void readsTheMaintainedCatalogOptionsTheHostSettlesItself() throws Exception {
+    void readsTheOptionsTheHostSettlesItself() throws Exception {
         List<JsonNode> read = assertOptions("hostSettled");
-        assertEquals(22, read.size());
+        assertEquals(21, read.size());
         java.util.Set<String> settled = new java.util.TreeSet<>();
         for (JsonNode option : read)
             for (String field : List.of("quantity", "giveFear", "clearStress", "gainHope", "markStress", "recoveryChoice", "hiddenRoll"))
@@ -152,31 +143,32 @@ class MitigationRulesTest {
     }
 
     /**
-     * The options of the effects maintained entries apply (EffectDef.mitigation) read from the effect's damage.before rules, as
-     * the host reads a held instance (category classes), as listed in mitigation-options.json.
+     * The options of the effects sources apply (EffectDef.mitigation) read from the effect's damage.before rules, as the host
+     * reads a held instance (category classes), as listed in mitigation-options.json.
      */
     @Test
-    void readsTheOptionsOfTheEffectsTheMaintainedEntriesApply() throws Exception {
-        // Fourteen effects; the Tekaira Armored Beetles have two options.
-        assertEquals(15, assertOptions("effects").size());
+    void readsTheOptionsOfTheEffectsSourcesApply() throws Exception {
+        // Five effects; one has two options.
+        assertEquals(6, assertOptions("effects").size());
     }
 
     /**
-     * Sparkleweave's and Claws of Yifang's options (the host reads none of the stored fields) and Shield Aura's effect option
-     * read as listed in mitigation-options.json, and the effect a stored option applies is a valid source on the host once it
-     * holds its saved binding (typed params), and invalid without it.
+     * Stored options (the host reads none of the stored fields) and an effect's stored option read as listed in
+     * mitigation-options.json, and the effect a stored option applies is a valid source on the host once it holds its saved
+     * binding (typed params), and invalid without it.
      */
     @Test
     void readsTheStoredOptionsAndValidatesStoredEffectsWithTheirBindings() throws Exception {
         assertEquals(3, assertOptions("stored").size());
         int stored = 0;
-        for (String[] pair : new String[][] {{"armor.json", "sparkleweave"}, {"weapons.json", "claws-of-yifang"}}) {
-            for (JsonNode effect : find(entry(pair[0], pair[1]), node -> node.has("bindings") && node.has("stacking"))) {
+        for (JsonNode record : options("stored")) {
+            for (JsonNode effect : record.path("storedEffects")) {
+                String name = record.path("name").asText();
                 SourceAutomation automation = SourceAutomation.of(effect.path("automation"));
-                assertFalse(automation.validate("classes", effect.path("name").asText()).valid(), pair[1] + ": params.stored needs the binding");
+                assertFalse(automation.validate("classes", effect.path("name").asText()).valid(), name + ": params.stored needs the binding");
                 ObjectNode instance = MAPPER.createObjectNode();
                 instance.putObject("params").put("stored", 4);
-                assertTrue(automation.validate("classes", effect.path("name").asText(), SourceAutomation.paramTypes(instance)).valid(), pair[1]);
+                assertTrue(automation.validate("classes", effect.path("name").asText(), SourceAutomation.paramTypes(instance)).valid(), name);
                 stored++;
             }
         }
@@ -191,12 +183,11 @@ class MitigationRulesTest {
     void readsDamageRewardsAndRefusesOtherSteps() throws Exception {
         int compared = 0;
         for (JsonNode record : options("damageRewards")) {
-            String id = record.path("id").asText();
-            JsonNode entry = entry("domain-cards.json", id);
+            String id = record.path("name").asText();
             JsonNode rewards = record.path("rewards");
             for (int i = 0; i < rewards.size(); i++) {
                 JsonNode rule = null;
-                for (JsonNode candidate : entry.path("automation").path("rules"))
+                for (JsonNode candidate : record.path("rules"))
                     if (("damage-reward-" + (i + 1)).equals(candidate.path("id").asText())) rule = candidate;
                 assertNotNull(rule, id);
                 int[] read = MitigationRules.damageReward(rule);
@@ -281,32 +272,18 @@ class MitigationRulesTest {
     }
 
     /**
-     * Valorstone's attachment carries its damage.before rule into the armor it is attached to (attachments.ts merges it into
+     * An item's attachment carries its damage.before rule into the armor it is attached to (attachments.ts merges it into
      * the armor's automation, which the host reads as the stored armor copy). Read as that armor's automation, the host's option
      * is the one listed in mitigation-options.json.
      */
     @Test
-    void readsValorstonesAttachedMitigationOnTheArmor() throws Exception {
-        JsonNode live = entry("items.json", "valorstone").path("automation").path("rules").path(0).path("steps").path(0);
-        assertEquals("attach", live.path("type").asText());
-        SourceAutomation.V2 armor = SourceAutomation.of(live.path("automation")).v2("armor", "Leather Armor");
-        JsonNode option = options("attached").path(0).path("options").path(0);
+    void readsAnAttachedMitigationOnTheArmor() throws Exception {
+        // The automation an item's attach step adds to the armor it is attached to.
+        JsonNode attached = options("attached").path(0);
+        SourceAutomation.V2 armor = SourceAutomation.of(attached.path("automation")).v2("armor", "Test Armor");
+        JsonNode option = attached.path("options").path(0);
         assertEquals("mitigation-resilient", option.path("id").asText());
         assertEquals(option, MitigationRules.legacyOption(armor, "mitigation-resilient"));
-    }
-
-    /** The source a path names ({@code /features/name=X/automation}) inside a catalog entry. */
-    private static JsonNode at(JsonNode entry, String path) {
-        JsonNode node = entry;
-        for (String part : path.substring(1).split("/")) {
-            if (part.startsWith("name=")) {
-                JsonNode found = null;
-                for (JsonNode item : node) if (part.substring(5).equals(item.path("name").asText())) found = item;
-                node = found;
-            } else node = node.path(part);
-            assertNotNull(node, path);
-        }
-        return node;
     }
 
     @Test
@@ -318,26 +295,20 @@ class MitigationRulesTest {
                 assertThrows(IllegalArgumentException.class, () -> MitigationRules.legacyOption(v2, "mitigation-a")).getMessage());
     }
     /**
-     * A held die of the maintained Prayer Dice (the Seraph class entry) offers a mitigation option the host reads by its id and label
+     * A held die of a die pool (a test effect modelled on Prayer Dice) offers a mitigation option the host reads by its id and label
      * (the reduction and the die's end are the browser's damage resolution), and it is a valid source only with its saved bindings.
      */
     @Test
     void readsAPrayerDieOptionAndValidatesTheDieWithItsBindings() throws Exception {
-        JsonNode classes = dmmt.online.LiveCatalogs.read("classes");
-        JsonNode seraph = null;
-        for (JsonNode candidate : classes.path("entries")) if ("seraph".equals(candidate.path("id").asText())) seraph = candidate;
-        assertNotNull(seraph);
-        List<JsonNode> dice = find(seraph, node -> "Prayer Dice".equals(node.path("key").asText()) && node.has("stacking"));
-        assertEquals(1, dice.size());
-        ObjectNode die = (ObjectNode) dice.get(0).path("automation").deepCopy();
+        ObjectNode die = (ObjectNode) options("heldDie").path("effect").path("automation").deepCopy();
         for (JsonNode rule : die.path("rules"))
             for (String field : List.of("label", "description"))
                 if (rule.has(field)) ((ObjectNode) rule).put(field, rule.path(field).asText().replace("{n}", "2").replace("{value}", "3"));
         SourceAutomation automation = SourceAutomation.of(die);
-        assertFalse(automation.validate("classes", "Prayer Dice 2 (3)").valid(), "params.value needs the binding");
+        assertFalse(automation.validate("classes", "Test Die Pool 2 (3)").valid(), "params.value needs the binding");
         ObjectNode instance = MAPPER.createObjectNode();
         instance.putObject("params").put("n", 2).put("value", 3);
-        assertTrue(automation.validate("classes", "Prayer Dice 2 (3)", SourceAutomation.paramTypes(instance)).valid());
-        assertEquals(MAPPER.readTree("{\"id\":\"mitigation-spend\",\"label\":\"Prayer die: reduce by 3\"}"), MitigationRules.legacyOption(SourceAutomation.of(die).v2("classes", "Prayer Dice 2 (3)", SourceAutomation.paramTypes(instance)), "mitigation-spend"));
+        assertTrue(automation.validate("classes", "Test Die Pool 2 (3)", SourceAutomation.paramTypes(instance)).valid());
+        assertEquals(MAPPER.readTree("{\"id\":\"mitigation-spend\",\"label\":\"Test die: reduce by 3\"}"), MitigationRules.legacyOption(SourceAutomation.of(die).v2("classes", "Test Die Pool 2 (3)", SourceAutomation.paramTypes(instance)), "mitigation-spend"));
     }
 }

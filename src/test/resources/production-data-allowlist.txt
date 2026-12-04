@@ -31,7 +31,6 @@ ItemArtworkTest
 LinkedGrantsTest
 MapBuildingToolsTest
 MartialPreparationGrantsTest
-MitigationRulesTest
 MoveValidatorTest
 OnlineAudioRangeTest
 OnlineDrawingEditsTest
@@ -65,7 +64,6 @@ SavedSheetCatalogRefreshTest
 ServerMessageContractTest
 SheetReferencesTest
 ShippedCatalogsTest
-SpecialCardBatchesTest
 StoredAutomationCopiesTest
 TextMarkersTest
 TextTemplatesTest

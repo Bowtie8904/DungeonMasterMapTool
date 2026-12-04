@@ -1,0 +1,61 @@
+{
+ "id": "test-permanent-grant-card",
+ "name": "Test Permanent Grant Card",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 0,
+ "text": "Grant a permanent HP slot recorded on a permanent effect, then vault the card for good (modelled on Vitality).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Take the permanent grant",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Test Permanent Grant\")"
+      },
+      "unavailable": "Test grant already taken."
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Permanent Grant",
+       "name": "Test Permanent Grant",
+       "kind": "buff",
+       "duration": "permanent",
+       "stacking": "stack",
+       "text": "Test permanent benefit: +1 HP slot."
+      },
+      "as": "grant"
+     },
+     {
+      "type": "grant",
+      "stat": "hp",
+      "amount": 1,
+      "lifetime": "permanent",
+      "record": {
+       "expr": "results.grant"
+      }
+     },
+     {
+      "type": "moveCard",
+      "operation": "vault",
+      "permanent": true
+     }
+    ],
+    "texts": {
+     "button": "Take the permanent grant",
+     "chatButton": "Take the permanent grant",
+     "roll": "Take the permanent grant",
+     "reportTitle": "{source} - Take the permanent grant"
+    }
+   }
+  ]
+ }
+}

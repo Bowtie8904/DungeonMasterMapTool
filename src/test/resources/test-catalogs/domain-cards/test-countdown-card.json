@@ -1,0 +1,49 @@
+{
+ "id": "test-countdown-card",
+ "name": "Test Countdown Card",
+ "cardType": "Spell",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 0,
+ "text": "Mark a Stress and start a countdown named for the actor (a startCountdown step), modelled on Mass Disguise.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Countdown Card",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "startCountdown",
+      "name": "Test countdown of {actor}",
+      "values": {
+       "actor": {
+        "expr": "actor.name"
+       }
+      },
+      "start": 8
+     },
+     {
+      "type": "report",
+      "text": "Test countdown started."
+     }
+    ],
+    "texts": {
+     "button": "Test Countdown Card",
+     "chatButton": "Test Countdown Card",
+     "roll": "Test Countdown Card",
+     "reportTitle": "Test Countdown Card"
+    }
+   }
+  ]
+ }
+}
