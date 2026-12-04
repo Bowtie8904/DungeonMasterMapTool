@@ -33,13 +33,17 @@ collaborator per area of the editor in fields declared at the end of the class.
   - map session: `MapSessionController` (new, open, save, switch), `MapActivation` (making a map the open one),
     `MapLoadingOverlay`, `AutoSave`, `MultiLevelController`, `LibraryActions`;
   - controls: `ControlsPanel` with the section builders `MapToolSections`, `EffectTextSections` and
-    `PlayerViewSections`, the section view objects `OverlayControls` and `TextControls`, `ControlsSync`,
-    `AtmosphereControls`, `ApplicationStatusBar`;
+    `PlayerViewSections`, `ControlsSync`, `AtmosphereControls`, `ApplicationStatusBar`, and the view objects that
+    hold the controls other classes keep in line: `OverlayControls`, `TextControls`, `PlayerViewControls`,
+    `HistoryControls` (undo, redo), `MapToolToggles` (ping, laser, wall layer, image lock) and `SidebarTabs`;
   - player output: `PlayerWindowController`;
   - local API: `LocalApiHosting` (the server and the routes' host);
-  - DM Link: `RemoteSessionCoordinator`, `RemoteWorkspaceCoordinator`, `RemoteHostServices`,
-    `RemoteProtectedTargets`, `RemoteMapOperations`, `RemoteMapRequest`, `RemoteHostSaving` (a client saving the
-    host's map);
+  - DM Link: `RemoteSessionCoordinator` (the session lifecycle), `RemoteWorkspaceCoordinator` (the client side of
+    the shared workspace, and the entry point for commits and frame boundaries), `RemoteWorkspaceHosting` (hosting
+    the workspace for a client), `ReplicaLinks` (a client's settings, operations, player and handout links),
+    `LocalWorkspaceRetention` (the local workspace kept aside while a client), `RemoteEditGuard` (whether an edit is
+    in progress), `RemoteViewStamp`, `RemoteHostServices`, `RemoteProtectedTargets`, `RemoteMapOperations`,
+    `RemoteMapRequest`, `RemoteHostSaving` (a client saving the host's map);
   - Online Play: `OnlinePlayController`, `OnlineMapCoordinator`.
 
 The collaborators live in the root package because `ArchitectureTest` allows only `dmmt` and `dmmt.ui..` to depend on
@@ -56,24 +60,27 @@ A collaborator states what it depends on in its constructor; it does not hold th
   - `SessionContext` for the map session classes: `EditorState`, `EditorHistory`, `BackgroundRunner`,
     `ProjectService`, the `StatusReporter` and a `Workspace` for the parts that exist only once the window is built
     (the window, the map library and its browser) or change with DM Link and Online Play;
+  - `RemoteContext` for the DM Link workspace classes: `EditorState`, `EditorHistory`, `ProjectService`, the DM
+    `LightingEngine` and renderer, the `StatusReporter`, the `AppSettings` (a client takes them from the host) and
+    the `RemoteEditGuard`;
 - the peers it calls, when they are created before it (for example `GroupSelection` gets the token, light, text,
   effect and image layer editing classes);
-- the few shared objects outside its group that it needs (`brushSize`, `AppPreferences`, `OverlayControls`,
-  `TextControls`, `ControlsSync`, `LightingEngine`);
+- the few shared objects outside its group that it needs (`brushSize`, `AppPreferences`, `MapPointer`,
+  `ControlsSync`, `LightingEngine`, the control view objects);
 - a nested `Host` interface for everything else: callbacks into the application, collaborators created later, and
   parts that exist only after `start` or only during a DM Link or Online Play session. Each `Host` method says what it
   provides rather than which class provides it (`dragInProgress()`, `remoteReplica()`).
 
-`EditingHosts` and `ControllerHosts` hold the application's side of these interfaces. Their adapters look the
+`EditingHosts`, `ControllerHosts` and `RemoteHosts` hold the application's side of these interfaces. Their adapters look the
 collaborator up when called, so the order in which the application creates its collaborators is constrained only by
 constructor parameters, which the compiler checks. The application declares its collaborators in that order at the
 end of the class.
 
-Narrowed so far: the editing classes, `CharacterLights`, `MapSessionController`, `MultiLevelController`,
-`OnlineMapCoordinator` and `RemoteHostSaving`. The other collaborators (among them `PlayerWindowController`,
-`RemoteWorkspaceCoordinator`, `DmCanvasController`, `ControlsPanel` and its section builders, `LibraryActions` and
-`OnlinePlayController`) still reach the application's package-private fields; new code should follow the constructor
-style above.
+The editing classes, the map session classes, `PlayerWindowController`, `OnlineMapCoordinator` and the DM Link
+workspace classes follow this style. The input, view and controls classes (`DmCanvasController` with its tool
+handlers, `DmMapView`, `DmSceneInput`, `FrameLoop`, `ControlsPanel` with its section builders, `LibraryActions`,
+`OnlinePlayController` and the other DM Link session classes) still take the application in their constructor; when
+one of them changes, give it a context, its peers and a `Host` instead.
 
 ### Remembered values
 
