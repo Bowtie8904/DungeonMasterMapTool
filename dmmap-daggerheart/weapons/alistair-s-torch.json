@@ -1,0 +1,44 @@
+{
+ "id": "alistair-s-torch",
+ "image": "/item-icons/delapouite/torch.svg",
+ "name": "Alistair's Torch",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Strong Light",
+  "text": "Grants a strong magical light while equipped."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "token-light",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tokenLight",
+      "preset": "torch",
+      "rangeTiles": 12,
+      "brightness": 1,
+      "flicker": 0.22,
+      "flickerSpeed": 1.4,
+      "color": "#d0f5f7",
+      "castsShadows": true,
+      "revealMode": "WHILE_LIT"
+     }
+    ]
+   }
+  ]
+ }
+}
