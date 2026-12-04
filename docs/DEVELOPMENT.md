@@ -156,10 +156,13 @@ fixture `src/test/resources/daggerheart/texts-keys.json`, with its kind and plac
   takes part in a frozen cycle (for example a `JsonMappers.MAPPER` field) can fail the cycle rule although no dependency
   changed. Either keep such lines where they are, or refreeze with `-Darchunit.freeze.refreeze=true` and check in the diff
   that only names and line numbers changed, never the set of cycles or packages.
-- Browser client: `web/src/architecture.test.ts` compares the import cycles and the `automation -> daggerheart` imports
-  with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
-  change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
-  The same test fails when a production module imports from `web/src/test-support/`, which holds the test fixtures and helpers.
+- Browser client: `web/src/architecture.test.ts` compares the import cycles with `web/src/architecture-baseline.json`. The
+  test fails on any difference, including an improvement; after an intended change, rewrite the baseline with
+  `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it. Two rules have no baseline: the
+  automation engine (`web/src/automation/`) imports only itself, `core/` and `random-id.ts`, never `daggerheart/` or the app;
+  and no production module imports from `web/src/test-support/`, which holds the test fixtures and helpers. Where the engine
+  needs the game, the game passes it in: the game registers its text catalog as the engine's `TextSource`
+  (`automation/text-source.ts`), and the persisted state's shape and limits live in the engine (`automation/state.ts`).
 
 ## Recipes
 

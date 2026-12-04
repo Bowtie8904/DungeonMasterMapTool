@@ -202,7 +202,7 @@ runtime stages a single rule run (see [Runtime](#runtime)); G1 defines the host 
 
 ### Host batch transactions (G1)
 
-`buildBatch` and `commitBatch` in `web/src/automation/batch.ts` turn one completed staged result
+`buildBatch` and `commitBatch` in `web/src/daggerheart/automation/batch.ts` turn one completed staged result
 into one `POST /api/automation/batch` request. An empty operation list makes no request. The browser
 maps workflow actor IDs to Online Play character IDs and adds the source counter's reset period to
 each `use` operation; runtime semantics and staged results are unchanged.
@@ -541,7 +541,7 @@ every shared pool whose declaring resource's `while` is false.
 
 **Interface.**
 
-- Browser (`web/src/automation/lifecycle.ts`): `endEffects(sheet, {event, data, rollTags?})` and `settleEffects(sheet)` change
+- Browser (`web/src/daggerheart/automation/lifecycle.ts`): `endEffects(sheet, {event, data, rollTags?})` and `settleEffects(sheet)` change
   the sheet in place and return `{ended, zeroed, problems}`. Conditions are evaluated with `ruleCondition` in the effect's own
   `RuntimeSource` (`effect:<id>` from `sheetSources`, or the effect's `params` alone when it has no automation). The sheet is
   saved like any other sheet change (as v1 saves its own lifecycle removals).
@@ -805,7 +805,7 @@ rule runs on exactly one side:
   with `removeEffect.fromSource: true` only those the running source applied (their `sourceKey`). Problems are logged and keep that
   rule from running.
 - *Browser-run* (every other watch rule): after each saved local change, the sheet's synchronizer (`SheetSave.onSaved`, wired by
-  `v2HostSheetOptions` as `v2WatchSaves`) hands the sheet the change started from to `v2WatchRules` (v2-sheet.ts), which takes the
+  `v2HostSheetOptions` as `v2WatchSaves`) hands the sheet the change started from to `v2WatchRules` (sheet/sheet-actions.ts), which takes the
   transitions from `watchRuns(before, after)` (lifecycle.ts) and runs each rule without interactions on the current sheet, committed
   through the G1 batch as its own request with its report. A read-only sheet, or one without a commit path, runs none. After a
   merged save conflict the change starts from the host's sheet it was merged onto, so an edge is not crossed twice.
@@ -978,7 +978,7 @@ inviting source's tag. v1's host path offers a v2 feature's `invitedBy` claim ru
 read through `SourceAutomation`), so a v2 Maestro works with a v1 Rally. A report with an invitation is committed even without
 operations (`needsCommit`, `commitBatch`).
 
-**Claim.** A v2 option's button runs `bus.v2Claim(message, option)` on the claimant's sheet (`v2Claim` in `v2-sheet.ts`): it
+**Claim.** A v2 option's button runs `bus.v2Claim(message, option)` on the claimant's sheet (`v2Claim` in `sheet/sheet-actions.ts`): it
 validates the report's source automation, runs the claim rule with the claimant as actor (the foreign source is an inactive source
 of the run; its blocker disables the button like v1's `actionBlocker`), titles the report with the rule's label (or
 `texts.reportTitle`) and commits with `claim: {message: {id, ts}, benefit}`. The batch's `source` and `rule` are the option's, its
