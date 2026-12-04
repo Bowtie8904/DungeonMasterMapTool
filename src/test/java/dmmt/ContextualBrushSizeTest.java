@@ -451,17 +451,9 @@ class ContextualBrushSizeTest {
         DmProject project = DmProject.builder().build();
         app.state.setProject(project);
         Canvas canvas = new Canvas(400, 300);
-        set(app, "dmCanvas", canvas);
-        set(app, "dmBaseCanvas", new Canvas(400, 300));
-        set(app, "dmFloorEffectsCanvas", new Canvas(400, 300));
-        set(app, "dmBrightCoreCanvas", new Canvas(400, 300));
-        set(app, "dmAmbientCanvas", new Canvas(400, 300));
-        for (String field : new String[]{"dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas", "dmFogMaskCanvas"}) {
-            set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
-        }
         Canvas fogCanvas = new Canvas(400, 300);
         fogCanvas.setMouseTransparent(true);
-        set(app, "dmFogCanvas", fogCanvas);
+        FxTestSupport.installMapCanvases(app, canvas, fogCanvas);
         Label label = (Label) app.indicators.createBrushSizeLabel();
         HBox fogRow = (HBox) app.atmosphere.brushSlider();
         HBox effectRow = (HBox) app.atmosphere.brushSlider();

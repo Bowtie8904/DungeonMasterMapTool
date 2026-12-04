@@ -37,7 +37,6 @@ import dmmt.ui.HandoutWindow;
 import dmmt.ui.RecentHandouts;
 import dmmt.ui.Icons;
 import dmmt.ui.MapBrowser;
-import dmmt.ui.TextBoxEditor;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -48,8 +47,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.effect.BlendMode;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Tooltip;
@@ -78,7 +75,6 @@ import dmmt.service.WorkScheduler;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -88,7 +84,6 @@ import dmmt.log.Log;
 import dmmt.service.AppSettings;
 import dmmt.online.ActorTokenArtwork;
 import dmmt.online.Campaign;
-import dmmt.online.OnlineMeasurement;
 import dmmt.online.OnlineSessionController;
 import dmmt.remote.RemoteHandoutLibrary;
 import dmmt.remote.RemoteMaps;
@@ -101,14 +96,11 @@ import dmmt.ui.DmChatView;
 import dmmt.ui.FearOverlay;
 import dmmt.ui.HandoutsPanel;
 import dmmt.ui.LinkOpener;
-import dmmt.ui.OnlineMeasurementOverlay;
 import dmmt.ui.OnlinePlayPanel;
 import dmmt.ui.PartyDock;
 import dmmt.ui.RemoteTransferOverlay;
 import dmmt.ui.TokenBrowser;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.Objects;
 import java.util.stream.IntStream;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -194,17 +186,8 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean stopping;
 
     Canvas dmBaseCanvas;
-    private Canvas dmFloorEffectsCanvas;
-    private Canvas dmTokenCanvas = new Canvas(1280, 800);
-    private final CanvasMapRenderer.TokenLayerState dmTokenState = new CanvasMapRenderer.TokenLayerState();
-    private final CanvasMapRenderer.BaseLayerState dmBaseState = new CanvasMapRenderer.BaseLayerState();
-    private Canvas dmBrightCoreCanvas;
-    private Canvas dmAmbientCanvas;
     Canvas dmCanvas;
-    private Canvas dmWeatherCanvas;
-    private Canvas dmLightningCanvas;
     Canvas dmForegroundCanvas;
-    private Canvas dmFogMaskCanvas;
     Canvas dmFogCanvas;
     Label statusLabel;
     Label playerOutputLabel;
@@ -254,9 +237,7 @@ public class DungeonMasterMapToolApplication extends Application {
     volatile int animationFps = DEFAULT_FPS_ANIMATION;
     volatile int idleFps = DEFAULT_FPS_IDLE;
     private long lastFrameNanos;
-    private List<?> dmOverlayKey;
     boolean dmHoverPending;
-    private long dmOverlayRedraws;
     private Label metricsLabel;
     private Tooltip metricsTooltip;
     private Popup diagnosticsPopup;
@@ -454,35 +435,7 @@ public class DungeonMasterMapToolApplication extends Application {
         BorderPane root = new BorderPane();
         root.getStyleClass().add("app-root");
 
-        dmBaseCanvas = new Canvas(1280, 800);
-        dmBaseCanvas.setMouseTransparent(true);
-        dmFloorEffectsCanvas = new Canvas(1280, 800);
-        dmFloorEffectsCanvas.setMouseTransparent(true);
-        dmBrightCoreCanvas = new Canvas(1280, 800);
-        dmBrightCoreCanvas.setMouseTransparent(true);
-        dmBrightCoreCanvas.setBlendMode(BlendMode.ADD);
-        dmAmbientCanvas = new Canvas(1280, 800);
-        dmAmbientCanvas.setMouseTransparent(true);
-        dmAmbientCanvas.setBlendMode(BlendMode.MULTIPLY);
-        dmCanvas = new Canvas(1280, 800);
-        dmWeatherCanvas = new Canvas(1280, 800);
-        dmLightningCanvas = new Canvas(1280, 800);
-        dmForegroundCanvas = new Canvas(1280, 800);
-        dmFogMaskCanvas = new Canvas(1280, 800);
-        dmFogMaskCanvas.setMouseTransparent(true);
-        dmFogCanvas = new Canvas(1280, 800);
-        dmFogCanvas.setMouseTransparent(true);
-        textEditing.textEditor = new TextBoxEditor();
-        textEditing.initTextEditor();
-        StackPane center = new StackPane(dmBaseCanvas, dmFloorEffectsCanvas, dmTokenCanvas, dmBrightCoreCanvas, dmAmbientCanvas, dmCanvas,
-                dmLightningCanvas, dmWeatherCanvas, dmForegroundCanvas,
-                dmFogMaskCanvas, dmFogCanvas, textEditing.textEditor.node());
-        for (Canvas layer : List.of(dmFloorEffectsCanvas, dmTokenCanvas, dmWeatherCanvas, dmLightningCanvas, dmForegroundCanvas)) {
-            layer.setMouseTransparent(true);
-            layer.widthProperty().bind(center.widthProperty());
-            layer.heightProperty().bind(center.heightProperty());
-        }
-        center.setMinSize(0, 0);
+        StackPane center = mapView.createLayerStack();
         mapCenter = center;
         Region controlsRegion = controls.createControlsPanel(stage);
         dmControls = controlsRegion;
@@ -538,20 +491,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
             center.getChildren().add(audioControls.overlayLayer());
         }
-        dmBaseCanvas.widthProperty().bind(center.widthProperty());
-        dmBaseCanvas.heightProperty().bind(center.heightProperty());
-        dmBrightCoreCanvas.widthProperty().bind(center.widthProperty());
-        dmBrightCoreCanvas.heightProperty().bind(center.heightProperty());
-        dmAmbientCanvas.widthProperty().bind(center.widthProperty());
-        dmAmbientCanvas.heightProperty().bind(center.heightProperty());
-        dmCanvas.widthProperty().bind(center.widthProperty());
-        dmCanvas.heightProperty().bind(center.heightProperty());
-        dmCanvas.widthProperty().addListener((obs, oldValue, newValue) -> indicators.positionBrushSizeLabel());
-        dmCanvas.heightProperty().addListener((obs, oldValue, newValue) -> indicators.positionBrushSizeLabel());
-        dmFogMaskCanvas.widthProperty().bind(center.widthProperty());
-        dmFogMaskCanvas.heightProperty().bind(center.heightProperty());
-        dmFogCanvas.widthProperty().bind(center.widthProperty());
-        dmFogCanvas.heightProperty().bind(center.heightProperty());
+        mapView.bindLayerSizes(center);
         root.setCenter(center);
 
         library.createLibrarySidebar();
@@ -883,7 +823,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 long minInterval = (long) (900_000_000L / fps);
                 if (now - lastFrameNanos < minInterval) {
                     if (dmHoverPending) {
-                        renderDmPointerOverlay();
+                        mapView.renderPointerOverlay();
                     }
                     return;
                 }
@@ -1106,115 +1046,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     void renderDm() {
-        renderer.beginWeatherFrame();
-        if (groupSelection.nudgeStartPositions != null && !groupSelection.nudgeStartPositions.keySet().equals(groupSelection.selectedMovementKeys())) {
-            groupSelection.finishNudge();
-        }
-        double playerZoomStep = state.getProject().getViews().getPlayerZoomStep();
-        renderer.setViewportZoom(ControlsPanel.formatPlayerZoom(playerZoomStep), Math.abs(playerZoomStep) > 1e-9);
-        renderer.renderBase(dmBaseCanvas.getGraphicsContext2D(), dmBaseState, state.getProject(), state.getProjectFile(),
-                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
-        renderer.renderFloorEffectsLayer(dmFloorEffectsCanvas.getGraphicsContext2D(), state.getProject(), dmCanvas.getWidth(),
-                dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
-        renderer.renderTokenLayer(dmTokenCanvas.getGraphicsContext2D(), dmTokenState, state.getProject(),
-                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
-        long section = FrameProfiler.start();
-        renderer.renderBrightCore(dmBrightCoreCanvas.getGraphicsContext2D(), state.getProject(), dmCanvas.getWidth(),
-                dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
-        FrameProfiler.lap("dm bright-core", section);
-        section = FrameProfiler.start();
-        renderer.renderAmbientLight(dmAmbientCanvas.getGraphicsContext2D(), state.getProject(), dmCanvas.getWidth(),
-                dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
-        FrameProfiler.lap("dm ambient/light-map", section);
-        GraphicsContext gc = dmCanvas.getGraphicsContext2D();
-        renderer.renderEffectsLayer(gc, state.getProject(), dmCanvas.getWidth(), dmCanvas.getHeight(),
-                state.getProject().getViews().getDmCamera(), false);
-        section = FrameProfiler.start();
-        renderer.renderWeatherLayer(dmWeatherCanvas, dmLightningCanvas, state.getProject(),
-                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
-        FrameProfiler.lap("dm weather", section);
-        renderer.renderForegroundLayer(dmForegroundCanvas.getGraphicsContext2D(), state.getProject(),
-                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
-        section = FrameProfiler.start();
-        renderer.renderFogMaskLayer(
-                dmFogMaskCanvas.getGraphicsContext2D(),
-                state.getProject(),
-                dmFogMaskCanvas.getWidth(),
-                dmFogMaskCanvas.getHeight(),
-                state.getProject().getViews().getDmCamera(),
-                false
-        );
-        FrameProfiler.lap("dm fog", section);
-        long toolsStart = FrameProfiler.start();
-        overlayEditing.updateEffectStyleControls();
-        controls.updateSelectionControls();
-        renderDmPointerOverlay();
-        textEditing.updateTextEditorPlacement();
-        FrameProfiler.lap("dm tools/ui", toolsStart);
-    }
-
-    private void renderDmPointerOverlay() {
-        dmHoverPending = false;
-        playerWindow.pruneLaserTrail();
-        long now = System.currentTimeMillis();
-        state.getProject().getActivePings().removeIf(p -> now - p.getCreatedAtMillis() > p.getDurationMillis());
-        String hoveredPortal = wallEditing.hoveredInteractableId();
-        CanvasMapRenderer.WorldRect viewport = playerViewport.getPlayerViewportRect();
-        var camera = state.getProject().getViews().getDmCamera();
-        // Store hashes, not mutable model objects, so in-place edits invalidate retained decorations.
-        List<?> key = Arrays.asList(dmFogCanvas, state.getProject(), dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
-                camera.getX(), camera.getY(), camera.getZoom(), state.getProject().getMap().getGrid().getPixelsPerCell(),
-                state.getProject().getLighting().getLights().hashCode(), state.getProject().getInteractables().hashCode(),
-                renderer.isWallLayerVisible(), hoveredPortal, viewport, state.getProject().getViews().getPlayerZoomStep(),
-                state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
-                Objects.hashCode(state.getSelectedLayer()), imageLayers.isImageLayerLocked(),
-                Objects.hashCode(overlayEditing.findOverlay(state.getSelectedOverlayId())),
-                Objects.hashCode(textEditing.findTextBox(state.getSelectedTextId())), textEditing.editingTextId, state.getProject().isTextLayerVisible(),
-                Objects.hashCode(tokenEditing.findToken(state.getSelectedTokenId())), List.copyOf(state.getGroupKeys()),
-                state.getGroupKeys().isEmpty() ? 0 : Objects.hash(state.getProject().getImageLayers(), state.getProject().getTextBoxes(),
-                        state.getProject().getOverlays(), state.getProject().getTokens()),
-                Tuning.DOOR_OPEN_COLOR.get(), Tuning.DOOR_CLOSED_COLOR.get(),
-                Tuning.WINDOW_OPEN_COLOR.get(), Tuning.WINDOW_CLOSED_COLOR.get());
-        var onlineMeasurements = onlineController == null || onlineController.server() == null
-                || !onlineController.server().isPublished(onlineController.mapKey())
-                ? List.<OnlineMeasurement>of() : onlineController.server().measurements();
-        if (state.getSelectedMeasurementId() != null && onlineMeasurements.stream().noneMatch(m -> m.id().equals(state.getSelectedMeasurementId()))) {
-            state.setSelectedMeasurementId(null);
-        }
-        if (measuring.measureDraft != null) {
-            var draftId = measuring.measureDraft.id();
-            var withDraft = new ArrayList<>(onlineMeasurements.stream().filter(m -> !m.id().equals(draftId)).toList());
-            withDraft.add(measuring.measureDraft);
-            onlineMeasurements = withDraft;
-        }
-        key = Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
-        boolean dynamic = state.getActiveTool() != EditorTool.SELECT || tokenEditing.resizingToken || tokenEditing.rotatingToken || overlayEditing.draftOverlay != null || wallEditing.draftWall != null
-                || textEditing.draftText != null || fogEditing.fogDragging || groupSelection.marqueeActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
-                || !state.getProject().getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
-        if (!dynamic && key.equals(dmOverlayKey)) {
-            return;
-        }
-        dmOverlayKey = dynamic ? null : key;
-        dmOverlayRedraws++;
-        GraphicsContext fogGc = dmFogCanvas.getGraphicsContext2D();
-        renderer.renderFogOverlayLayer(
-                fogGc, state.getProject(), dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
-                state.getProject().getViews().getDmCamera(), false,
-                viewport,
-                state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
-                hoveredPortal
-        );
-        playerWindow.drawLaser(fogGc, dmFogCanvas, state.getProject().getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
-        imageLayers.drawSelectionHandle(fogGc);
-        overlayEditing.drawOverlaySelection(fogGc);
-        textEditing.drawTextSelection(fogGc);
-        tokenEditing.drawTokenSelection(fogGc);
-        groupSelection.drawGroupSelection(fogGc);
-        canvas.drawToolPreview(fogGc);
-        OnlineMeasurementOverlay.draw(fogGc, onlineMeasurements, camera,
-                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getMap().getGrid().getPixelsPerCell(), state.getSelectedMeasurementId());
-        editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
-                state.getProject().getViews().getDmCamera(), System.nanoTime());
+        mapView.render();
     }
 
     // ---- New / import / open / save ----
@@ -1464,4 +1296,5 @@ public class DungeonMasterMapToolApplication extends Application {
     final OnlineMeasuring measuring = new OnlineMeasuring(this);
     final MapDropTarget mapDrops = new MapDropTarget(this);
     final MapToolIndicators indicators = new MapToolIndicators(this);
+    final DmMapView mapView = new DmMapView(this);
 }

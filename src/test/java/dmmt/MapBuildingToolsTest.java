@@ -246,47 +246,47 @@ class MapBuildingToolsTest {
             f.project.getInteractables().add(portal);
             set(f.app, "lastInputNanos", 0L);
             f.move(20, 20);
-            invoke(f.app, "renderDmPointerOverlay");
-            long count = (long) get(f.app, "dmOverlayRedraws");
+            f.app.mapView.renderPointerOverlay();
+            long count = (long) f.app.mapView.overlayRedraws;
             Canvas canvas = (Canvas) get(f.app, "dmFogCanvas");
             javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
             parameters.setFill(javafx.scene.paint.Color.TRANSPARENT);
             int normal = canvas.snapshot(parameters, null).getPixelReader().getArgb(100, 85);
             f.move(30, 20);
             assertFalse((boolean) get(f.app, "dmHoverPending"));
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(count, f.app.mapView.overlayRedraws);
             f.move(100, 100);
             assertTrue((boolean) get(f.app, "dmHoverPending"));
             assertEquals(0L, get(f.app, "lastInputNanos"), "Hover highlights never promote the map frame rate");
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
             assertNotEquals(normal, canvas.snapshot(parameters, null).getPixelReader().getArgb(100, 85));
             f.move(101, 100);
             assertFalse((boolean) get(f.app, "dmHoverPending"));
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(count, f.app.mapView.overlayRedraws);
             f.canvas.getOnMouseExited().handle(f.mouse(MouseEvent.MOUSE_EXITED, 401, 100, MouseButton.NONE, false));
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
             assertEquals(normal, canvas.snapshot(parameters, null).getPixelReader().getArgb(100, 85));
             portal.setState("open");
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"), "In-place portal edits refresh retained pixels");
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws, "In-place portal edits refresh retained pixels");
             f.project.getViews().getDmCamera().setX(190);
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
             f.project.getActivePings().add(DmProject.PingEvent.builder().x(150).y(150)
                     .createdAtMillis(System.currentTimeMillis()).durationMillis(10000).build());
-            invoke(f.app, "renderDmPointerOverlay");
-            invoke(f.app, "renderDmPointerOverlay");
+            f.app.mapView.renderPointerOverlay();
+            f.app.mapView.renderPointerOverlay();
             count += 2;
-            assertEquals(count, get(f.app, "dmOverlayRedraws"), "Live pointers still animate");
+            assertEquals(count, f.app.mapView.overlayRedraws, "Live pointers still animate");
             f.project.getActivePings().getFirst().setCreatedAtMillis(0);
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"), "Expired pointers are cleared once");
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws, "Expired pointers are cleared once");
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(count, f.app.mapView.overlayRedraws);
         });
     }
 
@@ -298,54 +298,54 @@ class MapBuildingToolsTest {
                     .x(160).y(120).sizeTiles(.5).playerVisible(true).build();
             f.project.getTokens().add(token);
             f.app.state.setSelectedTokenId(token.getId());
-            invoke(f.app, "renderDmPointerOverlay");
-            long count = (long) get(f.app, "dmOverlayRedraws");
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(count, get(f.app, "dmOverlayRedraws"), "Static selection handles are retained");
+            f.app.mapView.renderPointerOverlay();
+            long count = (long) f.app.mapView.overlayRedraws;
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(count, f.app.mapView.overlayRedraws, "Static selection handles are retained");
             token.setX(170);
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
             f.app.state.setSelectedTokenId(null);
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"), "Clearing selection removes its handles");
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws, "Clearing selection removes its handles");
             @SuppressWarnings("unchecked")
             Set<String> group = (Set<String>) f.app.state.getGroupKeys();
             group.add("token:hero");
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
             token.setSizeTiles(.75);
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"), "In-place group geometry edits refresh outlines");
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws, "In-place group geometry edits refresh outlines");
             f.project.getInteractables().add(DmProject.Interactable.builder().id("door")
                     .x1(80).y1(100).x2(120).y2(100).build());
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
             try {
                 dmmt.service.Tuning.apply(key -> key.equals("ui.doorClosedColor") ? "#112233" : null);
-                invoke(f.app, "renderDmPointerOverlay");
-                assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+                f.app.mapView.renderPointerOverlay();
+                assertEquals(++count, f.app.mapView.overlayRedraws);
             } finally {
                 dmmt.service.Tuning.reset();
             }
             f.app.playerWindow.addLaserPoint(200.0, 200.0);
-            invoke(f.app, "renderDmPointerOverlay");
+            f.app.mapView.renderPointerOverlay();
             @SuppressWarnings("unchecked")
             java.util.List<CanvasMapRenderer.LaserPoint> trail =
                     (java.util.List<CanvasMapRenderer.LaserPoint>) f.app.playerWindow.laserTrail;
             trail.set(0, new CanvasMapRenderer.LaserPoint(200, 200, 0));
-            invoke(f.app, "renderDmPointerOverlay");
+            f.app.mapView.renderPointerOverlay();
             count += 2;
-            assertEquals(count, get(f.app, "dmOverlayRedraws"));
+            assertEquals(count, f.app.mapView.overlayRedraws);
             assertTrue(trail.isEmpty());
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(count, get(f.app, "dmOverlayRedraws"), "Expired trails clear once, then retain the overlay");
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(count, f.app.mapView.overlayRedraws, "Expired trails clear once, then retain the overlay");
             Canvas replacement = new Canvas(400, 300);
             set(f.app, "dmFogCanvas", replacement);
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
             replacement.setWidth(420);
-            invoke(f.app, "renderDmPointerOverlay");
-            assertEquals(++count, get(f.app, "dmOverlayRedraws"));
+            f.app.mapView.renderPointerOverlay();
+            assertEquals(++count, f.app.mapView.overlayRedraws);
         });
     }
 
@@ -1608,11 +1608,7 @@ class MapBuildingToolsTest {
             project.getViews().getDmCamera().setY(150);
             app.state.setProject(project);
             Canvas canvas = new Canvas(400, 300);
-            set(app, "dmCanvas", canvas);
-            for (String field : new String[]{"dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",
-                    "dmFogMaskCanvas", "dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas"}) {
-                set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
-            }
+            FxTestSupport.installMapCanvases(app, canvas, new Canvas(400, 300));
             Stage owner = new Stage();
             javafx.scene.Node panel = (javafx.scene.Node) app.controls.createControlsPanel(owner);
             owner.close();

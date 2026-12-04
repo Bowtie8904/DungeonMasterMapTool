@@ -242,10 +242,10 @@ class TokenSupportTest
             Fixture f = fixture();
             f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             Canvas overlay = (Canvas)get(f.app, "dmFogCanvas");
-            invoke(f.app, "renderDmPointerOverlay");
+            f.app.mapView.renderPointerOverlay();
             assertEquals(0, pixel(overlay, 150, 100).getOpacity());
             f.canvas.getOnMousePressed().handle(mouse(f.canvas, MouseEvent.MOUSE_PRESSED, 200, 150, false, false));
-            invoke(f.app, "renderDmPointerOverlay");
+            f.app.mapView.renderPointerOverlay();
             assertTrue(pixel(overlay, 150, 100).getOpacity() > 0, "Label appears before the size changes");
 
             for (double size : new double[]{.5, 1, 2.5})
@@ -263,15 +263,15 @@ class TokenSupportTest
                 expected.snapshot(transparent(), null).getPixelReader().getPixels(0, 0, 400, 300,
                         javafx.scene.image.PixelFormat.getIntArgbInstance(), expectedPixels, 0, 400);
                 assertArrayEquals(expectedPixels, actualPixels, "Label must show diameter, not radius");
-                invoke(f.app, "renderDmPointerOverlay");
+                f.app.mapView.renderPointerOverlay();
             }
 
             f.canvas.getOnMouseReleased().handle(mouse(f.canvas, MouseEvent.MOUSE_RELEASED, 275, 225, false, false));
-            invoke(f.app, "renderDmPointerOverlay");
+            f.app.mapView.renderPointerOverlay();
             assertEquals(0, pixel(overlay, 150, 100).getOpacity(), "Release clears the cached label");
             f.canvas.getOnMousePressed().handle(mouse(f.canvas, MouseEvent.MOUSE_PRESSED, 150, 100, false, false));
             f.canvas.getOnMouseDragged().handle(mouse(f.canvas, MouseEvent.MOUSE_DRAGGED, 200, 150, false, false));
-            invoke(f.app, "renderDmPointerOverlay");
+            f.app.mapView.renderPointerOverlay();
             assertEquals(0, pixel(overlay, 200, 150).getOpacity(), "Moving does not show a size label");
             f.canvas.getOnMouseReleased().handle(mouse(f.canvas, MouseEvent.MOUSE_RELEASED, 200, 150, false, false));
         });
@@ -701,12 +701,7 @@ class TokenSupportTest
         project.getViews().getDmCamera().setY(150);
         app.state.setProject(project);
         Canvas canvas = new Canvas(400, 300);
-        set(app, "dmCanvas", canvas);
-        for (String field : List.of("dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",
-                                    "dmFogMaskCanvas", "dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas"))
-        {
-            set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
-        }
+        FxTestSupport.installMapCanvases(app, canvas, new Canvas(400, 300));
         Stage owner = new Stage();
         var panel = (javafx.scene.Node)app.controls.createControlsPanel(owner);
         owner.close();
