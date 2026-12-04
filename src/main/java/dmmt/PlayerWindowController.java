@@ -261,7 +261,7 @@ final class PlayerWindowController {
     }
 
     RemotePlayerSession.Point localLaserPoint() {
-        if (!(laserActive || app.laserToolActive) || !app.hoverInsideCanvas || laserTrail.isEmpty()) return null;
+        if (!(laserActive || app.canvas.laserToolActive) || !app.canvas.hoverInsideCanvas || laserTrail.isEmpty()) return null;
         var point = laserTrail.getLast();
         return new RemotePlayerSession.Point(point.x(), point.y());
     }
@@ -293,7 +293,7 @@ final class PlayerWindowController {
             var remoteHead = remoteLaserActive ? remoteLaserTrail.getLast() : null;
             remoteLaserTrail.removeIf(p -> p != remoteHead && now - p.millis() > CanvasMapRenderer.laserTrailMillis());
         }
-        if ((laserActive || app.laserToolActive) && !laserTrail.isEmpty()) {
+        if ((laserActive || app.canvas.laserToolActive) && !laserTrail.isEmpty()) {
             CanvasMapRenderer.LaserPoint last = laserTrail.getLast();
             if (now - last.millis() > 50) {
                 laserTrail.set(laserTrail.size() - 1,
@@ -309,7 +309,7 @@ final class PlayerWindowController {
                     canvas.getWidth(), canvas.getHeight(), camera);
         }
         if (!laserTrail.isEmpty()) {
-            app.renderer.drawLaser(gc, laserTrail, laserActive || app.laserToolActive, dotRadius,
+            app.renderer.drawLaser(gc, laserTrail, laserActive || app.canvas.laserToolActive, dotRadius,
                     canvas.getWidth(), canvas.getHeight(), camera);
         }
     }

@@ -452,7 +452,7 @@ class MapBuildingToolsTest {
             DmProject.WallSegment third = f.project.getWalls().getLast();
             assertEquals(DmProject.WallSegment.builder().x1(267).y1(219).x2(300).y2(250).build(), third);
             assertEquals(3, f.app.editorHistory.undoEntries().size());
-            assertFalse((boolean) invoke(f.app, "interactionInProgress"), "auto-save can run between clicks");
+            assertFalse((boolean) f.app.canvas.interactionInProgress(), "auto-save can run between clicks");
             Path file = directory.resolve("wall-chain.dmmap");
             new ProjectService().save(file, f.project);
             assertEquals(f.project.getWalls(), new ProjectService().load(file).getWalls());
@@ -493,11 +493,11 @@ class MapBuildingToolsTest {
                 f.api.execute(tool, Map.of());
                 assertNull(f.app.wallEditing.draftWall, tool);
                 assertEquals(1, f.project.getWalls().size());
-                invoke(f.app, "cancelActiveTool");
+                f.app.canvas.cancelActiveTool();
             }
             f.api.execute("building.drawWall", Map.of());
             f.click(50, 50, MouseButton.PRIMARY, false);
-            invoke(f.app, "cancelActiveTool");
+            f.app.canvas.cancelActiveTool();
             assertNull(f.app.wallEditing.draftWall);
             assertEquals(1, f.project.getWalls().size());
         });
@@ -617,7 +617,7 @@ class MapBuildingToolsTest {
                 count = f.project.getInteractables().size();
                 f.drag(10, 10, 10, 10, false);
                 assertEquals(count, f.project.getInteractables().size(), "zero-length segments are discarded");
-                invoke(f.app, "cancelActiveTool");
+                f.app.canvas.cancelActiveTool();
                 f.press((portal.getX1() + portal.getX2()) / 2,
                         (portal.getY1() + portal.getY2()) / 2, MouseButton.PRIMARY, false);
                 assertEquals("open", portal.getState(), "drawn portals use ordinary click-to-toggle behavior");
@@ -1591,7 +1591,7 @@ class MapBuildingToolsTest {
     private static javafx.scene.paint.Color previewPixel(Fixture f, int x, int y) throws Exception {
         Canvas canvas = (Canvas) get(f.app, "dmFogCanvas");
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
-        invoke(f.app, "drawToolPreview", canvas.getGraphicsContext2D());
+        f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         javafx.scene.SnapshotParameters transparent = new javafx.scene.SnapshotParameters();
         transparent.setFill(javafx.scene.paint.Color.TRANSPARENT);
         return canvas.snapshot(transparent, null).getPixelReader().getColor(x, y);
@@ -1620,7 +1620,7 @@ class MapBuildingToolsTest {
             javafx.scene.Node editor = ((dmmt.ui.TextBoxEditor) app.textEditing.textEditor).node();
             new Scene(new Pane(canvas, panel, editor), 400, 300);
             app.textEditing.initTextEditor();
-            invoke(app, "installDmInteractions");
+            app.canvas.installDmInteractions();
             DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
             set(app, "controlApi", api);
             return new Fixture(app, project, canvas, api);

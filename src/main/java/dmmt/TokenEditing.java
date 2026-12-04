@@ -185,7 +185,7 @@ final class TokenEditing {
     }
 
     void addToken(DmProject.TokenDefinition definition, double x, double y) {
-        app.setActiveTool(EditorTool.SELECT);
+        app.canvas.setActiveTool(EditorTool.SELECT);
         app.groupSelection.clearSingleSelection();
         DmProject.TokenDefinition placed = dmmt.service.TokenLibraryService.copy(definition);
         if (placed.getAdversary() != null)
@@ -286,15 +286,15 @@ final class TokenEditing {
                 String label = rotatingToken ? "Rotate token" : resizingToken ? "Resize token" : "Move token";
                 Runnable redo = () -> applyTokenState(after.getId(), after);
                 Runnable undo = () -> applyTokenState(before.getId(), before);
-                if (app.tokenDragFogBefore != null) {
-                    app.editorHistory.recordWithFog(label, app.tokenDragFogBefore, redo, undo);
+                if (app.canvas.tokenDragFogBefore != null) {
+                    app.editorHistory.recordWithFog(label, app.canvas.tokenDragFogBefore, redo, undo);
                 } else {
                     app.editorHistory.record(label, redo, undo);
                 }
             }
         }
         tokenDragBefore = null;
-        app.tokenDragFogBefore = null;
+        app.canvas.tokenDragFogBefore = null;
         draggingToken = false;
         resizingToken = false;
         rotatingToken = false;
@@ -539,8 +539,8 @@ final class TokenEditing {
         }
         app.textEditing.commitTextEdit();
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double x = snapToken(app.hoverInsideCanvas ? app.hoverWorldX : camera.getX(), false);
-        double y = snapToken(app.hoverInsideCanvas ? app.hoverWorldY : camera.getY(), false);
+        double x = snapToken(app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldX : camera.getX(), false);
+        double y = snapToken(app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldY : camera.getY(), false);
         String definitionId = "adversary:" + UUID.randomUUID();
         DmProject.TokenDefinition definition = imported.tokenDefinition();
         definition.setId(definitionId);

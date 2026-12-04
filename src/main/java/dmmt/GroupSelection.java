@@ -117,7 +117,7 @@ final class GroupSelection {
         if (overlay != null) {
             return groupKey("overlay", overlay.getId());
         }
-        DmProject.ImageLayer layer = app.isImageLayerLocked() ? null : app.pickTopmostLayer(worldX, worldY);
+        DmProject.ImageLayer layer = app.isImageLayerLocked() ? null : app.canvas.pickTopmostLayer(worldX, worldY);
         return layer == null ? null : groupKey("layer", layer.getId());
     }
 
@@ -342,8 +342,8 @@ final class GroupSelection {
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown()
                 || app.textEditing.editingTextId != null
                 || (app.textEditing.textEditor != null && app.textEditing.textEditor.isShowing())
-                || app.interactionInProgress() || draggingGroup || marqueeActive || app.canvasMouseDown
-                || app.pingArmed || app.playerWindow.laserActive || app.laserToolActive) {
+                || app.canvas.interactionInProgress() || draggingGroup || marqueeActive || app.canvas.canvasMouseDown
+                || app.canvas.pingArmed || app.playerWindow.laserActive || app.canvas.laserToolActive) {
             return;
         }
         java.util.Set<String> keys = selectedMovementKeys();
@@ -662,8 +662,8 @@ final class GroupSelection {
             app.textEditing.setTextLayerVisible(true);
         }
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double targetDx = (app.hoverInsideCanvas ? app.hoverWorldX : camera.getX()) - content.centerX;
-        double targetDy = (app.hoverInsideCanvas ? app.hoverWorldY : camera.getY()) - content.centerY;
+        double targetDx = (app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldX : camera.getX()) - content.centerX;
+        double targetDy = (app.canvas.hoverInsideCanvas ? app.canvas.hoverWorldY : camera.getY()) - content.centerY;
         double dx = content.tokens.isEmpty() ? targetDx : app.tokenEditing.snapToken(targetDx, false);
         double dy = content.tokens.isEmpty() ? targetDy : app.tokenEditing.snapToken(targetDy, false);
 

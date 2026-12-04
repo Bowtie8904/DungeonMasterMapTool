@@ -246,11 +246,11 @@ final class WallPortalEditing {
             return app.distance(draftWall.getX1(), draftWall.getY1(), draftWall.getX2(), draftWall.getY2()) < 2
                     ? pressedPortalSuggestion : null;
         }
-        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.fogEditing.roomHidePreview || app.textEditing.editingTextId != null
-                || app.panningDmCamera || app.pingArmed || app.laserToolActive) {
+        if (!app.canvas.hoverInsideCanvas || !app.canvas.geometryPreviewHover || app.fogEditing.roomHidePreview || app.textEditing.editingTextId != null
+                || app.canvas.panningDmCamera || app.canvas.pingArmed || app.canvas.laserToolActive) {
             return null;
         }
-        return suggestPortalOnWall(app.hoverWorldX, app.hoverWorldY, app.state.getProject().getViews().getDmCamera().getZoom());
+        return suggestPortalOnWall(app.canvas.hoverWorldX, app.canvas.hoverWorldY, app.state.getProject().getViews().getDmCamera().getZoom());
     }
 
     void drawPortalSuggestion(GraphicsContext gc, PortalSuggestion suggestion) {
@@ -333,12 +333,12 @@ final class WallPortalEditing {
     }
 
     void drawErasePreview(GraphicsContext gc) {
-        if (!app.hoverInsideCanvas || !app.geometryPreviewHover || app.textEditing.editingTextId != null
-                || app.panningDmCamera || app.pingArmed || app.laserToolActive) {
+        if (!app.canvas.hoverInsideCanvas || !app.canvas.geometryPreviewHover || app.textEditing.editingTextId != null
+                || app.canvas.panningDmCamera || app.canvas.pingArmed || app.canvas.laserToolActive) {
             return;
         }
         DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        EraseTarget target = pickEraseTarget(app.hoverWorldX, app.hoverWorldY, camera.getZoom());
+        EraseTarget target = pickEraseTarget(app.canvas.hoverWorldX, app.canvas.hoverWorldY, camera.getZoom());
         if (target == null) {
             return;
         }
@@ -478,11 +478,11 @@ final class WallPortalEditing {
     }
 
     String hoveredInteractableId() {
-        if (!app.hoverInsideCanvas || app.pingArmed || app.laserToolActive || app.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
-                || app.panningDmCamera || app.draggingLight || app.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.resizingLayer) {
+        if (!app.canvas.hoverInsideCanvas || app.canvas.pingArmed || app.canvas.laserToolActive || app.canvas.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
+                || app.canvas.panningDmCamera || app.canvas.draggingLight || app.canvas.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.canvas.resizingLayer) {
             return null;
         }
-        DmProject.Interactable hovered = pickInteractableForClick(app.hoverWorldX, app.hoverWorldY);
+        DmProject.Interactable hovered = pickInteractableForClick(app.canvas.hoverWorldX, app.canvas.hoverWorldY);
         return hovered == null ? null : hovered.getId();
     }
 
@@ -500,7 +500,7 @@ final class WallPortalEditing {
         if (app.wallLayerToggle != null && app.wallLayerToggle.isSelected() != visible) {
             app.wallLayerToggle.setSelected(visible);
         }
-        app.updateCanvasCursor();
+        app.canvas.updateCanvasCursor();
         app.status(visible ? "Wall layer shown (walls, doors and windows)." : "Wall layer hidden — doors and windows can't be clicked until it is shown again.");
     }
 }

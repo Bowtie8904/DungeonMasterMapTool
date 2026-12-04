@@ -502,20 +502,20 @@ class RemoteEditorIntegrationTest {
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
             assertTrue((boolean) get(f.client, "showScaleTestSquare"));
             int history = f.host.app.editorHistory.undoEntries().size();
-            invoke(f.client, "addPing", 125.0, 200.0);
+            f.client.canvas.addPing(125.0, 200.0);
             assertEquals(1, f.host.project.getActivePings().size());
             assertEquals(125, f.host.project.getActivePings().getFirst().getX());
             assertEquals(1, (f.client.state.getProject()).getActivePings().size());
-            invoke(f.host.app, "addPing", 600.0, 700.0);
+            f.host.app.canvas.addPing(600.0, 700.0);
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
             assertEquals(2, (f.client.state.getProject()).getActivePings().size());
             assertEquals(history, f.host.app.editorHistory.undoEntries().size());
 
-            set(f.client, "hoverInsideCanvas", true);
-            set(f.client, "laserToolActive", true);
+            f.client.canvas.hoverInsideCanvas = true;
+            f.client.canvas.laserToolActive = true;
             f.client.playerWindow.addLaserPoint(40.0, 50.0);
-            set(f.host.app, "hoverInsideCanvas", true);
-            set(f.host.app, "laserToolActive", true);
+            f.host.app.canvas.hoverInsideCanvas = true;
+            f.host.app.canvas.laserToolActive = true;
             f.host.app.playerWindow.addLaserPoint(80.0, 90.0);
             f.client.remoteWorkspace.remoteReplicaFrameBoundary();
             var receivedHost = (java.util.List<?>) f.host.app.playerWindow.remoteLaserTrail;
@@ -953,7 +953,7 @@ class RemoteEditorIntegrationTest {
                 var host = f.app.remoteWorkspace.beginRemoteWorkspace(f.store, directory.resolve("cache"), Runnable::run);
                 var before = f.project.getFog().getMask().copyBits();
                 f.app.state.setSelectedLight(light);
-                set(f.app, "draggingLight", true);
+                f.app.canvas.draggingLight = true;
                 light.setX(700);
                 var baseline = host.state();
                 var client = baseline.document().materialize(new DmProject.CameraState());
@@ -964,7 +964,7 @@ class RemoteEditorIntegrationTest {
                 assertNotEquals(before, f.project.getFog().getMask().copyBits());
                 assertEquals(before, host.state().document().materialize(
                         new DmProject.CameraState()).getFog().getMask().copyBits());
-                set(f.app, "draggingLight", false);
+                f.app.canvas.draggingLight = false;
             } finally {
                 f.app.remoteWorkspace.endRemoteWorkspace();
             }

@@ -101,7 +101,7 @@ class ContextualBrushSizeTest {
             f.size.set(3.25);
             f.scroll(40, false, true);
             assertEquals(3.25, f.size.get(), 1e-9);
-            invoke(f.app, "hideBrushSizeLabel");
+            f.app.canvas.hideBrushSizeLabel();
             double zoom = f.project.getViews().getDmCamera().getZoom();
             for (String tool : new String[]{"SELECT", "AOE_CIRCLE", "AOE_RECT", "AOE_PEN", "REVEAL_RECT",
                     "HIDE_RECT", "REVEAL_ROOM", "TEXT", "WALL_DRAW", "WALL_ERASE", "LIGHT_ADD"}) {
@@ -346,7 +346,7 @@ class ContextualBrushSizeTest {
             assertTrue(f.label.getBoundsInParent().getMaxY() <= f.canvas.getHeight());
             Pane playerRoot = new Pane(new Canvas(400, 300));
             assertFalse(playerRoot.getChildren().contains(f.label));
-            PauseTransition timeout = (PauseTransition) get(f.app, "brushSizeLabelTimeout");
+            PauseTransition timeout = (PauseTransition) f.app.canvas.brushSizeLabelTimeout;
             assertEquals(900, timeout.getDuration().toMillis());
             timeout.getOnFinished().handle(new ActionEvent());
             assertFalse(f.label.isVisible());
@@ -462,12 +462,12 @@ class ContextualBrushSizeTest {
         Canvas fogCanvas = new Canvas(400, 300);
         fogCanvas.setMouseTransparent(true);
         set(app, "dmFogCanvas", fogCanvas);
-        Label label = (Label) invoke(app, "createBrushSizeLabel");
+        Label label = (Label) app.canvas.createBrushSizeLabel();
         HBox fogRow = (HBox) invoke(app, "brushSlider");
         HBox effectRow = (HBox) invoke(app, "brushSlider");
         Pane root = new Pane(canvas, fogCanvas, label, fogRow, effectRow);
         new Scene(root, 400, 300);
-        invoke(app, "installDmInteractions");
+        app.canvas.installDmInteractions();
         return new Fixture(app, project, canvas, root, label, (DoubleProperty) get(app, "brushSize"),
                 (Slider) fogRow.getChildren().get(1), (Slider) effectRow.getChildren().get(1));
     }
@@ -489,9 +489,9 @@ class ContextualBrushSizeTest {
                                 .x1(edge[0]).y1(edge[1]).x2(edge[2]).y2(edge[3]).build());
                     }
                 }
-                set(f.app, "hoverInsideCanvas", true);
-                set(f.app, "hoverWorldX", 0.0);
-                set(f.app, "hoverWorldY", 0.0);
+                f.app.canvas.hoverInsideCanvas = true;
+                f.app.canvas.hoverWorldX = 0.0;
+                f.app.canvas.hoverWorldY = 0.0;
                 FogMask.Snapshot before = mask.snapshot();
                 Color revealColor = Color.web(enclosed ? "#7CFFB2" : "#FFB020");
                 assertRoomPreviewColor(f, revealColor);
@@ -533,8 +533,7 @@ class ContextualBrushSizeTest {
     private static void assertRoomPreviewColor(Fixture f, Color expected) throws Exception {
         Canvas canvas = (Canvas) get(f.app, "dmFogCanvas");
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
-        invoke(f.app, "drawToolPreview", new Class<?>[]{javafx.scene.canvas.GraphicsContext.class},
-                canvas.getGraphicsContext2D());
+        f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         SnapshotParameters parameters = new SnapshotParameters();
         parameters.setFill(Color.TRANSPARENT);
         Color actual = canvas.snapshot(parameters, null).getPixelReader().getColor(205, 155);
@@ -890,7 +889,7 @@ class ContextualBrushSizeTest {
             HBox chip = new HBox();
             chip.resizeRelocate(120, 0, 100, 40);
             f.root.getChildren().add(chip);
-            set(f.app, "toolChip", chip);
+            f.app.canvas.toolChip = chip;
             var area = (javafx.geometry.Rectangle2D) f.app.playerViewport.playerViewportInteractionArea();
             assertEquals(new javafx.geometry.Rectangle2D(0, 40, 300, 260), area);
             f.app.playerViewport.viewportDragSceneX = 290.0;
@@ -920,7 +919,7 @@ class ContextualBrushSizeTest {
             tickViewport(f, 23_000_000_000L);
             assertEquals(900, f.project.getViews().getDmCamera().getX(), 1e-9);
             f.app.state.setIoBusy(false);
-            invoke(f.app, "cancelActiveTool");
+            f.app.canvas.cancelActiveTool();
             assertFalse((boolean) f.app.playerViewport.draggingPlayerViewport);
             assertEquals(1, f.app.editorHistory.undoEntries().size());
             f.canvas.requestFocus();

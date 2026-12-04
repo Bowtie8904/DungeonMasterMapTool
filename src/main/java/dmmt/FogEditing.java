@@ -119,12 +119,12 @@ final class FogEditing {
     void drawRoomPreview(GraphicsContext gc) {
         FogMask mask = app.state.getProject().getFog().getMask();
         boolean labelPreview = app.state.getActiveTool() == EditorTool.ROOM_LABEL;
-        if (!app.hoverInsideCanvas || (labelPreview && !app.geometryPreviewHover) || mask == null
-                || app.textEditing.editingTextId != null || app.pingArmed || app.laserToolActive
-                || app.panningDmCamera || (!labelPreview && !app.state.getProject().getFog().isEnabled())) {
+        if (!app.canvas.hoverInsideCanvas || (labelPreview && !app.canvas.geometryPreviewHover) || mask == null
+                || app.textEditing.editingTextId != null || app.canvas.pingArmed || app.canvas.laserToolActive
+                || app.canvas.panningDmCamera || (!labelPreview && !app.state.getProject().getFog().isEnabled())) {
             return;
         }
-        RoomFillService.Result room = roomAt(app.hoverWorldX, app.hoverWorldY);
+        RoomFillService.Result room = roomAt(app.canvas.hoverWorldX, app.canvas.hoverWorldY);
         if (room == null || room.isEmpty()) {
             return;
         }

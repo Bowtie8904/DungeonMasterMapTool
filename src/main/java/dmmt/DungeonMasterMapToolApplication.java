@@ -291,17 +291,7 @@ public class DungeonMasterMapToolApplication extends Application {
     ToggleButton playerWindowToggle;
     ToggleButton playerGridToggle;
     Slider gridOpacitySlider;
-    HBox toolChip;
-    private FontIcon toolChipIcon;
-    private Label toolChipLabel;
-    private boolean rightClickCancelCandidate;
-    private double rightPressScreenX;
-    private double rightPressScreenY;
     final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
-    private Label brushSizeLabel;
-    private final PauseTransition brushSizeLabelTimeout = new PauseTransition(Duration.millis(900));
-    private double brushLabelCursorX;
-    private double brushLabelCursorY;
     Spinner<Double> screenInchesSpinner;
     Spinner<Double> tileInchesSpinner;
     boolean showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
@@ -327,7 +317,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private volatile int idleFps = DEFAULT_FPS_IDLE;
     private long lastFrameNanos;
     private List<?> dmOverlayKey;
-    private boolean dmHoverPending;
+    boolean dmHoverPending;
     private long dmOverlayRedraws;
     private Label metricsLabel;
     private javafx.scene.control.Tooltip metricsTooltip;
@@ -338,28 +328,13 @@ public class DungeonMasterMapToolApplication extends Application {
     private int metricsFrames;
     private long metricsNanosSum;
     private long metricsNanosMax;
-    private FogMask.Snapshot lightDragFogBefore;
-    FogMask.Snapshot tokenDragFogBefore;
-    boolean hoverInsideCanvas;
-    boolean geometryPreviewHover;
-    double hoverWorldX;
-    double hoverWorldY;
     boolean syncingControls;
     ComboBox<String> overlayTextureBox;
     ToggleButton overlayBorderToggle;
     ToggleButton overlayAboveToggle;
     ToggleButton overlayLightToggle;
-    String measureMode;
-    private dmmt.online.OnlineMeasurement measureDraft;
-    private boolean measureDraftPublished;
-    private long measureLastSend;
-    private ToggleGroup measureGroup;
+    ToggleGroup measureGroup;
     ColorPicker measureColorPicker;
-    String colorCampaignId;
-    private dmmt.online.OnlineMeasurement measurementDrag;
-    private double measurementStartX;
-    private double measurementStartY;
-    private String measurementMapKey;
     ColorPicker overlayColorPicker;
     Slider overlayAlphaSlider;
     ToggleButton overlayPlayerToggle;
@@ -401,28 +376,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private double brightCoreCommitted = CanvasMapRenderer.defaultBrightCore();
     private ToggleButton freezePlayerButton;
     private final Map<TimeOfDayPreset, ToggleButton> timeButtons = new EnumMap<>(TimeOfDayPreset.class);
-    private final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
-
-    boolean canvasMouseDown;
-
-    boolean draggingLayer;
-    boolean resizingLayer;
-    boolean draggingLight;
-    boolean panningDmCamera;
-    boolean pingArmed;
-    boolean laserToolActive;
-    private double dragOffsetX;
-    private double dragOffsetY;
-    private double lastMouseX;
-    private double lastMouseY;
-    private double startCameraX;
-    private double startCameraY;
-    private double startLightX;
-    private double startLightY;
-    private double startLayerX;
-    private double startLayerY;
-    private double startLayerWidth;
-    private double startLayerHeight;
+    final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
 
     /** Package-private for tests. */
     final EditorHistory editorHistory = new EditorHistory(() -> state.getProject(), lightingEngine, new EditorHistory.Host() {
@@ -506,7 +460,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
         @Override
         public boolean gestureInProgress() {
-            return canvasMouseDown || fogEditing.fogDragging;
+            return canvas.canvasMouseDown || fogEditing.fogDragging;
         }
 
         @Override
@@ -623,7 +577,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmControls = controls;
         StackPane.setAlignment(controls, Pos.TOP_RIGHT);
         StackPane.setMargin(controls, new Insets(10));
-        HBox chip = createToolChip();
+        HBox chip = canvas.createToolChip();
         StackPane.setAlignment(chip, Pos.TOP_CENTER);
         StackPane.setMargin(chip, new Insets(12, 0, 0, 0));
         imageUnlockBanner = createImageUnlockBanner();
@@ -667,7 +621,7 @@ public class DungeonMasterMapToolApplication extends Application {
         StackPane.setMargin(countdownOverlay, new Insets(10, 0, 0, 0));
         center.getChildren().add(countdownOverlay);
         dmControlVisibility.register("online.countdowns.add", countdownOverlay.addButton());
-        center.getChildren().add(createBrushSizeLabel());
+        center.getChildren().add(canvas.createBrushSizeLabel());
         remoteMaps.remoteTransferOverlay = new dmmt.ui.RemoteTransferOverlay();
         center.getChildren().add(remoteMaps.remoteTransferOverlay);
         if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
@@ -681,8 +635,8 @@ public class DungeonMasterMapToolApplication extends Application {
         dmAmbientCanvas.heightProperty().bind(center.heightProperty());
         dmCanvas.widthProperty().bind(center.widthProperty());
         dmCanvas.heightProperty().bind(center.heightProperty());
-        dmCanvas.widthProperty().addListener((obs, oldValue, newValue) -> positionBrushSizeLabel());
-        dmCanvas.heightProperty().addListener((obs, oldValue, newValue) -> positionBrushSizeLabel());
+        dmCanvas.widthProperty().addListener((obs, oldValue, newValue) -> canvas.positionBrushSizeLabel());
+        dmCanvas.heightProperty().addListener((obs, oldValue, newValue) -> canvas.positionBrushSizeLabel());
         dmFogMaskCanvas.widthProperty().bind(center.widthProperty());
         dmFogMaskCanvas.heightProperty().bind(center.heightProperty());
         dmFogCanvas.widthProperty().bind(center.widthProperty());
@@ -793,7 +747,7 @@ public class DungeonMasterMapToolApplication extends Application {
         statusBar.getStyleClass().add("status-bar");
         root.setBottom(statusBar);
 
-        installDmInteractions();
+        canvas.installDmInteractions();
 
         // Clamp to the usable screen area (minus room for window decorations) so small displays never get an oversized window.
         javafx.geometry.Rectangle2D screenArea = javafx.stage.Screen.getPrimary().getVisualBounds();
@@ -824,7 +778,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     || event.isShiftDown() || event.isMetaDown()) return;
             if (embeddedContentHasFocus(scene)
                     || scene.getFocusOwner() instanceof TextInputControl || textEditing.textEditor.isFocused()) return;
-            if (state.getActiveTool() != EditorTool.SELECT || laserToolActive || interactionInProgress()) return;
+            if (state.getActiveTool() != EditorTool.SELECT || canvas.laserToolActive || canvas.interactionInProgress()) return;
             if (onlinePanel == null) return;
             javafx.scene.Node focus = scene.getFocusOwner();
             if (focus != dmCanvas && !onlinePanel.partyDock().containsFocus(focus)) return;
@@ -853,7 +807,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (scene.getFocusOwner() instanceof TextInputControl) {
                 return;
             }
-            if (laserToolActive && event.getCode() != KeyCode.ESCAPE && event.getCode() != KeyCode.P
+            if (canvas.laserToolActive && event.getCode() != KeyCode.ESCAPE && event.getCode() != KeyCode.P
                     && event.getCode() != KeyCode.L) {
                 return;
             }
@@ -875,7 +829,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             if (event.getCode() == KeyCode.P) {
-                setPingArmed(true);
+                canvas.setPingArmed(true);
                 return;
             }
             if (event.getCode() == KeyCode.G && !event.isControlDown() && !event.isAltDown()
@@ -894,7 +848,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             if (event.getCode() == KeyCode.L && !event.isControlDown() && !event.isAltDown() && !event.isMetaDown()) {
-                setLaserToolActive(!laserToolActive);
+                canvas.setLaserToolActive(!canvas.laserToolActive);
                 event.consume();
                 return;
             }
@@ -907,7 +861,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     event.consume();
                     return;
                 }
-                cancelActiveTool();
+                canvas.cancelActiveTool();
             }
             if (event.getCode() == KeyCode.DELETE || event.getCode() == KeyCode.BACK_SPACE) {
                 if (state.getSelectedMeasurementId() != null && onlineController != null && onlineController.server() != null) {
@@ -1045,7 +999,7 @@ public class DungeonMasterMapToolApplication extends Application {
         boolean animated = hasAnimation(state.getProject())
                 || (playerWindow.frozenPlayerProject != null && hasAnimation(playerWindow.frozenPlayerProject));
         boolean recentInput = now - lastInputNanos < Tuning.RECENT_INPUT_MS.get() * 1_000_000L
-                || playerWindow.laserActive || laserToolActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
+                || playerWindow.laserActive || canvas.laserToolActive || !playerWindow.laserTrail.isEmpty() || !playerWindow.remoteLaserTrail.isEmpty()
                 || fogFading || editorHistory.feedback().active(now) || viewportScrolling;
         return PerformanceMode.isEnabled()
                 ? recentInput ? Math.min(PerformanceMode.interactionFps(), targetFps)
@@ -1081,15 +1035,6 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         lastInputNanos = System.nanoTime();
-    }
-
-    private void mapHoverChanged(String previousPortal) {
-        if (!java.util.Objects.equals(previousPortal, wallEditing.hoveredInteractableId())) {
-            dmHoverPending = true;
-        }
-        if (hoverInsideCanvas && (state.getActiveTool() != EditorTool.SELECT || pingArmed || laserToolActive)) {
-            lastInputNanos = System.nanoTime();
-        }
     }
 
     /** Collects per-frame render times and refreshes the status bar readout about once a second. */
@@ -1143,17 +1088,17 @@ public class DungeonMasterMapToolApplication extends Application {
         for (EditorTool tool : EditorTool.values()) {
             ToggleButton button = Icons.toggle(tool.icon(), tool.label() + " — " + tool.description());
             button.setToggleGroup(toolGroup);
-            button.setOnAction(e -> setActiveTool(button.isSelected() ? tool : EditorTool.SELECT));
+            button.setOnAction(e -> canvas.setActiveTool(button.isSelected() ? tool : EditorTool.SELECT));
             toolButtons.put(tool, button);
         }
 
         // Tools
         pingToggle = Icons.toggle(MaterialDesignC.CROSSHAIRS_GPS, "Ping (P) — click the map to flash a marker for the players");
-        pingToggle.setOnAction(e -> setPingArmed(pingToggle.isSelected()));
+        pingToggle.setOnAction(e -> canvas.setPingArmed(pingToggle.isSelected()));
         laserToggle = Icons.toggle(MaterialDesignL.LASER_POINTER,
                 "Laser pointer (L) — shows a laser dot to the players that follows your cursor until you leave the tool. "
                         + "Holding the middle mouse button does the same briefly with any tool. No other interaction while it is active");
-        laserToggle.setOnAction(e -> setLaserToolActive(laserToggle.isSelected()));
+        laserToggle.setOnAction(e -> canvas.setLaserToolActive(laserToggle.isSelected()));
         wallLayerToggle = Icons.toggle(MaterialDesignL.LAYERS_OUTLINE,
                 "Show / hide the wall layer (wall lines, doors and windows) in the DM view — lights stay visible");
         wallLayerToggle.setSelected(renderer.isWallLayerVisible());
@@ -1786,7 +1731,7 @@ public class DungeonMasterMapToolApplication extends Application {
             ToggleButton button = Icons.toggle((org.kordamp.ikonli.Ikon) spec[1], (String) spec[2]);
             button.setUserData(kind);
             button.setToggleGroup(measureGroup);
-            button.setOnAction(e -> setMeasureMode(button.isSelected() ? kind : null));
+            button.setOnAction(e -> canvas.setMeasureMode(button.isSelected() ? kind : null));
             measureRow.getChildren().add(button);
         }
         Label measureHint = new Label("Drag on the map to measure in tiles and Daggerheart ranges (Melee 1, Very Close 3, "
@@ -1913,7 +1858,7 @@ public class DungeonMasterMapToolApplication extends Application {
         panel.setMaxWidth(Region.USE_PREF_SIZE);
         panel.setMaxHeight(Region.USE_PREF_SIZE);
         panel.setPickOnBounds(false);
-        setActiveTool(EditorTool.SELECT);
+        canvas.setActiveTool(EditorTool.SELECT);
         syncControlsFromProject();
         return panel;
     }
@@ -2073,9 +2018,9 @@ public class DungeonMasterMapToolApplication extends Application {
             section.railButton().setManaged(show);
             if (!show) {
                 section.railButton().setSelected(false);
-                if ("measure".equals(id) && (measureMode != null || measureDraft != null)) {
-                    cancelMeasureDraft();
-                    setMeasureMode(null);
+                if ("measure".equals(id) && (canvas.measureMode != null || canvas.measureDraft != null)) {
+                    canvas.cancelMeasureDraft();
+                    canvas.setMeasureMode(null);
                 }
             }
         });
@@ -2657,183 +2602,6 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Active tool feedback (chip + cursor) ----
 
-    private HBox createToolChip() {
-        toolChipIcon = new FontIcon(MaterialDesignC.CURSOR_DEFAULT);
-        toolChipLabel = new Label();
-        toolChipLabel.getStyleClass().add("tool-chip-label");
-        Label hint = new Label("Esc or right-click to exit");
-        hint.getStyleClass().add("tool-chip-hint");
-        toolChip = new HBox(toolChipIcon, toolChipLabel, hint);
-        toolChip.getStyleClass().add("tool-chip");
-        toolChip.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        toolChip.setMouseTransparent(true);
-        toolChip.setVisible(false);
-        return toolChip;
-    }
-
-    void updateToolChip() {
-        if (toolChip == null) {
-            return;
-        }
-        if (laserToolActive) {
-            toolChipIcon.setIconCode(MaterialDesignL.LASER_POINTER);
-            toolChipLabel.setText("Laser pointer");
-            toolChip.setVisible(true);
-        } else if (pingArmed) {
-            toolChipIcon.setIconCode(MaterialDesignC.CROSSHAIRS_GPS);
-            toolChipLabel.setText("Ping — click the map");
-            toolChip.setVisible(true);
-        } else if (measureMode != null) {
-            toolChipIcon.setIconCode(MaterialDesignR.RULER);
-            toolChipLabel.setText("Measure — drag on the map");
-            toolChip.setVisible(true);
-        } else if (state.getActiveTool() != EditorTool.SELECT) {
-            toolChipIcon.setIconCode(state.getActiveTool().icon());
-            toolChipLabel.setText(state.getActiveTool().label());
-            toolChip.setVisible(true);
-        } else {
-            toolChip.setVisible(false);
-        }
-    }
-
-    private void setLaserToolActive(boolean active) {
-        if (active) {
-            setPingArmed(false);
-            setMeasureMode(null);
-            setActiveTool(EditorTool.SELECT);
-        }
-        laserToolActive = active;
-        if (laserToggle != null && laserToggle.isSelected() != active) {
-            laserToggle.setSelected(active);
-        }
-        if (active) {
-            status("Laser pointer: move the mouse to point at the map.");
-            if (hoverInsideCanvas) {
-                playerWindow.addLaserPoint(hoverWorldX, hoverWorldY);
-            }
-        } else {
-            playerWindow.laserTrail.clear();
-        }
-        updateToolChip();
-        updateCanvasCursor();
-    }
-
-    private void setPingArmed(boolean armed) {
-        if (armed && state.getActiveTool() == EditorTool.WALL_DRAW) {
-            wallEditing.draftWall = null;
-        }
-        if (armed && laserToolActive) {
-            setLaserToolActive(false);
-        }
-        if (armed) {
-            setMeasureMode(null);
-        }
-        pingArmed = armed;
-        if (pingToggle != null && pingToggle.isSelected() != armed) {
-            pingToggle.setSelected(armed);
-        }
-        if (armed) {
-            status("Ping mode: click the map to ping players.");
-        }
-        updateToolChip();
-        updateCanvasCursor();
-    }
-
-    private Cursor toolCursor() {
-        if (laserToolActive) {
-            return Cursor.CROSSHAIR;
-        }
-        if (pingArmed) {
-            return Icons.cursor(MaterialDesignC.CROSSHAIRS_GPS, 0.5, 0.5);
-        }
-        if (measureMode != null) {
-            return Cursor.CROSSHAIR;
-        }
-        return switch (state.getActiveTool()) {
-            case SELECT -> Cursor.DEFAULT;
-            case REVEAL_BRUSH -> Icons.cursor(MaterialDesignE.ERASER, 0.2, 0.82);
-            case HIDE_BRUSH -> Icons.cursor(MaterialDesignB.BRUSH, 0.15, 0.85);
-            case AOE_BRUSH -> Icons.tipCursor(MaterialDesignB.BRUSH, 0.0, 1.0);
-            case AOE_PEN -> Icons.tipCursor(MaterialDesignP.PEN, 0.0, 1.0);
-            case AOE_LINE -> Cursor.CROSSHAIR;
-            case TEXT, ROOM_LABEL -> Cursor.TEXT;
-            case WALL_DRAW, DOOR_DRAW, WINDOW_DRAW -> Icons.tipCursor(MaterialDesignP.PENCIL, 0.0, 1.0);
-            case WALL_ERASE -> Icons.cursor(MaterialDesignE.ERASER_VARIANT, 0.2, 0.82);
-            case LIGHT_ADD, LIGHT_CANDLE, LIGHT_CAMPFIRE, LIGHT_MAGIC ->
-                    Icons.cursor(state.getActiveTool().icon(), 0.5, 0.5);
-            default -> Cursor.CROSSHAIR;
-        };
-    }
-
-    /** Cursor for the current tool, or for what is under the mouse in Select mode. */
-    void updateCanvasCursor() {
-        if (dmCanvas == null) {
-            return;
-        }
-        Cursor cursor;
-        if (panningDmCamera || draggingLight || draggingLayer || overlayEditing.draggingOverlay || textEditing.draggingText || tokenEditing.draggingToken || playerViewport.draggingPlayerViewport
-                || groupSelection.draggingGroup) {
-            cursor = Cursor.CLOSED_HAND;
-        } else if (tokenEditing.rotatingToken) {
-            cursor = Cursor.CLOSED_HAND;
-        } else if (textEditing.resizingTextHandle >= 0) {
-            cursor = textEditing.textResizeCursor(textEditing.resizingTextHandle);
-        } else if (resizingLayer || overlayEditing.resizingOverlay || tokenEditing.resizingToken) {
-            cursor = Cursor.SE_RESIZE;
-        } else if (pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT) {
-            cursor = toolCursor();
-        } else {
-            cursor = hoverInsideCanvas ? selectHoverCursor(hoverWorldX, hoverWorldY) : Cursor.DEFAULT;
-        }
-        if (dmCanvas.getCursor() != cursor) {
-            dmCanvas.setCursor(cursor);
-        }
-    }
-
-    private Cursor selectHoverCursor(double worldX, double worldY) {
-        double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
-        if (playerViewport.isOnPlayerViewportResetButton(worldX, worldY)) {
-            return Cursor.HAND;
-        }
-        if (playerViewport.isOnPlayerViewportTitleBar(worldX, worldY)) {
-            return Cursor.MOVE;
-        }
-        if (tokenEditing.onTokenRotationHandle(tokenEditing.findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return Cursor.HAND;
-        if (tokenEditing.onTokenHandle(tokenEditing.findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return Cursor.SE_RESIZE;
-        if (tokenEditing.pickToken(worldX, worldY) != null) return Cursor.OPEN_HAND;
-        if (renderer.isWallLayerVisible() && wallEditing.pickInteractableBadge(worldX, worldY) != null) {
-            return Cursor.HAND;
-        }
-        if (lightEditing.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / zoom) != null) {
-            return Cursor.HAND;
-        }
-        if (renderer.isWallLayerVisible() && wallEditing.pickInteractableLine(worldX, worldY) != null) {
-            return Cursor.HAND;
-        }
-        if (state.getProject().isTextLayerVisible()) {
-            DmProject.TextBox selectedText = textEditing.findTextBox(state.getSelectedTextId());
-            int handle = selectedText == null ? -1 : textEditing.pickTextHandle(selectedText, worldX, worldY, zoom);
-            if (handle >= 0) {
-                return textEditing.textResizeCursor(handle);
-            }
-            if (textEditing.pickTextBox(worldX, worldY) != null) {
-                return Cursor.OPEN_HAND;
-            }
-        }
-        if (overlayEditing.isOnOverlayHandle(overlayEditing.findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
-            return Cursor.SE_RESIZE;
-        }
-        if (overlayEditing.pickOverlay(worldX, worldY, zoom) != null) {
-            return Cursor.OPEN_HAND;
-        }
-        DmProject.ImageLayer layer = isImageLayerLocked() ? null : pickTopmostLayer(worldX, worldY);
-        if (layer != null
-                && distance(worldX, worldY, layer.getX() + layer.getWidth(), layer.getY() + layer.getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / zoom) {
-            return Cursor.SE_RESIZE;
-        }
-        return layer != null ? Cursor.OPEN_HAND : Cursor.DEFAULT;
-    }
-
     // ---- Map library integration ----
 
     private VBox createLibrarySidebar() {
@@ -3100,1002 +2868,6 @@ public class DungeonMasterMapToolApplication extends Application {
         });
     }
 
-    private void installDmInteractions() {
-        playerViewport.viewportTitleTooltip = Icons.tooltip("Drag the Player view title bar to move the player viewport. "
-                + "Hold near a map edge to scroll across the map.");
-        dmCanvas.setFocusTraversable(true);
-        dmCanvas.setOnKeyPressed(groupSelection::handleNudgePressed);
-        dmCanvas.setOnKeyReleased(event -> {
-            if (groupSelection.nudgeArrowKeys.remove(event.getCode())) {
-                event.consume();
-                if (groupSelection.nudgeArrowKeys.isEmpty()) {
-                    groupSelection.finishNudge();
-                }
-            }
-        });
-        dmCanvas.focusedProperty().addListener((obs, was, focused) -> {
-            if (!focused) {
-                groupSelection.finishNudge();
-                playerViewport.finishPlayerViewportDrag();
-            }
-        });
-        dmCanvas.sceneProperty().addListener((obs, oldScene, scene) -> {
-            if (scene != null) {
-                groupSelection.installNudgeFocusListener(scene);
-                fogEditing.installRoomPreviewKeyFilter(scene);
-            }
-        });
-        if (dmCanvas.getScene() != null) {
-            groupSelection.installNudgeFocusListener(dmCanvas.getScene());
-            fogEditing.installRoomPreviewKeyFilter(dmCanvas.getScene());
-        }
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.ANY, event ->
-                fogEditing.roomHidePreview = event.isShiftDown());
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
-            groupSelection.finishNudge();
-            canvasMouseDown = true;
-        });
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_RELEASED, event ->
-                canvasMouseDown = event.isPrimaryButtonDown() || event.isSecondaryButtonDown() || event.isMiddleButtonDown());
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
-            if (measureMode == null || state.getProject() == null || onlineController == null || onlineController.server() == null
-                    || event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
-            if (!onlineController.server().isPublished(onlineController.mapKey())) {
-                status("Go to a map online players are on before using online measurements.");
-                event.consume();
-                return;
-            }
-            dmCanvas.requestFocus();
-            var camera = state.getProject().getViews().getDmCamera();
-            var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-            var deleteHit = dmmt.ui.OnlineMeasurementOverlay.pickDelete(onlineController.server().measurements(),
-                    point.x(), point.y(), camera.getZoom());
-            if (deleteHit != null) {
-                onlineController.server().dmMeasurement(deleteHit, true);
-            } else {
-                measureDraft = new dmmt.online.OnlineMeasurement("dm-" + java.util.UUID.randomUUID(), "dm", measureMode,
-                        point.x(), point.y(), point.x(), point.y(), OverlayEditing.toHex(measureColorPicker.getValue()));
-                measureDraftPublished = false;
-                measureLastSend = 0;
-                measurementMapKey = onlineController.mapKey();
-            }
-            event.consume();
-            renderDm();
-        });
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, event -> {
-            if (measureDraft == null) return;
-            event.consume();
-            if (onlineController == null || onlineController.server() == null
-                    || !java.util.Objects.equals(measurementMapKey, onlineController.mapKey())) {
-                cancelMeasureDraft();
-                return;
-            }
-            var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(),
-                    state.getProject().getViews().getDmCamera());
-            measureDraft = new dmmt.online.OnlineMeasurement(measureDraft.id(), "dm", measureDraft.kind(),
-                    measureDraft.x1(), measureDraft.y1(), point.x(), point.y(), measureDraft.color());
-            long now = System.currentTimeMillis();
-            if (now - measureLastSend >= 100) {
-                measureLastSend = now;
-                measureDraftPublished = onlineController.server().dmMeasurementUpsert(measureDraft);
-            }
-            renderDm();
-        });
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_RELEASED, event -> {
-            if (measureDraft == null || event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
-            event.consume();
-            var draft = measureDraft;
-            measureDraft = null;
-            if (onlineController != null && onlineController.server() != null
-                    && java.util.Objects.equals(measurementMapKey, onlineController.mapKey())
-                    && !onlineController.server().dmMeasurementUpsert(draft)) {
-                status("Measurement limit reached; delete old measurements.");
-            }
-            renderDm();
-        });
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
-            if (state.getProject() == null || state.getActiveTool() != EditorTool.SELECT || measureMode != null || onlineController == null
-                    || onlineController.server() == null
-                    || !onlineController.server().isPublished(onlineController.mapKey())) return;
-            var camera = state.getProject().getViews().getDmCamera();
-            var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-            var deleteHit = dmmt.ui.OnlineMeasurementOverlay.pickDelete(onlineController.server().measurements(),
-                    point.x(), point.y(), camera.getZoom());
-            if (deleteHit != null && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
-                onlineController.server().dmMeasurement(deleteHit, true);
-                state.setSelectedMeasurementId(null);
-                event.consume();
-                renderDm();
-                return;
-            }
-            var hit = dmmt.ui.OnlineMeasurementOverlay.pick(onlineController.server().measurements(),
-                    point.x(), point.y(), 10 / camera.getZoom());
-            state.setSelectedMeasurementId(hit == null ? null : hit.id());
-            if (hit == null) return;
-            dmCanvas.requestFocus();
-            if (event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
-            measurementDrag = hit;
-            measurementStartX = point.x(); measurementStartY = point.y();
-            measurementMapKey = onlineController.mapKey();
-            event.consume();
-            renderDm();
-        });
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, event -> {
-            if (measurementDrag == null) return;
-            if (onlineController != null && onlineController.server() != null
-                    && java.util.Objects.equals(measurementMapKey, onlineController.mapKey())) {
-                var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(),
-                        state.getProject().getViews().getDmCamera());
-                onlineController.server().dmMeasurement(measurementDrag.translate(point.x() - measurementStartX,
-                        point.y() - measurementStartY), false);
-                renderDm();
-            }
-            event.consume();
-        });
-        dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_RELEASED, event -> {
-            if (measurementDrag != null) {
-                measurementDrag = null;
-                event.consume();
-            }
-        });
-        dmCanvas.setOnDragOver(event -> {
-            Dragboard board = event.getDragboard();
-            if (board.hasContent(dmmt.ui.TokenBrowser.TOKEN)
-                    || board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && state.getProject() != null
-                    || board.hasFiles() && board.getFiles().stream().anyMatch(this::isImageFile)) {
-                event.acceptTransferModes(TransferMode.COPY);
-            }
-            event.consume();
-        });
-
-        dmCanvas.setOnDragDropped(event -> {
-            Dragboard board = event.getDragboard();
-            boolean success = false;
-            if (board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && onlinePanel != null && state.getProject() != null) {
-                dmmt.online.Campaign campaign = onlinePanel.selectedCampaign();
-                dmmt.online.Campaign.Actor actor = onlinePanel.actorForDrop((String) board.getContent(dmmt.ui.OnlinePlayPanel.ACTOR));
-                if (campaign != null && actor != null) {
-                    var world = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(),
-                            dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
-                    tokenEditing.placeCampaignActor(campaign, actor, world.x(), world.y());
-                    success = true;
-                }
-            } else if (board.hasContent(dmmt.ui.TokenBrowser.TOKEN)) {
-                DmProject.TokenDefinition definition = tokenBrowser.resolveDefinition((String) board.getContent(dmmt.ui.TokenBrowser.TOKEN));
-                if (definition != null) {
-                    var world = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(),
-                            dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
-                    tokenEditing.addToken(definition, world.x(), world.y());
-                    success = true;
-                } else {
-                    status("The token no longer exists in the library.");
-                }
-            } else if (board.hasFiles()) {
-                for (File file : board.getFiles()) {
-                    if (isImageFile(file)) {
-                        mapSession.addImageLayerFromFile(file.toPath());
-                        success = true;
-                    }
-                }
-            }
-            event.setDropCompleted(success);
-            event.consume();
-        });
-
-        dmCanvas.setOnScroll(event -> {
-            groupSelection.finishNudge();
-            if (event.isControlDown()) {
-                if (event.getDeltaY() != 0 && playerZoomSlider != null) {
-                    double delta = Math.log(Tuning.PLAYER_ZOOM_WHEEL_FACTOR.get()) / Math.log(2);
-                    double oldStep = playerZoomSlider.getValue();
-                    CanvasMapRenderer.WorldRect box = playerViewport.getPlayerViewportRect();
-                    CanvasMapRenderer.WorldPoint cursor = renderer.screenToWorld(
-                            event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(),
-                            state.getProject().getViews().getDmCamera());
-                    playerZoomSlider.setValue(oldStep + (event.getDeltaY() > 0 ? delta : -delta));
-                    double ratio = Math.pow(2, oldStep - playerZoomSlider.getValue());
-                    boolean inside = box != null && cursor.x() >= box.x() && cursor.x() <= box.x() + box.width()
-                            && cursor.y() >= box.y() && cursor.y() <= box.y() + box.height();
-                    if (inside) {
-                        // Keep the world point under the cursor at the same spot inside the box.
-                        DmProject.CameraState playerCamera = state.getProject().getViews().getPlayerCamera();
-                        double anchoredX = cursor.x() + (playerCamera.getX() - cursor.x()) * ratio;
-                        double anchoredY = cursor.y() + (playerCamera.getY() - cursor.y()) * ratio;
-                        // When zooming in, also pull the box centre towards the cursor so the target ends up centred.
-                        double pull = ratio < 1 ? Tuning.PLAYER_ZOOM_CURSOR_PULL.get() : 0;
-                        playerCamera.setX(anchoredX + (cursor.x() - anchoredX) * pull);
-                        playerCamera.setY(anchoredY + (cursor.y() - anchoredY) * pull);
-                    }
-                }
-                return;
-            }
-            if (event.isAltDown()) {
-                event.consume();
-                if (event.getDeltaY() == 0 || fogEditing.fogDragging
-                        || overlayEditing.draftOverlay != null || pingArmed || playerWindow.laserActive || laserToolActive) {
-                    return;
-                }
-                if (state.getActiveTool() == EditorTool.SELECT) {
-                    if (interactionInProgress() || groupSelection.draggingGroup || groupSelection.marqueeActive) {
-                        return;
-                    }
-                    java.util.List<String> ids = lightEditing.selectedLightIds();
-                    if (ids.isEmpty()) {
-                        return;
-                    }
-                    double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
-                    java.util.List<DmProject.LightSource> before = new java.util.ArrayList<>();
-                    java.util.List<DmProject.LightSource> after = new java.util.ArrayList<>();
-                    double minRadius = Double.POSITIVE_INFINITY;
-                    double maxRadius = Double.NEGATIVE_INFINITY;
-                    for (String id : ids) {
-                        DmProject.LightSource light = lightEditing.findLightById(id);
-                        double radius = Math.max(cell, light.getRange() + Math.copySign(cell, event.getDeltaY()));
-                        minRadius = Math.min(minRadius, radius);
-                        maxRadius = Math.max(maxRadius, radius);
-                        if (!same(radius, light.getRange())) {
-                            before.add(LightEditing.cloneLight(light));
-                            DmProject.LightSource changed = LightEditing.cloneLight(light);
-                            changed.setRange(radius);
-                            after.add(changed);
-                        }
-                    }
-                    if (!after.isEmpty()) {
-                        editorHistory.executeWithFog("Change light range",
-                                () -> after.forEach(lightEditing::applyLightState),
-                                () -> before.forEach(lightEditing::applyLightState));
-                        status("Change light range.");
-                    }
-                    updateHover(event.getX(), event.getY());
-                    String label = ids.size() == 1
-                            ? String.format(Locale.ROOT, "Light radius: %.1f tiles", minRadius / cell)
-                            : String.format(Locale.ROOT, "Light radii: %.1f-%.1f tiles (%d lights)",
-                                    minRadius / cell, maxRadius / cell, ids.size());
-                    showSizeLabel(label, event.getX(), event.getY());
-                    renderDm();
-                    return;
-                }
-                if (!state.getActiveTool().supportsBrushSize()) {
-                    return;
-                }
-                double size = Math.round((brushSize.get() + Math.copySign(0.1, event.getDeltaY())) * 1e10) / 1e10;
-                brushSize.set(clamp(size, Math.min(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()),
-                        Math.max(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get())));
-                updateHover(event.getX(), event.getY());
-                showSizeLabel(String.format(Locale.ROOT, "Brush: %.1f tiles", brushSize.get()),
-                        event.getX(), event.getY());
-                renderDm();
-                return;
-            }
-            DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-            DmProject.TokenInstance selectedToken = tokenEditing.findToken(state.getSelectedTokenId());
-            CanvasMapRenderer.WorldPoint wheelPoint = renderer.screenToWorld(
-                    event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-            if (!event.isShiftDown() && state.getActiveTool() == EditorTool.SELECT && state.getGroupKeys().isEmpty()
-                    && !pingArmed && !playerWindow.laserActive && !laserToolActive && selectedToken != null
-                    && dmmt.render.TokenGeometry.contains(state.getProject(), selectedToken, wheelPoint.x(), wheelPoint.y())) {
-                event.consume();
-                if (event.getDeltaY() != 0 && !interactionInProgress() && !groupSelection.draggingGroup && !groupSelection.marqueeActive) {
-                    tokenEditing.changeToken(selectedToken.getId(), "Rotate token",
-                            token -> token.setRotationDeg(dmmt.render.TokenGeometry.normalizeDegrees(
-                                    token.getRotationDeg() + event.getDeltaY() / 4.0)));
-                    renderDm();
-                }
-                return;
-            }
-            double wheel = Tuning.DM_ZOOM_WHEEL_FACTOR.get();
-            double factor = event.getDeltaY() > 0 ? wheel : 1 / wheel;
-            double newZoom = clamp(camera.getZoom() * factor, Math.min(Tuning.DM_ZOOM_MIN.get(), Tuning.DM_ZOOM_MAX.get()),
-                    Math.max(Tuning.DM_ZOOM_MIN.get(), Tuning.DM_ZOOM_MAX.get()));
-            CanvasMapRenderer.WorldPoint before = renderer.screenToWorld(
-                    event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-            camera.setZoom(newZoom);
-            CanvasMapRenderer.WorldPoint after = renderer.screenToWorld(
-                    event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-            camera.setX(camera.getX() + (before.x() - after.x()));
-            camera.setY(camera.getY() + (before.y() - after.y()));
-            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
-                updateHover(event.getX(), event.getY());
-            }
-        });
-
-        dmCanvas.setOnMouseMoved(event -> {
-            String previousPortal = wallEditing.hoveredInteractableId();
-            updateHover(event.getX(), event.getY());
-            playerViewport.showViewportTitleTooltip(state.getActiveTool() == EditorTool.SELECT
-                    && playerViewport.isOnPlayerViewportTitleBar(hoverWorldX, hoverWorldY));
-            brushLabelCursorX = event.getX();
-            brushLabelCursorY = event.getY();
-            positionBrushSizeLabel();
-            if (laserToolActive) {
-                playerWindow.addLaserPoint(hoverWorldX, hoverWorldY);
-            }
-            updateCanvasCursor();
-            mapHoverChanged(previousPortal);
-        });
-        dmCanvas.setOnMouseExited(event -> {
-            String previousPortal = wallEditing.hoveredInteractableId();
-            playerViewport.showViewportTitleTooltip(false);
-            hoverInsideCanvas = false;
-            geometryPreviewHover = false;
-            fogEditing.roomPreview = null;
-            hideBrushSizeLabel();
-            if (laserToolActive && !event.isPrimaryButtonDown()) {
-                playerWindow.laserTrail.clear();
-            }
-            dmHoverPending = true;
-            mapHoverChanged(previousPortal);
-        });
-
-        // Runs after the press/release handlers below have updated the drag state.
-        dmCanvas.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
-            // Take keyboard focus away from the map tree so Delete/F2 act on the canvas selection.
-            dmCanvas.requestFocus();
-            Platform.runLater(this::updateCanvasCursor);
-        });
-        dmCanvas.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_RELEASED, event -> Platform.runLater(this::updateCanvasCursor));
-
-        dmCanvas.setOnMousePressed(event -> {
-            if (onlinePanel != null) onlinePanel.partyDock().closeUnlessPinned();
-            hideBrushSizeLabel();
-            textEditing.commitTextEdit();
-            lastMouseX = event.getX();
-            lastMouseY = event.getY();
-            DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-            CanvasMapRenderer.WorldPoint world = renderer.screenToWorld(
-                    event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-
-            if (event.getButton() == MouseButton.SECONDARY) {
-                playerViewport.finishPlayerViewportDrag();
-                rightClickCancelCandidate = pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT;
-                rightPressScreenX = event.getX();
-                rightPressScreenY = event.getY();
-                DmProject.TokenInstance token = rightClickCancelCandidate ? null : tokenEditing.pickToken(world.x(), world.y());
-                if (token != null) {
-                    groupSelection.clearGroup();
-                    groupSelection.clearSingleSelection();
-                    state.setSelectedTokenId(token.getId());
-                    tokenEditing.showTokenContextMenu(token, event.getScreenX(), event.getScreenY());
-                    return;
-                }
-                DmProject.Interactable portal = rightClickCancelCandidate ? null : wallEditing.pickInteractableForClick(world.x(), world.y());
-                if (portal != null) {
-                    wallEditing.showInteractableContextMenu(portal, event.getScreenX(), event.getScreenY());
-                    return;
-                }
-                DmProject.LightSource light = rightClickCancelCandidate ? null : lightEditing.pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom()));
-                if (light != null) {
-                    state.setSelectedTokenId(null);
-                    state.setSelectedLight(light);
-                    state.setSelectedLayer(null);
-                    lightEditing.showLightContextMenu(light, event.getScreenX(), event.getScreenY());
-                    return;
-                }
-                DmProject.TextBox textBox = rightClickCancelCandidate ? null : textEditing.pickTextBox(world.x(), world.y());
-                if (textBox != null) {
-                    state.setSelectedTokenId(null);
-                    state.setSelectedTextId(textBox.getId());
-                    state.setSelectedOverlayId(null);
-                    state.setSelectedLayer(null);
-                    state.setSelectedLight(null);
-                    textEditing.syncTextControls(textBox);
-                    textEditing.showTextContextMenu(textBox, event.getScreenX(), event.getScreenY());
-                    return;
-                }
-                DmProject.OverlayShape shape = rightClickCancelCandidate ? null : overlayEditing.pickOverlay(world.x(), world.y(), camera.getZoom());
-                if (shape != null) {
-                    state.setSelectedTokenId(null);
-                    state.setSelectedOverlayId(shape.getId());
-                    state.setSelectedLayer(null);
-                    state.setSelectedLight(null);
-                    overlayEditing.syncOverlayControls(shape);
-                    overlayEditing.showOverlayContextMenu(shape, event.getScreenX(), event.getScreenY());
-                    return;
-                }
-                panningDmCamera = true;
-                startCameraX = camera.getX();
-                startCameraY = camera.getY();
-                return;
-            }
-
-            if (event.getButton() == MouseButton.MIDDLE) {
-                playerWindow.laserActive = true;
-                playerWindow.addLaserPoint(world.x(), world.y());
-                return;
-            }
-
-            if (event.getButton() != MouseButton.PRIMARY) {
-                return;
-            }
-
-            if (laserToolActive) {
-                playerWindow.addLaserPoint(world.x(), world.y());
-                return;
-            }
-
-            if (pingArmed) {
-                addPing(world.x(), world.y());
-                setPingArmed(false);
-                status("Ping placed.");
-                return;
-            }
-
-            if (state.getActiveTool().isLightPlaceTool()) {
-                LightEditing.LightPreset preset = LightEditing.LightPreset.forTool(state.getActiveTool());
-                lightEditing.addLightAt(world.x(), world.y(), preset);
-                setActiveTool(EditorTool.SELECT);
-                String name = state.getActiveTool() == EditorTool.LIGHT_ADD ? "torch" : state.getActiveTool().label().toLowerCase(Locale.ROOT);
-                status("Added " + name + ". Drag it to move; right-click for range, flicker, color and fog reveal.");
-                return;
-            }
-
-            if (state.getActiveTool() == EditorTool.REVEAL_ROOM) {
-                fogEditing.revealRoomAt(world.x(), world.y(), !event.isShiftDown());
-                return;
-            }
-            if (state.getActiveTool() == EditorTool.ROOM_LABEL) {
-                textEditing.placeRoomLabel(world.x(), world.y());
-                return;
-            }
-
-            if (state.getActiveTool().isFogTool()) {
-                if (!state.getProject().getFog().isEnabled()) {
-                    status("Fog is off. Turn fog on to edit it.");
-                    return;
-                }
-                FogMask mask = state.getProject().getFog().getMask();
-                if (mask == null) {
-                    return;
-                }
-                fogEditing.fogDragging = true;
-                fogEditing.fogDragStartWorldX = world.x();
-                fogEditing.fogDragStartWorldY = world.y();
-                fogEditing.fogLastWorldX = world.x();
-                fogEditing.fogLastWorldY = world.y();
-                fogEditing.fogCurrentWorldX = world.x();
-                fogEditing.fogCurrentWorldY = world.y();
-                fogEditing.fogBeforeSnapshot = mask.snapshot();
-                if (!state.getActiveTool().rect()) {
-                    mask.applyCircle(world.x(), world.y(), fogEditing.brushRadiusWorld(), state.getActiveTool().reveal());
-                }
-                return;
-            }
-
-            if (state.getActiveTool().isAoeTool()) {
-                overlayEditing.beginOverlayDraw(world.x(), world.y());
-                return;
-            }
-
-            if (state.getActiveTool() == EditorTool.TEXT) {
-                textEditing.pressWithTextTool(world.x(), world.y());
-                return;
-            }
-
-            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
-                updateHover(event.getX(), event.getY());
-                wallEditing.placeWallPoint(world.x(), world.y(), event.isShiftDown());
-                return;
-            }
-
-            if (state.getActiveTool().isSegmentDrawTool()) {
-                wallEditing.pressedPortalSuggestion = event.isShiftDown() ? null
-                        : wallEditing.suggestPortalOnWall(world.x(), world.y(), camera.getZoom());
-                double[] p = wallEditing.snapWallPoint(world.x(), world.y(), event.isShiftDown());
-                wallEditing.draftWall = DmProject.WallSegment.builder().x1(p[0]).y1(p[1]).x2(p[0]).y2(p[1]).build();
-                return;
-            }
-
-            if (state.getActiveTool() == EditorTool.WALL_ERASE) {
-                wallEditing.eraseWallAt(world.x(), world.y(), camera.getZoom());
-                return;
-            }
-
-            // The viewport grab bar sits on top of everything else, like a window title bar.
-            if (playerViewport.isOnPlayerViewportResetButton(world.x(), world.y())) {
-                playerViewport.resetPlayerZoom();
-                return;
-            }
-            if (playerViewport.isOnPlayerViewportTitleBar(world.x(), world.y())) {
-                CanvasMapRenderer.WorldRect playerRect = playerViewport.getPlayerViewportRect();
-                playerViewport.draggingPlayerViewport = true;
-                playerViewport.viewportDragSceneX = event.getSceneX();
-                playerViewport.viewportDragSceneY = event.getSceneY();
-                playerViewport.viewportScrollNanos = 0;
-                playerViewport.showViewportTitleTooltip(false);
-                playerViewport.viewportDragOffsetX = world.x() - playerRect.x();
-                playerViewport.viewportDragOffsetY = world.y() - playerRect.y();
-                playerViewport.startPlayerCameraX = state.getProject().getViews().getPlayerCamera().getX();
-                playerViewport.startPlayerCameraY = state.getProject().getViews().getPlayerCamera().getY();
-                return;
-            }
-
-            DmProject.Interactable door = wallEditing.pickInteractableForClick(world.x(), world.y());
-            if (door != null) {
-                // Debounce only mouse switch chatter (a few ms); real human double-clicks toggle twice.
-                long nowNanos = System.nanoTime();
-                boolean chatter = door.getId() != null && door.getId().equals(wallEditing.lastDoorToggleId)
-                        && nowNanos - wallEditing.lastDoorToggleNanos < (Tuning.DOOR_DEBOUNCE_MS.get() * 1_000_000L);
-                if (!chatter) {
-                    wallEditing.toggleInteractable(door);
-                    wallEditing.lastDoorToggleId = door.getId();
-                    wallEditing.lastDoorToggleNanos = nowNanos;
-                }
-                return;
-            }
-
-            if (groupSelection.pressGroupSelection(world.x(), world.y(), camera.getZoom(), event.isControlDown())) {
-                return;
-            }
-
-            DmProject.TokenInstance tokenHandle = tokenEditing.findToken(state.getSelectedTokenId());
-            boolean handle = tokenEditing.onTokenHandle(tokenHandle, world.x(), world.y(), camera.getZoom());
-            boolean rotationHandle = tokenEditing.onTokenRotationHandle(tokenHandle, world.x(), world.y(), camera.getZoom());
-            DmProject.TokenInstance token = handle || rotationHandle ? tokenHandle : tokenEditing.pickToken(world.x(), world.y());
-            if (token != null) {
-                if (state.getActiveTool() == EditorTool.SELECT && !handle && !rotationHandle
-                        && event.getClickCount() == 2 && tokenEditing.isAdversary(token)) {
-                    groupSelection.clearSingleSelection();
-                    state.setSelectedTokenId(token.getId());
-                    tokenEditing.openAdversaryStatblock(token.getId());
-                    event.consume();
-                    return;
-                }
-                if (state.getActiveTool() == EditorTool.SELECT && !handle && !rotationHandle
-                        && event.getClickCount() == 2 && token.getActorId() != null) {
-                    var campaign = onlineController == null ? null : onlineController.campaign();
-                    if (campaign != null && campaign.getId().equals(token.getCampaignId())) {
-                        var actor = campaign.actor(token.getActorId());
-                        if (actor != null && campaign.player(actor.getOwnerId()) != null) {
-                            groupSelection.clearSingleSelection();
-                            state.setSelectedTokenId(token.getId());
-                            onlinePlay.openCharacterSheet(campaign, actor);
-                            event.consume();
-                            return;
-                        }
-                    }
-                }
-                groupSelection.clearSingleSelection();
-                state.setSelectedTokenId(token.getId());
-                tokenEditing.tokenDragBefore = TokenEditing.cloneToken(token);
-                tokenDragFogBefore = token.getLight() == null && token.getEquipmentLight() == null ? null : editorHistory.snapshotFog();
-                tokenEditing.tokenPressX = world.x();
-                tokenEditing.tokenPressY = world.y();
-                tokenEditing.draggingToken = !handle && !rotationHandle;
-                tokenEditing.resizingToken = handle;
-                tokenEditing.rotatingToken = rotationHandle;
-                return;
-            }
-            state.setSelectedTokenId(null);
-
-            state.setSelectedLight(lightEditing.pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom())));
-            if (state.getSelectedLight() != null) {
-                draggingLight = true;
-                dragOffsetX = world.x() - state.getSelectedLight().getX();
-                dragOffsetY = world.y() - state.getSelectedLight().getY();
-                startLightX = state.getSelectedLight().getX();
-                startLightY = state.getSelectedLight().getY();
-                lightDragFogBefore = editorHistory.snapshotFog();
-                state.setSelectedLayer(null);
-                state.setSelectedOverlayId(null);
-                state.setSelectedTextId(null);
-                return;
-            }
-
-            if (textEditing.pressTextWithSelectTool(world.x(), world.y(), camera.getZoom(), event.getClickCount())) {
-                return;
-            }
-            state.setSelectedTextId(null);
-
-            DmProject.OverlayShape handleOverlay = overlayEditing.findOverlay(state.getSelectedOverlayId());
-            if (overlayEditing.isOnOverlayHandle(handleOverlay, world.x(), world.y(), camera.getZoom())) {
-                state.setSelectedLayer(null);
-                state.setSelectedLight(null);
-                overlayEditing.resizingOverlay = true;
-                overlayEditing.overlayDragBefore = overlayEditing.cloneOverlay(handleOverlay);
-                return;
-            }
-
-            DmProject.OverlayShape hitOverlay = overlayEditing.pickOverlay(world.x(), world.y(), camera.getZoom());
-            if (hitOverlay != null) {
-                state.setSelectedOverlayId(hitOverlay.getId());
-                state.setSelectedLayer(null);
-                state.setSelectedLight(null);
-                overlayEditing.draggingOverlay = true;
-                overlayEditing.overlayDragBefore = overlayEditing.cloneOverlay(hitOverlay);
-                overlayEditing.overlayLastX = world.x();
-                overlayEditing.overlayLastY = world.y();
-                overlayEditing.syncOverlayControls(hitOverlay);
-                return;
-            }
-            state.setSelectedOverlayId(null);
-
-            state.setSelectedLayer(isImageLayerLocked() ? null : pickTopmostLayer(world.x(), world.y()));
-            if (state.getSelectedLayer() == null) {
-                return;
-            }
-            state.setSelectedLight(null);
-            startLayerX = state.getSelectedLayer().getX();
-            startLayerY = state.getSelectedLayer().getY();
-            startLayerWidth = state.getSelectedLayer().getWidth();
-            startLayerHeight = state.getSelectedLayer().getHeight();
-
-            double handleX = state.getSelectedLayer().getX() + state.getSelectedLayer().getWidth();
-            double handleY = state.getSelectedLayer().getY() + state.getSelectedLayer().getHeight();
-            double handleDistance = distance(world.x(), world.y(), handleX, handleY);
-            if (handleDistance < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, camera.getZoom())) {
-                resizingLayer = true;
-            } else {
-                draggingLayer = true;
-                dragOffsetX = world.x() - state.getSelectedLayer().getX();
-                dragOffsetY = world.y() - state.getSelectedLayer().getY();
-            }
-        });
-
-        dmCanvas.setOnMouseDragged(event -> {
-            if (playerViewport.draggingPlayerViewport) {
-                if (!event.isPrimaryButtonDown()) {
-                    playerViewport.finishPlayerViewportDrag();
-                    return;
-                }
-                playerViewport.viewportDragSceneX = event.getSceneX();
-                playerViewport.viewportDragSceneY = event.getSceneY();
-                if (playerViewport.playerViewportScrollVelocity().magnitude() == 0) {
-                    playerViewport.viewportScrollNanos = 0;
-                }
-                playerViewport.movePlayerViewportToCursor(event.getX(), event.getY());
-                return;
-            }
-            updateHover(event.getX(), event.getY());
-            DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-            CanvasMapRenderer.WorldPoint world = renderer.screenToWorld(
-                    event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-
-            if (laserToolActive && !panningDmCamera) {
-                playerWindow.addLaserPoint(world.x(), world.y());
-                return;
-            }
-
-            if (playerWindow.laserActive) {
-                if (event.isMiddleButtonDown()) {
-                    playerWindow.addLaserPoint(world.x(), world.y());
-                }
-                return;
-            }
-
-            if (panningDmCamera) {
-                double dxScreen = event.getX() - lastMouseX;
-                double dyScreen = event.getY() - lastMouseY;
-                camera.setX(camera.getX() - dxScreen / camera.getZoom());
-                camera.setY(camera.getY() - dyScreen / camera.getZoom());
-                lastMouseX = event.getX();
-                lastMouseY = event.getY();
-                return;
-            }
-
-            if (groupSelection.marqueeActive) {
-                groupSelection.marqueeCurrentX = world.x();
-                groupSelection.marqueeCurrentY = world.y();
-                return;
-            }
-
-            if (groupSelection.draggingGroup) {
-                if (state.getGroupKeys().stream().anyMatch(k -> k.startsWith("token:"))) {
-                    double[] anchor = groupSelection.groupStartPositions.entrySet().stream()
-                            .filter(entry -> entry.getKey().startsWith("token:")).findFirst().orElseThrow().getValue();
-                    double dx = tokenEditing.snapToken(anchor[0] + world.x() - groupSelection.groupPressX, event.isShiftDown()) - anchor[0];
-                    double dy = tokenEditing.snapToken(anchor[1] + world.y() - groupSelection.groupPressY, event.isShiftDown()) - anchor[1];
-                    groupSelection.groupStartPositions.forEach((key, position) -> groupSelection.moveGroupItemTo(key, position[0] + dx, position[1] + dy));
-                } else {
-                    groupSelection.moveGroupBy(world.x() - groupSelection.groupLastX, world.y() - groupSelection.groupLastY);
-                    groupSelection.groupLastX = world.x();
-                    groupSelection.groupLastY = world.y();
-                }
-                return;
-            }
-
-            if (tokenEditing.draggingToken || tokenEditing.resizingToken || tokenEditing.rotatingToken) {
-                DmProject.TokenInstance moving = tokenEditing.findToken(state.getSelectedTokenId());
-                if (moving != null && tokenEditing.tokenDragBefore != null) {
-                    if (tokenEditing.draggingToken) {
-                        moving.setX(tokenEditing.snapToken(tokenEditing.tokenDragBefore.getX() + world.x() - tokenEditing.tokenPressX, event.isShiftDown()));
-                        moving.setY(tokenEditing.snapToken(tokenEditing.tokenDragBefore.getY() + world.y() - tokenEditing.tokenPressY, event.isShiftDown()));
-                    } else if (tokenEditing.rotatingToken) {
-                        double angle = Math.atan2(world.y() - moving.getY(), world.x() - moving.getX());
-                        double start = Math.atan2(tokenEditing.tokenPressY - moving.getY(), tokenEditing.tokenPressX - moving.getX());
-                        if (distance(world.x(), world.y(), moving.getX(), moving.getY()) > 0.001) {
-                            moving.setRotationDeg(dmmt.render.TokenGeometry.normalizeDegrees(
-                                    tokenEditing.tokenDragBefore.getRotationDeg() + Math.toDegrees(angle - start)));
-                        }
-                    } else {
-                        var local = dmmt.render.TokenGeometry.toLocal(moving, world.x(), world.y());
-                        double radius = Math.max(Math.abs(local.getX()), Math.abs(local.getY()));
-                        moving.setSizeTiles(Math.max(.5, Math.round(radius * 4 / state.getProject().getMap().getGrid().getPixelsPerCell()) / 2.0));
-                    }
-                }
-                return;
-            }
-
-            if (fogEditing.fogDragging) {
-                FogMask mask = state.getProject().getFog().getMask();
-                fogEditing.fogCurrentWorldX = world.x();
-                fogEditing.fogCurrentWorldY = world.y();
-                if (mask != null && !state.getActiveTool().rect()) {
-                    fogEditing.paintBrushSegment(mask, fogEditing.fogLastWorldX, fogEditing.fogLastWorldY, world.x(), world.y());
-                }
-                fogEditing.fogLastWorldX = world.x();
-                fogEditing.fogLastWorldY = world.y();
-                return;
-            }
-
-            if (overlayEditing.draftOverlay != null) {
-                overlayEditing.updateOverlayDraw(world.x(), world.y());
-                return;
-            }
-
-            if (wallEditing.draftWall != null) {
-                if (state.getActiveTool() == EditorTool.WALL_DRAW) {
-                    return;
-                }
-                double[] p = wallEditing.snapWallPoint(world.x(), world.y(), event.isShiftDown());
-                wallEditing.draftWall.setX2(p[0]);
-                wallEditing.draftWall.setY2(p[1]);
-                return;
-            }
-
-            if (textEditing.draftText != null) {
-                textEditing.updateTextDraft(world.x(), world.y());
-                return;
-            }
-
-            if (textEditing.draggingText) {
-                DmProject.TextBox moving = textEditing.findTextBox(state.getSelectedTextId());
-                if (moving != null) {
-                    if (!same(world.x(), textEditing.textLastX) || !same(world.y(), textEditing.textLastY)) {
-                        moving.setRoomLabelAnchored(false);
-                    }
-                    moving.setX(moving.getX() + world.x() - textEditing.textLastX);
-                    moving.setY(moving.getY() + world.y() - textEditing.textLastY);
-                }
-                textEditing.textLastX = world.x();
-                textEditing.textLastY = world.y();
-                return;
-            }
-
-            if (textEditing.resizingTextHandle >= 0) {
-                DmProject.TextBox resizing = textEditing.findTextBox(state.getSelectedTextId());
-                if (resizing != null && textEditing.textDragBefore != null) {
-                    textEditing.resizeText(resizing, textEditing.textDragBefore, textEditing.resizingTextHandle, world.x(), world.y());
-                }
-                return;
-            }
-
-            if (overlayEditing.draggingOverlay) {
-                DmProject.OverlayShape moving = overlayEditing.findOverlay(state.getSelectedOverlayId());
-                if (moving != null) {
-                    overlayEditing.translateOverlay(moving, world.x() - overlayEditing.overlayLastX, world.y() - overlayEditing.overlayLastY);
-                }
-                overlayEditing.overlayLastX = world.x();
-                overlayEditing.overlayLastY = world.y();
-                return;
-            }
-
-            if (overlayEditing.resizingOverlay) {
-                DmProject.OverlayShape resizing = overlayEditing.findOverlay(state.getSelectedOverlayId());
-                if (resizing != null && overlayEditing.overlayDragBefore != null) {
-                    overlayEditing.resizeOverlay(resizing, overlayEditing.overlayDragBefore, world.x(), world.y());
-                }
-                return;
-            }
-
-            if (state.getSelectedLight() != null && draggingLight) {
-                state.getSelectedLight().setX(world.x() - dragOffsetX);
-                state.getSelectedLight().setY(world.y() - dragOffsetY);
-                return;
-            }
-
-            if (state.getSelectedLayer() == null) {
-                return;
-            }
-            if (draggingLayer) {
-                state.getSelectedLayer().setX(snapLayer(world.x() - dragOffsetX));
-                state.getSelectedLayer().setY(snapLayer(world.y() - dragOffsetY));
-            } else if (resizingLayer) {
-                state.getSelectedLayer().setWidth(Math.max(16, snapLayer(world.x()) - state.getSelectedLayer().getX()));
-                state.getSelectedLayer().setHeight(Math.max(16, snapLayer(world.y()) - state.getSelectedLayer().getY()));
-            }
-        });
-
-        dmCanvas.setOnMouseReleased(event -> {
-            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
-                updateHover(event.getX(), event.getY());
-            }
-            if (event.getButton() == MouseButton.PRIMARY) {
-                playerViewport.finishPlayerViewportDrag();
-            }
-            if (event.getButton() == MouseButton.MIDDLE) {
-                playerWindow.laserActive = false;
-                return;
-            }
-            if (event.getButton() == MouseButton.SECONDARY && rightClickCancelCandidate) {
-                rightClickCancelCandidate = false;
-                if (panningDmCamera && Math.hypot(event.getX() - rightPressScreenX, event.getY() - rightPressScreenY)
-                        <= Tuning.RIGHT_CLICK_MAX_MOVE.get()) {
-                    DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-                    camera.setX(startCameraX);
-                    camera.setY(startCameraY);
-                    panningDmCamera = false;
-                    cancelActiveTool();
-                    return;
-                }
-            }
-            if (groupSelection.marqueeActive) {
-                groupSelection.marqueeActive = false;
-                groupSelection.selectInMarquee();
-                return;
-            }
-            if (groupSelection.draggingGroup) {
-                groupSelection.finishGroupDrag();
-                return;
-            }
-
-            if (panningDmCamera) {
-                DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-                if (!same(startCameraX, camera.getX()) || !same(startCameraY, camera.getY())) {
-                    double beforeX = startCameraX;
-                    double beforeY = startCameraY;
-                    double afterX = camera.getX();
-                    double afterY = camera.getY();
-                    editorHistory.execute(
-                            "Pan DM camera",
-                            () -> {
-                                camera.setX(afterX);
-                                camera.setY(afterY);
-                            },
-                            () -> {
-                                camera.setX(beforeX);
-                                camera.setY(beforeY);
-                            }
-                    );
-                }
-            }
-
-            if (fogEditing.fogDragging) {
-                fogEditing.fogDragging = false;
-                FogMask mask = state.getProject().getFog().getMask();
-                if (mask != null && fogEditing.fogBeforeSnapshot != null) {
-                    if (state.getActiveTool().rect()) {
-                        mask.applyRect(
-                                Math.min(fogEditing.fogDragStartWorldX, fogEditing.fogCurrentWorldX),
-                                Math.min(fogEditing.fogDragStartWorldY, fogEditing.fogCurrentWorldY),
-                                Math.abs(fogEditing.fogCurrentWorldX - fogEditing.fogDragStartWorldX),
-                                Math.abs(fogEditing.fogCurrentWorldY - fogEditing.fogDragStartWorldY),
-                                state.getActiveTool().reveal());
-                    }
-                    FogMask.Snapshot before = fogEditing.fogBeforeSnapshot;
-                    FogMask.Snapshot after = mask.snapshot();
-                    if (!before.sameBits(after)) {
-                        String label = state.getActiveTool().reveal() ? "Reveal fog" : "Hide fog";
-                        editorHistory.record(label, () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
-                    }
-                }
-                fogEditing.fogBeforeSnapshot = null;
-                return;
-            }
-
-            if (overlayEditing.draftOverlay != null) {
-                overlayEditing.finishOverlayDraw();
-                return;
-            }
-
-            if (wallEditing.draftWall != null && state.getActiveTool() != EditorTool.WALL_DRAW) {
-                wallEditing.finishWallDraw();
-                return;
-            }
-
-            if (textEditing.draftText != null) {
-                textEditing.finishTextDraft();
-                return;
-            }
-
-            if (tokenEditing.draggingToken || tokenEditing.resizingToken || tokenEditing.rotatingToken) {
-                tokenEditing.finishTokenDrag();
-                return;
-            }
-
-            if (textEditing.draggingText || textEditing.resizingTextHandle >= 0) {
-                DmProject.TextBox changed = textEditing.findTextBox(state.getSelectedTextId());
-                if (changed != null && textEditing.textDragBefore != null && !textEditing.textDragBefore.equals(changed)) {
-                    textEditing.recordTextChange(textEditing.draggingText ? "Move text" : "Resize text", changed.getId(), textEditing.textDragBefore, textEditing.cloneText(changed));
-                }
-                textEditing.draggingText = false;
-                textEditing.resizingTextHandle = -1;
-                textEditing.textDragBefore = null;
-                return;
-            }
-
-            if (overlayEditing.draggingOverlay) {
-                DmProject.OverlayShape moved = overlayEditing.findOverlay(state.getSelectedOverlayId());
-                if (moved != null && overlayEditing.overlayDragBefore != null
-                        && (!same(moved.getX(), overlayEditing.overlayDragBefore.getX()) || !same(moved.getY(), overlayEditing.overlayDragBefore.getY())
-                        || !moved.getPoints().equals(overlayEditing.overlayDragBefore.getPoints()))) {
-                    overlayEditing.recordOverlayChange("Move effect", moved.getId(), overlayEditing.overlayDragBefore, overlayEditing.cloneOverlay(moved));
-                }
-                overlayEditing.draggingOverlay = false;
-                overlayEditing.overlayDragBefore = null;
-                return;
-            }
-
-            if (overlayEditing.resizingOverlay) {
-                DmProject.OverlayShape resized = overlayEditing.findOverlay(state.getSelectedOverlayId());
-                if (resized != null && overlayEditing.overlayDragBefore != null && !overlayEditing.overlayDragBefore.equals(resized)) {
-                    overlayEditing.recordOverlayChange("Resize effect", resized.getId(), overlayEditing.overlayDragBefore, overlayEditing.cloneOverlay(resized));
-                }
-                overlayEditing.resizingOverlay = false;
-                overlayEditing.overlayDragBefore = null;
-                return;
-            }
-
-            if (draggingLight && state.getSelectedLight() != null) {
-                if (!same(startLightX, state.getSelectedLight().getX()) || !same(startLightY, state.getSelectedLight().getY())) {
-                    String lightId = state.getSelectedLight().getId();
-                    double beforeX = startLightX;
-                    double beforeY = startLightY;
-                    double afterX = state.getSelectedLight().getX();
-                    double afterY = state.getSelectedLight().getY();
-                    editorHistory.recordWithFog(
-                            "Move light",
-                            lightDragFogBefore,
-                            () -> {
-                                DmProject.LightSource light = lightEditing.findLightById(lightId);
-                                if (light != null) {
-                                    light.setX(afterX);
-                                    light.setY(afterY);
-                                }
-                            },
-                            () -> {
-                                DmProject.LightSource light = lightEditing.findLightById(lightId);
-                                if (light != null) {
-                                    light.setX(beforeX);
-                                    light.setY(beforeY);
-                                }
-                            }
-                    );
-                }
-                lightDragFogBefore = null;
-            }
-
-            if (state.getSelectedLayer() != null && (draggingLayer || resizingLayer)) {
-                if (!same(startLayerX, state.getSelectedLayer().getX())
-                        || !same(startLayerY, state.getSelectedLayer().getY())
-                        || !same(startLayerWidth, state.getSelectedLayer().getWidth())
-                        || !same(startLayerHeight, state.getSelectedLayer().getHeight())) {
-                    String layerId = state.getSelectedLayer().getId();
-                    double beforeX = startLayerX;
-                    double beforeY = startLayerY;
-                    double beforeW = startLayerWidth;
-                    double beforeH = startLayerHeight;
-                    double afterX = state.getSelectedLayer().getX();
-                    double afterY = state.getSelectedLayer().getY();
-                    double afterW = state.getSelectedLayer().getWidth();
-                    double afterH = state.getSelectedLayer().getHeight();
-                    editorHistory.execute(
-                            "Edit image layer",
-                            () -> applyLayerBounds(layerId, afterX, afterY, afterW, afterH),
-                            () -> applyLayerBounds(layerId, beforeX, beforeY, beforeW, beforeH)
-                    );
-                }
-            }
-
-            draggingLayer = false;
-            resizingLayer = false;
-            draggingLight = false;
-            panningDmCamera = false;
-            playerViewport.draggingPlayerViewport = false;
-            fogEditing.fogDragging = false;
-            fogEditing.fogBeforeSnapshot = null;
-        });
-    }
-
     private void openHandoutWindow(Stage owner) {
         if (remoteHandoutLibrary != null && remoteHandoutLibrary.store() == null) {
             status("Preparing host recent handouts; open the board again when preparation finishes.");
@@ -4205,10 +2977,10 @@ public class DungeonMasterMapToolApplication extends Application {
         if (state.getSelectedMeasurementId() != null && onlineMeasurements.stream().noneMatch(m -> m.id().equals(state.getSelectedMeasurementId()))) {
             state.setSelectedMeasurementId(null);
         }
-        if (measureDraft != null) {
-            var draftId = measureDraft.id();
+        if (canvas.measureDraft != null) {
+            var draftId = canvas.measureDraft.id();
             var withDraft = new java.util.ArrayList<>(onlineMeasurements.stream().filter(m -> !m.id().equals(draftId)).toList());
-            withDraft.add(measureDraft);
+            withDraft.add(canvas.measureDraft);
             onlineMeasurements = withDraft;
         }
         key = java.util.Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
@@ -4234,7 +3006,7 @@ public class DungeonMasterMapToolApplication extends Application {
         textEditing.drawTextSelection(fogGc);
         tokenEditing.drawTokenSelection(fogGc);
         groupSelection.drawGroupSelection(fogGc);
-        drawToolPreview(fogGc);
+        canvas.drawToolPreview(fogGc);
         dmmt.ui.OnlineMeasurementOverlay.draw(fogGc, onlineMeasurements, camera,
                 dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getMap().getGrid().getPixelsPerCell(), state.getSelectedMeasurementId());
         editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
@@ -4502,14 +3274,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 });
     }
 
-    boolean interactionInProgress() {
-        return tokenEditing.draggingToken || tokenEditing.resizingToken || tokenEditing.rotatingToken || draggingLayer || resizingLayer || draggingLight || fogEditing.fogDragging || overlayEditing.draggingOverlay || overlayEditing.resizingOverlay
-                || textEditing.draggingText || textEditing.resizingTextHandle >= 0 || textEditing.draftText != null
-                || playerViewport.draggingPlayerViewport || panningDmCamera
-                || (wallEditing.draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
-                || overlayEditing.draftOverlay != null;
-    }
-
     interface IoWork<T> {
         T run() throws IOException;
     }
@@ -4590,80 +3354,7 @@ public class DungeonMasterMapToolApplication extends Application {
         status("Deleted image layer.");
     }
 
-    DmProject.ImageLayer pickTopmostLayer(double worldX, double worldY) {
-        return state.getProject().getImageLayers().stream()
-                .filter(layer -> contains(layer, worldX, worldY))
-                .max(Comparator.comparingInt(DmProject.ImageLayer::getZIndex))
-                .orElse(null);
-    }
-
-    private void addPing(double worldX, double worldY) {
-        if (remoteWorkspace.remoteWorkspaceReplica != null && (remotePlayerLink == null || !remotePlayerLink.ping(
-                remoteWorkspace.remoteDisplayedContext, worldX, worldY, Tuning.PING_DURATION_MS.get()))) {
-            status("The player ping was not sent; wait for the host connection.");
-            return;
-        }
-        if (remotePlayerHost != null && remoteWorkspace.remoteWorkspaceHost.ready()) {
-            remotePlayerHost.ping(new RemotePlayerSession.Point(worldX, worldY), Tuning.PING_DURATION_MS.get());
-        }
-        if (state.getProject().getActivePings().size() >= 256) state.getProject().getActivePings().removeFirst();
-        state.getProject().getActivePings().add(DmProject.PingEvent.builder()
-                .x(worldX)
-                .y(worldY)
-                .createdAtMillis(System.currentTimeMillis())
-                .durationMillis(Tuning.PING_DURATION_MS.get())
-                .build());
-    }
-
     // ---- Tools & fog editing ----
-
-    private Label createBrushSizeLabel() {
-        brushSizeLabel = new Label();
-        brushSizeLabel.setManaged(false);
-        brushSizeLabel.setMouseTransparent(true);
-        brushSizeLabel.setVisible(false);
-        brushSizeLabel.setStyle("-fx-background-color: rgba(0,0,0,0.75); -fx-text-fill: white; "
-                + "-fx-padding: 4 8; -fx-background-radius: 4;");
-        brushSizeLabelTimeout.setOnFinished(event -> brushSizeLabel.setVisible(false));
-        return brushSizeLabel;
-    }
-
-    private void hideBrushSizeLabel() {
-        brushSizeLabelTimeout.stop();
-        if (brushSizeLabel != null) {
-            brushSizeLabel.setVisible(false);
-        }
-    }
-
-    private void showSizeLabel(String text, double x, double y) {
-        brushSizeLabel.setText(text);
-        brushSizeLabel.setVisible(true);
-        brushLabelCursorX = x;
-        brushLabelCursorY = y;
-        positionBrushSizeLabel();
-        brushSizeLabelTimeout.playFromStart();
-    }
-
-    private void positionBrushSizeLabel() {
-        if (brushSizeLabel == null || !brushSizeLabel.isVisible()) {
-            return;
-        }
-        double width = Math.min(brushSizeLabel.prefWidth(-1), dmCanvas.getWidth());
-        double height = Math.min(brushSizeLabel.prefHeight(width), dmCanvas.getHeight());
-        brushSizeLabel.resize(width, height);
-        brushSizeLabel.relocate(clamp(brushLabelCursorX + 16, 0, dmCanvas.getWidth() - width),
-                clamp(brushLabelCursorY + 20, 0, dmCanvas.getHeight() - height));
-    }
-
-    void updateHover(double screenX, double screenY) {
-        CanvasMapRenderer.WorldPoint world = renderer.screenToWorld(
-                screenX, screenY, dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
-        hoverInsideCanvas = true;
-        geometryPreviewHover = screenX >= 0 && screenY >= 0
-                && screenX < dmCanvas.getWidth() && screenY < dmCanvas.getHeight();
-        hoverWorldX = world.x();
-        hoverWorldY = world.y();
-    }
 
     boolean isImageLayerLocked() {
         return state.getProject() != null && state.getProject().getMap().imageLayersLockedOrDefault();
@@ -4674,11 +3365,11 @@ public class DungeonMasterMapToolApplication extends Application {
         state.getProject().getMap().setImageLayersLocked(locked);
         if (locked) {
             state.setSelectedLayer(null);
-            draggingLayer = false;
-            resizingLayer = false;
+            canvas.draggingLayer = false;
+            canvas.resizingLayer = false;
         }
         updateImageLockToggle();
-        updateCanvasCursor();
+        canvas.updateCanvasCursor();
         status(locked ? "Image layer locked — map images can't be moved." : "Image layer unlocked — map images can be moved and resized with Select.");
     }
 
@@ -4712,239 +3403,9 @@ public class DungeonMasterMapToolApplication extends Application {
         imageLockToggle.setGraphic(Icons.icon(locked ? MaterialDesignL.LOCK_OUTLINE : MaterialDesignL.LOCK_OPEN_VARIANT_OUTLINE));
     }
 
-    private void cancelActiveTool() {
-        playerViewport.finishPlayerViewportDrag();
-        if (fogEditing.fogDragging) {
-            editorHistory.restoreFog(fogEditing.fogBeforeSnapshot);
-        }
-        if (measureDraft != null) {
-            cancelMeasureDraft();
-            return;
-        }
-        setPingArmed(false);
-        setLaserToolActive(false);
-        setMeasureMode(null);
-        setActiveTool(EditorTool.SELECT);
-    }
-
-    /** Drops an unfinished measurement, also removing it from players if it was already shared. */
-    private void cancelMeasureDraft() {
-        var draft = measureDraft;
-        measureDraft = null;
-        if (draft != null && measureDraftPublished && onlineController != null && onlineController.server() != null) {
-            onlineController.server().dmMeasurement(draft, true);
-        }
-        measureDraftPublished = false;
-        renderDm();
-    }
-
-    private void setMeasureMode(String kind) {
-        if (kind == null && measureMode == null) {
-            return;
-        }
-        if (measureMode != null && kind == null || kind != null && !kind.equals(measureMode)) {
-            measureDraft = null;
-            measureDraftPublished = false;
-        }
-        measureMode = kind;
-        if (kind != null) {
-            setPingArmed(false);
-            setLaserToolActive(false);
-            setActiveTool(EditorTool.SELECT);
-            status("Measure: drag on the map. Shapes stay until you click their x. Esc leaves the tool.");
-        }
-        if (measureGroup != null) {
-            measureGroup.getToggles().stream().filter(t -> t.getUserData().equals(kind)).findFirst()
-                    .ifPresentOrElse(measureGroup::selectToggle, () -> measureGroup.selectToggle(null));
-        }
-        updateToolChip();
-        updateCanvasCursor();
-    }
-
-    void setActiveTool(EditorTool tool) {
-        tokenEditing.finishTokenDrag();
-        state.setSelectedTokenId(null);
-        playerViewport.finishPlayerViewportDrag();
-        hideBrushSizeLabel();
-        textEditing.commitTextEdit();
-        groupSelection.clearGroup();
-        if (textEditing.draftText != null) {
-            DmProject.TextBox abandoned = textEditing.draftText;
-            state.getProject().getTextBoxes().remove(abandoned);
-        }
-        textEditing.draftText = null;
-        textEditing.draggingText = false;
-        textEditing.resizingTextHandle = -1;
-        state.setActiveTool(tool == null ? EditorTool.SELECT : tool);
-        if (state.getActiveTool().isAoeTool()) {
-            state.setSelectedOverlayId(null);
-            overlayColorPicker.setValue(Color.web(overlayEditing.overlayColor));
-        }
-        if (state.getActiveTool() != EditorTool.SELECT) {
-            setMeasureMode(null);
-        }
-        fogEditing.roomPreview = null;
-        geometryPreviewHover = false;
-        if (state.getActiveTool() == EditorTool.TEXT || state.getActiveTool() == EditorTool.ROOM_LABEL) {
-            if (!state.getProject().isTextLayerVisible()) {
-                textEditing.setTextLayerVisible(true);
-            }
-            state.setSelectedTextId(null);
-            textEditing.loadTextSettingsIntoControls();
-        }
-        if (state.getActiveTool().isWallTool() && !renderer.isWallLayerVisible()) {
-            wallEditing.setWallLayerVisible(true);
-        }
-        fogEditing.fogDragging = false;
-        fogEditing.fogBeforeSnapshot = null;
-        overlayEditing.draftOverlay = null;
-        wallEditing.draftWall = null;
-        toolButtons.forEach((key, button) -> button.setSelected(key == state.getActiveTool()));
-        if (pingArmed) {
-            setPingArmed(false);
-        }
-        if (laserToolActive && tool != null && tool != EditorTool.SELECT) {
-            setLaserToolActive(false);
-        }
-        updateToolChip();
-        updateCanvasCursor();
-        switch (state.getActiveTool()) {
-            case SELECT -> status("Select: click a door/window icon to open or close it; drag lights, layers and the player viewport. Right-click an element for options.");
-            case REVEAL_BRUSH -> status("Reveal brush: paint to uncover the map.");
-            case HIDE_BRUSH -> status("Hide brush: paint to cover the map with fog.");
-            case REVEAL_RECT -> status("Reveal rectangle: drag to uncover an area.");
-            case HIDE_RECT -> status("Hide rectangle: drag to cover an area with fog.");
-            case REVEAL_ROOM -> status("Reveal room: click inside a room to uncover it (Shift+click covers it).");
-            case AOE_CIRCLE -> status("Circle effect: drag from the center outward.");
-            case AOE_RECT -> status("Box effect: drag from corner to corner.");
-            case AOE_BRUSH -> status("Draw effect: paint a freeform area (brush size sets thickness).");
-            case AOE_PEN -> status("Pen: draw a thin freehand line in the selected color.");
-            case AOE_LINE -> status("Line: drag to draw a straight line (brush size and color, no texture).");
-            case TEXT -> status("Text box: drag to draw a box and type; click a text box to edit it.");
-            case WALL_DRAW -> status("Wall: click points to draw connected walls; Esc or right-click ends the chain (half-tile snap; Shift for free placement).");
-            case DOOR_DRAW, WINDOW_DRAW -> status(state.getActiveTool().label() + ": click a wall to place a one-tile " + state.getActiveTool().label().substring(5).toLowerCase(java.util.Locale.ROOT)
-                    + " there, or drag endpoints (half-tile snap; Shift for free placement without wall suggestion).");
-            case ROOM_LABEL -> status("Room label: preview a room in blue; click and type its DM-only name.");
-            case WALL_ERASE -> status("Erase walls: hover to highlight a wall, door or window; click to remove it (doors/windows become walls).");
-            case LIGHT_ADD -> status("Add light: click the map where the torch should go.");
-            case LIGHT_CANDLE, LIGHT_CAMPFIRE, LIGHT_MAGIC ->
-                    status(state.getActiveTool().label() + ": click the map where the light should go.");
-        }
-    }
-
     private void setTimeOfDay(String presetName) {
         state.getProject().getLighting().setTimeOfDayPreset(presetName);
         syncControlsFromProject();
-    }
-
-    void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
-        javafx.scene.text.Text measure = new javafx.scene.text.Text(text);
-        measure.setFont(javafx.scene.text.Font.font("System", javafx.scene.text.FontWeight.BOLD, 16));
-        double tw = measure.getLayoutBounds().getWidth();
-        double th = measure.getLayoutBounds().getHeight();
-        gc.setFill(Color.web("#000000", 0.65));
-        gc.fillRoundRect(cx - tw / 2 - 8, cy - th / 2 - 4, tw + 16, th + 8, 8, 8);
-        gc.setFont(measure.getFont());
-        gc.setFill(Color.WHITE);
-        gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
-        gc.setTextBaseline(javafx.geometry.VPos.CENTER);
-        gc.fillText(text, cx, cy);
-        gc.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
-        gc.setTextBaseline(javafx.geometry.VPos.BASELINE);
-    }
-
-    static String formatTiles(double tiles) {
-        double rounded = Math.round(tiles * 10.0) / 10.0;
-        return rounded == Math.floor(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded);
-    }
-
-    private void drawToolPreview(GraphicsContext gc) {
-        if (tokenEditing.resizingToken) {
-            DmProject.TokenInstance token = tokenEditing.findToken(state.getSelectedTokenId());
-            if (token != null) {
-                DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-                drawSizeLabel(gc, formatTiles(token.getSizeTiles()) + " tiles",
-                        renderer.worldToScreenX(token.getX(), dmFogCanvas.getWidth(), camera),
-                        renderer.worldToScreenY(token.getY(), dmFogCanvas.getHeight(), camera));
-            }
-        }
-        if (state.getActiveTool() == EditorTool.ROOM_LABEL) {
-            fogEditing.drawRoomPreview(gc);
-            return;
-        }
-        if (state.getActiveTool() == EditorTool.WALL_ERASE) {
-            wallEditing.drawErasePreview(gc);
-            return;
-        }
-        if (overlayEditing.draftOverlay != null) {
-            overlayEditing.drawOverlaySizeLabel(gc);
-        }
-        WallPortalEditing.PortalSuggestion portalSuggestion = wallEditing.previewPortalSuggestion();
-        if (portalSuggestion != null) {
-            wallEditing.drawPortalSuggestion(gc, portalSuggestion);
-        } else if (wallEditing.draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW
-                || (hoverInsideCanvas && geometryPreviewHover && !panningDmCamera && !pingArmed && !laserToolActive))) {
-            DmProject.CameraState wallCamera = state.getProject().getViews().getDmCamera();
-            double ww = dmFogCanvas.getWidth();
-            double wh = dmFogCanvas.getHeight();
-            double[] endpoint = state.getActiveTool() == EditorTool.WALL_DRAW
-                    ? wallEditing.snapWallPoint(hoverWorldX, hoverWorldY, fogEditing.roomHidePreview)
-                    : new double[]{wallEditing.draftWall.getX2(), wallEditing.draftWall.getY2()};
-            gc.setStroke(Color.web("#FFD24A"));
-            gc.setLineWidth(3);
-            gc.strokeLine(renderer.worldToScreenX(wallEditing.draftWall.getX1(), ww, wallCamera), renderer.worldToScreenY(wallEditing.draftWall.getY1(), wh, wallCamera),
-                    renderer.worldToScreenX(endpoint[0], ww, wallCamera), renderer.worldToScreenY(endpoint[1], wh, wallCamera));
-            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
-                gc.setFill(Color.web("#FFD24A"));
-                gc.fillOval(renderer.worldToScreenX(wallEditing.draftWall.getX1(), ww, wallCamera) - 4,
-                        renderer.worldToScreenY(wallEditing.draftWall.getY1(), wh, wallCamera) - 4, 8, 8);
-                gc.fillOval(renderer.worldToScreenX(endpoint[0], ww, wallCamera) - 4,
-                        renderer.worldToScreenY(endpoint[1], wh, wallCamera) - 4, 8, 8);
-            }
-        }
-        if ((state.getActiveTool() == EditorTool.AOE_BRUSH || state.getActiveTool() == EditorTool.AOE_LINE) && hoverInsideCanvas) {
-            DmProject.CameraState brushCamera = state.getProject().getViews().getDmCamera();
-            double bcx = renderer.worldToScreenX(hoverWorldX, dmFogCanvas.getWidth(), brushCamera);
-            double bcy = renderer.worldToScreenY(hoverWorldY, dmFogCanvas.getHeight(), brushCamera);
-            double br = fogEditing.brushRadiusWorld() * brushCamera.getZoom();
-            gc.setStroke(Color.web("#FFFFFF", 0.9));
-            gc.setLineWidth(1.5);
-            gc.setLineDashes(6, 4);
-            gc.strokeOval(bcx - br, bcy - br, br * 2, br * 2);
-            gc.setLineDashes((double[]) null);
-            return;
-        }
-        if (!state.getActiveTool().isFogTool()) {
-            return;
-        }
-        if (state.getActiveTool() == EditorTool.REVEAL_ROOM) {
-            fogEditing.drawRoomPreview(gc);
-            return;
-        }
-        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-        double w = dmFogCanvas.getWidth();
-        double h = dmFogCanvas.getHeight();
-        Color stroke = state.getActiveTool().reveal() ? Color.web("#7CFFB2") : Color.web("#FF8A7A");
-        gc.setStroke(stroke);
-        gc.setLineWidth(1.5);
-        gc.setLineDashes(6, 4);
-        if (state.getActiveTool().rect()) {
-            if (fogEditing.fogDragging) {
-                double x1 = renderer.worldToScreenX(fogEditing.fogDragStartWorldX, w, camera);
-                double y1 = renderer.worldToScreenY(fogEditing.fogDragStartWorldY, h, camera);
-                double x2 = renderer.worldToScreenX(fogEditing.fogCurrentWorldX, w, camera);
-                double y2 = renderer.worldToScreenY(fogEditing.fogCurrentWorldY, h, camera);
-                gc.setFill(stroke.deriveColor(0, 1, 1, 0.15));
-                gc.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
-                gc.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
-            }
-        } else if (hoverInsideCanvas) {
-            double cx = renderer.worldToScreenX(hoverWorldX, w, camera);
-            double cy = renderer.worldToScreenY(hoverWorldY, h, camera);
-            double r = fogEditing.brushRadiusWorld() * camera.getZoom();
-            gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
-        }
-        gc.setLineDashes((double[]) null);
     }
 
     // ---- Project switching & control sync ----
@@ -4954,8 +3415,8 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     void switchProject(DmProject next, Path file, MapSessionController.LevelContext level) {
-        if (measureDraft != null) cancelMeasureDraft();
-        measurementDrag = null;
+        if (canvas.measureDraft != null) canvas.cancelMeasureDraft();
+        canvas.measurementDrag = null;
         state.setSelectedMeasurementId(null);
         try {
             onlineMaps.prepareOnlineMapSwitch(next, file, level);
@@ -5009,7 +3470,7 @@ public class DungeonMasterMapToolApplication extends Application {
         lightingEngine.reset();
         fogEditing.roomBarrier = null;
         fogEditing.roomPreview = null;
-        geometryPreviewHover = false;
+        canvas.geometryPreviewHover = false;
         groupSelection.clearGroup();
         state.setSelectedLayer(null);
         state.setSelectedLight(null);
@@ -5106,7 +3567,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Wall editing ----
 
-    private double snapLayer(double value) {
+    double snapLayer(double value) {
         if (!snapLayersToGrid) {
             return value;
         }
@@ -5242,7 +3703,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Light context menu ----
 
-    private boolean contains(DmProject.ImageLayer layer, double x, double y) {
+    boolean contains(DmProject.ImageLayer layer, double x, double y) {
         return x >= layer.getX() && x <= layer.getX() + layer.getWidth()
                 && y >= layer.getY() && y <= layer.getY() + layer.getHeight();
     }
@@ -5266,7 +3727,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return Math.sqrt(dx * dx + dy * dy);
     }
 
-    private boolean isImageFile(File file) {
+    boolean isImageFile(File file) {
         String name = file.getName().toLowerCase(Locale.ROOT);
         return name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".webp");
     }
@@ -5389,7 +3850,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return state.getProject().getImageLayers().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
     }
 
-    private void applyLayerBounds(String layerId, double x, double y, double width, double height) {
+    void applyLayerBounds(String layerId, double x, double y, double width, double height) {
         DmProject.ImageLayer layer = findLayerById(layerId);
         if (layer == null) {
             return;
@@ -5452,4 +3913,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
 
     final FogEditing fogEditing = new FogEditing(this);
+
+    final DmCanvasController canvas = new DmCanvasController(this);
 }

@@ -116,7 +116,7 @@ final class RemoteWorkspaceCoordinator {
                 app.state.getCurrentLevelId(), app.editorHistory.undoEntries(), app.editorHistory.redoEntries(), app.editorHistory.version(), app.mapSession.savedFingerprint,
                 app.state.getActiveTool(), app.state.getSelectedTokenId(), app.state.getSelectedLayer(), app.state.getSelectedLight(), app.state.getSelectedOverlayId(), app.state.getSelectedTextId(),
                 Set.copyOf(app.state.getGroupKeys()), app.playerWindow.frozenPlayerProject, app.playerWindow.frozenPlayerProjectFile, app.playerWindow.frozenPlayerCamera,
-                app.showScaleTestSquare, app.laserToolActive, app.pingArmed);
+                app.showScaleTestSquare, app.canvas.laserToolActive, app.canvas.pingArmed);
         app.playerWindow.closePlayerWindow();
         if (app.handoutWindow != null) {
             app.handoutWindow.close();
@@ -280,12 +280,12 @@ final class RemoteWorkspaceCoordinator {
         app.editorHistory.restore(local.undo(), local.redo(), local.historyVersion());
         app.mapSession.savedFingerprint = local.savedFingerprint();
         app.state.setActiveTool(local.tool());
-        app.laserToolActive = local.laserTool();
-        app.pingArmed = local.pingTool();
-        if (app.laserToggle != null) app.laserToggle.setSelected(app.laserToolActive);
-        if (app.pingToggle != null) app.pingToggle.setSelected(app.pingArmed);
-        app.updateToolChip();
-        app.updateCanvasCursor();
+        app.canvas.laserToolActive = local.laserTool();
+        app.canvas.pingArmed = local.pingTool();
+        if (app.laserToggle != null) app.laserToggle.setSelected(app.canvas.laserToolActive);
+        if (app.pingToggle != null) app.pingToggle.setSelected(app.canvas.pingArmed);
+        app.canvas.updateToolChip();
+        app.canvas.updateCanvasCursor();
         app.state.setSelectedTokenId(local.tokenId());
         app.state.setSelectedLayer(local.layer());
         app.state.setSelectedLight(local.light());
@@ -396,10 +396,10 @@ final class RemoteWorkspaceCoordinator {
         app.playerWindow.remoteLaserActive = false;
         app.playerWindow.remoteLaserTrail.clear();
         app.tokenEditing.draggingToken = app.tokenEditing.resizingToken = app.tokenEditing.rotatingToken = false;
-        app.draggingLayer = app.resizingLayer = app.draggingLight = false;
+        app.canvas.draggingLayer = app.canvas.resizingLayer = app.canvas.draggingLight = false;
         app.overlayEditing.draggingOverlay = app.overlayEditing.resizingOverlay = app.textEditing.draggingText = false;
-        app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.panningDmCamera = app.fogEditing.fogDragging = false;
-        app.canvasMouseDown = false;
+        app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.canvas.panningDmCamera = app.fogEditing.fogDragging = false;
+        app.canvas.canvasMouseDown = false;
         app.textEditing.resizingTextHandle = -1;
         app.wallEditing.draftWall = null;
         app.overlayEditing.draftOverlay = null;
@@ -770,7 +770,7 @@ final class RemoteWorkspaceCoordinator {
     }
 
     boolean remoteWorkspaceGestureInProgress() {
-        return app.interactionInProgress() || app.groupSelection.draggingGroup || app.groupSelection.nudgeStartPositions != null || app.textEditing.editingTextId != null
+        return app.canvas.interactionInProgress() || app.groupSelection.draggingGroup || app.groupSelection.nudgeStartPositions != null || app.textEditing.editingTextId != null
                 || app.overlayEditing.overlayStyleBefore != null
                 || java.util.stream.Stream.of(app.ambientBrightnessSlider, app.lightTintSlider, app.brightCoreSlider,
                         app.weatherIntensitySlider, app.lightningIntervalSlider, app.playerZoomSlider, app.overlayAlphaSlider)
@@ -787,10 +787,10 @@ final class RemoteWorkspaceCoordinator {
         if ((app.tokenEditing.draggingToken || app.tokenEditing.resizingToken || app.tokenEditing.rotatingToken) && app.state.getSelectedTokenId() != null) {
             targets.add("tokens:" + app.state.getSelectedTokenId());
         }
-        if ((app.draggingLayer || app.resizingLayer) && app.state.getSelectedLayer() != null) {
+        if ((app.canvas.draggingLayer || app.canvas.resizingLayer) && app.state.getSelectedLayer() != null) {
             targets.add("imageLayers:" + app.state.getSelectedLayer().getId());
         }
-        if (app.draggingLight && app.state.getSelectedLight() != null) {
+        if (app.canvas.draggingLight && app.state.getSelectedLight() != null) {
             targets.add("lights:" + app.state.getSelectedLight().getId());
             targets.add("fog:geometry");
         }

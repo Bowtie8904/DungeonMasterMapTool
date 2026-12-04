@@ -418,7 +418,7 @@ final class TextEditing {
     void beginTextEdit(DmProject.TextBox box, boolean isNew) {
         commitTextEdit();
         app.fogEditing.roomPreview = null;
-        app.geometryPreviewHover = false;
+        app.canvas.geometryPreviewHover = false;
         editingTextId = box.getId();
         editingTextIsNew = isNew;
         editingTextBefore = isNew ? null : cloneText(box);
@@ -449,7 +449,7 @@ final class TextEditing {
             return;
         }
         app.fogEditing.roomPreview = null;
-        app.geometryPreviewHover = false;
+        app.canvas.geometryPreviewHover = false;
         String id = editingTextId;
         boolean isNew = editingTextIsNew;
         DmProject.TextBox before = editingTextBefore;
@@ -526,10 +526,10 @@ final class TextEditing {
             draggingText = false;
             resizingTextHandle = -1;
             if (app.state.getActiveTool() == EditorTool.TEXT) {
-                app.setActiveTool(EditorTool.SELECT);
+                app.canvas.setActiveTool(EditorTool.SELECT);
             }
         }
-        app.updateCanvasCursor();
+        app.canvas.updateCanvasCursor();
         app.status(visible ? "Text layer shown." : "Text layer hidden for DM and players.");
     }
 

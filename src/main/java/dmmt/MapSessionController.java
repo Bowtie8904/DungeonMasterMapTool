@@ -453,7 +453,7 @@ final class MapSessionController {
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             return;
         }
-        if (!autoSaveEnabled() || app.state.getProjectFile() == null || app.state.isIoBusy() || app.interactionInProgress()
+        if (!autoSaveEnabled() || app.state.getProjectFile() == null || app.state.isIoBusy() || app.canvas.interactionInProgress()
                 || app.groupSelection.nudgeStartPositions != null || !hasUnsavedChanges()) {
             return;
         }

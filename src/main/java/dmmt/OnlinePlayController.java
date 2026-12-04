@@ -375,8 +375,8 @@ final class OnlinePlayController {
                 app.tokenEditing.refreshActorTokenResources(campaign);
                 app.updateOnlineSidebarVisibility();
                 String id = campaign == null ? null : campaign.getId();
-                if (java.util.Objects.equals(app.colorCampaignId, id)) return;
-                app.colorCampaignId = id;
+                if (java.util.Objects.equals(app.canvas.colorCampaignId, id)) return;
+                app.canvas.colorCampaignId = id;
                 app.overlayEditing.overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
                 if (app.overlayColorPicker != null && app.state.getSelectedOverlayId() == null) {
                     app.overlayColorPicker.setValue(Color.web(app.overlayEditing.overlayColor));

@@ -254,9 +254,9 @@ class TokenSupportTest
                 f.canvas.getOnMouseDragged().handle(mouse(f.canvas, MouseEvent.MOUSE_DRAGGED, x, y, false, false));
                 assertEquals(size, f.project.getTokens().getFirst().getSizeTiles());
                 Canvas actual = new Canvas(400, 300), expected = new Canvas(400, 300);
-                invoke(f.app, "drawToolPreview", actual.getGraphicsContext2D());
+                f.app.canvas.drawToolPreview(actual.getGraphicsContext2D());
                 String text = size == 1 ? "1 tiles" : size + " tiles";
-                invoke(f.app, "drawSizeLabel", expected.getGraphicsContext2D(), text, 150.0, 100.0);
+                f.app.canvas.drawSizeLabel(expected.getGraphicsContext2D(), text, 150.0, 100.0);
                 int[] actualPixels = new int[400 * 300], expectedPixels = new int[400 * 300];
                 actual.snapshot(transparent(), null).getPixelReader().getPixels(0, 0, 400, 300,
                         javafx.scene.image.PixelFormat.getIntArgbInstance(), actualPixels, 0, 400);
@@ -714,7 +714,7 @@ class TokenSupportTest
         app.textEditing.textEditor = editor;
         new Scene(new Pane(canvas, panel, editor.node()), 400, 300);
         app.textEditing.initTextEditor();
-        invoke(app, "installDmInteractions");
+        app.canvas.installDmInteractions();
         DmControlApi api = new DmControlApi((ControlVisibility)get(app, "dmControlVisibility"));
         return new Fixture(app, project, canvas, api);
     }

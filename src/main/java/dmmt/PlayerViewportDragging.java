@@ -49,7 +49,7 @@ final class PlayerViewportDragging {
             var bounds = app.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal()));
             right = app.clamp(bounds.getMinX(), 0, right);
         }
-        for (javafx.scene.Node overlay : new javafx.scene.Node[]{app.toolChip, app.imageUnlockBanner, app.onlinePausedBanner,
+        for (javafx.scene.Node overlay : new javafx.scene.Node[]{app.canvas.toolChip, app.imageUnlockBanner, app.onlinePausedBanner,
                 app.multiLevel.levelSwitcher}) {
             if (overlay != null && overlay.isVisible()) {
                 var bounds = app.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
@@ -115,10 +115,10 @@ final class PlayerViewportDragging {
         if (rect == null) {
             return;
         }
-        app.updateHover(x, y);
+        app.canvas.updateHover(x, y);
         var playerCamera = app.state.getProject().getViews().getPlayerCamera();
-        playerCamera.setX(app.hoverWorldX - viewportDragOffsetX + rect.width() / 2.0);
-        playerCamera.setY(app.hoverWorldY - viewportDragOffsetY + rect.height() / 2.0);
+        playerCamera.setX(app.canvas.hoverWorldX - viewportDragOffsetX + rect.width() / 2.0);
+        playerCamera.setY(app.canvas.hoverWorldY - viewportDragOffsetY + rect.height() / 2.0);
     }
 
     void finishPlayerViewportDrag() {
