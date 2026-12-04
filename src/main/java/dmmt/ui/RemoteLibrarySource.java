@@ -526,93 +526,121 @@ final class RemoteLibrarySource implements LibrarySource {
             var richerNodes = remoteListing == null ? java.util.List.<dmmt.remote.RemoteMaps.Node>of() : remoteListing.nodes();
             boolean treeChanged = displayedCatalog == null || !listing.context().equals(displayedCatalog.context())
                     || !listing.nodes().equals(displayedCatalog.nodes()) || !richerNodes.equals(displayedRemoteNodes);
-            boolean currentChanged = displayedCatalog == null || !java.util.Objects.equals(listing.current(), displayedCatalog.current())
-                    || !java.util.Objects.equals(listing.currentLabel(), displayedCatalog.currentLabel());
-            var oldRecents = java.util.List.copyOf(remoteRecents);
-            if (!treeChanged) {
-                remoteRecents.clear();
-                if (remoteListing != null)
-                    remoteListing.recent().stream().map(id -> remoteIds.entrySet().stream()
-                            .filter(entry -> entry.getValue().equals(id)).map(Map.Entry::getKey).findFirst().orElse(null))
-                            .filter(java.util.Objects::nonNull).forEach(remoteRecents::add);
-                remoteCurrent = listing.current() == null ? null : remoteIds.entrySet().stream()
-                        .filter(entry -> entry.getValue().equals(listing.current())).map(Map.Entry::getKey).findFirst().orElse(null);
-                remoteCurrentLabel = listing.currentLabel();
-                displayedCatalog = listing;
-                invalidateStaleCatalogContext();
-                if (currentChanged)
-                    browser.updateCurrentMap();
-                else if (!oldRecents.equals(remoteRecents))
-                    browser.updateRecentList();
-                if (retryRemotePreviews) {
-                    retryRemotePreviews = false;
-                    browser.tree.refresh();
-                    browser.recentList.refresh();
-                }
-                refreshRemoteLevels();
-                if (!remoteCommandPending && remotePreviewRetryAfter.isEmpty() && remotePollingFailures.isEmpty())
-                    browser.catalogStatus.setText(remoteConnection == null ? "Host library is read-only." : "");
-                return;
-            }
-            var entries = new java.util.LinkedHashMap<java.util.UUID, Entry>();
-            var paths = new java.util.HashMap<java.util.UUID, Path>();
-            var oldNodes = new HashMap<>(remoteNodes);
-            remoteIds.clear();
-            remoteEntries.clear();
-            remoteNodes.clear();
-            var richer = new HashMap<java.util.UUID, dmmt.remote.RemoteMaps.Node>();
-            if (remoteListing != null)
-                remoteListing.nodes().forEach(n -> richer.put(n.id(), n));
-            for (var node : listing.nodes())
-            {
-                Path parent = node.parent() == null ? Path.of(".dmmt-remote-library") : paths.get(node.parent());
-                String suffix = switch (node.kind())
-                {
-                    case FOLDER -> "";
-                    case MAP -> ".dmmap";
-                    case MULTILEVEL -> ".dmlevels";
-                };
-                Path path = parent.resolve(node.id() + suffix).toAbsolutePath().normalize();
-                paths.put(node.id(), path);
-                var entry = new Entry(node.kind() == dmmt.remote.RemoteMapCatalog.Kind.FOLDER
-                                      ? MapLibraryService.Kind.FOLDER : MapLibraryService.Kind.MAP, node.name(), path,
-                                      node.kind() == dmmt.remote.RemoteMapCatalog.Kind.FOLDER ? null : path,
-                                      new java.util.ArrayList<>(), richer.containsKey(node.id()) ? richer.get(node.id()).tags() : java.util.List.of());
-                entries.put(node.id(), entry);
-                remoteIds.put(path, node.id());
-                remoteEntries.put(path, entry);
-                if (richer.containsKey(node.id()))
-                    remoteNodes.put(path, richer.get(node.id()));
-                if (node.parent() != null)
-                    entries.get(node.parent()).children().add(entry);
-            }
-            boolean contextChanged = displayedCatalog != null && !listing.context().equals(displayedCatalog.context());
-            browser.thumbnails.entrySet().removeIf(item -> contextChanged || !java.util.Objects.equals(oldNodes.get(item.getKey()), remoteNodes.get(item.getKey())));
-            remotePreviewRequests.keySet().removeIf(key -> {
-                if (!contextChanged && java.util.Objects.equals(oldNodes.get(key), remoteNodes.get(key)))
-                    return false;
-                browser.loadingThumbnails.remove(key);
-                return true;
-            });
-            remotePreviewRetryAfter.keySet().removeIf(key -> contextChanged || !java.util.Objects.equals(oldNodes.get(key), remoteNodes.get(key)));
-            remoteRecents.clear();
-            if (remoteListing != null)
-                remoteListing.recent().stream().map(paths::get).filter(java.util.Objects::nonNull)
-                             .forEach(remoteRecents::add);
-            remoteRoot = entries.get(listing.nodes().getFirst().id());
-            browser.scannedRoot = remoteRoot;
-            remoteCurrent = paths.get(listing.current());
-            remoteCurrentLabel = listing.currentLabel();
-            catalogContext = listing.context();
-            displayedCatalog = listing;
-            displayedRemoteNodes = java.util.List.copyOf(richerNodes);
-            retryRemotePreviews = false;
-            invalidateStaleCatalogContext();
-            browser.rebuildTree();
-            refreshRemoteLevels();
-            if (!remoteCommandPending && remotePreviewRetryAfter.isEmpty() && remotePollingFailures.isEmpty())
-                browser.catalogStatus.setText(remoteConnection == null ? "Host library is read-only." : "");
+            if (treeChanged)
+                rebuildRemoteTree(listing, richerNodes);
+            else
+                updateRemoteListing(listing);
         }));
+    }
+
+    /** Applies a catalog listing whose tree is unchanged: the recent maps, the open map and its levels. */
+    private void updateRemoteListing(dmmt.remote.RemoteMapCatalog.Listing listing)
+    {
+        boolean currentChanged = displayedCatalog == null || !java.util.Objects.equals(listing.current(), displayedCatalog.current())
+                || !java.util.Objects.equals(listing.currentLabel(), displayedCatalog.currentLabel());
+        var oldRecents = java.util.List.copyOf(remoteRecents);
+        remoteRecents.clear();
+        if (remoteListing != null)
+            remoteListing.recent().stream().map(id -> remoteIds.entrySet().stream()
+                    .filter(entry -> entry.getValue().equals(id)).map(Map.Entry::getKey).findFirst().orElse(null))
+                    .filter(java.util.Objects::nonNull).forEach(remoteRecents::add);
+        remoteCurrent = listing.current() == null ? null : remoteIds.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(listing.current())).map(Map.Entry::getKey).findFirst().orElse(null);
+        remoteCurrentLabel = listing.currentLabel();
+        displayedCatalog = listing;
+        invalidateStaleCatalogContext();
+        if (currentChanged)
+            browser.updateCurrentMap();
+        else if (!oldRecents.equals(remoteRecents))
+            browser.updateRecentList();
+        if (retryRemotePreviews) {
+            retryRemotePreviews = false;
+            browser.tree.refresh();
+            browser.recentList.refresh();
+        }
+        refreshRemoteLevels();
+        showIdleStatus();
+    }
+
+    /** Projects a changed catalog listing onto the browser's tree and drops previews of maps that changed. */
+    private void rebuildRemoteTree(dmmt.remote.RemoteMapCatalog.Listing listing,
+                                   java.util.List<dmmt.remote.RemoteMaps.Node> richerNodes)
+    {
+        var paths = new java.util.HashMap<java.util.UUID, Path>();
+        var oldNodes = new HashMap<>(remoteNodes);
+        remoteIds.clear();
+        remoteEntries.clear();
+        remoteNodes.clear();
+        var entries = projectCatalog(listing, paths);
+        boolean contextChanged = displayedCatalog != null && !listing.context().equals(displayedCatalog.context());
+        browser.thumbnails.entrySet().removeIf(item -> contextChanged || !java.util.Objects.equals(oldNodes.get(item.getKey()), remoteNodes.get(item.getKey())));
+        remotePreviewRequests.keySet().removeIf(key -> {
+            if (!contextChanged && java.util.Objects.equals(oldNodes.get(key), remoteNodes.get(key)))
+                return false;
+            browser.loadingThumbnails.remove(key);
+            return true;
+        });
+        remotePreviewRetryAfter.keySet().removeIf(key -> contextChanged || !java.util.Objects.equals(oldNodes.get(key), remoteNodes.get(key)));
+        remoteRecents.clear();
+        if (remoteListing != null)
+            remoteListing.recent().stream().map(paths::get).filter(java.util.Objects::nonNull)
+                         .forEach(remoteRecents::add);
+        remoteRoot = entries.get(listing.nodes().getFirst().id());
+        browser.scannedRoot = remoteRoot;
+        remoteCurrent = paths.get(listing.current());
+        remoteCurrentLabel = listing.currentLabel();
+        catalogContext = listing.context();
+        displayedCatalog = listing;
+        displayedRemoteNodes = java.util.List.copyOf(richerNodes);
+        retryRemotePreviews = false;
+        invalidateStaleCatalogContext();
+        browser.rebuildTree();
+        refreshRemoteLevels();
+        showIdleStatus();
+    }
+
+    /**
+     * Builds the tree entries of a catalog listing under synthetic client paths (never host paths) and fills the
+     * path lookups; returns the entries by node id and records each node's path in {@code paths}.
+     */
+    private Map<java.util.UUID, Entry> projectCatalog(dmmt.remote.RemoteMapCatalog.Listing listing,
+                                                      Map<java.util.UUID, Path> paths)
+    {
+        var entries = new java.util.LinkedHashMap<java.util.UUID, Entry>();
+        var richer = new HashMap<java.util.UUID, dmmt.remote.RemoteMaps.Node>();
+        if (remoteListing != null)
+            remoteListing.nodes().forEach(n -> richer.put(n.id(), n));
+        for (var node : listing.nodes())
+        {
+            Path parent = node.parent() == null ? Path.of(".dmmt-remote-library") : paths.get(node.parent());
+            String suffix = switch (node.kind())
+            {
+                case FOLDER -> "";
+                case MAP -> ".dmmap";
+                case MULTILEVEL -> ".dmlevels";
+            };
+            Path path = parent.resolve(node.id() + suffix).toAbsolutePath().normalize();
+            paths.put(node.id(), path);
+            var entry = new Entry(node.kind() == dmmt.remote.RemoteMapCatalog.Kind.FOLDER
+                                  ? MapLibraryService.Kind.FOLDER : MapLibraryService.Kind.MAP, node.name(), path,
+                                  node.kind() == dmmt.remote.RemoteMapCatalog.Kind.FOLDER ? null : path,
+                                  new java.util.ArrayList<>(), richer.containsKey(node.id()) ? richer.get(node.id()).tags() : java.util.List.of());
+            entries.put(node.id(), entry);
+            remoteIds.put(path, node.id());
+            remoteEntries.put(path, entry);
+            if (richer.containsKey(node.id()))
+                remoteNodes.put(path, richer.get(node.id()));
+            if (node.parent() != null)
+                entries.get(node.parent()).children().add(entry);
+        }
+        return entries;
+    }
+
+    /** Clears the status line once no command, preview retry or polling failure is outstanding. */
+    private void showIdleStatus()
+    {
+        if (!remoteCommandPending && remotePreviewRetryAfter.isEmpty() && remotePollingFailures.isEmpty())
+            browser.catalogStatus.setText(remoteConnection == null ? "Host library is read-only." : "");
     }
 
     boolean remoteActionUnavailable()
