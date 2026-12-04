@@ -5,7 +5,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Storage-only references; the wire representation remains a complete character sheet. */
@@ -55,8 +58,8 @@ final class SheetReferences {
      * entry is gone still refuses the sheet ({@link MissingReference}): it may come back, and the stored content is only there.
      */
     static List<RemovedFeatures.Removed> resolve(ObjectNode sheet, List<ObjectNode> files) throws IOException {
-        List<RemovedFeatures.Removed> removed = new java.util.ArrayList<>();
-        java.util.Map<ObjectNode, String> dropped = new java.util.LinkedHashMap<>();
+        List<RemovedFeatures.Removed> removed = new ArrayList<>();
+        Map<ObjectNode, String> dropped = new LinkedHashMap<>();
         for (String list : LISTS) for (JsonNode node : sheet.path(list)) {
             if (!(node instanceof ObjectNode row) || !(row.get("catalog") instanceof ObjectNode link)
                     || !link.has(FIELDS) && !link.has(BASELINES)) continue;

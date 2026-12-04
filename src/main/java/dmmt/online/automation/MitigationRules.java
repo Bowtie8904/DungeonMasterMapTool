@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -54,7 +55,7 @@ public final class MitigationRules {
                     }
                     case "choose" -> {
                         // The host clears one Stress for "stress" and gains one Hope otherwise (v1's recoveryChoice).
-                        List<String> ids = new java.util.ArrayList<>();
+                        List<String> ids = new ArrayList<>();
                         for (JsonNode choice1 : step.path("options")) ids.add(choice1.path("id").asText());
                         if (!ids.equals(List.of("hope", "stress"))) throw unsupported();
                         option.put("recoveryChoice", true);

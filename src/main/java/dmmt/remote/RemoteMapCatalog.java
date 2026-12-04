@@ -1,17 +1,18 @@
 package dmmt.remote;
 
 import dmmt.log.Log;
-
 import dmmt.service.MapLibraryService;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -53,7 +54,7 @@ public final class RemoteMapCatalog implements AutoCloseable {
                     || current != null && nodes.stream().noneMatch(node -> node.id().equals(current) && node.kind() != Kind.FOLDER)) {
                 throw new IllegalArgumentException("Invalid host map catalog state.");
             }
-            var depths = new java.util.HashMap<UUID, Integer>();
+            var depths = new HashMap<UUID, Integer>();
             for (var node : nodes) {
                 int depth = node.parent() == null ? 0 : depths.get(node.parent()) + 1;
                 if (depth > 25) throw new IllegalArgumentException("Host map catalog is too deep.");
@@ -111,7 +112,7 @@ public final class RemoteMapCatalog implements AutoCloseable {
     }
 
     private Listing scan(Source captured) {
-        if (closed) throw new java.util.concurrent.CancellationException("Host map catalog closed before scanning.");
+        if (closed) throw new CancellationException("Host map catalog closed before scanning.");
         try {
             var nodes = new ArrayList<Node>();
             var current = new UUID[1];

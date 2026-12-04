@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -104,7 +105,7 @@ final class RepostedRolls {
         if (label != null) copy.put("label", label);
         if (consequence != null)
             copy.putObject("featureRoll").put("name", sourceName).put("result", total)
-                    .put("consequence", TextTemplates.format(consequence, java.util.Map.of("result", total)));
+                    .put("consequence", TextTemplates.format(consequence, Map.of("result", total)));
         return copy;
     }
 

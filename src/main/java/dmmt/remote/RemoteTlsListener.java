@@ -1,19 +1,20 @@
 package dmmt.remote;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSocket;
+import dmmt.log.Log;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
 
 /** Explicitly started, single-connection listener; caller owns the background accept/read workers. */
 public final class RemoteTlsListener implements AutoCloseable {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteTlsListener.class);
+    private static final Log LOG = Log.of(RemoteTlsListener.class);
     private final ServerSocket server;
     private final SSLContext context;
     private final String build;

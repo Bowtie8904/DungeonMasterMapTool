@@ -1,6 +1,7 @@
 package dmmt.audio;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,7 +22,7 @@ public class AudioCategory {
     public static final String DEFAULT_ICON = "mdi2m-music-note";
 
     @Builder.Default
-    private String id = java.util.UUID.randomUUID().toString();
+    private String id = UUID.randomUUID().toString();
     @Builder.Default
     private String name = "New category";
     /** {@code #RRGGBB}; the icon is tinted with it everywhere. */

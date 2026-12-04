@@ -5,18 +5,21 @@ import dmmt.service.BatchImportService;
 import dmmt.service.Dd2vttImportService;
 import dmmt.service.MapExportService;
 import dmmt.service.MapLibraryService;
+import dmmt.service.MapTagService;
 import dmmt.service.MultiLevelService;
 import dmmt.service.ProjectService;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /** Worker-only import/export of explicitly uploaded objects, never peer-selected host source paths. */
@@ -106,7 +109,7 @@ public final class RemoteMapFiles {
                 Path target = parent.resolve(input.name()).normalize();
                 if (!target.startsWith(staging) || !used.add(target)) throw new IOException("Two imported sources have the same destination name.");
                 Files.createDirectories(parent);
-                try (var output = Files.newOutputStream(target, java.nio.file.StandardOpenOption.CREATE_NEW)) {
+                try (var output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
                     store.transferTo(actual.sha256(), output);
                 }
                 LOG.info("Received uploaded map source '{}' ({} bytes)", RemoteSessionServer.safe(input.name()), actual.size());
@@ -133,7 +136,7 @@ public final class RemoteMapFiles {
                 Files.createDirectories(map.getParent());
                 try {
                     var imported = new Dd2vttImportService().importToProject(sources.getFirst(), map.getParent());
-                    new dmmt.service.MapTagService(library, projects).applyKnownTags(imported, sources.getFirst());
+                    new MapTagService(library, projects).applyKnownTags(imported, sources.getFirst());
                     projects.save(map, imported);
                     LOG.info("Imported map '{}' from an uploaded file", RemoteSessionServer.safe(request.name()));
                     return new BatchImportService.Result(List.of(map), List.of(), 1);
@@ -174,7 +177,7 @@ public final class RemoteMapFiles {
         int entries = 0;
         byte[] buffer = new byte[65536];
         try (var zip = new ZipInputStream(Files.newInputStream(source))) {
-            java.util.zip.ZipEntry entry;
+            ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (++entries > 65536) throw new IOException("Map pack contains too many files.");
                 String name = entry.getName().replace('\\', '/');

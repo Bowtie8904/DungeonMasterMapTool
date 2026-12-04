@@ -2,16 +2,21 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.TextTemplates;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,7 +32,7 @@ import static dmmt.online.automation.ValueType.*;
 final class AutomationValidator {
     static final int MAX_EXPANDED_STEPS = 10000;
     static final int MAX_WORKFLOW_DEPTH = 32;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final List<String> DECLARATIONS = List.of("resource", "bindPool", "counter", "state");
     /** Host-read marker steps (task G3f). */
     private static final List<String> HOST_MARKERS = List.of("tokenLight", "tokenMovement");
@@ -130,15 +135,15 @@ final class AutomationValidator {
 
     private static final class Declarations {
         /** Local resource IDs: declared resources and pool bindings. */
-        final Set<String> resources = new java.util.LinkedHashSet<>();
+        final Set<String> resources = new LinkedHashSet<>();
         /** Pool bindings by local ID. */
         final Map<String, Binding> bindings = new LinkedHashMap<>();
         /** Pools this source shares through its own resources. */
-        final Set<String> pools = new java.util.LinkedHashSet<>();
-        final Set<String> counters = new java.util.LinkedHashSet<>();
+        final Set<String> pools = new LinkedHashSet<>();
+        final Set<String> counters = new LinkedHashSet<>();
         final Map<String, ValueType> states = new LinkedHashMap<>();
         final Map<String, Set<String>> entities = new LinkedHashMap<>();
-        final Set<String> modes = new java.util.LinkedHashSet<>();
+        final Set<String> modes = new LinkedHashSet<>();
     }
 
     /** {@code inventory} is null inside templates, where it is unknown. */
@@ -231,7 +236,7 @@ final class AutomationValidator {
                 : "event".equals(triggerType) ? ("rest.started".equals(text(trigger, "event")) ? List.of("rest", "extraMoves", "reroll", "cast")
                         : "rest.move".equals(text(trigger, "event")) ? List.of("rest", "move", "bonus") : List.of("rest"))
                 : List.of("rest", "additional", "afterRefresh", "table", "craft", "forage");
-        java.util.Iterator<String> fields = step.fieldNames();
+        Iterator<String> fields = step.fieldNames();
         while (fields.hasNext()) {
             String field = fields.next();
             if (!"type".equals(field) && !allowed.contains(field))
@@ -355,7 +360,7 @@ final class AutomationValidator {
         };
     }
 
-    private static void walk(List<JsonNode> steps, java.util.function.Consumer<JsonNode> visit) {
+    private static void walk(List<JsonNode> steps, Consumer<JsonNode> visit) {
         for (JsonNode step : steps) {
             visit.accept(step);
             nested(step).forEach(children -> walk(children, visit));
@@ -584,7 +589,7 @@ final class AutomationValidator {
             }
             walk(steps, step -> {
                 if ("createEntity".equals(type(step))) {
-                    Set<String> stats = declared.entities.computeIfAbsent(text(step, "kind"), k -> new java.util.LinkedHashSet<>());
+                    Set<String> stats = declared.entities.computeIfAbsent(text(step, "kind"), k -> new LinkedHashSet<>());
                     step.get("stats").fieldNames().forEachRemaining(stats::add);
                 } else if ("setMode".equals(type(step))) {
                     declared.modes.add(text(step, "group"));
@@ -759,12 +764,12 @@ final class AutomationValidator {
         }
         // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
         if (present(presentation, "noReport")
-                && (!presentation.get("noReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
+                && (!presentation.get("noReport").equals(BooleanNode.TRUE)
                     || !"action".equals(triggerType) && !("roll".equals(triggerType) && "after".equals(text(trigger, "phase")))))
             throw reject(path + "/presentation/noReport", "presentation", "noReport must be true and only applies to action and after-roll rules");
         // Task Z5: an after-roll rule may report only its own lines too (Zone of Protection's activation).
         if (present(presentation, "explicitReport")
-                && (!presentation.get("explicitReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
+                && (!presentation.get("explicitReport").equals(BooleanNode.TRUE)
                     || !"action".equals(triggerType) && !("roll".equals(triggerType) && "after".equals(text(trigger, "phase")))))
             throw reject(path + "/presentation/explicitReport", "presentation", "explicitReport must be true and only applies to action and after-roll rules");
         if (present(presentation, "confirm") && !userInvoked(trigger))
@@ -1369,7 +1374,7 @@ final class AutomationValidator {
             if (trigger != null && "roll".equals(type(trigger)) && "after".equals(text(trigger, "phase")) && "repostRoll".equals(type(step)))
                 throw reject(path, "context", "repostRoll posts the roll in chat again, which the host does only from a rule's own steps, not from a template");
             if (trigger != null && "roll".equals(type(trigger)) && "after".equals(text(trigger, "phase")) && "editDice".equals(type(step))
-                    && java.util.regex.Pattern.compile("\\bparams\\b").matcher(step.path("roll").path("expr").asText("")).find())
+                    && Pattern.compile("\\bparams\\b").matcher(step.path("roll").path("expr").asText("")).find())
                 throw reject(path, "context", "editDice of a roll passed into a template can change the roll in chat, which the host applies only from a rule's own steps");
             if ("call".equals(type(step))) templateContext(text(step, "template"), trigger, path, inventory);
             nested(step).forEach(children -> visitTemplate(children, trigger, path, inventory));
@@ -1673,17 +1678,17 @@ final class AutomationValidator {
                         throw reject(at + "/damageDie", "bounds", "damageDie must be a whole number from 2 to 1000");
                     if (present(step, "multiplier") && !Js.numberEquals(step.get("multiplier"), 2))
                         throw reject(at + "/multiplier", "value", "multiplier must be 2");
-                    if (present(step, "magic") && !step.get("magic").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                    if (present(step, "magic") && !step.get("magic").equals(BooleanNode.TRUE))
                         throw reject(at + "/magic", "value", "magic must be true when present");
-                    if (present(step, "maximizeDie") && !step.get("maximizeDie").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                    if (present(step, "maximizeDie") && !step.get("maximizeDie").equals(BooleanNode.TRUE))
                         throw reject(at + "/maximizeDie", "value", "maximizeDie must be true when present");
-                    if (present(step, "combo") && !step.get("combo").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                    if (present(step, "combo") && !step.get("combo").equals(BooleanNode.TRUE))
                         throw reject(at + "/combo", "value", "combo must be true when present");
-                    if (present(step, "matchingDice") && !step.get("matchingDice").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                    if (present(step, "matchingDice") && !step.get("matchingDice").equals(BooleanNode.TRUE))
                         throw reject(at + "/matchingDice", "value", "matchingDice must be true when present");
                     if (present(step, "linkedDamage")) value(step.get("linkedDamage"), at + "/linkedDamage", context, NUMBER);
                     if (present(step, "rerollBelow")) value(step.get("rerollBelow"), at + "/rerollBelow", context, NUMBER);
-                    if (present(step, "critical") && (!step.get("critical").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
+                    if (present(step, "critical") && (!step.get("critical").equals(BooleanNode.TRUE)
                             || !present(step, "proficiency")))
                         throw reject(at + "/critical", "value", "critical must be true and requires proficiency");
                     boolean any = false;

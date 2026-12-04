@@ -9,8 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -111,7 +113,7 @@ public class MapExportService {
         if (tops.isEmpty()) {
             throw new IOException("\"" + pack.getFileName() + "\" does not contain any maps.");
         }
-        java.util.Map<String, Path> destinations = new java.util.LinkedHashMap<>();
+        Map<String, Path> destinations = new LinkedHashMap<>();
         try {
             for (String top : tops.stream().sorted().toList()) {
                 Path dir = library.uniqueNewMapFile(folder, top).getParent();

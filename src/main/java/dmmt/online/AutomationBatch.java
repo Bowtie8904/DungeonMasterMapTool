@@ -3,24 +3,41 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.CompanionDeclarations;
+import dmmt.online.automation.Js;
+import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.automation.SavedAutomationState;
+import dmmt.online.automation.SourceAutomation;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.stream.StreamSupport;
 
 /**
  * Validates and replays the host-supported subset of a staged automation workflow.
  * The caller supplies deep copies of the acting and target sheets; no host state is mutated here.
  */
 final class AutomationBatch {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     /** A shared pool key: a pool ID, optionally after a Copycat borrowed card's {@code Copycat/<card>/} prefix. */
-    /** A pool ID, a Copycat borrowed card's prefixed pool ID, or (task Z1) a mirror {@code source:<actor>:<pool>} of another character's pool. */
-    private static final java.util.regex.Pattern POOL_KEY = java.util.regex.Pattern.compile(
+    /** A pool ID, a Copycat borrowed card's prefixed pool ID, or a mirror {@code source:<actor>:<pool>} of another character's pool. */
+    private static final Pattern POOL_KEY = Pattern.compile(
             "(?:Copycat/[^/]{1,240}/)?[A-Za-z0-9_-]{1,128}|source:[A-Za-z0-9_-]{1,200}:[A-Za-z0-9_-]{1,128}");
     static final int MAX_OPERATIONS = 1000;
     static final int MAX_BATCH_BYTES = 512 * 1024;
@@ -34,9 +51,9 @@ final class AutomationBatch {
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
             "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly");
-    /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
+    /** The effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
-    /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
+    /** The most slots one recorded permanent grant adds, and the most a track holds after it. */
     static final int MAX_PERMANENT_GRANT = 100;
     static final int MAX_TRACK_SLOTS = 1000;
 
@@ -55,11 +72,11 @@ final class AutomationBatch {
     }
 
     /**
-     * {@code reposted}: new roll messages of {@code repostRoll} operations (task H1), without id and time, which the caller posts
+     * {@code reposted}: new roll messages of {@code repostRoll} operations, without id and time, which the caller posts
      * after the batch's own messages in the same store transaction.
-     * {@code countdowns}: the GM countdowns the batch starts (task I5 {@code startCountdown}), in order; the caller adds them to
+     * {@code countdowns}: the GM countdowns the batch starts ({@code startCountdown}), in order; the caller adds them to
      * the session with new IDs in the batch's store transaction. {@code hostRolls}: the chat rolls the host rolls and posts with
-     * the batch (task I5 {@code hostRoll}).
+     * the batch ({@code hostRoll}).
      */
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
@@ -73,7 +90,7 @@ final class AutomationBatch {
     }
 
     /**
-     * Task Z2 ({@code rerollRestDie}, v1 {@code restReroll}): the die {@code die} of the rest report {@code message} rerolled by the
+     * The die {@code die} of the rest report {@code message} rerolled by the
      * sheet to {@code rolled}, which showed {@code previous}. The caller checks the stored report (its die not rerolled yet and still
      * showing {@code previous}, else 409) and applies the higher value to it and to the resting character's track in the batch's
      * transaction.
@@ -81,39 +98,39 @@ final class AutomationBatch {
     record RestReroll(String source, long messageId, long messageTs, int die, String expression, int previous, int rolled) { }
 
     /**
-     * Task I6 ({@code replaceAncestry}): the acting character's ancestry becomes {@code ancestry}, keeping only its feature
+     * The acting character's ancestry becomes {@code ancestry}, keeping only its feature
      * {@code feature}. The batch checks that the ancestry and kept feature the run read are still the saved sheet's; the caller,
      * which holds the served ancestry catalog, replaces the heritage rows in the batch's transaction ({@code AncestryReplacement}).
      */
     record AncestryChange(String source, String ancestry, String feature) { }
 
     /**
-     * Task K1: the help a batch gives (the {@code helpAlly} operation of a help rule): the rule's source, the ally, the rule's own
+     * The help a batch gives (the {@code helpAlly} operation of a help rule): the rule's source, the ally, the rule's own
      * die and Spellcast restriction, and the Hope the rule's run spent before it. The caller gives the ally the help effect (the die
      * raised by the helper's help declarations), the helper's Evasion and the Help an Ally announcement in the batch's transaction.
      */
     record Help(String source, String ally, int die, boolean spellcastOnly, int hopeSpent) { }
 
     /**
-     * Task I5: a chat roll the host rolls and posts with the batch ({@code requestChatRoll {host: true}}): {@code count} dice of
+     * A chat roll the host rolls and posts with the batch ({@code requestChatRoll {host: true}}): {@code count} dice of
      * {@code sides} plus {@code bonus}, a damage roll when {@code damage} is set, labelled {@code label}, with the card line
      * {@code consequence} ({@code {result}} becomes the total, {@code {fear}} the GM's Fear after the batch), from {@code source}.
      */
     record HostRoll(String source, String label, int count, int sides, int bonus, String damage, String consequence) { }
 
     /**
-     * Task J3 (`borrowCard`): the acting character's card row {@code source} borrows the card {@code card} (printed level
+     * The acting character's card row {@code source} borrows the card {@code card} (printed level
      * {@code level}, at most {@code maxLevel}) of the character {@code actor}. The caller, which holds the campaign and the catalog,
      * checks the lender and the card against its own data and installs the copy in the batch's store transaction.
      */
     record Borrowing(String source, String actor, String card, int level, int maxLevel) { }
 
-    /** Task I5: a countdown a batch starts at {@code start}, named {@code name} (1-100 characters without control characters). */
+    /** A countdown a batch starts at {@code start}, named {@code name} (1-100 characters without control characters). */
     record NewCountdown(String name, int start) { }
     /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
     /**
-     * Task G3c: a change of the inviting character's Hope or gold whose applied amount differs from the amount the claimant's report
-     * line names (the live sheet capped it). Task TX2a: the host rebuilds that report line from these fields (TextTemplates), it does
+     * A change of the inviting character's Hope or gold whose applied amount differs from the amount the claimant's report
+     * line names (the live sheet capped it). The host rebuilds that report line from these fields (TextTemplates), it does
      * not edit the shown text.
      */
     record InviterGain(String track, String operation, int reported, int applied, int index) {
@@ -121,7 +138,7 @@ final class AutomationBatch {
     }
 
     /**
-     * Task TX4: a claimant's report line {@code reported} that states a change of the inviting character's track the live sheet applied
+     * A claimant's report line {@code reported} that states a change of the inviting character's track the live sheet applied
      * differently, and the line {@code applied} restated from the report step's template and values with the applied amount (the
      * report operation's {@code template}, {@code values} and {@code changes}), never by editing the shown text.
      */
@@ -133,21 +150,21 @@ final class AutomationBatch {
     }
 
     /**
-     * A report's invitation (task G3b2), resolved against the batch's runs: the inviting run's source key and name, its rule's
-     * {@code invite} and the claim rules it names (read through the source's v2 automation, P4). The caller attaches them to the
-     * report's chat message as v1's {@code actionBenefits}.
+     * A report's invitation, resolved against the batch's runs: the inviting run's source key and name, its rule's
+     * {@code invite} and the claim rules it names (read through the source's v2 automation). The caller attaches them to the
+     * report's chat message as its {@code actionBenefits}.
      */
     record Invite(String source, String name, String rule, JsonNode invite, List<JsonNode> claims) { }
 
     /**
-     * A claim batch (task G3b2): the acting character claims a benefit of another character's chat report. {@code sourceActorId}
+     * A claim batch: the acting character claims a benefit of another character's chat report. {@code sourceActorId}
      * is the inviting character; {@code rules}, {@code kind} and {@code name} are the claim rules the host stored with the report
      * (validated v2 automation) and their source's kind and name, which the batch's workflow source must declare. The batch may
      * change the claimant's own tracks and effects and, beside them, hp, stress, armor and hope of the inviting character
-     * (task G3c); effects it applies come from the inviting character.
+     *; effects it applies come from the inviting character.
      */
-    record Claim(String sourceActorId, dmmt.online.automation.SourceAutomation.V2 rules, String kind, String name) { }
-    /** The inviting character tracks a claim {@code change} may mark or gain (task G3c); the validator checks the same set. */
+    record Claim(String sourceActorId, SourceAutomation.V2 rules, String kind, String name) { }
+    /** The inviting character tracks a claim {@code change} may mark or gain; the validator checks the same set. */
     private static final Set<String> CLAIM_SOURCE_TRACKS = Set.of("hp", "stress", "armor", "hope");
     private static final Set<String> CLAIM_OPERATIONS = Set.of("spend", "change", "applyEffect", "removeEffect", "report", "roll");
     static final int MAX_MESSAGES = 20;
@@ -161,53 +178,53 @@ final class AutomationBatch {
      * character and {@code identity} the roll's host-derived identity (`RollIdentity`), which audiences and scopes are checked
      * against.
      */
-    record PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
-                      java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others,
-                      Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read, String rollerId, JsonNode identity,
+    record PostedRoll(ObjectNode roll, SourceAutomation.V2 rules, int maxDice, Random random,
+                      Function<String, SourceAutomation.V2> others,
+                      Map<String, Optional<SourceAutomation.V2>> read, String rollerId, JsonNode identity,
                       boolean otherPlayer) {
         /**
-         * {@code otherPlayer} (task K8, audience {@code otherPlayer}): the roll's poster ({@code fromId}) is not the acting character's
+         * {@code otherPlayer} (audience {@code otherPlayer}): the roll's poster ({@code fromId}) is not the acting character's
          * owner, as the caller decides from the campaign; false where the caller does not know.
          */
-        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
-                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others,
-                   Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read, String rollerId, JsonNode identity) {
+        PostedRoll(ObjectNode roll, SourceAutomation.V2 rules, int maxDice, Random random,
+                   Function<String, SourceAutomation.V2> others,
+                   Map<String, Optional<SourceAutomation.V2>> read, String rollerId, JsonNode identity) {
             this(roll, rules, maxDice, random, others, read, rollerId, identity, false);
         }
 
-        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
-                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others, String rollerId, JsonNode identity,
+        PostedRoll(ObjectNode roll, SourceAutomation.V2 rules, int maxDice, Random random,
+                   Function<String, SourceAutomation.V2> others, String rollerId, JsonNode identity,
                    boolean otherPlayer) {
-            this(roll, rules, maxDice, random, others, new java.util.HashMap<>(), rollerId, identity, otherPlayer);
+            this(roll, rules, maxDice, random, others, new HashMap<>(), rollerId, identity, otherPlayer);
         }
 
-        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random) {
+        PostedRoll(ObjectNode roll, SourceAutomation.V2 rules, int maxDice, Random random) {
             this(roll, rules, maxDice, random, key -> null);
         }
 
-        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
-                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others) {
+        PostedRoll(ObjectNode roll, SourceAutomation.V2 rules, int maxDice, Random random,
+                   Function<String, SourceAutomation.V2> others) {
             this(roll, rules, maxDice, random, others, roll.path("actorId").asText(""),
                     RollIdentity.derive(MAPPER.createObjectNode(), roll, Set.of()));
         }
 
-        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
+        PostedRoll(ObjectNode roll, SourceAutomation.V2 rules, int maxDice, Random random,
                    String rollerId, JsonNode identity) {
             this(roll, rules, maxDice, random, key -> null, rollerId, identity);
         }
 
-        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
-                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others, String rollerId, JsonNode identity) {
-            this(roll, rules, maxDice, random, others, new java.util.HashMap<>(), rollerId, identity);
+        PostedRoll(ObjectNode roll, SourceAutomation.V2 rules, int maxDice, Random random,
+                   Function<String, SourceAutomation.V2> others, String rollerId, JsonNode identity) {
+            this(roll, rules, maxDice, random, others, new HashMap<>(), rollerId, identity);
         }
 
         /**
          * The validated v2 automation of a run's source: the workflow source's, or another declared source's, read once per
          * batch (its step nodes are what the batch counts step usage by).
          */
-        dmmt.online.automation.SourceAutomation.V2 rulesOf(String source, String workflowSource) {
+        SourceAutomation.V2 rulesOf(String source, String workflowSource) {
             if (source.equals(workflowSource)) return rules;
-            return read.computeIfAbsent(source, key -> java.util.Optional.ofNullable(others.apply(key))).orElse(null);
+            return read.computeIfAbsent(source, key -> Optional.ofNullable(others.apply(key))).orElse(null);
         }
     }
 
@@ -257,7 +274,7 @@ final class AutomationBatch {
     /**
      * @param posted         the roll already in chat that the batch changes, or null
      * @param disabledActors the session's disabled actor IDs ({@link CharacterSheetRules#disabledActors}), which decide
-     *                       whether a Copycat borrowed card is active when shared pool writes are checked (task N2)
+     *                       whether a Copycat borrowed card is active when shared pool writes are checked
      */
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
                         Set<String> disabledActors) {
@@ -283,15 +300,15 @@ final class AutomationBatch {
      */
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
                         Set<String> disabledActors, CatalogSpells catalogSpells,
-                        java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource) {
+                        Function<String, SourceAutomation.V2> rulesOfSource) {
         return apply(request, actorId, sheets, fear, posted, disabledActors, catalogSpells, rulesOfSource, null);
     }
 
-    /** @param claim a claim batch's inviting character and source (task G3b2), or null for an ordinary batch */
+    /** @param claim a claim batch's inviting character and source, or null for an ordinary batch */
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
                         Set<String> disabledActors, CatalogSpells catalogSpells,
-                        java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource, Claim claim) {
-        // Task TX2b: the label (the rule's, shown as the report title when the client sends no reports) is required, never defaulted.
+                        Function<String, SourceAutomation.V2> rulesOfSource, Claim claim) {
+        // The label (the rule's, shown as the report title when the client sends no reports) is required, never defaulted.
         closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs", "claim"),
                 Set.of("version", "actorId", "source", "rule", "sources", "operations", "label"));
         if (request.has("claim") != (claim != null))
@@ -324,7 +341,7 @@ final class AutomationBatch {
         List<Run> runs = runs(request, operations.size(), sourceKey, ruleId, label, sourceMetadata, actorId);
         if (messages != null) {
             final PostedRoll roll = posted;
-            java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> reader = claim != null ? key -> null
+            Function<String, SourceAutomation.V2> reader = claim != null ? key -> null
                     : roll != null ? key -> roll.rulesOf(key, sourceKey) : rulesOfSource;
             messages = resolveFollowUps(messages, runs, sourceKey, sourceName, sourceMetadata, reader, actorId);
             messages = resolveInvites(messages, runs, sourceKey, sourceName, sourceMetadata, reader, actorId);
@@ -332,7 +349,7 @@ final class AutomationBatch {
         // G2b: every run of an after-roll rule claims the roll in chat, all in its one featureUses list, so two runs that share a
         // claim or claim group reject the batch; a batch whose runs include one must name the roll.
         for (Run run : runs) {
-            dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+            SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
                     : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
             if (!isAfterRollRule(runRules, run.rule())) continue;
             if (posted == null || !request.has("roll"))
@@ -340,24 +357,24 @@ final class AutomationBatch {
             claimRoll(posted, runRules, run.source(), run.rule(), actorId);
         }
 
-        Set<String> changed = new java.util.LinkedHashSet<>();
-        // Task K8: effects this batch applied; a replaceSourceEverywhere sweep removes only effects held before the batch, so one
-        // batch can apply the caster's effect to several characters (v1 swept once before applying to every target).
-        Set<String> appliedEffects = new java.util.HashSet<>();
-        Set<String> stockChanged = new java.util.LinkedHashSet<>();
-        // Inventory rows a consumeItem emptied: like v1's useConsumableUnit they leave the sheet once the whole batch applied.
+        Set<String> changed = new LinkedHashSet<>();
+        // Effects this batch applied; a replaceSourceEverywhere sweep removes only effects held before the batch, so one
+        // batch can apply the caster's effect to several characters (swept once before applying to every target).
+        Set<String> appliedEffects = new HashSet<>();
+        Set<String> stockChanged = new LinkedHashSet<>();
+        // Inventory rows a consumeItem emptied leave the sheet once the whole batch applied.
         List<Object[]> emptied = new ArrayList<>();
         List<String> reports = new ArrayList<>();
         List<List<String>> postedReports = new ArrayList<>();
-        // Task G3c: {staged, applied} Hope of a claim's gain for the inviting character, when its live sheet capped it differently.
+        // {staged, applied} Hope of a claim's gain for the inviting character, when its live sheet capped it differently.
         List<InviterGain> inviterGains = new ArrayList<>();
         List<LineCorrection> lineCorrections = new ArrayList<>();
-        // Task H1: rolls the batch posts again without some of their dice (repostRoll).
+        // Rolls the batch posts again without some of their dice (repostRoll).
         List<ObjectNode> reposted = new ArrayList<>();
         for (int r = 0; r < runs.size(); r++) postedReports.add(new ArrayList<>());
         Map<String, Double> sourceResources = new LinkedHashMap<>();
         // Step usage per (source, rule) across the whole batch: a rule repeated in several runs shares its allowances.
-        Map<String, Map<JsonNode, Integer>> stepUsesByRule = new java.util.HashMap<>();
+        Map<String, Map<JsonNode, Integer>> stepUsesByRule = new HashMap<>();
         int nextFear = fear;
         List<NewCountdown> countdowns = new ArrayList<>();
         List<HostRoll> hostRolls = new ArrayList<>();
@@ -377,7 +394,7 @@ final class AutomationBatch {
             }
             Run run = runs.get(runIndex);
             Map<JsonNode, Integer> stepUses = stepUsesByRule.computeIfAbsent(run.source() + "\n" + run.rule(),
-                    key -> new java.util.IdentityHashMap<>());
+                    key -> new IdentityHashMap<>());
             List<String> runPosted = postedReports.get(runIndex);
             if (!op.isObject()) reject(400, "Operation " + i + " must be an object.", actorId);
             String type = text(op.path("type"), "operations/" + i + "/type", 1, 80);
@@ -395,8 +412,8 @@ final class AutomationBatch {
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
                             Set.of("type", "operation", "requested", "before", "after"));
-                    // Task I5: the GM's Fear is shared state other players change all the time, so a gain or clear applies to the
-                    // live pool, as v1's host did (it gave Fear up to the maximum and refused to remove more Fear than the pool
+                    // The GM's Fear is shared state other players change all the time, so a gain or clear applies to the
+                    // live pool (it gives Fear up to the maximum and refuses to remove more Fear than the pool
                     // holds), instead of requiring the pool the browser read. `before` and `after` are the browser's view only.
                     int before = boundedInt(op.path("before"), "Fear before", 0, Campaign.MAX_FEAR, actorId);
                     int amount = boundedInt(op.path("requested"), "Fear amount", 0, 1000000, actorId);
@@ -452,7 +469,7 @@ final class AutomationBatch {
                 }
                 case "setState" -> {
                     boolean clear = op.has("clear");
-                    // Task N2: {clear: true} removes the value of an optional state instead of setting one.
+                    // {clear: true} removes the value of an optional state instead of setting one.
                     if (clear) closed(op, Set.of("type", "source", "state", "clear"), Set.of("type", "source", "state", "clear"));
                     else closed(op, Set.of("type", "source", "state", "value"), Set.of("type", "source", "state", "value"));
                     String key = sourceKey(op, sourceMetadata, actorId);
@@ -462,7 +479,7 @@ final class AutomationBatch {
                     ObjectNode states = map(record, "state", actorId);
                     if (clear && (!op.path("clear").isBoolean() || !op.path("clear").booleanValue()))
                         reject(400, "A state clear must be {\"clear\": true}.", actorId);
-                    // Task N2: only the workflow's own runnable v2 source writes its declared state, with the declared type;
+                    // Only the workflow's own runnable v2 source writes its declared state, with the declared type;
                     // clear only an optional state.
                     try {
                         CharacterSheetRules.stateWrite(sheet, nextFear, disabledActors, key, run.source(), id, clear, op.path("value"));
@@ -494,10 +511,10 @@ final class AutomationBatch {
                         String id = text(op.path("id"), "effect id", 1, 300);
                         JsonNode definition = op.path("effect");
                         validateEffect(definition, actorId);
-                        // Task Z1: the host creates an itemHolder grant's item, so only an action rule of the run's own source that
+                        // The host creates an itemHolder grant's item, so only an action rule of the run's own source that
                         // applies that grant may give it (as a help or ancestry step).
                         if ("itemHolder".equals(definition.path("linked").path("to").asText())) {
-                            dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                            SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
                                     : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
                             if (claim != null || !key.equals(run.source())
                                     || !declaresLinkedItem(runRules, run.rule(), definition.path("key").asText()))
@@ -515,23 +532,23 @@ final class AutomationBatch {
                         if (effectSource.isBlank())
                             reject(400, "An effect's source must be declared with a name.", actorId);
                         effect.put("source", effectSource);
-                        // A claimed benefit's effect comes from the inviting character, as v1's claim names its caster.
+                        // A claimed benefit's effect comes from the inviting character, its caster.
                         effect.put("sourceActorId", claim == null ? actorId : claim.sourceActorId());
                         effect.put("sourceKey", key);
-                        // Task J1: the replacement weapon is generated (no attachments, not unequipped, the character's own).
+                        // The replacement weapon is generated (no attachments, not unequipped, the character's own).
                         if (effect.path("weapon") instanceof ObjectNode weapon) weapon.put("generated", "effect");
                         if (!op.path("params").isObject() || op.path("params").size() > 1000)
                             reject(400, "Effect parameters must be an object with at most 1000 entries.", actorId);
                         validateBoundedJson(op.path("params"), 0, actorId);
                         effect.set("params", op.path("params").deepCopy());
-                        // Task K8: the caster's earlier effect leaves the holder too, also where the sheet could not see it (an
-                        // NPC token is known by identity only), as v1's sweep included the target.
+                        // The caster's earlier effect leaves the holder too, also where the sheet could not see it (an
+                        // NPC token is known by identity only), the target included.
                         if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
                             removeCasterEffects(target, effect.path("key").asText(), key, effect.path("sourceActorId").asText(), appliedEffects);
                         rejectStackConflict(effects, effect, actorId);
                         effects.add(effect);
                         appliedEffects.add(id);
-                        // Task K8 (v1 exclusiveSource): the caster's effect of this key and source leaves every other character
+                        // The caster's effect of this key and source leaves every other character
                         // the batch holds (the caller loads every active character's saved sheet that holds one); the runtime
                         // replaced it on the holder only (as replaceSource), so the other characters' copies are the host's.
                         if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
@@ -548,7 +565,7 @@ final class AutomationBatch {
                                 Set.of("replaced", "removed", "mode changed", "holder removed"), actorId);
                         ArrayNode effects = array(target, "effects");
                         int index = findEffect(effects, id);
-                        // A v1 effect has no key: the browser runtime reads it by its name (dispatch.ts), so the host does too.
+                        // An effect without a key is read by its name, as the browser runtime reads it (dispatch.ts).
                         if (index < 0 || !key.equals(effectKey(effects.get(index))))
                             reject(409, "The effect changed while this workflow was running. Reopen the action and try again.", actorId);
                         JsonNode effect = effects.get(index);
@@ -556,8 +573,8 @@ final class AutomationBatch {
                             reject(403, "Only the DM can remove this managed effect.", actorId);
                         if (PERMANENT.equals(effect.path("until").asText()))
                             reject(403, "A permanent effect can only be removed in sheet edit mode.", actorId);
-                        // Task K8: another character's effect may also go when this batch replaces it, putting an effect of the same
-                        // key on the same character (v1's host replaced a unique effect of any caster by name).
+                        // Another character's effect may also go when this batch replaces it, putting an effect of the same
+                        // key on the same character (a unique effect of any caster is replaced by name).
                         if (!actorId.equals(targetId) && !actorId.equals(effect.path("sourceActorId").asText())
                                 && !replacedLater(operations, i, targetId, key))
                             reject(403, "You can remove only effects created by this character from another character.", actorId);
@@ -579,14 +596,14 @@ final class AutomationBatch {
                     changed.add(actorId);
                 }
                 case "replaceAncestry" -> {
-                    // Task I6: checked here against the saved sheet; the caller replaces the rows from its ancestry catalog.
+                    // Checked here against the saved sheet; the caller replaces the rows from its ancestry catalog.
                     if (claim != null) reject(400, "A claim cannot replace the ancestry.", actorId);
                     closed(op, Set.of("type", "source", "ancestry", "feature", "from"), Set.of("type", "source", "ancestry", "feature", "from"));
                     String key = sourceKey(op, sourceMetadata, actorId);
                     // Only an action rule of the run's own source that declares the step may replace the ancestry (as a help step's):
                     // the host's save check keeps free ancestry changes to testing characters (CharacterSheetRules).
                     if (!key.equals(run.source())) reject(400, "An ancestry replacement must come from the source of its rule.", actorId);
-                    dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                    SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
                             : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
                     if (!declaresStep(runRules, run.rule(), "replaceAncestry"))
                         reject(403, "This rule cannot replace the ancestry.", actorId);
@@ -605,30 +622,30 @@ final class AutomationBatch {
                     changed.add(actorId);
                 }
                 case "refreshUses" -> {
-                    // Task Z2 (v1 refreshUses): the acting character's spent uses of a short (or also a long) rest's periods are
-                    // cleared on every other source: the v1 usage map and every saved counter, legacy mirrors included.
+                    // The acting character's spent uses of a short (or also a long) rest's periods are
+                    // cleared on every other source: the legacy usage map and every saved counter, legacy mirrors included.
                     if (claim != null) reject(400, "A claim cannot refresh uses.", actorId);
                     closed(op, Set.of("type", "source", "through", "refreshed"), Set.of("type", "source", "through", "refreshed"));
                     String key = sourceKey(op, sourceMetadata, actorId);
                     if (!key.equals(run.source())) reject(400, "A use refresh must come from the source of its rule.", actorId);
                     String through = oneOf(op.path("through"), "refresh period", Set.of("short", "long"), actorId);
                     boundedInt(op.path("refreshed"), "refreshed uses", 0, 1000000, actorId);
-                    dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                    SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
                             : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
                     if (!declaresStep(runRules, run.rule(), "refreshUses", "through", through))
                         reject(403, "This rule cannot refresh uses.", actorId);
                     Set<String> periods = "long".equals(through) ? Set.of("shortRest", "rest", "longRest") : Set.of("shortRest", "rest");
                     ObjectNode sheet = sheets.get(actorId);
-                    // The running source keeps its own use, as v1 skips the acting key and the browser its legacy key.
+                    // The running source keeps its own use, under its legacy key as in the browser.
                     String own = legacyUsageKey(sourceMetadata.get(key));
                     if (sheet.get("usage") instanceof ObjectNode usage)
-                        for (String id : dmmt.online.automation.Js.keys(usage))
+                        for (String id : Js.keys(usage))
                             if (periods.contains(usage.path(id).path("per").asText()) && !id.equals(own)) usage.remove(id);
-                    dmmt.online.automation.SavedAutomationState.resetCounters(sheet, periods, key);
+                    SavedAutomationState.resetCounters(sheet, periods, key);
                     changed.add(actorId);
                 }
                 case "restoreUse" -> {
-                    // Task Z5 (v1 Invigoration's restore): one spent limited use (a v1 usage entry or a v2 counter of a rest, scene
+                    // One spent limited use (a legacy usage entry or a v2 counter of a rest, scene
                     // or session period) of the acting character or of another character loaded into the batch is restored, only from
                     // a rule of the run's source that declares the step, and only while the live sheet still shows the uses listed.
                     if (claim != null) reject(400, "A claim cannot restore uses.", actorId);
@@ -636,7 +653,7 @@ final class AutomationBatch {
                             Set.of("type", "source", "holder", "key", "used", "name"));
                     String key = sourceKey(op, sourceMetadata, actorId);
                     if (!key.equals(run.source())) reject(400, "A use restore must come from the source of its rule.", actorId);
-                    dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                    SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
                             : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
                     if (!declaresAnyStep(runRules, run.rule(), "restoreUse")) reject(403, "This rule cannot restore uses.", actorId);
                     String holder = text(op.path("holder"), "use holder", 1, 300);
@@ -657,7 +674,7 @@ final class AutomationBatch {
                     changed.add(holder);
                 }
                 case "rerollRestDie" -> {
-                    // Task Z2 (v1 restReroll): checked against the stored rest report and applied by the caller.
+                    // Checked against the stored rest report and applied by the caller.
                     if (claim != null || posted != null) reject(400, "A rest die reroll is a batch of its own.", actorId);
                     closed(op, Set.of("type", "source", "message", "die", "expression", "previous", "rolled", "kept"),
                             Set.of("type", "source", "message", "die", "expression", "previous", "rolled", "kept"));
@@ -679,18 +696,18 @@ final class AutomationBatch {
                     restRerolls.add(new RestReroll(key, message.path("id").asLong(), message.path("ts").asLong(), die, expression, previous, rolled));
                 }
                 case "startCountdown" -> {
-                    // Task I5: a GM countdown of the session, added by the caller with a new ID in the batch's transaction.
+                    // A GM countdown of the session, added by the caller with a new ID in the batch's transaction.
                     if (claim != null) reject(400, "A claim cannot start a countdown.", actorId);
                     closed(op, Set.of("type", "source", "name", "start"), Set.of("type", "source", "name", "start"));
                     sourceKey(op, sourceMetadata, actorId);
                     String name = text(op.path("name"), "countdown name", 1, 1000).replaceAll("\\p{Cntrl}", " ").strip();
                     if (name.isEmpty()) reject(400, "A countdown needs a name.", actorId);
-                    // As v1's Mass Disguise, a long name is clipped to the countdown's 100 characters.
+                    // A long name is clipped to the countdown's 100 characters.
                     int start = boundedInt(op.path("start"), "countdown start", 1, 100, actorId);
                     countdowns.add(new NewCountdown(name.substring(0, Math.min(100, name.length())).strip(), start));
                 }
                 case "borrowCard" -> {
-                    // Task J3: the caller installs the card; here only the operation's shape and its source are checked.
+                    // The caller installs the card; here only the operation's shape and its source are checked.
                     if (claim != null) reject(400, "A claim cannot borrow a card.", actorId);
                     closed(op, Set.of("type", "source", "actor", "card", "level", "maxLevel"),
                             Set.of("type", "source", "actor", "card", "level", "maxLevel"));
@@ -705,7 +722,7 @@ final class AutomationBatch {
                     borrowings.add(new Borrowing(source, lender, card, level, maxLevel));
                 }
                 case "hostRoll" -> {
-                    // Task I5: a chat roll the host rolls and posts in the batch's transaction, after its Fear and costs applied.
+                    // A chat roll the host rolls and posts in the batch's transaction, after its Fear and costs applied.
                     if (claim != null) reject(400, "A claim cannot post a host roll.", actorId);
                     closed(op, Set.of("type", "source", "label", "count", "sides", "bonus", "damage", "consequence"),
                             Set.of("type", "source", "label", "count", "sides"));
@@ -755,7 +772,7 @@ final class AutomationBatch {
             }
         }
         for (Object[] used : emptied) {
-            if (((ObjectNode) used[0]).path("inventory") instanceof com.fasterxml.jackson.databind.node.ArrayNode rows)
+            if (((ObjectNode) used[0]).path("inventory") instanceof ArrayNode rows)
                 for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i) == used[1] && rows.get(i).path("qty").asInt() == 0) rows.remove(i);
         }
         for (String id : changed) {
@@ -771,13 +788,13 @@ final class AutomationBatch {
     }
 
     /**
-     * Task TX4: a report operation's structured form ({@code template}, its {@code values} and {@code changes}: placeholder -> how many
+     * A report operation's structured form ({@code template}, its {@code values} and {@code changes}: placeholder -> how many
      * operations back the {@code change} it states is), checked to fill to the operation's text. When a stated change is a gain of the
      * inviting character the live sheet applied differently, the line restated with the applied amount.
      */
-    private static java.util.Optional<LineCorrection> reportCorrection(JsonNode op, int index, JsonNode operations, String reported,
+    private static Optional<LineCorrection> reportCorrection(JsonNode op, int index, JsonNode operations, String reported,
                                                                       List<InviterGain> inviterGains, String actorId) {
-        if (!op.has("template") && !op.has("values") && !op.has("changes")) return java.util.Optional.empty();
+        if (!op.has("template") && !op.has("values") && !op.has("changes")) return Optional.empty();
         String template = text(op.path("template"), "report template", 0, 1000);
         ObjectNode values = object(op.path("values"), "report values");
         ObjectNode changes = object(op.path("changes"), "report changes");
@@ -798,18 +815,18 @@ final class AutomationBatch {
                     differs = true;
                 }
         }
-        return differs ? java.util.Optional.of(new LineCorrection(reported, TextTemplates.format(template, applied))) : java.util.Optional.empty();
+        return differs ? Optional.of(new LineCorrection(reported, TextTemplates.format(template, applied))) : Optional.empty();
     }
 
     /**
-     * Task K1: checks a {@code helpAlly} operation, which only a help rule's own step produces: its run's rule must be an action rule
+     * Checks a {@code helpAlly} operation, which only a help rule's own step produces: its run's rule must be an action rule
      * of the run's (host-resolved v2) source with a {@code helpAlly} step of the same die and Spellcast restriction, the ally must be
      * another active character with a saved sheet (loaded into the batch), and a batch helps once. The Hope the run spent on its own
      * Hope track before the step is the help's Hope cost (the announcement and the helper's Evasion read it).
      */
     private static Help help(JsonNode op, JsonNode operations, int runStart, int index, Run run, Map<String, ObjectNode> sheets,
                              Map<String, SourceMeta> metadata, PostedRoll posted, String workflowSource,
-                             java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource,
+                             Function<String, SourceAutomation.V2> rulesOfSource,
                              boolean claim, boolean first, String actorId) {
         if (claim) reject(400, "A claim cannot help an ally.", actorId);
         closed(op, Set.of("type", "source", "die", "spellcastOnly", "ally"), Set.of("type", "source", "die", "ally"));
@@ -824,11 +841,11 @@ final class AutomationBatch {
         if (ally.equals(actorId)) reject(400, "Choose an active ally with a saved player character sheet.", actorId);
         targetSheet(sheets, ally, actorId);
         if (!first) reject(400, "A batch helps one ally at a time.", actorId);
-        dmmt.online.automation.SourceAutomation.V2 rules = posted != null ? posted.rulesOf(run.source(), workflowSource)
+        SourceAutomation.V2 rules = posted != null ? posted.rulesOf(run.source(), workflowSource)
                 : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
         if (rulesOfSource != null || posted != null) {
             boolean authorized = false;
-            if (rules != null) for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action")) {
+            if (rules != null) for (SourceAutomation.Rule rule : rules.rules("action")) {
                 if (!rule.id().equals(run.rule())) continue;
                 for (JsonNode step : rule.steps())
                     if ("helpAlly".equals(step.path("type").asText()) && step.path("die").asInt() == die
@@ -890,7 +907,7 @@ final class AutomationBatch {
             }
             ObjectNode followUp = null;
             if (node.has("followUp")) {
-                // Task G2e: {rule}, resolved against the batch's runs and their sources' v2 rules by resolveFollowUps.
+                // {rule}, resolved against the batch's runs and their sources' v2 rules by resolveFollowUps.
                 ObjectNode requested = object(node.path("followUp"), "report follow-up");
                 closed(requested, Set.of("rule", "source"), Set.of("rule", "source"));
                 followUp = MAPPER.createObjectNode().put("rule", localId(requested.path("rule"), "follow-up rule", actorId))
@@ -898,10 +915,10 @@ final class AutomationBatch {
             }
             Invite invite = null;
             if (node.has("invite")) {
-                // Task G3b2: {rule, source}, resolved against the batch's runs and their sources' v2 rules by resolveInvites.
+                // {rule, source}, resolved against the batch's runs and their sources' v2 rules by resolveInvites.
                 ObjectNode requested = object(node.path("invite"), "report invitation");
                 closed(requested, Set.of("rule", "source", "maxClaims"), Set.of("rule", "source"));
-                // Task K9: the run's value of an expression-valued invite.maxClaims (0 offers no claim); resolveInvites takes it
+                // The run's value of an expression-valued invite.maxClaims (0 offers no claim); resolveInvites takes it
                 // only for such a rule.
                 ObjectNode limit = null;
                 if (requested.has("maxClaims")) {
@@ -919,15 +936,15 @@ final class AutomationBatch {
     }
 
     /**
-     * A report's chat follow-up (task G2e, v1 followUpAction and chatDamage): {@code {rule, source}} names the run that produced the
-     * report by its source; a run of the batch from that source whose rule (read through its source's v2 automation, P4) declares
+     * A report's chat follow-up : {@code {rule, source}} names the run that produced the
+     * report by its source; a run of the batch from that source whose rule (read through its source's v2 automation) declares
      * {@code followUp} equal to the requested rule, which must be a chat-visible action rule of the same source. Two instances
-     * whose rules declare the same follow-up therefore each get their own source. The resolved follow-up is v1's {@code actionFollowUp} shape {name, id, label} plus the v2 source key
+     * whose rules declare the same follow-up therefore each get their own source. The resolved follow-up is the {@code actionFollowUp} wire shape {name, id, label} plus the v2 source key
      * and rule ID; the client's button runs that rule.
      */
     private static List<Message> resolveFollowUps(List<Message> messages, List<Run> runs, String workflowSource, String workflowName,
                                                   Map<String, SourceMeta> metadata,
-                                                  java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOf,
+                                                  Function<String, SourceAutomation.V2> rulesOf,
                                                   String actorId) {
         if (messages.stream().noneMatch(message -> message.followUp() != null)) return messages;
         List<Message> out = new ArrayList<>();
@@ -938,10 +955,10 @@ final class AutomationBatch {
             ObjectNode resolved = null;
             for (Run run : runs) {
                 if (!run.source().equals(source)) continue;
-                dmmt.online.automation.SourceAutomation.V2 rules = rulesOf == null ? null : rulesOf.apply(run.source());
+                SourceAutomation.V2 rules = rulesOf == null ? null : rulesOf.apply(run.source());
                 if (rules == null) continue;
                 JsonNode declaring = null, target = null;
-                for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules()) {
+                for (SourceAutomation.Rule rule : rules.rules()) {
                     if (rule.id().equals(run.rule())) declaring = rule.node();
                     if (rule.id().equals(id)) target = rule.node();
                 }
@@ -961,12 +978,12 @@ final class AutomationBatch {
     }
 
     /**
-     * A report's invitation (task G3b2): {@code {rule, source}} names the run that produced the report; that run's rule (read through
-     * its source's v2 automation, P4) must declare {@code invite}, whose claim rules of the same source are resolved here.
+     * A report's invitation: {@code {rule, source}} names the run that produced the report; that run's rule (read through
+     * its source's v2 automation) must declare {@code invite}, whose claim rules of the same source are resolved here.
      */
     private static List<Message> resolveInvites(List<Message> messages, List<Run> runs, String workflowSource, String workflowName,
                                                 Map<String, SourceMeta> metadata,
-                                                java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOf,
+                                                Function<String, SourceAutomation.V2> rulesOf,
                                                 String actorId) {
         if (messages.stream().noneMatch(message -> message.invite() != null)) return messages;
         List<Message> out = new ArrayList<>();
@@ -977,11 +994,11 @@ final class AutomationBatch {
             Invite resolved = null;
             for (Run run : runs) {
                 if (!run.source().equals(source) || !run.rule().equals(id)) continue;
-                dmmt.online.automation.SourceAutomation.V2 rules = rulesOf == null ? null : rulesOf.apply(run.source());
+                SourceAutomation.V2 rules = rulesOf == null ? null : rulesOf.apply(run.source());
                 if (rules == null) continue;
                 JsonNode declaring = null;
                 Map<String, JsonNode> byId = new LinkedHashMap<>();
-                for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules()) {
+                for (SourceAutomation.Rule rule : rules.rules()) {
                     byId.put(rule.id(), rule.node());
                     if (rule.id().equals(id)) declaring = rule.node();
                 }
@@ -998,7 +1015,7 @@ final class AutomationBatch {
                 if (claims == null) continue;
                 String name = run.source().equals(workflowSource) ? workflowName : metadata.get(run.source()).name();
                 JsonNode spec = declaring.path("invite");
-                // Task K9: an expression-valued claim limit is the run's value, which the report carries (the host trusts it, as it
+                // An expression-valued claim limit is the run's value, which the report carries (the host trusts it, as it
                 // trusts the run's other staged values); a literal limit is the rule's own.
                 JsonNode requested = message.invite().invite();
                 if (spec.path("maxClaims").isObject()) {
@@ -1017,7 +1034,7 @@ final class AutomationBatch {
     }
 
     /**
-     * The source declaration of a claim batch (task G3b2): exactly the workflow source, the inviting character's source as the
+     * The source declaration of a claim batch: exactly the workflow source, the inviting character's source as the
      * report stored it (kind and name). The claimant holds no state of it, so its expected record is null and nothing of it is
      * written.
      */
@@ -1032,7 +1049,7 @@ final class AutomationBatch {
         if (!kind.equals(claim.kind()) || !name.equals(claim.name()))
             reject(400, "The declared source does not match the claimed benefit's source.", actorId);
         boolean found = false;
-        for (dmmt.online.automation.SourceAutomation.Rule rule : claim.rules().rules())
+        for (SourceAutomation.Rule rule : claim.rules().rules())
             if (rule.id().equals(ruleId) && "claim".equals(rule.triggerType())) found = true;
         if (!found) reject(403, "That benefit is not a claim of its source.", actorId);
         Map<String, SourceMeta> metadata = new LinkedHashMap<>();
@@ -1041,7 +1058,7 @@ final class AutomationBatch {
     }
 
     /**
-     * A claim batch (task G3b2) runs one claim rule for the claimant: it changes only the claimant's own core tracks and effects
+     * A claim batch runs one claim rule for the claimant: it changes only the claimant's own core tracks and effects
      * (the operations a claim rule's steps produce), names no roll in chat and has no other runs.
      */
     private static void checkClaimOperations(JsonNode request, JsonNode operations, String actorId, String sourceActorId) {
@@ -1052,7 +1069,7 @@ final class AutomationBatch {
             if (type.equals("spend") || type.equals("change")) {
                 JsonNode ref = op.path("resource").path("resource");
                 boolean own = ref.has("track") && actorId.equals(ref.path("actor").asText());
-                // Task G3c: a claim's change may also mark or gain a track of the character that posted the report.
+                // A claim's change may also mark or gain a track of the character that posted the report.
                 String operation = op.path("operation").asText("");
                 boolean inviter = type.equals("change") && ref.has("track") && !actorId.equals(sourceActorId)
                         && sourceActorId.equals(ref.path("actor").asText()) && CLAIM_SOURCE_TRACKS.contains(ref.path("track").asText())
@@ -1118,7 +1135,7 @@ final class AutomationBatch {
                     if (key.equals("effect:" + id) && !name.equals(effect.path("name").asText()))
                         reject(400, "The declared source name does not match the character sheet.", actorId);
                     // An effect-granted feature is named by the sheet, never by the client.
-                    var feature = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("effect:" + id) + "/feature:([0-9]{1,3})").matcher(key);
+                    var feature = Pattern.compile(Pattern.quote("effect:" + id) + "/feature:([0-9]{1,3})").matcher(key);
                     if (nestedNames && feature.matches()) {
                         JsonNode row = effect.path("features").path(Integer.parseInt(feature.group(1)));
                         if (!row.isObject()) reject(400, "The automation effect feature is no longer on the character sheet.", actorId);
@@ -1144,14 +1161,14 @@ final class AutomationBatch {
                 || key.contains("/training:") && !kind.equals("training")
                 || key.contains("/feature:") && !kind.equals("effectFeature"))
             reject(400, "The declared source kind does not match the character sheet.", actorId);
-        if (!key.equals(root) && !key.matches(java.util.regex.Pattern.quote(root)
+        if (!key.equals(root) && !key.matches(Pattern.quote(root)
                 + "(?:/spell:[^/]{1,240}|/borrowed|/training:[A-Za-z0-9_-]{1,128}|/feature:[0-9]{1,3})+"))
             reject(400, "Invalid nested automation source key.", actorId);
         if (nestedNames && !key.equals(root)) {
             // A nested source (a spell, a borrowed card) is named by the sheet row it reaches, never by the client.
             JsonNode owner = row;
             String nested = key.substring(root.length());
-            var segments = java.util.regex.Pattern.compile("/(spell:[^/]{1,240}|borrowed|training:[A-Za-z0-9_-]{1,128}|feature:[0-9]{1,3})")
+            var segments = Pattern.compile("/(spell:[^/]{1,240}|borrowed|training:[A-Za-z0-9_-]{1,128}|feature:[0-9]{1,3})")
                     .matcher(nested);
             while (owner != null && segments.find()) {
                 String segment = segments.group(1);
@@ -1235,7 +1252,7 @@ final class AutomationBatch {
                     "companionStress"), actorId);
             track = true;
         } else if (ref.has("pool")) {
-            // A shared pool (task N1): the character-level value in the sheet's resources map, keyed by pool ID or by
+            // A shared pool: the character-level value in the sheet's resources map, keyed by pool ID or by
             // a Copycat borrowed card's prefixed pool ID.
             closed(ref, Set.of("actor", "pool"), Set.of("actor", "pool"));
             target = text(ref.path("pool"), "pool", 1, 300);
@@ -1261,7 +1278,7 @@ final class AutomationBatch {
         double maximum;
         boolean corePool = track && (target.equals("scars") || target.equals("permanentHp"));
         if (corePool) {
-            // Ownerless core pools (task N1): scars count against the Hope total, permanent HP against the HP slots.
+            // Ownerless core pools: scars count against the Hope total, permanent HP against the HP slots.
             JsonNode value = sheet.path(target);
             current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, target + " value", actorId);
             maximum = target.equals("scars") ? DeathMoves.hopeTotal(sheet)
@@ -1270,14 +1287,14 @@ final class AutomationBatch {
             if (target.equals("permanentHp") && !"mark".equals(op.path("operation").asText()))
                 reject(400, "Permanently marked HP can only be marked.", actorId);
         } else if (track && target.equals("companionStress")) {
-            // Task J2: the companion's Stress (the sheet's companion.stress), while a source declares a companion and it exists.
+            // The companion's Stress (the sheet's companion.stress), while a source declares a companion and it exists.
             JsonNode stress = sheet.path("companion").path("stress");
-            if (dmmt.online.automation.CompanionDeclarations.rules(sheet) == null || !stress.isObject())
+            if (CompanionDeclarations.rules(sheet) == null || !stress.isObject())
                 reject(400, "This character has no companion.", actorId);
             current = finiteNumber(stress.path("on"), "companion Stress value", actorId);
             maximum = finiteNumber(stress.path("slots"), "companion Stress maximum", actorId);
         } else if (track && target.equals("gold")) {
-            // Gold (task N2): the character's coins, an amount without a maximum (absent or null is 0).
+            // Gold: the character's coins, an amount without a maximum (absent or null is 0).
             JsonNode value = sheet.path("gold");
             current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, "gold value", actorId);
             maximum = Double.POSITIVE_INFINITY;
@@ -1287,11 +1304,11 @@ final class AutomationBatch {
             current = finiteNumber(value.path("on"), field + " value", actorId);
             maximum = finiteNumber(value.path("slots"), field + " maximum", actorId);
         } else if (pool) {
-            // Task N2: only a pool this character's runnable v2 sources declare or bind with write access, defined by an
+            // Only a pool this character's runnable v2 sources declare or bind with write access, defined by an
             // active source, can change. Its value is the saved number, else the definition's initial value (an unusable
             // saved value rejects), and its capacity is the definition's maximum within its group's groupMax room. The
             // check reads the sheet as this batch has changed it so far.
-            dmmt.online.automation.PassiveStatFold.PoolWrite write;
+            PassiveStatFold.PoolWrite write;
             try {
                 write = CharacterSheetRules.poolWrite(sheet, fear, disabledActors, target, workflowSource);
             } catch (IllegalArgumentException e) {
@@ -1309,8 +1326,8 @@ final class AutomationBatch {
             if (Math.abs(current) > 1_000_000) reject(400, "Source resource values must be within +/-1000000.", actorId);
             maximum = Double.POSITIVE_INFINITY;
         }
-        // Task G3c: a claim's change of the inviting character is applied to its live sheet (the claimant staged it from the
-        // invitation's snapshot, which later changes of the character leave behind), as v1's claim reads the caster's current sheet.
+        // A claim's change of the inviting character is applied to its live sheet (the claimant staged it from the
+        // invitation's snapshot, which later changes of the character leave behind): the caster's current sheet.
         boolean foreign = claimSource != null && !targetActor.equals(actorId) && targetActor.equals(claimSource);
         if (!foreign && Double.compare(current, before) != 0)
             reject(409, "The resource changed while this workflow was running. Reopen the action and try again.", actorId);
@@ -1336,14 +1353,14 @@ final class AutomationBatch {
                 if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
                 next = amount;
             } else if (operation.equals("gain") && !track && maximum != Double.POSITIVE_INFINITY) {
-                // As v1 and the browser runtime: a gain sets min(capacity, before + n), lowering a value above the capacity.
+                // As the browser runtime: a gain sets min(capacity, before + n), lowering a value above the capacity.
                 next = Math.min(maximum, current + amount);
             } else {
                 // A mark that does not fit the inviting character's track is refused, not capped: the claimant has paid for all of it.
                 if (foreign && !lowers && !amountTrack && amount > Math.max(0, maximum - current))
                     reject(409, "The inviting character has only " + (long) Math.max(0, maximum - current) + " free " + target
                             + " to mark. Reopen the claim and try again.", actorId);
-                // Clearing HP stops at the healing floor (permanently marked HP and locked HP), as v1 and the browser runtime do.
+                // Clearing HP stops at the healing floor (permanently marked HP and locked HP), as the browser runtime does.
                 double floor = track && target.equals("hp") && operation.equals("clear") ? Math.min(current, DeathMoves.hpHealingFloor(sheet)) : 0;
                 next = lowers ? current - Math.min(amount, current - floor)
                         : current + Math.min(amount, Math.max(0, maximum - current));
@@ -1363,7 +1380,7 @@ final class AutomationBatch {
             } else if (target.equals("scars")) {
                 sheet.put("scars", (int) next);
             } else if (target.equals("companionStress")) {
-                // As v1's syncCompanion: a companion whose last Stress slot is marked becomes unavailable until the next long rest.
+                // A companion whose last Stress slot is marked becomes unavailable until the next long rest.
                 ObjectNode companion = (ObjectNode) sheet.get("companion");
                 ((ObjectNode) companion.get("stress")).put("on", (int) next);
                 if (next >= companion.path("stress").path("slots").asDouble()) companion.put("unavailable", true);
@@ -1376,13 +1393,13 @@ final class AutomationBatch {
                 ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
                 trackNode.put("on", (int) next);
             }
-            // The death-state follow-up of v1's syncDeathState: scars cross out Hope slots, the HP floor holds, and
+            // The death-state follow-up: scars cross out Hope slots, the HP floor holds, and
             // unconscious/spectral effects end (setting spectralBlocked) when the HP they need is gone.
             if (target.equals("hp") || target.equals("scars") || target.equals("permanentHp")) DeathMoves.sync(sheet);
             changed.add(targetActor);
         } else if (pool) {
             checkAfter(op.path("after"), next, "resource", actorId);
-            // Task N2: pool values are whole numbers from 0 to the pool's capacity, as the runtime stages them.
+            // Pool values are whole numbers from 0 to the pool's capacity, as the runtime stages them.
             if (!isWhole(before) || !isWhole(amount) || !isWhole(next) || next < 0 || next > maximum && next > current)
                 reject(400, "Shared pool values must be whole numbers within the pool's maximum and group room.", actorId);
             sourceResources.put(resourceKey, next);
@@ -1530,7 +1547,7 @@ final class AutomationBatch {
                 }
             }
             case "rollReward" -> {
-                // Task I8: an alternative reward closes the roll's one reward claim in this batch's transaction, under the checks of the
+                // An alternative reward closes the roll's one reward claim in this batch's transaction, under the checks of the
                 // standard claim (OnlineSessionServer.handleRollReward): the roller's own successful duality roll with Hope, not critical.
                 closed(op, Set.of("type", "source", "instead"), Set.of("type", "source", "instead"));
                 if (!op.path("instead").isBoolean() || !op.path("instead").booleanValue())
@@ -1559,7 +1576,7 @@ final class AutomationBatch {
                             PostedRollEdits.rerollDualityDie(roll, each, label, posted.maxDice(), posted.random(), reports);
                     }
                     case "extraDie" -> {
-                        // Task G2e (v1 extraHopeDie): the host rolls an extra Hope or Fear die and keeps the higher one.
+                        // The host rolls an extra Hope or Fear die and keeps the higher one.
                         if (op.has("value")) reject(400, "An extra die takes no value.", actorId);
                         String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear"), actorId);
                         PostedRollEdits.extraDualityDie(roll, die, label, posted.maxDice(), posted.random(), reports);
@@ -1570,9 +1587,9 @@ final class AutomationBatch {
             case "editDice" -> {
                 closed(op, Set.of("type", "source", "from", "operation", "dice", "values", "anyPool"), Set.of("type", "source", "from", "operation", "dice"));
                 if (!"event-roll".equals(op.path("from").asText())) reject(400, "Only the roll that triggered the rule can be edited in chat.", actorId);
-                // Task I4b: an edit whose step allows any die (anyPool, v1's luck charm) may change Combo Strike and subtracted dice too;
+                // An edit whose step allows any die (anyPool) may change Combo Strike and subtracted dice too;
                 // the authorizing step matched it, so the rule declares it.
-                if (op.has("anyPool") && !op.path("anyPool").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                if (op.has("anyPool") && !op.path("anyPool").equals(BooleanNode.TRUE))
                     reject(400, "anyPool must be true when present.", actorId);
                 boolean anyPool = op.path("anyPool").asBoolean(false);
                 String edit = oneOf(op.path("operation"), "dice edit", Set.of("reroll", "double", "set"), actorId);
@@ -1592,10 +1609,10 @@ final class AutomationBatch {
                 int previous = roll.path("total").asInt();
                 int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, anyPool, posted.maxDice(), posted.random(),
                         reports, detail -> anyPool || !PostedRollEdits.isComboEntry(roll, detail));
-                // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it, as in v1.
+                // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it.
                 delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
                 roll.put("total", Math.addExact(previous, delta));
-                // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped (as v1 does after an edit).
+                // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped.
                 HelpAllyRules.refreshPool(roll);
                 reports.add(TextCatalog.sharedText("report.rollTotal", Map.of("before", previous, "after", roll.path("total").asInt())));
             }
@@ -1608,7 +1625,7 @@ final class AutomationBatch {
     }
 
     /**
-     * Task I8: marks the posted roll's one reward claim used by an alternative reward, under the standard claim's checks (the same
+     * Marks the posted roll's one reward claim used by an alternative reward, under the standard claim's checks (the same
      * messages as {@code OnlineSessionServer.handleRollReward}): a duality roll that supports claims and was not claimed yet, not a
      * reaction roll, with valid Hope and Fear dice, that came out with Hope and not critical (the standard claim's Stress clearing
      * of a critical has no alternative). The roller is the acting character: an alternative reward is a {@code self} rule.
@@ -1635,7 +1652,7 @@ final class AutomationBatch {
     }
 
     /**
-     * Task H1 (multi-target dice): the roll in chat the batch names, posted again as a new roll without the dice a
+     * The roll in chat the batch names, posted again as a new roll without the dice a
      * {@code repostRoll} step of the run's after-roll rule chose ({@link RepostedRolls}). Authorized like a change of that roll: the
      * rule must have a repostRoll step with that many dice and the same literal label and consequence. The client chose the dice
      * (client-trusted, as roll operations are); the host builds the roll from its own stored copy and rolls nothing.
@@ -1649,7 +1666,7 @@ final class AutomationBatch {
         if (!"event-roll".equals(op.path("from").asText())) reject(400, "Only the roll that triggered the rule can be posted again.", actorId);
         if (!op.path("dice").isArray() || op.path("dice").isEmpty() || op.path("dice").size() > 100)
             reject(400, "Select dice of the roll in chat.", actorId);
-        // Maximized dice of an option-tagged entry are addressed after the faces (task H1, RepostedRolls).
+        // Maximized dice of an option-tagged entry are addressed after the faces (RepostedRolls).
         int faces = posted.roll().path("rolls").size() + RepostedRolls.maximizedCount(posted.roll());
         if (faces == 0) reject(400, "The roll in chat has no dice to remove.", actorId);
         List<Integer> dice = new ArrayList<>();
@@ -1686,11 +1703,11 @@ final class AutomationBatch {
      * `scope` the weapon identity the host derived for the roll (`RollIdentity`). Conditions stay with the client, under
      * the roll trust boundary.
      */
-    private static dmmt.online.automation.SourceAutomation.Rule afterRollRule(dmmt.online.automation.SourceAutomation.V2 rules,
+    private static SourceAutomation.Rule afterRollRule(SourceAutomation.V2 rules,
                                                                               PostedRoll posted, String ruleId, String actorId) {
         if (rules == null) reject(403, "Only an automation v2 rule can use a roll in chat this way.", actorId);
-        dmmt.online.automation.SourceAutomation.Rule rule = null;
-        for (dmmt.online.automation.SourceAutomation.Rule candidate : rules.rules())
+        SourceAutomation.Rule rule = null;
+        for (SourceAutomation.Rule candidate : rules.rules())
             if (candidate.id().equals(ruleId)) rule = candidate;
         JsonNode trigger = rule == null ? MAPPER.missingNode() : rule.node().path("trigger");
         if (rule == null || !"roll".equals(trigger.path("type").asText()) || !"after".equals(trigger.path("phase").asText()))
@@ -1700,7 +1717,7 @@ final class AutomationBatch {
             reject(403, "This feature only applies to your own character's roll.", actorId);
         if ("ally".equals(audience) && actorId.equals(posted.rollerId()))
             reject(403, "This feature only applies to another character's roll.", actorId);
-        // Task K8: v1 otherPlayerOnly ("This feature only applies to another player's roll.").
+        // Audience otherPlayer ("This feature only applies to another player's roll.").
         if ("otherPlayer".equals(audience) && (actorId.equals(posted.rollerId()) || !posted.otherPlayer()))
             reject(403, "This feature only applies to another player's roll.", actorId);
         if (!rollOn(trigger.path("on").asText(""), posted.roll()))
@@ -1709,16 +1726,16 @@ final class AutomationBatch {
     }
 
     /** Whether {@code ruleId} is an after-roll roll trigger of {@code rules} (null rules: no). */
-    private static boolean isAfterRollRule(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId) {
+    private static boolean isAfterRollRule(SourceAutomation.V2 rules, String ruleId) {
         if (rules == null) return false;
-        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules())
+        for (SourceAutomation.Rule rule : rules.rules())
             if (rule.id().equals(ruleId)) return "roll".equals(rule.node().path("trigger").path("type").asText())
                     && "after".equals(rule.node().path("trigger").path("phase").asText());
         return false;
     }
 
     /** Checks the weapon scope of a run's rule for its source. */
-    private static void checkScope(PostedRoll posted, dmmt.online.automation.SourceAutomation.V2 rules, String sourceKey, String ruleId,
+    private static void checkScope(PostedRoll posted, SourceAutomation.V2 rules, String sourceKey, String ruleId,
                                    String actorId) {
         JsonNode trigger = afterRollRule(rules, posted, ruleId, actorId).node().path("trigger");
         if (!RollIdentity.scopeMatches(trigger.path("scope").asText("any"), posted.identity(), actorId, posted.rollerId(), sourceKey))
@@ -1726,16 +1743,16 @@ final class AutomationBatch {
     }
 
     /**
-     * Per-roll claims of an after-roll rule (G2b), stored on the roll in chat with v1's claims (`featureUses`), so they persist
+     * Per-roll claims of an after-roll rule (G2b), stored on the roll in chat with its other claims (`featureUses`), so they persist
      * with the roll, reach every client in the roll update and survive reconnects: a rule applies at most once per roll by
      * each character unless its trigger is `repeatable`, and a rule in a claim `group` also claims the group (of its source,
      * or of every source of the character with `groupScope: "actor"`). A repeated or duplicate batch is rejected unchanged.
      */
-    private static void claimRoll(PostedRoll posted, dmmt.online.automation.SourceAutomation.V2 rules, String sourceKey, String ruleId,
+    private static void claimRoll(PostedRoll posted, SourceAutomation.V2 rules, String sourceKey, String ruleId,
                                   String actorId) {
         checkScope(posted, rules, sourceKey, ruleId, actorId);
         JsonNode trigger = afterRollRule(rules, posted, ruleId, actorId).node().path("trigger");
-        com.fasterxml.jackson.databind.node.ArrayNode uses = posted.roll().withArray("featureUses");
+        ArrayNode uses = posted.roll().withArray("featureUses");
         List<String> claims = new ArrayList<>();
         if (!trigger.path("repeatable").asBoolean(false)) claims.add(ruleClaim(actorId, sourceKey, ruleId));
         if (trigger.path("group").isTextual())
@@ -1792,10 +1809,10 @@ final class AutomationBatch {
             out.add(new Allowance(step, multiplier));
             if ("forEach".equals(step.path("type").asText())) {
                 int iterations = Math.max(0, step.path("maxIterations").asInt());
-                String collection = dmmt.online.automation.Js.trim(step.path("collection").path("expr").asText(""));
+                String collection = Js.trim(step.path("collection").path("expr").asText(""));
                 if (collection.equals("event.roll.dice") || collection.equals("event.roll.faces")) iterations = Math.min(iterations, dice);
                 allowances(step.get("steps"), (int) Math.min(MAX_OPERATIONS, (long) multiplier * iterations), dice, out);
-            } else for (JsonNode nested : dmmt.online.automation.SourceAutomation.nestedSteps(step))
+            } else for (JsonNode nested : SourceAutomation.nestedSteps(step))
                 allowances(nested, multiplier, dice, out);
         }
     }
@@ -1806,7 +1823,7 @@ final class AutomationBatch {
      */
     private static JsonNode authorizingStep(JsonNode op, String type, PostedRoll posted, String source, String workflowSource,
                                             String ruleId, Map<JsonNode, Integer> stepUses, String actorId) {
-        dmmt.online.automation.SourceAutomation.Rule rule = afterRollRule(posted.rulesOf(source, workflowSource), posted, ruleId, actorId);
+        SourceAutomation.Rule rule = afterRollRule(posted.rulesOf(source, workflowSource), posted, ruleId, actorId);
         List<Allowance> steps = new ArrayList<>();
         allowances(rule.steps(), 1, posted.roll().path("rolls").size(), steps);
         for (Allowance allowance : steps) {
@@ -1816,11 +1833,11 @@ final class AutomationBatch {
                 case "dualityDice" -> step.path("operation").equals(op.path("operation"))
                         && (!step.has("die") || step.path("die").equals(op.path("die"))) && literal(step.path("value"), op.path("value"));
                 case "rollOutcome" -> step.path("outcome").equals(op.path("outcome"));
-                case "rollReward" -> dmmt.online.automation.SourceAutomation.isInstead(step);
+                case "rollReward" -> SourceAutomation.isInstead(step);
                 case "editDice" -> step.path("operation").equals(op.path("operation"))
                         && step.path("anyPool").asBoolean(false) == op.path("anyPool").asBoolean(false)
                         && (!"set".equals(op.path("operation").asText())
-                        || !step.path("value").isNumber() || java.util.stream.StreamSupport.stream(op.path("values").spliterator(), false)
+                        || !step.path("value").isNumber() || StreamSupport.stream(op.path("values").spliterator(), false)
                             .allMatch(value -> value.isNumber() && value.asDouble() == step.path("value").asDouble()));
                 case "rollModifier" -> literal(step.path("value"), op.path("value"))
                         && step.has("dice") == op.has("dice") && (!step.has("dice")
@@ -1915,8 +1932,8 @@ final class AutomationBatch {
                 if (Math.abs(finiteNumber(face, "roll face", actorId)) > 1_000_000) reject(400, "Die faces must be within +/-1000000.", actorId);
         }
         for (JsonNode die : roll.path("dice")) {
-            // option (task G2e): the option: roll tag of the roll option whose contribution rolled the die.
-            // resource (task I4b): the pool whose dice the die's contribution rolled.
+            // option: the option: roll tag of the roll option whose contribution rolled the die.
+            // resource: the pool whose dice the die's contribution rolled.
             closed(die, Set.of("face", "sides", "kept", "source", "pool", "option", "resource"),
                     Set.of("face", "sides", "kept", "source", "pool"));
             if (die.has("option")) text(die.path("option"), "die option", 0, 600);
@@ -1949,7 +1966,7 @@ final class AutomationBatch {
         return label.isBlank() ? "" : TextCatalog.sharedText("report.chatRoll", Map.of("label", label, "result", roll.path("total").asText()));
     }
 
-    /** An effect's key, or the name of a v1 effect, which has none (as the browser runtime reads it). */
+    /** An effect's key, or the name of an effect without one (as the browser runtime reads it). */
     private static String effectKey(JsonNode effect) {
         String key = effect.path("key").asText("");
         return key.isEmpty() ? effect.path("name").asText("") : key;
@@ -1963,16 +1980,16 @@ final class AutomationBatch {
         closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation", "linked",
                         "weapon", "features", "transformation", "requiresSourceEffect", "lockedHp", "partyGrant"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
-        // Task K9: the key of the applier's effect this effect lasts with (LinkedGrants.reconcileSourceEffects).
+        // The key of the applier's effect this effect lasts with (LinkedGrants.reconcileSourceEffects).
         if (effect.has("requiresSourceEffect") && text(effect.path("requiresSourceEffect"), "required source effect", 1, 240).isBlank())
             reject(400, "The required source effect cannot be blank.", actorId);
-        // Task J5: the HP a rest-long effect keeps marked, already evaluated by the browser (a whole number, as in the catalog schema).
+        // The HP a rest-long effect keeps marked, already evaluated by the browser (a whole number, as in the catalog schema).
         if (effect.has("lockedHp")) {
             boundedInt(effect.path("lockedHp"), "effect locked HP", 1, 1000, actorId);
             if (!"rest".equals(effect.path("duration").asText()))
                 reject(400, "Locked HP is released by the next rest; the effect must last until rest.", actorId);
         }
-        // Task J1: a transformation's replacement weapon, the features the effect grants and the transformation marker, as in the
+        // A transformation's replacement weapon, the features the effect grants and the transformation marker, as in the
         // catalog schema (the v2 transform step composes them in the browser; the host checks their shape only, like every effect).
         if (effect.has("weapon")) {
             ObjectNode weapon = object(effect.path("weapon"), "effect weapon");
@@ -2006,13 +2023,13 @@ final class AutomationBatch {
             if (text(transformation.path("label"), "transformation label", 1, 240).isBlank())
                 reject(400, "Transformation label cannot be blank.", actorId);
         }
-        // Task K2: a linked grant's effect, which LinkedGrants gives the party while this effect is held (one level only).
+        // A linked grant's effect, which LinkedGrants gives the party while this effect is held (one level only).
         if (effect.has("linked")) {
             if (!linkable) reject(400, "A linked effect cannot grant another.", actorId);
             ObjectNode linked = object(effect.path("linked"), "linked grant");
             closed(linked, Set.of("to", "effect", "item"), Set.of("to", "effect"));
             String to = oneOf(linked.path("to"), "linked grant recipients", Set.of("party", "itemHolder"), actorId);
-            // Task Z1: the item an itemHolder link's effect follows (a gear row the host creates), and only there.
+            // The item an itemHolder link's effect follows (a gear row the host creates), and only there.
             if (linked.has("item") != "itemHolder".equals(to))
                 reject(400, "A link to the item holder names its item, and only such a link does.", actorId);
             if (linked.has("item")) {
@@ -2025,7 +2042,7 @@ final class AutomationBatch {
             }
             validateEffect(object(linked.path("effect"), "linked effect"), actorId, false);
         }
-        // Task TX3c: a party grant's effect, which PartyGrants gives every party character while this effect is held (one level only).
+        // A party grant's effect, which PartyGrants gives every party character while this effect is held (one level only).
         if (effect.has("partyGrant")) {
             if (!linkable) reject(400, "A linked effect cannot grant another.", actorId);
             ObjectNode grant = object(effect.path("partyGrant"), "party grant");
@@ -2034,16 +2051,16 @@ final class AutomationBatch {
                 reject(400, "The party grant's dismissal reason cannot be blank.", actorId);
             validateEffect(object(grant.path("effect"), "granted effect"), actorId, false);
         }
-        // Task I7: the effect's tags (hasEffectTag), as in the catalog schema.
+        // The effect's tags (hasEffectTag), as in the catalog schema.
         if (effect.has("tags")) {
             if (!effect.path("tags").isArray() || effect.path("tags").isEmpty() || effect.path("tags").size() > 16)
                 reject(400, "Effect tags must be a list of 1 to 16 tags.", actorId);
-            Set<String> tags = new java.util.HashSet<>();
+            Set<String> tags = new HashSet<>();
             for (JsonNode tag : effect.path("tags"))
                 if (!tag.isTextual() || !tag.textValue().matches("[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?") || !tags.add(tag.textValue()))
                     reject(400, "Effect tags must be distinct IDs or ID:ID pairs.", actorId);
         }
-        // Task I3: a named effect group (v1 EffectDef.group), an ID as in the catalog schema.
+        // A named effect group, an ID as in the catalog schema.
         if (effect.has("group") && !text(effect.path("group"), "effect group", 1, 128).matches("[A-Za-z0-9_-]{1,128}"))
             reject(400, "Effect group must be an ID.", actorId);
         text(effect.path("key"), "effect key", 1, 240);
@@ -2069,7 +2086,7 @@ final class AutomationBatch {
                 if (condition.has("unlessOption")) text(condition.path("unlessOption"), "effect end option", 1, 128);
             }
         }
-        // Task G3a: the lifecycle evaluates `while`; a token condition is shown by the host (OnlineTokenConditions).
+        // The lifecycle evaluates `while`; a token condition is shown by the host (OnlineTokenConditions).
         if (effect.has("while") && !effect.path("while").isBoolean() && !effect.path("while").isObject())
             reject(400, "Effect while must be a boolean expression.", actorId);
         if (effect.has("onlineCondition")) {
@@ -2121,7 +2138,7 @@ final class AutomationBatch {
     }
 
     /**
-     * Task I5: a permanent HP or Stress slot grant (v1 Vitality). The track gains {@code amount} slots and its total rises to at
+     * A permanent HP or Stress slot grant. The track gains {@code amount} slots and its total rises to at
      * least the slots; the change is recorded on the named permanent effect of the acting character, which the same source
      * applied (its {@code permanentGrants}), so removing that effect in sheet edit mode reverses it. Only a recorded grant commits.
      */
@@ -2155,7 +2172,7 @@ final class AutomationBatch {
     }
 
     /**
-     * Task J4 ({@code moveCard}): moves a card of the acting character between its loadout and vault, or swaps the source's own
+     * Moves a card of the acting character between its loadout and vault, or swaps the source's own
      * loadout card with a vault card. The browser names each card by position and name, which must still match the saved sheet.
      * {@code own} states that the card is the source's own row (a card source, or the row a borrowed source lives on).
      * {@code permanent} marks the vaulted card permanently vaulted; a fixed testing loadout keeps it in place, marked, and cannot swap.
@@ -2191,7 +2208,7 @@ final class AutomationBatch {
         } else {
             if (op.has("take") || op.has("takeAt")) reject(400, "Only a swap takes a vault card.", actorId);
             boolean permanent = op.path("permanent").asBoolean(false);
-            // Task K8: a locked card (v1 Resurrection's resurrectionVaulted) stays vaulted against any later save (preserveSave).
+            // A locked card stays vaulted against any later save (preserveSave).
             boolean locked = op.path("locked").asBoolean(false);
             if (locked && !permanent) reject(400, "Only a permanently vaulted card can be locked.", actorId);
             if (permanent && testing) {
@@ -2210,26 +2227,26 @@ final class AutomationBatch {
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
     }
 
-    /** Task I6: whether the action rule {@code ruleId} of {@code rules} has a step of {@code type} (at any depth of its steps). */
-    private static boolean declaresStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String type) {
+    /** Whether the action rule {@code ruleId} of {@code rules} has a step of {@code type} (at any depth of its steps). */
+    private static boolean declaresStep(SourceAutomation.V2 rules, String ruleId, String type) {
         if (rules == null) return false;
-        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
+        for (SourceAutomation.Rule rule : rules.rules("action"))
             if (rule.id().equals(ruleId) && hasStep(rule.steps(), type)) return true;
         return false;
     }
 
-    /** Task Z5: whether the rule {@code ruleId} (of any trigger) holds a step of {@code type}, nested steps included. */
-    private static boolean declaresAnyStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String type) {
+    /** Whether the rule {@code ruleId} (of any trigger) holds a step of {@code type}, nested steps included. */
+    private static boolean declaresAnyStep(SourceAutomation.V2 rules, String ruleId, String type) {
         if (rules == null) return false;
-        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules())
+        for (SourceAutomation.Rule rule : rules.rules())
             if (rule.id().equals(ruleId) && hasStep(rule.steps(), type)) return true;
         return false;
     }
 
-    /** Task Z1: whether the action rule applies an effect of {@code key} whose link gives it to the holder of an item. */
-    private static boolean declaresLinkedItem(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String key) {
+    /** Whether the action rule applies an effect of {@code key} whose link gives it to the holder of an item. */
+    private static boolean declaresLinkedItem(SourceAutomation.V2 rules, String ruleId, String key) {
         if (rules == null) return false;
-        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
+        for (SourceAutomation.Rule rule : rules.rules("action"))
             if (rule.id().equals(ruleId) && appliesLinkedItem(rule.steps(), key)) return true;
         return false;
     }
@@ -2244,7 +2261,7 @@ final class AutomationBatch {
         return false;
     }
 
-    /** Task Z2: the v1 usage key of a declared source (its legacy key, {@code <prefix>:<name>}), or null for a kind without one. */
+    /** The legacy usage key of a declared source ( {@code <prefix>:<name>}), or null for a kind without one. */
     private static String legacyUsageKey(SourceMeta meta) {
         if (meta == null) return null;
         String prefix = switch (meta.kind()) {
@@ -2258,19 +2275,19 @@ final class AutomationBatch {
         return prefix == null ? null : prefix + meta.name();
     }
 
-    /** Task Z2: whether the rule {@code ruleId} is a rule on {@code event} that holds a step of {@code type}. */
-    private static boolean declaresEventStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String event, String type) {
+    /** Whether the rule {@code ruleId} is a rule on {@code event} that holds a step of {@code type}. */
+    private static boolean declaresEventStep(SourceAutomation.V2 rules, String ruleId, String event, String type) {
         if (rules == null) return false;
-        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("event"))
+        for (SourceAutomation.Rule rule : rules.rules("event"))
             if (rule.id().equals(ruleId) && event.equals(rule.node().path("trigger").path("event").asText()) && hasStep(rule.steps(), type))
                 return true;
         return false;
     }
 
-    /** Task Z2: {@link #declaresStep(dmmt.online.automation.SourceAutomation.V2, String, String)} whose step's {@code field} is {@code value}. */
-    private static boolean declaresStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String type, String field, String value) {
+    /** {@link #declaresStep(dmmt.online.automation.SourceAutomation.V2, String, String)} whose step's {@code field} is {@code value}. */
+    private static boolean declaresStep(SourceAutomation.V2 rules, String ruleId, String type, String field, String value) {
         if (rules == null) return false;
-        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
+        for (SourceAutomation.Rule rule : rules.rules("action"))
             if (rule.id().equals(ruleId) && hasStep(rule.steps(), type, step -> value.equals(step.path(field).asText(null)))) return true;
         return false;
     }
@@ -2279,7 +2296,7 @@ final class AutomationBatch {
         return hasStep(steps, type, step -> true);
     }
 
-    private static boolean hasStep(JsonNode steps, String type, java.util.function.Predicate<JsonNode> matches) {
+    private static boolean hasStep(JsonNode steps, String type, Predicate<JsonNode> matches) {
         for (JsonNode step : steps) {
             if (type.equals(step.path("type").asText()) && matches.test(step)) return true;
             for (String nested : List.of("then", "else", "steps"))
@@ -2290,7 +2307,7 @@ final class AutomationBatch {
         return false;
     }
 
-    /** Task K8: whether an operation after {@code index} applies an effect of {@code key} to {@code holder}. */
+    /** Whether an operation after {@code index} applies an effect of {@code key} to {@code holder}. */
     private static boolean replacedLater(JsonNode operations, int index, String holder, String key) {
         for (int j = index + 1; j < operations.size(); j++) {
             JsonNode later = operations.get(j);
@@ -2301,8 +2318,8 @@ final class AutomationBatch {
     }
 
     /**
-     * Task K8: removes the effects of {@code key} that {@code caster} applied from {@code source} (stored {@code sourceKey}) from a
-     * sheet, as v1's {@code removeSevereEffectsFromSource} does for an {@code exclusiveSource} effect; DM-managed and permanent effects
+     * Removes the effects of {@code key} that {@code caster} applied from {@code source} (stored {@code sourceKey}) from a
+     * sheet; DM-managed and permanent effects
      * stay. Returns whether one was removed.
      */
     static boolean removeCasterEffects(ObjectNode sheet, String key, String source, String caster) {
@@ -2326,7 +2343,7 @@ final class AutomationBatch {
 
     private static void rejectStackConflict(ArrayNode effects, ObjectNode added, String actorId) {
         String stacking = added.path("stacking").asText();
-        // Task I3: the runtime removes the holder's other effects of a grouped effect's group first (removeEffect operations,
+        // The runtime removes the holder's other effects of a grouped effect's group first (removeEffect operations,
         // DM-managed ones stay), so one still held means the effect set changed since the workflow ran.
         String group = added.path("group").asText("");
         if (!group.isEmpty())
@@ -2461,11 +2478,11 @@ final class AutomationBatch {
     }
 
     /**
-     * Task Z4: a workflow's {@code change clear} of ANOTHER character's Armor track (a target action) runs that character's equipped
+     * A workflow's {@code change clear} of ANOTHER character's Armor track (a target action) runs that character's equipped
      * armor's {@code armor.cleared} rules on the host, on its sheet in this batch (the browser stages only the acting character's,
      * {@code Execution.armorCleared} in runtime.ts, since it holds no other character's sources). The rule's condition reads the
      * requested and the cleared slots of the applied operation (checked against the live sheet by validateResourceOp); its literal
-     * track changes apply in place, and their report lines (prefixed with the character's name, as v1's ally clears) join the batch's
+     * track changes apply in place, and their report lines (prefixed with the character's name) join the batch's
      * reports. A condition the host cannot evaluate refuses the batch.
      */
     private static List<String> targetArmorCleared(JsonNode op, String type, Map<String, ObjectNode> sheets, String actorId, int fear,

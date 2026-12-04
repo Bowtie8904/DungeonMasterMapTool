@@ -4,10 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
  * Task TX3c ({@code Effect.partyGrant}; before, {@code DruidEffects.synchronizeEarth} built the Elemental Aura: Earth grant in code
@@ -30,9 +34,9 @@ final class PartyGrants {
      */
     private static final String LEGACY_MARKER = "earthAuraGrant";
 
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(PartyGrants.class.getName());
+    private static final Logger LOG = Logger.getLogger(PartyGrants.class.getName());
     /** Pre-TX3c copies already logged as kept (one log line each per run). */
-    private static final java.util.Set<String> LOGGED_LEGACY = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<String> LOGGED_LEGACY = ConcurrentHashMap.newKeySet();
 
     private PartyGrants() {}
 
@@ -52,7 +56,7 @@ final class PartyGrants {
         for (ObjectNode sheet : party.values()) {
             if (grants.isEmpty() && !holdsCopy(sheet)) continue;
             ArrayNode effects = sheet.withArray("effects");
-            java.util.Set<String> held = new java.util.HashSet<>();
+            Set<String> held = new HashSet<>();
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
                 if (effect.path(LEGACY_MARKER).asBoolean()) {

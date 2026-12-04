@@ -1,22 +1,30 @@
 package dmmt.online;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
-import java.awt.RenderingHints;
+import dmmt.render.ImagePyramidBuilder;
+import dmmt.render.OverlayTextures;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
 
 /**
  * Maps hashed URLs ({@code /a/<key>.<ext>}) to files. The key is derived from path, size, modification time and the
@@ -30,7 +38,7 @@ public final class AssetRegistry {
     private record Source(Path file, boolean downscale) {
     }
 
-    private record PyramidSource(Path dir, dmmt.render.ImagePyramidBuilder.Meta meta) {
+    private record PyramidSource(Path dir, ImagePyramidBuilder.Meta meta) {
     }
 
     private final Map<String, PyramidSource> pyramids = new ConcurrentHashMap<>();
@@ -70,7 +78,7 @@ public final class AssetRegistry {
                     MessageDigest.getInstance("SHA-256").digest(seed.getBytes(StandardCharsets.UTF_8))).substring(0, 40);
             sources.putIfAbsent(key, new Source(abs, downscale));
             return "/a/" + key + ".img";
-        } catch (IOException | java.security.NoSuchAlgorithmException e) {
+        } catch (IOException | NoSuchAlgorithmException e) {
             return null;
         }
     }
@@ -89,9 +97,9 @@ public final class AssetRegistry {
         String id = kind + "|" + (rgb & 0xFFFFFF);
         return textureUrls.computeIfAbsent(id, k -> {
             try {
-                int size = dmmt.render.OverlayTextures.TILE_SIZE;
-                int[] pixels = dmmt.render.OverlayTextures.generate(kind, rgb & 0xFFFFFF, size);
-                java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocate(pixels.length * 4);
+                int size = OverlayTextures.TILE_SIZE;
+                int[] pixels = OverlayTextures.generate(kind, rgb & 0xFFFFFF, size);
+                ByteBuffer bytes = ByteBuffer.allocate(pixels.length * 4);
                 bytes.asIntBuffer().put(pixels);
                 String key = "tx" + HexFormat.of().formatHex(
                         MessageDigest.getInstance("SHA-256").digest(bytes.array())).substring(0, 30);
@@ -103,7 +111,7 @@ public final class AssetRegistry {
                     ImageIO.write(image, "png", file.toFile());
                 }
                 return registerHashed(file, key);
-            } catch (IOException | java.security.NoSuchAlgorithmException e) {
+            } catch (IOException | NoSuchAlgorithmException e) {
                 return "";
             }
         });
@@ -113,7 +121,7 @@ public final class AssetRegistry {
      * Registers a desktop tile pyramid so browsers can load full-resolution tiles from {@code /t/<key>/<level>/<x>_<y>}.
      * The key covers the pyramid directory (itself keyed by source path, size and mtime) and its geometry.
      */
-    public String registerPyramid(Path dir, dmmt.render.ImagePyramidBuilder.Meta meta) {
+    public String registerPyramid(Path dir, ImagePyramidBuilder.Meta meta) {
         try {
             Path abs = dir.toAbsolutePath().normalize();
             String seed = abs + "|" + meta.width() + "x" + meta.height() + "|" + meta.overviewLevel() + "|"
@@ -122,7 +130,7 @@ public final class AssetRegistry {
                     MessageDigest.getInstance("SHA-256").digest(seed.getBytes(StandardCharsets.UTF_8))).substring(0, 40);
             pyramids.putIfAbsent(key, new PyramidSource(abs, meta));
             return key;
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             return null;
         }
     }
@@ -133,15 +141,15 @@ public final class AssetRegistry {
         if (source == null || level < 0 || tx < 0 || ty < 0) {
             return null;
         }
-        dmmt.render.ImagePyramidBuilder.Meta meta = source.meta();
+        ImagePyramidBuilder.Meta meta = source.meta();
         Path file;
         if (level == meta.overviewLevel()) {
             if (tx != 0 || ty != 0) {
                 return null;
             }
-            file = dmmt.render.ImagePyramidBuilder.overviewPath(source.dir(), meta);
+            file = ImagePyramidBuilder.overviewPath(source.dir(), meta);
         } else if (level < meta.overviewLevel() && tx < meta.tileColumns(level) && ty < meta.tileRows(level)) {
-            file = dmmt.render.ImagePyramidBuilder.tilePath(source.dir(), meta, level, tx, ty);
+            file = ImagePyramidBuilder.tilePath(source.dir(), meta, level, tx, ty);
         } else {
             return null;
         }
@@ -237,18 +245,18 @@ public final class AssetRegistry {
     }
 
     private static void writeJpeg(BufferedImage image, Path target) throws IOException {
-        Iterator<javax.imageio.ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
         if (!writers.hasNext()) {
             ImageIO.write(image, "jpg", target.toFile());
             return;
         }
-        javax.imageio.ImageWriter writer = writers.next();
-        try (javax.imageio.stream.ImageOutputStream out = ImageIO.createImageOutputStream(target.toFile())) {
-            javax.imageio.ImageWriteParam param = writer.getDefaultWriteParam();
-            param.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
+        ImageWriter writer = writers.next();
+        try (ImageOutputStream out = ImageIO.createImageOutputStream(target.toFile())) {
+            ImageWriteParam param = writer.getDefaultWriteParam();
+            param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
             param.setCompressionQuality(JPEG_QUALITY_PERCENT / 100f);
             writer.setOutput(out);
-            writer.write(null, new javax.imageio.IIOImage(image, null, null), param);
+            writer.write(null, new IIOImage(image, null, null), param);
         } finally {
             writer.dispose();
         }
@@ -274,7 +282,7 @@ public final class AssetRegistry {
                     MessageDigest.getInstance("SHA-256").digest(seed.getBytes(StandardCharsets.UTF_8))).substring(0, 40);
             sources.putIfAbsent(key, new Source(abs, false));
             return "/a/" + key + "." + ext;
-        } catch (IOException | java.security.NoSuchAlgorithmException e) {
+        } catch (IOException | NoSuchAlgorithmException e) {
             return null;
         }
     }

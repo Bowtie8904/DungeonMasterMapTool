@@ -11,9 +11,12 @@ import java.net.InetSocketAddress;
 import java.net.MulticastSocket;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +24,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 /** Unauthenticated hints only. Exact certificate pinning is not proof of host identity. */
 public final class RemoteDiscovery {
@@ -77,7 +81,7 @@ public final class RemoteDiscovery {
         private final DatagramSocket socket;
         private final DatagramSocket replies;
         private final Host host;
-        private final java.util.function.LongSupplier clock;
+        private final LongSupplier clock;
         private final CompletableFuture<Void> stopped = new CompletableFuture<>();
         private boolean started;
         private volatile String error;
@@ -90,7 +94,7 @@ public final class RemoteDiscovery {
             this(socket, replies, host, System::nanoTime);
         }
 
-        Responder(DatagramSocket socket, DatagramSocket replies, Host host, java.util.function.LongSupplier clock) {
+        Responder(DatagramSocket socket, DatagramSocket replies, Host host, LongSupplier clock) {
             this.socket = socket;
             this.replies = replies;
             this.host = host;
@@ -150,9 +154,9 @@ public final class RemoteDiscovery {
                 if (closed) return List.of();
             }
             var targets = new ArrayList<Target>();
-            for (var network : java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            for (var network : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!network.isUp() || network.isLoopback() || !network.supportsMulticast()) continue;
-                for (var address : java.util.Collections.list(network.getInetAddresses())) {
+                for (var address : Collections.list(network.getInetAddresses())) {
                     if (address instanceof Inet4Address) {
                         targets.add(new Target(address, new InetSocketAddress(InetAddress.getByName(GROUP), PORT)));
                         break;
@@ -236,10 +240,10 @@ public final class RemoteDiscovery {
         if (fields.length != 6 || !fields[0].equals(nonce)) return null;
         try {
             byte[] name = Base64.getDecoder().decode(fields[4]);
-            String decoded = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(name)).toString();
+            String decoded = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(name)).toString();
             return new Host(decoded, packet.getAddress(), Integer.parseInt(fields[1]),
                     Integer.parseInt(fields[2]), fields[3], fields[5]);
-        } catch (IllegalArgumentException | java.nio.charset.CharacterCodingException invalid) {
+        } catch (IllegalArgumentException | CharacterCodingException invalid) {
             return null;
         }
     }

@@ -1,26 +1,38 @@
 package dmmt.service;
 
 import dmmt.log.Log;
-import lombok.Getter;
+import dmmt.model.DmProject;
+import dmmt.render.CanvasMapRenderer;
 import dmmt.render.OverlayTextures;
+import lombok.Getter;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.ConcurrentModificationException;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.prefs.Preferences;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Global, user editable settings kept in {@value #FILE_NAME} next to the application jar (or in the working
@@ -131,7 +143,7 @@ public final class AppSettings {
      */
     public record SettingInfo(String key, String category, String group, String label, String description, String keywords, Tuning.Kind kind, String defaultValue,
                               double min, double max, List<String> options, boolean restart,
-                              java.util.function.Predicate<String> validator) {
+                              Predicate<String> validator) {
     }
 
     /** Keys of older versions that were replaced by individual settings; dropped from the file at startup. */
@@ -148,7 +160,7 @@ public final class AppSettings {
     private static final class SharedMetadata {
         private static final Map<String, Entry> ENTRIES = entries();
         private static final Map<String, SettingInfo> EDITABLE = editableSettings().stream()
-                .collect(java.util.stream.Collectors.toUnmodifiableMap(SettingInfo::key, info -> info));
+                .collect(Collectors.toUnmodifiableMap(SettingInfo::key, info -> info));
         private static final Map<String, String> DEFAULTS = defaults();
 
         private static Map<String, Entry> entries() {
@@ -640,16 +652,16 @@ public final class AppSettings {
                     && (info.kind() != Tuning.Kind.INTEGER || isNumber(raw, true))
                     && (info.kind() != Tuning.Kind.DECIMAL || isNumber(raw, false));
             if (valid && info.kind() == Tuning.Kind.LIST
-                    && java.util.Arrays.stream(info.defaultValue().split(","))
+                    && Arrays.stream(info.defaultValue().split(","))
                     .allMatch(number -> isNumber(number, false))) {
-                valid = java.util.Arrays.stream(raw.split(",")).filter(number -> !number.isBlank())
+                valid = Arrays.stream(raw.split(",")).filter(number -> !number.isBlank())
                         .allMatch(number -> isNumber(number, false));
             }
         } else if (key.equals(HIDDEN_CONTROLS_KEY)) {
-            valid = raw.isEmpty() || java.util.Arrays.stream(raw.split(",", -1))
+            valid = raw.isEmpty() || Arrays.stream(raw.split(",", -1))
                     .allMatch(id -> SIDEBAR_CONTROLS.stream().anyMatch(control -> control.id().equals(id.trim())));
         } else if (key.equals(HIDDEN_SECTIONS_KEY)) {
-            valid = raw.isEmpty() || java.util.Arrays.stream(raw.split(",", -1))
+            valid = raw.isEmpty() || Arrays.stream(raw.split(",", -1))
                     .allMatch(id -> SIDEBAR_SECTIONS.stream().anyMatch(section -> section.id().equals(id.trim())));
         } else if (screenDiagonal) {
             valid = raw.indexOf(',') < 0 && isNumber(raw, false) && Double.parseDouble(raw) > 0;
@@ -754,9 +766,9 @@ public final class AppSettings {
 
     /** Ids of the DM controls tabs the user chose to hide. */
     public synchronized Set<String> hiddenSections() {
-        Set<String> hidden = new java.util.LinkedHashSet<>();
+        Set<String> hidden = new LinkedHashSet<>();
         for (String id : get(HIDDEN_SECTIONS_KEY, "").split(",")) {
-            String trimmed = id.trim().toLowerCase(java.util.Locale.ROOT);
+            String trimmed = id.trim().toLowerCase(Locale.ROOT);
             if (SIDEBAR_SECTIONS.stream().anyMatch(s -> s.id().equals(trimmed))) {
                 hidden.add(trimmed);
             }
@@ -770,7 +782,7 @@ public final class AppSettings {
     }
 
     public synchronized Set<String> hiddenControls() {
-        Set<String> hidden = new java.util.LinkedHashSet<>();
+        Set<String> hidden = new LinkedHashSet<>();
         for (String id : get(HIDDEN_CONTROLS_KEY, "").split(",")) {
             String trimmed = id.trim();
             SIDEBAR_CONTROLS.stream().filter(c -> c.id().equalsIgnoreCase(trimmed))
@@ -871,7 +883,7 @@ public final class AppSettings {
             if (before.isEmpty()) {
                 LOG.info("Loaded {} settings from {}", values.size(), file);
             } else {
-                Set<String> changedKeys = new java.util.TreeSet<>(values.keySet());
+                Set<String> changedKeys = new TreeSet<>(values.keySet());
                 changedKeys.addAll(before.keySet());
                 changedKeys.removeIf(k -> Objects.equals(before.get(k), values.get(k)));
                 LOG.info("Reloaded settings file {}; changed keys: {}", file, changedKeys);
@@ -910,11 +922,7 @@ public final class AppSettings {
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         Files.writeString(temp, render(candidate), StandardCharsets.UTF_8);
         long modified = Files.getLastModifiedTime(temp).toMillis();
-        try {
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-        }
+        AtomicFiles.replaceWithFallback(temp, file);
         return modified;
     }
 
@@ -936,7 +944,7 @@ public final class AppSettings {
         out.append("# Delete a line to fall back to the built-in default. Invalid values are ignored, numbers are clamped to their range.\n");
         out.append("# Every entry is explained in docs/SETTINGS.md of the project.\n");
 
-        Set<String> written = new java.util.HashSet<>();
+        Set<String> written = new HashSet<>();
         for (Section section : sections()) {
             out.append("\n# ---- ").append(section.title()).append(" ----\n");
             for (Entry entry : section.entries()) {
@@ -994,7 +1002,7 @@ public final class AppSettings {
 
         sections.add(new Section(Tuning.FOG, List.of(
                 new Entry("fog.cellsPerGrid", String.valueOf(FogService.DEFAULT_CELLS_PER_GRID), "Fog cells per grid cell (edge sharpness of fog of war), fog.cellsPerGrid.min to fog.cellsPerGrid.max."),
-                new Entry("fog.softness", String.valueOf(dmmt.render.CanvasMapRenderer.DEFAULT_FOG_SOFTNESS), "Width of the soft fog edge in grid tiles (0 = hard edge, max fog.softness.max)."),
+                new Entry("fog.softness", String.valueOf(CanvasMapRenderer.DEFAULT_FOG_SOFTNESS), "Width of the soft fog edge in grid tiles (0 = hard edge, max fog.softness.max)."),
                 new Entry("fog.fadeAnimation", "true", "Fade fog in and out when it is revealed or hidden (true/false)."))));
 
         sections.add(new Section(Tuning.FRAME_RATES, List.of(
@@ -1007,10 +1015,10 @@ public final class AppSettings {
                 new Entry("autosave.minutes", "2", "Minutes between automatic saves."))));
 
         sections.add(new Section(Tuning.TEXT, List.of(
-                new Entry("text.fontSize", String.valueOf(dmmt.model.DmProject.DEFAULT_TEXT_SIZE), "Default font size of new text labels."),
-                new Entry("text.textColor", dmmt.model.DmProject.DEFAULT_TEXT_COLOR, "Default text colour."),
-                new Entry("text.backgroundColor", dmmt.model.DmProject.DEFAULT_TEXT_BACKGROUND, "Default text background colour."),
-                new Entry("text.borderColor", dmmt.model.DmProject.TRANSPARENT, "Default text border colour."),
+                new Entry("text.fontSize", String.valueOf(DmProject.DEFAULT_TEXT_SIZE), "Default font size of new text labels."),
+                new Entry("text.textColor", DmProject.DEFAULT_TEXT_COLOR, "Default text colour."),
+                new Entry("text.backgroundColor", DmProject.DEFAULT_TEXT_BACKGROUND, "Default text background colour."),
+                new Entry("text.borderColor", DmProject.TRANSPARENT, "Default text border colour."),
                 new Entry("text.rotation", "0", "Global rotation of all text boxes on the player view in degrees: 0, 90, 180 or 270 (independent of the map rotation)."))));
 
         sections.add(new Section(Tuning.IMPORT, List.of(
@@ -1080,7 +1088,7 @@ public final class AppSettings {
                     keywords(entry.key()), kind, entry.defaultValue(),
                     Double.NaN, Double.NaN, List.of(), false, text -> validForKind(kind, text)));
         }
-        list.sort(java.util.Comparator.comparingInt(i -> categoryRank(i.category())));
+        list.sort(Comparator.comparingInt(i -> categoryRank(i.category())));
         return list;
     }
 
@@ -1208,7 +1216,7 @@ public final class AppSettings {
     // ---- search keywords ----
 
     private static final String KEYWORDS_RESOURCE = "/dmmt/settings-keywords.properties";
-    private static java.util.Properties keywordTable;
+    private static Properties keywordTable;
 
     /**
      * Search words of a setting from {@value #KEYWORDS_RESOURCE} (the keywords of docs/SETTINGS.md). The table has a
@@ -1216,10 +1224,10 @@ public final class AppSettings {
      */
     static synchronized String keywords(String key) {
         if (keywordTable == null) {
-            keywordTable = new java.util.Properties();
-            try (java.io.InputStream in = AppSettings.class.getResourceAsStream(KEYWORDS_RESOURCE)) {
+            keywordTable = new Properties();
+            try (InputStream in = AppSettings.class.getResourceAsStream(KEYWORDS_RESOURCE)) {
                 if (in != null) {
-                    keywordTable.load(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
+                    keywordTable.load(new InputStreamReader(in, StandardCharsets.UTF_8));
                 }
             } catch (IOException e) {
                 LOG.warn("Could not load settings keyword table {}", KEYWORDS_RESOURCE, e);
@@ -1241,13 +1249,13 @@ public final class AppSettings {
     private static String patternRegex(String pattern) {
         boolean rest = pattern.endsWith(".*");
         String head = rest ? pattern.substring(0, pattern.length() - 2) : pattern;
-        String regex = java.util.Arrays.stream(head.split("\\."))
-                .map(part -> part.contains("*") ? java.util.regex.Pattern.quote(part).replace("*", "\\E[^.]*\\Q") : java.util.regex.Pattern.quote(part))
-                .collect(java.util.stream.Collectors.joining("\\."));
+        String regex = Arrays.stream(head.split("\\."))
+                .map(part -> part.contains("*") ? Pattern.quote(part).replace("*", "\\E[^.]*\\Q") : Pattern.quote(part))
+                .collect(Collectors.joining("\\."));
         return rest ? regex + "\\..+" : regex;
     }
     private static String capitalize(String text) {
-        String words = text.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("([a-zA-Z])(\\d)", "$1 $2").toLowerCase(java.util.Locale.ROOT);
+        String words = text.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("([a-zA-Z])(\\d)", "$1 $2").toLowerCase(Locale.ROOT);
         return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
@@ -1262,7 +1270,7 @@ public final class AppSettings {
         List<String> words = new ArrayList<>();
         for (int i = Math.min(skip, parts.length - 1); i < parts.length; i++) {
             words.add(parts[i].replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("([a-zA-Z])(\\d)", "$1 $2")
-                    .toLowerCase(java.util.Locale.ROOT));
+                    .toLowerCase(Locale.ROOT));
         }
         String joined = String.join(" › ", words);
         return Character.toUpperCase(joined.charAt(0)) + joined.substring(1);
@@ -1316,7 +1324,7 @@ public final class AppSettings {
 
     /** Keys of every setting that has a default value (and is therefore always written to the file). */
     static Set<String> knownKeys() {
-        Set<String> keys = new java.util.LinkedHashSet<>();
+        Set<String> keys = new LinkedHashSet<>();
         for (Section section : sections()) {
             for (Entry entry : section.entries()) {
                 if (entry.defaultValue() != null) {

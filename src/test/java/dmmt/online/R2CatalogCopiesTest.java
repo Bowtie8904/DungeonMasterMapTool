@@ -13,9 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
- * Task R2, the P4 carried items on stored versus catalog copies: a catalog version switch replaces a row's automation as a
- * whole instead of merging v1 overrides into a v2 block, and the catalog copy of an indexed source is the one both the
- * sheet-scope reads (totals) and the action-scope reads see.
+ * Stored versus catalog copies: a catalog version switch replaces a row's automation as a whole instead of merging overrides
+ * into a v2 block, and the catalog copy of an indexed source is the one both the sheet-scope reads (totals) and the
+ * action-scope reads see.
  */
 class R2CatalogCopiesTest {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -73,26 +73,19 @@ class R2CatalogCopiesTest {
     }
 
     @Test
-    void unlinkedRowsTakeTheCatalogCopyWheneverEitherCopyIsV2() {
+    void unlinkedRowsTakeTheCatalogCopyWhenItDiffers() {
+        String other = V2.replace("\"value\":1", "\"value\":2");
         ObjectNode sheet = json("""
-                {"features":[{"name":"Mixed","automation":{"modifiers":[{"stat":"proficiency","value":1}]}},
-                             {"name":"Legacy","automation":{"modifiers":[{"stat":"proficiency","value":1}]}},
-                             {"name":"Unknown","automation":{"modifiers":[{"stat":"proficiency","value":1}]}}],
-                 "inventory":[{"name":"Mixed","custom":true,"qty":1,"automation":{"modifiers":[]}}],
-                 "activeArmor":{"name":"Plate","automation":%s}}""".formatted(V2));
-        Map<String, JsonNode> catalog = Map.of(
-                "feat:Mixed", json(V2),
-                "feat:Legacy", json("{\"modifiers\":[{\"stat\":\"proficiency\",\"value\":2}]}"),
-                "item:Mixed", json(V2),
-                "armor:Plate", json("{\"modifiers\":[]}"));
+                {"features":[{"name":"Stale","automation":%s},
+                             {"name":"Current","automation":%s},
+                             {"name":"Unknown","automation":%s}],
+                 "inventory":[{"name":"Stale","custom":true,"qty":1,"automation":%s}]}""".formatted(V2, V2, V2, V2));
+        Map<String, JsonNode> catalog = Map.of("feat:Stale", json(other), "feat:Current", json(V2), "item:Stale", json(other));
         OnlineSessionServer.preferCatalogCopies(sheet, (key, name) -> catalog.get(key));
-        assertEquals(json(V2), sheet.path("features").get(0).get("automation"), "a catalog v2 copy wins over a stored v1 copy");
-        assertEquals(json("{\"modifiers\":[{\"stat\":\"proficiency\",\"value\":1}]}"), sheet.path("features").get(1).get("automation"),
-                "two v1 copies keep the pre-R2 rule (v1 totals do not change)");
-        assertEquals(json("{\"modifiers\":[{\"stat\":\"proficiency\",\"value\":1}]}"), sheet.path("features").get(2).get("automation"),
-                "a name the catalog does not index keeps the stored copy");
-        assertEquals(json("{\"modifiers\":[]}"), sheet.path("inventory").get(0).get("automation"), "custom rows keep their automation");
-        assertEquals(json("{\"modifiers\":[]}"), sheet.path("activeArmor").get("automation"), "a catalog v1 copy wins over a stored v2 copy");
+        assertEquals(json(other), sheet.path("features").get(0).get("automation"), "the catalog copy wins over a stale stored copy");
+        assertEquals(json(V2), sheet.path("features").get(1).get("automation"));
+        assertEquals(json(V2), sheet.path("features").get(2).get("automation"), "a name the catalog does not index keeps the stored copy");
+        assertEquals(json(V2), sheet.path("inventory").get(0).get("automation"), "custom rows keep their automation");
     }
 
 }

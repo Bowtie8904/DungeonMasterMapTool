@@ -3,8 +3,12 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.log.Log;
+import dmmt.service.AtomicFiles;
+import dmmt.service.JsonMappers;
 
-import javax.imageio.ImageIO;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -12,8 +16,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
@@ -24,12 +28,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 
 /**
  * File-backed campaign storage below one root folder: {@code <id>/campaign.json}, {@code fog/<player>/<map>_<level>.bin},
  * {@code history.jsonl} and {@code artwork/<sha256>.png}.
  */
 public final class CampaignStore {
+    private static final Log LOG = Log.of(CampaignStore.class);
     public record Summary(String id, String name, String system, int players, int actors) {
     }
 
@@ -39,7 +45,7 @@ public final class CampaignStore {
     private static final int MAX_HISTORY_INDEXES = 4;
     private static final int MAX_SHEET_READS = 128;
     private static final int MAX_CACHED_SHEET_CHARACTERS = 4 * 1024 * 1024;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     private final Path root;
     private final Map<String, HistoryIndex> historyIndexes = new LinkedHashMap<>(4, .75f, true);
@@ -82,13 +88,13 @@ public final class CampaignStore {
                         result.add(new Summary(campaign.getId(), campaign.getName(),
                                 campaign.getSystem() == null ? Campaign.DEFAULT_SYSTEM : campaign.getSystem(),
                                 campaign.getPlayers().size(), campaign.getActors().size()));
-                    } catch (IOException ignored) {
-                        // unreadable campaign folders are skipped
+                    } catch (IOException e) {
+                        LOG.warn("Skipping unreadable campaign {}", file, e);
                     }
                 }
             }
-        } catch (IOException ignored) {
-            // empty list
+        } catch (IOException e) {
+            LOG.warn("Could not list the campaigns in {}", root, e);
         }
         result.sort(Comparator.comparing(s -> s.name() == null ? "" : s.name().toLowerCase(Locale.ROOT)));
         return result;
@@ -122,7 +128,7 @@ public final class CampaignStore {
         Path target = folder.resolve("campaign.json");
         Path temp = folder.resolve("campaign.json.tmp");
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), campaign);
-        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+        AtomicFiles.replace(temp, target);
     }
 
     public synchronized void delete(String campaignId) throws IOException {
@@ -176,8 +182,8 @@ public final class CampaignStore {
     public synchronized void appendHistory(String campaignId, ObjectNode entry) {
         try {
             appendHistoryChecked(campaignId, entry);
-        } catch (IOException ignored) {
-            // history is best effort
+        } catch (IOException e) {
+            LOG.warn("Could not append to the chat history of campaign {}", campaignId, e);
         }
     }
 
@@ -197,8 +203,8 @@ public final class CampaignStore {
         try {
             recoverSheetTransfer(campaignId);
             return historyIndex(campaignId).tail(limit);
-        } catch (IOException ignored) {
-            // empty history
+        } catch (IOException e) {
+            LOG.warn("Could not read the chat history of campaign {}", campaignId, e);
         }
         return new ArrayList<>();
     }
@@ -208,7 +214,8 @@ public final class CampaignStore {
         try {
             recoverSheetTransfer(campaignId);
             return historyIndex(campaignId).entry(id, timestamp);
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOG.warn("Could not read the chat history of campaign {}", campaignId, e);
             return null;
         }
     }
@@ -218,7 +225,8 @@ public final class CampaignStore {
         try {
             recoverSheetTransfer(campaignId);
             return historyIndex(campaignId).card(cardId);
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOG.warn("Could not read the chat history of campaign {}", campaignId, e);
             return null;
         }
     }
@@ -293,8 +301,8 @@ public final class CampaignStore {
         int w = Math.max(1, (int) Math.round(image.getWidth() * scale));
         int h = Math.max(1, (int) Math.round(image.getHeight() * scale));
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = out.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.drawImage(image, 0, 0, w, h, null);
         g.dispose();
         ByteArrayOutputStream png = new ByteArrayOutputStream();
@@ -369,53 +377,53 @@ public final class CampaignStore {
 
     public synchronized void transferSheets(String campaignId, String sourceId, ObjectNode source,
                                             String targetId, ObjectNode target) throws IOException {
-        java.util.Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+        Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         sheets.put(sourceId, source);
         sheets.put(targetId, target);
         saveSheets(campaignId, sheets);
     }
 
-    public synchronized void saveSheets(String campaignId, java.util.Map<String, ObjectNode> sheets) throws IOException {
+    public synchronized void saveSheets(String campaignId, Map<String, ObjectNode> sheets) throws IOException {
         saveSheetsAndRoll(campaignId, sheets, null);
     }
 
     /** Journals character changes and a roll's claim marker together for idempotent crash recovery. */
-    public synchronized void saveSheetsAndRoll(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsAndRoll(String campaignId, Map<String, ObjectNode> sheets,
                                                ObjectNode roll) throws IOException {
         saveSheetsAndHistory(campaignId, sheets, roll, false);
     }
 
     /** Journals a new public result with its sheet changes; replay never duplicates the message. */
-    public synchronized void saveSheetsAndMessage(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsAndMessage(String campaignId, Map<String, ObjectNode> sheets,
                                                   ObjectNode message) throws IOException {
         saveSheetsAndHistory(campaignId, sheets, message, true);
     }
 
-    private void saveSheetsAndHistory(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndHistory(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode message, boolean newMessage) throws IOException {
         saveSheetsAndResults(campaignId, sheets, newMessage ? null : message,
                 newMessage && message != null ? List.of(message) : List.of());
     }
 
     /** Journals sheet changes, an optional updated result, and additional new reports as one transaction. */
-    public synchronized void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                                   ObjectNode replacement, List<ObjectNode> messages) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, null);
     }
 
     public synchronized void saveSheetsAndRename(Campaign campaign, Campaign.Actor actor, String name,
-                                                 java.util.Map<String, ObjectNode> sheets,
+                                                 Map<String, ObjectNode> sheets,
                                                  ObjectNode replacement, List<ObjectNode> messages) throws IOException {
         saveSheetsAndResults(campaign.getId(), sheets, replacement, messages, null, actor, name);
         actor.setName(name);
     }
 
-    public synchronized void saveFearReward(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveFearReward(String campaignId, Map<String, ObjectNode> sheets,
                                              ObjectNode roll, int fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, roll, List.of(), fear);
     }
 
-    public synchronized void saveFearReward(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveFearReward(String campaignId, Map<String, ObjectNode> sheets,
                                              ObjectNode roll, List<ObjectNode> messages, int fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, roll, messages, fear);
     }
@@ -433,24 +441,24 @@ public final class CampaignStore {
     }
 
     /** Task I5: an automation batch's sheets and results with the session's Fear and countdowns (a countdown it started). */
-    public synchronized void saveSheetsResultsAndCountdowns(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    public synchronized void saveSheetsResultsAndCountdowns(String campaignId, Map<String, ObjectNode> sheets,
                                                             ObjectNode replacement, List<ObjectNode> messages, int fear,
                                                             List<Campaign.Countdown> countdowns) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null, countdowns);
     }
 
-    private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null);
     }
 
-    private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear,
                                       Campaign.Actor actor, String name) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, actor, name, null);
     }
 
-    private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+    private void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear,
                                       Campaign.Actor actor, String name, List<Campaign.Countdown> countdowns) throws IOException {
         recoverSheetTransfer(campaignId);
@@ -472,7 +480,7 @@ public final class CampaignStore {
         Path journal = dir(campaignId).resolve("sheet-transfer.json");
         Path temp = journal.resolveSibling("sheet-transfer.json.tmp");
         Files.writeString(temp, transaction.toString(), StandardCharsets.UTF_8);
-        Files.move(temp, journal, StandardCopyOption.REPLACE_EXISTING);
+        AtomicFiles.replace(temp, journal);
         recoverSheetTransfer(campaignId);
     }
 
@@ -516,7 +524,7 @@ public final class CampaignStore {
             }
             Path temp = file.resolveSibling("campaign.json.tmp");
             MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), saved);
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, file);
         }
         Files.delete(journal);
     }
@@ -529,7 +537,7 @@ public final class CampaignStore {
         JsonNode sheet = MAPPER.readTree(json);
         if (sheet instanceof ObjectNode object) SheetReferences.compact(object);
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), sheet);
-        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+        AtomicFiles.replace(temp, file);
     }
 
     private void invalidateSheet(Path file) {
@@ -550,7 +558,7 @@ public final class CampaignStore {
     public static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

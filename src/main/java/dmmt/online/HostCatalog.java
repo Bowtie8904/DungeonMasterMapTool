@@ -1,17 +1,24 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileVisitOption;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,7 +30,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Content-revision cache of the catalog folder (task C1: one folder per category, one file per entry, {@link CatalogFolders}).
+ * Content-revision cache of the catalog folder (one folder per category, one file per entry, {@link CatalogFolders}).
  * Each category is read once and kept in memory; a snapshot lists each category folder (names, sizes and modification times,
  * no file contents) and re-reads only the files whose size or time changed, so direct edits are picked up on the next request
  * as before. A file modified within {@value #RACY_MILLIS} ms of the scan that read it is "racy" (a later edit could keep its
@@ -34,7 +41,7 @@ import java.util.logging.Logger;
  * Snapshots pin one operation's catalog data, never its mutable sheets.
  */
 final class HostCatalog {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Logger LOG = Logger.getLogger(HostCatalog.class.getName());
     static final long RACY_MILLIS = 3000;
     private final Map<Path, Cached> cached = new HashMap<>();
@@ -60,15 +67,13 @@ final class HostCatalog {
         this.validation = validation;
     }
 
-    /** The warning a catalog file with version-1 sources logs on load (task M5): which sources, and the one way to convert them. */
+    /** The warning a catalog file with version-1 sources logs on load: which sources, and the one way to convert them. */
     static String legacyWarning(String name, Path directory, List<String> legacy) {
         String folder = directory == null ? "<catalog folder>" : directory.toAbsolutePath().normalize().toString();
         return "Catalog " + name + ": " + legacy.size() + " source" + (legacy.size() == 1 ? " still uses" : "s still use")
                 + " version-1 automation, which neither this host nor the browser runs (" + String.join(", ", legacy.subList(0, Math.min(5, legacy.size())))
-                + (legacy.size() > 5 ? ", ..." : "") + "). To convert them, close the app and run from the project's web folder:"
-                + " npm run automation:migrate-data -- \"<data folder>\" --catalogs \"" + folder + "\" --dry-run, then the same command"
-                + " without --dry-run (it backs up every file it changes). Entries it cannot convert are listed in its report;"
-                + " rewrite those as v2 by hand. See docs/DAGGERHEART_DATA.md, \"Migrating your data to v2\".";
+                + (legacy.size() > 5 ? ", ..." : "") + "). Rewrite " + (legacy.size() == 1 ? "it" : "them")
+                + " as automation v2 in the entry files of " + folder + ".";
     }
 
     synchronized Diagnostics diagnostics() {
@@ -103,7 +108,7 @@ final class HostCatalog {
                 for (Path path : stream) {
                     String name = path.getFileName().toString();
                     if (CatalogFolders.isCategoryFolder(root, name)) folders.add(name);
-                    // Task TX2a: texts.json is the shared texts file (TextCatalog), not an old single-file catalog.
+                    // Texts.json is the shared texts file (TextCatalog), not an old single-file catalog.
                     else if (name.endsWith(".json") && !TextCatalog.FILE.equals(name) && Files.isRegularFile(path)) singles.add(name);
                 }
             }
@@ -193,19 +198,19 @@ final class HostCatalog {
             // over without a call per file), which keeps a warm snapshot of a thousand entry files cheap.
             Map<String, Path> files = new HashMap<>();
             Map<String, BasicFileAttributes> attributes = new HashMap<>();
-            Files.walkFileTree(folder, java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), 1, new java.nio.file.SimpleFileVisitor<>() {
+            Files.walkFileTree(folder, EnumSet.noneOf(FileVisitOption.class), 1, new SimpleFileVisitor<>() {
                 @Override
-                public java.nio.file.FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+                public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
                     String name = path.getFileName().toString();
                     if (attrs.isRegularFile() && (CatalogFolders.CATEGORY_FILE.equals(name) || CatalogFolders.isEntryFile(name))) {
                         files.put(name, path);
                         attributes.put(name, attrs);
                     }
-                    return java.nio.file.FileVisitResult.CONTINUE;
+                    return FileVisitResult.CONTINUE;
                 }
 
                 @Override
-                public java.nio.file.FileVisitResult visitFileFailed(Path path, IOException e) throws IOException {
+                public FileVisitResult visitFileFailed(Path path, IOException e) throws IOException {
                     throw e;
                 }
             });
@@ -277,7 +282,7 @@ final class HostCatalog {
                         spells.putIfAbsent(card.path("name").asText() + "/" + spell.path("name").asText(),
                                 spell.path("automation"));
                 }
-            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            } catch (JsonProcessingException e) {
                 failure = new IOException(CatalogFiles.syntaxError(name, e), e);
             } catch (IOException e) {
                 failure = e;
@@ -305,10 +310,9 @@ final class HostCatalog {
         }
 
         /**
-         * Indexes every {@code automation} object by its owner's name, v2 sources included (mixed loading, task R2):
-         * host reads resolve the catalog copy through {@code SourceAutomation.resolve}, so a source migrated to v2 in the
-         * catalog wins over a stale v1 copy stored on a sheet, and lookups fall back to the stored copy only for a name
-         * the catalog does not index.
+         * Indexes every {@code automation} object by its owner's name: host reads resolve the catalog copy through
+         * {@code SourceAutomation.resolve}, so the catalog's source wins over a stale copy stored on a sheet, and lookups fall
+         * back to the stored copy only for a name the catalog does not index.
          */
         private void indexAutomation(JsonNode node) {
             if (node == null) return;
@@ -320,15 +324,14 @@ final class HostCatalog {
         }
 
         /**
-         * Task M3: the host no longer runs v1 automation, so a catalog file whose sources are still in v1 form is reported once per
-         * load (each such source fails visibly when the host reads it: SourceAutomation.requireCurrent and the stat fold's problems).
-         * Task M5: the browser does not convert them on load either (catalog-loader.ts V1_CATALOG_SOURCE), so the warning names the
-         * one fix: the one-time data migration, which converts every entry the converter can convert and reports the rest.
+         * A catalog file with leftover version-1 sources is reported once per load, naming them (each such source also fails
+         * visibly when the host reads it: SourceAutomation.requireCurrent and the stat fold's problems). Neither the host nor the
+         * browser converts them.
          */
         private void warnLegacy(String name, Path directory) {
             List<String> legacy = new ArrayList<>();
             automation.forEach((owner, value) -> {
-                if (dmmt.online.automation.SourceAutomation.of(value).isLegacy()) legacy.add(owner);
+                if (SourceAutomation.of(value).isLegacy()) legacy.add(owner);
             });
             if (legacy.isEmpty()) return;
             LOG.warning(legacyWarning(name, directory, legacy));
@@ -369,7 +372,7 @@ final class HostCatalog {
 
         /**
          * The catalog copy of a source's automation by its usage key and name (the action-scope read of
-         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. Task R2 (P4 carried
+         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. (P4 carried
          * item 1): a category catalog file (one {@link #refresh} reads, {@code CatalogFiles.CATEGORIES}) that cannot be read
          * fails the lookup instead of silently falling back to the stored copy, since it may hold a newer (v2) copy of the
          * source. Any other unreadable {@code *.json} file in the folder keeps the pre-R2 rule (the stored copy is used).

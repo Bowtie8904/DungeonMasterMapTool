@@ -53,27 +53,32 @@ class CatalogFilesTest {
         }
     }
 
+    /** Leftover version-1 automation of an entry or of a nested feature is refused with its problem, never converted. */
     @Test
-    void rejectsInvalidEquippedLightSettingsWithAnActionableCatalogError() throws Exception {
+    void rejectsLeftoverVersionOneAutomationWithItsProblem() throws Exception {
         var catalog = file("""
                 [{"id":"torch","name":"Torch","automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":6}}}]
                 """);
-        assertDoesNotThrow(() -> CatalogFiles.validate(catalog, "items"));
-        var settings = (ObjectNode) catalog.path("entries").get(0).path("automation").path("tokenLightSettings");
-        settings.put("rangeTiles", -1);
         var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(catalog, "items"));
         assertEquals(400, rejected.status());
-        assertTrue(rejected.getMessage().startsWith("items.json entries[0] (id \"torch\", name \"Torch\"): automation: "),
+        assertEquals("items.json entries[0] (id \"torch\", name \"Torch\"): automation: "
+                + dmmt.online.automation.SourceAutomation.legacyProblem("Torch"), rejected.getMessage());
+        ObjectNode entry = (ObjectNode) catalog.path("entries").get(0);
+        entry.putObject("automation");
+        entry.putArray("features").addObject().put("name", "Glow").putObject("automation").put("uses", "source");
+        rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(catalog, "items"));
+        assertTrue(rejected.getMessage().startsWith("items.json entries[0] (id \"torch\", name \"Torch\"): features[].automation: Glow "),
                 rejected.getMessage());
-        assertTrue(rejected.getMessage().contains("tokenLightSettings.rangeTiles"));
+        ((ObjectNode) entry.path("features").get(0)).remove("automation");
+        assertDoesNotThrow(() -> CatalogFiles.validate(catalog, "items"), "an empty automation group carries none");
     }
 
     @Test
     void validationAndReadErrorsNameTheFileEntryAndField() throws Exception {
         ObjectNode items = file("""
-                [{"id":"one","name":"One"},{"id":"two","name":"Two","automation":{"actions":"not a list"}}]
+                [{"id":"one","name":"One"},{"id":"two","name":"Two","automation":"not a group"}]
                 """);
-        assertEquals("items.json entries[1] (id \"two\", name \"Two\"): automation.actions must be a list.",
+        assertEquals("items.json entries[1] (id \"two\", name \"Two\"): automation must be a group.",
                 assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(items, "items")).getMessage());
         ((ObjectNode) items.path("entries").get(1)).remove("automation");
         ((ObjectNode) items.path("entries").get(1)).put("id", "one");
@@ -204,7 +209,7 @@ class CatalogFilesTest {
         assertTrue(after.startsWith("{\r\n \"id\": \"two\",\r\n \"name\": \"Two\",\r\n"), after);
         assertTrue(after.endsWith("}\r\n"), after);
         assertEquals(List.of("one", "two"), stems(folder));
-        // Task CE3: the id comes from the name with the C1 file-name rules (collisions get -2, device names a trailing _).
+        // The id comes from the name with the entry file-name rules (collisions get -2, device names a trailing _).
         CatalogFiles.createEntry(temp, "items", "Two!", copyOf("one", "ignored", "Ignored"));
         var device = CatalogFiles.createEntry(temp, "items", "Con", copyOf("one", "ignored", "Ignored")).document();
         assertEquals(List.of("one", "two", "two-2", "con_"), stems(folder));
@@ -226,25 +231,16 @@ class CatalogFilesTest {
         Files.writeString(temp.resolve("items.json"), original.toString());
         var loaded = CatalogFiles.read(temp, "items");
         ObjectNode invalid = copyOf("one", "new", "New");
-        invalid.putObject("automation").putObject("uses").put("max", -1).put("per", "never");
-        var uses = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", "New", invalid));
-        assertEquals("items.json entries[1] (id \"new\", name \"New\"): automation.uses.max must be a whole number between 1 and 1000.",
-                uses.getMessage());
-        invalid.remove("automation");
+        invalid.set("automation", MAPPER.readTree("""
+                {"rules":[{"id":"use","trigger":{"type":"action"},"steps":[{"type":"spend","resource":{"track":"hope"},"amount":-1}]}]}
+                """));
+        var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", "New", invalid));
+        assertTrue(rejected.getMessage().startsWith("items.json entries[1] (id \"new\", name \"New\"): /entries/1/automation/rules/0"),
+                rejected.getMessage());
         invalid.putObject("automation").put("actions", "not a list");
         assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", "New", invalid));
         assertEquals(original, LiveCatalogs.read(temp, "items"));
         assertFalse(Files.exists(temp.resolve("items").resolve("new.json")));
-    }
-
-    @Test
-    void namedResourceKeysAndUnknownExtensionFieldsAreNotMistakenForRuleBlocks() throws Exception {
-        ObjectNode file = file("""
-                [{"id":"one","name":"One","extension":{"features":42,"uses":"notes"},
-                  "automation":{"resources":[{"id":"actions","label":"Action points","initial":2}],
-                  "actions":[{"id":"use","label":"Use","cost":{"actions":1,"uses":2},"steps":[]}]}}]
-                """);
-        assertDoesNotThrow(() -> CatalogFiles.validate(file, "items"));
     }
 
     @Test
@@ -306,13 +302,13 @@ class CatalogFilesTest {
         ObjectNode original = (ObjectNode) MAPPER.readTree("""
                 {"format":"dmmap-daggerheart","version":1,"category":"classes","label":"Classes","entries":[
                  {"id":"sub","name":"Ranger: Example","kind":"subclass","parent":"Ranger","stage":"foundation",
-                  "features":[{"name":"First","text":"Old","automation":{"uses":{"max":1,"per":"longRest"}}},
+                  "features":[{"name":"First","text":"Old","automation":{"rules":[]}},
                               {"name":"Second","text":"Second rules"}]}]}
                 """);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"className":"Ranger","subclass":"Example","evasion":13,"hp":{"on":3,"slots":7},
                 "features":[{"name":"First","text":"Old","source":"Subclass foundation - Example",
-                  "automation":{"uses":{"max":1,"per":"longRest"}}}],
+                  "automation":{"rules":[]}}],
                 "usage":{"feat:First":{"used":1,"per":"longRest"}},"heritage":[]}
                 """);
         CatalogSheets.refresh(sheet, List.of(original));
@@ -328,7 +324,7 @@ class CatalogFilesTest {
         ((ObjectNode) snapshot.path("features").get(1)).put("_catalogFeatureId", secondId);
         ObjectNode first = ((ObjectNode) entry.path("features").get(0)).deepCopy()
                 .put("_catalogFeatureId", firstId).put("name", "Renamed").put("text", "New text");
-        first.putObject("automation").putObject("uses").put("max", 2).put("per", "longRest");
+        first.set("automation", MAPPER.readTree("{\"rules\":[{\"id\":\"use\",\"label\":\"Use\",\"trigger\":{\"type\":\"action\"},\"steps\":[{\"type\":\"spend\",\"resource\":{\"track\":\"hope\"},\"amount\":1}],\"texts\":{\"button\":\"Use\",\"reportTitle\":\"Use\"}}]}"));
         ObjectNode second = ((ObjectNode) entry.path("features").get(1)).deepCopy().put("_catalogFeatureId", secondId);
         entry.put("name", "Ranger: Example Plus");
         entry.putArray("features").add(second).add(first);
@@ -338,7 +334,7 @@ class CatalogFilesTest {
         CatalogSheets.refresh(sheet, List.of(edited));
         assertEquals("Renamed", sheet.path("features").get(0).path("name").asText());
         assertEquals("New text", sheet.path("features").get(0).path("text").asText());
-        assertEquals(2, sheet.path("features").get(0).path("automation").path("uses").path("max").asInt());
+        assertEquals("use", sheet.path("features").get(0).path("automation").path("rules").get(0).path("id").asText());
         assertEquals(1, sheet.path("usage").path("feat:Renamed").path("used").asInt());
         assertEquals(13, sheet.path("evasion").asInt());
         assertEquals(3, sheet.path("hp").path("on").asInt());
@@ -347,15 +343,15 @@ class CatalogFilesTest {
         assertEquals("Subclass foundation - Example Plus", sheet.path("features").get(0).path("source").asText());
         ObjectNode unlinked = (ObjectNode) MAPPER.readTree("""
                 {"className":"Ranger","subclass":"Example","features":[
-                  {"name":"First","text":"Old","source":"Subclass foundation - Example","automation":{"uses":{"max":1,"per":"longRest"}}}]}
+                  {"name":"First","text":"Old","source":"Subclass foundation - Example","automation":{"rules":[]}}]}
                 """);
         CatalogSheets.refresh(unlinked, List.of(edited));
         assertEquals("Renamed", unlinked.path("features").get(0).path("name").asText());
     }
     @Test
-    void validatesMixedV1V2EnvelopesWithFileEntryAndFieldDiagnostics() throws Exception {
+    void validatesV2SourcesWithFileEntryAndFieldDiagnostics() throws Exception {
         ObjectNode mixed = file("""
-                [{"id":"one","name":"One","automation":{"modifiers":[{"stat":"evasion","value":1}]}},
+                [{"id":"one","name":"One"},
                  {"id":"two","name":"Two","automation":{"rules":[{"id":"use","label":"Use","trigger":{"type":"action"},
                    "steps":[{"type":"spend","resource":{"track":"hope"},"amount":1}],"texts":{"button":"Use","reportTitle":"Two - Use"}}]}}]
                 """);
@@ -375,28 +371,23 @@ class CatalogFilesTest {
                         "items.json entries[1] (id \"two\", name \"Two\"): /entries/1/automation/rules/0/steps/0/amount: must be object"),
                 assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
 
-        mixed.put("version", 2);
         step.put("amount", 1).remove("cost");
-        assertEquals("items.json entries[0] (id \"one\", name \"One\"): /entries/0/automation: Version-2 catalogs cannot contain a "
-                        + "version-1 automation source; migrate this source or keep the catalog envelope at version 1",
-                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
-        ((ObjectNode) mixed.path("entries").get(0)).remove("automation");
+        mixed.put("version", 2);
         assertDoesNotThrow(() -> CatalogFiles.validate(mixed, "items"));
 
-        mixed.put("version", 2).putArray("templates").addObject().put("id", "t").putObject("parameters");
+        mixed.putArray("templates").addObject().put("id", "t").putObject("parameters");
         assertEquals("items.json: /templates/0/steps: Required field is missing",
                 assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
     }
 
     @Test
-    void versionOneEnvelopesKeepTheirPreviousHostChecksOutsideV2Sources() throws Exception {
+    void versionOneEnvelopesKeepTheirLenientHostChecksOutsideV2Sources() throws Exception {
         // Known, intended difference from TypeScript: the host does not reject "templates" in a version-1 envelope
         // (TS v1-ambiguous), nor a string version, nameless features, long names, reserved keys in editor snapshots or
         // duplicate keys outside v2 sources. Only the explicit v2 source ("two") gets the v2 checks.
         String text = """
                 {"format":"dmmap-daggerheart","version":"1","category":"items","templates":"opaque","entries":[
-                 {"id":"one","name":"One","features":[{"text":"nameless"},{"name":"   "}],"meta":{"k":1,"k":2},
-                  "automation":{"modifiers":[{"stat":"evasion","value":1}]}},
+                 {"id":"one","name":"One","features":[{"text":"nameless"},{"name":"   "}],"meta":{"k":1,"k":2}},
                  {"id":"two","name":"Two","automation":{"rules":[]}}]}
                 """;
         ObjectNode file = (ObjectNode) MAPPER.readTree(text);
@@ -405,7 +396,7 @@ class CatalogFilesTest {
         assertDoesNotThrow(() -> CatalogFiles.validate(file, "items", text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 
         file.put("version", 2).remove("templates");
-        ((ObjectNode) file.path("entries").get(0)).remove(List.of("automation", "_editorOriginal"));
+        ((ObjectNode) file.path("entries").get(0)).remove("_editorOriginal");
         var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(file, "items"));
         assertTrue(rejected.getMessage().startsWith("items.json entries[0] (id \"one\", name \"" + "x".repeat(300) + "\"): "
                 + "/entries/0/name: must NOT have more than 240 characters"), rejected.getMessage());
@@ -415,8 +406,6 @@ class CatalogFilesTest {
     void acceptsVersionTwoFixturesAndRejectsDuplicateKeysInFileText() throws Exception {
         ObjectNode classes = (ObjectNode) MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/v2-core.json"));
         assertDoesNotThrow(() -> CatalogFiles.validate(classes, "classes"));
-        ObjectNode legacyClasses = (ObjectNode) MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/v1-core.json"));
-        assertDoesNotThrow(() -> CatalogFiles.validate(legacyClasses, "classes"));
 
         String text = """
                 {"format":"dmmap-daggerheart","version":1,"category":"items","entries":[
@@ -436,6 +425,27 @@ class CatalogFilesTest {
         for (String category : CatalogFiles.CATEGORIES) {
             CatalogFiles.Document document = CatalogFiles.read(Path.of("dmmap-daggerheart"), category);
             assertDoesNotThrow(() -> CatalogFiles.validate(document.file(), category, document.bytes()), category);
+        }
+    }
+
+    /** A hand edit that lands while an entry write is staged (after the first recheck) is detected right before the swap and kept. */
+    @Test
+    void aHandEditDuringTheWriteIsNeverOverwritten() throws Exception {
+        Path folder = Files.createDirectories(temp.resolve("items"));
+        Path path = folder.resolve("rope.json");
+        String text = "{\"id\": \"rope\", \"name\": \"Rope\"}\n";
+        Files.writeString(path, text);
+        String revision = CampaignStore.sha256(Files.readAllBytes(path));
+        String edited = text.replace("Rope", "Hand-edited rope");
+        var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.replaceFile(path, revision,
+                "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8), "changed", replaced -> {
+                    assertEquals(text, new String(replaced, java.nio.charset.StandardCharsets.UTF_8), "the backup gets the replaced bytes");
+                    Files.writeString(path, edited);
+                }));
+        assertEquals(409, rejected.status());
+        assertEquals(edited, Files.readString(path));
+        try (var files = Files.list(folder)) {
+            assertEquals(List.of("rope.json"), files.map(file -> file.getFileName().toString()).toList(), "no staging leftovers");
         }
     }
 }

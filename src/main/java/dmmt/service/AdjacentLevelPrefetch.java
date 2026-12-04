@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -110,7 +111,7 @@ public final class AdjacentLevelPrefetch<T> implements AutoCloseable
                     throw ex;
                 }
                 });
-            } catch (java.util.concurrent.RejectedExecutionException ex) {
+            } catch (RejectedExecutionException ex) {
                 LOG.warn("Prefetch of adjacent level {} rejected", file, ex);
                 requests.remove(file);
                 request.cancelled.set(true);

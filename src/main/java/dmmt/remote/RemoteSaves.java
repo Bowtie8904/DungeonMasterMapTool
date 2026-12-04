@@ -1,14 +1,14 @@
 package dmmt.remote;
 
-import dmmt.log.Log;
-
 import com.fasterxml.jackson.annotation.JsonProperty;
+import dmmt.log.Log;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -151,7 +151,7 @@ public final class RemoteSaves implements AutoCloseable {
     }
 
     private static String failureMessage(Throwable failure) {
-        while (failure instanceof java.util.concurrent.CompletionException && failure.getCause() != null) {
+        while (failure instanceof CompletionException && failure.getCause() != null) {
             failure = failure.getCause();
         }
         if (failure instanceof IOException && failure.getMessage() != null && !failure.getMessage().isBlank()) {

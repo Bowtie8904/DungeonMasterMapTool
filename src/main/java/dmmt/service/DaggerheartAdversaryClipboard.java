@@ -3,8 +3,8 @@ package dmmt.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.model.DaggerheartAdversary;
+import dmmt.model.DmProject;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -17,6 +17,8 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import javax.imageio.ImageIO;
 
 public final class DaggerheartAdversaryClipboard {
     public static final String FORMAT = "daggerheart-companion/adversary";
@@ -30,9 +32,9 @@ public final class DaggerheartAdversaryClipboard {
             .build();
 
     public record Import(DaggerheartAdversary adversary, String tokenName, String tokenColor, String imageUrl) {
-        public dmmt.model.DmProject.TokenDefinition tokenDefinition() {
-            return dmmt.model.DmProject.TokenDefinition.builder()
-                    .id(java.util.UUID.randomUUID().toString()).name(tokenName).color("#D64545")
+        public DmProject.TokenDefinition tokenDefinition() {
+            return DmProject.TokenDefinition.builder()
+                    .id(UUID.randomUUID().toString()).name(tokenName).color("#D64545")
                     .adversary(adversary).build();
         }
     }

@@ -1,18 +1,21 @@
 package dmmt.service;
 
-import dmmt.model.DmProject.TokenDefinition;
-
 import dmmt.log.Log;
+import dmmt.model.DmProject.TokenDefinition;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Converts runtime artwork into immutable, package-relative PNG assets and back.
@@ -44,7 +47,7 @@ public final class TokenAssets
             return value;
         if (value.startsWith("file:"))
             return snapshot(Path.of(URI.create(value)));
-        if (!value.toLowerCase(java.util.Locale.ROOT).endsWith(".png"))
+        if (!value.toLowerCase(Locale.ROOT).endsWith(".png"))
         {
             try
             {
@@ -84,8 +87,8 @@ public final class TokenAssets
             Path staging = Files.createTempFile(target.getParent(), "token-", ".tmp");
             try
             {
-                Files.copy(source, staging, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                Files.move(staging, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(source, staging, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
             }
             finally
             {
@@ -105,7 +108,7 @@ public final class TokenAssets
             try
             {
                 Files.write(staging, png);
-                Files.move(staging, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
             }
             finally
             {
@@ -159,7 +162,7 @@ public final class TokenAssets
             {
                 Files.createLink(target, source.toAbsolutePath());
             }
-            catch (UnsupportedOperationException | java.nio.file.FileSystemException ex)
+            catch (UnsupportedOperationException | FileSystemException ex)
             {
                 Files.copy(source, target);
             }
@@ -183,7 +186,7 @@ public final class TokenAssets
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try
                 {
-                    java.util.List<Path> entries;
+                    List<Path> entries;
                     try (var files = Files.list(directory))
                     {
                         entries = files.toList();

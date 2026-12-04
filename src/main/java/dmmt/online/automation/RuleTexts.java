@@ -2,9 +2,11 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.TextCatalog;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Task TX2b/TX3a (required-texts.ts on the browser): writes a host-built rule's missing required texts
@@ -99,13 +101,13 @@ public final class RuleTexts {
      */
     static String defaultStepText(JsonNode step, String source) {
         return switch (step.path("type").asText()) {
-            case "requestAmount" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughAvailable",
-                    java.util.Map.of("prompt", step.path("prompt").asText()));
+            case "requestAmount" -> TextCatalog.sharedText("blocked.notEnoughAvailable",
+                    Map.of("prompt", step.path("prompt").asText()));
             // The shared phrase as a template, naming the source by sourceText (filled when shown).
-            case "repostRoll" -> literal(dmmt.online.TextCatalog.sharedText("blocked.noDiceToRemove", java.util.Map.of("source", "\u0000")))
+            case "repostRoll" -> literal(TextCatalog.sharedText("blocked.noDiceToRemove", Map.of("source", "\u0000")))
                     .replace("\u0000", sourceText(source));
-            case "requestChatRoll" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughDice");
-            case "summonEntities" -> literal(dmmt.online.TextCatalog.sharedText("blocked.entityLimit"));
+            case "requestChatRoll" -> TextCatalog.sharedText("blocked.notEnoughDice");
+            case "summonEntities" -> literal(TextCatalog.sharedText("blocked.entityLimit"));
             case "damageRules" -> sourceText(source);
             case "bindPool" -> step.path("pool").asText();
             default -> null;
@@ -124,7 +126,7 @@ public final class RuleTexts {
                 String text = defaultStepText(step, source);
                 if (text != null) step.put(field, text);
             }
-        for (java.util.Map.Entry<String, JsonNode> field : step.properties())
+        for (Map.Entry<String, JsonNode> field : step.properties())
             if (!"automation".equals(field.getKey())) fillSteps(field.getValue(), source);
     }
 }

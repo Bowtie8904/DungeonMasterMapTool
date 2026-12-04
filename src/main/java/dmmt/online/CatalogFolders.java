@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
@@ -55,7 +57,7 @@ final class CatalogFolders {
     private static final Pattern UNSAFE = Pattern.compile("[^A-Za-z0-9_-]");
     private static final Pattern RESERVED = Pattern.compile("(?i)con|prn|aux|nul|com[0-9]|lpt[0-9]");
     private static final int MAX_STEM = 100;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final ObjectReader STRICT = MAPPER.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Logger LOG = Logger.getLogger(CatalogFolders.class.getName());
     private static final Map<String, String> LABELS = Map.of("ancestries", "Ancestries", "armor", "Armor", "classes", "Classes",
@@ -337,8 +339,9 @@ final class CatalogFolders {
         if (!Files.exists(path)) return;
         try (var files = Files.walk(path)) {
             for (Path item : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(item);
-        } catch (IOException ignored) {
+        } catch (IOException e) {
             // A leftover hidden staging folder is never read as a category.
+            LOG.log(Level.FINE, "Could not delete " + path, e);
         }
     }
 }

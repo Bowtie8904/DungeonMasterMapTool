@@ -2,7 +2,9 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,8 +55,8 @@ final class PairedEquipment {
                     // holding only v1 light keys the catalog's step repeats takes the catalog copy (its one-time conversion);
                     // task M3: a v1 catalog weapon's light keys are no longer copied, and any other v1 row stays as it is (the
                     // light code reports it).
-                    if (!dmmt.online.automation.SourceAutomation.of(row.path("automation")).isV2()
-                            && dmmt.online.automation.SourceAutomation.of(weapon.path("automation")).isV2()
+                    if (!SourceAutomation.of(row.path("automation")).isV2()
+                            && SourceAutomation.of(weapon.path("automation")).isV2()
                             && carriesOnlyCatalogLight(row.path("automation"), weapon.path("automation")))
                         row.set("automation", weapon.path("automation").deepCopy());
                     if (left > 0) { remove(sheet, field, row); left--; }
@@ -95,7 +97,7 @@ final class PairedEquipment {
 
     private static JsonNode file(List<ObjectNode> files, String category) {
         return files.stream().filter(file -> category.equals(file.path("category").asText())).findFirst()
-                .orElse(com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode());
+                .orElse(JsonNodeFactory.instance.objectNode());
     }
 
     private static boolean matches(JsonNode row, JsonNode entry, String category) {

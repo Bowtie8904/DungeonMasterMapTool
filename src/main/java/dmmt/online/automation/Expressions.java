@@ -2,8 +2,10 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,7 +19,7 @@ import static dmmt.online.automation.ValueType.*;
  * It parses data only and never evaluates it. Error texts and columns match the TypeScript implementation.
  */
 public final class Expressions {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Pattern STRING_TOKEN = Pattern.compile("\"(?:[^\"\\\\\\u0000-\\u001f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))*\"");
     private static final Pattern NUMBER_TOKEN = Pattern.compile("(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
     private static final Pattern NAME_TOKEN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
@@ -274,7 +276,7 @@ public final class Expressions {
         }
 
         private ValueType reference(Reference node) {
-            ValueType type = new ObjectType(new java.util.LinkedHashMap<>(scope));
+            ValueType type = new ObjectType(new LinkedHashMap<>(scope));
             for (String key : node.path()) {
                 if (type instanceof Scalar scalar && SHAPES.containsKey(scalar.name())) type = SHAPES.get(scalar.name());
                 if (!(type instanceof ObjectType object) || !object.fields().containsKey(key))

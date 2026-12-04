@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
  * Where the Online Play host produces effect lifecycle events (task G3a) and runs {@link EffectLifecycle} on a saved sheet:
@@ -78,7 +79,7 @@ final class HostEffectLifecycle {
         return lines;
     }
 
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(HostEffectLifecycle.class.getName());
+    private static final Logger LOG = Logger.getLogger(HostEffectLifecycle.class.getName());
 
     /**
      * Task K2: the applying actor's {@code damage.after} ({@code {damage: {severity}}}), produced when the host hears that
@@ -138,7 +139,7 @@ final class HostEffectLifecycle {
         // Task L2c: a v2 effect whose maintenance this change paid (its hpMaintenance receipt rose by 1, written by the browser's
         // damage application when the effect's own option kept it) keeps it, as v1's host normalize did: the option is the
         // event's option tag for each hp.marked end that names one.
-        List<String> tags = new java.util.ArrayList<>();
+        List<String> tags = new ArrayList<>();
         if (marked > 0) for (JsonNode effect : sheet.path("effects")) {
             if (!effect.path("key").isTextual() || !maintenancePaid(effect, previous)) continue;
             for (JsonNode end : effect.path("ends"))
@@ -165,7 +166,7 @@ final class HostEffectLifecycle {
 
     /** Task TX2c: "Rally ended." (texts.json {@code effect.ended}). */
     private static String endedLine(JsonNode effect) {
-        return TextCatalog.sharedText("effect.ended", java.util.Map.of("effect", effect.path("name").asText()));
+        return TextCatalog.sharedText("effect.ended", Map.of("effect", effect.path("name").asText()));
     }
 
     private static String actorLine(String actor, String line) {

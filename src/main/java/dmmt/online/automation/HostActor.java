@@ -2,6 +2,7 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,7 +134,7 @@ public record HostActor(String id, String name, double level, double tier, boole
 
     /** Task K7: the key of each effect of the sheet (a v1 effect's name), as dispatch.ts lists the snapshot's effects. */
     public static List<String> effectKeys(JsonNode sheet) {
-        List<String> keys = new java.util.ArrayList<>();
+        List<String> keys = new ArrayList<>();
         for (JsonNode effect : sheet.path("effects")) {
             JsonNode key = effect.get("key");
             keys.add(key != null && key.isTextual() && !key.textValue().isEmpty() ? key.textValue() : effect.path("name").asText(""));

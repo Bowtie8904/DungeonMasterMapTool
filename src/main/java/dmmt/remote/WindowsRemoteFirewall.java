@@ -1,14 +1,15 @@
 package dmmt.remote;
 
-import dmmt.log.Log;
-
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.Shell32;
 import com.sun.jna.platform.win32.ShellAPI;
 import com.sun.jna.ptr.IntByReference;
+import dmmt.log.Log;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -16,7 +17,10 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** Explicit, application-scoped permission for portable Windows builds, never a firewall bypass. */
 public final class WindowsRemoteFirewall implements RemoteNetworkAccess {
@@ -170,8 +174,8 @@ public final class WindowsRemoteFirewall implements RemoteNetworkAccess {
             Process process = new ProcessBuilder(powershell().toString(), "-NoLogo", "-NoProfile", "-NonInteractive",
                     "-EncodedCommand", Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE)))
                     .start();
-            var stdout = new java.util.concurrent.FutureTask<>(() -> readOutput(process.getInputStream()));
-            var stderr = new java.util.concurrent.FutureTask<>(() -> readOutput(process.getErrorStream()));
+            var stdout = new FutureTask<>(() -> readOutput(process.getInputStream()));
+            var stderr = new FutureTask<>(() -> readOutput(process.getErrorStream()));
             Thread.ofVirtual().name("dmmt-network-status").start(stdout);
             Thread.ofVirtual().name("dmmt-network-diagnostics").start(stderr);
             try {
@@ -189,7 +193,7 @@ public final class WindowsRemoteFirewall implements RemoteNetworkAccess {
                     LOG.debug("{}", diagnostics);
                 }
                 return output;
-            } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException failure) {
+            } catch (ExecutionException | TimeoutException failure) {
                 throw new IOException("Could not read Windows network-access output.", failure);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
@@ -203,9 +207,9 @@ public final class WindowsRemoteFirewall implements RemoteNetworkAccess {
             }
         }
 
-        private static String readOutput(java.io.InputStream stream) throws IOException {
+        private static String readOutput(InputStream stream) throws IOException {
             try (stream) {
-                var output = new java.io.ByteArrayOutputStream();
+                var output = new ByteArrayOutputStream();
                 byte[] buffer = new byte[4096];
                 for (int count; (count = stream.read(buffer)) != -1;) {
                     int retained = Math.min(count, 16384 - output.size());

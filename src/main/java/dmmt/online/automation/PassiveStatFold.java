@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.TextCatalog;
+import dmmt.online.TextTemplates;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,17 +17,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Host fold of v2 passive {@code modify}/{@code grant} operations into derived stat totals (task P3), at parity with
+ * Host fold of v2 passive {@code modify}/{@code grant} operations into derived stat totals, at parity with
  * the browser's O1 fold: {@code namedSources}/{@code sourceStats} in engine.ts choose the active sources,
  * {@code sheetSources}/{@code passiveFoldSession} in dispatch.ts map them to runnable source instances and detect
  * cycles, and {@code collectPassiveStats} in runtime.ts evaluates the requested stats' steps. Expressions run in the
  * host subset ({@link HostEvaluator}); an expression outside it fails that source with code {@code unsupported}.
  *
  * <p>One instance is one fold session over an unchanged sheet: results are memoized per stat set, so create a new
- * instance after any sheet change. Task M3: an active source still in v1 form (and a v1 effect instance's {@code modifiers}) is not
+ * instance after any sheet change. An active leftover version-1 source (and an effect instance's own {@code modifiers}) is not
  * read: it contributes nothing and carries the problem {@link SourceAutomation#legacyProblem}, for every stat.
  *
  * <p>A source that cannot be evaluated (a cycle, an evaluation failure, a non-integer value, no instance ID, invalid
@@ -54,19 +57,19 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task Z1 ({@code sourcePoolKey} in runtime.ts): the key of the holder's mirror of pool {@code pool} of the character
+     * Mirrors {@code sourcePoolKey} in runtime.ts: the key of the holder's mirror of pool {@code pool} of the character
      * {@code actor} (a {@code bindPool {actor: "source"}} binding of an effect that character applied).
      */
     public static String sourcePoolKey(String actor, String pool) {
         return "source:" + actor + ":" + pool;
     }
 
-    /** Task Z1: whether a resources-map key is a mirror of another character's pool. */
+    /** Whether a resources-map key is a mirror of another character's pool. */
     public static boolean isSourcePoolKey(String key) {
         return key.startsWith("source:");
     }
 
-    /** Task Z1: the applier of an effect instance (its {@code sourceActorId}), whose pool its source bindings mirror, or null. */
+    /** The applier of an effect instance (its {@code sourceActorId}), whose pool its source bindings mirror, or null. */
     private static String applier(String kind, JsonNode effect) {
         if (!"effect".equals(kind) || effect == null) return null;
         JsonNode actor = effect.get("sourceActorId");
@@ -74,7 +77,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task Z1 ({@code resolvePool} in runtime.ts): the key a binding of {@code from} reaches: the mirror of the applying character's
+     * Mirrors {@code resolvePool} in runtime.ts: the key a binding of {@code from} reaches: the mirror of the applying character's
      * pool for an effect's {@code actor: "source"} binding, else the pool's key ({@link #poolKey}).
      */
     private String bindingKey(Source from, JsonNode step) {
@@ -84,9 +87,9 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task Z1: where the pool {@code pool} that the source {@code sourceKey} (an instance key) applied an effect with is stored on this
+     * Where the pool {@code pool} that the source {@code sourceKey} (an instance key) applied an effect with is stored on this
      * sheet ({@link #poolKey}, so a Copycat borrowed card's namespace applies), whether the character still holds that source as a
-     * runnable v2 source (active or not, as v1's linked pools ignored a vaulted card), and the pool's value: the stored number, else
+     * runnable v2 source (active or not: a vaulted card's pool still counts), and the pool's value: the stored number, else
      * its defining source's declared initial value (as {@code poolValue} reads it), else 0. A source that is gone or cannot run is
      * not held and keeps the pool ID as its key.
      */
@@ -148,7 +151,7 @@ public final class PassiveStatFold {
     private final Map<String, FoldResult> memo = new HashMap<>();
     private Setup setup;
     private List<Named> named;
-    /** Task M3: the labels of the active sources still in v1 form, set with {@link #named}. */
+    /** The labels of the active leftover version-1 sources, set with {@link #named}. */
     private List<String> legacy = List.of();
     private HostActor actor;
     private SheetQueries queries;
@@ -178,8 +181,8 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Each active v2 source's contribution to {@code stats} in sheet order ({@code sourceStats}), then (task M3) a problem
-     * contribution for each active source still in v1 form.
+     * Each active v2 source's contribution to {@code stats} in sheet order ({@code sourceStats}), then a problem
+     * contribution for each active leftover version-1 source.
      */
     public List<Contribution> contributions(List<String> stats) {
         List<Named> sources = activeV2();
@@ -204,7 +207,7 @@ public final class PassiveStatFold {
         return out;
     }
 
-    // ---- host pool writes (task N2) ----
+    // ---- host pool writes ----
 
     /**
      * What the host may write to a shared pool key: its current value (the stored number, else the defining source's
@@ -239,7 +242,7 @@ public final class PassiveStatFold {
         if (!writable)
             throw new IllegalArgumentException("The workflow's v2 source does not share the pool \"" + key
                     + "\" or bind it with write access while active.");
-        // Task Z1: the holder's mirror of the applying character's pool can only fall (the host applies the drop to that pool).
+        // The holder's mirror of the applying character's pool can only fall (the host applies the drop to that pool).
         if (isSourcePoolKey(key)) {
             JsonNode stored = sheet.path("resources").get(key);
             if (stored != null && !stored.isNull() && !(stored.isNumber() && Double.isFinite(stored.doubleValue())))
@@ -261,9 +264,9 @@ public final class PassiveStatFold {
             JsonNode step = declarationsOf(definition.source()).resources().get(definition.id()).step();
             JsonNode group = step.get("group");
             if (group != null && group.isTextual() && step.has("groupMax")) {
-                // v1 resourceGroupRoom: every other member of the group in the character's one resources map, each key once
+                // The group's room: every other member of the group in the character's one resources map, each key once
                 // (a pool shared by several sources is one member; the v2 definition gives its group), by its stored value,
-                // absent counting 0. Task M3: v1 resource definitions are no longer read.
+                // absent counting 0.
                 Map<String, String> groups = new LinkedHashMap<>();
                 for (String other : definedKeys()) {
                     Definition member = definition(other);
@@ -286,7 +289,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Checks a {@code setState} write (task N2): {@code sourceKey} must be the workflow's own source {@code runningSource}
+     * Checks a {@code setState} write: {@code sourceKey} must be the workflow's own source {@code runningSource}
      * (an instance key), a runnable v2 source that declares {@code state}; {@code clear} needs an optional state, and a
      * value must have the declared type ({@code adapt} as for saved state). The same running-source shape as
      * {@link #poolWrite} lets a per-run source be passed later.
@@ -314,7 +317,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task G3a: evaluates an effect lifecycle condition (an effect's {@code while} or an end condition's {@code when}) in
+     * Evaluates an effect lifecycle condition (an effect's {@code while} or an end condition's {@code when}) in
      * the scope of the effect's v2 source {@code sourceKey} ({@code effect:<id>}): its declared and bound resources, state,
      * {@code params}, {@code gm}, {@code character} and the sheet's actor, plus {@code event} for an end condition. An effect
      * without automation is evaluated with its {@code params} alone. Throws {@link EvaluationException} (or
@@ -342,7 +345,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task G3a: the sheet keys of the shared pools whose declaring resource's {@code while} is false, for every active v2
+     * The sheet keys of the shared pools whose declaring resource's {@code while} is false, for every active v2
      * source, in source order. A condition that cannot be evaluated adds {@code "<source name>: <problem>"} to
      * {@code problems} and leaves its pool alone.
      */
@@ -367,7 +370,7 @@ public final class PassiveStatFold {
         return keys;
     }
 
-    // ---- passive operations other than stats (task R2) ----
+    // ---- passive operations other than stats ----
 
     /**
      * One passive operation of a step type other than a stat ({@code damageRules}, {@code weaponProfile}, {@code reloading}),
@@ -377,24 +380,24 @@ public final class PassiveStatFold {
     public record PassiveOperation(String source, String name, String kind, String path, ObjectNode operation) { }
 
     /**
-     * Task R2: the passive operations of {@code stepType} of the runnable v2 sources that {@code sources} accepts (by instance
+     * The passive operations of {@code stepType} of the runnable v2 sources that {@code sources} accepts (by instance
      * key and kind), in sheet and rule order, as {@code collectPassive} runs every passive rule: a rule whose condition is false
      * emits nothing, steps inside {@code branch}, {@code forEach} and {@code let} run as in the stat fold, and a rule that
      * fails (an evaluation error, a step that cannot run passively) emits nothing, as the browser drops it.
      */
-    public List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources) {
+    public List<PassiveOperation> passiveOperations(String stepType, BiPredicate<String, String> sources) {
         return passiveOperations(stepType, sources, false);
     }
 
     /**
-     * Task K1: {@link #passiveOperations(String, java.util.function.BiPredicate)} of the active sources only (a vaulted card, a
+     * {@link #passiveOperations(String, java.util.function.BiPredicate)} of the active sources only (a vaulted card, a
      * carried weapon or an item without quantity declares nothing), as the browser reads the declarations of active sources.
      */
     public List<PassiveOperation> activePassiveOperations(String stepType) {
         return passiveOperations(stepType, (key, kind) -> true, true);
     }
 
-    private List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources, boolean activeOnly) {
+    private List<PassiveOperation> passiveOperations(String stepType, BiPredicate<String, String> sources, boolean activeOnly) {
         List<PassiveOperation> out = new ArrayList<>();
         for (Source source : prepare().ordered) {
             if (activeOnly && !source.active()) continue;
@@ -418,15 +421,14 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task G3h ({@code hasPool} in dispatch.ts, {@code groupMembers} in runtime.ts): every key of the character's resources map that
-     * an active source defines, a v1 resource definition ({@code resourceDefinitions} in engine.ts) or an active runnable v2
-     * source's shared pool.
+     * Every key of the character's resources map that
+     * an active runnable v2 source declares as a shared pool.
      */
     public Set<String> poolKeys() {
         return new LinkedHashSet<>(definedKeys());
     }
 
-    /** Task G3h: throws {@link IllegalArgumentException} with the reason unless {@code sourceKey} is a runnable v2 source here. */
+    /** Throws {@link IllegalArgumentException} with the reason unless {@code sourceKey} is a runnable v2 source here. */
     public void requireRunnable(String sourceKey) {
         for (Source candidate : prepare().ordered) if (candidate.key().equals(sourceKey)) return;
         String problem = prepare().problems.get(sourceKey);
@@ -434,7 +436,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task G3h: the sheet key ({@code resources} map) of the shared pool that the runnable v2 source {@code sourceKey} declares
+     * The sheet key ({@code resources} map) of the shared pool that the runnable v2 source {@code sourceKey} declares
      * ({@code resource {pool}}) or binds ({@code bindPool}) under the local resource ID {@code id} ({@code resolvePool} in
      * runtime.ts). Throws {@link IllegalArgumentException} when it is neither.
      */
@@ -451,14 +453,14 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task G3h: a host-applied watch rule ({@link SourceAutomation#isHostWatch}) of a runnable v2 source of this sheet. {@link #id}
+     * A host-applied watch rule ({@link SourceAutomation#isHostWatch}) of a runnable v2 source of this sheet. {@link #id}
      * identifies the rule across two states of the sheet (the source's instance key and the rule ID).
      */
     public record Watch(String sourceKey, String sourceName, SourceAutomation.Rule rule) {
         public String id() { return sourceKey + "#" + rule.id(); }
     }
 
-    /** Task G3h: the host-applied watch rules of every runnable v2 source (active or not), in sheet and rule order. */
+    /** The host-applied watch rules of every runnable v2 source (active or not), in sheet and rule order. */
     public List<Watch> hostWatches() {
         List<Watch> out = new ArrayList<>();
         for (Source source : prepare().ordered)
@@ -468,7 +470,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task R2: throws {@link IllegalArgumentException} with the browser's problem text when the v2 automation object
+     * Throws {@link IllegalArgumentException} with the browser's problem text when the v2 automation object
      * {@code automation} (from this fold's sheet) is not a runnable source: no instance ID yet, invalid automation or saved
      * state, or a replacement weapon carried on an effect.
      */
@@ -478,7 +480,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task L2c ({@code ruleCondition} in runtime.ts): false for an inactive source, else the condition of {@code rule} (true when it has none) of the v2 automation
+     * Mirrors {@code ruleCondition} in runtime.ts: false for an inactive source, else the condition of {@code rule} (true when it has none) of the v2 automation
      * object {@code automation} of this fold's sheet, evaluated in its source's scope with {@code event} (a damage.after rule of a
      * loadout card). Throws {@link EvaluationException} (or {@link IllegalArgumentException} when the source cannot run here).
      */
@@ -505,7 +507,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task G3h ({@code ruleCondition} in runtime.ts): a watch rule's trigger condition ({@code trigger} true) or its rule condition
+     * Mirrors {@code ruleCondition} in runtime.ts: a watch rule's trigger condition ({@code trigger} true) or its rule condition
      * (true when it has none), evaluated in its source's scope without event data. Throws {@link EvaluationException} (or
      * {@link IllegalArgumentException} when the source cannot run here) instead of returning a value.
      */
@@ -514,7 +516,7 @@ public final class PassiveStatFold {
         return watchExpression(watch, condition, trigger ? "/trigger/condition" : "/condition");
     }
 
-    /** Task K9: the watch trigger's {@code given} on this sheet state (true when the trigger has none). */
+    /** The watch trigger's {@code given} on this sheet state (true when the trigger has none). */
     public boolean watchGiven(Watch watch) {
         return watchExpression(watch, watch.rule().node().path("trigger").get("given"), "/trigger/given");
     }
@@ -533,7 +535,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task RD3: the new values of declared resources after a period reset ({@code periodResourceResets} in runtime.ts without
+     * The new values of declared resources after a period reset ({@code periodResourceResets} in runtime.ts without
      * the long-rest loss): shared pools by key in the sheet's {@code resources} map (clamped to their maximum and group room as
      * the browser's resource sync does), local resources by source key. Every resource whose {@code reset.per} is in
      * {@code periods} is set to its {@code reset.to}, else its initial value, at least 0; a pool is reset once per key by its
@@ -595,7 +597,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * {@code sharedPoolInitials} (runtime.ts): in v1's resource order, each pool of a group that declares a {@code groupMax} keeps at most
+     * {@code sharedPoolInitials} (runtime.ts): in resource order, each pool of a group that declares a {@code groupMax} keeps at most
      * the room the group has left under it, counting the members before it by their value (the new one for a reset pool, else the
      * stored or initial one). A member whose value changes is added to {@code pools}.
      */
@@ -633,14 +635,14 @@ public final class PassiveStatFold {
         }
     }
 
-    /** Task RD3: the lines a host-produced event rule printed, and why a rule could not run (those it skipped). */
+    /** The lines a host-produced event rule printed, and why a rule could not run (those it skipped). */
     public record EventRun(List<String> lines, List<String> problems) { }
 
     /**
-     * Task RD3, the host producer of {@code session.started} and {@code scene.ended}: every automatic rule of an active runnable
+     * The host producer of {@code session.started} and {@code scene.ended}: every automatic rule of an active runnable
      * v2 source on that event whose condition holds runs its steps on {@code sheet} (this fold's own sheet), in source and rule
      * order. A {@code change} of a core track or a shared pool (amounts evaluated in the source's scope; a pool clamped to its
-     * capacity) and a {@code report} are supported; any other step fails its rule visibly (a problem). The change lines are v1's
+     * capacity) and a {@code report} are supported; any other step fails its rule visibly (a problem). The change lines use the
      * rest wording ("gained 2 Hope"); callers run the event before they reset resources, since a rule reads the values the reset
      * would clear.
      */
@@ -682,7 +684,7 @@ public final class PassiveStatFold {
     private void hostEventStep(ObjectNode sheet, Source source, Exec exec, Frame frame, JsonNode step, String path, List<String> lines) {
         String type = step.path("type").asText();
         if ("report".equals(type)) {
-            // Task TX2c: the step's values fill its text through the shared formatter (TextTemplates.format), not ad-hoc replaces.
+            // The step's values fill its text through the shared formatter (TextTemplates.format), not ad-hoc replaces.
             JsonNode values = step.get("values");
             Map<String, Object> filled = new LinkedHashMap<>();
             if (values != null && values.isObject())
@@ -690,7 +692,7 @@ public final class PassiveStatFold {
                     Object value = exec.value(frame, values.get(key), path + "/values/" + key);
                     filled.put(key, value instanceof Double number ? HostValues.numberText(number) : String.valueOf(value));
                 }
-            lines.add(sourceLine(source, dmmt.online.TextTemplates.format(step.path("text").asText(), filled)));
+            lines.add(sourceLine(source, TextTemplates.format(step.path("text").asText(), filled)));
             return;
         }
         if (!"change".equals(type)) throw new IllegalArgumentException(type + " cannot run when the host produces an event");
@@ -708,9 +710,9 @@ public final class PassiveStatFold {
             int next = "set".equals(operation) ? Math.max(0, Math.min(slots, amount)) : raise ? Math.min(slots, on + amount) : Math.max(0, on - amount);
             values.put("on", next);
             int delta = Math.abs(next - on);
-            // Task TX0: the track nouns of the browser's report lines ("1 Armor Slot", "2 Armor Slots"). Task TX2c: the browser's
+            // The track nouns of the browser's report lines ("1 Armor Slot", "2 Armor Slots"). The browser's
             // report line templates (texts.json report.*), prefixed with the source (report.sourceLine).
-            String name = dmmt.online.TextTemplates.trackNoun(track, "set".equals(operation) ? 2 : delta);
+            String name = TextTemplates.trackNoun(track, "set".equals(operation) ? 2 : delta);
             String line;
             if ("set".equals(operation)) line = TextCatalog.sharedText("report.set", Map.of("resource", name, "amount", next));
             else if (delta == 0) line = null; // nothing changed: no line
@@ -733,7 +735,7 @@ public final class PassiveStatFold {
         if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) sheet.withObject("/resources").put(key, (int) next);
         else sheet.withObject("/resources").put(key, next);
         String label = declaration != null ? declaration.step().path("label").asText(id) : id;
-        // Task TX2c (browser wording, docs/explicit-texts/tx0-changes.md): the browser's report line of a pool change.
+        // The browser's report line of a pool change.
         // A change that leaves the pool as it was keeps the host's old line ("Slayer Dice 3 to 3"), not "spent 0 ...".
         String line = "set".equals(operation) ? TextCatalog.sharedText("report.set", Map.of("resource", label, "amount", HostValues.numberText(next)))
                 : next == write.current() ? TextCatalog.sharedText("report.poolUnchanged", Map.of("label", label, "amount", HostValues.numberText(next)))
@@ -742,15 +744,14 @@ public final class PassiveStatFold {
         lines.add(sourceLine(source, line));
     }
 
-    /** Task TX2c: a host event line names its source (texts.json {@code report.sourceLine}). */
+    /** A host event line names its source (texts.json {@code report.sourceLine}). */
     private static String sourceLine(Source source, String line) {
         return TextCatalog.sharedText("report.sourceLine", Map.of("source", source.name(), "line", line));
     }
 
     /**
-     * Task G3h ({@code counterOverride} in runtime.ts, its v2 part): the highest {@code counterMax} the sheet's active runnable v2
-     * sources set for the counter {@code counter} of the source whose usage key is {@code legacyKey}, or 0. The host's v1
-     * {@code effectiveFeatureUses} reads it for a v1 source's uses ({@code counter} {@code source}).
+     * The highest {@code counterMax} the sheet's active runnable v2
+     * sources set for the counter {@code counter} of the source whose usage key is {@code legacyKey}, or 0.
      */
     public int counterOverride(String legacyKey, String counter) {
         int max = 0;
@@ -775,7 +776,7 @@ public final class PassiveStatFold {
         return pool;
     }
 
-    /** {@code poolDefinitionByKey}: the last active source in v1's resource order that shares the pool under {@code key}. */
+    /** {@code poolDefinitionByKey}: the last active source in resource order that shares the pool under {@code key}. */
     private Definition definition(String key) {
         String pool = pool(key);
         Definition out = null;
@@ -790,7 +791,7 @@ public final class PassiveStatFold {
 
     /** Every pool key an active source defines. */
     private Set<String> definedKeys() {
-        Set<String> out = new java.util.LinkedHashSet<>();
+        Set<String> out = new LinkedHashSet<>();
         for (Source source : prepare().ordered) {
             if (!source.active()) continue;
             for (SourceAutomation.Declaration resource : source.v2().declarations().resources())
@@ -831,7 +832,7 @@ public final class PassiveStatFold {
         }
         for (JsonNode effect : sheet.path("effects")) {
             add(out, legacyOut, name(effect), effect.get("automation"));
-            // A v1 effect instance (no key) kept its definition's modifiers on the effect itself.
+            // A leftover version-1 effect instance (no key) keeps its definition's modifiers on the effect itself.
             if (!effect.has("key") && !effect.has("automation") && effect.path("modifiers").isArray() && !effect.path("modifiers").isEmpty())
                 legacyOut.add(name(effect));
         }
@@ -880,7 +881,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * {@code flatMap(e => e.features ?? [])} (task R2, carried P3 malformed-data item): an array contributes its elements, an
+     * {@code flatMap(e => e.features ?? [])} : an array contributes its elements, an
      * absent or null value nothing, and any other value (a malformed object) is itself one element, as JavaScript's
      * {@code flatMap} flattens only arrays. (Iterating a Jackson object node would yield its field values instead.)
      */
@@ -892,13 +893,13 @@ public final class PassiveStatFold {
         return out;
     }
 
-    /** {@code item.qty > 0} with JavaScript's coercion (task R2): a numeric string counts by its number, as in the browser. */
+    /** {@code item.qty > 0} with JavaScript's coercion: a numeric string counts by its number, as in the browser. */
     static boolean hasQuantity(JsonNode item) {
         return Js.toNumber(item.get("qty")) > 0;
     }
 
     private List<JsonNode> companionFeatures() {
-        // Task J2: the companion rules of the first feature declaring them, v1 or v2.
+        // The companion rules of the first feature declaring them.
         JsonNode rules = CompanionDeclarations.rules(sheet);
         List<JsonNode> out = new ArrayList<>();
         if (rules == null) return out;
@@ -1005,7 +1006,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * {@code activeAutomations} (dispatch.ts): the automation objects of the active sources with their position in v1's
+     * {@code activeAutomations} (dispatch.ts): the automation objects of the active sources with their position in the
      * {@code resourceDefinitions} order (armor, weapons, features, heritage, loadout cards and an available borrowed card,
      * items with quantity, then the borrowed card and its spells again, then effects); a source listed twice takes its last
      * position. Spells of owned cards are not active.
@@ -1082,7 +1083,7 @@ public final class PassiveStatFold {
     private List<Instance> sourceInstances() {
         List<Instance> out = new ArrayList<>();
         Set<String> keys = new HashSet<>();
-        java.util.function.Consumer<Instance> push = instance -> {
+        Consumer<Instance> push = instance -> {
             if (instance.key().isEmpty() || instance.key().length() > SavedAutomationState.MAX_SOURCE_KEY || !keys.add(instance.key())) return;
             out.add(instance);
         };
@@ -1110,7 +1111,7 @@ public final class PassiveStatFold {
                 for (JsonNode row : instanceRows(field))
                     push.accept(new Instance(row.get("instanceId").textValue(), (String) group[1], nameOf(row), row.get("automation"), null));
         }
-        // Task J2: a v1 or v2 companion declaration (CompanionDeclarations) of the first feature row with an instance ID.
+        // A companion declaration (CompanionDeclarations) of the first feature row with an instance ID.
         JsonNode owner = null;
         for (JsonNode feature : instanceRows("features")) {
             JsonNode automation = feature.get("automation");
@@ -1150,7 +1151,7 @@ public final class PassiveStatFold {
         return out;
     }
 
-    private static void spells(JsonNode owner, String key, String prefix, java.util.function.Consumer<Instance> push) {
+    private static void spells(JsonNode owner, String key, String prefix, Consumer<Instance> push) {
         JsonNode spells = owner.get("spells");
         if (spells == null || !spells.isArray()) return;
         for (JsonNode spell : spells)
@@ -1256,7 +1257,7 @@ public final class PassiveStatFold {
         }
         double value = 0;
         for (Operation operation : result.operations) {
-            // v1 modifiers only produce whole numbers (fractions need an explicit divisor and rounding); keep that.
+            // Passive modifiers produce whole numbers only (fractions need an explicit divisor and rounding).
             if (!safeInteger(operation.amount))
                 return new Value(0, "Passive " + operation.type + " of " + operation.stat + " must be a whole number, got "
                         + HostValues.numberText(operation.amount) + "; round it explicitly with floor() or ceil()");
@@ -1314,7 +1315,7 @@ public final class PassiveStatFold {
     }
 
     /**
-     * {@code activeGeneratedWeapon} in data.ts (task F4): the name of the sheet's source-granted weapon (marked {@code generated:
+     * {@code activeGeneratedWeapon} in data.ts: the name of the sheet's source-granted weapon (marked {@code generated:
      * "brawler"}, a value kept from before F4) while it is the only active weapon, else null.
      */
     static String activeGeneratedWeapon(JsonNode sheet) {
@@ -1339,7 +1340,7 @@ public final class PassiveStatFold {
 
     private record Declaration(JsonNode step, String path) { }
 
-    /** {@code bindings} are the source's pool bindings by local resource ID (task N1). */
+    /** {@code bindings} are the source's pool bindings by local resource ID. */
     private record Declared(Map<String, Declaration> resources, Map<String, Declaration> bindings, Map<String, Declaration> states,
                             Set<String> modes) { }
 
@@ -1383,7 +1384,7 @@ public final class PassiveStatFold {
     private final class Exec {
         final Source source;
         final List<Operation> operations = new ArrayList<>();
-        /** Task R2: a passive step type other than a stat to collect ({@link #passiveOperations}), by step path; else null. */
+        /** A passive step type other than a stat to collect ({@link #passiveOperations}), by step path; else null. */
         String collecting;
         final List<Map.Entry<String, ObjectNode>> collected = new ArrayList<>();
         private int executed;
@@ -1427,7 +1428,7 @@ public final class PassiveStatFold {
             return at(path, () -> HostEvaluator.bool(HostEvaluator.evaluateValue(value, env(frame)), "Value"));
         }
 
-        /** The lifecycle event's data ({@code event} root) while a lifecycle condition is evaluated (task G3a). */
+        /** The lifecycle event's data ({@code event} root) while a lifecycle condition is evaluated. */
         Map<String, Object> event;
 
         boolean lifecycle(Frame frame, JsonNode value, String path) {
@@ -1507,7 +1508,7 @@ public final class PassiveStatFold {
                     return forEach(frame, step, path, wanted);
                 }
                 case "call" -> throw fail(path + "/template", "reference", "Unknown template \"" + step.path("template").asText() + "\"");
-                // Task F4: a generated weapon's own modifiers apply while it is the character's active weapon.
+                // A generated weapon's own modifiers apply while it is the character's active weapon.
                 case "generatedWeapon" -> {
                     if (step.path("name").asText("").equals(activeGeneratedWeapon(sheet))) {
                         JsonNode nested = step.path("steps");
@@ -1541,7 +1542,7 @@ public final class PassiveStatFold {
                         + HostValues.numberText(max.doubleValue()));
             String item = step.path("item").asText();
             if (frame.locals.containsKey(item)) throw fail(path + "/item", "duplicate", "\"locals." + item + "\" already exists");
-            // Task Z3: the item's zero-based position (runtime.ts).
+            // The item's zero-based position (runtime.ts).
             String index = step.has("index") ? step.path("index").asText() : null;
             if (index != null && (index.equals(item) || frame.locals.containsKey(index)))
                 throw fail(path + "/index", "duplicate", "\"locals." + index + "\" already exists");
@@ -1572,7 +1573,7 @@ public final class PassiveStatFold {
         }
 
         /**
-         * {@code resource(id)} of the runtime env (task R2): a pool binding's or a sharing resource's pool handle, else the
+         * {@code resource(id)} of the runtime env: a pool binding's or a sharing resource's pool handle, else the
          * source-local resource; an undeclared ID fails as in runtime.ts.
          */
         private Object resource(Frame frame, String id) {
@@ -1628,7 +1629,7 @@ public final class PassiveStatFold {
                     return HostValues.lazy(getters);
                 }
                 case "entities" -> {
-                    // Task R2: the source's saved entities of each kind it creates, as entity handles (runtime.ts root).
+                    // The source's saved entities of each kind it creates, as entity handles (runtime.ts root).
                     Map<String, Object> out = new LinkedHashMap<>();
                     for (String kind : entityKinds(source)) {
                         List<Object> handles = new ArrayList<>();
@@ -1660,7 +1661,7 @@ public final class PassiveStatFold {
          * last active source sharing the pool under that key defines it.
          */
         /**
-         * The value a pool binding reads: task Z1's mirror of the applying character's pool (an absent mirror holds 0), else
+         * The value a pool binding reads: mirror of the applying character's pool (an absent mirror holds 0), else
          * {@link #poolValue}.
          */
         private double boundValue(JsonNode step) {
@@ -1680,7 +1681,7 @@ public final class PassiveStatFold {
             String key = family ? scope + pool : pool;
             JsonNode stored = sheet.path("resources").get(key);
             if (stored != null && stored.isNumber()) return stored.doubleValue();
-            // The last active source sharing the pool in v1's resource order defines it.
+            // The last active source sharing the pool in resource order defines it.
             Source definition = null;
             String id = null;
             for (Source candidate : prepare().ordered) {
@@ -1738,7 +1739,7 @@ public final class PassiveStatFold {
             return initialValue(id);
         }
 
-        /** {@code unclampedInitial}: a declared resource's initial value, at least 0, not clamped to its maximum (v1's rest reset). */
+        /** {@code unclampedInitial}: a declared resource's initial value, at least 0, not clamped to its maximum (as a rest reset sets it). */
         private double unclampedInitial(String id) {
             Declaration declaration = declarationsOf(source).resources().get(id);
             Declared all = declarationsOf(source);
@@ -1747,7 +1748,7 @@ public final class PassiveStatFold {
             return guarded(source.key() + "/" + id, path, () -> Math.max(0, number(frame, declaration.step().get("initial"), path)));
         }
 
-        /** Task RD3: the value a period reset gives a declared resource, {@code max(0, reset.to)} else its unclamped initial value. */
+        /** The value a period reset gives a declared resource, {@code max(0, reset.to)} else its unclamped initial value. */
         private double resetTarget(String id) {
             Declaration declaration = declarationsOf(source).resources().get(id);
             JsonNode to = declaration.step().path("reset").get("to");
@@ -1774,7 +1775,7 @@ public final class PassiveStatFold {
             Declaration declaration = declarationsOf(source).states().get(id);
             JsonNode stored = prepare().savedSources.path(source.key()).path("state").get(id);
             JsonNode type = declaration.step().get("valueType");
-            // An optional state (task N2) reads as an optional value: absent while it holds none and declares no initial value.
+            // An optional state reads as an optional value: absent while it holds none and declares no initial value.
             boolean optional = Js.truthy(declaration.step().get("optional"));
             if (stored != null) {
                 Object value = adapt(HostValues.fromJson(stored), type, "Saved state \"" + id + "\"");

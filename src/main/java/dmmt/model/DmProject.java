@@ -2,20 +2,20 @@ package dmmt.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import dmmt.lighting.TimeOfDayPreset;
+import dmmt.service.MapTagService;
+import dmmt.service.Tuning;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import dmmt.lighting.TimeOfDayPreset;
-import dmmt.service.MapTagService;
-import dmmt.service.Tuning;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -26,7 +26,7 @@ public class DmProject {
     public enum TokenShape { CIRCLE, SQUARE }
 
     @Builder.Default
-    private String id = java.util.UUID.randomUUID().toString();
+    private String id = UUID.randomUUID().toString();
 
     /** 2 adds optional actor tokens (Online Play); older builds ignore the extra fields. */
     @Builder.Default

@@ -5,10 +5,11 @@ import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 
-import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
 
 /** Bounded, first-frame image decoding for remote library imports and verified artwork. Worker only. */
 public final class RemoteImages
@@ -90,7 +91,7 @@ public final class RemoteImages
         }
     }
 
-    private static void inspect(javax.imageio.ImageReader reader, boolean requirePng) throws IOException
+    private static void inspect(ImageReader reader, boolean requirePng) throws IOException
     {
         if (requirePng && !"png".equalsIgnoreCase(reader.getFormatName()))
         {

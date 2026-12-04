@@ -1,15 +1,14 @@
 package dmmt.render;
 
-import lombok.Setter;
-import lombok.Getter;
-import dmmt.lighting.LightFlicker;
 import dmmt.lighting.IndoorLighting;
+import dmmt.lighting.LightFlicker;
 import dmmt.lighting.LightingEngine;
 import dmmt.lighting.PolygonRaster;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.lighting.VisibilityService;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.online.ActorTokenResources;
 import dmmt.online.OnlineTokenConditions;
 import dmmt.service.FogService;
 import dmmt.service.Tuning;
@@ -17,32 +16,42 @@ import dmmt.ui.Icons;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.effect.BlendMode;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
-import javafx.scene.effect.BlendMode;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.ImagePattern;
 import javafx.scene.paint.Paint;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
-import javafx.scene.shape.StrokeLineCap;
-import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.shape.ClosePath;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
+import lombok.Getter;
+import lombok.Setter;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
 
+import java.awt.BasicStroke;
+import java.awt.Shape;
+import java.awt.geom.Area;
+import java.awt.geom.FlatteningPathIterator;
+import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
@@ -56,20 +65,20 @@ import java.util.stream.IntStream;
 public class CanvasMapRenderer {
     private static final Map<String, Image> CONDITION_ICONS = new ConcurrentHashMap<>();
     private String resourceCampaignId;
-    private Map<String, dmmt.online.ActorTokenResources> actorResources = Map.of();
+    private Map<String, ActorTokenResources> actorResources = Map.of();
 
-    public void setActorResources(String campaignId, Map<String, dmmt.online.ActorTokenResources> values) {
+    public void setActorResources(String campaignId, Map<String, ActorTokenResources> values) {
         resourceCampaignId = campaignId;
         actorResources = Map.copyOf(values);
     }
 
-    private dmmt.online.ActorTokenResources resourcesOf(DmProject.TokenInstance token) {
+    private ActorTokenResources resourcesOf(DmProject.TokenInstance token) {
         return token.getActorId() != null && resourceCampaignId != null && resourceCampaignId.equals(token.getCampaignId())
                 ? actorResources.get(token.getActorId()) : null;
     }
 
     /** HUD data for the DM canvas: player actor resources, or the adversary's marked HP/Stress and Difficulty. */
-    private dmmt.online.ActorTokenResources hudOf(DmProject project, DmProject.TokenInstance token) {
+    private ActorTokenResources hudOf(DmProject project, DmProject.TokenInstance token) {
         var resources = resourcesOf(token);
         if (resources != null) return resources;
         DmProject.TokenDefinition definition = project.getTokenDefinitions().get(token.getDefinitionId());
@@ -653,7 +662,7 @@ public class CanvasMapRenderer {
 
     private record TokenDecorationState(double x, double y, double size, double rotation, DmProject.TokenShape shape,
                                         boolean playerVisible, boolean nameVisible, String name,
-                                        dmmt.online.ActorTokenResources resources) {
+                                        ActorTokenResources resources) {
     }
 
     private record SegmentState(double x1, double y1, double x2, double y2) {
@@ -819,14 +828,14 @@ public class CanvasMapRenderer {
     }
 
     /** DM-only HUD data for adversary tokens: marked HP/Stress slots and Difficulty in the shield. */
-    private static dmmt.online.ActorTokenResources adversaryResources(DmProject.TokenDefinition definition,
+    private static ActorTokenResources adversaryResources(DmProject.TokenDefinition definition,
                                                                       DmProject.TokenInstance token) {
         var adversary = definition.getAdversary();
         if (adversary == null) return null;
         var state = token.getAdversaryState();
         int hp = Math.max(0, adversary.getMaxHp());
         int stress = Math.max(0, adversary.getMaxStress());
-        return new dmmt.online.ActorTokenResources(
+        return new ActorTokenResources(
                 state == null ? 0 : Math.min(hp, Math.max(0, state.getMarkedHp())), hp,
                 state == null ? 0 : Math.min(stress, Math.max(0, state.getMarkedStress())), stress,
                 adversary.getDifficulty(), null);
@@ -1580,7 +1589,7 @@ public class CanvasMapRenderer {
 
     private static List<double[]> computeBrushOutline(List<Double> points, double strokeWidth) {
         double minGap = Math.max(1, strokeWidth * 0.12);
-        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
+        Path2D.Double path = new Path2D.Double();
         double lastX = points.get(0);
         double lastY = points.get(1);
         path.moveTo(lastX, lastY);
@@ -1597,24 +1606,24 @@ public class CanvasMapRenderer {
         if (count == 1) {
             path.lineTo(lastX + 0.01, lastY);
         }
-        java.awt.Shape stroked = new java.awt.BasicStroke((float) Math.max(1, strokeWidth),
-                java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND).createStrokedShape(path);
-        java.awt.geom.Area area = new java.awt.geom.Area(stroked);
-        List<double[]> polygons = new java.util.ArrayList<>();
-        List<Double> current = new java.util.ArrayList<>();
+        Shape stroked = new BasicStroke((float) Math.max(1, strokeWidth),
+                BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(path);
+        Area area = new Area(stroked);
+        List<double[]> polygons = new ArrayList<>();
+        List<Double> current = new ArrayList<>();
         double[] coords = new double[6];
-        java.awt.geom.PathIterator it = new java.awt.geom.FlatteningPathIterator(area.getPathIterator(null),
+        PathIterator it = new FlatteningPathIterator(area.getPathIterator(null),
                 Math.max(0.3, strokeWidth * 0.02));
         while (!it.isDone()) {
             int type = it.currentSegment(coords);
-            if (type == java.awt.geom.PathIterator.SEG_MOVETO) {
+            if (type == PathIterator.SEG_MOVETO) {
                 flushPolygon(current, polygons);
                 current.add(coords[0]);
                 current.add(coords[1]);
-            } else if (type == java.awt.geom.PathIterator.SEG_LINETO) {
+            } else if (type == PathIterator.SEG_LINETO) {
                 current.add(coords[0]);
                 current.add(coords[1]);
-            } else if (type == java.awt.geom.PathIterator.SEG_CLOSE) {
+            } else if (type == PathIterator.SEG_CLOSE) {
                 flushPolygon(current, polygons);
             }
             it.next();
@@ -1763,7 +1772,7 @@ public class CanvasMapRenderer {
         if (cached != null && cached.width == innerWidth && cached.runs.equals(box.getRuns())) {
             return cached.result;
         }
-        List<DmProject.TextRun> snapshot = new java.util.ArrayList<>();
+        List<DmProject.TextRun> snapshot = new ArrayList<>();
         for (DmProject.TextRun run : box.getRuns()) {
             snapshot.add(DmProject.TextRun.builder().text(run.getText()).fontSize(run.getFontSize()).color(run.getColor()).build());
         }
@@ -2012,8 +2021,8 @@ public class CanvasMapRenderer {
             key = 31 * key + Double.hashCode(light.getY());
         }
         buffer.polygons.keySet().retainAll(usedPolygons.keySet());
-        List<DmProject.OverlayShape> emitters = new java.util.ArrayList<>();
-        List<Double> emitterFlickers = new java.util.ArrayList<>();
+        List<DmProject.OverlayShape> emitters = new ArrayList<>();
+        List<Double> emitterFlickers = new ArrayList<>();
         for (DmProject.OverlayShape shape : project.getOverlays()) {
             if (emitsLight(shape) && (!playerMode || shape.isPlayerVisible())) {
                 String texture = OverlayTextures.normalize(shape.getTexture());
@@ -2037,7 +2046,7 @@ public class CanvasMapRenderer {
         Arrays.fill(buffer.litG, 0f);
         Arrays.fill(buffer.litB, 0f);
 
-        List<LightRaster> rasters = new java.util.ArrayList<>();
+        List<LightRaster> rasters = new ArrayList<>();
         for (int li = 0; li < lights.size(); li++) {
             DmProject.LightSource light = lights.get(li);
             int rgb = parseRgb(light.getColor());
@@ -2239,7 +2248,7 @@ public class CanvasMapRenderer {
                 ? (long) (Math.floor(System.currentTimeMillis() * fps / 1000.0) * 1000.0 / fps)
                 : 0;
         double zoom = camera.getZoom();
-        List<BrightCoreLight> lightKeys = new java.util.ArrayList<>();
+        List<BrightCoreLight> lightKeys = new ArrayList<>();
         for (DmProject.LightSource light : project.effectiveLights()) {
             boolean active = light.isEnabled()
                     && lightingEngine.getIndoorLighting().lightActive(preset, light.getX(), light.getY())
@@ -2683,7 +2692,7 @@ public class CanvasMapRenderer {
             if (interactable.isLocked()) {
                 gc.setFill(Color.web("#F2BB55"));
                 gc.fillOval(cx + 4, cy + 4, 12, 12);
-                Image lock = Icons.image(org.kordamp.ikonli.materialdesign2.MaterialDesignL.LOCK, 10, Color.web("#202024"));
+                Image lock = Icons.image(MaterialDesignL.LOCK, 10, Color.web("#202024"));
                 if (lock != null) gc.drawImage(lock, Math.round(cx + 5), Math.round(cy + 5));
             }
         }

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 /**
  * Manifest ({@code .dmlevels}) of a multilevel map: the ordered levels (lowest first), the level opened last and the
@@ -22,7 +23,7 @@ import java.util.TreeMap;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class MultiLevelManifest {
     @Builder.Default
-    private String id = java.util.UUID.randomUUID().toString();
+    private String id = UUID.randomUUID().toString();
 
     @Builder.Default
     private int schemaVersion = 1;

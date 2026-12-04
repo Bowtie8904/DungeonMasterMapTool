@@ -1,16 +1,15 @@
 package dmmt.audio;
 
+import dmmt.service.AtomicFiles;
 import javazoom.jl.decoder.Bitstream;
 import javazoom.jl.decoder.Decoder;
 import javazoom.jl.decoder.Header;
 import javazoom.jl.decoder.SampleBuffer;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.UnsupportedAudioFileException;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -18,6 +17,12 @@ import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
+import java.util.function.DoubleConsumer;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.UnsupportedAudioFileException;
 
 /** Streaming BS.1770-style K-weighted loudness analysis and peak-safe PCM playback preparation. */
 final class LoudnessAnalyzer {
@@ -42,9 +47,9 @@ final class LoudnessAnalyzer {
         return analyze(file, null, null, 50);
     }
 
-    static Measurement analyze(Path file, java.util.function.DoubleConsumer progress, Path waveformCache,
+    static Measurement analyze(Path file, DoubleConsumer progress, Path waveformCache,
                                int waveformFrameMs) throws IOException {
-        Path statistics = file.resolveSibling(file.getFileName() + "." + java.util.UUID.randomUUID() + ".energy");
+        Path statistics = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".energy");
         try {
             return collect(file, progress, waveformCache, waveformFrameMs, statistics);
         } finally {
@@ -52,7 +57,7 @@ final class LoudnessAnalyzer {
         }
     }
 
-    private static Measurement collect(Path file, java.util.function.DoubleConsumer progress, Path waveformCache,
+    private static Measurement collect(Path file, DoubleConsumer progress, Path waveformCache,
                                        int waveformFrameMs, Path statistics) throws IOException {
         WindowStats absolute = new WindowStats();
         PeakStats peak = new PeakStats();
@@ -61,7 +66,7 @@ final class LoudnessAnalyzer {
                 : WaveformPeaks.accumulator(duration, waveformFrameMs, null);
         long[] frames = {0};
         // Only gated block energies are spooled, never PCM; even long recordings use bounded heap.
-        try (java.io.DataOutputStream energies = new java.io.DataOutputStream(
+        try (DataOutputStream energies = new DataOutputStream(
                 new BufferedOutputStream(Files.newOutputStream(statistics)))) {
             absolute.energies = energies;
             decode(file, (samples, channels, rate) -> {
@@ -99,7 +104,7 @@ final class LoudnessAnalyzer {
                 * Math.pow(10, RELATIVE_GATE_LU / 10);
         double energy = 0;
         long count = 0;
-        try (java.io.DataInputStream energies = new java.io.DataInputStream(
+        try (DataInputStream energies = new DataInputStream(
                 new BufferedInputStream(Files.newInputStream(statistics)))) {
             for (long i = 0; i < absolute.count; i++) {
                 double value = energies.readDouble();
@@ -123,7 +128,7 @@ final class LoudnessAnalyzer {
     }
 
     static void writePrepared(Path source, Path target, double gainDb, int channels, int sampleRate,
-                              java.util.function.DoubleConsumer progress) throws IOException {
+                              DoubleConsumer progress) throws IOException {
         long duration = Math.max(1, AudioFormats.durationMs(source));
         long[] frames = {0};
         writePreparedFile(target, channels, sampleRate, writer -> {
@@ -205,20 +210,14 @@ final class LoudnessAnalyzer {
             throw e;
         }
         try {
-            Files.move(temp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException atomicMoveFailure) {
+            AtomicFiles.replaceWithFallback(temp, target);
+        } catch (IOException moveFailure) {
             try {
-                Files.move(temp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException moveFailure) {
-                atomicMoveFailure.addSuppressed(moveFailure);
-                try {
-                    Files.deleteIfExists(temp);
-                } catch (IOException cleanupFailure) {
-                    atomicMoveFailure.addSuppressed(cleanupFailure);
-                }
-                throw atomicMoveFailure;
+                Files.deleteIfExists(temp);
+            } catch (IOException cleanupFailure) {
+                moveFailure.addSuppressed(cleanupFailure);
             }
+            throw moveFailure;
         }
     }
 
@@ -501,7 +500,7 @@ final class LoudnessAnalyzer {
     }
 
     private static final class WindowStats {
-        private java.io.DataOutputStream energies;
+        private DataOutputStream energies;
         private double energy;
         private long count;
         private int channels;

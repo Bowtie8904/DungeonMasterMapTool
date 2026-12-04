@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -177,7 +178,7 @@ public final class HostEvaluator {
     }
 
     /** Core track names ({@code TRACKS} in schema.ts). */
-    private static final java.util.Set<String> TRACKS = java.util.Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold",
+    private static final Set<String> TRACKS = Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold",
             "companionStress");
 
     private record Evaluation(HostEnv env) {
@@ -481,7 +482,7 @@ public final class HostEvaluator {
                     double count = number(args.get(1));
                     if (count % 1 != 0 || count < 0)
                         throw fail("range", "Count must be a nonnegative integer, got " + HostValues.numberText(count), args.get(1));
-                    List<Double> sorted = new java.util.ArrayList<>();
+                    List<Double> sorted = new ArrayList<>();
                     for (double item : items) sorted.add(item);
                     sorted.sort((a, b) -> b < a ? -1 : b > a ? 1 : 0);
                     return List.copyOf(sorted.subList(0, (int) Math.min(sorted.size(), count)));

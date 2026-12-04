@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /** Worker preparation and owner-thread conversion for the application's runtime artwork paths. */
 public final class RemoteWorkspaceArtwork implements RemoteWorkspaceAuthority.ProjectCodec {
@@ -26,18 +28,18 @@ public final class RemoteWorkspaceArtwork implements RemoteWorkspaceAuthority.Pr
     private final Thread owner = Thread.currentThread();
     private final RemoteAssetStore store;
     private final Path cache;
-    private final java.util.function.Supplier<Path> currentFile;
-    private final java.util.function.BiConsumer<DmProject, DmProject> completion;
+    private final Supplier<Path> currentFile;
+    private final BiConsumer<DmProject, DmProject> completion;
     private final Map<String, String> published = new LinkedHashMap<>();
     private final Map<String, Path> localFiles = new LinkedHashMap<>();
     private final Map<String, RemoteAssetStore.AssetDescriptor> descriptors = new LinkedHashMap<>();
 
-    public RemoteWorkspaceArtwork(RemoteAssetStore store, Path cache, java.util.function.Supplier<Path> currentFile) {
+    public RemoteWorkspaceArtwork(RemoteAssetStore store, Path cache, Supplier<Path> currentFile) {
         this(store, cache, currentFile, (before, after) -> { });
     }
 
-    public RemoteWorkspaceArtwork(RemoteAssetStore store, Path cache, java.util.function.Supplier<Path> currentFile,
-                                  java.util.function.BiConsumer<DmProject, DmProject> completion) {
+    public RemoteWorkspaceArtwork(RemoteAssetStore store, Path cache, Supplier<Path> currentFile,
+                                  BiConsumer<DmProject, DmProject> completion) {
         this.store = Objects.requireNonNull(store, "store");
         this.cache = Objects.requireNonNull(cache, "cache");
         this.currentFile = Objects.requireNonNull(currentFile, "currentFile");

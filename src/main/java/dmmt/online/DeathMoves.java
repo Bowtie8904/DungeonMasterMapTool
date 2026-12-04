@@ -5,14 +5,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.service.JsonMappers;
 
-import java.util.List;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 final class DeathMoves {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private DeathMoves() {}
 
     /**
@@ -233,7 +236,7 @@ final class DeathMoves {
             if (reason != null) option.put("disabled", reason);
         }
         ArrayNode bonuses = result.putArray("bonuses");
-        java.util.Set<String> added = new java.util.HashSet<>();
+        Set<String> added = new HashSet<>();
         for (Source source : sources) {
             if (!List.of("hopeBonus", "hopeSpend", "mask").contains(source.kind()) || !added.add(source.key())) continue;
             ObjectNode bonus = bonuses.addObject().put("key", source.key()).put("label", source.name()).put("kind", source.kind());
@@ -274,7 +277,7 @@ final class DeathMoves {
         return TextCatalog.sharedText(key);
     }
 
-    private static String text(String key, java.util.Map<String, ?> vars) {
+    private static String text(String key, Map<String, ?> vars) {
         return TextCatalog.sharedText(key, vars);
     }
 
@@ -386,7 +389,7 @@ final class DeathMoves {
         contributions.add(new DiceRoller.Contribution(text("roll.breakdown.hopeDie"), "1d12"));
         if ("risk".equals(move)) contributions.add(new DiceRoller.Contribution(text("roll.breakdown.fearDie"), "1d12"));
         int bonus = 0;
-        java.util.Set<String> applied = new java.util.HashSet<>();
+        Set<String> applied = new HashSet<>();
         for (Source source : sources) {
             if (!"hopeBonus".equals(source.kind()) || !source.applies(move) || !applied.add(source.key())) continue;
             int amount = source.automation().path("deathMove").path("bonus").asInt();
@@ -401,7 +404,7 @@ final class DeathMoves {
             use(sheet, source);
             ((ObjectNode) sheet.path("hope")).put("on", sheet.path("hope").path("on").asInt() - blessed);
             bonus += blessed;
-            contributions.add(new DiceRoller.Contribution(text("death.contribution.hopeSpent", java.util.Map.of("source", source.name())), String.valueOf(blessed)));
+            contributions.add(new DiceRoller.Contribution(text("death.contribution.hopeSpent", Map.of("source", source.name())), String.valueOf(blessed)));
         }
         if (mask) {
             Source source = sources.stream().filter(s -> "mask".equals(s.kind()) && s.applies(move)).findFirst()
@@ -413,7 +416,7 @@ final class DeathMoves {
             resources.put("death-mask", resources.path("death-mask").asInt() - 1);
             int amount = source.automation().path("deathMove").path("bonus").asInt(1);
             bonus += amount;
-            contributions.add(new DiceRoller.Contribution(text("death.contribution.token", java.util.Map.of("source", source.name())), String.valueOf(amount)));
+            contributions.add(new DiceRoller.Contribution(text("death.contribution.token", Map.of("source", source.name())), String.valueOf(amount)));
         }
         DiceRoller.Result dice = DiceRoller.roll("avoid".equals(move) ? "1d12" : "2d12", 2, random);
         if (bonus != 0) dice = new DiceRoller.Result(dice.expression() + (bonus > 0 ? "+" : "") + bonus, dice.rolls(), dice.total() + bonus);
@@ -423,7 +426,7 @@ final class DeathMoves {
             int adjusted = hope + bonus;
             String outcome = hope == fear ? "crit" : adjusted >= fear ? "hope" : "fear";
             String result = hope == fear ? text("death.risk.crit")
-                    : adjusted >= fear ? text("death.risk.hope", java.util.Map.of("amount", adjusted))
+                    : adjusted >= fear ? text("death.risk.hope", Map.of("amount", adjusted))
                     : text("death.risk.fear");
             ObjectNode recovery = MAPPER.createObjectNode().put("outcome", outcome).put("hope", hope).put("fear", fear)
                     .put("adjustedHope", adjusted).put("bonus", bonus).put("budget", adjusted).put("claimed", false)
@@ -444,7 +447,7 @@ final class DeathMoves {
         boolean scar = dice.total() <= sheet.path("level").asInt(1);
         if (scar) sheet.put("scars", Math.min(hopeTotal(sheet), sheet.path("scars").asInt() + 1));
         sync(sheet);
-        return new Result(title("avoid"), text(scar ? "death.avoid.scar" : "death.avoid.noScar", java.util.Map.of("amount", dice.total())),
+        return new Result(title("avoid"), text(scar ? "death.avoid.scar" : "death.avoid.noScar", Map.of("amount", dice.total())),
                 dice, contributions, null);
     }
 
@@ -519,7 +522,7 @@ final class DeathMoves {
         if (sheet.path("stress") instanceof ObjectNode track) track.put("on", track.path("on").asInt() - stress);
         result.put("claimed", true);
         sheet.remove("pendingDeathRoll");
-        String applied = text("death.recovery.applied", java.util.Map.of("hp", hp, "stress", stress));
+        String applied = text("death.recovery.applied", Map.of("hp", hp, "stress", stress));
         // Task TX3c: a converted roll's recovery line names the conversion as its source declares (the plain line without one).
         roll.withObject("/featureRoll").put("consequence", result.path("converted").asBoolean() && undying != null
                 ? undying.text("applied", Map.of("recovery", applied)) : applied);

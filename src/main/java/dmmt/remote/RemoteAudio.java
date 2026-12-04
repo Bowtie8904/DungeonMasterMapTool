@@ -678,8 +678,8 @@ public final class RemoteAudio implements RemoteOperations.Endpoint, AutoCloseab
                     && value.equals(pendingSettings.get(key))) {
                 applySetting(engine, key, authority.stateInMemory().settings().values().get(key));
             }
-        } catch (RuntimeException ignored) {
-            LOG.warn("Could not restore the host audio engine value for {}.", key, ignored);
+        } catch (RuntimeException e) {
+            LOG.warn("Could not restore the host audio engine value for {}.", key, e);
             // Leave A's engine untouched when its persisted value is unusable.
         }
         failSettings(writes, completion, done, new IOException(

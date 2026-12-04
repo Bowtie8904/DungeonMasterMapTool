@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import static dmmt.online.automation.CatalogValidationException.reject;
 
@@ -256,7 +257,7 @@ public final class CatalogSources {
      * {@code inScope} accepts; the scan continues past findings outside the scope. Syntax errors are left to the
      * caller's parser.
      */
-    public static void checkText(String text, java.util.function.Predicate<String> inScope) {
+    public static void checkText(String text, Predicate<String> inScope) {
         try (JsonParser parser = MAPPER.getFactory().createParser(text)) {
             if (parser.nextToken() == null) return;
             scanScoped(parser, "", 0, inScope);
@@ -267,7 +268,7 @@ public final class CatalogSources {
         }
     }
 
-    private static void scanScoped(JsonParser parser, String path, int depth, java.util.function.Predicate<String> inScope) throws IOException {
+    private static void scanScoped(JsonParser parser, String path, int depth, Predicate<String> inScope) throws IOException {
         if (depth > 64 && inScope.test(path)) throw reject(path, "limit", "JSON nesting exceeds 64");
         JsonToken token = parser.currentToken();
         if (token == JsonToken.START_OBJECT) {

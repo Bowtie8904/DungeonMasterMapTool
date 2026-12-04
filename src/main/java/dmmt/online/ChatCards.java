@@ -2,10 +2,14 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.CompanionDeclarations;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Resolves shared descriptions against live inventory, never against client-supplied quantities.
@@ -21,7 +25,7 @@ final class ChatCards {
     }
 
     static ObjectNode goldItem() {
-        return com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("name", "Gold");
+        return JsonNodeFactory.instance.objectNode().put("name", "Gold");
     }
 
     static int gold(JsonNode sheet) {
@@ -39,7 +43,7 @@ final class ChatCards {
     }
 
     private static String tierBadge(JsonNode entry) {
-        return TextCatalog.sharedText("share.badge.counted", java.util.Map.of("label", TextCatalog.sharedText("share.field.tier"), "value", entry.path("tier").asInt(1)));
+        return TextCatalog.sharedText("share.badge.counted", Map.of("label", TextCatalog.sharedText("share.field.tier"), "value", entry.path("tier").asInt(1)));
     }
 
     static ObjectNode compendiumItem(JsonNode document, String entryId) {
@@ -65,8 +69,8 @@ final class ChatCards {
                     badges.add(switch (field) {
                         case "rarity", "domain", "cardType", "parent", "stage" -> value;
                         case "tier", "level", "recall" -> TextCatalog.sharedText("share.badge.counted",
-                                java.util.Map.of("label", TextCatalog.sharedText("share.field." + field), "value", value));
-                        default -> TextCatalog.sharedText("share.badge.labelled", java.util.Map.of("label", TextCatalog.sharedText("share.field." + field), "value", value));
+                                Map.of("label", TextCatalog.sharedText("share.field." + field), "value", value));
+                        default -> TextCatalog.sharedText("share.badge.labelled", Map.of("label", TextCatalog.sharedText("share.field." + field), "value", value));
                     });
                 }
             }
@@ -78,9 +82,9 @@ final class ChatCards {
             JsonNode armor = entry.path("armor");
             if (armor.isObject()) {
                 badges.removeAll();
-                badges.add(TextCatalog.sharedText("share.badge.armorScore", java.util.Map.of("amount", armor.path("score").asText())));
+                badges.add(TextCatalog.sharedText("share.badge.armorScore", Map.of("amount", armor.path("score").asText())));
                 badges.add(tierBadge(entry));
-                badges.add(TextCatalog.sharedText("share.badge.thresholds", java.util.Map.of("major", armor.path("major").asText(), "severe", armor.path("severe").asText())));
+                badges.add(TextCatalog.sharedText("share.badge.thresholds", Map.of("major", armor.path("major").asText(), "severe", armor.path("severe").asText())));
             }
             JsonNode weapon = entry.path("weapon");
             if (weapon.isObject()) {
@@ -92,7 +96,7 @@ final class ChatCards {
                 badges.add(weapon.path("trait").asText());
                 badges.add(weapon.path("range").asText());
                 badges.add(damage.path("dice").asText() + (bonus == 0 ? "" : bonus > 0 ? "+" + bonus : "" + bonus));
-                badges.add(TextCatalog.sharedText(weapon.path("burden").asText().toLowerCase(java.util.Locale.ROOT).contains("two") ? "share.badge.twoHanded" : "share.badge.oneHanded"));
+                badges.add(TextCatalog.sharedText(weapon.path("burden").asText().toLowerCase(Locale.ROOT).contains("two") ? "share.badge.twoHanded" : "share.badge.oneHanded"));
                 badges.add(tierBadge(entry));
             }
             if (!entry.path("text").asText().isBlank()) {
@@ -174,16 +178,16 @@ final class ChatCards {
         JsonNode pet = sheet.path("companion");
         JsonNode declaration = null;
         for (JsonNode feature : sheet.path("features"))
-            if (declaration == null && dmmt.online.automation.CompanionDeclarations.of(feature.get("automation")) instanceof JsonNode rules
+            if (declaration == null && CompanionDeclarations.of(feature.get("automation")) instanceof JsonNode rules
                     && rules.isObject())
                 declaration = rules; // Task J2: a v2 companion declaration.
         if (declaration == null || !pet.isObject()) return null;
         String trait = "Agility";
         for (JsonNode candidate : sheet.path("traits"))
             if (candidate.path("spellcast").asBoolean()) { trait = candidate.path("name").asText(); break; }
-        ObjectNode weapon = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode()
+        ObjectNode weapon = JsonNodeFactory.instance.objectNode()
                 .put("generated", "companion").put("name", TextCatalog.sharedText("companion.weaponName",
-                        java.util.Map.of("companion", pet.path("name").asText(), "attack", pet.path("attack").asText())))
+                        Map.of("companion", pet.path("name").asText(), "attack", pet.path("attack").asText())))
                 .put("slot", "Primary").put("hands", 1).put("damageType", pet.path("damageType").asText())
                 .put("trait", trait).put("range", pet.path("range").asText()).put("damage", pet.path("damage").asText())
                 .put("tier", 1);
@@ -260,7 +264,7 @@ final class ChatCards {
                     .filter(e -> e.path("name").equals(key.path("name")) && e.path("type").equals(key.path("type")))
                     .mapToInt(e -> Math.max(0, e.path("qty").asInt())).sum();
             if (quantity > cap - held) {
-                throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noRoom", java.util.Map.of("held", held, "cap", cap, "qty", quantity)));
+                throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noRoom", Map.of("held", held, "cap", cap, "qty", quantity)));
             }
         }
         List<String> fields = switch (category) {

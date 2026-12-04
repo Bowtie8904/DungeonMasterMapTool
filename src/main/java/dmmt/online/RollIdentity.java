@@ -5,9 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The sheet-derived identity of a roll in chat (automation v2, G2b): the weapon and active domain card the roll was made
@@ -17,8 +20,8 @@ import java.util.List;
  * never taken from a client.
  */
 final class RollIdentity {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final java.util.regex.Pattern CARD_TAG = java.util.regex.Pattern.compile("^(?:featureAction:)?card:(?:Copycat/)?([^/:]+)");
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
+    private static final Pattern CARD_TAG = Pattern.compile("^(?:featureAction:)?card:(?:Copycat/)?([^/:]+)");
 
     private RollIdentity() { }
 
@@ -31,12 +34,12 @@ final class RollIdentity {
      * an own weapon on a roll without {@code spelldamage}, as `RollMeta.weapon` is. A Copycat borrowed card counts only while
      * its source actor is not in {@code disabledActors} (the session's, `CharacterSheetRules.disabledActors`).
      */
-    static ObjectNode derive(JsonNode sheet, JsonNode roll, java.util.Set<String> disabledActors) {
+    static ObjectNode derive(JsonNode sheet, JsonNode roll, Set<String> disabledActors) {
         return derive(sheet, roll, disabledActors, 0);
     }
 
     /** {@link #derive(JsonNode, JsonNode, java.util.Set)} with the GM's Fear, which a v2 weapon profile's expressions may read. */
-    static ObjectNode derive(JsonNode sheet, JsonNode roll, java.util.Set<String> disabledActors, int fear) {
+    static ObjectNode derive(JsonNode sheet, JsonNode roll, Set<String> disabledActors, int fear) {
         ObjectNode out = MAPPER.createObjectNode();
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String name = roll.path("weapon").asText("");

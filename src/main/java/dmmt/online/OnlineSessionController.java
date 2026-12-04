@@ -2,8 +2,12 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.audio.AudioEngine;
+import dmmt.audio.AudioLibraryService;
 import dmmt.model.DmProject;
+import dmmt.service.JsonMappers;
 import dmmt.service.Tuning;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -15,12 +19,22 @@ import java.net.InetAddress;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /** Application-side owner of the optional Online Play session: starts the host and publishes the map state. */
 public final class OnlineSessionController implements OnlineSessionServer.Host {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     public record PlayerMap(DmProject project, Path projectFile, String mapId, String levelId,
                             String mapName, boolean showGrid) {
         public String key() {
@@ -51,13 +65,13 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         }
 
         /** Every map online players are on, including {@link #playerMap()}. */
-        default java.util.List<PlayerMap> playerMaps() {
-            return java.util.List.of(playerMap());
+        default List<PlayerMap> playerMaps() {
+            return List.of(playerMap());
         }
 
         /** Player id to {@link PlayerMap#key()} for players placed on a map other than the default one. */
-        default java.util.Map<String, String> playerMapAssignments() {
-            return java.util.Map.of();
+        default Map<String, String> playerMapAssignments() {
+            return Map.of();
         }
 
         /** Applies an already validated move with undo history. */
@@ -100,9 +114,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         void status(String text);
 
         /** The DM's audio engine, or {@code null} when audio is off or mirrors another machine. */
-        dmmt.audio.AudioEngine audioEngine();
+        AudioEngine audioEngine();
 
-        dmmt.audio.AudioLibraryService audioLibrary();
+        AudioLibraryService audioLibrary();
 
         /** Something about the session changed (roster, running state, messages). */
         void changed();
@@ -124,8 +138,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     private OnlineAudioSync audioSync;
     private boolean audioStreaming = Tuning.ONLINE_AUDIO_STREAMING.get();
     private Boolean audioPublishedEnabled;
-    private final java.util.Map<String, SheetSnapshot> sheetSnapshots = new java.util.HashMap<>();
-    private final java.util.concurrent.atomic.AtomicBoolean resourceRefreshPending = new java.util.concurrent.atomic.AtomicBoolean();
+    private final Map<String, SheetSnapshot> sheetSnapshots = new HashMap<>();
+    private final AtomicBoolean resourceRefreshPending = new AtomicBoolean();
 
     private record SheetSnapshot(String json, JsonNode sheet) { }
 
@@ -135,9 +149,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         this.app = app;
     }
 
-    private java.util.function.Supplier<Path> compendiumDirectory = () -> null;
+    private Supplier<Path> compendiumDirectory = () -> null;
 
-    public void setCompendiumDirectory(java.util.function.Supplier<Path> supplier) {
+    public void setCompendiumDirectory(Supplier<Path> supplier) {
         this.compendiumDirectory = supplier;
     }
 
@@ -261,7 +275,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     /** Saves the DM's character-wide override, without changing any player-owned sheet or manual token light. */
     public void setActorLightSettings(String campaignId, String actorId, Campaign.ActorLightSettings settings) throws IOException {
         Campaign edited = lightCampaign(campaignId);
-        var updates = new java.util.ArrayList<EquipmentLightUpdate>();
+        var updates = new ArrayList<EquipmentLightUpdate>();
         synchronized (running() ? server : store) {
             var actor = edited.actor(actorId);
             if (actor == null) throw new IllegalArgumentException("This character no longer exists in its campaign.");
@@ -294,7 +308,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     private record EquipmentLightUpdate(DmProject project, DmProject.TokenInstance token, DmProject.LightSource light) { }
 
     private void prepareActorLights(DmProject project, Campaign source, String actorId,
-                                    Campaign.ActorLightSettings settings, java.util.List<EquipmentLightUpdate> updates) throws IOException {
+                                    Campaign.ActorLightSettings settings, List<EquipmentLightUpdate> updates) throws IOException {
         if (project == null) return;
         JsonNode sheet = sheetSnapshot(source.getId(), actorId);
         for (var token : project.getTokens()) {
@@ -334,7 +348,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         if (token == null || !app.mapId().equals(mapId) || token.getActorId() != null)
             throw new IllegalArgumentException("The map or token changed; reopen the token menu.");
         var previous = edited.getControlledTokens();
-        var next = new java.util.ArrayList<>(previous);
+        var next = new ArrayList<>(previous);
         next.removeIf(link -> mapId.equals(link.getMapId()) && tokenId.equals(link.getTokenId())
                 && playerId.equals(link.getPlayerId()));
         if (enabled)
@@ -397,8 +411,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public void addCountdown(String name, int initialValue) throws IOException {
         requireCountdownHost();
         synchronized (server) {
-            var countdown = new Campaign.Countdown(java.util.UUID.randomUUID().toString(), name, initialValue, initialValue);
-            var next = new java.util.ArrayList<>(campaign.getCountdowns());
+            var countdown = new Campaign.Countdown(UUID.randomUUID().toString(), name, initialValue, initialValue);
+            var next = new ArrayList<>(campaign.getCountdowns());
             next.add(countdown);
             saveCountdowns(next);
         }
@@ -407,7 +421,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public void stepCountdown(String id, int delta) throws IOException {
         requireCountdownHost();
         synchronized (server) {
-            var next = new java.util.ArrayList<>(campaign.getCountdowns());
+            var next = new ArrayList<>(campaign.getCountdowns());
             int index = countdownIndex(id);
             var stepped = next.get(index).step(delta);
             if (stepped.equals(next.get(index))) return;
@@ -419,7 +433,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public void deleteCountdown(String id) throws IOException {
         requireCountdownHost();
         synchronized (server) {
-            var next = new java.util.ArrayList<>(campaign.getCountdowns());
+            var next = new ArrayList<>(campaign.getCountdowns());
             next.remove(countdownIndex(id));
             saveCountdowns(next);
         }
@@ -436,7 +450,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         throw new IllegalArgumentException("Countdown no longer exists.");
     }
 
-    private void saveCountdowns(java.util.List<Campaign.Countdown> next) throws IOException {
+    private void saveCountdowns(List<Campaign.Countdown> next) throws IOException {
         var previous = campaign.getCountdowns();
         campaign.setCountdowns(next);
         try {
@@ -460,15 +474,15 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         if (current == null) {
             return;
         }
-        dmmt.audio.AudioEngine engine = app.audioEngine();
-        dmmt.audio.AudioLibraryService library = app.audioLibrary();
+        AudioEngine engine = app.audioEngine();
+        AudioLibraryService library = app.audioLibrary();
         boolean enabled = audioStreaming && engine != null && library != null && assets != null;
         try {
             if (!enabled) {
                 if (!Boolean.FALSE.equals(audioPublishedEnabled)) {
                     audioPublishedEnabled = false;
                     audioSync = null;
-                    current.publishAudio(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode()
+                    current.publishAudio(new ObjectMapper().createObjectNode()
                             .put("enabled", false));
                 }
                 return;
@@ -518,12 +532,12 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             return;
         }
         try {
-            var maps = new java.util.LinkedHashMap<String, PlayerMap>();
+            var maps = new LinkedHashMap<String, PlayerMap>();
             maps.put(primary.key(), primary);
             for (PlayerMap map : app.playerMaps()) {
                 if (map.project() != null) maps.putIfAbsent(map.key(), map);
             }
-            var states = new java.util.LinkedHashMap<String, ObjectNode>();
+            var states = new LinkedHashMap<String, ObjectNode>();
             boolean openPublished = false;
             for (PlayerMap map : maps.values()) {
                 DmProject project = map.project();
@@ -535,7 +549,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 var actorSheets = synchronizeActorConditions(project);
                 OnlineStateBuilder.Context ctx = new OnlineStateBuilder.Context(map.mapId(), map.levelId(),
                         map.mapName(), map.projectFile(), weatherSeed, current.isPaused(), map.showGrid());
-                states.put(map.key(), builder.build(project, ctx, campaign, assets, java.util.List.copyOf(chatTail),
+                states.put(map.key(), builder.build(project, ctx, campaign, assets, List.copyOf(chatTail),
                         actorSheets));
             }
             if (!openPublished && app.project() != null) synchronizeActorConditions(app.project());
@@ -567,7 +581,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         JsonNode sheet = sheetSnapshot(source.getId(), actor.getId());
         if (sheet != null) {
             var conditions = OnlineTokenConditions.actorConditions(sheet);
-            if (!java.util.Objects.equals(token.getConditions(), conditions)) {
+            if (!Objects.equals(token.getConditions(), conditions)) {
                 token.setConditions(conditions);
             }
         }
@@ -585,9 +599,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public void refreshEquipmentLights(DmProject project) throws IOException {
         var tokens = project.getTokens().stream().filter(token -> token.getCampaignId() != null && token.getActorId() != null).toList();
         if (tokens.isEmpty()) return;
-        var available = store.list().stream().map(CampaignStore.Summary::id).collect(java.util.stream.Collectors.toSet());
-        var campaigns = new java.util.HashMap<String, Campaign>();
-        var sheets = new java.util.HashMap<String, JsonNode>();
+        var available = store.list().stream().map(CampaignStore.Summary::id).collect(Collectors.toSet());
+        var campaigns = new HashMap<String, Campaign>();
+        var sheets = new HashMap<String, JsonNode>();
         for (var token : tokens) {
             if (!available.contains(token.getCampaignId())) continue;
             Campaign source = campaigns.get(token.getCampaignId());
@@ -606,8 +620,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         }
     }
 
-    private java.util.Map<String, JsonNode> synchronizeActorConditions(DmProject project) throws IOException {
-        var sheets = new java.util.HashMap<String, JsonNode>();
+    private Map<String, JsonNode> synchronizeActorConditions(DmProject project) throws IOException {
+        var sheets = new HashMap<String, JsonNode>();
         for (var token : project.getTokens()) {
             Campaign.Actor actor = OnlineStateBuilder.actorOf(token, campaign);
             if (actor == null) {
@@ -628,7 +642,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             }
             if (sheet != null) {
                 var conditions = OnlineTokenConditions.actorConditions(sheet);
-                if (!java.util.Objects.equals(token.getConditions(), conditions)) {
+                if (!Objects.equals(token.getConditions(), conditions)) {
                     token.setConditions(conditions);
                     app.playerStateChanged(project);
                 }
@@ -842,7 +856,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 JsonNode sheet = actorSheet(token);
                 if (sheet != null) {
                     var conditions = OnlineTokenConditions.actorConditions(sheet);
-                    if (!java.util.Objects.equals(token.getConditions(), conditions)) {
+                    if (!Objects.equals(token.getConditions(), conditions)) {
                         token.setConditions(conditions);
                         app.playerStateChanged(project);
                     }
@@ -897,7 +911,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 }
                 var previousConditions = token.getConditions();
                 inheritActorConditions(campaign, token);
-                if (playerId != null && !java.util.Objects.equals(previousConditions, token.getConditions())) {
+                if (playerId != null && !Objects.equals(previousConditions, token.getConditions())) {
                     app.playerStateChanged(project);
                 }
                 String resolvedName = name == null ? "" : name.trim();
@@ -909,7 +923,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 }
                 String id = "custom".equals(type) ? conditionId : type;
                 if (enabled && "custom".equals(type) && (id == null || id.isBlank())) {
-                    id = "custom-" + java.util.UUID.randomUUID();
+                    id = "custom-" + UUID.randomUUID();
                 }
                 if (id == null || id.isBlank()) {
                     result.complete(OnlineSessionServer.MoveResult.rejected("Condition identifier is required"));
@@ -917,8 +931,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 }
                 String resolvedId = id;
                 String resolvedIconId = OnlineTokenConditions.iconId(type, iconId);
-                java.util.List<DmProject.TokenCondition> conditions = token.getConditions() == null
-                        ? new java.util.ArrayList<>() : new java.util.ArrayList<>(token.getConditions());
+                List<DmProject.TokenCondition> conditions = token.getConditions() == null
+                        ? new ArrayList<>() : new ArrayList<>(token.getConditions());
                 DmProject.TokenCondition existing = conditions.stream()
                         .filter(c -> resolvedId.equals(c.getId())).findFirst().orElse(null);
                 if (enabled && existing == null) {
@@ -970,11 +984,11 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         Campaign.Actor actor = OnlineStateBuilder.actorOf(token, campaign);
         if (actor == null) return;
         String saved = store.loadSheet(campaign.getId(), actor.getId());
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        com.fasterxml.jackson.databind.node.ObjectNode sheet =
-                saved == null ? mapper.createObjectNode() : (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(saved);
-        com.fasterxml.jackson.databind.node.ArrayNode effects = sheet.has("effects") && sheet.get("effects").isArray()
-                ? (com.fasterxml.jackson.databind.node.ArrayNode) sheet.get("effects") : sheet.putArray("effects");
+        var mapper = new ObjectMapper();
+        ObjectNode sheet =
+                saved == null ? mapper.createObjectNode() : (ObjectNode) mapper.readTree(saved);
+        ArrayNode effects = sheet.has("effects") && sheet.get("effects").isArray()
+                ? (ArrayNode) sheet.get("effects") : sheet.putArray("effects");
         boolean found = false;
         for (int i = effects.size() - 1; i >= 0; i--) {
             var effect = effects.get(i);
@@ -1035,7 +1049,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                         && m.path("ts").asLong() == message.path("ts").asLong());
             } else if ("chatUpdate".equals(message.path("type").asText())) {
                 JsonNode updated = message.path("message");
-                var entries = new java.util.ArrayList<>(chatTail);
+                var entries = new ArrayList<>(chatTail);
                 for (int i = 0; i < entries.size(); i++) {
                     if (entries.get(i).path("id").equals(updated.path("id")) && entries.get(i).path("ts").equals(updated.path("ts")))
                         entries.set(i, updated.deepCopy());
@@ -1051,7 +1065,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                     else roll.remove("outcome");
                     if (message.has("featureUses")) roll.set("featureUses", message.get("featureUses"));
                     if (message.has("rewardClaimed")) roll.set("rewardClaimed", message.get("rewardClaimed"));
-                    for (String field : java.util.List.of("total", "expression", "rolls", "breakdown"))
+                    for (String field : List.of("total", "expression", "rolls", "breakdown"))
                         if (message.has(field)) roll.set(field, message.get(field));
                     break;
                 }
@@ -1102,12 +1116,12 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         return current == null ? "No online session is running." : current.dmDeleteMessage(id, timestamp);
     }
 
-    public java.util.List<OnlineSessionServer.RosterEntry> roster() {
+    public List<OnlineSessionServer.RosterEntry> roster() {
         OnlineSessionServer current = server;
-        return current == null ? java.util.List.of() : current.roster();
+        return current == null ? List.of() : current.roster();
     }
 
-    public java.util.List<JsonNode> recentMessages() {
-        return java.util.List.copyOf(chatTail);
+    public List<JsonNode> recentMessages() {
+        return List.copyOf(chatTail);
     }
 }

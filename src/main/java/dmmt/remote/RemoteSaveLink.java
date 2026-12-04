@@ -2,6 +2,7 @@ package dmmt.remote;
 
 import dmmt.log.Log;
 
+import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -45,7 +46,7 @@ public final class RemoteSaveLink implements AutoCloseable {
         if (closed || busy() || !connection.connected()) {
             LOG.warn("Host save request ignored: closed={}, busy={}, connected={}", closed, busy(), connection.connected());
             notices.accept("Wait for the current save or reconnect to confirm its outcome.");
-            return CompletableFuture.failedFuture(new java.io.IOException("Wait for the current save or reconnect to confirm its outcome."));
+            return CompletableFuture.failedFuture(new IOException("Wait for the current save or reconnect to confirm its outcome."));
         }
         completion = new CompletableFuture<>();
         LOG.info("Requesting save of the host map");
@@ -64,7 +65,7 @@ public final class RemoteSaveLink implements AutoCloseable {
                 if (!state.contextId().equals(workspace.contextId()) || state.revision() != workspace.revision()) {
                     LOG.warn("Host save aborted: the host map changed since synchronization");
                     notices.accept("The host map changed. Synchronize before saving.");
-                    result.completeExceptionally(new java.io.IOException("The host map changed before saving."));
+                    result.completeExceptionally(new IOException("The host map changed before saving."));
                     return;
                 }
                 var destination = state.target().saved() ? null : choose.apply(state.target());
@@ -75,7 +76,7 @@ public final class RemoteSaveLink implements AutoCloseable {
                 }
                 if (closed || !connection.connected()) {
                     notices.accept("The host disconnected. Save was not sent.");
-                    result.completeExceptionally(new java.io.IOException("The host disconnected before saving."));
+                    result.completeExceptionally(new IOException("The host disconnected before saving."));
                     return;
                 }
                 pending = new RemoteSaves.Request(state.sessionId(), state.contextId(), UUID.randomUUID(),
@@ -115,14 +116,14 @@ public final class RemoteSaveLink implements AutoCloseable {
                 uncertain = true;
                 LOG.error("Host save receipt unavailable; the saved map must be inspected on the host");
                 notices.accept("Host save receipt unavailable. Inspect the saved map on A before returning to local mode.");
-                completion.completeExceptionally(new java.io.IOException("Host save receipt unavailable; inspect A."));
+                completion.completeExceptionally(new IOException("Host save receipt unavailable; inspect A."));
                 return;
             }
             pending = null;
             LOG.info("Host save receipt {}: {}", receipt.status(), RemoteSessionServer.safe(receipt.message()));
             notices.accept(receipt.message());
             if (receipt.status() == RemotePlayerSession.Status.ACCEPTED) completion.complete(true);
-            else completion.completeExceptionally(new java.io.IOException(receipt.message()));
+            else completion.completeExceptionally(new IOException(receipt.message()));
         }));
     }
 
@@ -133,7 +134,7 @@ public final class RemoteSaveLink implements AutoCloseable {
             LOG.warn("Leaving remote mode with an unconfirmed host save");
             notices.accept("Leaving remote mode with an unconfirmed save; inspect the map on A.");
         }
-        if (completion != null && !completion.isDone()) completion.completeExceptionally(new java.io.IOException("Remote workspace closed before save confirmation."));
+        if (completion != null && !completion.isDone()) completion.completeExceptionally(new IOException("Remote workspace closed before save confirmation."));
         pending = null;
     }
 

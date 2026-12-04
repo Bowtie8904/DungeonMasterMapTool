@@ -1,18 +1,22 @@
 package dmmt.remote;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.log.Log;
-
 import dmmt.model.DmProject;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
-import java.util.function.Consumer;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** Application-owned bridge: committed snapshots in, targeted existing-history operations out. */
@@ -132,7 +136,7 @@ public final class RemoteWorkspaceHost implements RemoteWorkspaceEndpoint, AutoC
                                Supplier<Set<String>> protectedTargets, Consumer<RemoteWorkspaceAuthority.Commit> apply,
                                RemoteAssetStore store, Path cache, Executor ownerExecutor, Executor workerExecutor,
                                Consumer<String> errors, BooleanSupplier commitGate,
-                               java.util.function.BiConsumer<DmProject, DmProject> completion) {
+                               BiConsumer<DmProject, DmProject> completion) {
         this.project = Objects.requireNonNull(project, "project");
         this.file = Objects.requireNonNull(file, "file");
         this.protectedTargets = Objects.requireNonNull(protectedTargets, "protectedTargets");
@@ -217,7 +221,7 @@ public final class RemoteWorkspaceHost implements RemoteWorkspaceEndpoint, AutoC
                 || request.sequence() < state().nextSequence()) {
             return CompletableFuture.completedFuture(execute(request));
         }
-        var replacements = new java.util.LinkedHashMap<String, com.fasterxml.jackson.databind.JsonNode>();
+        var replacements = new LinkedHashMap<String, JsonNode>();
         for (var change : request.changes()) {
             if (change.replacement() != null) {
                 replacements.put(change.target(), change.replacement());
@@ -237,7 +241,7 @@ public final class RemoteWorkspaceHost implements RemoteWorkspaceEndpoint, AutoC
                     if (closed) throw new IOException("Remote workspace closed before artwork preparation.");
                     return artwork.prepareIncoming(incoming);
                 } catch (IOException failure) {
-                    throw new java.util.concurrent.CompletionException(failure);
+                    throw new CompletionException(failure);
                 }
             }, workerExecutor).whenComplete((prepared, failure) -> dispatch(completion, () -> {
                 preparingCommand = null;
@@ -262,7 +266,7 @@ public final class RemoteWorkspaceHost implements RemoteWorkspaceEndpoint, AutoC
                 completion.complete(generation == contextGeneration ? execute(request)
                         : authority.busy(request, "The host changed maps while preparing artwork; synchronize before retrying."));
             }));
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             preparingCommand = null;
             errors.accept("The remote artwork worker is unavailable; this edit was not applied.");
             completion.complete(authority.reject(request, "The host artwork worker is unavailable."));
@@ -351,7 +355,7 @@ public final class RemoteWorkspaceHost implements RemoteWorkspaceEndpoint, AutoC
                     if (closed) throw new IOException("Remote workspace closed before artwork publication.");
                     return artwork.prepare(next.document(), next.file());
                 } catch (IOException failure) {
-                    throw new java.util.concurrent.CompletionException(failure);
+                    throw new CompletionException(failure);
                 }
             }, workerExecutor).whenComplete((prepared, failure) -> dispatch(null, () -> {
                 publishing = false;
@@ -366,7 +370,7 @@ public final class RemoteWorkspaceHost implements RemoteWorkspaceEndpoint, AutoC
                 publish(next, prepared.document());
                 publishNext();
             }));
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             publishing = false;
             fail("Remote synchronization paused: the artwork worker is unavailable.", rejected);
         }
@@ -401,7 +405,7 @@ public final class RemoteWorkspaceHost implements RemoteWorkspaceEndpoint, AutoC
                     }
                 }
             });
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             if (completion != null) {
                 completion.completeExceptionally(rejected);
             }

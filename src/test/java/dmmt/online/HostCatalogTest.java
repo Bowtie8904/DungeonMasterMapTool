@@ -43,9 +43,9 @@ class HostCatalogTest {
                 """);
     }
 
-    /** Task M5: a catalog with v1 sources names them and the exact migration command for this catalog folder. */
+    /** A catalog with leftover version-1 sources names them and the catalog folder to fix. */
     @Test
-    void aCatalogWithVersion1SourcesNamesTheMigrationCommandForItsFolder() throws Exception {
+    void aCatalogWithVersion1SourcesNamesThemAndItsFolder() throws Exception {
         Files.writeString(directory.resolve("items.json"), items().toString());
         List<String> warnings = new ArrayList<>();
         Logger logger = Logger.getLogger(HostCatalog.class.getName());
@@ -62,11 +62,11 @@ class HostCatalogTest {
         }
         String warning = warnings.stream().filter(text -> text.contains("version-1 automation")).findFirst().orElseThrow();
         assertTrue(warning.contains("(Torch)"), warning);
-        assertTrue(warning.contains("npm run automation:migrate-data -- \"<data folder>\" --catalogs \""
-                + directory.toAbsolutePath().normalize() + "\" --dry-run"), warning);
+        assertTrue(warning.endsWith("Rewrite it as automation v2 in the entry files of " + directory.toAbsolutePath().normalize() + "."),
+                warning);
     }
 
-    /** The catalog as its category folder (task C1), every file dated an hour ago so the first read settles it. */
+    /** The catalog as its category folder, every file dated an hour ago so the first read settles it. */
     private Path itemsFolder() throws Exception {
         LiveCatalogs.write(directory, "items", items());
         Path folder = directory.resolve("items");
@@ -120,7 +120,7 @@ class HostCatalogTest {
         assertEquals("saved", cache.snapshot(directory).automation("feat:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
         Files.writeString(file, "{broken");
         HostCatalog.Snapshot broken = cache.snapshot(directory);
-        // Task R2 (P4 item 1): an unreadable catalog fails the lookup instead of falling back to the stored copy.
+        // An unreadable catalog fails the lookup instead of falling back to the stored copy.
         IOException unreadable = assertThrows(IOException.class, () -> broken.automation("item:Torch", "Torch", MAPPER.nullNode()));
         assertTrue(unreadable.getMessage().startsWith("items/torch.json is not valid JSON"), unreadable.getMessage());
         // An unreadable file that is not a category catalog (notes.json) keeps the pre-R2 rule: the stored copy is used.
@@ -177,12 +177,13 @@ class HostCatalogTest {
             logger.removeHandler(handler);
         }
         assertTrue(warnings.contains("Catalog validation warning: items.json entries[0] (id \"torch\", name \"Torch\"): "
-                + "automation.actions must be a list."), warnings.toString());
+                + "automation: " + dmmt.online.automation.SourceAutomation.legacyProblem("Torch")), warnings.toString());
     }
 
     @Test
-    void invalidV2SourcesAreLoggedWithEntryAndFieldPathsWithoutChangingV1Lookups() throws Exception {
+    void invalidV2SourcesAreLoggedWithEntryAndFieldPaths() throws Exception {
         ObjectNode catalog = items();
+        ((ObjectNode) catalog.path("entries").get(0)).remove("automation");
         ((com.fasterxml.jackson.databind.node.ArrayNode) catalog.path("entries")).addObject().put("id", "lantern").put("name", "Lantern")
                 .set("automation", MAPPER.readTree("""
                         {"rules":[{"id":"glow","trigger":{"type":"action"},"steps":[]}]}
@@ -198,9 +199,8 @@ class HostCatalogTest {
         logger.addHandler(handler);
         try {
             HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
-            assertEquals("old", snapshot.automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
             assertEquals(2, snapshot.document("items").path("entries").size());
-            // A migrated (v2) catalog source replaces a sheet's stored v1 copy instead of falling back to it.
+            // The catalog's v2 source replaces a sheet's stored copy instead of falling back to it.
             assertTrue(snapshot.automation("item:Lantern", "Lantern", MAPPER.readTree("{\"actions\":[]}")).has("rules"));
         } finally {
             logger.removeHandler(handler);

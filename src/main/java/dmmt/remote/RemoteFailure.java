@@ -1,10 +1,13 @@
 package dmmt.remote;
 
+import com.fasterxml.jackson.core.JacksonException;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 
 /** Bounded diagnostics sent only over an authenticated session, never from protocol parsing. */
 public record RemoteFailure(UUID id, String message, String stackTrace) {
@@ -28,8 +31,8 @@ public record RemoteFailure(UUID id, String message, String stackTrace) {
     }
 
     public static Throwable unwrap(Throwable failure) {
-        while ((failure instanceof java.util.concurrent.CompletionException
-                || failure instanceof java.util.concurrent.ExecutionException) && failure.getCause() != null) {
+        while ((failure instanceof CompletionException
+                || failure instanceof ExecutionException) && failure.getCause() != null) {
             failure = failure.getCause();
         }
         return failure;
@@ -39,7 +42,7 @@ public record RemoteFailure(UUID id, String message, String stackTrace) {
         // Jackson errors can echo entire incoming messages, including authentication secrets.
         Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Throwable cause = failure; cause != null && visited.add(cause); cause = cause.getCause()) {
-            if (cause instanceof com.fasterxml.jackson.core.JacksonException) {
+            if (cause instanceof JacksonException) {
                 return "Invalid serialized data; payload omitted.";
             }
         }

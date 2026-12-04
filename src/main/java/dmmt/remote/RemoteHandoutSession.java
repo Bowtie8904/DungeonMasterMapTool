@@ -4,14 +4,17 @@ import dmmt.log.Log;
 import dmmt.ui.HandoutWindow;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 /**
  * Owner-thread board authority; image preparation never blocks the JavaFX thread.
@@ -176,7 +179,7 @@ public final class RemoteHandoutSession implements AutoCloseable
                                            .findFirst().orElseThrow(RemoteHandoutLibrary.Conflict::new);
                 if (request.operation() == RemoteHandouts.Operation.ADD_RECENT)
                 {
-                    var images = new java.util.ArrayList<>(requested.images());
+                    var images = new ArrayList<>(requested.images());
                     images.add(entry.original());
                     requested = new RemoteHandouts.Board(images, requested.rotation(), requested.mirrored(),
                                                          requested.shown(), requested.showOnly());
@@ -309,11 +312,11 @@ public final class RemoteHandoutSession implements AutoCloseable
                 }
                 catch (IOException failure)
                 {
-                    throw new java.util.concurrent.CompletionException(failure);
+                    throw new CompletionException(failure);
                 }
             }, worker);
         }
-        catch (java.util.concurrent.RejectedExecutionException rejected)
+        catch (RejectedExecutionException rejected)
         {
             return CompletableFuture.failedFuture(rejected);
         }

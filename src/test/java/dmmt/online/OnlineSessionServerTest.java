@@ -71,102 +71,11 @@ class OnlineSessionServerTest {
         assertTrue(stored.path("carriedWeapons").isEmpty());
     }
 
-    /** The die of a help effect: v1's {@code helpAlly.die}, or (task K1) its v2 help option's {@code helperDie}. */
+    /** The die of a help effect: its help option's {@code helperDie}. */
     private static int helpBuffDie(JsonNode effect) {
-        if (effect.has("helpAlly")) return effect.path("helpAlly").path("die").asInt();
         for (JsonNode step : effect.path("automation").path("rules").path(0).path("steps"))
             if ("helperDie".equals(step.path("operation").asText())) return step.path("size").asInt();
         return 0;
-    }
-
-    private void helpDiceScenarios(boolean v1Catalogs) throws Exception {
-        for (String id : List.of("helper", "ally")) {
-            campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
-            store.saveSheet(campaign.getId(), id, sageArcanaSheet().toString());
-        }
-        JsonNode classes = LiveCatalogs.read(compendiumDir, "classes").path("entries");
-        JsonNode epic = null, eloquent = null, companion = null;
-        for (JsonNode features : classes.findValues("features")) for (JsonNode feature : features) {
-            if ("Epic Poetry".equals(feature.path("name").asText())) epic = feature;
-            if ("Eloquent".equals(feature.path("name").asText())) eloquent = feature;
-            if ("Companion".equals(feature.path("name").asText())
-                    && feature.path("automation").path("helpAllyDie").path("die").asInt() == 8) companion = feature;
-        }
-        for (JsonNode forms : classes.findValues("beastforms")) for (JsonNode form : forms)
-            for (JsonNode feature : form.path("features"))
-                if ("Companion".equals(feature.path("name").asText())) companion = feature;
-        // Task G3x: the Druid class entry is v2, its Beastform categories are `form` steps (they carry a `group`).
-        for (JsonNode form : classes.findParents("group")) for (JsonNode feature : form.path("features"))
-            if (form.path("type").asText().equals("form") && "Companion".equals(feature.path("name").asText())) companion = feature;
-        assertNotNull(epic);
-        assertNotNull(eloquent);
-        assertNotNull(companion);
-        String cookie = cookie();
-        for (String scenario : List.of("standard", "epic", "companion", "runic", "runic-unmarked", "runic-vaulted",
-                "overlap", "gear", "empty-item", "free-epic")) {
-            // A v2 Eloquent helps through its rule's batch, not through v1's feature request.
-            if (!v1Catalogs && scenario.equals("free-epic")) continue;
-            ObjectNode sheet = sageArcanaSheet(scenario.startsWith("runic") || scenario.equals("overlap")
-                    ? new String[]{"Runic Adrenaline"} : new String[]{});
-            sheet.withObject("/hope").put("on", 3);
-            // A v2 declaration's condition reads the helper's actor data, which a saved sheet always carries (task K1).
-            sheet.withObject("/proficiency").put("on", 1);
-            sheet.put("name", "helper");
-            sheet.withObject("/hp").put("on", scenario.equals("runic-unmarked") ? 0 : 1);
-            if (List.of("epic", "overlap", "free-epic").contains(scenario)) sheet.withArray("features").add(epic.deepCopy());
-            if (scenario.equals("companion"))
-                sheet.withArray("effects").addObject().put("id", "form").put("name", "Household Friend")
-                        .put("until", "manual").putArray("features").add(companion.deepCopy());
-            if (scenario.equals("runic-vaulted")) {
-                sheet.withArray("vault").addAll(sheet.withArray("loadout"));
-                sheet.putArray("loadout");
-            }
-            if (scenario.equals("gear") || scenario.equals("empty-item")) {
-                ObjectNode item = sheet.withArray("inventory").addObject().put("name", "Custom help item")
-                        .put("type", "gear").put("qty", scenario.equals("gear") ? 1 : 0);
-                item.putObject("automation").putObject("helpAllyDie").put("die", 12);
-            }
-            if (scenario.equals("free-epic")) sheet.withArray("features").add(eloquent.deepCopy());
-            store.saveSheet(campaign.getId(), "helper", sheet.toString());
-            store.saveSheet(campaign.getId(), "ally", sageArcanaSheet().toString());
-            ObjectNode request = MAPPER.createObjectNode().put("actorId", "helper").put("targetActorId", "ally")
-                    .put("key", "").put("actionId", "help");
-            request.putObject("helpAlly");
-            if (scenario.equals("free-epic")) {
-                for (JsonNode action : eloquent.path("automation").path("actions"))
-                    if (action.has("helpAlly")) request.put("key", "feat:Eloquent").put("actionId", action.path("id").asText());
-            }
-            var response = featureHttp(cookie, request);
-            assertEquals(200, response.statusCode(), scenario + ": " + response.body());
-            int expected = switch (scenario) {
-                case "epic", "overlap", "free-epic" -> 10;
-                case "companion", "runic" -> 8;
-                case "gear" -> 12;
-                default -> 6;
-            };
-            JsonNode buff = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(0);
-            assertEquals(expected, helpBuffDie(buff), scenario);
-            assertTrue(buff.has("key"), "Task K1: the host gives every new help as a v2 effect");
-            if (scenario.equals("companion")) {
-                if (v1Catalogs) {
-                    request.put("key", "feat:Companion").put("actionId", "help");
-                    response = featureHttp(cookie, request);
-                } else {
-                    // Task G3x: the live Druid class entry is v2, so the granted Companion is the nested feature source of the effect.
-                    int hope = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper")).path("hope").path("on").asInt();
-                    response = automationBatchHttp(cookie, helpBatch("effect:form/feature:0", "Companion", "effectFeature", "action-help", 8, hope));
-                }
-                assertEquals(200, response.statusCode(), "The granted Companion action must use beastform rules: " + response.body());
-                assertEquals(8, helpBuffDie(MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(1)));
-            }
-            sheet.putArray("features");
-            sheet.putArray("effects");
-            sheet.putArray("loadout");
-            sheet.putArray("inventory");
-            store.saveSheet(campaign.getId(), "helper", sheet.toString());
-            assertEquals(expected, helpBuffDie(MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(0)),
-                    "Changing helper features cannot change an existing buff.");
-        }
     }
 
     /** A live (v2) catalog source by name, with a fixed instance ID for batches. */
@@ -179,7 +88,7 @@ class OnlineSessionServerTest {
         throw new AssertionError("No " + name + " in " + file);
     }
 
-    /** Task K1: a v2 help rule's batch: its Hope cost and the helpAlly operation naming the ally, without a report. */
+    /** A v2 help rule's batch: its Hope cost and the helpAlly operation naming the ally, without a report. */
     private static ObjectNode helpBatch(String source, String name, String kind, String rule, int die, int hope) {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "helper").put("rule", rule);
         request.putObject("source").put("key", source).put("name", name);
@@ -193,7 +102,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K1: v2 help rules help through the batch: the host gives the ally a v2 help effect with the die raised by the helper's v2
+     * V2 help rules help through the batch: the host gives the ally a v2 help effect with the die raised by the helper's v2
      * declarations (Epic Poetry's d10) and the helper's Experiences (Tactician), gives the v2 Love Guard's Evasion once per scene by
      * spending its counter, and posts v1's Help an Ally announcement instead of an action report.
      */
@@ -252,7 +161,7 @@ class OnlineSessionServerTest {
                 "The rule's own die only");
     }
 
-    /** Task K1: the helper and ally of the live (v2) help tests, the helper with the given live features at fixed instance IDs. */
+    /** The helper and ally of the live (v2) help tests, the helper with the given live features at fixed instance IDs. */
     private void helpParty(String... features) throws Exception {
         for (String id : List.of("helper", "ally")) {
             campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
@@ -272,7 +181,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K1: the v2 Eloquent helps without Hope by spending its once-per-session use, and the v2 Enchanted Aid helps only a
+     * The v2 Eloquent helps without Hope by spending its once-per-session use, and the v2 Enchanted Aid helps only a
      * Spellcast action (its batch op and the host-built effect both carry spellcastOnly), as v1's help request did.
      */
     @Test
@@ -311,7 +220,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K1: the v2 Enchanted Aid swaps an ally's Spellcast Duality dice once per long rest, independently of its help (which spends no
+     * The v2 Enchanted Aid swaps an ally's Spellcast Duality dice once per long rest, independently of its help (which spends no
      * use), as v1's swap did.
      */
     @Test
@@ -376,7 +285,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K1: the ally's help option with a helper Experience commits after the send: the ally's Hope spend and the help effect's
+     * The ally's help option with a helper Experience commits after the send: the ally's Hope spend and the help effect's
      * removal apply to the ally's host sheet in one batch, as v1's transactional roll paid and consumed them.
      */
     @Test
@@ -403,7 +312,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K1: a roll with a v2 help is sent first through the ordinary roll path (no host request before it): it carries the helper
+     * A roll with a v2 help is sent first through the ordinary roll path (no host request before it): it carries the helper
      * die, which the host pools with the roller's own advantage die (only the highest counts) and records as v1's roll did.
      */
     @Test
@@ -491,27 +400,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * A v1 DM effect instance as saved before task K6 (the host now creates v2 ones); the host keeps its v1 rules for it. Since
-     * task Q2 a saved v1 instance that converts is hydrated as its v2 instance, so these v1-path tests add a trailing
-     * mitigation preset, which keeps the instance on the v1 path (DmCustomEffects.v2Blocker) without changing its part IDs.
-     */
-    private void applyV1DmEffect(List<String> actorIds, ObjectNode definition) throws Exception {
-        ObjectNode v1Only = definition.deepCopy();
-        // Task L3: mitigation presets convert now, so a pair of damage modifiers differing only in their damage tag (which v2
-        // cannot keep, DmCustomEffects.v2Blocker) keeps this instance on v1; these tests roll no damage.
-        v1Only.withArray("parts").addObject().put("type", "roll").put("target", "magicdamage").put("value", 1);
-        v1Only.withArray("parts").addObject().put("type", "roll").put("target", "spelldamage").put("value", 1);
-        for (String id : actorIds) {
-            ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), id));
-            ObjectNode effect = DmCustomEffects.v1Shape(v1Only);
-            assertNotNull(DmCustomEffects.v2Blocker(effect));
-            sheet.withArray("effects").add(effect);
-            store.saveSheet(campaign.getId(), id, sheet.toString());
-        }
-    }
-
-    /**
-     * Task K6: the DM dialog creates a typed v2 instance; the host reads its uses through its use state, a plain roll of a
+     * The DM dialog creates a typed v2 instance; the host reads its uses through its use state, a plain roll of a
      * v2 DM effect's option is no longer refused as a v1 host-rolled option, and its options are not host options.
      */
     @Test
@@ -544,7 +433,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task M3b: the DM creates "-1d6 to attack rolls" again, as a v2 effect whose automatic before-roll rule subtracts the die. The
+     * The DM creates "-1d6 to attack rolls" again, as a v2 effect whose automatic before-roll rule subtracts the die. The
      * player's attack roll carries it as v1 did (a negative dice term, contribution "0-1d6"), and the host rolls it as a subtracted
      * die: a negative face that lowers the total, like a disadvantage die.
      */
@@ -587,60 +476,6 @@ class OnlineSessionServerTest {
             assertEquals(roll.path("total").asInt(), sum);
             assertTrue(roll.path("expression").asText().endsWith("-1d6"), roll.toString());
         } finally { socket.abort(); }
-    }
-
-    /**
-     * Task Q2: a saved v1 DM effect that converts is hydrated as its v2 instance (same id, the remaining uses as the use state),
-     * the browser loads that copy, and both a full save of it and a compact save of another field (which patches the raw v1 file)
-     * pass the DM effect protection; the stored file converges to v2 on the save. An effect v2 cannot represent stays v1.
-     */
-    @Test
-    void savedV1DmEffectsHydrateAsV2InstancesAndConvergeOnTheNextSave() throws Exception {
-        campaign.getActors().add(Campaign.Actor.builder().id("blessed").name("Blessed").ownerId(playerId()).build());
-        ObjectNode sheet = sageArcanaSheet("Flight");
-        ObjectNode definition = MAPPER.createObjectNode().put("name", "Rally Die").put("kind", "buff").put("until", "scene").put("uses", 3);
-        definition.putArray("parts").addObject().put("type", "option").put("target", "action").put("value", 0).put("dice", "1d6");
-        ObjectNode v1 = DmCustomEffects.v1Shape(definition).put("dmUsesRemaining", 2);
-        // Task M3b: penalty dice convert now; a damage modifier pair differing only in its damage tag still stays v1.
-        ObjectNode hex = MAPPER.createObjectNode().put("name", "Hex").put("kind", "debuff").put("until", "scene");
-        hex.putArray("parts").addObject().put("type", "roll").put("target", "magicdamage").put("value", 1);
-        hex.withArray("parts").addObject().put("type", "roll").put("target", "spelldamage").put("value", 1);
-        ObjectNode blocked = DmCustomEffects.v1Shape(hex);
-        sheet.withArray("effects").add(v1).add(blocked);
-        store.saveSheet(campaign.getId(), "blessed", sheet.toString());
-        String stored = store.loadSheet(campaign.getId(), "blessed");
-
-        JsonNode effects = server.dmEffects("blessed");
-        assertEquals(DmCustomEffects.toV2(v1), effects.get(0));
-        assertEquals(blocked, effects.get(1), "a damage modifier pair differing only in its tag stays on the v1 path");
-        assertEquals(2, server.dmEffectUsesRemaining("blessed", v1.path("id").asText()));
-        assertEquals(3, DmCustomEffects.usesMax(effects.get(0)));
-        assertEquals(stored, store.loadSheet(campaign.getId(), "blessed"), "hydration never writes the stored file");
-
-        String cookie = cookie();
-        JsonNode loaded = MAPPER.readTree(sheetRead(cookie, "blessed").body());
-        assertEquals(effects.get(0), loaded.path("sheet").path("effects").get(0), "the browser loads the host's v2 instance");
-        ObjectNode patch = MAPPER.createObjectNode();
-        patch.putObject("fields").put("notes", "Compact save");
-        patch.putArray("removed");
-        var compact = patchSheet(cookie, "blessed", patch, loaded.path("version").asText());
-        assertEquals(200, compact.statusCode(), compact.body());
-        JsonNode saved = savedSheet("blessed");
-        assertEquals(effects.get(0), saved.path("effects").get(0), "the stored file converges on the save");
-        assertEquals(blocked, saved.path("effects").get(1));
-
-        // A browser still holding the v1 copy (loaded before the conversion) saves the same instance, not a change.
-        ObjectNode stale = (ObjectNode) saved.deepCopy();
-        ((ArrayNode) stale.path("effects")).set(0, v1);
-        stale.put("notes", "Stale save");
-        var full = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/blessed"))
-                .header("Cookie", cookie).PUT(HttpRequest.BodyPublishers.ofString(stale.toString())).build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(200, full.statusCode(), full.body());
-        assertEquals(effects.get(0), savedSheet("blessed").path("effects").get(0));
-        // Converting again changes nothing (idempotent).
-        ObjectNode again = (ObjectNode) savedSheet("blessed").deepCopy();
-        assertEquals(0, DmCustomEffects.migrateStored(again));
-        assertEquals(savedSheet("blessed"), again);
     }
 
     @Test
@@ -859,7 +694,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task G3a: a converted Invisibility Potion effect ("Hidden until you deal damage", v2 ends on damage.dealt) ends when
+     * A converted Invisibility Potion effect ("Hidden until you deal damage", v2 ends on damage.dealt) ends when
      * its holder posts an ordinary weapon damage roll, as v1's commitRollOptions ended it once the roll was sent; its
      * own preserving option keeps one, an attack ends another on attack.made, and an action roll keeps the dealt one.
      */
@@ -1010,7 +845,7 @@ class OnlineSessionServerTest {
             for (JsonNode part : parts) {
                 ((ObjectNode) part).putArray("notes").addObject()
                         .put("label", "Invoke Torment: target has full Stress").put("impact", "Double the rolled damage total");
-                // Task TX3b: the doubling marker (the rule's texts.doubled and the doubling option's applied label).
+                // The doubling marker (the rule's texts.doubled and the doubling option's applied label).
                 ((ObjectNode) part).putObject("doublingOption").put("label", "Invoke Torment").putArray("options").add("Invoke Torment: target has full Stress");
             }
             ws.sendText(input.toString(), true).join();
@@ -1048,7 +883,7 @@ class OnlineSessionServerTest {
         return inbox.next("roll");
     }
 
-    /** Task K8: a v2 batch of the live (v2) card {@code card}, whose loadout row the test names {@code instance}. */
+    /** A v2 batch of the live (v2) card {@code card}, whose loadout row the test names {@code instance}. */
     private ObjectNode k8Batch(String actor, String instance, String name, String kind, String rule, JsonNode roll) {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor).put("rule", rule).put("label", name);
         request.putObject("source").put("key", instance).put("name", name);
@@ -1062,7 +897,7 @@ class OnlineSessionServerTest {
         return request;
     }
 
-    /** Task K8: the live sheet of {@code id} with its first loadout card named {@code instance}. */
+    /** The live sheet of {@code id} with its first loadout card named {@code instance}. */
     private ObjectNode k8Card(String id, String instance) throws Exception {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), id));
         ObjectNode card = (ObjectNode) sheet.path("loadout").path(0);
@@ -1073,7 +908,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K8: the live Resurrection is v2 (the v1 test above is pinned to the v1 catalog): after its successful Spellcast roll the sheet
+     * The live Resurrection is v2 (the v1 test above is pinned to the v1 catalog): after its successful Spellcast roll the sheet
      * rolls the d6 and, on 5 or lower, its batch moves the card to the vault for good. The card's mark keeps it vaulted against a stale
      * save, as v1's resurrectionVaulted flag did.
      */
@@ -1106,7 +941,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K8: the live Reassurance is v2 (audience otherPlayer, v1 otherPlayerOnly): the host refuses a roll another character of the
+     * The live Reassurance is v2 (audience otherPlayer, v1 otherPlayerOnly): the host refuses a roll another character of the
      * same player posted, rerolls both Duality dice of another player's roll keeping its modifier and difficulty, and spends the use.
      */
     @Test
@@ -1153,7 +988,7 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); ownWs.abort(); }
     }
 
-    /** Task K8: the applyEffect step of a live v2 source's action rule (inside its target loop), as the runtime sends it. */
+    /** The applyEffect step of a live v2 source's action rule (inside its target loop), as the runtime sends it. */
     private static ObjectNode k8Effect(JsonNode automation, String rule) {
         for (JsonNode candidate : automation.path("rules"))
             if (rule.equals(candidate.path("id").asText()))
@@ -1165,7 +1000,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task K8: the live Eye of the Storm (Skykin) and Wall Walk are v2 with stacking replaceSourceEverywhere (v1: a host-run
+     * The live Eye of the Storm (Skykin) and Wall Walk are v2 with stacking replaceSourceEverywhere (v1: a host-run
      * endOnSourceSevere or exclusiveSource effect). Casting again moves the caster's effect: the host loads and clears the saved sheet
      * of a character the sheet did not stage, as v1's host swept every actor. Wall Walk (anyActor) on an NPC token starts the token's
      * sheet with the effect, as v1's host did.
@@ -1248,7 +1083,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task L3: the live Shield Aura is v2 (its endEffectIfNoHp converted); the v1 test above is pinned to the v1 catalog. Each cast
+     * The live Shield Aura is v2 (its endEffectIfNoHp converted); the v1 test above is pinned to the v1 catalog. Each cast
      * marks the caster's Stress and gives the chosen character the aura (stacking replaceSourceEverywhere); recasting moves only the
      * casting character's aura, as v1's exclusiveSource did.
      */
@@ -1309,7 +1144,7 @@ class OnlineSessionServerTest {
                     .putArray("notes").addObject().put("label", "Smite").put("impact", "Double the rolled damage total");
             parts.addObject().put("label", "Critical").put("expression", "(8)*2");
             parts.addObject().put("label", "Other bonus").put("expression", "(1d4+2)*2");
-            // Task TX3b: the combo and matching-dice options' own contributions, marked (not named), take their extra dice.
+            // The combo and matching-dice options' own contributions, marked (not named), take their extra dice.
             parts.addObject().put("label", "Brawler - Combo Strike").put("expression", "(0)*2").put("combo", "Combo Strike rolls");
             parts.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "(0)*2").put("matchingDice", true);
             for (JsonNode part : parts)
@@ -1430,7 +1265,7 @@ class OnlineSessionServerTest {
         assertEquals("Original rules", full.path("sheet").path("features").get(0).path("text").asText());
         assertFalse(store.loadSheet(campaign.getId(), "reference").contains("Original rules"));
         assertFalse(full.toString().contains("_storedFields"));
-        // Task C1: the first read converted classes.json to the classes folder; the entry is its own file now.
+        // The first read converted classes.json to the classes folder; the entry is its own file now.
         assertFalse(Files.exists(classes));
         Path bard = compendiumDir.resolve("classes").resolve("bard.json");
         Files.writeString(bard, Files.readString(bard).replace("Original rules", "Updated rules"));
@@ -1562,7 +1397,7 @@ class OnlineSessionServerTest {
                 HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
-    /** Task TX2a: the catalog folder's shared texts file is served like a catalog and required when hosting starts. */
+    /** The catalog folder's shared texts file is served like a catalog and required when hosting starts. */
     @Test
     void theSharedTextsFileIsServedLikeACatalogAndRequiredToHost() throws Exception {
         dmCompendiumData();
@@ -1577,7 +1412,7 @@ class OnlineSessionServerTest {
         assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(uri)).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
         assertEquals(404, http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/compendium/texts"))
                 .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode(), "texts.json is not a catalog");
-        // Task TX2c: the session keeps the texts read when hosting started; an edit mid-session (here an invalid one) changes neither
+        // The session keeps the texts read when hosting started; an edit mid-session (here an invalid one) changes neither
         // the route nor the host's phrases, and stops the next start.
         java.nio.file.Files.writeString(compendiumDir.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
         var unchanged = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
@@ -1587,7 +1422,7 @@ class OnlineSessionServerTest {
         server.stop();
         TextCatalog.InvalidTexts stopped = assertThrows(TextCatalog.InvalidTexts.class, server::start);
         assertTrue(stopped.getMessage().contains("is invalid"), stopped.getMessage());
-        // Task TX2c (user decision 2026-12-04): a folder without the file gets the shipped one and hosts.
+        // A folder without the file gets the shipped one and hosts.
         java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
         server.start();
         assertEquals(new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8),
@@ -1635,7 +1470,7 @@ class OnlineSessionServerTest {
                 .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws?dm-sheet=" + grant), scopedDm).join();
         try {
             full.next("hello"); legacy.next("hello"); scopedDm.next("hello");
-            // Task M3: the feature state of a committed sheet action (v1's feature request is gone; a batch sends the same).
+            // The feature state of a committed sheet action (v1's feature request is gone; a batch sends the same).
             var sendFeatureState = OnlineSessionServer.class.getDeclaredMethod("sendFeatureState", Campaign.Actor.class, ObjectNode.class);
             sendFeatureState.setAccessible(true);
             sendFeatureState.invoke(server, actor, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())));
@@ -1682,7 +1517,7 @@ class OnlineSessionServerTest {
         return sheet;
     }
 
-    /** Task Z1: a scenario of the shared fixture z1-witch-linked.json (the batches the v2 runtime builds, z1-witch-linked.test.ts). */
+    /** A scenario of the shared fixture z1-witch-linked.json (the batches the v2 runtime builds, z1-witch-linked.test.ts). */
     private static JsonNode z1Scenario(String name) throws Exception {
         for (JsonNode scenario : MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/z1-witch-linked.json").toFile()))
             if (name.equals(scenario.path("name").asText())) return scenario;
@@ -1704,7 +1539,7 @@ class OnlineSessionServerTest {
 
     @Test
     void liveV2LifebloodTalismanPaysHpAndARecastReplacesItsItem() throws Exception {
-        // Task Z1: the live Lifeblood Talisman is v2 (the v1 test below is pinned to the v1 catalog). As v1: a cast marks an HP and
+        // The live Lifeblood Talisman is v2 (the v1 test below is pinned to the v1 catalog). As v1: a cast marks an HP and
         // creates the item that carries its protection, a recast marks another and replaces the item, and no marked HP ends it.
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("pc-1").name("Blood").ownerId(playerId()).build());
@@ -1746,7 +1581,7 @@ class OnlineSessionServerTest {
 
     @Test
     void liveV2TalismanTokensAreSpentInAHostResolvedDamage() throws Exception {
-        // Task Z1: a damage the host resolves (here because a Stress-clearing option is also chosen) on the talisman's holder spends the
+        // A damage the host resolves (here because a Stress-clearing option is also chosen) on the talisman's holder spends the
         // creator's tokens from the committed sheet's mirror, and the same commit takes them off the creator's pool, as v1's mirror did.
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("pc-1").name("Witch").ownerId(playerId()).build());
@@ -1793,7 +1628,7 @@ class OnlineSessionServerTest {
 
     @Test
     void liveV2InvisibilityTokensAreSpentByTheRecipientsBatch() throws Exception {
-        // Task Z1: the live Invisibility is v2 (the v1 test below is pinned to the v1 catalog). As v1: the cast gives the chosen character
+        // The live Invisibility is v2 (the v1 test below is pinned to the v1 catalog). As v1: the cast gives the chosen character
         // the effect and the caster its Spellcast total in tokens; the recipient's action roll spends one of the caster's tokens (here in
         // the batch the roll commits alongside, from its mirror of the caster's pool), a stale mirror is refused, and the last ends it.
         compendiumDir = catalogs;
@@ -1871,7 +1706,7 @@ class OnlineSessionServerTest {
 
     @Test
     void liveV2VitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval() throws Exception {
-        // Task K9: the live Vital Ward is v2 (the v1 test above is pinned to the v1 catalog): the same circle-bound claims.
+        // The live Vital Ward is v2 (the v1 test above is pinned to the v1 catalog): the same circle-bound claims.
         String ally = allyCookie("ward-player");
         campaign.getActors().add(Campaign.Actor.builder().id("ward").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ward-ally").name("Ally").ownerId("ward-player").build());
@@ -1911,7 +1746,7 @@ class OnlineSessionServerTest {
         assertTrue(savedSheet("ward-ally").path("effects").isEmpty());
     }
 
-    /** Task Z5: a claim batch of the live Zone of Protection's join rule by {@code actor}, for the cast the invitation recorded. */
+    /** A claim batch of the live Zone of Protection's join rule by {@code actor}, for the cast the invitation recorded. */
     private static ObjectNode zoneClaim(JsonNode card, JsonNode message, String actor, String id) {
         String source = "claim:zoner:zone-card", rule = "trigger-activate-claim-join";
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor).put("rule", rule).put("label", "Join Zone of Protection");
@@ -1925,7 +1760,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z5: the live Zone of Protection is v2 (the v1 test above is pinned to the v1 catalog). After its Spellcast success the cast's
+     * The live Zone of Protection is v2 (the v1 test above is pinned to the v1 catalog). After its Spellcast success the cast's
      * batch spends the long-rest use, sets the caster's six remaining steps and applies the marker of the cast; an ally (and the
      * caster, as v1's allowSourceOwner) joins from the invitation, and the claimed zone binds the caster's steps through its mirror.
      * Each damage the ally's dialog reduced with it (by 7 minus the steps, v1's shared value 1 to 6) saves one step fewer, which the
@@ -1988,7 +1823,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z5: the live Invigoration is v2 (the v1 tests above drive v1's feature endpoint and are pinned to the v1 catalog). The host
+     * The live Invigoration is v2 (the v1 tests above drive v1's feature endpoint and are pinned to the v1 catalog). The host
      * lists each character's spent limited uses in its host-linked copy (a DM-managed effect's use left out); after the card's Hope dice
      * roll the trigger's batch restores one use of another character through that listing, refuses a use no longer spent as listed
      * (409), a rule that does not declare the step (403) and the same roll twice.
@@ -2116,7 +1951,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task I5: the live (v2) Mass Disguise. v1's special card path refuses it; its batch marks the Stress and starts the countdown
+     * The live (v2) Mass Disguise. v1's special card path refuses it; its batch marks the Stress and starts the countdown
      * in one transaction, saved with the campaign as v1's special card journal saved it, and Night Terror's batch clears the Fear.
      */
     @Test
@@ -2221,7 +2056,7 @@ class OnlineSessionServerTest {
     /** The maintained catalogs as served (R3: converting entries are v2). */
     private static final Path LIVE = Path.of("dmmap-daggerheart");
 
-    /** The catalog folder the tests read (task M3: the live one; the pre-R3 v1 catalogs and their tests are gone). */
+    /** The catalog folder the tests read (the live one; the pre-R3 v1 catalogs and their tests are gone). */
     private final Path catalogs = LIVE;
 
     @Test
@@ -2378,22 +2213,6 @@ class OnlineSessionServerTest {
         assertTrue(MAPPER.readTree(saved.body()).path("error").asText().contains("Could not save"));
     }
 
-    /** The live catalogs, except that Copycat is the v1 entry (a stored or homebrew v1 source), for the v1-borrows-v2 cases of task J3. */
-    private Path catalogsWithV1Copycat() throws Exception {
-        Path mixed = Files.createDirectories(temp.resolve("v1-copycat-catalog"));
-        for (String category : LiveCatalogs.categories(LIVE))
-            if (!"domain-cards".equals(category)) LiveCatalogs.copy(LIVE, category, mixed);
-        ObjectNode cards = (ObjectNode) LiveCatalogs.read(LIVE, "domain-cards");
-        JsonNode v1 = java.util.stream.StreamSupport.stream(V1Catalogs.catalog("domain-cards.json").path("entries").spliterator(), false)
-                .filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
-        assertTrue(v1.path("automation").has("actions"), "the archived Copycat is v1");
-        var entries = (com.fasterxml.jackson.databind.node.ArrayNode) cards.path("entries");
-        for (int i = 0; i < entries.size(); i++)
-            if ("Copycat".equals(entries.get(i).path("name").asText())) entries.set(i, v1);
-        Files.writeString(mixed.resolve("domain-cards.json"), cards.toString());
-        return mixed;
-    }
-
     private ObjectNode copycatTable(JsonNode copycatCard) throws Exception {
         ObjectNode own = (ObjectNode) MAPPER.readTree("""
                 {"level":9,"hope":{"on":6,"slots":6},"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
@@ -2441,7 +2260,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task J3: the live (v2) Copycat borrows through the automation batch the browser builds (the fixture the browser test pins),
+     * The live (v2) Copycat borrows through the automation batch the browser builds (the fixture the browser test pins),
      * leaving the sheet v1's host action left (Hope, the spent use, the copied card), and ends the card like v1.
      */
     @Test
@@ -2547,9 +2366,9 @@ class OnlineSessionServerTest {
         Campaign.Actor actor = Campaign.Actor.builder().id("batch-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         ObjectNode sheet = communitySheet("Seaborne");
-        // The v2 "Rally" below is a synthetic copy; the maintained catalog's v1 Rally would win over it (task R2, catalog wins).
+        // The v2 "Rally" below is a synthetic copy; the maintained catalog's v1 Rally would win over it (catalog wins).
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
-        // The workflow source declares the state it writes (task N2 checks setState against the v2 declarations).
+        // The workflow source declares the state it writes (setState is checked against the v2 declarations).
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally").set("automation", MAPPER.readTree(
                 "{\"rules\": [{\"id\": \"state\", \"trigger\": {\"type\": \"passive\"}, \"steps\": [{\"type\": \"state\", \"id\": \"usedToday\","
                         + " \"valueType\": \"boolean\", \"initial\": false}]}]}"));
@@ -2754,7 +2573,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task I6: Shapeshifter's Change Shape commits through the automation batch (the browser's v2 run, pinned in
+     * Shapeshifter's Change Shape commits through the automation batch (the browser's v2 run, pinned in
      * i6-ancestry-batches.json): the host replaces the ancestry from its served catalog as v1's replaceAncestry does, and the
      * replaced ancestry survives a hydrate-then-save of the sheet. A plain save that changes the ancestry (v1's sheet path) is still
      * refused for a character that is not a testing character, as before.
@@ -2820,7 +2639,7 @@ class OnlineSessionServerTest {
         assertEquals(before, MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter")));
     }
 
-    /** Task TX2b: a batch without its label (the browser always sends one) is labelled by its source, as the host used to. */
+    /** A batch without its label (the browser always sends one) is labelled by its source, as the host used to. */
     private HttpResponse<String> automationBatchHttp(String cookie, ObjectNode body) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/automation/batch"))
                 .header("Cookie", cookie).header("Content-Type", "application/json")
@@ -2841,7 +2660,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z4: the live Unleash Chaos is v2 (castTokens records the spent tokens on the cast roll, `requestRoll.record`). Its
+     * The live Unleash Chaos is v2 (castTokens records the spent tokens on the cast roll, `requestRoll.record`). Its
      * session refill runs on the host as v1's did; the cast's token spend and the recorded roll commit through the batch
      * (AutomationBatchZ4Test, z4-batches.json), and the damage reads the cast's own record in the browser (z4-remaining.test.ts). The
      * v1 host path above is pinned to the v1 catalog.
@@ -2927,7 +2746,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task RD1: the live v2 recipe (a downtime action rule whose restConfig names the crafted consumable) crafts through the same host
+     * The live v2 recipe (a downtime action rule whose restConfig names the crafted consumable) crafts through the same host
      * rest as v1's downtime.craft (recipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap, pinned to v1 catalogs), keyed by
      * the v2 move ID the rest dialog sends; a v1 move ID of the v2 source crafts nothing.
      */
@@ -2974,22 +2793,21 @@ class OnlineSessionServerTest {
         assertTrue(response.body().contains("already carry 5"), response.body());
     }
 
-    private JsonNode rd2Automation(boolean v1, String file, String id) throws Exception {
-        JsonNode catalog = v1 ? V1Catalogs.catalog(file) : LiveCatalogs.read(catalogs, file);
+    private JsonNode rd2Automation(String file, String id) throws Exception {
+        JsonNode catalog = LiveCatalogs.read(catalogs, file);
         for (JsonNode entry : catalog.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.path("automation").deepCopy();
         throw new AssertionError("Missing catalog entry " + id);
     }
 
     /**
-     * Task RD2: the host takes the rest a sheet commits with each newly live rest benefit (an item the rest uses up, the Hope a
-     * benefit needs as the rest starts, a move modifier) as it takes its v1 original's. The benefit runs on the rest's sheet, which the
-     * host validates (identity, tracks, Hope gained only by Prepare, one commit per rest); nothing of the v2 form reaches the host's
-     * own rest steps (its ally and craft/forage steps read other fields), so the same committed sheet is accepted for both forms
-     * and a Hope gain no move grants is refused for both.
+     * The host takes the rest a sheet commits with a rest benefit (an item the rest uses up, the Hope a benefit needs as the rest
+     * starts, a move modifier). The benefit runs on the rest's sheet, which the host validates (identity, tracks, Hope gained only
+     * by Prepare, one commit per rest); nothing of the v2 form reaches the host's own rest steps (its ally and craft/forage steps
+     * read other fields), so the committed sheet is accepted and a Hope gain no move grants is refused.
      */
     @Test
-    void restsOfTheRd2EntriesAreCommittedLikeTheirV1Originals() throws Exception {
+    void restsWithRestBenefitsAreCommittedAsTheSheetSendsThem() throws Exception {
         // file, id, row kind (loadout card, consumable, item), rest kind, picks
         String[][] cases = {
                 {"consumables.json", "potion-of-stability", "consumable", "short", "tend,stress,prepare"},
@@ -3002,11 +2820,8 @@ class OnlineSessionServerTest {
         String cookie = cookie();
         for (String[] item : cases) {
             String file = item[0], id = item[1], row = item[2], kind = item[3];
-            JsonNode[] saved = new JsonNode[2];
-            int[] status = new int[2];
-            for (int form = 0; form < 2; form++) {
-                boolean v1 = form == 0;
-                String actorId = "rd2-" + (v1 ? "v1-" : "v2-") + id;
+            {
+                String actorId = "rest-" + id;
                 campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Rester " + actorId).ownerId(playerId()).build());
                 ObjectNode sheet = bloodSheet();
                 sheet.putObject("hope").put("on", 5).put("slots", 6);
@@ -3015,8 +2830,8 @@ class OnlineSessionServerTest {
                 sheet.putObject("armorTrack").put("on", 0).put("slots", 4);
                 sheet.putArray("effects");
                 sheet.put("shortRestsInRow", 0);
-                JsonNode automation = rd2Automation(v1, file, id);
-                assertEquals(v1, !automation.has("rules"), id + (v1 ? " v1 original" : " live entry is v2"));
+                JsonNode automation = rd2Automation(file, id);
+                assertTrue(automation.has("rules"), id + " live entry is v2");
                 if (row.equals("card")) {
                     for (JsonNode card : LiveCatalogs.read(catalogs, file).path("entries"))
                         if (id.equals(card.path("id").asText())) sheet.withArray("loadout").add(((ObjectNode) card.deepCopy()).set("automation", automation));
@@ -3046,10 +2861,14 @@ class OnlineSessionServerTest {
                     if (move.equals("tend") && id.equals("soothing-speech")) pick.put("ally", true);
                 }
                 var response = featureHttp(cookie, body);
-                status[form] = response.statusCode();
                 assertEquals(200, response.statusCode(), id + ": " + response.body());
-                saved[form] = MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
-                // A Hope gain no picked move grants is refused for either form (the rest was committed, so reset the actor first).
+                JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+                for (String track : List.of("hope", "hp", "stress"))
+                    assertEquals(next.path(track).path("on").asInt(), saved.path(track).path("on").asInt(), id + " " + track);
+                assertEquals(next.path("shortRestsInRow").asInt(), saved.path("shortRestsInRow").asInt(), id);
+                for (int i = 0; i < next.path("inventory").size(); i++)
+                    assertEquals(next.path("inventory").get(i).path("qty").asInt(), saved.path("inventory").get(i).path("qty").asInt(), id);
+                // A Hope gain no picked move grants is refused (the rest was committed, so reset the actor first).
                 store.saveSheet(campaign.getId(), actorId, sheet.toString());
                 ObjectNode greedy = next.deepCopy();
                 greedy.withObject("/hope").put("on", 6);
@@ -3061,13 +2880,6 @@ class OnlineSessionServerTest {
                     assertEquals(400, featureHttp(cookie, forged).statusCode(), id + " forged Hope");
                 }
             }
-            // The same rest leaves the same tracks and inventory counts whichever form the source has.
-            for (String track : List.of("hope", "hp", "stress"))
-                assertEquals(saved[0].path(track).path("on").asInt(), saved[1].path(track).path("on").asInt(), id + " " + track);
-            assertEquals(saved[0].path("shortRestsInRow").asInt(), saved[1].path("shortRestsInRow").asInt(), id);
-            for (int i = 0; i < saved[0].path("inventory").size(); i++)
-                assertEquals(saved[0].path("inventory").get(i).path("qty").asInt(), saved[1].path("inventory").get(i).path("qty").asInt(), id);
-            assertEquals(status[0], status[1], id);
         }
     }
 
@@ -3113,7 +2925,7 @@ class OnlineSessionServerTest {
 
     @Test
     void liveV2ConjuredSteedsLimitsClaimsAndEndsThemWithTheCast() throws Exception {
-        // Task K9: the live Conjured Steeds is v2 (the v1 test above is pinned to the v1 catalog). As v1: 2 Hope conjure one steed for
+        // The live Conjured Steeds is v2 (the v1 test above is pinned to the v1 catalog). As v1: 2 Hope conjure one steed for
         // an ally (the caster has its own), a second rider is refused, the caster cannot claim, and a claimed steed lasts with its cast.
         String first = allyCookie("first-rider"), second = allyCookie("second-rider");
         campaign.getActors().add(Campaign.Actor.builder().id("summoner").name("Caster").ownerId(playerId()).build());
@@ -3160,7 +2972,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z2: the rest request of the live v2 Recovery and Armorer: the rest's own changes (Recovery's Hope) are on its sheet, and
+     * The rest request of the live v2 Recovery and Armorer: the rest's own changes (Recovery's Hope) are on its sheet, and
      * its operations on the other characters (the browser's `result.allies`: Armorer's repair, Recovery's effect) as the rest run
      * recorded them from the host-linked copies.
      */
@@ -3197,7 +3009,7 @@ class OnlineSessionServerTest {
 
     @Test
     void boneValorRestPaysRecoveryOnceRepairsNamedAlliesAndRejectsDuplicateCommit() throws Exception {
-        // Task Z2: Recovery and Armorer are v2 now; their rest request carries the operations on the ally (the v1 form of this test,
+        // Recovery and Armorer are v2 now; their rest request carries the operations on the ally (the v1 form of this test,
         // whose host computed them from the v1 cards, is restated by the expectations: v1 left the same tracks and effect).
         campaign.getActors().add(Campaign.Actor.builder().id("resting").name("Resting").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("rest-ally").name("Repaired Ally").ownerId(playerId()).build());
@@ -3304,7 +3116,7 @@ class OnlineSessionServerTest {
         next.withObject("/stress").put("on", 2);
         damage.set("sheet", next);
         ObjectNode input = damage.putObject("input").put("damage", 12).put("type", "physical").put("armor", true);
-        // Task L2b: both cards are v2 in the live catalog; a rule's ID is mitigation-<option id>.
+        // Both cards are v2 in the live catalog; a rule's ID is mitigation-<option id>.
         input.putArray("selected").add("card:Octarine Brace/mitigation-octarine");
         ObjectNode result = damage.putObject("result").put("armorUsed", 1).put("armorMarked", 1).put("hp", 1).put("final", 1);
         var applied = result.putArray("applied");
@@ -3342,13 +3154,13 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z5: the resting character's own Repair move that asks for more Armor Slots than are marked gains Reservoir Plate's Hope once
+     * The resting character's own Repair move that asks for more Armor Slots than are marked gains Reservoir Plate's Hope once
      * (the browser's rest applies the armor's rule, `armorOverflowHope`), and the host's rest check accepts that Hope from the live v2
      * armor.cleared rule as it accepted it from v1's overflowHope; it adds nothing of its own.
      */
     @Test
     void restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1() throws Exception {
-        // Task M3: only the live v2 armor (a v1 armor's overflowHope is no longer read).
+        // Only the live v2 armor (a v1 armor's overflowHope is no longer read).
         for (Path folder : List.of(LIVE)) {
             String actorId = "reservoir-rest-" + (folder == LIVE ? "v2" : "v1");
             campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Plated").ownerId(playerId()).build());
@@ -3408,7 +3220,7 @@ class OnlineSessionServerTest {
                 cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "card-" + card.path("id").asText()));
         for (int i = 1; i <= 3; i++) cards.addObject().put("name", "Blood card " + i).put("domain", "Blood");
         for (int i = 1; i <= valorCards; i++) cards.addObject().put("name", "Valor card " + i).put("domain", "Valor");
-        // Task Z4: Reservoir Plate's Overflowing as the folder holds it (v1 overflowHope, or the live v2 armor.cleared rule).
+        // Reservoir Plate's Overflowing as the folder holds it (v1 overflowHope, or the live v2 armor.cleared rule).
         ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
         for (JsonNode entry : LiveCatalogs.read(folder, "armor").path("entries"))
             if ("reservoir-plate".equals(entry.path("id").asText())) {
@@ -3480,7 +3292,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task L2b: the Juggernaut mastery is v2 in the live catalog. The host reads Pummeljoy's reward rule from it (the catalog row, not
+     * The Juggernaut mastery is v2 in the live catalog. The host reads Pummeljoy's reward rule from it (the catalog row, not
      * a stored copy) and gives the same single claim as the v1 /api/roll-reward test, the client naming the applicable rule.
      */
     @Test
@@ -3551,7 +3363,7 @@ class OnlineSessionServerTest {
     private String guardedCookie;
 
     /**
-     * Task H1 end to end: an after-roll rule's repostRoll (v2 multi-target dice, Deathrun's continuation) makes the batch post
+     * End to end: an after-roll rule's repostRoll (v2 multi-target dice, Deathrun's continuation) makes the batch post
      * the roll in chat again without the chosen dice. The new roll is the batch's own result (no host round trip before it),
      * persisted with the claim on the original in one transaction, delivered to the roll's recipients, and a repeat on the same
      * roll is rejected by the claim. The reused card is a differently named feature with other parameters (two dice, a label).
@@ -3642,7 +3454,7 @@ class OnlineSessionServerTest {
                 """);
     }
 
-    // The v1 Witch host grants (witchGrant markers, endOnMarkedHp) were retired with WitchEffects (task M2c); their v2 forms are
+    // The v1 Witch host grants (witchGrant markers, endOnMarkedHp) were retired with WitchEffects; their v2 forms are
     // checked by LinkedGrantsTest, Z1HostTest and HostEffectLifecycleTest.
 
     private ObjectNode warriorSheet(String subclass) throws Exception {
@@ -3776,7 +3588,7 @@ class OnlineSessionServerTest {
             contributions.addObject().put("label", "Weapon").put("expression", "2d1");
             contributions.addObject().put("label", "Bonus dice").put("expression", "1d1");
             contributions.addObject().put("label", "Flat modifier").put("expression", "9");
-            // Task TX3b: the matching-dice option's own contribution is marked; the bonus shows under its label.
+            // The matching-dice option's own contribution is marked; the bonus shows under its label.
             ObjectNode anchor = contributions.addObject().put("label", "Sacred Resonance").put("expression", "0").put("matchingDice", true);
             ws.sendText(msg.toString(), true).join();
             JsonNode result = inbox.next("roll");
@@ -3827,7 +3639,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z3: the die effect the live v2 Prayer Dice roll applies for one kept die, as its applyEffect operation carries it: the
+     * The die effect the live v2 Prayer Dice roll applies for one kept die, as its applyEffect operation carries it: the
      * definition without bindings, its name and rule labels and descriptions filled from them (runtime.ts fillBoundTexts).
      */
     private static ObjectNode prayerDie(ObjectNode sheet, int n, int value) {
@@ -3852,7 +3664,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z3: the live Seraph class entry is v2. Rolling Prayer Dice commits its session use and one die effect per kept die through the
+     * The live Seraph class entry is v2. Rolling Prayer Dice commits its session use and one die effect per kept die through the
      * batch (a second roll in the session is refused); the Seraph spends a die on an ally's roll through the die's own after-roll rule
      * (audience any), which adds its face to the roll and ends only that die (removeEffect self); another die is spent for Hope through
      * the die's own action; a new session ends the dice and resets the use, as v1. The v1 /api/feature test above stays pinned to v1.
@@ -3958,7 +3770,7 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
-    /** Task I8: the live (v2) Ethereal Visage as a batch of its alternative reward rule on a roll in chat. */
+    /** The live (v2) Ethereal Visage as a batch of its alternative reward rule on a roll in chat. */
     private ObjectNode visageBatch(String actorId, JsonNode roll, int fearBefore) {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId)
                 .put("rule", "hope-reward-fear").put("label", "Remove 1 Fear instead");
@@ -3974,7 +3786,7 @@ class OnlineSessionServerTest {
         return request;
     }
 
-    /** Task I8: a Presence action roll of {@code actorId} that came out with Hope and is not critical, posted through the session. */
+    /** A Presence action roll of {@code actorId} that came out with Hope and is not critical, posted through the session. */
     private JsonNode presenceHopeRoll(WebSocket ws, Inbox inbox, String actorId) throws Exception {
         for (int i = 0; i < 60; i++) {
             ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+2\",\"source\":\"trait:Presence,action\",\"actorId\":\""
@@ -3987,7 +3799,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task RD1 released the Warlock class entry as v2: its Favor reward is the I8 alternative claim (rule hope-reward-favor), which gains
+     * Released the Warlock class entry as v2: its Favor reward is the I8 alternative claim (rule hope-reward-favor), which gains
      * Favor at full Hope and closes the roll's one claim in the same host transaction (v1's /api/roll-reward "favor" finds no v1 source).
      */
     @Test
@@ -4038,7 +3850,7 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
-    // ---- Task RD3: the live v2 counterparts of the six tests pinned to v1 (Tide, Teleport, Fane, Homet, Runic Lock, Slayer) ----
+    // ---- The live v2 counterparts of the six tests pinned to v1 (Tide, Teleport, Fane, Homet, Runic Lock, Slayer) ----
 
     /** A posted duality roll of the actor with the given source tags whose dice satisfy {@code wanted} (hope, fear or equal), tried up to 80 times. */
     private JsonNode rd3Roll(WebSocket ws, Inbox inbox, String actorId, String source, String wanted) throws Exception {
@@ -4090,7 +3902,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task RD3: the live v2 Slayer foundation: the roll's reward is the alternative claim (rule hope-reward-pool) that adds a Slayer
+     * The live v2 Slayer foundation: the roll's reward is the alternative claim (rule hope-reward-pool) that adds a Slayer
      * Die instead of Hope and closes the claim; unspent dice become Hope (capped) only at a new session, never at a scene end, and are
      * cleared once (the v1 test slayerRewardIsExclusiveRejectsReactionsAndConvertsUnspentDiceOnNewSessionOnly pins v1's /api/roll-reward).
      */
@@ -4140,7 +3952,7 @@ class OnlineSessionServerTest {
         assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
     }
 
-    /** Task RD3: the live v2 Seaborne: Tide is gained on a Fear roll up to the level, and cleared at a new session only. */
+    /** The live v2 Seaborne: Tide is gained on a Fear roll up to the level, and cleared at a new session only. */
     @Test
     void v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Sailor").ownerId(playerId()).build());
@@ -4175,7 +3987,7 @@ class OnlineSessionServerTest {
         assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
     }
 
-    /** Task RD3: the live v2 Fane of the Wilds: a critical Sage spellcast gains a token (a claim, once per roll). */
+    /** The live v2 Fane of the Wilds: a critical Sage spellcast gains a token (a claim, once per roll). */
     @Test
     void v2FaneGainsATokenOncePerCriticalSpellcastRoll() throws Exception {
         ObjectNode sheet = sageArcanaSheet("Fane of the Wilds");
@@ -4200,7 +4012,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task RD3: the live v2 Teleport, Pass Through (Book of Homet) and Runic Lock (Book of Vagras): the automatic rest-use rule's `use` of
+     * The live v2 Teleport, Pass Through (Book of Homet) and Runic Lock (Book of Vagras): the automatic rest-use rule's `use` of
      * the source's counter commits with its roll, is stored with its period, and cannot be spent twice (a stale or exhausted use is
      * refused). Which rolls spend it is the rule's condition, which the roll card checks (rd3-resets.test.ts against v1's host rule).
      */
@@ -4335,9 +4147,9 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task L2c: the live Guardian is v2, so Unstoppable is a v2 effect instance whose after-roll rule trigger-advance (task F3: the
-     * source's advanceEffect trigger moved into the effect) advances its counter state through the v2 batch, once per damage roll,
-     * and removes the effect on overflow; the scene end removes it by its duration. v1's /api/feature advance stays pinned above.
+     * The live Guardian is v2, so Unstoppable is a v2 effect instance whose after-roll rule trigger-advance
+     * advances its counter state through the v2 batch, once per damage roll, and removes the effect on overflow; the scene end
+     * removes it by its duration.
      */
     @Test
     void liveV2UnstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd() throws Exception {
@@ -4514,7 +4326,7 @@ class OnlineSessionServerTest {
     private ObjectNode claimsCard(String name, String instanceId, JsonNode automation) {
         ObjectNode card = MAPPER.createObjectNode().put("name", name).put("domain", "Valor").put("level", 1).put("type", "Ability")
                 .put("instanceId", instanceId);
-        // Task TX2b: the card's rules get their required texts, named by the card.
+        // The card's rules get their required texts, named by the card.
         card.set("automation", TestTexts.filled(automation, name));
         return card;
     }
@@ -4748,7 +4560,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task J5: the effects of a v2 brew (the converted Mutagens, a downtime action of the rest dialog) hold the same lock: the instance
+     * The effects of a v2 brew (the converted Mutagens, a downtime action of the rest dialog) hold the same lock: the instance
      * the browser's rest stores carries {@code lockedHp} as v1's did, so healing and manual removal are refused and either rest
      * releases it, with the trait effect's saved params validated for the host's folds.
      */
@@ -4806,7 +4618,7 @@ class OnlineSessionServerTest {
 
     @Test
     void liveV2RallyGivesEveryCharacterWithASheetTheBardsDie() throws Exception {
-        // Task K8: the live Bard class is v2 (Rally: v1 target allActors, every character with a saved sheet without a prompt; the v1
+        // The live Bard class is v2 (Rally: v1 target allActors, every character with a saved sheet without a prompt; the v1
         // test below is pinned to the v1 catalog). The batch gives the bard and the offline ally the bard's d8 Rally Die until the
         // session ends; the unsaved character and the NPC token are not characters with a sheet.
         campaign.getPlayers().add(Campaign.Player.builder().id("offline").name("Offline").build());
@@ -5053,7 +4865,7 @@ class OnlineSessionServerTest {
                 .put("used", 1).put("max", 1).put("per", per);
     }
 
-    /** The inviting run's report (task G3b2): the host attaches the rule's claims to it. */
+    /** The inviting run's report: the host attaches the rule's claims to it. */
     private static ObjectNode inviting(ObjectNode request, String title, String key, String rule) {
         ObjectNode report = request.withArray("reports").addObject().put("title", title);
         report.putArray("lines");
@@ -5177,7 +4989,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task TX4: the claim rule's own report line is restated from the report operation's template and values, so a reworded report
+     * The claim rule's own report line is restated from the report operation's template and values, so a reworded report
      * step still shows the Hope the caster really gained (the host no longer looks for "gained N Hope" in the text), and a report
      * whose text does not fill from its template is refused.
      */
@@ -5394,7 +5206,7 @@ class OnlineSessionServerTest {
             assertEquals(3, saved.path("hp").path("on").asInt());
             assertEquals(1, saved.path("stress").path("on").asInt());
             assertEquals(2, saved.path("hope").path("on").asInt());
-            // Task RD4: the live Hallowed Heroplate is v2, so Blessed's use is its source counter (v1 kept it in usage).
+            // The live Hallowed Heroplate is v2, so Blessed's use is its source counter (v1 kept it in usage).
             assertEquals(1, v2Uses(saved, saved.path("activeArmor")));
             assertFalse(saved.path("usage").has("armor:Hallowed Heroplate"));
             assertEquals(1, store.historyTail(campaign.getId(), 10).size());
@@ -5436,7 +5248,7 @@ class OnlineSessionServerTest {
         assertEquals(400, saveDeathSheet(cookie, "dying", saved).statusCode());
     }
 
-    /** Task RD4: the live Life Ward's batch: 3 Hope (from {@code hope}) and the card's ward effect on {@code target}. */
+    /** The live Life Ward's batch: 3 Hope (from {@code hope}) and the card's ward effect on {@code target}. */
     private ObjectNode lifeWardBatch(JsonNode effect, String target, int hope, String id) {
         ObjectNode request = k8Batch("caster", "ward", "Life Ward", "card", "action-use", null);
         ObjectNode spend = request.withArray("operations").addObject().put("type", "spend").put("amount", 3).put("before", hope).put("after", hope - 3);
@@ -5448,7 +5260,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task RD4: the live Life Ward is v2 (the v1 test above is pinned to the v1 catalog): its batch gives an offline ally the ward
+     * The live Life Ward is v2 (the v1 test above is pinned to the v1 catalog): its batch gives an offline ally the ward
      * (stacking replaceSourceEverywhere, so a recast moves it), the caster's long rest ends every ward the caster gave, and at the
      * ally's full-HP death trigger the ward clears 1 HP instead of a death move, as v1's host did with its lifeWard flag.
      */
@@ -5500,7 +5312,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task RD4: a character last saved before RD4 (its Battle-Hardened and Hallowed Heroplate rows hold the v1 copies, without instance
+     * A character last saved before RD4 (its Battle-Hardened and Hallowed Heroplate rows hold the v1 copies, without instance
      * IDs) while the host's catalog holds the v2 copies: every death move still works, and the sources' uses still count once.
      */
     @Test
@@ -5538,14 +5350,14 @@ class OnlineSessionServerTest {
         assertEquals(200, blaze.statusCode(), blaze.body());
     }
 
-    /** Task RD4: the uses a v2 death-move source has spent (its saved {@code source} counter), by its row's instance. */
+    /** The uses a v2 death-move source has spent (its saved {@code source} counter), by its row's instance. */
     private static int v2Uses(JsonNode sheet, JsonNode row) {
         assertFalse(row.path("instanceId").asText().isEmpty(), row.path("name").asText() + " has an instance");
         return sheet.path("automationState").path("sources").path(row.path("instanceId").asText()).path("counters").path("source").path("used").asInt();
     }
 
     private JsonNode deathFeature(JsonNode node, String name) {
-        // Task RD4: a v1 automation.deathMove or a v2 death-move declaration.
+        // A v1 automation.deathMove or a v2 death-move declaration.
         if (name.equals(node.path("name").asText()) && (node.path("automation").path("deathMove").isObject()
                 || node.path("automation").toString().contains("\"type\":\"deathMove\"")))
             return node.deepCopy();
@@ -5594,7 +5406,7 @@ class OnlineSessionServerTest {
         saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
         assertEquals(5, saved.path("hp").path("on").asInt());
         assertEquals(4, saved.path("hope").path("on").asInt());
-        // Task RD4: the live Battle-Hardened is v2, so its use is its source counter (v1 kept it in usage).
+        // The live Battle-Hardened is v2, so its use is its source counter (v1 kept it in usage).
         assertEquals(1, v2Uses(saved, saved.path("loadout").get(0)));
         assertFalse(saved.path("usage").has("card:Battle-Hardened"));
         ((ObjectNode) saved.path("hp")).put("on", 6);
@@ -5611,7 +5423,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task L2a: the live Werewolf is v2, so Wolf Form's "mark Stress" roll trigger is its after-roll rule trigger-hope-stress, claimed
+     * The live Werewolf is v2, so Wolf Form's "mark Stress" roll trigger is its after-roll rule trigger-hope-stress, claimed
      * through the v2 batch. The host pays the Stress once per roll and rejects a duplicate, as v1. Its condition (Wolf Form held, a
      * Hope result or a critical) is checked by the browser that offers the chat button; by the user's decision the host does not
      * re-check v2 after-roll conditions (see the R3 note), so the v1 test above keeps pinning the v1 host path.
@@ -5719,7 +5531,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z2: the v2 counterpart of the pinned v1 Safe Haven test: the live card's cast (the action its rest choice's restConfig cast
+     * The v2 counterpart of the pinned v1 Safe Haven test: the live card's cast (the action its rest choice's restConfig cast
      * names, which the rest dialog runs before the rest) commits through the batch: 2 Hope and the Safe Haven effect, whose automation
      * declares the extra move, with the "Enter Safe Haven" invitation on the report; the rest then commits as any rest.
      */
@@ -5783,7 +5595,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z2: the live Cockerel Claw Tea's refreshUses through the batch: the v1 usage entries and the saved counters (legacy mirrors
+     * The live Cockerel Claw Tea's refreshUses through the batch: the v1 usage entries and the saved counters (legacy mirrors
      * included) of a short, any or long rest are cleared on every other source, other periods and the tea's own counters are kept, as
      * v1's runAction refreshes them; a rule without the step, or that declares another period, is refused (403).
      */
@@ -5834,7 +5646,7 @@ class OnlineSessionServerTest {
         assertEquals(1, saved.path("inventory").path(0).path("qty").asInt());
     }
 
-    /** Task Z2: the batch of the live v2 Oasis's rest.reported rule for die 0 of a rest report, rolled by the sheet to {@code rolled}. */
+    /** The batch of the live v2 Oasis's rest.reported rule for die 0 of a rest report, rolled by the sheet to {@code rolled}. */
     private ObjectNode oasisRerollBatch(String actorId, JsonNode report, JsonNode expected, int previous, int rolled) {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId).put("rule", "rest-reroll")
                 .put("label", "Reroll downtime die");
@@ -5852,7 +5664,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task Z2: the v2 counterpart of the v1 Oasis test below (pinned to the v1 catalog, which drives v1's feature endpoint): the live
+     * The v2 counterpart of the v1 Oasis test below (pinned to the v1 catalog, which drives v1's feature endpoint): the live
      * Oasis's rest.reported rule rerolls a die of an ally's posted short-rest report through the batch. The sheet rolls the die; the
      * host keeps the higher value on the stored report and clears the ally's track by the improvement within the die's recovery, as
      * v1's host did, spends the use, and refuses a die already rerolled (409), a stale value (409) and a rule without the step (403).
@@ -5879,7 +5691,7 @@ class OnlineSessionServerTest {
             ArrayNode restDice = chat.putArray("restDice");
             ObjectNode restDie = restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2)
                     .put("resource", "hp").put("recovery", 4).put("cleared", 2);
-            // Task TX4: the die's line as data; a die without it (or whose line it does not fill to) is not kept.
+            // The die's line as data; a die without it (or whose line it does not fill to) is not kept.
             restDie.putObject("text").put("template", "Tend to Wounds on self: clears {cleared} HP (1d4+1 = {roll})")
                     .putObject("values").put("roll", "2").put("cleared", "2");
             restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2);
@@ -5926,10 +5738,10 @@ class OnlineSessionServerTest {
     private String dmCompendiumData() throws Exception {
         compendiumDir = temp.resolve("dm-compendium");
         java.nio.file.Files.createDirectories(compendiumDir);
-        // Task TX2a: hosting (re)starts only with the catalog folder's shared texts file.
+        // Hosting (re)starts only with the catalog folder's shared texts file.
         java.nio.file.Files.copy(LiveCatalogs.LIVE.resolve(TextCatalog.FILE), compendiumDir.resolve(TextCatalog.FILE));
         java.nio.file.Files.writeString(compendiumDir.resolve("items.json"), """
-                {"category":"items","label":"Items","entries":[{"id":"torch","name":"Host torch","text":"Light.","automation":{"uses":{"max":1,"per":"session"}}}]}
+                {"category":"items","label":"Items","entries":[{"id":"torch","name":"Host torch","text":"Light.","automation":{"rules":[]}}]}
                 """);
         java.nio.file.Files.writeString(compendiumDir.resolve("domain-cards.json"), """
                 {"category":"domain-cards","label":"Domain cards","entries":[{"id":"spell","name":"Host spell","domain":"Grace","level":1,"cardType":"Spell","text":"Spell.","recall":2}]}
@@ -5965,11 +5777,11 @@ class OnlineSessionServerTest {
         assertEquals(200, read.statusCode(), read.body());
         JsonNode loaded = MAPPER.readTree(read.body());
         assertFalse(loaded.has("editable"));
-        // Task C1: the read converted items.json to the items folder; each entry is its own file.
+        // The read converted items.json to the items folder; each entry is its own file.
         assertFalse(java.nio.file.Files.exists(file));
         Path torchFile = compendiumDir.resolve("items").resolve("torch.json");
         String unchanged = java.nio.file.Files.readString(torchFile);
-        // Task CE3: the old append-only PUT is gone; copies are saved as new entries.
+        // The old append-only PUT is gone; copies are saved as new entries.
         assertEquals(404, http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
                 .PUT(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
         var classes = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/dm/catalog/classes"))
@@ -6007,7 +5819,10 @@ class OnlineSessionServerTest {
 
             ObjectNode entry = (ObjectNode) disk.path("entries").get(0).deepCopy();
             entry.put("name", "Renamed torch").put("text", "New rules");
-            entry.putObject("automation").putObject("uses").put("max", 2).put("per", "session");
+            entry.set("automation", MAPPER.readTree("""
+                    {"rules":[{"id":"use","label":"Use","trigger":{"type":"action"},
+                      "steps":[{"type":"spend","resource":{"track":"hope"},"amount":1}],"texts":{"button":"Use","reportTitle":"Use"}}]}
+                    """));
             java.nio.file.Files.writeString(torchFile, entry.toPrettyString());
             var current = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/target"))
                     .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
@@ -6015,7 +5830,7 @@ class OnlineSessionServerTest {
             JsonNode sheet = MAPPER.readTree(current.body()).path("sheet");
             assertEquals("Renamed torch", sheet.path("inventory").get(0).path("name").asText());
             assertEquals("New rules", sheet.path("inventory").get(0).path("note").asText());
-            assertEquals(2, sheet.path("inventory").get(0).path("automation").path("uses").path("max").asInt());
+            assertEquals("use", sheet.path("inventory").get(0).path("automation").path("rules").get(0).path("id").asText());
             assertEquals(1, sheet.path("usage").path("item:Renamed torch").path("used").asInt());
             assertEquals(2, sheet.path("hope").path("on").asInt());
             assertEquals("Keep me", sheet.path("notes").asText());
@@ -6034,7 +5849,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task CE3: the hosting DM saves an entry in place (same id and file, revision-checked, validated, backed up) or as a new
+     * The hosting DM saves an entry in place (same id and file, revision-checked, validated, backed up) or as a new
      * entry under a unique name; every save broadcasts catalogChanged, and a character holding a linked copy follows the
      * overwritten entry as it follows a catalog update.
      */
@@ -6423,7 +6238,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task F4: the converted Pummeljoy (a v2 roll reward bonus rule) gives the same single claim as the v1 test above. The client
+     * The converted Pummeljoy (a v2 roll reward bonus rule) gives the same single claim as the v1 test above. The client
      * names the applicable rule; the host reads its amounts through the P4 accessor and rejects a name that is no reward rule.
      */
     @Test
@@ -6488,7 +6303,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task J2: the live v2 path of Beastbound's "Build on companion success" (the catalog entry is v2 since J2). The batch the
+     * The live v2 path of Beastbound's "Build on companion success" (the catalog entry is v2 since J2). The batch the
      * browser runtime builds for the after-roll rule (pinned by j2-companion-parity.test.ts) commits through the batch endpoint on
      * a posted companion command roll, persists the advantage effect, and a second claim of the same roll is refused.
      */
@@ -6584,7 +6399,7 @@ class OnlineSessionServerTest {
 
     @Test
     void markedComboAndMatchingContributionsMayCarryTheirOwnValue() throws Exception {
-        // Task TX3b: the browser marks a combo or matching-dice option's own contribution, which may add a modifier too.
+        // The browser marks a combo or matching-dice option's own contribution, which may add a modifier too.
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
@@ -6688,7 +6503,7 @@ class OnlineSessionServerTest {
             assertTrue(inbox.next("hello").path("brawlerRolls").asBoolean());
             diceSeed(42);
             ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", "2d8+2d6+3+0").put("source", "damage");
-            // Task TX3c: the browser names the maximum-ones note by the damage rules that set it.
+            // The browser names the maximum-ones note by the damage rules that set it.
             msg.putObject("damageRules").put("maximumOnes", true).put("maximumOnesLabel", "Exacting").put("comboDie", 4);
             msg.putArray("contributions").addObject().put("label", "Strike").put("expression", "2d8+2d6+3");
             ((ArrayNode) msg.path("contributions")).addObject().put("label", "Combo Strike").put("expression", "0").put("combo", "Combo Strike rolls");
@@ -6735,7 +6550,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task RD1 released Superior Alconite Crystal as v2: its expendOn is an automatic after-roll rule of the item (option-crystal-expend)
+     * Released Superior Alconite Crystal as v2: its expendOn is an automatic after-roll rule of the item (option-crystal-expend)
      * that the roll owner runs on a roll carrying its option tag and commits as a batch naming the roll; v1's host expend on the posted roll
      * no longer runs for the v2 source.
      */
@@ -6855,7 +6670,7 @@ class OnlineSessionServerTest {
             assertTrue(unloaded.path("featureRoll").path("consequence").asText().contains("unloaded"), unloaded.toString());
             JsonNode effect = MAPPER.readTree(store.loadSheet(campaign.getId(), "gunner")).path("effects").path(0);
             assertEquals("Blunderbuss", effect.path("unloadedWeapon").asText());
-            // Task M2: a v2 instance whose Reload action rule spends 1 Stress and ends it (ReloadingUnloadedEffectTest).
+            // A v2 instance whose Reload action rule spends 1 Stress and ends it (ReloadingUnloadedEffectTest).
             assertEquals("Blunderbuss: Unloaded", effect.path("key").asText());
             assertEquals("action-reload", effect.path("automation").path("rules").path(0).path("id").asText());
             assertTrue(effect.path("actions").isMissingNode());
@@ -7095,7 +6910,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task G3x: the live Druid class entry is v2 (the v1 test below keeps pinning /api/feature). Cannonball's invitation and its
+     * The live Druid class entry is v2 (the v1 test below keeps pinning /api/feature). Cannonball's invitation and its
      * claim batches go through the real host: the first throw claim closes the report for every other claim (exclusive), and the
      * claimant's effect carries the chosen trait's attack and the d12+2 damage with its end, as v1's claimed benefit does.
      */
@@ -7144,7 +6959,7 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * Task G3x: the live Druid class entry is v2, so the Pack Predator form's Hobbling Strike is the after-roll rule trigger-hobble of
+     * The live Druid class entry is v2, so the Pack Predator form's Hobbling Strike is the after-roll rule trigger-hobble of
      * the effect's nested feature source, claimed through the v2 batch for a roll made with the form weapon. The host pays the Stress
      * once per roll; its attack-only condition is checked by the browser that offers the chat button (the host does not re-check
      * v2 after-roll conditions), so the v1 test below keeps pinning the v1 host path.
@@ -7306,7 +7121,7 @@ class OnlineSessionServerTest {
                 JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor));
                 assertEquals(expected.path("usage"), saved.path("usage"), event + " usage of " + actor);
                 assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")), event + " " + actor);
-                // Task RD3: session resources (v1 `session`, v2 `reset {per: "session"}`) are cleared at a new session, and the
+                // Session resources (v1 `session`, v2 `reset {per: "session"}`) are cleared at a new session, and the
                 // Slayer Dice first become Hope (v1 `sessionHope`, v2 a `session.started` rule).
                 expected.path("pools").fields().forEachRemaining(pool ->
                         assertEquals(pool.getValue().asInt(), saved.path("resources").path(pool.getKey()).asInt(), event + " pool " + pool.getKey() + " of " + actor));
@@ -7338,7 +7153,7 @@ class OnlineSessionServerTest {
         assertFalse(saved.path("usage").has("feat:A"));
     }
 
-    // ---- task G3d: consumables and tokens ----------------------------------------------------------------------------------
+    // ---- consumables and tokens ----------------------------------------------------------------------------------
 
     private static final Path G3D_FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/g3d-conversions.json");
 
@@ -7390,7 +7205,7 @@ class OnlineSessionServerTest {
         effect.put("id", "aura-1").put("source", "Confusing Aura").put("sourceActorId", actor.getId()).put("sourceKey", "feature-1");
         effect.putObject("params");
         ObjectNode sheet = communitySheet("Seaborne");
-        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
+        // The converted copy stands in for the catalog's.
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Confusing Aura").set("automation", converted.deepCopy());
         sheet.withObject("/resources").put("aura-layers", 3);
@@ -7450,7 +7265,7 @@ class OnlineSessionServerTest {
             String name = scenario.path("name").asText();
             JsonNode start = scenario.path("start");
             ObjectNode sheet = communitySheet("Seaborne");
-            // The converted copies stand in for the catalog's after task R3; until then the catalog's v1 copies would win (R2).
+            // The converted copies stand in for the catalog's.
             compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
             sheet.set("resources", start.path("resources").deepCopy());
             sheet.set("effects", start.path("effects").deepCopy());
@@ -7484,7 +7299,7 @@ class OnlineSessionServerTest {
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("boomberry-jam");
         ObjectNode sheet = communitySheet("Seaborne");
-        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
+        // The converted copy stands in for the catalog's.
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         sheet.putArray("inventory").addObject().put("instanceId", "jam-1").put("name", "Boomberry Jam").put("type", "consumable")
                 .put("qty", 2).set("automation", converted.deepCopy());

@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SavedAutomationState;
 
@@ -101,7 +102,7 @@ final class AncestryReplacement {
 
     /** {@code toFeature} of rules.ts: a heritage row of a catalog feature. */
     private static ObjectNode row(String source, ObjectNode origin, JsonNode feature) {
-        ObjectNode row = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        ObjectNode row = JsonNodeFactory.instance.objectNode();
         row.put("source", source);
         row.set("origin", origin);
         row.set("name", feature.path("name").deepCopy());

@@ -31,8 +31,10 @@ public final class LogSetup {
 
     private static final int FILE_LIMIT_BYTES = 2_000_000;
     private static final int FILE_COUNT = 5;
-    // Keeps the configured logger alive: LogManager only holds loggers weakly.
+    // Keeps the configured loggers alive: LogManager only holds loggers weakly.
     private static Logger appLogger;
+    private static Logger jettyLogger;
+    private static Logger javalinLogger;
     private static boolean configured;
     private static Path logFolder;
 
@@ -52,6 +54,11 @@ public final class LogSetup {
         root.setLevel(Level.INFO);
         appLogger = Logger.getLogger("dmmt");
         appLogger.setLevel(parseLevel(System.getProperty(LEVEL_PROPERTY)));
+        // Jetty and Javalin log through slf4j-jdk14 into these handlers; only their warnings and errors are kept.
+        jettyLogger = Logger.getLogger("org.eclipse.jetty");
+        jettyLogger.setLevel(Level.WARNING);
+        javalinLogger = Logger.getLogger("io.javalin");
+        javalinLogger.setLevel(Level.WARNING);
 
         Formatter formatter = new LineFormatter();
         ConsoleHandler console = new ConsoleHandler();

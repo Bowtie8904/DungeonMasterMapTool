@@ -1,11 +1,13 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.service.JsonMappers;
 
-import java.io.IOException;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -14,7 +16,7 @@ import java.util.regex.Pattern;
 
 /** Reads only the publicly shared character, never account or entitlement data from the page. */
 final class DemiplaneImport {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final int MAX_BYTES = 20 * 1024 * 1024;
     private static final int MAX_PORTRAIT_BYTES = 8 * 1024 * 1024;
     private static final String AVATAR_HOST = "demiplane-prod-app-avatar.s3.us-west-2.amazonaws.com";
@@ -135,7 +137,7 @@ final class DemiplaneImport {
             if (!value.startsWith("{") && !value.startsWith("[")) continue;
             JsonNode row;
             try { row = MAPPER.readTree(value); }
-            catch (com.fasterxml.jackson.core.JsonProcessingException e) { continue; } // Flight also contains non-JSON records.
+            catch (JsonProcessingException e) { continue; } // Flight also contains non-JSON records.
             JsonNode character = findCharacter(row, id);
             if (character != null) {
                 JsonNode engines = character.path("data").path("engines");

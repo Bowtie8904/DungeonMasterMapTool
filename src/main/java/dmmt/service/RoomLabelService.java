@@ -1,5 +1,6 @@
 package dmmt.service;
 
+import dmmt.log.Log;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.render.TextLayout;
@@ -12,7 +13,7 @@ import java.util.UUID;
 
 /** Import-time label creation, independent of JavaFX and the DM editor. */
 public final class RoomLabelService {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RoomLabelService.class);
+    private static final Log LOG = Log.of(RoomLabelService.class);
     private RoomLabelService() {
     }
 

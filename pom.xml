@@ -37,7 +37,7 @@
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-nop</artifactId>
+            <artifactId>slf4j-jdk14</artifactId>
             <version>2.0.16</version>
         </dependency>
         <dependency>
@@ -199,6 +199,9 @@
                          (junit-platform.properties). Use -Dtest.forks=1 for a single JVM. -->
                     <forkCount>${test.forks}</forkCount>
                     <reuseForks>true</reuseForks>
+                    <systemPropertyVariables>
+                        <java.util.logging.config.file>${project.build.testOutputDirectory}/logging.properties</java.util.logging.config.file>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>

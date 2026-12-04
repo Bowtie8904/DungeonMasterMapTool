@@ -7,21 +7,23 @@ import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Keeps testing-only privileges out of ordinary browser sheet saves, and computes the host's derived stat totals.
  *
- * <p>Totals add three parts: the sheet's base value, v1 {@code modifiers} and the v2 passive {@code modify}/{@code grant}
- * operations of the active v2 sources, folded by {@link PassiveStatFold} at parity with the browser (task P3). Task R2's
- * v1 fold fix reads the v1 modifiers with the browser's rules too ({@link BrowserStatRules}: its source walk, gates and
- * values), so every host total equals the browser's. Both read each source's stored automation through
- * {@link SourceAutomation} (task P4): v1 modifiers only from v1 sources, v2 rules only from validated v2 sources. A v2 source whose
- * operations cannot be evaluated contributes nothing to the total another v2 modifier reads (as in the browser), but
- * a host total requested by the server fails visibly with the source's problem instead of returning a value that
- * silently leaves it out.
+ * <p>Totals add two parts: the sheet's base value and the passive {@code modify}/{@code grant} operations of the active v2
+ * sources, folded by {@link PassiveStatFold} at parity with the browser and combined with the browser's rules
+ * ({@link BrowserStatRules}), so every host total equals the browser's. Sources are read through {@link SourceAutomation}:
+ * a {@code modifiers} field on a sheet row or effect is never read, and a leftover version-1 source contributes nothing and is
+ * a problem of the fold. A v2 source whose operations cannot be evaluated contributes nothing to the total another v2
+ * modifier reads (as in the browser), but a host total requested by the server fails visibly with the source's problem
+ * instead of returning a value that silently leaves it out.
  */
 final class CharacterSheetRules {
     private CharacterSheetRules() {
@@ -35,7 +37,7 @@ final class CharacterSheetRules {
     }
 
     /**
-     * What a workflow may write to the shared pool {@code key} of {@code sheet} (task N2): see
+     * What a workflow may write to the shared pool {@code key} of {@code sheet}: see
      * {@link PassiveStatFold#poolWrite}. Expressions read the host's derived totals, as the stat fold does.
      *
      * @throws IllegalArgumentException when no runnable v2 source of the sheet declares or write-binds the key
@@ -45,14 +47,14 @@ final class CharacterSheetRules {
     }
 
     /**
-     * The stat fold of {@code sheet} as it is now, for the effect lifecycle (task G3a, {@link PassiveStatFold#lifecycleCondition}):
+     * The stat fold of {@code sheet} as it is now, for the effect lifecycle ({@link PassiveStatFold#lifecycleCondition}):
      * its conditions read the host's derived totals, as the stat fold does.
      */
     static PassiveStatFold lifecycleFold(JsonNode sheet, int fear, Set<String> disabledActors) {
         return new Totals(sheet, fear, disabledActors).fold;
     }
 
-    /** {@link PassiveStatFold#stateWrite}: a workflow's {@code setState} of its own source's declared v2 state (task N2). */
+    /** {@link PassiveStatFold#stateWrite}: a workflow's {@code setState} of its own source's declared v2 state. */
     static void stateWrite(JsonNode sheet, int fear, Set<String> disabledActors, String sourceKey, String runningSource,
                            String state, boolean clear, JsonNode value) {
         new Totals(sheet, fear, disabledActors).fold.stateWrite(sourceKey, runningSource, state, clear, value);
@@ -164,10 +166,10 @@ final class CharacterSheetRules {
      * The host totals with v2 sources that cannot be evaluated contributing nothing, as the browser shows them (its
      * problem rows are {@link #statProblems}). Server code uses the checked accessors above, which fail instead.
      */
-    record HostTotals(java.util.Map<String, Integer> traits, int spellcast, int proficiency, double loadoutCapacity) { }
+    record HostTotals(Map<String, Integer> traits, int spellcast, int proficiency, double loadoutCapacity) { }
 
     static HostTotals hostTotals(JsonNode sheet, int fear, Set<String> disabledActors) {
-        java.util.Map<String, Integer> traits = new java.util.LinkedHashMap<>();
+        Map<String, Integer> traits = new LinkedHashMap<>();
         for (String trait : HostActor.TRAITS) traits.put(trait, new Totals(sheet, fear, disabledActors).traitInt(trait));
         String spellcast = spellcastName(sheet);
         return new HostTotals(traits, spellcast == null || spellcast.isEmpty() ? 0 : new Totals(sheet, fear, disabledActors).traitInt(spellcast),
@@ -182,15 +184,15 @@ final class CharacterSheetRules {
 
     /**
      * The v2 passive contribution to these stats (v2 stat names) on the host fold, for stats the host has no total of (Evasion);
-     * task F4's generated-weapon gate is tested through it.
+     * the generated-weapon gate is tested through it.
      */
     static double v2StatContribution(JsonNode sheet, int fear, Set<String> disabledActors, List<String> stats) {
         return new Totals(sheet, fear, disabledActors).fold.total(stats);
     }
 
     /**
-     * The browser's derived values of the sheet (Evasion, Armor Score, thresholds; task R2), computed with the browser's v1
-     * rules and this session's v2 fold. These are the values {@code actor.stats} reads for them in v2 expressions.
+     * The browser's derived values of the sheet (Evasion, Armor Score, thresholds), computed with the browser's rules and this
+     * session's v2 fold. These are the values {@code actor.stats} reads for them in v2 expressions.
      */
     static BrowserStatRules browserRules(JsonNode sheet, int fear, Set<String> disabledActors) {
         return new Totals(sheet, fear, disabledActors).browserRules();
@@ -213,7 +215,7 @@ final class CharacterSheetRules {
     }
 
     /**
-     * One derived-value computation over an unchanged sheet: the v1 host totals plus one {@link PassiveStatFold}
+     * One derived-value computation over an unchanged sheet: the host totals plus one {@link PassiveStatFold}
      * session, which reads {@code actor.stats} back through this object lazily (cycles are detected by the fold).
      */
     private static final class Totals implements HostActor.Stats {
@@ -257,9 +259,9 @@ final class CharacterSheetRules {
 
         @Override public double trait(String name) { return browser(rules -> rules.trait(name)); }
 
-        // Task R2: Evasion, Armor Score and the thresholds are computed on the host as the browser computes them
-        // (BrowserStatRules), so a v2 modifier that reads them works on the host. A v1 modifier that reads its own total fails
-        // with IllegalArgumentException; it surfaces as an evaluation problem of the v2 source that read the stat.
+        // Evasion, Armor Score and the thresholds are computed on the host as the browser computes them (BrowserStatRules),
+        // so a v2 modifier that reads them works on the host. A total that cannot be computed fails with
+        // IllegalArgumentException; it surfaces as an evaluation problem of the v2 source that read the stat.
         @Override public double evasion() { return browser(rules -> rules.evasion()); }
         @Override public double armorScore() { return browser(rules -> rules.armorScore()); }
         @Override public double majorThreshold() { return browser(rules -> rules.majorThreshold()); }
@@ -272,7 +274,7 @@ final class CharacterSheetRules {
             return browserRules;
         }
 
-        private double browser(java.util.function.ToDoubleFunction<BrowserStatRules> stat) {
+        private double browser(ToDoubleFunction<BrowserStatRules> stat) {
             try {
                 return stat.applyAsDouble(browserRules());
             } catch (IllegalArgumentException error) {

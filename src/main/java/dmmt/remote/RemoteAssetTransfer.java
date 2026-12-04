@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -11,7 +12,7 @@ import java.util.function.LongConsumer;
 
 /** Hash-only bulk protocol. Each bounded chunk is independently framed; publication verifies the complete stream. */
 public final class RemoteAssetTransfer {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteAssetTransfer.class);
+    private static final Log LOG = Log.of(RemoteAssetTransfer.class);
     public static final int CHUNK_BYTES = 64 * 1024;
     public enum Direction { UPLOAD, DOWNLOAD }
 

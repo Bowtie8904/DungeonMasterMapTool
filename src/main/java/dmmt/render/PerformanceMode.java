@@ -1,5 +1,6 @@
 package dmmt.render;
 
+import dmmt.log.Log;
 import dmmt.service.Tuning;
 import lombok.Getter;
 
@@ -9,7 +10,7 @@ import lombok.Getter;
  * when the mode is off. The reduced values come from the {@code performance.*} settings ({@link Tuning}).
  */
 public final class PerformanceMode {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(PerformanceMode.class);
+    private static final Log LOG = Log.of(PerformanceMode.class);
 
     @Getter
     private static volatile boolean enabled;

@@ -1,5 +1,6 @@
 package dmmt.audio;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -7,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.Locale;
+import java.util.UUID;
 
 /** One audio file in the library: a music track of a category, or a sound effect (3.35.1). */
 @Data
@@ -21,7 +23,7 @@ public class AudioTrack {
     private String preparationError;
     @Builder.Default
     private volatile long preparationGeneration = 0;
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     private transient volatile boolean preparationPublishing;
 
     public boolean isReady() {
@@ -33,7 +35,7 @@ public class AudioTrack {
     public static final String DEFAULT_EFFECT_ICON = "mdi2w-waveform";
 
     @Builder.Default
-    private String id = java.util.UUID.randomUUID().toString();
+    private String id = UUID.randomUUID().toString();
     /** Display name; independent of the file name and freely renameable. */
     @Builder.Default
     private String name = "";

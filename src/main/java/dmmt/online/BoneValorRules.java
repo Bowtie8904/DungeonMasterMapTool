@@ -1,12 +1,15 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.CompanionDeclarations;
 
-import java.util.HashSet;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -39,7 +42,7 @@ final class BoneValorRules {
     private static WeaponPools weaponPools(JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet,
                                            List<HostWeaponRules.Pool> v2Pools) {
         JsonNode base = request.path("contributions").path(0);
-        String expression = base.path("expression").asText().replaceFirst("^\\((.*)\\)\\*2$", "$1").toLowerCase(java.util.Locale.ROOT);
+        String expression = base.path("expression").asText().replaceFirst("^\\((.*)\\)\\*2$", "$1").toLowerCase(Locale.ROOT);
         String damage = weapon.path("damage").asText().replaceAll("\\s", "");
         var weaponDie = Pattern.compile("(?i)(\\d*)d(\\d+)").matcher(damage);
         if (proficiency < 1 || !damage.matches("(?i)^(?:\\d*d\\d+\\+)*\\d*d\\d+(?:[+-]\\d+)?$"))
@@ -107,7 +110,7 @@ final class BoneValorRules {
         for (Pool p : parsed.pools()) pools.add(p.expression(false));
         String dice = String.join("+", pools);
         base.put("expression", doubled ? "(" + dice + ")*2" : dice);
-        List<String> parts = new java.util.ArrayList<>();
+        List<String> parts = new ArrayList<>();
         boolean smite = false;
         for (JsonNode part : snapshot.path("breakdown")) {
             if (PostedRollEdits.isDoublingEntry(part)) smite = true;
@@ -118,7 +121,7 @@ final class BoneValorRules {
     }
 
     static List<Integer> keptWeaponDice(JsonNode base) {
-        List<Integer> indices = new java.util.ArrayList<>();
+        List<Integer> indices = new ArrayList<>();
         var pools = Pattern.compile("(\\d+)d(\\d+)(?:kh(\\d+))?", Pattern.CASE_INSENSITIVE).matcher(base.path("expression").asText());
         int offset = 0;
         while (pools.find()) {
@@ -126,8 +129,8 @@ final class BoneValorRules {
             int count = pools.group(3) == null ? rolled : Integer.parseInt(pools.group(3));
             List<Integer> current = new ArrayList<>();
             for (int i = offset; i < offset + rolled; i++) current.add(i);
-            current.sort(java.util.Comparator.<Integer>comparingInt(i -> base.path("rolls").path(i).asInt()).reversed()
-                    .thenComparing(java.util.Comparator.reverseOrder()));
+            current.sort(Comparator.<Integer>comparingInt(i -> base.path("rolls").path(i).asInt()).reversed()
+                    .thenComparing(Comparator.reverseOrder()));
             indices.addAll(current.subList(0, Math.min(count, current.size())));
             offset += rolled;
         }
@@ -248,7 +251,7 @@ final class BoneValorRules {
         int expectedHp = Math.min(before.path("hp").path("slots").asInt(), before.path("hp").path("on").asInt() + hp);
         JsonNode companion = before.path("companion"), resolvedCompanion = next.path("companion");
         // Task J2: the last-HP rescue training (v1 Bonded by its ID; a v2 option that declares `rescue`).
-        boolean bonded = dmmt.online.automation.CompanionDeclarations.trainedCapability(before, "rescue");
+        boolean bonded = CompanionDeclarations.trainedCapability(before, "rescue");
         if (bonded && expectedHp == before.path("hp").path("slots").asInt()
                 && !companion.path("bondedAttempted").asBoolean() && !companion.path("unavailable").asBoolean()
                 && companion.path("stress").path("on").asInt() < companion.path("stress").path("slots").asInt()

@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.security.GeneralSecurityException;
@@ -9,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** A single background transfer, with byte progress and TCP-level cancellation. */
 public final class RemoteAssetClient implements AutoCloseable {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteAssetClient.class);
+    private static final Log LOG = Log.of(RemoteAssetClient.class);
     private final RemoteAssetStore local;
     private final RemoteAssetTransfer.Open request;
     private final AtomicBoolean cancelled = new AtomicBoolean();

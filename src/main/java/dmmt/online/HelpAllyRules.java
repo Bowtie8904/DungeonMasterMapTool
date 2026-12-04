@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.RuleTexts;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -13,7 +15,7 @@ import java.util.Set;
 
 /** One-use assistance; helper dice share a highest-result pool with the acting character's advantage. */
 final class HelpAllyRules {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     static final Set<Integer> DICE = Set.of(4, 6, 8, 10, 12, 20, 100);
     /** Task K1: the ally's help option of a v2 help effect, and the source of every help effect (v1's names). */
     static final String HELP_OPTION = "help";
@@ -74,7 +76,7 @@ final class HelpAllyRules {
         steps.addObject().put("type", "removeEffect").put("key", id);
         // Task TX3a: the row shows the effect's name and "Help an Ally"; a chosen Experience's modifier is labelled by both
         // (convert-v1.ts helpAllyEffect writes the same texts).
-        dmmt.online.automation.RuleTexts.fillEffect(effect);
+        RuleTexts.fillEffect(effect);
         return effect;
     }
 

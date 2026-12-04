@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -7,7 +8,9 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -17,7 +20,7 @@ import java.util.UUID;
  * encrypted transport; client-supplied names/addresses are display claims, never identity proof.
  */
 public final class RemoteSessionAccess implements AutoCloseable {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteSessionAccess.class);
+    private static final Log LOG = Log.of(RemoteSessionAccess.class);
     private static final Duration CODE_LIFETIME = Duration.ofMinutes(5);
     private static final Duration APPROVAL_LIFETIME = Duration.ofMinutes(1);
     private static final Duration ATTEMPT_WINDOW = Duration.ofMinutes(1);
@@ -332,7 +335,7 @@ public final class RemoteSessionAccess implements AutoCloseable {
     }
 
     private void newCode() {
-        code = new PairingCode(String.format(java.util.Locale.ROOT, "%08d", RANDOM.nextInt(100_000_000)),
+        code = new PairingCode(String.format(Locale.ROOT, "%08d", RANDOM.nextInt(100_000_000)),
                 clock.instant().plus(CODE_LIFETIME));
     }
 
@@ -341,7 +344,7 @@ public final class RemoteSessionAccess implements AutoCloseable {
         approved = null;
         connectionLease = null;
         if (credentialDigest != null) {
-            java.util.Arrays.fill(credentialDigest, (byte) 0);
+            Arrays.fill(credentialDigest, (byte) 0);
             credentialDigest = null;
         }
     }

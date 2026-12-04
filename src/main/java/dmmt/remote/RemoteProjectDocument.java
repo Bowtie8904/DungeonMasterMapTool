@@ -6,19 +6,23 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.log.Log;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
-import dmmt.log.Log;
 
 import java.io.IOException;
 import java.util.Base64;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * Portable committed map data split by domain target. DM navigation, selection and transient pings
@@ -177,7 +181,7 @@ public final class RemoteProjectDocument {
                         if (!id.startsWith(identity + "-")) {
                             throw new IllegalArgumentException("The wall geometry does not match its target.");
                         }
-                        wallOccurrences.computeIfAbsent(identity, key -> new java.util.HashSet<>())
+                        wallOccurrences.computeIfAbsent(identity, key -> new HashSet<>())
                                 .add(Integer.parseInt(id.substring(identity.length() + 1)));
                     } else {
                         requireEntityIdentity(id, value);
@@ -231,7 +235,7 @@ public final class RemoteProjectDocument {
     }
 
     public Set<String> assetReferences() {
-        Set<String> references = new java.util.LinkedHashSet<>();
+        Set<String> references = new LinkedHashSet<>();
         rewriteAssets(reference -> {
             references.add(reference);
             return reference;
@@ -240,7 +244,7 @@ public final class RemoteProjectDocument {
     }
 
     /** Rewrite only recognized artwork fields, never unrelated user text or source metadata. */
-    public RemoteProjectDocument rewriteAssets(java.util.function.UnaryOperator<String> rewrite) {
+    public RemoteProjectDocument rewriteAssets(UnaryOperator<String> rewrite) {
         Objects.requireNonNull(rewrite, "rewrite");
         Map<String, JsonNode> next = parts();
         Map<String, JsonNode> replacements = new LinkedHashMap<>();
@@ -313,7 +317,7 @@ public final class RemoteProjectDocument {
     }
 
     private static <T> void addEntities(Map<String, JsonNode> parts, String group, List<T> entities,
-                                        java.util.function.Function<T, String> identity) {
+                                        Function<T, String> identity) {
         Objects.requireNonNull(entities, group);
         for (T entity : entities) {
             putUnique(parts, group + ":" + requireId(identity.apply(entity)), JSON.valueToTree(entity));
