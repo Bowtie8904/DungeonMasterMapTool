@@ -32,11 +32,71 @@ final class BatchResourceOps {
     /** The inviting character tracks a claim {@code change} may mark or gain; the validator checks the same set. */
     static final Set<String> CLAIM_SOURCE_TRACKS = Set.of("hp", "stress", "armor", "hope");
 
-    private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
-                                           Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
-                                           Set<String> changed, String actorId, int fear, Set<String> disabledActors,
-                                           String workflowSource, String claimSource, List<InviterGain> inviterGains) {
-        if (type.equals("spend"))
+    /**
+     * One resource operation ({@code spend} or {@code change}) while it is checked and applied: the referenced resource (a
+     * track, a shared pool or a source resource) on its sheet, its value and maximum, and the requested and resulting values.
+     */
+    private static final class ResourceChange {
+        final JsonNode op;
+        final String type;
+        final String actorId;
+        JsonNode ref;
+        String targetActor;
+        ObjectNode sheet;
+        String target;
+        boolean track;
+        boolean pool;
+        double before;
+        double amount;
+        String resourceKey;
+        double current;
+        double maximum;
+        /** A claim's change of the inviting character, applied to its live sheet. */
+        boolean foreign;
+        /** Hope and gold: tracks whose value is an amount rather than marks. */
+        boolean amountTrack;
+        double next;
+
+        ResourceChange(JsonNode op, String type, String actorId) {
+            this.op = op;
+            this.type = type;
+            this.actorId = actorId;
+        }
+
+        boolean spend() {
+            return type.equals("spend");
+        }
+    }
+
+    private static void validateResourceOp(JsonNode op, String type, BatchOpContext c) {
+        String actorId = c.actorId;
+        ResourceChange change = new ResourceChange(op, type, actorId);
+        resolveResource(change, c);
+        change.before = finiteNumber(op.path("before"), "resource before", actorId);
+        finiteNumber(op.path("after"), "resource after", actorId);
+        change.amount = finiteNumber(op.path(change.spend() ? "amount" : "requested"), "resource amount", actorId);
+        if (change.amount < 0 || change.amount > 1_000_000) reject(400, "Resource amount must be from 0 to 1000000.", actorId);
+        change.resourceKey = change.targetActor + ":" + (change.track ? "track:" : change.pool ? "pool:" : "source:") + change.target
+                + (change.track || change.pool ? "" : ":" + change.ref.path("source").asText());
+        readCurrent(change, c);
+        // A claim's change of the inviting character is applied to its live sheet (the claimant staged it from the
+        // invitation's snapshot, which later changes of the character leave behind): the caster's current sheet.
+        String claimSource = c.claim == null ? null : c.claim.sourceActorId();
+        change.foreign = claimSource != null && !change.targetActor.equals(actorId) && change.targetActor.equals(claimSource);
+        if (!change.foreign && Double.compare(change.current, change.before) != 0)
+            reject(409, "The resource changed while this workflow was running. Reopen the action and try again.", actorId);
+        change.amountTrack = change.track && (change.target.equals("hope") || change.target.equals("gold"));
+        change.next = change.spend() ? spentValue(change) : changedValue(change);
+        if (change.track) writeTrack(change, c);
+        else if (change.pool) writePool(change, c);
+        else writeSourceResource(change, c);
+    }
+
+    /** Reads the operation's resource reference: the target actor and sheet, and which track, pool or source resource it names. */
+    private static void resolveResource(ResourceChange change, BatchOpContext c) {
+        JsonNode op = change.op;
+        String actorId = change.actorId;
+        if (change.spend())
             closed(op, Set.of("type", "resource", "amount", "before", "after"),
                     Set.of("type", "resource", "amount", "before", "after"));
         else
@@ -44,182 +104,197 @@ final class BatchResourceOps {
                     Set.of("type", "resource", "operation", "requested", "amount", "before", "after"));
         JsonNode ref = object(op.path("resource"), "resource").path("resource");
         if (!ref.isObject()) reject(400, "Invalid resource reference.", actorId);
+        change.ref = ref;
         String targetActor = text(ref.path("actor"), "resource actor", 1, 200);
-        ObjectNode sheet = targetSheet(sheets, targetActor, actorId);
-        String target;
-        boolean track;
-        boolean pool = false;
+        change.targetActor = targetActor;
+        change.sheet = targetSheet(c.sheets, targetActor, actorId);
         if (ref.has("track")) {
             closed(ref, Set.of("actor", "track"), Set.of("actor", "track"));
-            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold",
+            change.target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold",
                     "companionStress"), actorId);
-            track = true;
+            change.track = true;
         } else if (ref.has("pool")) {
             // A shared pool: the character-level value in the sheet's resources map, keyed by pool ID or by
             // a Copycat borrowed card's prefixed pool ID.
             closed(ref, Set.of("actor", "pool"), Set.of("actor", "pool"));
-            target = text(ref.path("pool"), "pool", 1, 300);
+            String target = text(ref.path("pool"), "pool", 1, 300);
             if (!POOL_KEY.matcher(target).matches() || Set.of("__proto__", "prototype", "constructor").contains(target))
                 reject(400, "Invalid shared pool key.", actorId);
             if (!targetActor.equals(actorId)) reject(400, "A workflow can only change the acting character's shared pools.", actorId);
-            track = false;
-            pool = true;
+            change.target = target;
+            change.pool = true;
         } else {
             closed(ref, Set.of("actor", "source", "resource"), Set.of("actor", "source", "resource"));
             String key = text(ref.path("source"), "resource source", 1, 300);
-            validateSourceOwner(sheets, key, metadata, actorId);
-            target = localId(ref.path("resource"), "resource", actorId);
-            track = false;
+            validateSourceOwner(c.sheets, key, c.sourceMetadata, actorId);
+            change.target = localId(ref.path("resource"), "resource", actorId);
         }
-        double before = finiteNumber(op.path("before"), "resource before", actorId);
-        finiteNumber(op.path("after"), "resource after", actorId);
-        double amount = finiteNumber(op.path(type.equals("spend") ? "amount" : "requested"), "resource amount", actorId);
-        if (amount < 0 || amount > 1_000_000) reject(400, "Resource amount must be from 0 to 1000000.", actorId);
-        String resourceKey = targetActor + ":" + (track ? "track:" : pool ? "pool:" : "source:") + target
-                + (track || pool ? "" : ":" + ref.path("source").asText());
-        double current;
-        double maximum;
+    }
+
+    /** Reads the resource's current value and maximum, as this batch has changed it so far. */
+    private static void readCurrent(ResourceChange change, BatchOpContext c) {
+        String actorId = change.actorId, target = change.target;
+        ObjectNode sheet = change.sheet;
+        boolean track = change.track;
         boolean corePool = track && (target.equals("scars") || target.equals("permanentHp"));
         if (corePool) {
             // Ownerless core pools: scars count against the Hope total, permanent HP against the HP slots.
             JsonNode value = sheet.path(target);
-            current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, target + " value", actorId);
-            maximum = target.equals("scars") ? DeathMoves.hopeTotal(sheet)
+            change.current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, target + " value", actorId);
+            change.maximum = target.equals("scars") ? DeathMoves.hopeTotal(sheet)
                     : finiteNumber(sheet.path("hp").path("slots"), "hp maximum", actorId);
-            if (type.equals("spend")) reject(400, "Scars and permanently marked HP cannot pay a cost.", actorId);
-            if (target.equals("permanentHp") && !"mark".equals(op.path("operation").asText()))
+            if (change.spend()) reject(400, "Scars and permanently marked HP cannot pay a cost.", actorId);
+            if (target.equals("permanentHp") && !"mark".equals(change.op.path("operation").asText()))
                 reject(400, "Permanently marked HP can only be marked.", actorId);
         } else if (track && target.equals("companionStress")) {
             // The companion's Stress (the sheet's companion.stress), while a source declares a companion and it exists.
             JsonNode stress = sheet.path("companion").path("stress");
             if (CompanionDeclarations.rules(sheet) == null || !stress.isObject())
                 reject(400, "This character has no companion.", actorId);
-            current = finiteNumber(stress.path("on"), "companion Stress value", actorId);
-            maximum = finiteNumber(stress.path("slots"), "companion Stress maximum", actorId);
+            change.current = finiteNumber(stress.path("on"), "companion Stress value", actorId);
+            change.maximum = finiteNumber(stress.path("slots"), "companion Stress maximum", actorId);
         } else if (track && target.equals("gold")) {
             // Gold: the character's coins, an amount without a maximum (absent or null is 0).
             JsonNode value = sheet.path("gold");
-            current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, "gold value", actorId);
-            maximum = Double.POSITIVE_INFINITY;
+            change.current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, "gold value", actorId);
+            change.maximum = Double.POSITIVE_INFINITY;
         } else if (track) {
             String field = target.equals("armor") ? "armorTrack" : target;
             JsonNode value = sheet.path(field);
-            current = finiteNumber(value.path("on"), field + " value", actorId);
-            maximum = finiteNumber(value.path("slots"), field + " maximum", actorId);
-        } else if (pool) {
+            change.current = finiteNumber(value.path("on"), field + " value", actorId);
+            change.maximum = finiteNumber(value.path("slots"), field + " maximum", actorId);
+        } else if (change.pool) {
             // Only a pool this character's runnable v2 sources declare or bind with write access, defined by an
             // active source, can change. Its value is the saved number, else the definition's initial value (an unusable
             // saved value rejects), and its capacity is the definition's maximum within its group's groupMax room. The
-            // check reads the sheet as this batch has changed it so far.
+            // check reads the sheet as this batch has changed it so far. Pool writes are checked from the running source
+            // of the operation's own run.
             PassiveStatFold.PoolWrite write;
             try {
-                write = CharacterSheetRules.poolWrite(sheet, fear, disabledActors, target, workflowSource);
+                write = CharacterSheetRules.poolWrite(sheet, c.fear, c.disabledActors, target, c.run.source());
             } catch (IllegalArgumentException e) {
                 throw new Rejection(400, e.getMessage(), actorId);
             }
-            current = sourceResources.getOrDefault(resourceKey, write.current());
-            if (Math.abs(current) > 1_000_000) reject(400, "Shared pool values must be within +/-1000000.", actorId);
-            maximum = write.capacity() == null ? Double.POSITIVE_INFINITY : write.capacity();
+            change.current = c.sourceResources.getOrDefault(change.resourceKey, write.current());
+            if (Math.abs(change.current) > 1_000_000) reject(400, "Shared pool values must be within +/-1000000.", actorId);
+            change.maximum = write.capacity() == null ? Double.POSITIVE_INFINITY : write.capacity();
         } else {
-            ObjectNode sourceSheet = sheetForSource(sheets, ref.path("source").asText(), actorId);
-            JsonNode saved = sourceSheet.path("automationState").path("sources").path(ref.path("source").asText())
+            ObjectNode sourceSheet = sheetForSource(c.sheets, change.ref.path("source").asText(), actorId);
+            JsonNode saved = sourceSheet.path("automationState").path("sources").path(change.ref.path("source").asText())
                     .path("resources").path(target);
-            current = sourceResources.getOrDefault(resourceKey,
-                    saved.isNumber() ? finiteNumber(saved, "saved resource value", actorId) : before);
-            if (Math.abs(current) > 1_000_000) reject(400, "Source resource values must be within +/-1000000.", actorId);
-            maximum = Double.POSITIVE_INFINITY;
+            change.current = c.sourceResources.getOrDefault(change.resourceKey,
+                    saved.isNumber() ? finiteNumber(saved, "saved resource value", actorId) : change.before);
+            if (Math.abs(change.current) > 1_000_000) reject(400, "Source resource values must be within +/-1000000.", actorId);
+            change.maximum = Double.POSITIVE_INFINITY;
         }
-        // A claim's change of the inviting character is applied to its live sheet (the claimant staged it from the
-        // invitation's snapshot, which later changes of the character leave behind): the caster's current sheet.
-        boolean foreign = claimSource != null && !targetActor.equals(actorId) && targetActor.equals(claimSource);
-        if (!foreign && Double.compare(current, before) != 0)
-            reject(409, "The resource changed while this workflow was running. Reopen the action and try again.", actorId);
-        boolean amountTrack = track && (target.equals("hope") || target.equals("gold"));
-        double next;
-        if (type.equals("spend")) {
-            if (amountTrack || !track) {
-                if (amount > current) reject(409, "There is not enough of this resource to pay the cost.", actorId);
-                next = current - amount;
-            } else {
-                if (amount > maximum - current) reject(409, "There is not enough unmarked " + target + " to pay this cost.", actorId);
-                next = current + amount;
-            }
+    }
+
+    /** The value after a {@code spend}: an amount resource loses it, a marked track marks it. */
+    private static double spentValue(ResourceChange change) {
+        double amount = change.amount, current = change.current;
+        if (change.amountTrack || !change.track) {
+            if (amount > current) reject(409, "There is not enough of this resource to pay the cost.", change.actorId);
+            return current - amount;
+        }
+        if (amount > change.maximum - current) reject(409, "There is not enough unmarked " + change.target + " to pay this cost.", change.actorId);
+        return current + amount;
+    }
+
+    /** The value after a {@code change} (gain, clear, mark or set). */
+    private static double changedValue(ResourceChange change) {
+        String actorId = change.actorId, target = change.target;
+        boolean track = change.track, amountTrack = change.amountTrack;
+        double amount = change.amount, current = change.current, maximum = change.maximum;
+        String operation = oneOf(change.op.path("operation"), "resource operation", Set.of("gain", "clear", "mark", "set"), actorId);
+        if (operation.equals("gain") && track && !amountTrack
+                || operation.equals("mark") && amountTrack)
+            reject(400, "That operation is not valid for this resource.", actorId);
+        // As the browser runtime: marking a track (HP, Stress, Armor, scars, permanent HP) raises its marks; marking a
+        // source resource subtracts from it. (Hope and gold cannot be marked, see above.)
+        boolean lowers = operation.equals("clear") || operation.equals("mark") && !track;
+        if (operation.equals("set")) {
+            if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
+            return amount;
+        }
+        if (operation.equals("gain") && !track && maximum != Double.POSITIVE_INFINITY) {
+            // As the browser runtime: a gain sets min(capacity, before + n), lowering a value above the capacity.
+            return Math.min(maximum, current + amount);
+        }
+        // A mark that does not fit the inviting character's track is refused, not capped: the claimant has paid for all of it.
+        if (change.foreign && !lowers && !amountTrack && amount > Math.max(0, maximum - current))
+            reject(409, "The inviting character has only " + (long) Math.max(0, maximum - current) + " free " + target
+                    + " to mark. Reopen the claim and try again.", actorId);
+        // Clearing HP stops at the healing floor (permanently marked HP and locked HP), as the browser runtime does.
+        double floor = track && target.equals("hp") && operation.equals("clear") ? Math.min(current, DeathMoves.hpHealingFloor(change.sheet)) : 0;
+        return lowers ? current - Math.min(amount, current - floor)
+                : current + Math.min(amount, Math.max(0, maximum - current));
+    }
+
+    /** Writes a track's new value, with the death-state follow-up of HP, scars and permanent HP. */
+    private static void writeTrack(ResourceChange change, BatchOpContext c) {
+        String actorId = change.actorId, target = change.target;
+        ObjectNode sheet = change.sheet;
+        JsonNode op = change.op;
+        double next = change.next, current = change.current;
+        if (!isWhole(change.before) || !isWhole(next) || next < 0 || next > change.maximum)
+            reject(400, "Track values must be whole numbers within the track bounds.", actorId);
+        if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
+            reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
+        if (!change.foreign) checkAfter(op.path("after"), next, "resource", actorId);
+        else if (change.amountTrack && (int) (next - current) != (int) op.path("amount").asDouble())
+            c.inviterGains.add(new InviterGain(target, change.spend() ? "spend" : op.path("operation").asText(), (int) op.path("amount").asDouble(), (int) (next - current), -1));
+        if (target.equals("gold")) {
+            if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
+            sheet.put("gold", (long) next);
+        } else if (target.equals("scars")) {
+            sheet.put("scars", (int) next);
+        } else if (target.equals("companionStress")) {
+            // A companion whose last Stress slot is marked becomes unavailable until the next long rest.
+            ObjectNode companion = (ObjectNode) sheet.get("companion");
+            ((ObjectNode) companion.get("stress")).put("on", (int) next);
+            if (next >= companion.path("stress").path("slots").asDouble()) companion.put("unavailable", true);
+        } else if (target.equals("permanentHp")) {
+            // Permanently marking HP also marks that many HP, never beyond the HP slots.
+            sheet.put("permanentHp", (int) next);
+            if (sheet.path("hp") instanceof ObjectNode hp)
+                hp.put("on", (int) Math.min(hp.path("slots").asInt(), hp.path("on").asInt() + Math.max(0, next - current)));
         } else {
-            String operation = oneOf(op.path("operation"), "resource operation", Set.of("gain", "clear", "mark", "set"), actorId);
-            if (operation.equals("gain") && track && !amountTrack
-                    || operation.equals("mark") && amountTrack)
-                reject(400, "That operation is not valid for this resource.", actorId);
-            // As the browser runtime: marking a track (HP, Stress, Armor, scars, permanent HP) raises its marks; marking a
-            // source resource subtracts from it. (Hope and gold cannot be marked, see above.)
-            boolean lowers = operation.equals("clear") || operation.equals("mark") && !track;
-            if (operation.equals("set")) {
-                if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
-                next = amount;
-            } else if (operation.equals("gain") && !track && maximum != Double.POSITIVE_INFINITY) {
-                // As the browser runtime: a gain sets min(capacity, before + n), lowering a value above the capacity.
-                next = Math.min(maximum, current + amount);
-            } else {
-                // A mark that does not fit the inviting character's track is refused, not capped: the claimant has paid for all of it.
-                if (foreign && !lowers && !amountTrack && amount > Math.max(0, maximum - current))
-                    reject(409, "The inviting character has only " + (long) Math.max(0, maximum - current) + " free " + target
-                            + " to mark. Reopen the claim and try again.", actorId);
-                // Clearing HP stops at the healing floor (permanently marked HP and locked HP), as the browser runtime does.
-                double floor = track && target.equals("hp") && operation.equals("clear") ? Math.min(current, DeathMoves.hpHealingFloor(sheet)) : 0;
-                next = lowers ? current - Math.min(amount, current - floor)
-                        : current + Math.min(amount, Math.max(0, maximum - current));
-            }
+            ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
+            trackNode.put("on", (int) next);
         }
-        if (track) {
-            if (!isWhole(before) || !isWhole(next) || next < 0 || next > maximum)
-                reject(400, "Track values must be whole numbers within the track bounds.", actorId);
-            if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
-                reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
-            if (!foreign) checkAfter(op.path("after"), next, "resource", actorId);
-            else if (amountTrack && (int) (next - current) != (int) op.path("amount").asDouble())
-                inviterGains.add(new InviterGain(target, type.equals("spend") ? "spend" : op.path("operation").asText(), (int) op.path("amount").asDouble(), (int) (next - current), -1));
-            if (target.equals("gold")) {
-                if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
-                sheet.put("gold", (long) next);
-            } else if (target.equals("scars")) {
-                sheet.put("scars", (int) next);
-            } else if (target.equals("companionStress")) {
-                // A companion whose last Stress slot is marked becomes unavailable until the next long rest.
-                ObjectNode companion = (ObjectNode) sheet.get("companion");
-                ((ObjectNode) companion.get("stress")).put("on", (int) next);
-                if (next >= companion.path("stress").path("slots").asDouble()) companion.put("unavailable", true);
-            } else if (target.equals("permanentHp")) {
-                // Permanently marking HP also marks that many HP, never beyond the HP slots.
-                sheet.put("permanentHp", (int) next);
-                if (sheet.path("hp") instanceof ObjectNode hp)
-                    hp.put("on", (int) Math.min(hp.path("slots").asInt(), hp.path("on").asInt() + Math.max(0, next - current)));
-            } else {
-                ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
-                trackNode.put("on", (int) next);
-            }
-            // The death-state follow-up: scars cross out Hope slots, the HP floor holds, and
-            // unconscious/spectral effects end (setting spectralBlocked) when the HP they need is gone.
-            if (target.equals("hp") || target.equals("scars") || target.equals("permanentHp")) DeathMoves.sync(sheet);
-            changed.add(targetActor);
-        } else if (pool) {
-            checkAfter(op.path("after"), next, "resource", actorId);
-            // Pool values are whole numbers from 0 to the pool's capacity, as the runtime stages them.
-            if (!isWhole(before) || !isWhole(amount) || !isWhole(next) || next < 0 || next > maximum && next > current)
-                reject(400, "Shared pool values must be whole numbers within the pool's maximum and group room.", actorId);
-            sourceResources.put(resourceKey, next);
-            ObjectNode resources = sheet.path("resources") instanceof ObjectNode existing ? existing : sheet.putObject("resources");
-            if (!resources.has(target) && resources.size() >= 5000) reject(400, "The character holds too many resources.", actorId);
-            resources.put(target, next);
-            changed.add(targetActor);
-        } else {
-            checkAfter(op.path("after"), next, "resource", actorId);
-            sourceResources.put(resourceKey, next);
-            String source = ref.path("source").asText();
-            ObjectNode sourceSheet = sheetForSource(sheets, source, actorId);
-            ObjectNode record = sourceRecord(sourceSheet, source, metadata, actorId);
-            ObjectNode resources = map(record, "resources", actorId);
-            putBounded(resources, target, MAPPER.getNodeFactory().numberNode(next), actorId, "resource");
-            changed.add(ownerActor(sheets, sourceSheet));
-        }
+        // The death-state follow-up: scars cross out Hope slots, the HP floor holds, and
+        // unconscious/spectral effects end (setting spectralBlocked) when the HP they need is gone.
+        if (target.equals("hp") || target.equals("scars") || target.equals("permanentHp")) DeathMoves.sync(sheet);
+        c.changed.add(change.targetActor);
+    }
+
+    /** Writes a shared pool's new value into the sheet's resources map. */
+    private static void writePool(ResourceChange change, BatchOpContext c) {
+        String actorId = change.actorId;
+        double next = change.next;
+        checkAfter(change.op.path("after"), next, "resource", actorId);
+        // Pool values are whole numbers from 0 to the pool's capacity, as the runtime stages them.
+        if (!isWhole(change.before) || !isWhole(change.amount) || !isWhole(next) || next < 0 || next > change.maximum && next > change.current)
+            reject(400, "Shared pool values must be whole numbers within the pool's maximum and group room.", actorId);
+        c.sourceResources.put(change.resourceKey, next);
+        ObjectNode sheet = change.sheet;
+        ObjectNode resources = sheet.path("resources") instanceof ObjectNode existing ? existing : sheet.putObject("resources");
+        if (!resources.has(change.target) && resources.size() >= 5000) reject(400, "The character holds too many resources.", actorId);
+        resources.put(change.target, next);
+        c.changed.add(change.targetActor);
+    }
+
+    /** Writes a source resource's new value into its source's saved automation state. */
+    private static void writeSourceResource(ResourceChange change, BatchOpContext c) {
+        String actorId = change.actorId;
+        checkAfter(change.op.path("after"), change.next, "resource", actorId);
+        c.sourceResources.put(change.resourceKey, change.next);
+        String source = change.ref.path("source").asText();
+        ObjectNode sourceSheet = sheetForSource(c.sheets, source, actorId);
+        ObjectNode record = sourceRecord(sourceSheet, source, c.sourceMetadata, actorId);
+        ObjectNode resources = map(record, "resources", actorId);
+        putBounded(resources, change.target, MAPPER.getNodeFactory().numberNode(change.next), actorId, "resource");
+        c.changed.add(ownerActor(c.sheets, sourceSheet));
     }
 
     /**
@@ -256,10 +331,8 @@ final class BatchResourceOps {
     }
 
     static void changeTrack(JsonNode op, String type, BatchOpContext c) {
-        // Pool and state writes are checked from the running source of the operation's own run.
         int gainsBefore = c.inviterGains.size();
-        validateResourceOp(op, type, c.sheets, c.sourceMetadata, c.sourceResources, c.changed, c.actorId, c.fear, c.disabledActors, c.run.source(),
-                c.claim == null ? null : c.claim.sourceActorId(), c.inviterGains);
+        validateResourceOp(op, type, c);
         for (int g = gainsBefore; g < c.inviterGains.size(); g++) c.inviterGains.set(g, c.inviterGains.get(g).at(c.index));
         if (c.claim == null) c.reports.addAll(targetArmorCleared(op, type, c.sheets, c.actorId, c.fear, c.disabledActors));
     }
