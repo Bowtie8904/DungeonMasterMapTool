@@ -1,9 +1,9 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import dmmt.online.automation.HostActor;
 import dmmt.online.automation.Js;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.automation.Rules;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -138,7 +138,7 @@ final class BrowserStatRules {
         for (JsonNode card : activeCards()) {
             JsonNode base = cardUnarmoredBase(card.path("automation"));
             if (!Js.truthy(base)) continue;
-            JsonNode thresholds = base.path("thresholdsByTier").get(Js.number(HostActor.tierOf(level())));
+            JsonNode thresholds = base.path("thresholdsByTier").get(Js.number(Rules.tier(level())));
             if (!Js.truthy(thresholds)) return null;
             return new Unarmored(number(base.get("score")) + trait(base.path("trait").asText()),
                     number(thresholds.get(0)), number(thresholds.get(1)));

@@ -12,7 +12,7 @@ import { renderLogEntry, type LogEntry } from '../chat';
 import { rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import type { RollRuleView } from '../automation-v2/surfaces';
 import { derivedStats, traitTotal } from '../daggerheart/engine';
-import { TRAIT_ORDER } from '../daggerheart/data';
+import { TRAIT_ORDER, tierOf } from '../daggerheart/data';
 import { classEntries } from '../daggerheart/rules';
 import type { PostedRoll } from '../daggerheart/v2-sheet';
 import type { Check } from './checks';
@@ -174,7 +174,7 @@ export class TestBench {
     const level = focusKey(select(Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })), String(settings.level),
       TEST_WORDS.level), 'test#level');
     level.addEventListener('change', () => this.change('level', Number(level.value)));
-    const tier = settings.level <= 1 ? 1 : settings.level <= 4 ? 2 : settings.level <= 7 ? 3 : 4;
+    const tier = tierOf(settings.level);
     const weapons = catalogs.data.weapons.filter(item => item.weapon?.slot === 'primary' && (item.tier ?? 1) <= tier)
       .map(item => item.name).sort((a, b) => a.localeCompare(b));
     const weapon = focusKey(select([{ value: '', label: `${TEST_WORDS.weaponAuto} (${sample.weapon})` },

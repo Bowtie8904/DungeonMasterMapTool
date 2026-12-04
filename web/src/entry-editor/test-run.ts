@@ -25,7 +25,7 @@ import { canCastDomain, catalogFormSteps, domainCastBlocker } from '../daggerhea
 import { deathActionBlocker } from '../daggerheart/death';
 import { formatActionReport } from '../daggerheart/action-summary';
 import { trackNoun } from '../daggerheart/texts';
-import { TRAIT_ORDER } from '../daggerheart/data';
+import { TRAIT_ORDER, tierOf } from '../daggerheart/data';
 import {
   chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2OptionTag, v2RollSource,
   type PostedRoll,
@@ -249,7 +249,7 @@ function buildSheet(catalogs: TestCatalogs, category: string, entry: CompendiumE
   delete c.testingBuild;
   c.loadout = [];
   c.vault = [];
-  const tier = level <= 1 ? 1 : level <= 4 ? 2 : level <= 7 ? 3 : 4;
+  const tier = tierOf(level);
   const weapon = byName(data.weapons, settings.weapon || sample.weapon,
     item => item.weapon?.slot === 'primary' && (item.tier ?? 1) <= tier);
   if (weapon?.weapon) c.activeWeapons = [{ ...weaponFrom(weapon), catalog: link('weapons', weapon.id) }];

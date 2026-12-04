@@ -121,7 +121,7 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   c.stress.slots = base.stress.slots + (c.vitalityEffectRemoved ? 0 : c.vitalityBenefits?.includes('stress') ? 1 : 0);
   c.stress.total = Math.max(c.stress.total, c.stress.slots);
   c.stress.on = Math.min(c.stress.on, c.stress.slots);
-  c.proficiency.on = b.level < 2 ? 1 : b.level < 5 ? 2 : b.level < 8 ? 3 : 4;
+  c.proficiency.on = tierOf(b.level);
   c.traits = base.traits;
   carryInstanceIds(c.features, base.features);
   carryInstanceIds(c.heritage, base.heritage);
