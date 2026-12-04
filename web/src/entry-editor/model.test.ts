@@ -128,15 +128,50 @@ describe('editor model', () => {
     expect(fake.steps).toEqual([{ type: 'counter', id: 'n-2' }, { type: 'use', counter: 'n-2' }, inner.steps[2]]);
   });
 
-  it('renames only player texts, never formulas, internal names or result names', () => {
+  it('renames only player texts, never formulas, internal names, result names, effect names or an option label that is its id', () => {
     const rule = { id: 'Bolt', label: 'Bolt', trigger: { type: 'action' }, texts: { button: 'Bolt', reportTitle: 'Bolt!' }, steps: [
-      { type: 'choose', prompt: 'Bolt how?', as: 'Bolt', options: [{ id: 'Bolt', label: 'Bolt' }] },
+      { type: 'choose', prompt: 'Bolt how?', as: 'Bolt', options: [{ id: 'Bolt', label: 'Bolt' }, { id: 'twice', label: 'Bolt twice' }] },
       { type: 'branch', condition: 'contains(results.Bolt, "Bolt")', then: [{ type: 'report', text: 'Bolt hits.' }] },
       { type: 'require', when: { expr: 'hasEffect("Bolt")' }, unavailable: 'No Bolt.' },
+      { type: 'applyEffect', effect: { key: 'Bolt', name: 'Bolt', text: 'Bolt burns.' } },
     ] };
-    expect(textsNaming(rule, 'Bolt', '')).toEqual(['/texts/button', '/texts/reportTitle', '/steps/0/prompt', '/steps/0/options/0/label',
-      '/steps/1/then/0/text', '/steps/2/unavailable']);
+    expect(textsNaming(rule, 'Bolt', '')).toEqual(['/texts/button', '/texts/reportTitle', '/steps/0/prompt', '/steps/0/options/1/label',
+      '/steps/1/then/0/text', '/steps/2/unavailable', '/steps/3/effect/text']);
   });
+
+  it('renames every maintained behaviour, updating every suggested text, into a valid entry with every formula unchanged', () => {
+    /** Every formula (`expr`) and every string a formula may find things by (effect names and keys, option ids) of an entry. */
+    const identities = (value: unknown, at = '', out: string[] = []): string[] => {
+      if (Array.isArray(value)) value.forEach((item, i) => identities(item, `${at}/${i}`, out));
+      else if (value && typeof value === 'object') for (const [key, child] of Object.entries(value)) {
+        if (typeof child === 'string' && (key === 'expr' || key === 'key' || key === 'id' || /\/effect(\/|$)/.test(`${at}/${key}`) && key === 'name'))
+          out.push(`${at}/${key}=${child}`);
+        identities(child, `${at}/${key}`, out);
+      }
+      return out;
+    };
+    const failed: string[] = [];
+    let renamed = 0;
+    for (const file of catalogFiles()) {
+      const before = identities(file.entry);
+      for (const source of automationSources(file.entry)) {
+        const automation = getAt(file.entry, source.pointer) as { rules?: Array<{ label?: unknown }> } | undefined;
+        (automation?.rules ?? []).forEach((rule, i) => {
+          if (typeof rule.label !== 'string' || !rule.label.trim()) return;
+          const model = new EntryModel(file.category, String(file.entry.id), 'rev', file.entry);
+          const pointer = `${source.pointer}/rules/${i}`;
+          if (textsNaming(model.get(pointer), rule.label, pointer).length) renamed++;
+          renameRule(model, pointer, `${rule.label} Renamed`, true);
+          const problems = validateEntry(file.category, model.entry);
+          if (problems.length) failed.push(`${file.category}/${file.stem} ${pointer}: ${problems[0].path} ${problems[0].message}`);
+          const after = identities(model.entry);
+          if (JSON.stringify(after) !== JSON.stringify(before)) failed.push(`${file.category}/${file.stem} ${pointer}: a formula or identity changed`);
+        });
+      }
+    }
+    expect(renamed).toBeGreaterThan(500);
+    expect(failed).toEqual([]);
+  }, 120_000);
 
   it('lists the automations of an entry and of its features', () => {
     expect(automationSources({ id: 'x', name: 'X', features: [{ name: 'A', text: '' }, { name: 'B', automation: { rules: [] } }] }).map(source => source.pointer))

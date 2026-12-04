@@ -373,27 +373,33 @@ export function duplicateRule(model: EntryModel, rulePointer: string): string | 
 
 /**
  * The player-visible texts of a behaviour (and of its steps) that contain `name`, by pointer: its "What players see" texts, its
- * description and the steps' text fields (by the descriptors), never formulas, internal names or result names.
+ * description, the steps' text fields (by the descriptors), a question and the label of a resource or an option. Never formulas,
+ * internal names or result names, and never a name something is found by: an effect's name and key (formulas and steps find
+ * effects by them, such as `hasEffect("…")`), anything inside an effect but its texts, and an option's label that is also its id.
  */
 export function textsNaming(rule: Json, name: string, at = ''): string[] {
   if (!name.trim() || !isObject(rule)) return [];
   const found: string[] = [];
   const check = (value: Json, pointer: string) => { if (typeof value === 'string' && value.includes(name)) found.push(pointer); };
   const fieldsOf = (field: FieldDescriptor): FieldTable | undefined => field.fields ?? (field.shape ? SHAPES[field.shape].fields : undefined);
-  const visitFields = (value: Json, pointer: string, fields: FieldTable): void => {
+  const LABELS = new Set(['prompt', 'label']);
+  const visitFields = (value: Json, pointer: string, fields: FieldTable, inEffect = false): void => {
     if (!isObject(value)) return;
     for (const [key, field] of Object.entries(fields)) {
       if (!Object.hasOwn(value, key)) continue;
       const child = value[key];
       const at = childPointer(pointer, key);
-      // Texts, and short player-visible names (a question, an option's label), not the names that identify an effect or a group.
-      if (field.kind === 'text' || field.kind === 'name' && !field.ref && !field.advanced && key !== 'key') check(child, at);
+      const effect = inEffect || field.kind === 'effect' || field.shape === 'effect';
+      // A label that is also the option's id would no longer match what later steps check for.
+      const identity = key === 'label' && value.id === child;
+      if (field.kind === 'text') check(child, at);
+      else if (field.kind === 'name') { if (!inEffect && LABELS.has(key) && !field.ref && !field.advanced && !identity) check(child, at); }
       else if (field.kind === 'list' && field.item === 'text' && Array.isArray(child)) child.forEach((item, i) => check(item, childPointer(at, i)));
       else if (field.kind === 'steps') visitSteps(child, at);
       else if (field.kind === 'automation') continue;
       else if (fieldsOf(field)) {
-        if (Array.isArray(child)) child.forEach((item, i) => visitFields(item, childPointer(at, i), fieldsOf(field)!));
-        else visitFields(child, at, fieldsOf(field)!);
+        if (Array.isArray(child)) child.forEach((item, i) => visitFields(item, childPointer(at, i), fieldsOf(field)!, effect));
+        else visitFields(child, at, fieldsOf(field)!, effect);
       }
     }
   };
