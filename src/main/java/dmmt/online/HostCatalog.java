@@ -23,7 +23,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Content-revision cache of the catalog folder (task C1: one folder per category, one file per entry, {@link CatalogFolders}).
+ * Content-revision cache of the catalog folder (one folder per category, one file per entry, {@link CatalogFolders}).
  * Each category is read once and kept in memory; a snapshot lists each category folder (names, sizes and modification times,
  * no file contents) and re-reads only the files whose size or time changed, so direct edits are picked up on the next request
  * as before. A file modified within {@value #RACY_MILLIS} ms of the scan that read it is "racy" (a later edit could keep its
@@ -60,15 +60,13 @@ final class HostCatalog {
         this.validation = validation;
     }
 
-    /** The warning a catalog file with version-1 sources logs on load (task M5): which sources, and the one way to convert them. */
+    /** The warning a catalog file with version-1 sources logs on load: which sources, and the one way to convert them. */
     static String legacyWarning(String name, Path directory, List<String> legacy) {
         String folder = directory == null ? "<catalog folder>" : directory.toAbsolutePath().normalize().toString();
         return "Catalog " + name + ": " + legacy.size() + " source" + (legacy.size() == 1 ? " still uses" : "s still use")
                 + " version-1 automation, which neither this host nor the browser runs (" + String.join(", ", legacy.subList(0, Math.min(5, legacy.size())))
-                + (legacy.size() > 5 ? ", ..." : "") + "). To convert them, close the app and run from the project's web folder:"
-                + " npm run automation:migrate-data -- \"<data folder>\" --catalogs \"" + folder + "\" --dry-run, then the same command"
-                + " without --dry-run (it backs up every file it changes). Entries it cannot convert are listed in its report;"
-                + " rewrite those as v2 by hand. See docs/DAGGERHEART_DATA.md, \"Migrating your data to v2\".";
+                + (legacy.size() > 5 ? ", ..." : "") + "). Rewrite " + (legacy.size() == 1 ? "it" : "them")
+                + " as automation v2 in the entry files of " + folder + ".";
     }
 
     synchronized Diagnostics diagnostics() {
@@ -103,7 +101,7 @@ final class HostCatalog {
                 for (Path path : stream) {
                     String name = path.getFileName().toString();
                     if (CatalogFolders.isCategoryFolder(root, name)) folders.add(name);
-                    // Task TX2a: texts.json is the shared texts file (TextCatalog), not an old single-file catalog.
+                    // Texts.json is the shared texts file (TextCatalog), not an old single-file catalog.
                     else if (name.endsWith(".json") && !TextCatalog.FILE.equals(name) && Files.isRegularFile(path)) singles.add(name);
                 }
             }
@@ -305,10 +303,9 @@ final class HostCatalog {
         }
 
         /**
-         * Indexes every {@code automation} object by its owner's name, v2 sources included (mixed loading, task R2):
-         * host reads resolve the catalog copy through {@code SourceAutomation.resolve}, so a source migrated to v2 in the
-         * catalog wins over a stale v1 copy stored on a sheet, and lookups fall back to the stored copy only for a name
-         * the catalog does not index.
+         * Indexes every {@code automation} object by its owner's name: host reads resolve the catalog copy through
+         * {@code SourceAutomation.resolve}, so the catalog's source wins over a stale copy stored on a sheet, and lookups fall
+         * back to the stored copy only for a name the catalog does not index.
          */
         private void indexAutomation(JsonNode node) {
             if (node == null) return;
@@ -320,10 +317,9 @@ final class HostCatalog {
         }
 
         /**
-         * Task M3: the host no longer runs v1 automation, so a catalog file whose sources are still in v1 form is reported once per
-         * load (each such source fails visibly when the host reads it: SourceAutomation.requireCurrent and the stat fold's problems).
-         * Task M5: the browser does not convert them on load either (catalog-loader.ts V1_CATALOG_SOURCE), so the warning names the
-         * one fix: the one-time data migration, which converts every entry the converter can convert and reports the rest.
+         * A catalog file with leftover version-1 sources is reported once per load, naming them (each such source also fails
+         * visibly when the host reads it: SourceAutomation.requireCurrent and the stat fold's problems). Neither the host nor the
+         * browser converts them.
          */
         private void warnLegacy(String name, Path directory) {
             List<String> legacy = new ArrayList<>();
@@ -369,7 +365,7 @@ final class HostCatalog {
 
         /**
          * The catalog copy of a source's automation by its usage key and name (the action-scope read of
-         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. Task R2 (P4 carried
+         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. (P4 carried
          * item 1): a category catalog file (one {@link #refresh} reads, {@code CatalogFiles.CATEGORIES}) that cannot be read
          * fails the lookup instead of silently falling back to the stored copy, since it may hold a newer (v2) copy of the
          * source. Any other unreadable {@code *.json} file in the folder keeps the pre-R2 rule (the stored copy is used).

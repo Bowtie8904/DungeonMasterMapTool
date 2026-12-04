@@ -9,18 +9,16 @@ import dmmt.online.automation.PassiveStatFold;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Task K6 ({@code dm-custom-effect}): the host builds a DM effect as a typed v2 instance on existing primitives, the same JSON the
- * browser's converter builds from the v1 instance (shared fixture {@code dm-custom-effects.json}); its uses are effect state that
- * its own rules spend and the effect lifecycle ends at 0, while the DM-only protections stay those of v1.
+ * The host builds a DM effect as a typed v2 instance on existing primitives (shared fixture {@code dm-custom-effects.json}, whose
+ * {@code definition} and {@code v2} fields it reads); its uses are effect state that its own rules spend, and the DM-only
+ * protections cover the instance.
  */
 class DmCustomEffectsV2Test {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -33,11 +31,6 @@ class DmCustomEffectsV2Test {
         }
     }
 
-    /** The instance with its random ID (also named in its option group) replaced by the fixture's. */
-    private static JsonNode normalized(ObjectNode effect) throws Exception {
-        return MAPPER.readTree(effect.toString().replace(effect.path("id").asText(), FIXTURE_ID));
-    }
-
     private static ObjectNode sheet() throws Exception {
         return (ObjectNode) MAPPER.readTree(("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6,'total':12},"
                 + "'stress':{'on':0,'slots':6,'total':12},'armorTrack':{'on':0,'slots':0},'hope':{'on':2,'slots':6},'features':[],'heritage':[],"
@@ -45,26 +38,20 @@ class DmCustomEffectsV2Test {
     }
 
     private static ObjectNode fixtureCase(String name) throws Exception {
-        for (JsonNode entry : fixture().path("cases")) if (name.equals(entry.path("v1").path("name").asText())) return (ObjectNode) entry;
+        for (JsonNode entry : fixture().path("cases")) if (name.equals(entry.path("definition").path("name").asText())) return (ObjectNode) entry;
         throw new IllegalArgumentException(name);
     }
 
     @Test
-    void theHostBuildsTheV1AndV2InstancesOfTheSharedFixture() throws Exception {
+    void theHostBuildsTheInstancesOfTheSharedFixture() throws Exception {
         for (JsonNode entry : fixture().path("cases")) {
             String label = entry.path("name").asText();
-            ObjectNode v1 = DmCustomEffects.v1Shape(entry.path("definition"));
-            assertEquals(entry.path("v1"), normalized(v1), label);
             if (entry.path("v2").isNull()) {
-                assertEquals(entry.path("v2Blocker").asText(), DmCustomEffects.v2Blocker(v1), label);
-                // Task M3: the host no longer stores a v1 instance; the definition is refused visibly.
-                assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(entry.path("definition")), label);
-                assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.toV2(v1));
+                // Damage modifiers that differ only in their damage tag are refused visibly.
+                assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(entry.path("definition"), FIXTURE_ID), label);
             } else {
-                ObjectNode created = DmCustomEffects.create(entry.path("definition"));
-                assertNull(DmCustomEffects.v2Blocker(v1), label);
-                assertEquals(entry.path("v2"), normalized(created), label);
-                assertEquals(entry.path("v2"), DmCustomEffects.toV2((ObjectNode) entry.path("v1")), label + ": from the stored v1 instance");
+                ObjectNode created = DmCustomEffects.create(entry.path("definition"), FIXTURE_ID);
+                assertEquals(entry.path("v2"), created, label);
                 assertTrue(DmCustomEffects.isV2(created), label);
                 // Each built v2 instance is valid v2 automation (read through the P4 accessor, as the stat fold does).
                 var automation = dmmt.online.automation.SourceAutomation.of(created.path("automation"));
@@ -74,20 +61,16 @@ class DmCustomEffectsV2Test {
     }
 
     @Test
-    void usesAreReadFromTheV2UseStateAndNeverFromV1Fields() throws Exception {
+    void usesAreReadFromTheUseState() throws Exception {
         ObjectNode sheet = sheet();
-        ObjectNode v1 = (ObjectNode) fixtureCase("Blessing").path("v1").deepCopy();
         ObjectNode v2 = (ObjectNode) fixtureCase("Blessing").path("v2").deepCopy();
-        // Task M3: a v1 instance's dmUsesRemaining/dmUsesMax are no longer read.
-        assertNull(DmCustomEffects.usesRemaining(sheet, v1));
-        assertNull(DmCustomEffects.usesMax(v1));
         assertEquals(2, DmCustomEffects.usesRemaining(sheet, v2), "the declared initial uses until one is spent");
         assertEquals(2, DmCustomEffects.usesMax(v2));
         sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("effect:" + FIXTURE_ID)
                 .putObject("state").put(DmCustomEffects.USES_STATE, 1);
         assertEquals(1, DmCustomEffects.usesRemaining(sheet, v2));
         assertNull(DmCustomEffects.usesRemaining(sheet, (ObjectNode) fixtureCase("Fortified").path("v2")));
-        assertNull(DmCustomEffects.usesMax(fixtureCase("Fortified").path("v1")));
+        assertNull(DmCustomEffects.usesMax(fixtureCase("Fortified").path("v2")));
     }
 
     private static ObjectNode spendUse(ObjectNode sheet, int before) {
@@ -102,7 +85,7 @@ class DmCustomEffectsV2Test {
         return request;
     }
 
-    /** A saved player sheet that changes or drops a v2 DM effect is refused as for v1 (DmEffectProtection), except at its rest expiry. */
+    /** A saved player sheet that changes or drops a DM effect is refused (DmEffectProtection), except at its rest expiry. */
     @Test
     void protectionAndRestExpiryCoverV2Instances() throws Exception {
         ObjectNode before = sheet();
@@ -116,25 +99,19 @@ class DmCustomEffectsV2Test {
         assertDoesNotThrow(() -> DmEffectProtection.validate(before, dropped, "short"), "until: rest ends on a short rest");
     }
 
-    /**
-     * v2 slot grants change the track capacity as v1's hpSlots/stressSlots modifiers did (reconcileCapacity). Task M5: a stored v1
-     * instance's modifiers are not folded, as in the browser (v1 automation does not run).
-     */
+    /** Slot grants change the track capacity while the effect is held (reconcileCapacity). */
     @Test
-    void slotGrantsReconcileCapacityLikeV1Modifiers() throws Exception {
-        for (String version : List.of("v1", "v2")) {
-            int granted = version.equals("v2") ? 1 : 0;
-            ObjectNode sheet = sheet();
-            ((ArrayNode) sheet.path("effects")).add(fixtureCase("Blessing").path(version).deepCopy());
-            PassiveStatFold fold = FOLDS.apply(sheet);
-            DmCustomEffects.reconcileCapacity(sheet, kind -> (int) fold.total(List.of(kind)));
-            assertEquals(6 + granted, sheet.path("hp").path("slots").asInt(), version);
-            assertEquals(granted, sheet.path("capacityApplied").path("hp").asInt(), version);
-            ((ArrayNode) sheet.path("effects")).removeAll();
-            DmCustomEffects.reconcileCapacity(sheet, kind -> (int) FOLDS.apply(sheet).total(List.of(kind)));
-            assertEquals(6, sheet.path("hp").path("slots").asInt(), version);
-            assertFalse(sheet.has("capacityApplied"), version);
-        }
+    void slotGrantsReconcileCapacity() throws Exception {
+        ObjectNode sheet = sheet();
+        ((ArrayNode) sheet.path("effects")).add(fixtureCase("Blessing").path("v2").deepCopy());
+        PassiveStatFold fold = FOLDS.apply(sheet);
+        DmCustomEffects.reconcileCapacity(sheet, kind -> (int) fold.total(List.of(kind)));
+        assertEquals(7, sheet.path("hp").path("slots").asInt());
+        assertEquals(1, sheet.path("capacityApplied").path("hp").asInt());
+        ((ArrayNode) sheet.path("effects")).removeAll();
+        DmCustomEffects.reconcileCapacity(sheet, kind -> (int) FOLDS.apply(sheet).total(List.of(kind)));
+        assertEquals(6, sheet.path("hp").path("slots").asInt());
+        assertFalse(sheet.has("capacityApplied"));
     }
 
     /** A host-side lifecycle event never ends a v2 DM effect that has no end of its own; its uses only end through its state. */

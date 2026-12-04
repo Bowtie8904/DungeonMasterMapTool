@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.CatalogSources;
 import dmmt.online.automation.CatalogValidationException;
 import dmmt.online.automation.Diagnostic;
+import dmmt.online.automation.SourceAutomation;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -30,11 +31,10 @@ import java.util.regex.Pattern;
 
 /**
  * The maintained Daggerheart catalogs: reading, validation with file/entry context, learned-feature
- * identities and the DM's entry saves. Since task C1 each category is a folder with one file per entry
+ * identities and the DM's entry saves. each category is a folder with one file per entry
  * ({@link CatalogFolders}); every write is one entry file (plus the order in {@code _category.json}), atomic and rechecked
- * against that file's bytes. Task CE3: the DM saves an existing entry in place ({@link #overwriteEntry}, revision-checked,
- * with a backup of the replaced file) or as a new entry ({@link #createEntry}, which Customize copy uses); the one-time
- * automation v2 conversion of customized copies (task Q2, {@link #convertCopies}) keeps its own backups.
+ * against that file's bytes. The DM saves an existing entry in place ({@link #overwriteEntry}, revision-checked,
+ * with a backup of the replaced file) or as a new entry ({@link #createEntry}, which Customize copy uses).
  */
 final class CatalogFiles {
     static final List<String> CATEGORIES = List.of("ancestries", "armor", "classes", "communities",
@@ -98,7 +98,7 @@ final class CatalogFiles {
     }
 
     /**
-     * Reads one category fresh from disk (task C1: its folder, converting an old single file first). The document holds the
+     * Reads one category fresh from disk (its folder, converting an old single file first). The document holds the
      * combined envelope the compendium serves, its bytes and their revision; an old single file that cannot be converted is
      * read as it is (it is still served, but the app does not write to it).
      */
@@ -196,7 +196,7 @@ final class CatalogFiles {
     record Saved(String id, String file, String revision, String backup, Document document) { }
 
     /**
-     * Task CE3: one entry of any category as its file holds it, with that file's revision (sha256 of its bytes): the revision
+     * One entry of any category as its file holds it, with that file's revision (sha256 of its bytes): the revision
      * an overwrite must name.
      */
     static Entry readEntry(Path directory, String category, String id) throws IOException {
@@ -214,7 +214,7 @@ final class CatalogFiles {
     }
 
     /**
-     * Task CE3 "Save": replaces an existing entry in place, in its own file (file name and id unchanged). {@code revision} is the
+     * "Save": replaces an existing entry in place, in its own file (file name and id unchanged). {@code revision} is the
      * sha256 of the entry file the edit started from; a file changed since (another save, a direct edit) is refused (409). The
      * whole category is validated with the new entry first (the real validator; any error rejects the save with its
      * diagnostics). The previous file text is backed up to {@value #BACKUP_FOLDER}{@code /<category>/<stem>/<UTC time>.json}
@@ -324,7 +324,7 @@ final class CatalogFiles {
     }
 
     /**
-     * Task CE3 "Save as new": creates a separate entry from {@code entry} under {@code name}, which is required (trimmed, at most
+     * "Save as new": creates a separate entry from {@code entry} under {@code name}, which is required (trimmed, at most
      * {@value #MAX_NAME} characters) and must be unique in the category ignoring case (409 otherwise). The new id (and file
      * name) is derived from the name ({@link #idFromName}) with the C1 file-name rules ({@link CatalogFolders#stem}): an empty
      * result is {@code entry}, a Windows device name gets {@code _}, and an id or file name already taken (ignoring case) gets
@@ -391,7 +391,7 @@ final class CatalogFiles {
         return new String(sample, StandardCharsets.UTF_8).contains("\r\n") ? "\r\n" : "\n";
     }
 
-    /** Writes a backup of the bytes a catalog write is about to replace (task Q2). */
+    /** Writes a backup of the bytes a catalog write is about to replace. */
     @FunctionalInterface
     interface BackupWriter {
         void write(byte[] replaced) throws IOException;
@@ -460,118 +460,6 @@ final class CatalogFiles {
         }
     }
 
-    /** The most Customize copies one conversion request may name. */
-    static final int MAX_COPY_CONVERSIONS = 500;
-
-    /** The result of {@link #convertCopies}: the category after the writes and the IDs of the copies converted and refused. */
-    record CopyConversion(Document document, List<String> converted, List<String> refused) { }
-
-    /** Suffix of the exact entry file bytes before the first conversion of that entry (written once, never replaced). */
-    static final String ORIGINAL_BACKUP = ".v1-original.bak";
-    /** Suffix of the cumulative record of the v1 automation of every conversion of that entry. */
-    static final String COPIES_BACKUP = ".v1-copies.bak";
-
-    /**
-     * Task Q2: replaces the v1 automation of Customize-copy entries ({@code variantOf}) with the v2 automation the DM compendium
-     * converted (the host has no v1 converter; {@code customized-copies.ts} converts each copy whole, as the catalog rewrite and
-     * the browser's on-load conversion do). Only the named copies' {@code automation} changes, and only when the category still
-     * has {@code revision}. A copy that no longer holds the v1 automation the conversion started from ({@code from}, compared as
-     * JSON values: numbers by value, so {@code 2.0} equals {@code 2}) is refused alone and stays v1; when every named copy is
-     * refused, nothing is written (409). The result is validated as every catalog write is (the new v2 blocks by the v2
-     * validator).
-     *
-     * <p>Task C1: each copy is its own entry file, replaced atomically on its own (its bytes rechecked right before the move, so
-     * an edit of that file since the read refuses that copy alone). Two backups beside each converted entry file, never read as
-     * entries (not {@code *.json}): the exact bytes before its first conversion ({@code <stem>.json}{@value #ORIGINAL_BACKUP},
-     * written once; rename it back to restore the copy), and the v1 automation of every conversion of it
-     * ({@code <stem>.json}{@value #COPIES_BACKUP}, a cumulative JSON record that only grows). Both are flushed to disk before the
-     * entry file is replaced, from the bytes actually replaced.
-     */
-    static CopyConversion convertCopies(Path directory, String category, String revision, JsonNode conversions) throws IOException {
-        synchronized (CatalogFolders.LOCK) {
-            requireCopyable(category);
-            CatalogFolders.Read read = folder(directory, category);
-            CatalogFolders.Assembled before = writable(category, read);
-            if (!before.revision().equals(revision))
-                throw new Rejected(409, "The " + category + " catalog changed since the conversion was prepared. Reload the compendium.");
-            if (!conversions.isArray() || conversions.isEmpty() || conversions.size() > MAX_COPY_CONVERSIONS)
-                throw new Rejected(400, "Name between 1 and " + MAX_COPY_CONVERSIONS + " customized copies to convert.");
-            ObjectNode file = before.file().deepCopy();
-            com.fasterxml.jackson.databind.node.ArrayNode entries = file.withArray("entries");
-            java.util.TreeMap<Integer, ObjectNode> changed = new java.util.TreeMap<>();
-            java.util.Map<Integer, ObjectNode> originals = new java.util.HashMap<>();
-            java.util.Set<Integer> named = new java.util.HashSet<>();
-            List<String> refused = new ArrayList<>();
-            for (JsonNode conversion : conversions) {
-                String id = conversion.path("id").asText("");
-                int index = -1;
-                for (int i = 0; i < entries.size() && index < 0; i++)
-                    if (!id.isEmpty() && id.equals(entries.get(i).path("id").asText())) index = i;
-                if (index < 0) throw new Rejected(400, "The " + category + " catalog has no entry \"" + id + "\" to convert.");
-                if (!(entries.get(index) instanceof ObjectNode entry) || entry.path("variantOf").asText("").isBlank())
-                    throw new Rejected(400, "Only customized copies (variantOf) are converted: \"" + id + "\" is a maintained entry. Edit "
-                            + category + "/" + before.stems().get(index) + ".json directly.");
-                if (!named.add(index)) throw new Rejected(400, "\"" + id + "\" is named more than once.");
-                if (nestedAutomation(entry))
-                    throw new Rejected(400, "\"" + id + "\" has nested automation sources; a customized copy converts only as a whole entry.");
-                if (!(conversion.get("automation") instanceof ObjectNode automation) || !CatalogSources.isV2(automation))
-                    throw new Rejected(400, "The converted automation of \"" + id + "\" must be a v2 block (with rules).");
-                JsonNode current = entry.get("automation");
-                if (current == null || !current.isObject() || CatalogSources.isV2(current) || !sameJson(current, conversion.get("from"))) {
-                    refused.add(id);
-                    continue;
-                }
-                originals.put(index, MAPPER.createObjectNode().put("id", id).put("name", entry.path("name").asText())
-                        .put("variantOf", entry.path("variantOf").asText()).put("revision", revision).set("automation", current.deepCopy()));
-                ObjectNode replaced = entry.deepCopy();
-                replaced.set("automation", automation.deepCopy());
-                entries.set(index, replaced);
-                changed.put(index, replaced);
-            }
-            if (changed.isEmpty())
-                throw new Rejected(409, "The " + category + " catalog: " + String.join(", ", refused) + " changed since the conversion was prepared. Reload the compendium.");
-            validate(file, category);
-            // Every backup record must be readable before the first entry file is replaced.
-            for (var change : changed.entrySet()) {
-                String entryName = before.stems().get(change.getKey()) + ".json";
-                copiesRecord(read.path().resolve(entryName + COPIES_BACKUP), category + "/" + entryName, MAPPER.createArrayNode());
-            }
-            List<String> converted = new ArrayList<>();
-            List<String> kept = new ArrayList<>();
-            for (var change : changed.entrySet()) {
-                String stem = before.stems().get(change.getKey());
-                String entryName = stem + ".json";
-                byte[] old = before.entries().get(stem);
-                String id = change.getValue().path("id").asText();
-                byte[] bytes = entryText(old, change.getValue());
-                if (bytes.length - old.length + before.bytes().length > MAX_BYTES) throw new Rejected(413, tooLarge(category));
-                Path target = read.path().resolve(entryName);
-                Path original = target.resolveSibling(entryName + ORIGINAL_BACKUP);
-                Path copies = target.resolveSibling(entryName + COPIES_BACKUP);
-                com.fasterxml.jackson.databind.node.ArrayNode record = MAPPER.createArrayNode().add(originals.get(change.getKey()));
-                try {
-                    replaceFile(target, CampaignStore.sha256(old), bytes, category + "/" + entryName + " changed while the conversion was being saved.",
-                            replacedBytes -> {
-                                if (!Files.exists(original)) writeDurably(original, replacedBytes, false);
-                                writeDurably(copies, copiesRecord(copies, category + "/" + entryName, record), true);
-                            });
-                    converted.add(id);
-                } catch (Rejected e) {
-                    // This entry file changed since the read: it alone stays v1; the copies already written stay converted.
-                    if (e.status() != 409) throw e;
-                    kept.add(id);
-                }
-            }
-            refused.addAll(kept);
-            if (converted.isEmpty())
-                throw new Rejected(409, "The " + category + " catalog: " + String.join(", ", refused) + " changed since the conversion was prepared. Reload the compendium.");
-            LOG.info("Converted " + converted.size() + " customized cop" + (converted.size() == 1 ? "y" : "ies") + " in the " + category
-                    + " catalog to automation v2; the v1 copies are kept beside each entry file (" + ORIGINAL_BACKUP + ", " + COPIES_BACKUP + ")."
-                    + (refused.isEmpty() ? "" : " Changed since prepared, left v1: " + String.join(", ", refused) + "."));
-            return new CopyConversion(read(directory, category), converted, refused);
-        }
-    }
-
     /** An entry file's new text in the style of its old one (indentation unit and line break), with a final line break. */
     static byte[] entryText(byte[] old, JsonNode entry) throws IOException {
         String text = new String(old, StandardCharsets.UTF_8);
@@ -579,66 +467,6 @@ final class CatalogFiles {
         Matcher indent = Pattern.compile("\\n([ \\t]+)\\S").matcher(text);
         String unit = indent.find() ? indent.group(1).contains("\t") ? "\t" : indent.group(1) : " ";
         return CatalogFolders.entryBytes(entry, unit, linefeed);
-    }
-
-    /**
-     * The cumulative v1-copies record with {@code added} appended (each copy's v1 automation once). An unreadable existing record
-     * fails the conversion instead of being replaced, so no recorded v1 copy is ever lost.
-     */
-    private static byte[] copiesRecord(Path path, String name, com.fasterxml.jackson.databind.node.ArrayNode added) throws IOException {
-        ObjectNode record;
-        if (Files.exists(path)) {
-            JsonNode existing;
-            try {
-                existing = MAPPER.readTree(Files.readAllBytes(path));
-            } catch (JsonProcessingException e) {
-                existing = null;
-            }
-            if (!(existing instanceof ObjectNode object) || !object.path("copies").isArray())
-                throw new Rejected(409, path.getFileName() + " is not a readable v1-copies record. Move it aside, then reload the compendium.");
-            record = object;
-        } else {
-            record = MAPPER.createObjectNode().put("format", "dmmap-daggerheart-v1-copies").put("file", name)
-                    .put("note", "Task Q2: the v1 automation of the customized copy " + name
-                            + " each time it was converted to v2. To restore it, put its automation back into the entry file.");
-            record.putArray("copies");
-        }
-        com.fasterxml.jackson.databind.node.ArrayNode list = (com.fasterxml.jackson.databind.node.ArrayNode) record.get("copies");
-        for (JsonNode copy : added) {
-            boolean known = false;
-            for (JsonNode existing : list)
-                known |= existing.path("id").equals(copy.path("id")) && sameJson(existing.path("automation"), copy.path("automation"));
-            if (!known) list.add(copy);
-        }
-        return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(record);
-    }
-
-    /** JSON value equality: objects by key set and values, arrays in order, numbers by numeric value (2.0 == 2 == 2e0). */
-    static boolean sameJson(JsonNode a, JsonNode b) {
-        if (a == null || b == null) return a == b;
-        if (a.isNumber() && b.isNumber()) return a.decimalValue().compareTo(b.decimalValue()) == 0;
-        if (a.isObject() && b.isObject()) {
-            if (a.size() != b.size()) return false;
-            var fields = a.fieldNames();
-            while (fields.hasNext()) {
-                String field = fields.next();
-                if (!b.has(field) || !sameJson(a.get(field), b.get(field))) return false;
-            }
-            return true;
-        }
-        if (a.isArray() && b.isArray()) {
-            if (a.size() != b.size()) return false;
-            for (int i = 0; i < a.size(); i++) if (!sameJson(a.get(i), b.get(i))) return false;
-            return true;
-        }
-        return a.getNodeType() == b.getNodeType() && a.equals(b);
-    }
-
-    private static boolean nestedAutomation(JsonNode entry) {
-        for (String list : List.of("features", "spells"))
-            for (JsonNode child : entry.path(list))
-                if (child.has("automation") || nestedAutomation(child)) return true;
-        return false;
     }
 
     /** Character offsets [start, end) of each element of the top-level "entries" array. */
@@ -679,17 +507,17 @@ final class CatalogFiles {
     }
 
     /**
-     * Validates one catalog file. The v1 checks run first and are unchanged for version-1 envelopes. Then automation
-     * v2 validation follows the TypeScript mixed loader: in a version-1 envelope only the explicit v2 sources
-     * ({@code automation.rules}) are validated, so v1 envelopes and v1 sources keep exactly the old host checks; a
-     * version-2 envelope is validated in full and may not contain v1 sources. With the file's {@code bytes}, duplicate
-     * JSON keys are rejected where that validation applies. The host still interprets only v1 automation.
+     * Validates one catalog file. The entry checks run first: envelope, ids, names, category fields, and a refusal of any
+     * leftover version-1 automation source ({@link SourceAutomation#legacyProblem}). Then automation v2 validation follows the
+     * TypeScript loader: in a version-1 envelope only the explicit v2 sources ({@code automation.rules}) are validated; a
+     * version-2 envelope is validated in full. With the file's {@code bytes}, duplicate JSON keys are rejected where that
+     * validation applies.
      */
     static void validate(ObjectNode file, String category, byte[] bytes) {
         String name = category + ".json";
         JsonNode version = file.path("version");
         boolean v2 = version.isNumber() && version.doubleValue() == 2;
-        // A version-1 envelope keeps the historical lenient check (asInt), so existing files keep loading.
+        // A version-1 envelope's version is read leniently (asInt), as the browser reads it.
         if (!"dmmap-daggerheart".equals(file.path("format").asText()) || !v2 && version.asInt() != 1
                 || !category.equals(file.path("category").asText()))
             throw new Rejected(400, name + ": expected \"format\": \"dmmap-daggerheart\", \"version\": 1 or 2 and \"category\": \""
@@ -824,13 +652,15 @@ final class CatalogFiles {
         validateTree(entry, "", 0);
     }
 
-    /** {@code path} is "" for the entry itself, otherwise a dot-prefixed field path such as ".automation.actions[]". */
+    /**
+     * Structural checks of an entry and its nested sources. {@code path} is "" for the entry itself, otherwise a dot-prefixed
+     * field path such as ".features[]". An {@code automation} of the entry or of a nested feature or spell must be a v2 group
+     * (with {@code rules}, checked by the automation v2 validator) or empty; anything else is a leftover version-1 source.
+     */
     private static void validateTree(JsonNode node, String path, int depth) {
         if (depth > 40) throw new Rejected(400, "Automation nesting is too deep at " + path.substring(1) + ".");
         if (node.isObject()) {
-            boolean namedMap = path.matches(".*\\.(cost|extraBenefitCost|usesOverrides|diceByLevel|diceByFeature|maxByLevel|traitBonusByFeature|maxBenefitsByFeature|actionBenefits)$");
-            boolean ruleFields = !namedMap && (depth == 0 || path.contains(".automation")
-                    || path.endsWith(".features[]") || path.endsWith(".spells[]"));
+            boolean source = SOURCE_PATH.matcher(path).matches();
             String where = path.isEmpty() ? "" : path.substring(1) + ".";
             var fields = node.fields();
             while (fields.hasNext()) {
@@ -840,31 +670,15 @@ final class CatalogFiles {
                 if ("_editorOriginal".equals(key)) continue;
                 if (List.of("__proto__", "prototype", "constructor").contains(key))
                     throw new Rejected(400, where + key + " uses a reserved field name.");
-                if (ruleFields && "automation".equals(key) && !value.isObject())
-                    throw new Rejected(400, where + "automation must be a group.");
-                // v2 sources are checked by the automation v2 validator, not by the v1 field rules below.
-                if ("automation".equals(key) && SOURCE_PATH.matcher(path).matches() && CatalogSources.isV2(value)) continue;
-                if (ruleFields && "tokenLightSettings".equals(key)) {
-                    try {
-                        ActorEquipmentLights.validateSettings(value);
-                    } catch (IllegalArgumentException ex) {
-                        throw new Rejected(400, (path.isEmpty() ? "" : path.substring(1) + ": ") + ex.getMessage());
-                    }
+                if (source && "automation".equals(key)) {
+                    if (!value.isObject()) throw new Rejected(400, where + "automation must be a group.");
+                    if (SourceAutomation.of(value).isLegacy())
+                        throw new Rejected(400, where + "automation: " + SourceAutomation.legacyProblem(node.path("name").asText(null)));
+                    continue;
                 }
-                if (ruleFields && List.of("actions", "steps", "modifiers", "resources", "rollOptions", "rollTriggers", "features", "spells",
-                        "mitigation", "stances", "beastforms", "manual", "domains", "grantsFeatures").contains(key)
-                        && !("features".equals(key) && path.endsWith(".hybrid")) && !value.isArray())
+                if (source && List.of("actions", "steps", "modifiers", "resources", "rollOptions", "rollTriggers", "features", "spells",
+                        "mitigation", "stances", "beastforms", "manual", "domains", "grantsFeatures").contains(key) && !value.isArray())
                     throw new Rejected(400, where + key + " must be a list.");
-                if (ruleFields && List.of("actions", "rollOptions", "rollTriggers", "resources").contains(key) && value.isArray())
-                    for (JsonNode child : value) {
-                        if (!child.isObject()) throw new Rejected(400, where + key + " items must be groups.");
-                        text(child, where + key + "[].", "id"); text(child, where + key + "[].", "label");
-                    }
-                if (ruleFields && "op".equals(key)) oneOf(node, where, "op", "clear", "gain", "mark", "effect");
-                if (ruleFields && "uses".equals(key) && !"source".equals(value.asText())) {
-                    object(node, where, key); integer(value, where + "uses.", "max", 1, 1000);
-                    oneOf(value, where + "uses.", "per", "shortRest", "longRest", "rest", "scene", "session");
-                }
                 validateTree(value, path + "." + key, depth + 1);
             }
         } else if (node.isArray()) {

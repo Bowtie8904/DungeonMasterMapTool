@@ -176,7 +176,7 @@ public final class OnlineSessionServer {
     private final AssetRegistry assets;
     private final Host host;
     private final LoginRateLimiter limiter;
-    /** Task TX2c: the hosting session's texts, read once when hosting starts (TextCatalog.current while it hosts, GET /api/texts). */
+    /** The hosting session's texts, read once when hosting starts (TextCatalog.current while it hosts, GET /api/texts). */
     private volatile TextCatalog texts;
     private final SecureRandom secureRandom = new SecureRandom();
     private final String dmCompendiumToken = java.util.UUID.randomUUID() + "-" + java.util.UUID.randomUUID();
@@ -292,7 +292,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task DC2: the DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
+     * The DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
      * dropped on stop; only loopback connections that present it are accepted. Its connections are kept apart from
      * {@link #clients}: they are no player, so they never count for the roster, {@code maxPlayers} or login claims.
      */
@@ -356,9 +356,9 @@ public final class OnlineSessionServer {
         if (app != null) {
             return;
         }
-        // Task TX2a/TX2c: the shared texts file of the catalog folder must be valid before hosting starts; an invalid file is
+        // The shared texts file of the catalog folder must be valid before hosting starts; an invalid file is
         // reported here (TextCatalog.InvalidTexts names the file), never replaced by wording in code. A folder without one gets a
-        // copy of the shipped file (user decision 2026-12-04, logged). Without a catalog folder (none configured or created) hosting
+        // copy of the shipped file. Without a catalog folder (none configured or created) hosting
         // runs without catalogs and with the shipped texts. The texts are read once here: the host's phrases and GET /api/texts use
         // this snapshot for the whole session, so the host and every page agree; edits count from the next hosting start.
         TextCatalog snapshot = TextCatalog.forHosting(host.compendiumDirectory());
@@ -424,7 +424,6 @@ public final class OnlineSessionServer {
         javalin.get("/api/compendium/{category}", this::handleCompendiumCategory);
         javalin.get("/api/dm/compendium/actors", this::handleDmCompendiumActors);
         javalin.get("/api/dm/catalog/{category}", this::handleCatalogCopy);
-        javalin.post("/api/dm/catalog/{category}/convert", this::handleCatalogCopyConversion);
         javalin.post("/api/dm/catalog/{category}/entries", ctx -> handleCatalogEntry(ctx, "create"));
         javalin.get("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "read"));
         javalin.put("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "overwrite"));
@@ -621,7 +620,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task CE3: the hosting DM's entry saves (any category). {@code read}: {@code GET .../entries/{id}} returns
+     * The hosting DM's entry saves (any category). {@code read}: {@code GET .../entries/{id}} returns
      * {@code {id, file, revision, entry}}, the revision being the sha256 of the entry file. {@code overwrite}:
      * {@code PUT .../entries/{id}} with {@code {revision, entry}} replaces the entry in its file (same id; 409 when the file
      * changed since that revision; 400 with {@code diagnostics} when the validator rejects it) after backing the old file up.
@@ -682,61 +681,19 @@ public final class OnlineSessionServer {
         }
     }
 
-    /**
-     * Task Q2: the DM compendium's one-time automation v2 conversion of customized copies (CatalogFiles.convertCopies). Hosting
-     * DM only, like Customize copy; every client then reloads the compendium, so both runtimes read the converted copies.
-     */
-    private synchronized void handleCatalogCopyConversion(Context ctx) {
-        if (!requireDmCompendium(ctx)) return;
-        ctx.header("Cache-Control", "no-store");
-        String category = ctx.pathParam("category");
-        try {
-            if (ctx.bodyAsBytes().length > CatalogFiles.MAX_BYTES) {
-                json(ctx, 413, errorBody("The conversion request is too large."));
-                return;
-            }
-            JsonNode request;
-            try {
-                request = MAPPER.readTree(ctx.body());
-            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-                throw new CatalogFiles.Rejected(400, "Invalid conversion request JSON.");
-            }
-            if (request == null || !request.path("revision").isTextual() || !request.path("conversions").isArray())
-                throw new CatalogFiles.Rejected(400, "Specify the conversions and the catalog file revision.");
-            CatalogFiles.CopyConversion result;
-            try {
-                result = CatalogFiles.convertCopies(host.compendiumDirectory(), category,
-                        request.path("revision").asText(), request.path("conversions"));
-            } finally {
-                hostCatalog.invalidate(host.compendiumDirectory(), category);
-            }
-            broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
-            ObjectNode response = MAPPER.createObjectNode().put("revision", result.document().revision());
-            result.converted().forEach(response.putArray("converted")::add);
-            result.refused().forEach(response.putArray("refused")::add);
-            json(ctx, 200, response);
-        } catch (CatalogFiles.Rejected e) {
-            json(ctx, e.status(), errorBody(e.getMessage()));
-        } catch (IOException e) {
-            json(ctx, 500, errorBody("Could not read or atomically update the " + category
-                    + " catalog. Check that the Daggerheart data folder is writable."));
-        }
-    }
-
     private void refreshCatalogSheet(ObjectNode sheet) throws IOException {
         refreshCatalogSheet(sheet, null);
     }
 
     /**
-     * Task R2 (P4 carried item 2): the catalog copy is the source of truth for every source the catalog indexes, so the
-     * sheet-scope reads (stat totals, save checks) and the action-scope reads ({@link #sourceAutomation}) of one source never
-     * see different versions. {@code CatalogSheets} already refreshes linked rows; a row it does not refresh (no catalog link,
-     * a renamed or hand-added row) whose stored copy differs from the catalog copy while either of them is v2 takes the
-     * catalog copy. Two differing v1 copies are left as they are (pre-R2 behaviour: v1 totals do not change), custom
-     * inventory rows keep their own automation, and a linked row keeps an override CatalogSheets kept on a version switch
-     * (task G3g's explicit token-light overrides): its totals then read that override while actions read the catalog copy.
+     * The catalog copy is the source of truth for every source the catalog indexes, so the sheet-scope reads (stat totals,
+     * save checks) and the action-scope reads ({@link #sourceAutomation}) of one source never see different automation.
+     * {@code CatalogSheets} already refreshes linked rows; a row it does not refresh (no catalog link, a renamed or hand-added
+     * row) whose stored copy differs from the catalog copy takes the catalog copy. Custom inventory rows keep their own
+     * automation, and a linked row keeps an override CatalogSheets kept (explicit token-light overrides): its totals then read
+     * that override while actions read the catalog copy. {@code snapshot} is the hydration's one catalog snapshot (outside a
+     * sheet operation each catalogs() call reads every file).
      */
-    /** {@code snapshot}: the hydration's one catalog snapshot (outside a sheet operation each catalogs() call reads every file). */
     private static void preferCatalogCopies(ObjectNode sheet, HostCatalog.Snapshot snapshot) {
         preferCatalogCopies(sheet, (key, name) -> {
             try {
@@ -755,15 +712,14 @@ public final class OnlineSessionServer {
             JsonNode values = sheet.path(row[0]);
             for (JsonNode entry : values.isArray() ? values : values.isObject() ? List.of(values) : List.<JsonNode>of()) {
                 // Rows CatalogSheets links to a catalog entry follow its rules (an override is kept whole on a version switch).
-                // Task Z1: a linked grant's item is named after the card that created it, never a copy of it.
+                // A linked grant's item is named after the card that created it, never a copy of it.
                 if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")
                         || object.has("catalog") || object.has(LinkedGrants.ITEM)) continue;
                 String name = object.path("name").asText("");
                 JsonNode catalog = catalogCopy.apply(row[1] + ":" + name, name);
                 if (catalog == null || !catalog.isObject()) continue;
                 JsonNode stored = object.get("automation");
-                boolean v2 = SourceAutomation.of(catalog).isV2() || SourceAutomation.of(stored).isV2();
-                if (v2 && (stored == null || !dmmt.online.automation.Js.deepEqual(stored, catalog)))
+                if (stored == null || !dmmt.online.automation.Js.deepEqual(stored, catalog))
                     object.set("automation", catalog.deepCopy());
             }
         }
@@ -771,10 +727,6 @@ public final class OnlineSessionServer {
 
     /** Refreshes the sheet's catalog rows; returns the learned features it lost because the GM removed them from their entry. */
     private List<RemovedFeatures.Removed> refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
-        // Task Q2: saved v1 DM effects that convert become their v2 instances in every hydrated copy and in every saved sheet
-        // (a compact save patches the raw stored sheet), so the host, the browser (which loads the hydrated sheet) and the DM
-        // effect protection always see the same instance. Deterministic and cached; the stored file converges on its next save.
-        DmCustomEffects.migrateStored(sheet);
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || !java.nio.file.Files.isDirectory(directory)) {
             return SheetReferences.resolve(sheet, List.of());
@@ -782,7 +734,7 @@ public final class OnlineSessionServer {
         HostCatalog.Snapshot snapshot = catalogs();
         List<RemovedFeatures.Removed> removed = snapshot.refresh(sheet, previous);
         preferCatalogCopies(sheet, snapshot);
-        // Task TX3c: an effect applied before its definition declared its party grant takes it from the catalog copy.
+        // An effect applied before its definition declared its party grant takes it from the catalog copy.
         PartyGrants.migrateStored(sheet, snapshot::automation);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
@@ -792,8 +744,8 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(borrowed.path("card").path("name").asText());
                 if (definition == null) { CopycatCards.clear(sheet, card); continue; }
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
-                // The copied card's Banish difficulty is card data (v1 field; a v2 card migrates it into its saved state,
-                // task N2): it is kept whatever the automation version, never dropped.
+                // The copied card's Banish difficulty is card data (a v2 card also keeps it in its saved state):
+                // it is kept whatever the automation version, never dropped.
                 if (borrowed.path("card").has("banishDifficulty"))
                     canonical.set("banishDifficulty", borrowed.path("card").get("banishDifficulty"));
                 borrowed.set("card", canonical);
@@ -824,7 +776,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task R3: a character saved before its rows had instance IDs now holds v2 catalog copies (including a Copycat card's
+     * A character saved before its rows had instance IDs now holds v2 catalog copies (including a Copycat card's
      * borrowed card, swapped in above); host folds skip a v2 source without one. Assign them exactly as the browser will
      * (deterministic), so host stat reads work at once.
      */
@@ -1911,8 +1863,8 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task TX2a: the shared texts file ({@code texts.json} of the catalog folder, validated by {@link TextCatalog}) for players, the
-     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. Task TX2c: the session's snapshot the host itself
+     * The shared texts file ({@code texts.json} of the catalog folder, validated by {@link TextCatalog}) for players, the
+     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. The session's snapshot the host itself
      * uses (read when hosting started), so pages and host agree for the whole session.
      */
     private void handleTexts(Context ctx) {
@@ -2247,7 +2199,7 @@ public final class OnlineSessionServer {
         sheetChanged(actorId, null);
     }
 
-    /** {@link #sheetChanged(String)} with the sheet just saved, when the caller has it (task K7: no read of the store). */
+    /** {@link #sheetChanged(String)} with the sheet just saved, when the caller has it (no read of the store). */
     private synchronized void sheetChanged(String actorId, JsonNode saved) {
         Campaign.Actor actor = campaign.actor(actorId);
         if (actor == null) return;
@@ -2267,7 +2219,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task K7: the host-linked copies of the campaign's party members by actor ID, kept in memory while clients are connected
+     * The host-linked copies of the campaign's party members by actor ID, kept in memory while clients are connected
      * (built from the store when the first client joins) and updated from each saved sheet.
      */
     private final Map<String, ObjectNode> linkedCopies = new java.util.LinkedHashMap<>();
@@ -2286,11 +2238,11 @@ public final class OnlineSessionServer {
                 if (stored == null) return null;
                 sheet = MAPPER.readTree(stored);
             }
-            // Task K8: a sheet without character data (one an effect started, selectTargets "anyActor") gets no copy, so the sheet knows
+            // A sheet without character data (one an effect started, selectTargets "anyActor") gets no copy, so the sheet knows
             // the character by identity only and offers it to anyActor alone, not as a party or allActors member.
             if (!LinkedActors.hasCharacter(sheet)) return null;
             ObjectNode copy = LinkedActors.snapshot(actor.getId(), actor.getName(), sheet);
-            // Task Z5: the character's spent limited uses (restoreUse), as v1 Invigoration's listing named them. They go only to the
+            // The character's spent limited uses (restoreUse). They go only to the
             // character's own player and to players of a character that can restore a use (linkedActorsMessage).
             copy.set("spentUses", linkedSpentUses(sheet));
             if (holdsRestoreUse(sheet)) linkedRestorers.add(actor.getId());
@@ -2301,11 +2253,11 @@ public final class OnlineSessionServer {
         }
     }
 
-    /** Task Z5: the party members whose sheet holds a source with a {@code restoreUse} step (they see every copy's spent uses). */
+    /** The party members whose sheet holds a source with a {@code restoreUse} step (they see every copy's spent uses). */
     private final Set<String> linkedRestorers = new java.util.HashSet<>();
 
     /**
-     * Task Z5: whether a sheet holds a source that declares a {@code restoreUse} step: in its own automation, or in the catalog
+     * Whether a sheet holds a source that declares a {@code restoreUse} step: in its own automation, or in the catalog
      * automation of one of its domain cards (a stored sheet may keep a catalog card's automation as a reference).
      */
     private boolean holdsRestoreUse(JsonNode sheet) {
@@ -2323,13 +2275,13 @@ public final class OnlineSessionServer {
         return false;
     }
 
-    /** Task Z5: the most spent limited uses a host-linked copy lists. */
+    /** The most spent limited uses a host-linked copy lists. */
     static final int MAX_LINKED_SPENT_USES = 200;
 
     /**
-     * Task Z5: the spent limited uses of a sheet as Invigoration lists them (`splendorLimitedFeature`: the v2 counters of a rest,
+     * The spent limited uses of a sheet as Invigoration lists them (`splendorLimitedFeature`: the v2 counters of a rest,
      * scene or session period, with the source's name, the uses spent and their maximum), without the text. A use of a DM-managed
-     * effect is left out, so no player learns that effect's name. Task M3: v1 {@code usage} entries are no longer listed.
+     * effect is left out, so no player learns that effect's name. Entries of the legacy {@code usage} map are not listed.
      */
     private ArrayNode linkedSpentUses(JsonNode sheet) {
         ArrayNode out = MAPPER.createArrayNode();
@@ -2367,7 +2319,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task K7: after a change of an actor's sheet every client gets the full set of copies under one outbox key, so a newer set
+     * After a change of an actor's sheet every client gets the full set of copies under one outbox key, so a newer set
      * replaces one still queued and a burst of saves queues one message per connection. Runs under the server lock, as the set a
      * joining client gets (onConnect), so no older copy can follow a newer one.
      */
@@ -2390,7 +2342,7 @@ public final class OnlineSessionServer {
     private static final String LINKED_ACTORS_KEY = "linkedActors";
 
     /**
-     * Task K7: the full set of host-linked copies (on joining and after each sheet change) for the player {@code playerId}. Task Z5: a
+     * The full set of host-linked copies (on joining and after each sheet change) for the player {@code playerId}. A
      * copy's spent uses are kept for the character's own player and, when the player has a character that can restore a use
      * ({@code restoreUse}), for every copy; otherwise they are left out.
      */
@@ -2452,7 +2404,7 @@ public final class OnlineSessionServer {
         return deathSources(sheet, new ArrayList<>());
     }
 
-    /** Task RD4: the death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
+    /** The death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
     private List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
         java.nio.file.Path directory = host.compendiumDirectory();
         HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
@@ -2462,7 +2414,7 @@ public final class OnlineSessionServer {
         if (copycat != null && copycat.path("borrowedCard").isObject()) {
             String name = copycat.path("borrowedCard").path("card").path("name").asText();
             String key = "card:Copycat/" + name;
-            // Task RD4: a borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
+            // A borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
             String instance = copycat.path("instanceId").asText("");
             DeathMoves.Source borrowed = DeathMoves.source(key, name, featureSource(sheet, key).path("automation"), copycat, "domain-cards",
                     instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
@@ -2473,11 +2425,11 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The sheet's death-move sources other than Copycat's borrowed card, read as before R2 (P4 carried item 3): with a
+     * The sheet's death-move sources other than Copycat's borrowed card, read this way: with a
      * compendium folder only the catalog copy counts, found by name in file order ({@code catalogByName}, null without a
      * folder, when the stored copy is read), so a hand-added row's stored {@code deathMove} does not count. The copy is read
-     * through the P4 accessor: (task RD4) a v2 copy's death-move declaration, which wins over a stored copy as any catalog copy
-     * does ({@link DeathMoves#source}; an invalid v2 copy or, task M3, a v1 copy is left out with its problem).
+     * through SourceAutomation: a v2 copy's death-move declaration, which wins over a stored copy as any catalog copy
+     * does ({@link DeathMoves#source}; an invalid v2 copy or a leftover version-1 copy is left out with its problem).
      */
     static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName) {
         return deathSources(sheet, catalogByName, new ArrayList<>());
@@ -2676,15 +2628,15 @@ public final class OnlineSessionServer {
         copiedSources.add(embedded);
         embedded.path("spells").forEach(copiedSources::add);
         // A v2 copied card's pools need no seeding: the fold reads an absent `Copycat/<card>/<pool>` value as the declaring
-        // resource's initial value (PassiveStatFold.poolValue). Task M3: a copied card still in v1 form fails visibly.
+        // resource's initial value (PassiveStatFold.poolValue). A copied card with leftover version-1 automation fails visibly.
         for (JsonNode copiedSource : copiedSources)
             SourceAutomation.of(copiedSource.path("automation")).requireCurrent(copiedSource.path("name").asText(""));
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
     }
 
     /**
-     * Task J3: a v2 batch's {@code borrowCard} operation. The card row is the acting character's own Copycat (the key names its
-     * instance ID); the lender and the card are checked against the host's own sheets and catalog, as v1's action does, and the
+     * A v2 batch's {@code borrowCard} operation. The card row is the acting character's own Copycat (the key names its
+     * instance ID); the lender and the card are checked against the host's own sheets and catalog, and the
      * level the browser charged for must be the catalog's. The batch's own operations pay for it and spend its use.
      */
     private void applyBorrowing(Campaign.Actor borrower, ObjectNode sheet, AutomationBatch.Borrowing borrowing) throws IOException {
@@ -2708,8 +2660,8 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task I6: a v2 batch's {@code replaceAncestry} operation, applied with the served ancestry catalog as the browser's
-     * {@code replaceAncestry} applies it (v1 Shapeshifter); rows it adds get instance IDs as a hydration assigns them.
+     * A v2 batch's {@code replaceAncestry} operation, applied with the served ancestry catalog as the browser's
+     * {@code replaceAncestry} applies it; rows it adds get instance IDs as a hydration assigns them.
      */
     private void applyAncestryChange(String actorId, ObjectNode sheet, AutomationBatch.AncestryChange change) throws IOException {
         JsonNode document = host.compendiumDirectory() == null ? null : catalogs().document("ancestries");
@@ -2737,8 +2689,8 @@ public final class OnlineSessionServer {
                 if (!actor.getId().equals(caster.getId()))
                     allies.addObject().put("actorId", actor.getId()).put("actorName", actor.getName())
                             .put("hp", DeathMoves.recoverableHp(sheet));
-                // Task K7 (the R2 carried item): a v2 source keeps its uses in its saved automation state, listed by its counters
-                // (task M3: v1 `usage` entries are no longer listed).
+                // A v2 source keeps its uses in its saved automation state, listed by its counters
+                // (entries of the legacy `usage` map are not listed).
                 for (String key : SplendorActions.v2CounterKeys(sheet)) {
                     ObjectNode feature = splendorLimitedFeature(sheet, key);
                     if (feature != null) {
@@ -2809,8 +2761,8 @@ public final class OnlineSessionServer {
                 return;
             }
 
-            // Task G3b2: a claim of another character's chat benefit, checked as v1 checks a claim and recorded on the report. It is
-            // checked first, so a disabled or sheetless inviting character is refused with v1's message, not as a missing target.
+            // A claim of another character's chat benefit, checked and recorded on the report. It is
+            // checked first, so a disabled or sheetless inviting character is refused with the claim's own message, not as a missing target.
             ClaimContext claim = request.has("claim") ? claimContext(request, sourceActor) : null;
             Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
             changedSheets.put(actorId, storedSheet(actorId));
@@ -2820,8 +2772,8 @@ public final class OnlineSessionServer {
                 if (target == null || target.isDisabled())
                     throw new AutomationBatch.Rejection(403, "Choose an active character as the workflow target.", actorId);
                 String stored = store.loadSheet(c.getId(), targetId);
-                // Task K8: an actor without a saved sheet (an NPC token, a selectTargets "anyActor" target) can receive effects, which
-                // start its sheet as v1's host did (storedSheet); nothing else can change it.
+                // An actor without a saved sheet (an NPC token, a selectTargets "anyActor" target) can receive effects, which
+                // start its sheet (storedSheet); nothing else can change it.
                 if (stored == null && effectsOnly(request, targetId)) {
                     changedSheets.put(targetId, MAPPER.createObjectNode());
                     continue;
@@ -2830,8 +2782,8 @@ public final class OnlineSessionServer {
                     throw new AutomationBatch.Rejection(403, "The target character has no saved sheet and cannot be changed.", actorId);
                 changedSheets.put(targetId, hydrateSheet(targetId, stored));
             }
-            // Task K8: an effect the caster holds on one character at a time (stacking replaceSourceEverywhere, v1 exclusiveSource)
-            // leaves every active character's saved sheet, as v1's host swept every actor: the sheets that hold one join the batch,
+            // An effect the caster holds on one character at a time (stacking replaceSourceEverywhere)
+            // leaves every active character's saved sheet: the sheets that hold one join the batch,
             // which removes it there (AutomationBatch.removeCasterEffects).
             List<String[]> everywhere = replacedEverywhere(request);
             if (!everywhere.isEmpty())
@@ -2861,7 +2813,7 @@ public final class OnlineSessionServer {
             if (request.has("roll")) {
                 ObjectNode roll = findSessionRoll(request.path("roll"));
                 requireVisibleRoll(sourceActor, roll);
-                // Task K8: audience otherPlayer, as v1's otherPlayerOnly compares the poster with the acting character's owner.
+                // Audience otherPlayer compares the poster with the acting character's owner.
                 boolean otherPlayer = sourceActor.getOwnerId() == null || !sourceActor.getOwnerId().equals(roll.path("fromId").asText(""));
                 posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), diceRandom, others,
                         roll.path("actorId").asText(""), rollIdentity(roll), otherPlayer);
@@ -2874,12 +2826,12 @@ public final class OnlineSessionServer {
                     CharacterSheetRules.disabledActors(c),
                     (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
                     claim == null ? rulesOfSource : null, claim == null ? null : claim.claim());
-            // Task J3: the cards the batch borrows are installed from the host's own sheets and catalog, in the same transaction.
+            // The cards the batch borrows are installed from the host's own sheets and catalog, in the same transaction.
             for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(sourceActor, acting, borrowing);
-            // Task I6: the ancestry the batch replaces, from the host's own ancestry catalog, in the same transaction.
+            // The ancestry the batch replaces, from the host's own ancestry catalog, in the same transaction.
             for (AutomationBatch.AncestryChange change : batch.ancestries()) applyAncestryChange(actorId, acting, change);
-            // Task Z2 (v1 restReroll): the rest report die the batch rerolled, applied to the stored report and the resting
-            // character's track in the batch's transaction; v1's report lines follow the run's report.
+            // The rest report die the batch rerolled, applied to the stored report and the resting
+            // character's track in the batch's transaction; its report lines follow the run's report.
             ObjectNode rerolledReport = null;
             List<String> rerollLines = new ArrayList<>();
             for (AutomationBatch.RestReroll reroll : batch.restRerolls()) {
@@ -2915,11 +2867,11 @@ public final class OnlineSessionServer {
                 }
                 rerolledReport = report;
             }
-            // v1 refuses a claim that changes nothing on the claimant's sheet.
+            // A claim that changes nothing on the claimant's sheet is refused.
             if (claim != null && acting.equals(actingBefore))
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);
-            // Task K9: a claimed effect that requires the inviting character's effect is tied to the instance the invitation recorded,
-            // which the character must still hold (v1: "That circle has ended").
+            // A claimed effect that requires the inviting character's effect is tied to the instance the invitation recorded,
+            // which the character must still hold ("That circle has ended").
             if (claim != null) {
                 String inviterId = claim.claim().sourceActorId();
                 try {
@@ -2929,8 +2881,8 @@ public final class OnlineSessionServer {
                     throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
                 }
             }
-            // Task K1: the help of a help rule, given in the batch's transaction (the ally's help effect, the helper's Evasion and the
-            // Help an Ally announcement, as v1's help request gives them); the batch posts the announcement instead of a report.
+            // The help of a help rule, given in the batch's transaction (the ally's help effect, the helper's Evasion and the
+            // Help an Ally announcement); the batch posts the announcement instead of a report.
             List<ObjectNode> helpMessages = new ArrayList<>();
             for (AutomationBatch.Help help : batch.helps()) {
                 Campaign.Actor ally = c.actor(help.ally());
@@ -2949,7 +2901,7 @@ public final class OnlineSessionServer {
                     throw new IllegalArgumentException("The character sheet is too large.");
             }
             String sourceName = request.path("source").path("name").asText("Automation");
-            // AutomationBatch.apply checked the required label (task TX2b).
+            // AutomationBatch.apply checked the required label.
             String label = request.path("label").asText();
             Campaign.Player player = c.player(playerId);
             String sender = player == null ? sourceActor.getName() : player.getName();
@@ -2973,17 +2925,17 @@ public final class OnlineSessionServer {
                 for (int i = 0; i < reports.size(); i++) {
                     AutomationBatch.Message report = reports.get(i);
                     List<String> lines = new ArrayList<>(report.lines());
-                    // Task G3c: the Hope the inviting character's live sheet really gained, where its report snapshot differed.
+                    // The Hope the inviting character's live sheet really gained, where its report snapshot differed.
                     if (claim != null && !batch.inviterGains().isEmpty()) {
                         Campaign.Actor inviter = c.actor(claim.claim().sourceActorId());
-                        // Task TX2a: the line is rebuilt from the change (TextTemplates mirrors the browser's wording), not edited.
+                        // The line is rebuilt from the change (TextTemplates mirrors the browser's wording), not edited.
                         for (AutomationBatch.InviterGain gain : batch.inviterGains()) {
                             if (inviter == null || !"gain".equals(gain.operation())) continue;
                             String reported = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.reported());
                             String applied = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.applied());
                             lines.replaceAll(line -> line.equals(reported) ? applied : line);
                         }
-                        // Task TX4: a claim rule's own report step that states the gain (Share the Burden: "...; Caster gained 1 Hope.")
+                        // A claim rule's own report step that states the gain (Share the Burden: "...; Caster gained 1 Hope.")
                         // is restated from its template and values with the applied amount (AutomationBatch.LineCorrection).
                         for (AutomationBatch.LineCorrection correction : batch.lineCorrections())
                             lines.replaceAll(line -> line.equals(correction.reported()) ? correction.applied() : line);
@@ -2993,11 +2945,11 @@ public final class OnlineSessionServer {
                     if (i == reports.size() - 1) lines.addAll(rerollLines);
                     ObjectNode message = actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
                             report.rollSource() == null ? defaultSource : report.rollSource());
-                    // Task G2e: a v2 chat follow-up (v1 followUpAction/chatDamage), resolved by the batch through the source's
-                    // v2 automation, is attached as v1's actionFollowUp with the v2 source key and rule its button runs.
+                    // A v2 chat follow-up, resolved by the batch through the source's
+                    // v2 automation, is attached as the message's actionFollowUp with the v2 source key and rule its button runs.
                     if (report.followUp() != null) message.set("actionFollowUp", report.followUp().deepCopy());
-                    // Task G3b2: the claims the run's rule invites, resolved by the batch through the source's v2 automation,
-                    // attached as v1's actionBenefits with the v2 source and rule each option runs.
+                    // The claims the run's rule invites, resolved by the batch through the source's v2 automation,
+                    // attached as the message's actionBenefits with the v2 source and rule each option runs.
                     if (report.invite() != null) attachInvite(message, sourceActor, actingBefore, report.invite(), acting);
                     messages.add(message);
                 }
@@ -3018,16 +2970,16 @@ public final class OnlineSessionServer {
                 }
             }
 
-            // Task K1: the Help an Ally announcement follows the batch's messages (a help rule posts no report of its own).
+            // The Help an Ally announcement follows the batch's messages (a help rule posts no report of its own).
             messages.addAll(helpMessages);
-            // Task H1: rolls the batch posts again without some of their dice (repostRoll) follow its messages, in the same
+            // Rolls the batch posts again without some of their dice (repostRoll) follow its messages, in the same
             // store transaction; the batch is the request that makes them visible, so no host round trip precedes them.
             List<ObjectNode> reposted = new ArrayList<>();
             for (ObjectNode copy : batch.reposted()) {
                 copy.put("id", nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
                 reposted.add(copy);
             }
-            // Task I5: chat rolls the host rolls itself (requestChatRoll {host: true}) are posted with the batch, in its transaction, so a
+            // Chat rolls the host rolls itself (requestChatRoll {host: true}) are posted with the batch, in its transaction, so a
             // rejected batch posts no roll; their card line reads the Fear the batch left ({fear}) and the total ({result}). Like
             // reposted rolls they are session rolls that after-roll rules can name.
             for (AutomationBatch.HostRoll hostRoll : batch.hostRolls())
@@ -3037,7 +2989,7 @@ public final class OnlineSessionServer {
             // A claim's report message, with the claim recorded, is saved in the same transaction as the sheets (G3b2).
             ObjectNode replacement = batch.postedRoll() != null ? batch.postedRoll() : claim == null ? rerolledReport : claim.message();
             if (!batch.countdowns().isEmpty()) {
-                // Task I5: countdowns the batch starts join the session's in the same transaction (v1 Mass Disguise's journal).
+                // Countdowns the batch starts join the session's in the same transaction.
                 List<Campaign.Countdown> countdowns = new ArrayList<>(c.getCountdowns());
                 for (AutomationBatch.NewCountdown started : batch.countdowns())
                     countdowns.add(new Campaign.Countdown(java.util.UUID.randomUUID().toString(), started.name(), started.start(), started.start()));
@@ -3101,8 +3053,8 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * A v2 after-roll rule reacts to a roll visible to its character's player, made by an active character (as v1's
-     * `validateTrigger`); the rule's audience (self, ally or any) is checked against the roller by `AutomationBatch`.
+     * A v2 after-roll rule reacts to a roll visible to its character's player, made by an active character
+     * (`validateTrigger`); the rule's audience (self, ally or any) is checked against the roller by `AutomationBatch`.
      */
     private void requireVisibleRoll(Campaign.Actor actor, ObjectNode roll) {
         String recipient = roll.path("toId").asText("");
@@ -3132,7 +3084,7 @@ public final class OnlineSessionServer {
      */
     private SourceAutomation.V2 batchSourceRules(ObjectNode sheet, String key, String name) {
         if (key.startsWith("effect:")) {
-            // Task G3x: a feature an effect grants is the nested source "effect:<id>/feature:<index>" (task J1); its after-roll
+            // A feature an effect grants is the nested source "effect:<id>/feature:<index>"; its after-roll
             // rules claim a roll, and its claim rules and invitations are read, like any other v2 source's.
             int nested = key.indexOf("/feature:");
             String id = key.substring("effect:".length(), nested < 0 ? key.length() : nested);
@@ -3183,7 +3135,7 @@ public final class OnlineSessionServer {
         return null;
     }
 
-    /** Task K8: whether every operation of the batch that names {@code actorId} applies or removes one of its effects. */
+    /** Whether every operation of the batch that names {@code actorId} applies or removes one of its effects. */
     private static boolean effectsOnly(JsonNode request, String actorId) {
         for (JsonNode operation : request.path("operations")) {
             String type = operation.path("type").asText();
@@ -3193,7 +3145,7 @@ public final class OnlineSessionServer {
         return true;
     }
 
-    /** Task K8: the {key, source} of each effect a batch applies with stacking replaceSourceEverywhere. */
+    /** The {key, source} of each effect a batch applies with stacking replaceSourceEverywhere. */
     private static List<String[]> replacedEverywhere(JsonNode request) {
         List<String[]> out = new ArrayList<>();
         for (JsonNode operation : request.path("operations"))
@@ -3208,7 +3160,7 @@ public final class OnlineSessionServer {
         JsonNode operations = request.path("operations");
         if (!operations.isArray()) return ids;
         for (JsonNode operation : operations) {
-            // Task K1: the ally a help rule helps.
+            // The ally a help rule helps.
             if ("helpAlly".equals(operation.path("type").asText()) && operation.path("ally").isTextual())
                 ids.add(operation.path("ally").asText());
             if ("spend".equals(operation.path("type").asText()) || "change".equals(operation.path("type").asText())) {
@@ -3216,7 +3168,7 @@ public final class OnlineSessionServer {
                 if (ref.path("actor").isTextual()) ids.add(ref.path("actor").asText());
             } else if ("applyEffect".equals(operation.path("type").asText())
                     || "removeEffect".equals(operation.path("type").asText())
-                    // Task Z5: the character whose spent use a rule restores.
+                    // The character whose spent use a rule restores.
                     || "restoreUse".equals(operation.path("type").asText())) {
                 String holder = operation.path("holder").asText("");
                 if (!holder.isBlank() && !holder.startsWith("entity:")) ids.add(holder);
@@ -3300,8 +3252,7 @@ public final class OnlineSessionServer {
             if (key.length() > 160 || actionId.isEmpty() || actionId.length() > 100)
                 throw new IllegalArgumentException("Invalid feature action.");
 
-            // Task M3: the host's v1 feature-action path is gone (actions, roll triggers, rest rerolls, Banish, checks and the
-            // rest). A v2 source runs its actions through the automation batch (POST /api/automation/batch); a source still in v1
+            // A v2 source runs its actions through the automation batch (POST /api/automation/batch); a source with leftover version-1
             // form fails visibly.
             JsonNode source = featureSource(storedSheet(sourceActor.getId()), key);
             String sourceName = source.path("name").asText("");
@@ -3320,15 +3271,15 @@ public final class OnlineSessionServer {
         } catch (IllegalArgumentException e) {
             json(ctx, 400, errorBody(e.getMessage()));
         } catch (AutomationBatch.Rejection e) {
-            // Task Z2: a rest's operations on other characters are checked as a batch's (a stale copy answers 409).
+            // A rest's operations on other characters are checked as a batch's (a stale copy answers 409).
             json(ctx, e.status(), errorBody(e.getMessage()));
         } catch (IOException e) {
             json(ctx, 500, errorBody("Could not save the feature action."));
         }
     }
     /**
-     * Task M3: a transactional card roll carried v1 roll options ({@code hostOptions}) and v1 host-paid action rolls
-     * ({@code hostAction}), which the host no longer runs: a v2 source's options and requested rolls commit through its automation
+     * A transactional card roll naming host roll options ({@code hostOptions}) or host-paid action rolls ({@code hostAction}),
+     * which the host does not run: a v2 source's options and requested rolls commit through its automation
      * batch after the roll is sent. The request is refused with the problem of the source it names.
      */
     private void resolveCardOptionRoll(Campaign.Actor actor, JsonNode request) throws IOException {
@@ -3376,7 +3327,7 @@ public final class OnlineSessionServer {
             String key = selected.path("key").asText(), id = selected.path("id").asText();
             if (!ids.add(key + "/" + id)) throw new IllegalArgumentException("Duplicate mitigation option.");
             JsonNode auto;
-            // Task L1: a v2 source's options are its damage.before rules, read through the P4 accessor in v1's option shape.
+            // A v2 source's options are its damage.before rules, read through SourceAutomation in the wire's option shape.
             SourceAutomation v2 = null;
             String v2Category = "classes", v2Name;
             if (key.startsWith("effect:")) {
@@ -3387,7 +3338,7 @@ public final class OnlineSessionServer {
                 v2Name = auto.path("name").asText("");
                 SourceAutomation stored = SourceAutomation.of(auto.path("automation"));
                 if (stored.isV2()) v2 = stored;
-                // Task M3: a v1 effect instance's mitigation fields are no longer read.
+                // An effect instance's own mitigation fields are never read.
                 else throw new IllegalArgumentException(SourceAutomation.legacyProblem(v2Name));
             } else {
                 JsonNode source = featureSource(before, key);
@@ -3440,11 +3391,11 @@ public final class OnlineSessionServer {
                 next.withObject("/armorTrack").put("on", next.path("armorTrack").path("on").asInt() + difference);
                 int shownMarked = armorMarked;
                 armorMarked += difference;
-                // Task TX2a: the option's and the Armor line of the client's report are found and rebuilt from the damage data
+                // The option's and the Armor line of the client's report are found and rebuilt from the damage data
                 // (TextTemplates words them as damage.ts does), not matched by an entry name or a pattern of the shown text.
                 Integer shownQuantity = option.path("quantity").asBoolean() ? quantity : null;
                 String label = option.path("label").asText();
-                // Task TX2c: the lines are texts.json templates; the option's line is found around its client-rolled faces.
+                // The lines are texts.json templates; the option's line is found around its client-rolled faces.
                 String marker = "\u0000";
                 String optionLine = "• " + TextTemplates.damageUsed(TextTemplates.mitigationWithDice(TextTemplates.mitigationUsed(label, shownQuantity, null), marker));
                 String optionStart = optionLine.substring(0, optionLine.indexOf(marker));
@@ -3500,8 +3451,8 @@ public final class OnlineSessionServer {
         int armorBeforeRewards = before.path("armorTrack").path("on").asInt() + armorMarked;
         dmmt.online.automation.PassiveStatFold rewardFold = null;
         for (JsonNode card : before.path("loadout")) {
-            // Task L2c: a v2 card's damage.after rules (v1 conditionalDamageRewards), whose conditions read the committed damage.
-            // Task M3: a loadout card still in v1 form fails visibly (its rewards are no longer read).
+            // A v2 card's damage.after rules, whose conditions read the committed damage.
+            // A loadout card with leftover version-1 automation fails visibly.
             SourceAutomation.of(card.path("automation")).requireCurrent(card.path("name").asText(""));
             if (SourceAutomation.of(card.path("automation")).isV2()) {
                 for (JsonNode rule : card.path("automation").path("rules")) {
@@ -3515,7 +3466,7 @@ public final class OnlineSessionServer {
                                 "amount", (double) (result.path("negated").asBoolean() ? 0 : result.path("damage").asInt()),
                                 "severity", (double) (result.path("negated").asBoolean() ? 0 : result.path("final").asInt()),
                                 "markedHp", (double) hp, "type", input.path("type").asText("physical"),
-                                // As v1's host reads noArmorMarked here: the committed Armor Slots the damage marked.
+                                // noArmorMarked is the committed Armor Slots the damage marked.
                                 "armorMarked", (double) armorMarked)));
                     } catch (RuntimeException error) {
                         throw new IllegalArgumentException("This mitigation uses a value the host cannot apply.");
@@ -3540,10 +3491,10 @@ public final class OnlineSessionServer {
                 before.path("hope").path("on").asInt() - hopeCost + gainHope));
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         changed.put(actor.getId(), next);
-        // Task M3: v1's Zone of Protection effects (protectionZone) and v1 endOnSourceSevere/endOnDamage fields are no longer read.
+        // Effect fields protectionZone, endOnSourceSevere and endOnDamage are never read.
         if (result.path("final").asInt() >= 3) {
             changed.putAll(removeSourceSevereEffects(actor, result.path("final").asInt()));
-            // Task K2: the damaged sheet itself is saved from `next`, so its own v2 source ends run on it too.
+            // The damaged sheet itself is saved from `next`, so its own v2 source ends run on it too.
             HostEffectLifecycle.afterSourceDamage(next, actor.getId(), actor.getId(), result.path("final").asInt(), campaign);
         }
         changed.put(actor.getId(), next);
@@ -3569,8 +3520,8 @@ public final class OnlineSessionServer {
             throw new IllegalArgumentException("Choose an active ally with a saved player character sheet.");
         ObjectNode sheet = storedSheet(actor.getId());
         ObjectNode target = storedSheet(ally.getId());
-        // Task M3: this request is the standard Help an Ally (1 Hope, d6). A feature's help is a v2 help rule run through the
-        // automation batch (task K1); the v1 helpAlly actions are gone.
+        // This request is the standard Help an Ally (1 Hope, d6). A feature's help is a v2 help rule run through the
+        // automation batch.
         String key = request.path("key").asText();
         if (!key.isBlank()) {
             JsonNode source = featureSource(sheet, key);
@@ -3590,9 +3541,9 @@ public final class OnlineSessionServer {
 
     /**
      * Gives {@code ally} the help of {@code actor} and returns the Help an Ally announcement (not yet delivered): the help's own
-     * {@code die} raised by the helper's help declarations, the helper's Experiences and the helper armor's Evasion. Task K1: the
-     * ally's help effect is a v2 effect (`HelpAllyRules.v2Effect`), for a v1 help request and a v2 help rule's batch alike, so the
-     * ally's roll with it is sent first through the ordinary roll path; the helper's v2 declarations are read (task M3: no v1 ones).
+     * {@code die} raised by the helper's help declarations, the helper's Experiences and the helper armor's Evasion. The
+     * ally's help effect is a v2 effect (`HelpAllyRules.v2Effect`), for every help rule's batch, so the
+     * ally's roll with it is sent first through the ordinary roll path; the helper's v2 declarations are read.
      * {@code feature} names the help's source (null for the standard help); {@code hopeCost} is the Hope it cost.
      */
     private ObjectNode giveHelp(Campaign.Actor actor, ObjectNode sheet, Campaign.Actor ally, ObjectNode target, String feature, int ownDie,
@@ -3617,7 +3568,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The helper's Experiences the ally may add (task K1's v2 {@code helpExperiences} marker on a loadout card), once per such card.
+     * The helper's Experiences the ally may add (v2 {@code helpExperiences} marker on a loadout card), once per such card.
      */
     private List<HelpAllyRules.Experience> helpExperiences(ObjectNode sheet) {
         List<HelpAllyRules.Experience> experiences = new ArrayList<>();
@@ -3633,10 +3584,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The Evasion the helper's active armor gives both characters for this help (0 for none): task K1's v2 {@code helpEvasion}
+     * The Evasion the helper's active armor gives both characters for this help (0 for none): v2 {@code helpEvasion}
      * marker, spending its counter while that has a use left. Only a help that cost Hope gives it. The Helper effects are added to
-     * both sheets as v2 effect instances (a passive {@code modify} of Evasion until the end of the scene; task M3: no longer a
-     * v1 instance with {@code modifiers}).
+     * both sheets as v2 effect instances (a passive {@code modify} of Evasion until the end of the scene).
      */
     private int helperEvasion(ObjectNode sheet, ObjectNode target, int hopeCost) {
         JsonNode armor = sheet.path("activeArmor");
@@ -3659,7 +3609,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task K1: a v2 armor's {@code helpEvasion {amount, counter}}: while the counter (a literal maximum) has a use left, spends one in
+     * A v2 armor's {@code helpEvasion {amount, counter}}: while the counter (a literal maximum) has a use left, spends one in
      * the armor's saved automation state and returns the amount; otherwise 0.
      */
     private static int spendHelpEvasion(ObjectNode sheet, JsonNode armor, SourceAutomation automation, String armorName) {
@@ -3695,8 +3645,8 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The help's advantage die: its own {@code sides}, raised by (task K1) the {@code helpDie} declarations of the helper's active v2
-     * sources whose rule condition holds. Task M3: v1 {@code helpAllyDie} overrides are no longer read.
+     * The help's advantage die: its own {@code sides}, raised by the {@code helpDie} declarations of the helper's active v2
+     * sources whose rule condition holds. 
      */
     private int helpAllyDie(ObjectNode sheet, int ownDie) {
         int sides = ownDie;
@@ -3735,15 +3685,15 @@ public final class OnlineSessionServer {
         // As asText(default) did: a missing or null report gets the shared default.
         report.add(request.path("report").isMissingNode() || request.path("report").isNull()
                 ? TextCatalog.sharedText("rest.completed") : request.path("report").asText());
-        // Task Z2: the operations the rest's v2 rules staged on other characters, applied to their saved sheets in this transaction.
+        // The operations the rest's v2 rules staged on other characters, applied to their saved sheets in this transaction.
         if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
-        // Task M3: v1 rest modifiers and passives of loadout cards (Armorer's repairAllies, Recovery's chooseAlly) are no longer
-        // run: their v2 rest rules stage their changes on other characters (task Z2, applyRestAllies above).
+        // Rest modifiers and passives of loadout cards outside v2 automation are not
+        // run: their v2 rest rules stage their changes on other characters (applyRestAllies above).
         ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
         message.put("actorId", actor.getId());
         for (JsonNode card : before.path("loadout")) {
             String key = "card:" + card.path("name").asText();
-            // Task RD1: a v2 downtime action's restConfig forage.
+            // A v2 downtime action's restConfig forage.
             for (String move : hostDowntimeMoves(key, card, "domain-cards", "forage", request.path("picks")).keySet()) {
                 long picks = java.util.stream.StreamSupport.stream(request.path("picks").spliterator(), false)
                         .filter(pick -> !pick.path("ally").asBoolean() && move.equals(pick.path("move").asText())).count();
@@ -3752,7 +3702,7 @@ public final class OnlineSessionServer {
                 ensureForageCapacity(next, actor.getId());
                 DiceRoller.Result forage = DiceRoller.roll("1d6", config.maxDice(), diceRandom);
                 int face = forage.total();
-                // Task TX3c: the forage lines are shared texts, named by the card that forages (its name, not a literal).
+                // The forage lines are shared texts, named by the card that forages (its name, not a literal).
                 String forager = card.path("name").asText();
                 report.add(TextCatalog.sharedText("rest.forage.roll", Map.of("source", forager, "dice", "1d6", "result", face)));
                 if (face < 6) addForagedItem(next, actor.getId(), FORAGED_ITEMS.get(face - 1), report);
@@ -3763,7 +3713,7 @@ public final class OnlineSessionServer {
                         String label = TextCatalog.sharedText("rest.forage.option", Map.of("source", forager, "item", item.path("name").asText()));
                         ObjectNode choice = choices.addObject().put("id", id).put("label", label)
                                 .put("sourceOnly", true).put("exclusiveClaim", true);
-                        // Task TX2b: the option's button and report title are explicit, as a claim rule's are.
+                        // The option's button and report title are explicit, as a claim rule's are.
                         choice.putObject("texts").put("chatButton", label).put("reportTitle", label);
                         choice.putArray("steps").addObject().put("op", "inventory").put("itemId", id);
                     }
@@ -3784,12 +3734,12 @@ public final class OnlineSessionServer {
     private static final List<String> REST_EVENTS = List.of("rest.started", "rest.move", "rest.completed", "rest.ended");
 
     /**
-     * Task Z2 (cross-actor rest operations): the operations the rest's v2 rules staged on other characters ({@code result.allies}:
+     * The operations the rest's v2 rules staged on other characters ({@code result.allies}:
      * per rule run its source, rule and operations, as the runtime records them), applied to those characters' saved sheets in the
      * rest's transaction through {@link AutomationBatch}, which refuses a change staged from a stale copy (409). Each run's rule must be
      * a rest rule (a rule on a rest event, or a downtime action) of a source of the resting character that declares the step with a
      * {@code target}; an operation on the resting character itself is refused (the rest's own changes are in its sheet). A v2
-     * armor's {@code armor.cleared} rules run in the batch (task Z4).
+     * armor's {@code armor.cleared} rules run in the batch.
      */
     private void applyRestAllies(Campaign.Actor actor, ObjectNode before, ObjectNode next, JsonNode allies, Map<String, ObjectNode> changed,
                                  List<String> report) throws IOException {
@@ -3827,7 +3777,7 @@ public final class OnlineSessionServer {
                     throw new AutomationBatch.Rejection(400, "A rest's own changes are in its sheet; its operations act on other characters only.", actorId);
                 operations.add(op);
             }
-            // Task TX2b: a run names its rule's label (required), never its ID.
+            // A run names its rule's label (required), never its ID.
             String label = run.path("label").asText("").strip();
             if (label.isEmpty()) throw new AutomationBatch.Rejection(400, "A rest run needs its rule's label.", actorId);
             runs.addObject().put("source", key).put("rule", ruleId).put("operations", ops.size())
@@ -3842,7 +3792,7 @@ public final class OnlineSessionServer {
         String first = runs.get(0).path("source").asText();
         batch.putObject("source").put("key", first).put("name", sources.path(first).path("name").asText());
         batch.put("rule", runs.get(0).path("rule").asText());
-        // Task TX2b: the batch's required label, its runs' rule labels joined as the browser joins a multi-run request's.
+        // The batch's required label, its runs' rule labels joined as the browser joins a multi-run request's.
         List<String> labels = new ArrayList<>();
         runs.forEach(run -> labels.add(run.path("label").asText()));
         String joined = String.join(", ", labels);
@@ -3865,11 +3815,11 @@ public final class OnlineSessionServer {
                 key -> batchSourceRules(next, key, sources.path(key).path("name").asText("")));
         for (var entry : sheets.entrySet())
             if (!entry.getKey().equals(actorId) && result.changedActors().contains(entry.getKey())) changed.put(entry.getKey(), entry.getValue());
-        // Task Z4: the batch already ran a v2 armor's armor.cleared rules for each cleared ally (their lines are its reports).
+        // The batch already ran a v2 armor's armor.cleared rules for each cleared ally (their lines are its reports).
         report.addAll(result.reports());
     }
 
-    /** Task Z2: whether {@code steps} (nested ones included) hold a step of {@code type} with a {@code target}. */
+    /** Whether {@code steps} (nested ones included) hold a step of {@code type} with a {@code target}. */
     private static boolean targetedStep(JsonNode steps, String type) {
         for (JsonNode step : steps) {
             if (type.equals(step.path("type").asText()) && step.has("target")) return true;
@@ -3880,10 +3830,10 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task RD1: the downtime moves of a sheet row that the host resolves at the rest, keyed by the move ID the rest dialog sends
+     * The downtime moves of a sheet row that the host resolves at the rest, keyed by the move ID the rest dialog sends
      * ({@code act:<key>|<action or rule ID>}): {@code craft} (the consumable a recipe crafts) or {@code forage} (a forage roll), named
      * in the top-level {@code restConfig} of a v2 downtime action rule. Only a source one of the rest's {@code picks} names is read; an
-     * invalid v2 source or (task M3) a source still in v1 form named that way refuses the rest (it is not silently skipped).
+     * invalid v2 source or a leftover version-1 source named that way refuses the rest (it is not silently skipped).
      */
     private Map<String, JsonNode> hostDowntimeMoves(String key, JsonNode row, String defaultCategory, String field, JsonNode picks) {
         Map<String, JsonNode> moves = new java.util.LinkedHashMap<>();
@@ -3924,7 +3874,7 @@ public final class OnlineSessionServer {
             if (!hasPlayerSheet(actor)) continue;
             JsonNode inventory = (actorId.equals(actor.getId()) ? sheet : storedSheet(actor.getId())).path("inventory");
             for (JsonNode item : inventory)
-                // Task TX3c: a foraged consumable by its flag or its catalog id, not by its shown name.
+                // A foraged consumable by its flag or its catalog id, not by its shown name.
                 if (item.path("foraged").asBoolean() || FORAGED_ITEMS.contains(item.path("catalog").path("id").asText()))
                     carried = Math.addExact(carried, Math.max(0, item.path("qty").asInt()));
         }
@@ -3942,7 +3892,7 @@ public final class OnlineSessionServer {
             if (recipe.path("custom").asBoolean() || recipe.path("qty").asInt() < 1) continue;
             String name = recipe.path("name").asText();
             String key = "item:" + name;
-            // Task RD1: a v2 downtime action's restConfig craft.
+            // A v2 downtime action's restConfig craft.
             for (Map.Entry<String, JsonNode> crafted : hostDowntimeMoves(key, recipe, "consumable".equals(recipe.path("type").asText()) ? "consumables" : "items", "craft", picks).entrySet()) {
                 String craft = crafted.getValue().asText("");
                 if (craft.isBlank()) continue;
@@ -3999,9 +3949,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The critical-hit Proficiency a source adds to a manually marked critical (read through the P4 accessor): (task F4) the
+     * The critical-hit Proficiency a source adds to a manually marked critical (read through SourceAutomation): the
      * critical-only {@code outgoingDamage} Proficiency of its automatic before-roll damage rules; the weapon's range is not checked
-     * here. Task M3: a source still in v1 form fails visibly.
+     * here. A leftover version-1 source fails visibly.
      */
     static int criticalProficiency(SourceAutomation automation, String category, String name) {
         automation.requireCurrent(name);
@@ -4029,9 +3979,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The benefits the character's features add to the reports of the source tagged {@code key} (task G3b2: the claim rules of a v2
-     * feature whose trigger is invited by that tag), as chat options. {@code except} skips that source instance. Task M3: v1
-     * {@code actionBenefits} are no longer read.
+     * The benefits the character's features add to the reports of the source tagged {@code key} (the claim rules of a v2
+     * feature whose trigger is invited by that tag), as chat options. {@code except} skips that source instance. An
+     * {@code actionBenefits} field of a source is never read.
      */
     private ArrayNode invitedClaims(ObjectNode sheet, String key, String except) {
         ArrayNode benefits = MAPPER.createArrayNode();
@@ -4066,7 +4016,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Chat options of v2 claim rules (task G3b2) in v1's ChatBenefit wire shape ({id, label, texts, exclusiveClaim, sourceOnly,
+     * Chat options of v2 claim rules in the ChatBenefit wire shape ({id, label, texts, exclusiveClaim, sourceOnly,
      * steps: []}) plus the source instance key and rule; each carries its source ({name, kind, category, automation: {rules}} with
      * the offered claim rules) under "$source", which attachActionBenefits moves into the claims' sources.
      */
@@ -4089,9 +4039,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Attaches a batch report's invitation (task G3b2) to its chat message as v1's actionBenefits: the inviting rule's claim rules,
-     * then the claim rules other features of the character offer on reports of that source (v1 actionBenefits), with the
-     * invitation's allowSourceOwner, maxClaims and excludeSourceActor, and the eligibility of v1's attachActionBenefits.
+     * Attaches a batch report's invitation to its chat message as its actionBenefits: the inviting rule's claim rules,
+     * then the claim rules other features of the character offer on reports of that source, with the
+     * invitation's allowSourceOwner, maxClaims and excludeSourceActor, and the eligibility rules of attachActionBenefits.
      */
     private void attachInvite(ObjectNode message, Campaign.Actor actor, ObjectNode sheet, AutomationBatch.Invite invite,
                               ObjectNode current) throws IOException {
@@ -4106,10 +4056,10 @@ public final class OnlineSessionServer {
         if (spec.has("maxClaims")) action.put("chatBenefitLimit", spec.path("maxClaims").asInt());
         if (spec.path("excludeSourceActor").asBoolean()) action.put("excludeSourceActor", true);
         attachActionBenefits(message, actor, sheet, action, options);
-        // Task G3c: a claim rule reads the inviting character's tracks as the report's posted them (event.claim.source); the host
+        // A claim rule reads the inviting character's tracks as the report's posted them (event.claim.source); the host
         // applies a claim's change of the character to its live sheet.
         if (message.path("actionBenefits") instanceof ObjectNode claims) {
-            // Task K9: the inviting character's current instance of each effect the claim rules require (v1 activationId).
+            // The inviting character's current instance of each effect the claim rules require.
             try {
                 LinkedGrants.recordSourceEffects(claims, current);
             } catch (IllegalArgumentException e) {
@@ -4159,19 +4109,19 @@ public final class OnlineSessionServer {
         };
     }
 
-    /** The key of an inviting character's source in a report's claims and in a claim batch (task G3b2). */
+    /** The key of an inviting character's source in a report's claims and in a claim batch. */
     static String claimSourceKey(String actorId, String sourceKey) {
         return "claim:" + actorId + ":" + sourceKey;
     }
 
-    /** A claim batch's message, claim and inviting character (task G3b2). */
+    /** A claim batch's message, claim and inviting character. */
     private record ClaimContext(ObjectNode message, AutomationBatch.Claim claim) { }
 
     /**
-     * Checks a claim batch (task G3b2) as v1's claimActionBenefit checks a claim, in the same order and with its messages: the
+     * Checks a claim batch in this order and with these messages: the
      * report is from this session and offers benefits, the claimant is eligible, its player has not claimed one yet, the claims
      * left (maxClaims), the source character (excludeSourceActor), the option, sourceOnly and an exclusive claim. The option must
-     * be a v2 claim rule, the batch must run it, and its source is read from the inviting character's sheet through P4. Returns
+     * be a v2 claim rule, the batch must run it, and its source is read from the inviting character's sheet through SourceAutomation. Returns
      * a copy of the message with the claim recorded, for the batch to save in its transaction.
      */
     private ClaimContext claimContext(JsonNode request, Campaign.Actor actor) throws IOException {
@@ -4214,12 +4164,12 @@ public final class OnlineSessionServer {
             Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
             if (caster == null || caster.isDisabled() || store.loadSheet(campaign.getId(), caster.getId()) == null)
                 throw new IllegalArgumentException("The source actor is disabled or no longer available.");
-            // A rule that changes the inviting character cannot be claimed by that character (v1: Share the Burden).
+            // A rule that changes the inviting character cannot be claimed by that character (Share the Burden).
             if (caster.getId().equals(actor.getId()) && java.util.stream.StreamSupport.stream(
                     claims.path("sources").path(source).path("automation").path("rules").spliterator(), false)
                     .anyMatch(rule -> rule.path("id").asText().equals(request.path("rule").asText()) && changesInvitingCharacter(rule)))
                 throw new IllegalArgumentException("Choose another willing creature to transfer Stress.");
-            // As v1 carries a benefit's steps in the report, the claim is authorized against the claim rules the host stored with
+            // The claim is authorized against the claim rules the host stored with
             // the report (not the caster's sheet, whose source may be used up or gone by now).
             JsonNode stored = claims.path("sources").path(source);
             SourceAutomation automation = SourceAutomation.of(stored.path("automation"));
@@ -4234,7 +4184,7 @@ public final class OnlineSessionServer {
         }
     }
 
-    /** Whether any step in the automation names the inviting character as its target (task G3c). */
+    /** Whether any step in the automation names the inviting character as its target. */
     private static boolean changesInvitingCharacter(JsonNode node) {
         if ("event.claim.source".equals(node.path("target").path("expr").asText())) return true;
         for (JsonNode child : node) if (changesInvitingCharacter(child)) return true;
@@ -4244,7 +4194,7 @@ public final class OnlineSessionServer {
     private void attachActionBenefits(ObjectNode message, Campaign.Actor source, ObjectNode sheet,
                                       JsonNode action, ArrayNode benefits) throws IOException {
         benefits = benefits.deepCopy();
-        // Task G3b2: the claim rules of v2 options travel once per source with the report, which is what a claim of them is
+        // The claim rules of v2 options travel once per source with the report, which is what a claim of them is
         // authorized against. A source is keyed by the inviting character and its instance key (claimSourceKey), since instance
         // keys are per sheet: two characters' sources never share a key, nor one with the claimant's own sources.
         ObjectNode v2Sources = MAPPER.createObjectNode();
@@ -4254,8 +4204,8 @@ public final class OnlineSessionServer {
                 option.put("source", key);
                 v2Sources.set(key, option.remove("$source"));
             }
-        // Task M5: the options are v2 claim rules (claimOptions, empty steps) or the host's own plain options (Forager's choice);
-        // no catalog source offers v1 benefit steps any more (v1's activationId and stressCapacity are not needed).
+        // The options are v2 claim rules (claimOptions, empty steps) or the host's own plain options (Forager's choice);
+        // no catalog source offers benefit steps outside its claim rules.
         boolean self = false;
         for (JsonNode benefit : benefits) self |= benefit.path("sourceOnly").asBoolean();
         ObjectNode claims = message.putObject("actionBenefits").put("sessionId", sessionId);
@@ -4302,7 +4252,7 @@ public final class OnlineSessionServer {
             throw new IllegalArgumentException("Only the original caster can recover this payment.");
         if (benefit.path("exclusiveClaim").asBoolean() && !claims.withArray("claimedBy").isEmpty())
             throw new IllegalArgumentException("Another ally has already accepted this action.");
-        // Task G3b2: a v2 claim rule runs on the claimant's sheet and commits as a claim batch.
+        // A v2 claim rule runs on the claimant's sheet and commits as a claim batch.
         if (benefit.has("rule")) throw new IllegalArgumentException("Claim this benefit with its automation v2 button. Reload the page if it is missing.");
         ObjectNode before = sheet.deepCopy();
         List<String> lines = new ArrayList<>();
@@ -4311,8 +4261,8 @@ public final class OnlineSessionServer {
         Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
         if (caster == null || caster.isDisabled())
             throw new IllegalArgumentException("The source actor is disabled or no longer available.");
-        // Task M5: only the host's own plain options reach here (Forager's choice of consumable: an inventory step, no cost, no
-        // effect); v1 catalog benefits (costs, requiresSourceEffect effects, transferStress) are v2 claim rules.
+        // Only the host's own plain options reach here (Forager's choice of consumable: an inventory step, no cost, no
+        // effect); catalog benefits (costs, requiresSourceEffect effects, transferStress) are v2 claim rules.
         benefit = benefit.deepCopy();
         applyFeatureSteps(sheet, benefit.path("steps"), benefit.path("label").asText(), caster, "", lines);
         if (sheet.equals(before)) throw new IllegalArgumentException("No benefit available: already at maximum Hope or nothing to clear.");
@@ -4357,10 +4307,10 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Applies a rerolled rest die (v1 {@code restReroll}, and task Z2's {@code rerollRestDie}): the higher of its value and
+     * Applies a rerolled rest die ({@code rerollRestDie}): the higher of its value and
      * {@code rolled} is kept, the recipient's track the die cleared ({@code recipientSheet}, when it has a resource) clears what the
      * kept value adds within the die's recovery and the recoverable track, the report's line shows both results and who rerolled, and
-     * the die is marked used. Returns v1's action report lines.
+     * the die is marked used. Returns the action report lines.
      */
     static List<String> applyRestDieReroll(ObjectNode message, ObjectNode die, int rolled, Campaign.Actor recipient,
                                                    ObjectNode recipientSheet, String featureName, String rollerName) {
@@ -4370,7 +4320,7 @@ public final class OnlineSessionServer {
         String[] lines = message.path("text").asText().split("\n", -1);
         int line = die.path("line").asInt() + 2;
         if (line >= lines.length) throw new IllegalArgumentException("That downtime die is not visible on the report.");
-        // Task TX4: a die with its structured line is restated from it; the text edits below are read only for the dice of reports
+        // A die with its structured line is restated from it; the text edits below are read only for the dice of reports
         // stored before (legacy, no "text").
         ObjectNode structured = die.get("text") instanceof ObjectNode text ? restDieText(text) : null;
         String prefix = null;
@@ -4429,7 +4379,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task TX4: a rest die's structured report line ({@code RestDieText} in rest.ts), checked and copied: a template of at most 1000
+     * A rest die's structured report line ({@code RestDieText} in rest.ts), checked and copied: a template of at most 1000
      * characters and its values {@code roll} (the die's shown result) and optional {@code cleared} (a whole number), or null.
      */
     static ObjectNode restDieText(JsonNode raw) {
@@ -4445,7 +4395,7 @@ public final class OnlineSessionServer {
         return copy;
     }
 
-    /** Task TX4: the report line a rest die's structured line fills to. */
+    /** The report line a rest die's structured line fills to. */
     static String restDieLine(ObjectNode text) {
         Map<String, Object> values = new java.util.LinkedHashMap<>();
         text.path("values").properties().forEach(entry -> values.put(entry.getKey(), entry.getValue().asText()));
@@ -4476,7 +4426,7 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(name);
                 if (definition == null) throw new IllegalArgumentException("The copied card is no longer in the domain catalog.");
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
-                // Card data, kept for v1 and v2 copies alike (task N2; a v2 card reads state.banishDifficulty).
+                // Card data, kept on every copy (a v2 card reads state.banishDifficulty).
                 if (card.has("banishDifficulty")) canonical.set("banishDifficulty", card.get("banishDifficulty"));
                 ((ObjectNode) borrowed).set("card", canonical);
                 card = canonical;
@@ -4499,8 +4449,7 @@ public final class OnlineSessionServer {
             Campaign.Actor effectSource = campaign.actor(effect.path("sourceActorId").asText());
             if (effectSource != null && effectSource.isDisabled())
                 throw new IllegalArgumentException("The effect's source actor is disabled.");
-            // Task M3: the effect instance itself (a v2 instance carries its rules in `automation`). The v1 shaping of an effect's
-            // options, actions and roll triggers from its applying source (help, DM, card, dice-pool and consumable effects) is gone.
+            // The effect instance itself: a v2 instance carries its rules in `automation`.
             return effect;
         }
         List<String> fields = switch (kind) {
@@ -4537,8 +4486,8 @@ public final class OnlineSessionServer {
     /**
      * The catalog copy of a source's automation (the action-scope copy rule of {@link SourceAutomation#resolve}), or
      * {@code fallback} when there is no compendium folder, the key is a Copycat borrowed card or the catalog does not index
-     * the name. Task R2 (P4 carried item 1): a catalog that cannot be read fails the request with a visible error instead of
-     * silently using the stored copy, which could be a stale v1 copy of a source the unreadable catalog holds as v2.
+     * the name. A catalog that cannot be read fails the request with a visible error instead of
+     * silently using the stored copy, which could be a stale copy of a source the unreadable catalog holds as v2.
      */
     private JsonNode catalogAutomation(String key, String name, JsonNode fallback) {
         if (key.startsWith("card:Copycat/")) return fallback;
@@ -4551,12 +4500,12 @@ public final class OnlineSessionServer {
         }
     }
 
-    /** The request error of a Daggerheart catalog file that cannot be read (task R2). */
+    /** The request error of a Daggerheart catalog file that cannot be read. */
     private static String catalogError(IOException error) {
         return "A Daggerheart catalog file on the host cannot be read, so catalog rules are unavailable. " + error.getMessage();
     }
 
-    /** The P4 accessor for an action-scope read of a source identified by its usage key and name (task R2). */
+    /** The SourceAutomation view for an action-scope read of a source identified by its usage key and name. */
     private SourceAutomation sourceAutomation(String key, String name, JsonNode stored) {
         return SourceAutomation.resolve(catalogAutomation(key, name, null), stored);
     }
@@ -4616,12 +4565,12 @@ public final class OnlineSessionServer {
             boolean withHope = "hope".equals(roll.path("outcome").asText(hope > fear ? "hope" : "fear"));
             if (!critical && !withHope)
                 throw new IllegalArgumentException("Only Hope or critical results have a reward.");
-            // Task M3: v1's alternative rewards (hopeReward: removeFear, favor, slayer) are gone; a v2 source's alternative is an
-            // optional after-roll rule with rollReward {instead: true} (task I8), committed by its automation batch.
+            // A v2 source's alternative reward is an
+            // optional after-roll rule with rollReward {instead: true}, committed by its automation batch.
             if (request.has("reward"))
                 throw new IllegalArgumentException("This roll reward is no longer available. Use the roll card's buttons again.");
-            // Task F4: v2 roll reward bonuses the client found applicable join this one claim; amounts come from the host's copy
-            // (task M3: v1 criticalMelee is no longer read).
+            // V2 roll reward bonuses the client found applicable join this one claim; amounts come from the host's copy
+            // 
             int[] bonus = rollRewardBonuses(sheet, request.path("bonuses"));
             int gained = gainTrack(sheet, "hope", 1 + bonus[0]);
             int cleared = 0;
@@ -4650,9 +4599,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task F4: the Hope and Stress of the v2 roll reward bonus rules a claim names ({@code [{source, rule}]}, the roller's own v2
+     * The Hope and Stress of the v2 roll reward bonus rules a claim names ({@code [{source, rule}]}, the roller's own v2
      * sources by instance key). The client decides which apply (their trigger and condition read the roll), as for posted-roll
-     * changes; the host reads each rule through the P4 accessor and takes its literal amounts. A named rule that is not a roll
+     * changes; the host reads each rule through SourceAutomation and takes its literal amounts. A named rule that is not a roll
      * reward bonus of a v2 source of the sheet, or a repeated name, rejects the claim.
      */
     int[] rollRewardBonuses(ObjectNode sheet, JsonNode bonuses) {
@@ -4820,9 +4769,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The Overflowing Hope of a damage reward's Armor clear (pooled with the damage's other Hope gains): task Z4: the Hope gains of a
-     * v2 armor's armor.cleared rules (read on {@code before}); their other literal track changes apply to {@code next}. Task M3: a
-     * v1 armor's {@code overflowHope} is no longer read.
+     * The Overflowing Hope of a damage reward's Armor clear (pooled with the damage's other Hope gains): the Hope gains of a
+     * v2 armor's armor.cleared rules (read on {@code before}); their other literal track changes apply to {@code next}. An
+     * armor's {@code overflowHope} field is never read.
      */
     private int overflowGain(JsonNode before, ObjectNode next, int requested, int cleared) {
         if (!SourceAutomation.of(before.path("activeArmor").path("automation")).isV2()) return 0;
@@ -4837,8 +4786,8 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Overflowing (task Z4): a v2 armor's armor.cleared rules (the converted overflowHope) apply their literal track changes on an
-     * Armor clear. Task M3: a v1 armor's {@code overflowHope} is no longer read.
+     * Overflowing: a v2 armor's armor.cleared rules (the converted overflowHope) apply their literal track changes on an
+     * Armor clear. An armor's {@code overflowHope} field is never read.
      */
     private void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
         if (!SourceAutomation.of(sheet.path("activeArmor").path("automation")).isV2()) return;
@@ -4927,7 +4876,7 @@ public final class OnlineSessionServer {
         return sheet;
     }
 
-    /** Removes every Life Ward the caster gave; returns the removed ward effects (task TX3c: their texts word the report). */
+    /** Removes every Life Ward the caster gave; returns the removed ward effects (their texts word the report). */
     private List<JsonNode> removeLifeWards(Map<String, ObjectNode> changes, String casterId,
                                            Map<String, ObjectNode> originals) throws IOException {
         List<JsonNode> anyRemoved = new ArrayList<>();
@@ -4940,7 +4889,7 @@ public final class OnlineSessionServer {
             boolean removed = false;
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
-                // Task RD4: a v1 ward or a v2 effect that declares deathMove lifeWard.
+                // A v2 effect that declares deathMove lifeWard.
                 if (DeathMoves.isLifeWard(effect) && casterId.equals(effect.path("sourceActorId").asText())) {
                     effects.remove(i);
                     removed = true;
@@ -4953,7 +4902,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task TX3c: a Life Ward line ({@code consumed}, {@code consumedNone}, {@code restEnded}), worded by the ward effect's declaration,
+     * A Life Ward line ({@code consumed}, {@code consumedNone}, {@code restEnded}), worded by the ward effect's declaration,
      * or, for a ward given before its texts were data, by the declaration in its source card's catalog copy (found by the effect's
      * {@code source}, as the death moves find their catalog copies). Null, logged, when neither words it.
      */
@@ -4978,7 +4927,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task TX3c: the line that reports a Spectral Form ending, worded by the character's Spectral Form declaration; null (logged)
+     * The line that reports a Spectral Form ending, worded by the character's Spectral Form declaration; null (logged)
      * when it cannot be read: no such source any more, or a catalog that cannot be read, which never fails the save.
      */
     String spectralEndedLine(ObjectNode previous, String name) {
@@ -5022,7 +4971,7 @@ public final class OnlineSessionServer {
             ObjectNode previous = normalizationOriginal(originals, id);
             if (sheet.path("longRestRevision").asLong() > previous.path("longRestRevision").asLong()) {
                 List<JsonNode> removed = removeLifeWards(changes, id, originals);
-                // Task TX3c: worded by the ward's declaration.
+                // Worded by the ward's declaration.
                 String line = removed.isEmpty() ? null : lifeWardText(removed.getFirst(), "restEnded", Map.of("actor", campaign.actor(id).getName()));
                 if (line != null) reports.add(line);
             }
@@ -5047,7 +4996,7 @@ public final class OnlineSessionServer {
                     Campaign.Actor caster = campaign.actor(effect.path("sourceActorId").asText());
                     effects.remove(i);
                     int cleared = DeathMoves.clearHp(sheet, 1);
-                    // Task TX3c: worded by the ward's declaration.
+                    // Worded by the ward's declaration.
                     String line = lifeWardText(effect, cleared > 0 ? "consumed" : "consumedNone", Map.of("actor", name,
                             "caster", caster != null ? caster.getName() : effect.path("source").isTextual() ? effect.path("source").asText()
                                     : TextCatalog.sharedText("death.lifeWard.unknownCaster"), "amount", cleared));
@@ -5057,7 +5006,7 @@ public final class OnlineSessionServer {
             }
             DeathMoves.sync(sheet);
             if (spectral && !hasSpectral(sheet)) {
-                // Task TX3c: worded by the character's Spectral Form declaration (none: a form whose source is gone ends silently).
+                // Worded by the character's Spectral Form declaration (none: a form whose source is gone ends silently).
                 String ended = spectralEndedLine(previous, name);
                 if (ended != null) reports.add(ended);
             }
@@ -5072,29 +5021,28 @@ public final class OnlineSessionServer {
         party.forEach((id, sheet) -> before.put(id, sheet.deepCopy()));
         Map<String, ObjectNode> previousParty = new java.util.LinkedHashMap<>();
         for (String id : party.keySet()) previousParty.put(id, normalizationOriginal(originals, id));
-        // Task Z1: a holder's spends of another character's pool (its mirror fell) reach that pool, and every mirror is refreshed
+        // A holder's spends of another character's pool (its mirror fell) reach that pool, and every mirror is refreshed
         // before the lifecycle reads them (an effect that lasts while its applier's tokens remain).
         LinkedGrants.settleSourcePools(party, previousParty, sourcePoolLocator());
         LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
-        // Task G3a: the v2 effect lifecycle's hp.marked event and while conditions of each party sheet (problems are logged).
+        // The v2 effect lifecycle's hp.marked event and while conditions of each party sheet (problems are logged).
         List<String> effectReports = new ArrayList<>();
         for (var entry : party.entrySet())
             HostEffectLifecycle.afterChange(entry.getValue(), previousParty.get(entry.getKey()), entry.getKey(), campaign, effectReports);
-        // Task G3h: consequence lines of ended effects (Wild Surge's "exceeded 6") are posted with the change, as v1 posted them.
+        // Consequence lines of ended effects (Wild Surge's "exceeded 6") are posted with the change.
         reports.addAll(effectReports);
         if (effectReportLines.size() > 1000) effectReportLines.clear();
         effectReportLines.addAll(effectReports);
-        // Task K2: v2 linked grants (Effect.linked), after the lifecycle settled which grants are still held.
+        // V2 linked grants (Effect.linked), after the lifecycle settled which grants are still held.
         LinkedGrants.synchronize(party, previousParty);
-        // Task Z1: mirrors of the copies and items the grants just gave, and of pools the lifecycle changed.
+        // Mirrors of the copies and items the grants just gave, and of pools the lifecycle changed.
         LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
-        // Task K9: v2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect). Task M5: nothing
-        // writes v1's requiresSourceEffect instances any more, so v1's pass is gone.
+        // V2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect).
         Set<String> disabledAppliers = new java.util.HashSet<>();
         for (Campaign.Actor actor : campaign.getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
         LinkedGrants.reconcileSourceEffects(party, disabledAppliers);
         party.values().forEach(DruidEffects::normalize);
-        // Task TX3c: party grants (the Elemental Aura: Earth bonus) are the held effects' partyGrant data.
+        // Party grants (the Elemental Aura: Earth bonus) are the held effects' partyGrant data.
         PartyGrants.synchronize(party);
         Map<String, ObjectNode> warriors = new java.util.LinkedHashMap<>(party);
         for (Campaign.Actor actor : campaign.getActors())
@@ -5113,7 +5061,7 @@ public final class OnlineSessionServer {
         Map<String, ObjectNode> disabledSources = new java.util.LinkedHashMap<>(copycatParty);
         disabledSources.keySet().removeAll(warriors.keySet());
         InvisibilityEffects.synchronize(warriors, sourcePoolLocator());
-        // Task Z1: the pass above zeroes a vaulted Invisibility card's pool (ending its effects); the holders' mirrors follow at once.
+        // The pass above zeroes a vaulted Invisibility card's pool (ending its effects); the holders' mirrors follow at once.
         LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         for (var entry : warriors.entrySet()) restoreDisabledSourceEffects(entry.getValue(), before.get(entry.getKey()));
         warriors.forEach((id, sheet) -> {
@@ -5126,7 +5074,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task Z1: where an applying character's pool is kept for the source that applied an effect, read from that character's sheet as
+     * Where an applying character's pool is kept for the source that applied an effect, read from that character's sheet as
      * it is now (each sheet folded once per call).
      */
     private LinkedGrants.SourcePools sourcePoolLocator() {
@@ -5148,7 +5096,7 @@ public final class OnlineSessionServer {
                 if (effect.path("id").equals(old.path("id")) && effect.path("sourceActorId").equals(old.path("sourceActorId"))) present = true;
             if (!present) effects.add(old.deepCopy());
         }
-        // Task Z1: a disabled character's linked item stays where it is.
+        // A disabled character's linked item stays where it is.
         for (JsonNode old : before.path("inventory")) {
             Campaign.Actor source = campaign.actor(old.path(LinkedGrants.ITEM).path("sourceActorId").asText());
             if (source == null || !source.isDisabled()) continue;
@@ -5158,7 +5106,7 @@ public final class OnlineSessionServer {
             if (!present) inventory.add(old.deepCopy());
         }
         before.path("resources").fields().forEachRemaining(entry -> {
-            // Task Z1: so does the mirror of a disabled character's pool.
+            // So does the mirror of a disabled character's pool.
             if (dmmt.online.automation.PassiveStatFold.isSourcePoolKey(entry.getKey())) {
                 String[] parts = entry.getKey().split(":", 3);
                 Campaign.Actor source = parts.length > 2 ? campaign.actor(parts[1]) : null;
@@ -5191,9 +5139,9 @@ public final class OnlineSessionServer {
     }
 
     private ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
-        // Task G3h: a message of effect consequence lines only (no death move) is titled for them.
+        // A message of effect consequence lines only (no death move) is titled for them.
         boolean effectsOnly = !reports.isEmpty() && effectReportLines.containsAll(reports);
-        // Task TX3c: the death-state report's title is shared text (one title for every Life Ward and Spectral Form line).
+        // The death-state report's title is shared text (one title for every Life Ward and Spectral Form line).
         String title = effectsOnly ? TextCatalog.sharedText("report.effectEndedTitle")
                 : TextCatalog.sharedText("death.reportTitle", Map.of("label", TextCatalog.sharedText("death.stateLabel")));
         ObjectNode message = chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
@@ -5201,7 +5149,7 @@ public final class OnlineSessionServer {
         return message;
     }
 
-    /** Task G3h: the effect consequence lines normalizeDeathChanges added to its reports (bounded by clearing when large). */
+    /** The effect consequence lines normalizeDeathChanges added to its reports (bounded by clearing when large). */
     private final java.util.Set<String> effectReportLines = new java.util.HashSet<>();
 
     private void persistFeatureSheets(Map<String, ObjectNode> changedSheets, ObjectNode message, boolean newMessage) throws IOException {
@@ -5287,7 +5235,7 @@ public final class OnlineSessionServer {
         return TextTemplates.applyReport(templates, new ArrayList<>(generated), vars, false);
     }
 
-    /** definition.texts.reportTitle formatted (task TX2b: required, never defaulted). */
+    /** definition.texts.reportTitle formatted (required, never defaulted). */
     static String configuredTitle(JsonNode definition, Map<String, Object> vars) {
         String template = definition == null ? "" : definition.path("texts").path("reportTitle").asText("");
         String title = template.isBlank() ? "" : TextTemplates.format(template, vars).strip();
@@ -5314,7 +5262,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task I5: the roll card of a host-posted chat roll of an automation batch, as v1's host posted a special card's feature roll
+     * The roll card of a host-posted chat roll of an automation batch, as a special card's feature roll is posted
      * ({@code featureRollMessage}, tagged {@code damage} for a damage roll, the consequence under the source's name).
      */
     private ObjectNode hostRollMessage(Campaign.Actor actor, ObjectNode sheet, AutomationBatch.HostRoll roll, ObjectNode fallbackSource, int fear) {
@@ -5436,7 +5384,7 @@ public final class OnlineSessionServer {
 
     /**
      * The remaining uses of the character's DM effect, or null when it has no use limit or is gone: the use state of a v2 DM
-     * effect (task K6, {@link DmCustomEffects#usesRemaining}).
+     * effect ({@link DmCustomEffects#usesRemaining}).
      */
     public synchronized Integer dmEffectUsesRemaining(String actorId, String effectId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
@@ -5517,7 +5465,7 @@ public final class OnlineSessionServer {
                     if (!ended.isEmpty()) sheet.set("effects", kept);
                 }
                 List<String> cleared = new ArrayList<>();
-                // Task RD3: v2 sources run their `session.started` / `scene.ended` rules (a new session also ends the scene) before
+                // V2 sources run their `session.started` / `scene.ended` rules (a new session also ends the scene) before
                 // their resources reset, since a rule reads the value the reset clears (Slayer Dice into Hope); then the v2
                 // resources reset by their period (a new session: scene and session, a scene end: scene).
                 List<String> v2Parts = new ArrayList<>();
@@ -5559,12 +5507,12 @@ public final class OnlineSessionServer {
                         }
                     }
                 }
-                // Task M3: v1 resources (ResourceDef session, sessionHope, sessionReset) are no longer reset here; v2 resources
+                // Only v2 resources are reset here; they
                 // reset by their period above.
                 if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) continue;
                 changed.put(actor.getId(), sheet);
                 List<String> parts = new ArrayList<>();
-                // Task TX2c: texts.json period.*; the first line of the message is its protocol marker (never shown).
+                // Texts.json period.*; the first line of the message is its protocol marker (never shown).
                 String partsJoin = TextCatalog.sharedJoin("period.partsJoin");
                 if (uses > 0) parts.add(TextCatalog.sharedPlural("period.usesRefreshed", uses, Map.of("count", uses)));
                 if (!v2Parts.isEmpty()) parts.add(String.join(partsJoin, v2Parts));
@@ -5628,8 +5576,8 @@ public final class OnlineSessionServer {
             if (target.isDisabled()) continue;
             ObjectNode sheet = storedSheet(target.getId());
             if (!sheet.path("effects").isArray()) continue;
-            // Task K2: v2 effects this actor applied whose end is on the applying actor's Severe damage (endOnSourceSevere); task M3:
-            // v1 instances' endOnSourceSevere/endOnDamage fields are no longer read.
+            // V2 effects this actor applied whose end is on the applying actor's Severe damage (endOnSourceSevere);
+            // the effect fields endOnSourceSevere/endOnDamage themselves are never read.
             if (HostEffectLifecycle.afterSourceDamage(sheet, target.getId(), source.getId(), severity, campaign))
                 changed.put(target.getId(), sheet);
         }
@@ -5653,7 +5601,7 @@ public final class OnlineSessionServer {
         JsonNode sheet = MAPPER.readTree(stored);
         if (!(sheet instanceof ObjectNode object))
             throw new IOException("Invalid stored sheet");
-        // Task TX4 (legacy reads of sheets stored before it): feature rows get their origins, a named Vulnerable effect its marker.
+        // Feature rows get their origins, a named Vulnerable effect its marker.
         FeatureOrigins.fillLegacy(object);
         OnlineTokenConditions.markLegacyVulnerable(object);
         reportRemovedFeatures(actorId, refreshCatalogSheet(object, null));
@@ -5784,7 +5732,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleCardStock(Context ctx) {
-        // Task DC2: the DM chat page reads the stock of every card the DM can see (public, or whispered to or from the DM).
+        // The DM chat page reads the stock of every card the DM can see (public, or whispered to or from the DM).
         String playerId = isDmChat(ctx) ? "dm" : requirePlayer(ctx);
         if (playerId == null)
             return;
@@ -5829,7 +5777,7 @@ public final class OnlineSessionServer {
             ObjectNode target = storedSheet(targetActor.getId());
             if (target.isEmpty())
                 throw new IllegalArgumentException("Create and save the receiving character first.");
-            // Task Z1: a linked grant's item carries its effect only within the party the host reconciles (LinkedGrants).
+            // A linked grant's item carries its effect only within the party the host reconciles (LinkedGrants).
             if (card.path("item").has(LinkedGrants.ITEM) && (targetActor.isDisabled() || !hasPlayerSheet(targetActor)))
                 throw new IllegalArgumentException("A linked item can only be given to an active player character.");
             int remaining = ChatCards.remaining(source, card);
@@ -6577,7 +6525,7 @@ public final class OnlineSessionServer {
                     if (!expression.replaceAll("\\s", "").matches("(?i)\\d*d\\d+(?:[+-]\\d+)*") || !raw.path("value").isInt()
                             || raw.path("value").asInt() < 0 || line < 0)
                         throw new IllegalArgumentException("Invalid downtime die.");
-                    // Task TX4: a die is kept when its structured line fills to the report line it names (the line's end, after the
+                    // A die is kept when its structured line fills to the report line it names (the line's end, after the
                     // report's bullet); a die without one, or whose line is not shown (clipped), cannot be rerolled.
                     ObjectNode dieText = restDieText(raw.path("text"));
                     if (dieText == null || line + 2 >= lines.length || !lines[line + 2].endsWith(restDieLine(dieText))) continue;
@@ -6641,7 +6589,7 @@ public final class OnlineSessionServer {
         ObjectNode helpPool = null;
         try {
             to = chatRecipient(msg);
-            // Task K1: a roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
+            // A roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
             if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
             rollSource = rollSource(msg);
             Campaign.Actor roller = campaign == null ? null : campaign.actor(msg.path("actorId").asText());
@@ -6662,7 +6610,7 @@ public final class OnlineSessionServer {
                         for (JsonNode effect : rollerSheet.path("effects")) {
                             String prefix = "option:effect:" + effect.path("id").asText() + ":";
                             Campaign.Actor source = campaign.actor(effect.path("sourceActorId").asText());
-                            // A v2 DM effect's options commit after the send (task K6); task M3: a v1 one fails visibly.
+                            // A v2 DM effect's options commit after the send ; a leftover version-1 one fails visibly.
                             if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean() && !DmCustomEffects.isV2(effect))
                                 throw new IllegalArgumentException(SourceAutomation.legacyProblem(effect.path("name").asText("")));
                             if (tag.startsWith(prefix) && source != null && source.isDisabled())
@@ -6709,7 +6657,7 @@ public final class OnlineSessionServer {
                 doubling.put(PostedRollEdits.DOUBLING_ENTRY, true);
             if (comboEntry >= 0 && details.get(comboEntry) instanceof ObjectNode combo)
                 combo.put(PostedRollEdits.COMBO_ENTRY, true);
-            // Task TX3b: this roll's entries are marked, so an unmarked entry is never read as Combo Dice by its label.
+            // This roll's entries are marked, so an unmarked entry is never read as Combo Dice by its label.
             out.put(PostedRollEdits.MARKED_ENTRIES, true);
             out.set("breakdown", details);
         }
@@ -6717,7 +6665,7 @@ public final class OnlineSessionServer {
             out.set("helpAlly", helpPool);
             HelpAllyRules.refreshPool(out);
         }
-        // A v2 chat roll's consequence (task G2c): the line v1's host-rolled feature roll showed under the source's name, with
+        // A v2 chat roll's consequence: a line under the source's name, with
         // {result} replaced by the total only the host knows.
         if (msg.has("consequence"))
             out.putObject("featureRoll").put("name", rollSource != null ? rollSource.path("name").asText("") : msg.path("label").asText(""))
@@ -6727,9 +6675,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * {@code doublingEntry}: the index of the breakdown entry a doubling feature's doubled part became (-1: none). Task TX2a: the
+     * {@code doublingEntry}: the index of the breakdown entry a doubling feature's doubled part became (-1: none). The
      * posted roll marks it {@code doubling: true}, which later dice edits read instead of the entry's label. {@code comboEntry}: the
-     * index of the Combo Dice entry (-1: none); task TX3b: the posted roll marks it {@code comboDice: true}, which dice edits and
+     * index of the Combo Dice entry (-1: none); the posted roll marks it {@code comboDice: true}, which dice edits and
      * removals read instead of its label.
      */
     private record ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes, int doublingEntry,
@@ -6740,7 +6688,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task G2e: a roll option's contribution may name its {@code option:} roll tag ({@code option}); the breakdown entry of that
+     * A roll option's contribution may name its {@code option:} roll tag ({@code option}); the breakdown entry of that
      * contribution (the first untagged entry with its label) keeps it, so after-roll rules can tell which option rolled which die
      * ({@code event.roll.dice[].option}). An invalid tag is ignored, as the field is informational.
      */
@@ -6753,7 +6701,7 @@ public final class OnlineSessionServer {
                 if (detail instanceof ObjectNode node && !node.has("option")
                         && node.path("label").asText().equals(part.path("label").asText("").strip())) {
                     node.put("option", tag);
-                    // Task H1: the sides of dice a feature maximized in this tagged entry (each a constant of its expression),
+                    // The sides of dice a feature maximized in this tagged entry (each a constant of its expression),
                     // which a repostRoll may remove as dice (RepostedRolls). Kept only when every value is a valid die.
                     JsonNode maximized = part.path("maximized");
                     if (maximized.isArray() && !maximized.isEmpty() && maximized.size() <= 100
@@ -6766,7 +6714,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task TX3b: the doubling marker of a client roll contribution ({@code doublingOption: {label, options}}): the browser sets it on every
+     * The doubling marker of a client roll contribution ({@code doublingOption: {label, options}}): the browser sets it on every
      * contribution of a damage roll an option with the explicit doubling flag ({@code outgoingDamage multiplier: 2}) doubled, with
      * the doubling entry's label (the rule's {@code texts.doubled}) and the applied labels of the doubling options. Null when the
      * contribution has none; an invalid one is refused. (Before TX3b the host recognized three doubling features by their labels.)
@@ -6783,7 +6731,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task TX3b: the breakdown index of the contribution a damage rule's extra dice go to: the first contribution carrying the
+     * The breakdown index of the contribution a damage rule's extra dice go to: the first contribution carrying the
      * marker {@code field} (a combo option's {@code combo} label, a matching-dice option's {@code matchingDice: true}), whatever its
      * value (the option may add a modifier too). Before TX3b the host found it by its label (Combo Strike, Sacred Resonance).
      */
@@ -6905,7 +6853,7 @@ public final class OnlineSessionServer {
                     breakdown.set(i, new DiceRoller.Detail(detail.label(), detail.expression(), detail.rolls(),
                             detail.total(), rollSource(sources.get(i))));
                 }
-                // Task TX3c: the notes are labelled by the sources the browser names (the damage rules step's label, the reroll
+                // The notes are labelled by the sources the browser names (the damage rules step's label, the reroll
                 // option's name); a request without a label gets no note.
                 String maximumOnesLabel = noteLabel(msg.path("damageRules").path("maximumOnesLabel"));
                 if (msg.path("damageRules").path("maximumOnes").asBoolean() && !breakdownNotes.isEmpty() && maximumOnesLabel != null)
@@ -6928,7 +6876,7 @@ public final class OnlineSessionServer {
                 List<int[]> extraDice = DiceRoller.explode(result, repeat, config.maxDice(), diceRandom);
                 if (!extraDice.isEmpty()) {
                     int extra = extraDice.stream().mapToInt(die -> die[1]).sum();
-                    // Task TX3c: the weapon rule's label the browser sends; an old request without one gets the generic name, not an entry's.
+                    // The weapon rule's label the browser sends; an old request without one gets the generic name, not an entry's.
                     String label = explodeRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : explodeRule.path("label").asText();
                     if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
                     StringBuilder expression = new StringBuilder();
@@ -6966,7 +6914,7 @@ public final class OnlineSessionServer {
                 all.addAll(faces);
                 result = new DiceRoller.Result(result.expression() + "+" + extra, all, result.total() + extra);
             }
-            // Task TX3b: the matching-dice option's own contribution, found before the Combo Dice move entries.
+            // The matching-dice option's own contribution, found before the Combo Dice move entries.
             DiceRoller.Detail matchingAnchor = msg.path("damageRules").path("matchingDice").asBoolean() && breakdown != null
                     ? breakdown.get(anchorIndex(msg, breakdown, "matchingDice")) : null;
             if (msg.path("damageRules").has("comboDie")) {
@@ -6975,7 +6923,7 @@ public final class OnlineSessionServer {
                 List<Integer> combo = DiceRoller.combo(die.asInt(), config.maxDice() - result.rolls().size(), diceRandom);
                 int extra = combo.stream().mapToInt(Integer::intValue).sum();
                 if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                // Task TX3b: the combo option's own contribution (its `combo` label, the rule's texts.combo) is where the Combo Dice go.
+                // The combo option's own contribution (its `combo` label, the rule's texts.combo) is where the Combo Dice go.
                 int comboIndex = anchorIndex(msg, breakdown, "combo");
                 String comboLabel = msg.path("contributions").path(comboIndex).path("combo").asText("").strip();
                 if (comboLabel.isEmpty() || comboLabel.length() > 120) throw new IllegalArgumentException("Invalid Combo Die.");
@@ -7002,7 +6950,7 @@ public final class OnlineSessionServer {
                 int extra = bonuses.stream().mapToInt(Integer::intValue).sum();
                 if (breakdown == null) breakdown = new ArrayList<>(List.of(
                         new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                // Task TX3b: the matching-dice option's own contribution (`matchingDice: true`) shows the bonus, under its label.
+                // The matching-dice option's own contribution (`matchingDice: true`) shows the bonus, under its label.
                 if (matchingAnchor == null) throw new IllegalArgumentException("Invalid roll contribution");
                 int resonanceIndex = -1;
                 for (int i = 0; i < breakdown.size(); i++) if (breakdown.get(i) == matchingAnchor) resonanceIndex = i;
@@ -7041,7 +6989,7 @@ public final class OnlineSessionServer {
         return new ResolvedDice(result, breakdown, breakdownNotes, comboEntry);
     }
 
-    /** Task TX3c: a breakdown note label a damage request names (as a roll source note's label: 1 to 120 characters), or null. */
+    /** A breakdown note label a damage request names (as a roll source note's label: 1 to 120 characters), or null. */
     private static String noteLabel(JsonNode value) {
         if (value.isMissingNode() || value.isNull()) return null;
         String label = value.isTextual() ? value.asText().strip() : "";
@@ -7078,7 +7026,7 @@ public final class OnlineSessionServer {
                     : store.loadSheet(campaign.getId(), roller.getId());
             if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign), campaign.getFear()));
         } catch (IOException | IllegalArgumentException e) {
-            // An unreadable catalog file fails hydration with IllegalArgumentException (task R2); the roll is not posted.
+            // An unreadable catalog file fails hydration with IllegalArgumentException; the roll is not posted.
             sendTo(client.ctx, error("Could not read the character sheet for this roll: " + e.getMessage()));
             return;
         }
@@ -7094,10 +7042,10 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The host's part of a posted roll (task M3: v2 only): the v2 effect lifecycle's events of the roll (task G3a), a reloading
-     * weapon's check, and the spend of a v2 Invisibility token is left to the roll's batch. The v1 parts (DM effect uses, chat
+     * The host's part of a posted roll (v2 only): the v2 effect lifecycle's events of the roll, a reloading
+     * weapon's check, and the spend of a v2 Invisibility token is left to the roll's batch. Version-1 parts (DM effect uses, chat
      * benefits and host-paid action rolls of card actions, automatic rest uses, automatic feature triggers, {@code expendOn},
-     * Spellcast success steps and v1 effect ends) are gone; a roll that names a source still in v1 form fails visibly
+     * Spellcast success steps and effect ends) are not run; a roll that names a leftover version-1 source fails visibly
      * ({@link #requireCurrentTags}).
      */
     private synchronized boolean applyAutomaticFeatureTriggers(Client client, ObjectNode roll) throws IOException {
@@ -7108,7 +7056,7 @@ public final class OnlineSessionServer {
         requireCurrentTags(sheet, tags);
         boolean changed = false;
         if ("duality".equals(roll.path("kind").asText())) changed = applyReloading(sheet, roll);
-        // Task G3a: the v2 effect lifecycle's attack.made, action.used and damage.dealt events of this roll (on a damage or plain
+        // The v2 effect lifecycle's attack.made, action.used and damage.dealt events of this roll (on a damage or plain
         // roll, damage.dealt ends an effect once the damage roll was sent). The roll is not in chat yet; nothing waits on a host
         // round trip.
         HostEffectLifecycle.Outcome lifecycle = HostEffectLifecycle.afterRoll(sheet, actor.getId(), roll, campaign);
@@ -7127,9 +7075,9 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task M3: refuses a roll whose tags name a source of the roller that is still in v1 form (a feature, card or spell key, a
-     * card action's {@code featureAction:} tag, or a v1 effect's {@code option:effect:} tag), with that source's problem. The host
-     * no longer runs any of their v1 roll automation, so the roll is not posted as if it had none.
+     * Refuses a roll whose tags name a source of the roller that has leftover version-1 automation (a feature, card or spell key, a
+     * card action's {@code featureAction:} tag, or a version-1 effect's {@code option:effect:} tag), with that source's problem. The host
+     * never runs version-1 roll automation, so the roll is not posted as if it had none.
      */
     private void requireCurrentTags(ObjectNode sheet, List<String> tags) {
         for (String tag : tags) {
@@ -7155,8 +7103,8 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * v1 expendOn's check: a die of the option's own breakdown entry (by its contribution label) shows the face. The v2 conversion
-     * (task G2e) is compared with this check on shared cases (expend-parity.json).
+     * The expend check: a die of the option's own breakdown entry (by its contribution label) shows the face. The v2 conversion
+     * is compared with this check on shared cases (expend-parity.json).
      */
     static boolean optionDieShows(JsonNode roll, String label, int face) {
         for (JsonNode detail : roll.path("breakdown"))
@@ -7175,7 +7123,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * HP/Stress capacity from v1 {@code hpSlots}/{@code stressSlots} effect modifiers and, since task K6, the v2 slot grants of
+     * HP/Stress capacity from the v2 slot grants of
      * the sheet's sources ({@code grant} of {@code hp}/{@code stress}, as the browser folds them), read through the stat fold.
      */
     private void reconcileCapacity(ObjectNode sheet) {
@@ -7189,12 +7137,12 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * The Unloaded effect a failed Reloading check puts on the sheet (task M2): a v2 effect instance whose action rule "Reload"
+     * The Unloaded effect a failed Reloading check puts on the sheet: a v2 effect instance whose action rule "Reload"
      * marks a Stress and ends it. {@code unloadedWeapon} is host-written instance data (never authored) that both attack
      * blockers read by weapon name, as they read {@code manualChanges} or {@code sourceKey}.
      */
     static ObjectNode unloadedEffect(String weaponName) {
-        // Task TX3c: the effect's name, text and Reload label are shared texts (every reloading weapon words them alike).
+        // The effect's name, text and Reload label are shared texts (every reloading weapon words them alike).
         Map<String, String> weapon = Map.of("weapon", weaponName);
         String effectName = TextCatalog.sharedText("effect.unloaded.name", weapon);
         ObjectNode effect = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
@@ -7210,7 +7158,7 @@ public final class OnlineSessionServer {
         spend.put("amount", 1);
         steps.addObject().put("type", "removeEffect").put("self", true);
         effect.put("until", "manual").put("unloadedWeapon", weaponName).put("source", weaponName);
-        // Task TX3a: the Reload button and its report title, as they were shown.
+        // The Reload button and its report title, as they were shown.
         dmmt.online.automation.RuleTexts.fillEffect(effect);
         return effect;
     }
@@ -7223,7 +7171,7 @@ public final class OnlineSessionServer {
         for (JsonNode candidate : sheet.path("activeWeapons"))
             if (weaponName.equals(candidate.path("name").asText())) weapon = candidate;
         if (weapon == null) return false;
-        // Task R2: reloading through the P4 accessor (v1 reloading, or the weapon's v2 passive reloading step).
+        // Reloading through SourceAutomation (the weapon's v2 passive reloading step).
         HostWeaponRules.Reloading reloading = HostWeaponRules.reloading(
                 sourceAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")), weapon, weaponFold(sheet));
         if (reloading == null) return false;
@@ -7233,7 +7181,7 @@ public final class OnlineSessionServer {
         DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), diceRandom);
         int fail = reloading.fail();
         String die = reloading.dice().replaceFirst("^1d", "d");
-        // Task TX3c: the check's lines are shared texts.
+        // The check's lines are shared texts.
         Map<String, Object> vars = Map.of("dice", die, "result", check.total(), "weapon", weaponName);
         String consequence;
         if (check.total() == fail) {
@@ -7317,7 +7265,7 @@ public final class OnlineSessionServer {
         }
     }
 
-    // ---- DM chat page (task DC2, docs/dm-chat/protocol.md) ----
+    // ---- DM chat page (docs/dm-chat/protocol.md) ----
 
     /**
      * Everything the DM's chat receives: the native panel through {@link Host#dmMessage} and the DM chat pages, which get the
@@ -7479,7 +7427,7 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task DC2: an emote in the DM's own name ({@code /em} on the DM chat page), public or whispered, styled like a player's
+     * An emote in the DM's own name ({@code /em} on the DM chat page), public or whispered, styled like a player's
      * emote ({@code emote:true}; the text starts with "Gamemaster", the name the chat shows for the DM).
      *
      * @return an error message, or {@code null} when the emote was posted

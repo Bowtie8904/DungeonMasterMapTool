@@ -12,21 +12,19 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The one accessor through which Online Play host code reads a source's automation (task P4).
+ * The one accessor through which Online Play host code reads a source's automation.
  *
- * <p>Host code first chooses which copy of a source's automation it reads, with the same rule it always used: a
- * sheet-scope read (stat totals, save checks) reads the copy stored on the sheet row, effect instance or borrowed
- * card ({@link #of}); an action-scope read that looks the source up in the catalog by its usage key and name prefers
- * the catalog copy and keeps the stored copy only for a source the catalog does not index ({@link #resolve}). The
- * resulting view says which version the source is. It never converts one version into the other and never falls back
- * from a v2 copy to a v1 copy: a v2 source has no v1 fields, so a v1 read of it is a programming error and throws.
+ * <p>Host code first chooses which copy of a source's automation it reads: a sheet-scope read (stat totals, save checks)
+ * reads the copy stored on the sheet row, effect instance or borrowed card ({@link #of}); an action-scope read that looks the
+ * source up in the catalog by its usage key and name prefers the catalog copy and keeps the stored copy only for a source
+ * the catalog does not index ({@link #resolve}).
  *
- * <p>Task M3: the host no longer reads v1 automation. A v1 source exposes nothing but its version and the problem it reports
- * ({@link #isLegacy}, {@link #legacyProblem}). v2 sources expose their automation only after it has been
- * validated against the schema for the source's catalog category ({@link #validate}, {@link #v2}), as rules,
- * declarations and the helpers later ports need: rules by trigger type, top-level steps of a type, declared
- * resources, counters, state and mode groups, and expression evaluation through {@link HostEvaluator} in a
- * {@link HostEnv} built with the session's disabled-actor set.
+ * <p>The host runs only v2 automation (an object with {@code rules}). Any other non-empty automation object is a leftover
+ * version-1 source: it exposes nothing but the problem it reports ({@link #isLegacy}, {@link #legacyProblem}) and is never
+ * interpreted or converted. v2 sources expose their automation only after it has been validated against the schema for the
+ * source's catalog category ({@link #validate}, {@link #v2}), as rules, declarations and helpers: rules by trigger type,
+ * top-level steps of a type, declared resources, counters, state and mode groups, and expression evaluation through
+ * {@link HostEvaluator} in a {@link HostEnv} built with the session's disabled-actor set.
  */
 public final class SourceAutomation {
     /** Which automation model a source uses. {@code NONE}: the source has no automation object. */
@@ -51,17 +49,14 @@ public final class SourceAutomation {
                 : CatalogSources.isV2(automation) ? Version.V2 : Version.V1;
     }
 
-    /**
-     * The stored copy as it is: a row's {@code automation} (null or a missing node when it has none), or a v1 effect
-     * instance, whose {@code EffectDef} fields sit on the effect object itself.
-     */
+    /** The stored copy as it is: a row's or effect instance's {@code automation} (null or a missing node when it has none). */
     public static SourceAutomation of(JsonNode stored) {
         return new SourceAutomation(stored == null || stored.isMissingNode() ? null : stored, Origin.STORED);
     }
 
     /**
      * The copy an action-scope host read uses: the catalog copy when the catalog indexes the source's name (whatever its
-     * version, so a source migrated to v2 in the catalog never revives a stale v1 copy on the sheet), else the stored
+     * version, so a stale copy stored on the sheet never wins over the catalog's), else the stored
      * copy. {@code catalogCopy} is the catalog lookup's result, or null when the catalog has no source of that name;
      * how an unreadable catalog is handled is the caller's decision, since this method only sees the lookup's result.
      * On the host pass {@code catalogAutomation(key, name, null)}: a non-null fallback there would make the stored
@@ -82,25 +77,21 @@ public final class SourceAutomation {
     public boolean isV2() { return version == Version.V2; }
 
     /**
-     * Task M3: whether this is a source still in version-1 form that says anything (an object without {@code rules} and with at
-     * least one field). The host no longer runs v1 automation: such a source fails visibly ({@link #legacyProblem}), it is never
-     * interpreted or skipped silently. An empty object carries no automation.
+     * Whether this is a leftover version-1 source that says anything (an object without {@code rules} and with at least one
+     * field). Such a source fails visibly ({@link #legacyProblem}); it is never interpreted or skipped silently. An empty object
+     * carries no automation.
      */
     public boolean isLegacy() {
         return version == Version.V1 && !automation.isEmpty();
     }
 
-    /**
-     * Task M3: the problem a source still in version-1 form reports. The host converts saved v1 data only where it always did
-     * (DM effects on hydration, Customize copies, sheet rows that follow a v2 catalog copy); anything else must be converted with
-     * the one-time data migration.
-     */
+    /** The problem a leftover version-1 source reports: the host never converts it, so its automation must be rewritten. */
     public static String legacyProblem(String name) {
         return (name == null || name.isBlank() ? "A source" : name) + " still uses version-1 automation, which this host no longer runs."
-                + " Convert it to automation v2 (npm run automation:migrate-data, or edit its catalog entry).";
+                + " Rewrite its automation as automation v2 (edit its catalog entry, or remove and re-add it on the sheet).";
     }
 
-    /** Task M3: throws {@link IllegalArgumentException} with {@link #legacyProblem} when this source is still v1 ({@link #isLegacy}). */
+    /** Throws {@link IllegalArgumentException} with {@link #legacyProblem} when this is a leftover version-1 source ({@link #isLegacy}). */
     public SourceAutomation requireCurrent(String name) {
         if (isLegacy()) throw new IllegalArgumentException(legacyProblem(name));
         return this;
@@ -125,7 +116,7 @@ public final class SourceAutomation {
     }
 
     /**
-     * Task L3: validates a held effect instance's v2 automation with its saved bindings typed as {@code params}
+     * Validates a held effect instance's v2 automation with its saved bindings typed as {@code params}
      * ({@code validationProblem} in dispatch.ts with {@code ValidationOptions.params}); see {@link #paramTypes}.
      */
     public Validation validate(String category, String name, Map<String, String> params) {
@@ -151,7 +142,7 @@ public final class SourceAutomation {
     }
 
     /**
-     * Task L3: the scalar types of an effect instance's saved bindings ({@code params}: finite numbers, booleans and strings;
+     * The scalar types of an effect instance's saved bindings ({@code params}: finite numbers, booleans and strings;
      * anything else is ignored, as {@code effectParams} in dispatch.ts), by name. Empty for null or an instance without them.
      */
     public static Map<String, String> paramTypes(JsonNode effect) {
@@ -181,10 +172,10 @@ public final class SourceAutomation {
     }
 
     /**
-     * Task F4 ({@code isRollRewardRule} in validate.ts): an automatic after-roll rule for the roller's own roll, with no claims,
+     * Mirrors {@code isRollRewardRule} in validate.ts: an automatic after-roll rule for the roller's own roll, with no claims,
      * chat section or presentation, whose steps are all {@code rollReward}. Its amounts are added to the roll's one reward claim;
-     * it never runs as a trigger. Task TX2a: {@code label}, {@code description} and {@code texts} are display data and never
-     * change the classification (it used to require their absence).
+     * it never runs as a trigger. {@code label}, {@code description} and {@code texts} are display data and never
+     * change the classification.
      */
     public static boolean isRollRewardRule(JsonNode rule) {
         JsonNode trigger = rule.path("trigger");
@@ -202,7 +193,7 @@ public final class SourceAutomation {
     /**
      * Whether a rule is a passive roll modifier ({@code isPassiveRollModifier} in validate.ts): an automatic before-roll rule without
      * {@code presentation} whose steps are all {@code rollModifier}. The sheet folds it into the roll's bonus instead of listing it as
-     * an option row; its breakdown line is its {@code texts.applied} (task TX2b).
+     * an option row; its breakdown line is its {@code texts.applied}.
      */
     public static boolean isPassiveRollModifier(JsonNode rule) {
         JsonNode trigger = rule.path("trigger");
@@ -214,13 +205,13 @@ public final class SourceAutomation {
         return true;
     }
 
-    /** Whether a step is a {@code rollReward} marked {@code instead: true} (task I8). */
+    /** Whether a step is a {@code rollReward} marked {@code instead: true}. */
     public static boolean isInstead(JsonNode step) {
         return step.path("instead").isBoolean() && step.path("instead").booleanValue();
     }
 
     /**
-     * Task I8 ({@code isInsteadRewardRule} in validate.ts): an alternative roll reward: an optional after-roll rule for the roller's
+     * Mirrors {@code isInsteadRewardRule} in validate.ts: an alternative roll reward: an optional after-roll rule for the roller's
      * own roll (audience self, not repeatable) with exactly one top-level {@code rollReward {instead: true}} step without amounts and
      * at least one other step. Running it closes the roll's one reward claim in the run's transaction.
      */
@@ -242,9 +233,9 @@ public final class SourceAutomation {
     }
 
     /**
-     * Task G3h ({@code isHostWatch} in lifecycle.ts): a watch rule the host applies itself, from
+     * Mirrors {@code isHostWatch} in lifecycle.ts: a watch rule the host applies itself, from
      * {@code HostEffectLifecycle.afterChange}: every step is an {@code applyEffect} without {@code target} or effect
-     * {@code bindings}, or a {@code removeEffect} of a key without {@code target} (task Z3: not {@code self}). The browser runs
+     * {@code bindings}, or a {@code removeEffect} of a key without {@code target} (not {@code self}). The browser runs
      * every other watch rule.
      */
     public static boolean isHostWatch(JsonNode rule) {
@@ -257,7 +248,7 @@ public final class SourceAutomation {
             if ("applyEffect".equals(type)) {
                 if (!step.path("effect").isObject() || step.path("effect").has("bindings") || step.path("effect").path("lockedHp").isObject()) return false;
             } else if ("removeEffect".equals(type)) {
-                // Task Z3: an effect ending itself is run by the browser (the host's watch removes effects of a key).
+                // An effect ending itself is run by the browser (the host's watch removes effects of a key).
                 if (step.has("self")) return false;
             } else if (!isLiteralTrackChange(step)) return false;
         }
@@ -265,7 +256,7 @@ public final class SourceAutomation {
     }
 
     /**
-     * Task K9 ({@code isLiteralTrackChange} in lifecycle.ts): a {@code change} a host-applied watch rule may make: a core track of
+     * Mirrors {@code isLiteralTrackChange} in lifecycle.ts: a {@code change} a host-applied watch rule may make: a core track of
      * the holder ({@code hp}, {@code stress} or {@code armor} marks: mark, clear, set; Hope: gain, clear, set) by a literal whole
      * amount, without {@code target} or {@code as}.
      */
@@ -308,7 +299,7 @@ public final class SourceAutomation {
     /**
      * Declared slots: top-level {@code resource}/{@code counter}/{@code state} steps of unconditional passive rules,
      * in rule and step order, and the mode groups any rule sets with {@code setMode} at any depth. {@code bindings} are
-     * the pool bindings ({@code bindPool}, task N1), which are local resource IDs without a slot of their own.
+     * the pool bindings ({@code bindPool}), which are local resource IDs without a slot of their own.
      */
     public record Declarations(List<Declaration> resources, List<Declaration> bindings, List<Declaration> counters,
                                List<Declaration> states, Set<String> modeGroups) { }
@@ -389,7 +380,7 @@ public final class SourceAutomation {
         public List<Declaration> resources() { return declarations().resources(); }
 
         /**
-         * Task G3h ({@code counterMaxima} in runtime.ts): the highest {@code max} of the {@code counterMax} steps directly in this
+         * Mirrors {@code counterMaxima} in runtime.ts: the highest {@code max} of the {@code counterMax} steps directly in this
          * source's unconditional passive rules that name the usage key {@code source} and the counter {@code counter}, or 0.
          */
         public int counterMaximum(String source, String counter) {
