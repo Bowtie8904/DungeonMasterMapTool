@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Host evaluator for the v2 expression subset ({@link HostSubset}); a port of {@code evaluate} and
- * {@code evaluateValue} in web/src/automation-v2/evaluate.ts with identical results, error codes and messages for
+ * {@code evaluateValue} in web/src/automation/evaluate.ts with identical results, error codes and messages for
  * every expression in the subset (asserted by the shared evaluation-conformance.json fixture). An expression outside
  * the subset fails with an {@code unsupported} error before evaluation; nothing evaluates to a default.
  *

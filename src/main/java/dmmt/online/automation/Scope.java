@@ -15,7 +15,7 @@ import static dmmt.online.automation.ValueType.*;
 
 /**
  * The expression scope a rule's values are checked in: the source's declarations, the trigger's {@code event} and the
- * bindings earlier steps add. Mirrors web/src/automation-v2/validate/scope.ts.
+ * bindings earlier steps add. Mirrors web/src/automation/validate/scope.ts.
  */
 final class Scope {
     private Scope() { }

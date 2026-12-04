@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 import static dmmt.online.automation.ValueType.*;
 
 /**
- * Parser and static type checker for v2 expressions; a line-by-line port of web/src/automation-v2/expression.ts.
+ * Parser and static type checker for v2 expressions; a line-by-line port of web/src/automation/expression.ts.
  * It parses data only and never evaluates it. Error texts and columns match the TypeScript implementation.
  */
 public final class Expressions {

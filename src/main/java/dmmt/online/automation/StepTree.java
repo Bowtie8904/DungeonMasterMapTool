@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 /**
  * JSON access for the validator: a node's text fields, its step lists and a walk over nested steps. Mirrors
- * {@code walkSteps} in web/src/automation-v2/step-tree.ts.
+ * {@code walkSteps} in web/src/automation/step-tree.ts.
  */
 final class StepTree {
     private StepTree() { }

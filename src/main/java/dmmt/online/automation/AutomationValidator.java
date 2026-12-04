@@ -28,7 +28,7 @@ import static dmmt.online.automation.ValueType.*;
 /**
  * Semantic v2 validation after the structural schema check: declarations, scopes and named outputs, expression typing,
  * trigger/step context rules, template and handler signatures, template cycles and execution bounds. A port of the
- * {@code Validator} in web/src/automation-v2/validate/ (validator.ts and index.ts); it stops at the first finding, with the
+ * {@code Validator} in web/src/automation/validate/ (validator.ts and index.ts); it stops at the first finding, with the
  * same JSON Pointer, code and message as the browser.
  */
 final class AutomationValidator implements Checker {

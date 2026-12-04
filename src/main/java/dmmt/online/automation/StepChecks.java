@@ -12,7 +12,7 @@ import static dmmt.online.automation.StepTree.present;
 
 /**
  * The step check table: one {@link StepCheck} per step type of the shared JSON Schema, grouped in family classes like the
- * browser's step validators (web/src/automation-v2/validate/steps/). {@code StepChecksTest} fails for a schema step type
+ * browser's step validators (web/src/automation/validate/steps/). {@code StepChecksTest} fails for a schema step type
  * without a check here (see "Add a step type" in docs/DEVELOPMENT.md).
  */
 final class StepChecks {

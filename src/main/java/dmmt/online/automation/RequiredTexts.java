@@ -15,7 +15,7 @@ import static dmmt.online.automation.StepTree.walk;
 
 /**
  * The player-visible texts a rule or step must set explicitly, by what the app shows of it, and the messages of a missing
- * one (identical in the browser). Mirrors web/src/automation-v2/validate/texts.ts.
+ * one (identical in the browser). Mirrors web/src/automation/validate/texts.ts.
  */
 final class RequiredTexts {
     private RequiredTexts() { }

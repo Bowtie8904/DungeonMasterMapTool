@@ -1,7 +1,7 @@
 package dmmt.online.automation;
 
 /**
- * One validation finding, mirroring {@code Diagnostic} in web/src/automation-v2/diagnostics.ts. {@code path} is an
+ * One validation finding, mirroring {@code Diagnostic} in web/src/automation/diagnostics.ts. {@code path} is an
  * RFC 6901 JSON Pointer into the catalog document; category and entry identity are filled in from the document.
  */
 public record Diagnostic(String path, String code, String message, String category, String entryId, String entryName) {

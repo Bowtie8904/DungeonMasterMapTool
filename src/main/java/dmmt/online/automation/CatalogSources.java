@@ -21,7 +21,7 @@ import static dmmt.online.automation.CatalogValidationException.reject;
 
 /**
  * Host-side validation of mixed v1/v2 catalog envelopes, mirroring {@code loadCatalogSources} in
- * web/src/automation-v2/catalog.ts.
+ * web/src/automation/catalog.ts.
  *
  * <p>Automation is discriminated per explicit source: an {@code automation} object with its own {@code rules} is v2,
  * anything else is v1. A version-1 envelope may mix both; a version-2 envelope rejects v1 sources with

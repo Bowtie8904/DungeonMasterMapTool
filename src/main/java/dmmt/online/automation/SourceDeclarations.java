@@ -22,7 +22,7 @@ import static dmmt.online.automation.ValueType.NUMBER;
 /**
  * A source's declarations (resources, pool bindings, counters, state, entity kinds and mode groups), read from its rules before
  * any rule is checked, with the checks of the declarations and host-read markers that must stand directly in a rule, and of
- * the presentation fields that name declarations. Mirrors web/src/automation-v2/validate/declarations.ts.
+ * the presentation fields that name declarations. Mirrors web/src/automation/validate/declarations.ts.
  */
 final class SourceDeclarations {
     private SourceDeclarations() { }

@@ -15,7 +15,7 @@ import static dmmt.online.automation.StepTree.type;
 
 /**
  * Where a step may stand: the placement rules of {@link #allowed}, their messages (identical in the browser), and the rule
- * classes they depend on. Mirrors web/src/automation-v2/validate/contexts.ts and {@code Validator.allowed}.
+ * classes they depend on. Mirrors web/src/automation/validate/contexts.ts and {@code Validator.allowed}.
  */
 final class Contexts {
     private Contexts() { }

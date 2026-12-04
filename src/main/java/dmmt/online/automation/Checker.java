@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 /**
  * What the step checks ({@link StepChecks}), the source declarations ({@link SourceDeclarations}) and the size checks
  * ({@link Size}) use of the {@link AutomationValidator}: its shared checks and the state of the validation. Mirrors
- * {@code Checker} in web/src/automation-v2/validate/checker.ts.
+ * {@code Checker} in web/src/automation/validate/checker.ts.
  */
 interface Checker {
     /** A template with its JSON Pointer. */

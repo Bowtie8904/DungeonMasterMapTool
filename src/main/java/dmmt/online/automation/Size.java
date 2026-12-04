@@ -14,7 +14,7 @@ import static dmmt.online.automation.StepTree.type;
 /**
  * The size of a workflow: its expanded step count (a loop body times its iterations, a call as its template, a branch or
  * table as its largest alternative) and its depth, with the template cycle check. Mirrors
- * web/src/automation-v2/validate/size.ts.
+ * web/src/automation/validate/size.ts.
  */
 record Size(long count, int depth) {
     static final int MAX_EXPANDED_STEPS = 10000;

@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
  * unlisted entry file by name, case-insensitively, then exactly. A new entry file's stem comes from its id ({@link #stem}).
  * An old single file is converted to its folder on first read, with a backup ({@link #convertLegacy}); when a folder and a
  * single file of the same category both exist, the folder wins and the file is reported, never read. The Node tooling
- * implements the same rules (web/src/automation-v2/catalog-folders.ts); both are pinned by the shared fixture
+ * implements the same rules (web/src/automation/catalog-folders.ts); both are pinned by the shared fixture
  * {@code src/test/resources/daggerheart/catalog-entry-file-names.json}.
  */
 final class CatalogFolders {
