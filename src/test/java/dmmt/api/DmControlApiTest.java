@@ -273,9 +273,9 @@ class DmControlApiTest {
             Stage owner = new Stage();
             try {
                 DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
-                Field project = app.getClass().getDeclaredField("project");
-                project.setAccessible(true);
-                project.set(app, DmProject.builder().build());
+                Field state = app.getClass().getDeclaredField("state");
+                state.setAccessible(true);
+                ((dmmt.app.editor.EditorState) state.get(app)).setProject(DmProject.builder().build());
                 Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
                 create.setAccessible(true);
                 create.invoke(app, owner);

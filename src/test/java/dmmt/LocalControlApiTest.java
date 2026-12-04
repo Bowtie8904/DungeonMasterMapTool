@@ -98,7 +98,7 @@ class LocalControlApiTest {
             assertEquals("#ABCDEF", fixture.other().getColor());
             fixture.api().execute("tools.redo", Map.of());
             assertEquals("#123456", fixture.selected().getColor());
-            assertEquals("selected", get(fixture.app(), "selectedOverlayId"));
+            assertEquals("selected", fixture.app().state.getSelectedOverlayId());
         });
     }
 
@@ -216,7 +216,7 @@ class LocalControlApiTest {
         try {
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             DmProject project = DmProject.builder().build();
-            set(app, "project", project);
+            app.state.setProject(project);
             Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
             create.setAccessible(true);
             create.invoke(app, owner);
@@ -226,7 +226,7 @@ class LocalControlApiTest {
                     .id("selected").color("#445566").alpha(.4).build());
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("other").color("#ABCDEF").alpha(.3).build());
-            set(app, "selectedOverlayId", "selected");
+            app.state.setSelectedOverlayId("selected");
             Method sync = app.getClass().getDeclaredMethod("syncOverlayControls", DmProject.OverlayShape.class);
             sync.setAccessible(true);
             sync.invoke(app, project.getOverlays().getFirst());

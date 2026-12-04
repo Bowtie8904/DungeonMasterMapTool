@@ -57,7 +57,7 @@ class DmChatWiringTest {
                 DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
                 DmProject project = DmProject.builder().build();
                 new FogService().ensureMask(project);
-                set(app, "project", project);
+                app.state.setProject(project);
                 Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
                 create.setAccessible(true);
                 stage[0] = new Stage();

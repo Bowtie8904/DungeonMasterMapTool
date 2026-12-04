@@ -449,7 +449,7 @@ class TokenSupportTest
             invoke(f.app, "addToken", definition(), 250.0, 150.0);
             String second = f.project.getTokens().getLast().getId();
             f.canvas.getOnMousePressed().handle(mouse(f.canvas, MouseEvent.MOUSE_PRESSED, 100, 100, false, true));
-            Set<?> group = (Set<?>)get(f.app, "groupKeys");
+            Set<?> group = (Set<?>)f.app.state.getGroupKeys();
             assertEquals(2, group.size());
             f.drag(100, 100, 146, 163, false);
             assertEquals(150, token(f, first).getX());
@@ -699,7 +699,7 @@ class TokenSupportTest
         project.getFog().setMask(new FogMask(0, 0, 10, 40, 30));
         project.getViews().getDmCamera().setX(200);
         project.getViews().getDmCamera().setY(150);
-        set(app, "project", project);
+        app.state.setProject(project);
         Canvas canvas = new Canvas(400, 300);
         set(app, "dmCanvas", canvas);
         for (String field : List.of("dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",

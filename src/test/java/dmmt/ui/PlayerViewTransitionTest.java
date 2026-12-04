@@ -152,7 +152,7 @@ class PlayerViewTransitionTest {
             System.setProperty(AppSettings.SYSTEM_PROPERTY, temp.resolve("settings.ini").toString());
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             DmProject current = project();
-            set(app, "project", current);
+            state(app).setProject(current);
             StackPane root = new StackPane(new Canvas(32, 32));
             new Scene(root, 32, 32);
             root.resize(32, 32);
@@ -195,6 +195,12 @@ class PlayerViewTransitionTest {
         var field = DungeonMasterMapToolApplication.class.getDeclaredField(name);
         field.setAccessible(true);
         field.set(app, value);
+    }
+
+    private static dmmt.app.editor.EditorState state(DungeonMasterMapToolApplication app) throws Exception {
+        var field = DungeonMasterMapToolApplication.class.getDeclaredField("state");
+        field.setAccessible(true);
+        return (dmmt.app.editor.EditorState) field.get(app);
     }
 
     private static void freeze(DungeonMasterMapToolApplication app, boolean frozen) throws Exception {

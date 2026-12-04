@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.lighting.LightingEngine;
@@ -137,7 +138,7 @@ class ContextualBrushSizeTest {
             var light = DmProject.LightSource.builder().id("selected").range(187.5).build();
             var other = DmProject.LightSource.builder().id("other").range(300).build();
             f.project.getLighting().getLights().addAll(java.util.List.of(light, other));
-            set(f.app, "selectedLight", light);
+            f.app.state.setSelectedLight(light);
             var dmBefore = copy(f.project.getViews().getDmCamera());
             var playerBefore = copy(f.project.getViews().getPlayerCamera());
             double brushBefore = f.size.get();
@@ -182,13 +183,13 @@ class ContextualBrushSizeTest {
             var layer = DmProject.ImageLayer.builder().id("image").width(100).height(100).build();
             f.project.getImageLayers().add(layer);
             for (var light : java.util.List.of(small, large)) {
-                set(f.app, "selectedLight", light);
+                f.app.state.setSelectedLight(light);
                 invoke(f.app, "seedGroupFromSingleSelection");
             }
-            set(f.app, "selectedLayer", layer);
+            f.app.state.setSelectedLayer(layer);
             invoke(f.app, "seedGroupFromSingleSelection");
             invoke(f.app, "clearSingleSelection");
-            var selection = java.util.Set.copyOf((java.util.Set<?>) get(f.app, "groupKeys"));
+            var selection = java.util.Set.copyOf((java.util.Set<?>) f.app.state.getGroupKeys());
             var dmBefore = copy(f.project.getViews().getDmCamera());
             var playerBefore = copy(f.project.getViews().getPlayerCamera());
             double brushBefore = f.size.get();
@@ -213,7 +214,7 @@ class ContextualBrushSizeTest {
             assertEquals(600, other.getRange());
             assertEquals(100, layer.getWidth());
             assertEquals(0, layer.getX());
-            assertEquals(selection, get(f.app, "groupKeys"));
+            assertEquals(selection, f.app.state.getGroupKeys());
             assertEquals(dmBefore, f.project.getViews().getDmCamera());
             assertEquals(playerBefore, f.project.getViews().getPlayerCamera());
             assertEquals(brushBefore, f.size.get());
@@ -233,7 +234,7 @@ class ContextualBrushSizeTest {
             f.tool("SELECT");
             var light = DmProject.LightSource.builder().id("selected").range(300).build();
             f.project.getLighting().getLights().add(light);
-            set(f.app, "selectedLight", light);
+            f.app.state.setSelectedLight(light);
             for (String flag : new String[]{"draggingLight", "draggingGroup", "marqueeActive", "fogDragging",
                     "panningDmCamera", "pingArmed", "laserActive", "laserToolActive"}) {
                 set(f.app, flag, true);
@@ -279,9 +280,9 @@ class ContextualBrushSizeTest {
             var second = DmProject.LightSource.builder().id("second").x(200).y(0).range(50)
                     .revealMode(DmProject.RevealMode.PERSISTENT).build();
             f.project.getLighting().getLights().addAll(java.util.List.of(light, second));
-            set(f.app, "selectedLight", light);
+            f.app.state.setSelectedLight(light);
             invoke(f.app, "seedGroupFromSingleSelection");
-            set(f.app, "selectedLight", second);
+            f.app.state.setSelectedLight(second);
             invoke(f.app, "seedGroupFromSingleSelection");
             invoke(f.app, "clearSingleSelection");
             LightingEngine engine = (LightingEngine) get(f.app, "lightingEngine");
@@ -372,7 +373,7 @@ class ContextualBrushSizeTest {
             set(f.app, "statusLabel", status);
             var layer = DmProject.ImageLayer.builder().id("image").width(20).height(20).build();
             f.project.getImageLayers().add(layer);
-            set(f.app, "selectedLayer", layer);
+            f.app.state.setSelectedLayer(layer);
             DmProject frozen = DmProject.builder().build();
             frozen.getImageLayers().add(DmProject.ImageLayer.builder().id("frozen").x(-40).width(20).height(20).build());
             set(f.app, "frozenPlayerProject", frozen);
@@ -386,7 +387,7 @@ class ContextualBrushSizeTest {
             f.app.editorHistory.redo();
             assertEquals("Redid: Move layer", status.getText());
             assertEquals(100, layer.getX());
-            assertSame(layer, get(f.app, "selectedLayer"));
+            assertSame(layer, f.app.state.getSelectedLayer());
             assertSame(frozen, get(f.app, "frozenPlayerProject"));
             assertEquals(-40, frozen.getImageLayers().getFirst().getX());
             assertEquals(1, f.app.editorHistory.undoEntries().size());
@@ -448,7 +449,7 @@ class ContextualBrushSizeTest {
         System.setProperty(AppSettings.SYSTEM_PROPERTY, temp.resolve("settings.ini").toString());
         DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
         DmProject project = DmProject.builder().build();
-        set(app, "project", project);
+        app.state.setProject(project);
         Canvas canvas = new Canvas(400, 300);
         set(app, "dmCanvas", canvas);
         set(app, "dmBaseCanvas", new Canvas(400, 300));
@@ -560,17 +561,17 @@ class ContextualBrushSizeTest {
                 invoke(f.app, "clearSingleSelection");
                 DmProject.OverlayShape shape = null;
                 if (kind.equals("layer")) {
-                    set(f.app, "selectedLayer", layer);
+                    f.app.state.setSelectedLayer(layer);
                 } else if (kind.equals("light")) {
-                    set(f.app, "selectedLight", light);
+                    f.app.state.setSelectedLight(light);
                 } else if (kind.equals("text")) {
-                    set(f.app, "selectedTextId", text.getId());
+                    f.app.state.setSelectedTextId(text.getId());
                 } else {
                     shape = DmProject.OverlayShape.builder().id(kind).type(kind).x(13).y(17)
                             .width(30).height(30).radius(15)
                             .points(new java.util.ArrayList<>(java.util.List.of(13.0, 17.0, 43.0, 47.0))).build();
                     f.project.getOverlays().add(shape);
-                    set(f.app, "selectedOverlayId", shape.getId());
+                    f.app.state.setSelectedOverlayId(shape.getId());
                 }
                 String key = (shape == null ? kind : "overlay") + ":" + kind;
                 for (int rotation = 0; rotation < 4; rotation++) {
@@ -607,14 +608,14 @@ class ContextualBrushSizeTest {
             f.project.getImageLayers().add(layer);
             f.project.getLighting().getLights().add(light);
             f.project.getOverlays().add(shape);
-            set(f.app, "selectedLayer", layer);
+            f.app.state.setSelectedLayer(layer);
             invoke(f.app, "seedGroupFromSingleSelection");
-            set(f.app, "selectedLight", light);
+            f.app.state.setSelectedLight(light);
             invoke(f.app, "seedGroupFromSingleSelection");
-            set(f.app, "selectedOverlayId", shape.getId());
+            f.app.state.setSelectedOverlayId(shape.getId());
             invoke(f.app, "seedGroupFromSingleSelection");
             invoke(f.app, "clearSingleSelection");
-            var keys = java.util.Set.copyOf((java.util.Set<?>) get(f.app, "groupKeys"));
+            var keys = java.util.Set.copyOf((java.util.Set<?>) f.app.state.getGroupKeys());
             for (int i = 0; i < 3; i++) {
                 f.press(KeyCode.RIGHT, false);
             }
@@ -631,7 +632,7 @@ class ContextualBrushSizeTest {
             assertEquals(20, light.getX() - layer.getX());
             assertEquals(30, light.getY() - layer.getY());
             assertEquals(java.util.List.of(75.0, 177.0, 105.0, 207.0), shape.getPoints());
-            assertEquals(keys, get(f.app, "groupKeys"));
+            assertEquals(keys, f.app.state.getGroupKeys());
             f.app.editorHistory.undo();
             assertEquals(5, layer.getX());
             assertEquals(7, layer.getY());
@@ -655,11 +656,11 @@ class ContextualBrushSizeTest {
             var light = DmProject.LightSource.builder().id("light").build();
             f.project.getImageLayers().add(layer);
             f.project.getLighting().getLights().add(light);
-            set(f.app, "selectedLayer", layer);
+            f.app.state.setSelectedLayer(layer);
             f.project.getMap().setImageLayersLocked(true);
             assertFalse(f.press(KeyCode.RIGHT, false).isConsumed());
             assertEquals(0, layer.getX());
-            set(f.app, "selectedLight", light);
+            f.app.state.setSelectedLight(light);
             for (String flag : new String[]{"draggingLight", "draggingLayer", "resizingLayer", "draggingOverlay",
                     "resizingOverlay", "draggingText", "draggingPlayerViewport", "panningDmCamera",
                     "draggingGroup", "marqueeActive", "fogDragging", "canvasMouseDown",
@@ -699,7 +700,7 @@ class ContextualBrushSizeTest {
             f.release(KeyCode.RIGHT);
             assertEquals(10, light.getX());
             assertEquals(0, layer.getX());
-            assertSame(layer, get(f.app, "selectedLayer"));
+            assertSame(layer, f.app.state.getSelectedLayer());
         });
     }
 
@@ -711,13 +712,13 @@ class ContextualBrushSizeTest {
             var first = DmProject.LightSource.builder().id("first").build();
             var second = DmProject.LightSource.builder().id("second").x(50).build();
             f.project.getLighting().getLights().addAll(java.util.List.of(first, second));
-            set(f.app, "selectedLight", first);
+            f.app.state.setSelectedLight(first);
             f.press(KeyCode.RIGHT, false);
             f.fogSlider.requestFocus();
             assertEquals(1, f.app.editorHistory.undoEntries().size());
             f.canvas.requestFocus();
             f.press(KeyCode.RIGHT, false);
-            set(f.app, "selectedLight", second);
+            f.app.state.setSelectedLight(second);
             invoke(f.app, "renderDm");
             assertEquals(2, f.app.editorHistory.undoEntries().size());
             f.press(KeyCode.RIGHT, false);
@@ -741,7 +742,7 @@ class ContextualBrushSizeTest {
             var light = DmProject.LightSource.builder().id("light").range(60)
                     .revealMode(DmProject.RevealMode.PERSISTENT).build();
             f.project.getLighting().getLights().add(light);
-            set(f.app, "selectedLight", light);
+            f.app.state.setSelectedLight(light);
             LightingEngine engine = (LightingEngine) get(f.app, "lightingEngine");
             engine.update(f.project);
             FogMask mask = f.project.getFog().getMask();
@@ -776,8 +777,8 @@ class ContextualBrushSizeTest {
             var light = DmProject.LightSource.builder().id("light").x(25).y(35).build();
             f.project.getImageLayers().add(layer);
             f.project.getLighting().getLights().add(light);
-            set(f.app, "selectedLayer", layer);
-            set(f.app, "selectedLight", light);
+            f.app.state.setSelectedLayer(layer);
+            f.app.state.setSelectedLight(light);
             invoke(f.app, "seedGroupFromSingleSelection");
             invoke(f.app, "clearSingleSelection");
             invoke(f.app, "setImageLayerLocked", new Class<?>[]{boolean.class}, true);
@@ -915,10 +916,10 @@ class ContextualBrushSizeTest {
             assertEquals(900, f.project.getViews().getDmCamera().getX(), 1e-9);
             assertEquals(0L, get(f.app, "viewportScrollNanos"));
             Tuning.apply(key -> null);
-            set(f.app, "ioBusy", true);
+            f.app.state.setIoBusy(true);
             tickViewport(f, 23_000_000_000L);
             assertEquals(900, f.project.getViews().getDmCamera().getX(), 1e-9);
-            set(f.app, "ioBusy", false);
+            f.app.state.setIoBusy(false);
             invoke(f.app, "cancelActiveTool");
             assertFalse((boolean) get(f.app, "draggingPlayerViewport"));
             assertEquals(1, f.app.editorHistory.undoEntries().size());
@@ -1063,10 +1064,7 @@ class ContextualBrushSizeTest {
     private record Fixture(DungeonMasterMapToolApplication app, DmProject project, Canvas canvas, Pane root,
                            Label label, DoubleProperty size, Slider fogSlider, Slider effectSlider) {
         void tool(String name) throws Exception {
-            Field field = DungeonMasterMapToolApplication.class.getDeclaredField("activeTool");
-            Object tool = java.util.Arrays.stream(field.getType().getEnumConstants())
-                    .filter(value -> ((Enum<?>) value).name().equals(name)).findFirst().orElseThrow();
-            set(app, "activeTool", tool);
+            app.state.setActiveTool(EditorTool.valueOf(name));
         }
 
         ScrollEvent scroll(double delta, boolean ctrl, boolean alt) {

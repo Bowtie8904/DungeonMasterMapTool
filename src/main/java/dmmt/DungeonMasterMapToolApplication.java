@@ -2,6 +2,8 @@ package dmmt;
 
 import dmmt.api.DmControlApi;
 import dmmt.app.editor.EditorHistory;
+import dmmt.app.editor.EditorState;
+import dmmt.app.editor.EditorTool;
 import dmmt.api.FxApiDispatcher;
 import dmmt.api.LocalApiServer;
 import dmmt.lighting.LightingEngine;
@@ -198,6 +200,8 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Loaded first: it applies the tuning values that the field initializers below already read. */
     private final AppSettings preferences = AppSettings.load();
     private final ProjectService projectService = new ProjectService();
+    /** The open map, its files, the active tool and the selection; package-private for tests. */
+    final EditorState state = new EditorState();
     private LocalApiServer localApiServer;
     private DmControlApi controlApi;
     private boolean apiActionRunning;
@@ -267,13 +271,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private final LightingEngine lightingEngine = new LightingEngine();
     private final CanvasMapRenderer renderer = new CanvasMapRenderer(lightingEngine);
 
-    private DmProject project;
     private String startupProjectId;
-    private Path projectFile;
-    /** Manifest of the open multilevel map ({@code projectFile} is then the open level's file), else {@code null}. */
-    private Path multiLevelFile;
-    private MultiLevelManifest multiLevelManifest;
-    private String currentLevelId;
     /** Maps online players are on other than the open DM map, keyed by {@link OnlinePlayerMap#key()}. */
     private final Map<String, ParkedOnlineMap> onlinePlayerMaps = new LinkedHashMap<>();
     /** Player id to map key for players explicitly placed on a map; others use {@link #onlineDefaultMapKey}. */
@@ -363,7 +361,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private ToggleButton tokenBrowserToggle;
     private ToggleButton mapBrowserToggle;
     private final dmmt.service.TokenLibraryService tokenLibrary = dmmt.service.TokenLibraryService.configured();
-    private String selectedTokenId;
     private DmProject.TokenInstance tokenDragBefore;
     private boolean draggingToken;
     private boolean resizingToken;
@@ -522,7 +519,6 @@ public class DungeonMasterMapToolApplication extends Application {
     /** One-tile door/window suggested on the wall under the cursor when the current portal stroke was pressed. */
     private PortalSuggestion pressedPortalSuggestion;
     private boolean snapLayersToGrid;
-    private volatile boolean ioBusy;
     private StackPane mapCenter;
     private Region dmControls;
     private AudioControls audioControls;
@@ -548,8 +544,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private int metricsFrames;
     private long metricsNanosSum;
     private long metricsNanosMax;
-    private DmProject.LightSource selectedLight;
-    private EditorTool activeTool = EditorTool.SELECT;
     private boolean fogDragging;
     private double fogDragStartWorldX;
     private double fogDragStartWorldY;
@@ -583,9 +577,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private boolean overlayAboveTokens = true;
     private ToggleButton overlayAboveToggle;
     private ToggleButton overlayLightToggle;
-    private String selectedOverlayId;
     private DmProject.OverlayShape draftOverlay;
-    private String selectedMeasurementId;
     private String measureMode;
     private dmmt.online.OnlineMeasurement measureDraft;
     private boolean measureDraftPublished;
@@ -615,7 +607,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final String PREF_TEXT_ROTATION = "text.rotation";
     private static final int TEXT_HANDLE_COUNT = 8;
     private TextBoxEditor textEditor;
-    private String selectedTextId;
     private String editingTextId;
     private boolean editingTextIsNew;
     private DmProject.TextBox editingTextBefore;
@@ -668,8 +659,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private final Map<TimeOfDayPreset, ToggleButton> timeButtons = new EnumMap<>(TimeOfDayPreset.class);
     private final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
 
-    /** Multi-selection: keys like "light:id", "text:id", "overlay:id", "layer:id". Replaces the single selection while non-empty. */
-    private final java.util.Set<String> groupKeys = new java.util.LinkedHashSet<>();
     private boolean draggingGroup;
     private double groupLastX;
     private double groupLastY;
@@ -685,7 +674,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private double marqueeCurrentX;
     private double marqueeCurrentY;
 
-    private DmProject.ImageLayer selectedLayer;
     private boolean draggingLayer;
     private boolean resizingLayer;
     private boolean draggingLight;
@@ -718,7 +706,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private double startLayerHeight;
 
     /** Package-private for tests. */
-    final EditorHistory editorHistory = new EditorHistory(() -> project, lightingEngine, new EditorHistory.Host() {
+    final EditorHistory editorHistory = new EditorHistory(() -> state.getProject(), lightingEngine, new EditorHistory.Host() {
         @Override
         public boolean remoteReplica() {
             return remoteWorkspaceReplica != null;
@@ -798,9 +786,9 @@ public class DungeonMasterMapToolApplication extends Application {
         animationFps = clampFps(preferences.getInt(PREF_FPS_ANIMATION, DEFAULT_FPS_ANIMATION));
         CanvasMapRenderer.setAnimationFps(animationFps);
         idleFps = clampFps(preferences.getInt(PREF_FPS_IDLE, DEFAULT_FPS_IDLE));
-        this.project = DmProject.builder().build();
-        startupProjectId = project.getId();
-        this.project.getMap().setSourceType("custom");
+        state.setProject(DmProject.builder().build());
+        startupProjectId = state.getProject().getId();
+        state.getProject().getMap().setSourceType("custom");
         Path libraryRoot = resolveProjectsRoot();
         mapLibrary = new MapLibraryService(libraryRoot, projectService);
         duplicateCheckService = new DuplicateCheckService(mapLibrary, projectService);
@@ -1043,7 +1031,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     || event.isShiftDown() || event.isMetaDown()) return;
             if (embeddedContentHasFocus(scene)
                     || scene.getFocusOwner() instanceof TextInputControl || textEditor.isFocused()) return;
-            if (activeTool != EditorTool.SELECT || laserToolActive || interactionInProgress()) return;
+            if (state.getActiveTool() != EditorTool.SELECT || laserToolActive || interactionInProgress()) return;
             if (onlinePanel == null) return;
             javafx.scene.Node focus = scene.getFocusOwner();
             if (focus != dmCanvas && !onlinePanel.partyDock().containsFocus(focus)) return;
@@ -1076,7 +1064,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     && event.getCode() != KeyCode.L) {
                 return;
             }
-            if ((event.getCode() == KeyCode.PAGE_UP || event.getCode() == KeyCode.PAGE_DOWN) && multiLevelFile != null) {
+            if ((event.getCode() == KeyCode.PAGE_UP || event.getCode() == KeyCode.PAGE_DOWN) && state.getMultiLevelFile() != null) {
                 stepLevel(event.getCode() == KeyCode.PAGE_UP ? 1 : -1);
                 event.consume();
                 return;
@@ -1129,27 +1117,27 @@ public class DungeonMasterMapToolApplication extends Application {
                 cancelActiveTool();
             }
             if (event.getCode() == KeyCode.DELETE || event.getCode() == KeyCode.BACK_SPACE) {
-                if (selectedMeasurementId != null && onlineController != null && onlineController.server() != null) {
-                    onlineController.server().measurements().stream().filter(m -> m.id().equals(selectedMeasurementId))
+                if (state.getSelectedMeasurementId() != null && onlineController != null && onlineController.server() != null) {
+                    onlineController.server().measurements().stream().filter(m -> m.id().equals(state.getSelectedMeasurementId()))
                             .findFirst().ifPresent(m -> onlineController.server().dmMeasurement(m, true));
-                    selectedMeasurementId = null;
+                    state.setSelectedMeasurementId(null);
                     renderDm();
                     event.consume();
                     return;
                 }
                 finishNudge();
                 pruneGroup();
-                if (!groupKeys.isEmpty()) {
+                if (!state.getGroupKeys().isEmpty()) {
                     deleteGroup();
-                } else if (findToken(selectedTokenId) != null) {
-                    removeToken(selectedTokenId);
-                } else if (findTextBox(selectedTextId) != null) {
+                } else if (findToken(state.getSelectedTokenId()) != null) {
+                    removeToken(state.getSelectedTokenId());
+                } else if (findTextBox(state.getSelectedTextId()) != null) {
                     deleteSelectedText();
-                } else if (findOverlay(selectedOverlayId) != null) {
+                } else if (findOverlay(state.getSelectedOverlayId()) != null) {
                     deleteSelectedOverlay();
-                } else if (selectedLight != null && findLightById(selectedLight.getId()) != null) {
-                    removeLight(selectedLight.getId());
-                } else if (selectedLayer != null && !isImageLayerLocked()) {
+                } else if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
+                    removeLight(state.getSelectedLight().getId());
+                } else if (state.getSelectedLayer() != null && !isImageLayerLocked()) {
                     deleteSelectedLayer();
                 }
                 event.consume();
@@ -1162,7 +1150,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (stopping) {
                 return;
             }
-            if (ioBusy && onlineController != null && onlineController.running()) {
+            if (state.isIoBusy() && onlineController != null && onlineController.running()) {
                 status("Wait for the current file operation before closing.");
                 return;
             }
@@ -1261,7 +1249,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private int renderFps(long now, boolean fogFading, boolean viewportScrolling) {
-        boolean animated = hasAnimation(project)
+        boolean animated = hasAnimation(state.getProject())
                 || (frozenPlayerProject != null && hasAnimation(frozenPlayerProject));
         boolean recentInput = now - lastInputNanos < Tuning.RECENT_INPUT_MS.get() * 1_000_000L
                 || laserActive || laserToolActive || !laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()
@@ -1306,7 +1294,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (!java.util.Objects.equals(previousPortal, hoveredInteractableId())) {
             dmHoverPending = true;
         }
-        if (hoverInsideCanvas && (activeTool != EditorTool.SELECT || pingArmed || laserToolActive)) {
+        if (hoverInsideCanvas && (state.getActiveTool() != EditorTool.SELECT || pingArmed || laserToolActive)) {
             lastInputNanos = System.nanoTime();
         }
     }
@@ -1360,7 +1348,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 Math.max(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get())));
         ToggleGroup toolGroup = new ToggleGroup();
         for (EditorTool tool : EditorTool.values()) {
-            ToggleButton button = Icons.toggle(tool.icon, tool.label + " — " + tool.description());
+            ToggleButton button = Icons.toggle(tool.icon(), tool.label() + " — " + tool.description());
             button.setToggleGroup(toolGroup);
             button.setOnAction(e -> setActiveTool(button.isSelected() ? tool : EditorTool.SELECT));
             toolButtons.put(tool, button);
@@ -1488,7 +1476,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             overlayColor = toHex(overlayColorPicker.getValue());
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
                 executeOverlayChange("Change effect color", selected.getId(), s -> s.setColor(overlayColor));
             }
@@ -1497,19 +1485,19 @@ public class DungeonMasterMapToolApplication extends Application {
         Icons.tooltip(overlayAlphaSlider, "Effect opacity");
         HBox.setHgrow(overlayAlphaSlider, Priority.ALWAYS);
         overlayAlphaSlider.setPrefWidth(80);
-        overlayAlphaSlider.setOnMousePressed(e -> overlayStyleBefore = cloneOverlayOrNull(findOverlay(selectedOverlayId)));
+        overlayAlphaSlider.setOnMousePressed(e -> overlayStyleBefore = cloneOverlayOrNull(findOverlay(state.getSelectedOverlayId())));
         overlayAlphaSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (syncingControls) {
                 return;
             }
             overlayAlpha = newValue.doubleValue();
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
                 selected.setAlpha(overlayAlpha);
             }
         });
         overlayAlphaSlider.setOnMouseReleased(e -> {
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null && overlayStyleBefore != null && overlayStyleBefore.getId().equals(selected.getId())
                     && !same(overlayStyleBefore.getAlpha(), selected.getAlpha())) {
                 recordOverlayChange("Change effect opacity", selected.getId(), overlayStyleBefore, cloneOverlay(selected));
@@ -1524,7 +1512,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             overlayPlayerVisible = overlayPlayerToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
                 executeOverlayChange("Change effect visibility", selected.getId(), s -> s.setPlayerVisible(overlayPlayerVisible));
             }
@@ -1581,7 +1569,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } finally {
                 syncingControls = false;
             }
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
                 executeOverlayChange("Change effect texture", selected.getId(), s -> {
                     s.setTexture(overlayTexture);
@@ -1604,7 +1592,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             overlayBorder = overlayBorderToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
                 executeOverlayChange("Change effect border", selected.getId(), s -> s.setBorder(overlayBorder));
             }
@@ -1617,7 +1605,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             overlayEmitsLight = overlayLightToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
                 executeOverlayChange("Change effect light", selected.getId(), s -> s.setEmitsLight(overlayEmitsLight));
             }
@@ -1630,7 +1618,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             overlayAboveTokens = overlayAboveToggle.isSelected();
-            DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
             if (selected != null) {
                 executeOverlayChange("Change effect layer", selected.getId(), s -> s.setAboveTokens(overlayAboveTokens));
             }
@@ -1679,9 +1667,9 @@ public class DungeonMasterMapToolApplication extends Application {
                 "Players see the selected text box - turn off for DM-only notes");
         textPlayerToggle.setSelected(true);
         textPlayerToggle.setOnAction(e -> {
-            if (!syncingControls && findTextBox(selectedTextId) != null && !findTextBox(selectedTextId).isRoomLabel()) {
+            if (!syncingControls && findTextBox(state.getSelectedTextId()) != null && !findTextBox(state.getSelectedTextId()).isRoomLabel()) {
                 boolean value = textPlayerToggle.isSelected();
-                executeTextChange(value ? "Show text box to players" : "Hide text box from players", selectedTextId,
+                executeTextChange(value ? "Show text box to players" : "Hide text box from players", state.getSelectedTextId(),
                         b -> b.setPlayerVisible(value));
             }
         });
@@ -1886,7 +1874,7 @@ public class DungeonMasterMapToolApplication extends Application {
         playerZoomSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
             playerZoomValue.setText(formatPlayerZoom(newValue.doubleValue()));
             if (!syncingControls) {
-                project.getViews().setPlayerZoomStep(newValue.doubleValue());
+                state.getProject().getViews().setPlayerZoomStep(newValue.doubleValue());
                 if (!playerZoomSlider.isValueChanging()) LOG.info("Player view zoom step set to {}", formatPlayerZoom(newValue.doubleValue()));
             }
         });
@@ -2251,7 +2239,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             if (path.equals("/api/character-lights")) {
                 requireApiParameters(query, Set.of());
-                return FxApiDispatcher.call(() -> project.getTokens().stream()
+                return FxApiDispatcher.call(() -> state.getProject().getTokens().stream()
                         .filter(token -> token.getActorId() != null && token.getCampaignId() != null
                                 && token.getEquipmentLight() != null)
                         .map(this::characterLightApiState).toList());
@@ -2265,7 +2253,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (path.equals("/api/maps")) {
                 requireApiParameters(query, Set.of());
                 FxApiDispatcher.call(() -> {
-                    if (ioBusy) {
+                    if (state.isIoBusy()) {
                         throw new LocalApiServer.ApiException(409, "A map file operation is in progress.");
                     }
                     return null;
@@ -2277,7 +2265,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (path.startsWith("/api/maps/") && path.endsWith("/switch")) {
                 requireApiParameters(query, Set.of("level"));
                 FxApiDispatcher.call(() -> {
-                    if (ioBusy) {
+                    if (state.isIoBusy()) {
                         throw new LocalApiServer.ApiException(409, "A map file operation is in progress.");
                     }
                     return null;
@@ -2313,15 +2301,15 @@ public class DungeonMasterMapToolApplication extends Application {
                 return FxApiDispatcher.call(() -> {
                     ensureApiCanAct();
                     commitTextEdit();
-                    if (projectFile == null && hasContent(project)) {
+                    if (state.getProjectFile() == null && hasContent(state.getProject())) {
                         throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
                     }
                     finishNudge();
                     switchToMap(map.path(), desiredLevel);
                     boolean alreadyOpen = openMapFile() != null
                             && map.path().toAbsolutePath().normalize().equals(openMapFile().toAbsolutePath().normalize())
-                            && (desiredLevel == null || desiredLevel.equals(currentLevelId));
-                    if (!ioBusy && !alreadyOpen) {
+                            && (desiredLevel == null || desiredLevel.equals(state.getCurrentLevelId()));
+                    if (!state.isIoBusy() && !alreadyOpen) {
                         throw new LocalApiServer.ApiException(500, "Map switch could not be started; see the DM status bar.");
                     }
                     return Map.of("accepted", true, "id", id, "message",
@@ -2334,9 +2322,9 @@ public class DungeonMasterMapToolApplication extends Application {
                 Map<String, Object> state = FxApiDispatcher.call(() -> {
                     openFile.set(openMapFile());
                     Map<String, Object> values = new LinkedHashMap<>();
-                    values.put("busy", ioBusy);
+                    values.put("busy", this.state.isIoBusy());
                     values.put("map", openMapFile() == null ? "" : MapBrowser.displayName(openMapFile()));
-                    values.put("level", multiLevelManifest == null ? -1 : multiLevelManifest.indexOf(currentLevelId));
+                    values.put("level", this.state.getMultiLevelManifest() == null ? -1 : this.state.getMultiLevelManifest().indexOf(this.state.getCurrentLevelId()));
                     values.put("frozen", frozenPlayerProject != null);
                     return values;
                 });
@@ -2353,7 +2341,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private Map<String, Object> characterLightApiState(DmProject.TokenInstance token) {
         return Map.of("tokenId", token.getId(), "actorId", token.getActorId(), "campaignId", token.getCampaignId(),
                 "lightId", token.getEquipmentLight().getId(), "settings",
-                dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(), project.getMap().getGrid().getPixelsPerCell()));
+                dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(), state.getProject().getMap().getGrid().getPixelsPerCell()));
     }
 
     private Object characterLightApi(String tokenId, Map<String, String> query) {
@@ -2363,7 +2351,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (query.isEmpty()) return characterLightApiState(token);
         ensureApiCanAct(true);
         var current = dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
-                project.getMap().getGrid().getPixelsPerCell());
+                state.getProject().getMap().getGrid().getPixelsPerCell());
         try {
             dmmt.online.Campaign.ActorLightSettings next;
             if (query.containsKey("reset")) {
@@ -2460,7 +2448,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void ensureApiCanAct(boolean allowRemote) {
-        if ((!allowRemote && remoteWorkspaceReplica != null) || ioBusy || apiActionRunning || canvasMouseDown || fogDragging) {
+        if ((!allowRemote && remoteWorkspaceReplica != null) || state.isIoBusy() || apiActionRunning || canvasMouseDown || fogDragging) {
             throw new LocalApiServer.ApiException(409, "A DM operation is in progress.");
         }
         boolean modalDialog = javafx.stage.Window.getWindows().stream()
@@ -2778,7 +2766,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (syncingControls) {
                 return;
             }
-            project.getLighting().setLightTint(CanvasMapRenderer.clampLightTint(newValue.doubleValue()));
+            state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(newValue.doubleValue()));
             if (!slider.isValueChanging()) {
                 commitLightTint();
             }
@@ -2826,7 +2814,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (syncingControls) {
                 return;
             }
-            project.getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(newValue.doubleValue()));
+            state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(newValue.doubleValue()));
             if (!slider.isValueChanging()) {
                 commitBrightCore();
             }
@@ -2872,7 +2860,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (syncingControls) {
                 return;
             }
-            project.getLighting().putAmbientBrightness(project.getLighting().getTimeOfDayPreset(), newValue.doubleValue());
+            state.getProject().getLighting().putAmbientBrightness(state.getProject().getLighting().getTimeOfDayPreset(), newValue.doubleValue());
             if (!slider.isValueChanging()) {
                 commitAmbientBrightness();
             }
@@ -2926,7 +2914,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (syncingControls) {
                 return;
             }
-            project.getWeather().setIntensity(newValue.doubleValue());
+            state.getProject().getWeather().setIntensity(newValue.doubleValue());
             if (!slider.isValueChanging()) {
                 commitWeatherIntensity();
             }
@@ -2948,10 +2936,10 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private DmProject.WeatherState currentWeather() {
-        if (project.getWeather() == null) {
-            project.setWeather(DmProject.WeatherState.builder().build());
+        if (state.getProject().getWeather() == null) {
+            state.getProject().setWeather(DmProject.WeatherState.builder().build());
         }
-        return project.getWeather();
+        return state.getProject().getWeather();
     }
 
     private void syncWeatherIndoorsToggle() {
@@ -3063,9 +3051,9 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void commitAmbientBrightness() {
-        String presetName = project.getLighting().getTimeOfDayPreset();
+        String presetName = state.getProject().getLighting().getTimeOfDayPreset();
         double before = ambientBrightnessCommitted;
-        double after = project.getLighting().ambientBrightnessFor(presetName);
+        double after = state.getProject().getLighting().ambientBrightnessFor(presetName);
         if (Math.abs(after - before) < 1e-9) {
             return;
         }
@@ -3080,13 +3068,13 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void setAmbientBrightness(String presetName, double brightness) {
-        project.getLighting().putAmbientBrightness(presetName, brightness);
+        state.getProject().getLighting().putAmbientBrightness(presetName, brightness);
         syncControlsFromProject();
     }
 
     private void commitLightTint() {
         double before = lightTintCommitted;
-        double after = project.getLighting().getLightTint();
+        double after = state.getProject().getLighting().getLightTint();
         if (Math.abs(after - before) < 1e-9) {
             return;
         }
@@ -3100,13 +3088,13 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void setLightTint(double value) {
-        project.getLighting().setLightTint(CanvasMapRenderer.clampLightTint(value));
+        state.getProject().getLighting().setLightTint(CanvasMapRenderer.clampLightTint(value));
         syncControlsFromProject();
     }
 
     private void commitBrightCore() {
         double before = brightCoreCommitted;
-        double after = project.getLighting().getBrightCore();
+        double after = state.getProject().getLighting().getBrightCore();
         if (Math.abs(after - before) < 1e-9) {
             return;
         }
@@ -3120,7 +3108,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void setBrightCore(double value) {
-        project.getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(value));
+        state.getProject().getLighting().setBrightCore(CanvasMapRenderer.clampBrightCore(value));
         syncControlsFromProject();
     }
 
@@ -3134,7 +3122,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void changeTimeOfDay(TimeOfDayPreset preset) {
-        String before = project.getLighting().getTimeOfDayPreset();
+        String before = state.getProject().getLighting().getTimeOfDayPreset();
         String after = preset.name();
         if (after.equalsIgnoreCase(before)) {
             return;
@@ -3194,9 +3182,9 @@ public class DungeonMasterMapToolApplication extends Application {
             toolChipIcon.setIconCode(MaterialDesignR.RULER);
             toolChipLabel.setText("Measure — drag on the map");
             toolChip.setVisible(true);
-        } else if (activeTool != EditorTool.SELECT) {
-            toolChipIcon.setIconCode(activeTool.icon);
-            toolChipLabel.setText(activeTool.label);
+        } else if (state.getActiveTool() != EditorTool.SELECT) {
+            toolChipIcon.setIconCode(state.getActiveTool().icon());
+            toolChipLabel.setText(state.getActiveTool().label());
             toolChip.setVisible(true);
         } else {
             toolChip.setVisible(false);
@@ -3226,7 +3214,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void setPingArmed(boolean armed) {
-        if (armed && activeTool == EditorTool.WALL_DRAW) {
+        if (armed && state.getActiveTool() == EditorTool.WALL_DRAW) {
             draftWall = null;
         }
         if (armed && laserToolActive) {
@@ -3256,7 +3244,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (measureMode != null) {
             return Cursor.CROSSHAIR;
         }
-        return switch (activeTool) {
+        return switch (state.getActiveTool()) {
             case SELECT -> Cursor.DEFAULT;
             case REVEAL_BRUSH -> Icons.cursor(MaterialDesignE.ERASER, 0.2, 0.82);
             case HIDE_BRUSH -> Icons.cursor(MaterialDesignB.BRUSH, 0.15, 0.85);
@@ -3267,7 +3255,7 @@ public class DungeonMasterMapToolApplication extends Application {
             case WALL_DRAW, DOOR_DRAW, WINDOW_DRAW -> Icons.tipCursor(MaterialDesignP.PENCIL, 0.0, 1.0);
             case WALL_ERASE -> Icons.cursor(MaterialDesignE.ERASER_VARIANT, 0.2, 0.82);
             case LIGHT_ADD, LIGHT_CANDLE, LIGHT_CAMPFIRE, LIGHT_MAGIC ->
-                    Icons.cursor(activeTool.icon, 0.5, 0.5);
+                    Icons.cursor(state.getActiveTool().icon(), 0.5, 0.5);
             default -> Cursor.CROSSHAIR;
         };
     }
@@ -3287,7 +3275,7 @@ public class DungeonMasterMapToolApplication extends Application {
             cursor = textResizeCursor(resizingTextHandle);
         } else if (resizingLayer || resizingOverlay || resizingToken) {
             cursor = Cursor.SE_RESIZE;
-        } else if (pingArmed || laserToolActive || measureMode != null || activeTool != EditorTool.SELECT) {
+        } else if (pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT) {
             cursor = toolCursor();
         } else {
             cursor = hoverInsideCanvas ? selectHoverCursor(hoverWorldX, hoverWorldY) : Cursor.DEFAULT;
@@ -3298,15 +3286,15 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private Cursor selectHoverCursor(double worldX, double worldY) {
-        double zoom = Math.max(0.01, project.getViews().getDmCamera().getZoom());
+        double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
         if (isOnPlayerViewportResetButton(worldX, worldY)) {
             return Cursor.HAND;
         }
         if (isOnPlayerViewportTitleBar(worldX, worldY)) {
             return Cursor.MOVE;
         }
-        if (onTokenRotationHandle(findToken(selectedTokenId), worldX, worldY, zoom)) return Cursor.HAND;
-        if (onTokenHandle(findToken(selectedTokenId), worldX, worldY, zoom)) return Cursor.SE_RESIZE;
+        if (onTokenRotationHandle(findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return Cursor.HAND;
+        if (onTokenHandle(findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return Cursor.SE_RESIZE;
         if (pickToken(worldX, worldY) != null) return Cursor.OPEN_HAND;
         if (renderer.isWallLayerVisible() && pickInteractableBadge(worldX, worldY) != null) {
             return Cursor.HAND;
@@ -3317,8 +3305,8 @@ public class DungeonMasterMapToolApplication extends Application {
         if (renderer.isWallLayerVisible() && pickInteractableLine(worldX, worldY) != null) {
             return Cursor.HAND;
         }
-        if (project.isTextLayerVisible()) {
-            DmProject.TextBox selectedText = findTextBox(selectedTextId);
+        if (state.getProject().isTextLayerVisible()) {
+            DmProject.TextBox selectedText = findTextBox(state.getSelectedTextId());
             int handle = selectedText == null ? -1 : pickTextHandle(selectedText, worldX, worldY, zoom);
             if (handle >= 0) {
                 return textResizeCursor(handle);
@@ -3327,7 +3315,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return Cursor.OPEN_HAND;
             }
         }
-        if (isOnOverlayHandle(findOverlay(selectedOverlayId), worldX, worldY, zoom)) {
+        if (isOnOverlayHandle(findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
             return Cursor.SE_RESIZE;
         }
         if (pickOverlay(worldX, worldY, zoom) != null) {
@@ -3494,7 +3482,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
             @Override
             public List<MapBrowser.PlayerLocation> playerLocations() {
-                if (!onlineHosted() || project == null) return List.of();
+                if (!onlineHosted() || state.getProject() == null) return List.of();
                 OnlinePlayerMap live = currentOnlineMap();
                 List<OnlinePlayerMap> maps = new ArrayList<>();
                 if (onlineMapOccupied(live.key(), live.key())) maps.add(live);
@@ -3555,13 +3543,13 @@ public class DungeonMasterMapToolApplication extends Application {
     private void rotateMapInPlace(boolean clockwise) {
         if (clockwise) {
             editorHistory.execute("Rotate map right",
-                    () -> rotationService.rotateClockwise(project),
-                    () -> rotationService.rotateCounterClockwise(project));
+                    () -> rotationService.rotateClockwise(state.getProject()),
+                    () -> rotationService.rotateCounterClockwise(state.getProject()));
             status("Rotated map 90° clockwise.");
         } else {
             editorHistory.execute("Rotate map left",
-                    () -> rotationService.rotateCounterClockwise(project),
-                    () -> rotationService.rotateClockwise(project));
+                    () -> rotationService.rotateCounterClockwise(state.getProject()),
+                    () -> rotationService.rotateClockwise(state.getProject()));
             status("Rotated map 90° counter-clockwise.");
         }
     }
@@ -3580,8 +3568,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             MapTagsDialog.Result changes = edited.get();
-            Path openFile = projectFile;
-            DmProject openProject = project;
+            Path openFile = state.getProjectFile();
+            DmProject openProject = state.getProject();
             Path affected = openFile == null ? null : maps.stream()
                     .filter(map -> openFile.toAbsolutePath().normalize().startsWith(map.path().toAbsolutePath().normalize()))
                     .map(MapLibraryService.Entry::path).findFirst().orElse(null);
@@ -3594,11 +3582,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
                 return new MapLibraryService.Result(Map.of(), null);
             }, result -> {
-                if (affected != null && project == openProject) {
+                if (affected != null && state.getProject() == openProject) {
                     boolean clean = !hasUnsavedChanges();
-                    project.getMap().setTags(new ArrayList<>(liveTags));
+                    state.getProject().getMap().setTags(new ArrayList<>(liveTags));
                     if (clean) {
-                        savedFingerprint = fingerprintOrNull(project);
+                        savedFingerprint = fingerprintOrNull(state.getProject());
                     }
                 }
                 mapBrowser.refresh();
@@ -3645,7 +3633,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_RELEASED, event ->
                 canvasMouseDown = event.isPrimaryButtonDown() || event.isSecondaryButtonDown() || event.isMiddleButtonDown());
         dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
-            if (measureMode == null || project == null || onlineController == null || onlineController.server() == null
+            if (measureMode == null || state.getProject() == null || onlineController == null || onlineController.server() == null
                     || event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
             if (!onlineController.server().isPublished(onlineController.mapKey())) {
                 status("Go to a map online players are on before using online measurements.");
@@ -3653,7 +3641,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             dmCanvas.requestFocus();
-            var camera = project.getViews().getDmCamera();
+            var camera = state.getProject().getViews().getDmCamera();
             var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
             var deleteHit = dmmt.ui.OnlineMeasurementOverlay.pickDelete(onlineController.server().measurements(),
                     point.x(), point.y(), camera.getZoom());
@@ -3678,7 +3666,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(),
-                    project.getViews().getDmCamera());
+                    state.getProject().getViews().getDmCamera());
             measureDraft = new dmmt.online.OnlineMeasurement(measureDraft.id(), "dm", measureDraft.kind(),
                     measureDraft.x1(), measureDraft.y1(), point.x(), point.y(), measureDraft.color());
             long now = System.currentTimeMillis();
@@ -3701,23 +3689,23 @@ public class DungeonMasterMapToolApplication extends Application {
             renderDm();
         });
         dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
-            if (project == null || activeTool != EditorTool.SELECT || measureMode != null || onlineController == null
+            if (state.getProject() == null || state.getActiveTool() != EditorTool.SELECT || measureMode != null || onlineController == null
                     || onlineController.server() == null
                     || !onlineController.server().isPublished(onlineController.mapKey())) return;
-            var camera = project.getViews().getDmCamera();
+            var camera = state.getProject().getViews().getDmCamera();
             var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
             var deleteHit = dmmt.ui.OnlineMeasurementOverlay.pickDelete(onlineController.server().measurements(),
                     point.x(), point.y(), camera.getZoom());
             if (deleteHit != null && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
                 onlineController.server().dmMeasurement(deleteHit, true);
-                selectedMeasurementId = null;
+                state.setSelectedMeasurementId(null);
                 event.consume();
                 renderDm();
                 return;
             }
             var hit = dmmt.ui.OnlineMeasurementOverlay.pick(onlineController.server().measurements(),
                     point.x(), point.y(), 10 / camera.getZoom());
-            selectedMeasurementId = hit == null ? null : hit.id();
+            state.setSelectedMeasurementId(hit == null ? null : hit.id());
             if (hit == null) return;
             dmCanvas.requestFocus();
             if (event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
@@ -3732,7 +3720,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (onlineController != null && onlineController.server() != null
                     && java.util.Objects.equals(measurementMapKey, onlineController.mapKey())) {
                 var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(),
-                        project.getViews().getDmCamera());
+                        state.getProject().getViews().getDmCamera());
                 onlineController.server().dmMeasurement(measurementDrag.translate(point.x() - measurementStartX,
                         point.y() - measurementStartY), false);
                 renderDm();
@@ -3748,7 +3736,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.setOnDragOver(event -> {
             Dragboard board = event.getDragboard();
             if (board.hasContent(dmmt.ui.TokenBrowser.TOKEN)
-                    || board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && project != null
+                    || board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && state.getProject() != null
                     || board.hasFiles() && board.getFiles().stream().anyMatch(this::isImageFile)) {
                 event.acceptTransferModes(TransferMode.COPY);
             }
@@ -3758,12 +3746,12 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.setOnDragDropped(event -> {
             Dragboard board = event.getDragboard();
             boolean success = false;
-            if (board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && onlinePanel != null && project != null) {
+            if (board.hasContent(dmmt.ui.OnlinePlayPanel.ACTOR) && onlinePanel != null && state.getProject() != null) {
                 dmmt.online.Campaign campaign = onlinePanel.selectedCampaign();
                 dmmt.online.Campaign.Actor actor = onlinePanel.actorForDrop((String) board.getContent(dmmt.ui.OnlinePlayPanel.ACTOR));
                 if (campaign != null && actor != null) {
                     var world = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(),
-                            dmCanvas.getHeight(), project.getViews().getDmCamera());
+                            dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
                     placeCampaignActor(campaign, actor, world.x(), world.y());
                     success = true;
                 }
@@ -3771,7 +3759,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 DmProject.TokenDefinition definition = tokenBrowser.resolveDefinition((String) board.getContent(dmmt.ui.TokenBrowser.TOKEN));
                 if (definition != null) {
                     var world = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(),
-                            dmCanvas.getHeight(), project.getViews().getDmCamera());
+                            dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
                     addToken(definition, world.x(), world.y());
                     success = true;
                 } else {
@@ -3798,14 +3786,14 @@ public class DungeonMasterMapToolApplication extends Application {
                     CanvasMapRenderer.WorldRect box = getPlayerViewportRect();
                     CanvasMapRenderer.WorldPoint cursor = renderer.screenToWorld(
                             event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(),
-                            project.getViews().getDmCamera());
+                            state.getProject().getViews().getDmCamera());
                     playerZoomSlider.setValue(oldStep + (event.getDeltaY() > 0 ? delta : -delta));
                     double ratio = Math.pow(2, oldStep - playerZoomSlider.getValue());
                     boolean inside = box != null && cursor.x() >= box.x() && cursor.x() <= box.x() + box.width()
                             && cursor.y() >= box.y() && cursor.y() <= box.y() + box.height();
                     if (inside) {
                         // Keep the world point under the cursor at the same spot inside the box.
-                        DmProject.CameraState playerCamera = project.getViews().getPlayerCamera();
+                        DmProject.CameraState playerCamera = state.getProject().getViews().getPlayerCamera();
                         double anchoredX = cursor.x() + (playerCamera.getX() - cursor.x()) * ratio;
                         double anchoredY = cursor.y() + (playerCamera.getY() - cursor.y()) * ratio;
                         // When zooming in, also pull the box centre towards the cursor so the target ends up centred.
@@ -3822,7 +3810,7 @@ public class DungeonMasterMapToolApplication extends Application {
                         || draftOverlay != null || pingArmed || laserActive || laserToolActive) {
                     return;
                 }
-                if (activeTool == EditorTool.SELECT) {
+                if (state.getActiveTool() == EditorTool.SELECT) {
                     if (interactionInProgress() || draggingGroup || marqueeActive) {
                         return;
                     }
@@ -3830,7 +3818,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     if (ids.isEmpty()) {
                         return;
                     }
-                    double cell = project.getMap().getGrid().getPixelsPerCell();
+                    double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
                     java.util.List<DmProject.LightSource> before = new java.util.ArrayList<>();
                     java.util.List<DmProject.LightSource> after = new java.util.ArrayList<>();
                     double minRadius = Double.POSITIVE_INFINITY;
@@ -3862,7 +3850,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     renderDm();
                     return;
                 }
-                if (!activeTool.supportsBrushSize()) {
+                if (!state.getActiveTool().supportsBrushSize()) {
                     return;
                 }
                 double size = Math.round((brushSize.get() + Math.copySign(0.1, event.getDeltaY())) * 1e10) / 1e10;
@@ -3874,13 +3862,13 @@ public class DungeonMasterMapToolApplication extends Application {
                 renderDm();
                 return;
             }
-            DmProject.CameraState camera = project.getViews().getDmCamera();
-            DmProject.TokenInstance selectedToken = findToken(selectedTokenId);
+            DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
+            DmProject.TokenInstance selectedToken = findToken(state.getSelectedTokenId());
             CanvasMapRenderer.WorldPoint wheelPoint = renderer.screenToWorld(
                     event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
-            if (!event.isShiftDown() && activeTool == EditorTool.SELECT && groupKeys.isEmpty()
+            if (!event.isShiftDown() && state.getActiveTool() == EditorTool.SELECT && state.getGroupKeys().isEmpty()
                     && !pingArmed && !laserActive && !laserToolActive && selectedToken != null
-                    && dmmt.render.TokenGeometry.contains(project, selectedToken, wheelPoint.x(), wheelPoint.y())) {
+                    && dmmt.render.TokenGeometry.contains(state.getProject(), selectedToken, wheelPoint.x(), wheelPoint.y())) {
                 event.consume();
                 if (event.getDeltaY() != 0 && !interactionInProgress() && !draggingGroup && !marqueeActive) {
                     changeToken(selectedToken.getId(), "Rotate token",
@@ -3901,7 +3889,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
             camera.setX(camera.getX() + (before.x() - after.x()));
             camera.setY(camera.getY() + (before.y() - after.y()));
-            if (activeTool == EditorTool.WALL_DRAW) {
+            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
                 updateHover(event.getX(), event.getY());
             }
         });
@@ -3909,7 +3897,7 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.setOnMouseMoved(event -> {
             String previousPortal = hoveredInteractableId();
             updateHover(event.getX(), event.getY());
-            showViewportTitleTooltip(activeTool == EditorTool.SELECT
+            showViewportTitleTooltip(state.getActiveTool() == EditorTool.SELECT
                     && isOnPlayerViewportTitleBar(hoverWorldX, hoverWorldY));
             brushLabelCursorX = event.getX();
             brushLabelCursorY = event.getY();
@@ -3948,20 +3936,20 @@ public class DungeonMasterMapToolApplication extends Application {
             commitTextEdit();
             lastMouseX = event.getX();
             lastMouseY = event.getY();
-            DmProject.CameraState camera = project.getViews().getDmCamera();
+            DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
             CanvasMapRenderer.WorldPoint world = renderer.screenToWorld(
                     event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
 
             if (event.getButton() == MouseButton.SECONDARY) {
                 finishPlayerViewportDrag();
-                rightClickCancelCandidate = pingArmed || laserToolActive || measureMode != null || activeTool != EditorTool.SELECT;
+                rightClickCancelCandidate = pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT;
                 rightPressScreenX = event.getX();
                 rightPressScreenY = event.getY();
                 DmProject.TokenInstance token = rightClickCancelCandidate ? null : pickToken(world.x(), world.y());
                 if (token != null) {
                     clearGroup();
                     clearSingleSelection();
-                    selectedTokenId = token.getId();
+                    state.setSelectedTokenId(token.getId());
                     showTokenContextMenu(token, event.getScreenX(), event.getScreenY());
                     return;
                 }
@@ -3972,29 +3960,29 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
                 DmProject.LightSource light = rightClickCancelCandidate ? null : pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom()));
                 if (light != null) {
-                    selectedTokenId = null;
-                    selectedLight = light;
-                    selectedLayer = null;
+                    state.setSelectedTokenId(null);
+                    state.setSelectedLight(light);
+                    state.setSelectedLayer(null);
                     showLightContextMenu(light, event.getScreenX(), event.getScreenY());
                     return;
                 }
                 DmProject.TextBox textBox = rightClickCancelCandidate ? null : pickTextBox(world.x(), world.y());
                 if (textBox != null) {
-                    selectedTokenId = null;
-                    selectedTextId = textBox.getId();
-                    selectedOverlayId = null;
-                    selectedLayer = null;
-                    selectedLight = null;
+                    state.setSelectedTokenId(null);
+                    state.setSelectedTextId(textBox.getId());
+                    state.setSelectedOverlayId(null);
+                    state.setSelectedLayer(null);
+                    state.setSelectedLight(null);
                     syncTextControls(textBox);
                     showTextContextMenu(textBox, event.getScreenX(), event.getScreenY());
                     return;
                 }
                 DmProject.OverlayShape shape = rightClickCancelCandidate ? null : pickOverlay(world.x(), world.y(), camera.getZoom());
                 if (shape != null) {
-                    selectedTokenId = null;
-                    selectedOverlayId = shape.getId();
-                    selectedLayer = null;
-                    selectedLight = null;
+                    state.setSelectedTokenId(null);
+                    state.setSelectedOverlayId(shape.getId());
+                    state.setSelectedLayer(null);
+                    state.setSelectedLight(null);
                     syncOverlayControls(shape);
                     showOverlayContextMenu(shape, event.getScreenX(), event.getScreenY());
                     return;
@@ -4027,30 +4015,30 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (activeTool.isLightPlaceTool()) {
-                LightPreset preset = LightPreset.forTool(activeTool);
+            if (state.getActiveTool().isLightPlaceTool()) {
+                LightPreset preset = LightPreset.forTool(state.getActiveTool());
                 addLightAt(world.x(), world.y(), preset);
                 setActiveTool(EditorTool.SELECT);
-                String name = activeTool == EditorTool.LIGHT_ADD ? "torch" : activeTool.label.toLowerCase(Locale.ROOT);
+                String name = state.getActiveTool() == EditorTool.LIGHT_ADD ? "torch" : state.getActiveTool().label().toLowerCase(Locale.ROOT);
                 status("Added " + name + ". Drag it to move; right-click for range, flicker, color and fog reveal.");
                 return;
             }
 
-            if (activeTool == EditorTool.REVEAL_ROOM) {
+            if (state.getActiveTool() == EditorTool.REVEAL_ROOM) {
                 revealRoomAt(world.x(), world.y(), !event.isShiftDown());
                 return;
             }
-            if (activeTool == EditorTool.ROOM_LABEL) {
+            if (state.getActiveTool() == EditorTool.ROOM_LABEL) {
                 placeRoomLabel(world.x(), world.y());
                 return;
             }
 
-            if (activeTool.isFogTool()) {
-                if (!project.getFog().isEnabled()) {
+            if (state.getActiveTool().isFogTool()) {
+                if (!state.getProject().getFog().isEnabled()) {
                     status("Fog is off. Turn fog on to edit it.");
                     return;
                 }
-                FogMask mask = project.getFog().getMask();
+                FogMask mask = state.getProject().getFog().getMask();
                 if (mask == null) {
                     return;
                 }
@@ -4062,29 +4050,29 @@ public class DungeonMasterMapToolApplication extends Application {
                 fogCurrentWorldX = world.x();
                 fogCurrentWorldY = world.y();
                 fogBeforeSnapshot = mask.snapshot();
-                if (!activeTool.rect) {
-                    mask.applyCircle(world.x(), world.y(), brushRadiusWorld(), activeTool.reveal);
+                if (!state.getActiveTool().rect()) {
+                    mask.applyCircle(world.x(), world.y(), brushRadiusWorld(), state.getActiveTool().reveal());
                 }
                 return;
             }
 
-            if (activeTool.isAoeTool()) {
+            if (state.getActiveTool().isAoeTool()) {
                 beginOverlayDraw(world.x(), world.y());
                 return;
             }
 
-            if (activeTool == EditorTool.TEXT) {
+            if (state.getActiveTool() == EditorTool.TEXT) {
                 pressWithTextTool(world.x(), world.y());
                 return;
             }
 
-            if (activeTool == EditorTool.WALL_DRAW) {
+            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
                 updateHover(event.getX(), event.getY());
                 placeWallPoint(world.x(), world.y(), event.isShiftDown());
                 return;
             }
 
-            if (activeTool.isSegmentDrawTool()) {
+            if (state.getActiveTool().isSegmentDrawTool()) {
                 pressedPortalSuggestion = event.isShiftDown() ? null
                         : suggestPortalOnWall(world.x(), world.y(), camera.getZoom());
                 double[] p = snapWallPoint(world.x(), world.y(), event.isShiftDown());
@@ -4092,7 +4080,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (activeTool == EditorTool.WALL_ERASE) {
+            if (state.getActiveTool() == EditorTool.WALL_ERASE) {
                 eraseWallAt(world.x(), world.y(), camera.getZoom());
                 return;
             }
@@ -4111,8 +4099,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 showViewportTitleTooltip(false);
                 viewportDragOffsetX = world.x() - playerRect.x();
                 viewportDragOffsetY = world.y() - playerRect.y();
-                startPlayerCameraX = project.getViews().getPlayerCamera().getX();
-                startPlayerCameraY = project.getViews().getPlayerCamera().getY();
+                startPlayerCameraX = state.getProject().getViews().getPlayerCamera().getX();
+                startPlayerCameraY = state.getProject().getViews().getPlayerCamera().getY();
                 return;
             }
 
@@ -4134,27 +4122,27 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            DmProject.TokenInstance tokenHandle = findToken(selectedTokenId);
+            DmProject.TokenInstance tokenHandle = findToken(state.getSelectedTokenId());
             boolean handle = onTokenHandle(tokenHandle, world.x(), world.y(), camera.getZoom());
             boolean rotationHandle = onTokenRotationHandle(tokenHandle, world.x(), world.y(), camera.getZoom());
             DmProject.TokenInstance token = handle || rotationHandle ? tokenHandle : pickToken(world.x(), world.y());
             if (token != null) {
-                if (activeTool == EditorTool.SELECT && !handle && !rotationHandle
+                if (state.getActiveTool() == EditorTool.SELECT && !handle && !rotationHandle
                         && event.getClickCount() == 2 && isAdversary(token)) {
                     clearSingleSelection();
-                    selectedTokenId = token.getId();
+                    state.setSelectedTokenId(token.getId());
                     openAdversaryStatblock(token.getId());
                     event.consume();
                     return;
                 }
-                if (activeTool == EditorTool.SELECT && !handle && !rotationHandle
+                if (state.getActiveTool() == EditorTool.SELECT && !handle && !rotationHandle
                         && event.getClickCount() == 2 && token.getActorId() != null) {
                     var campaign = onlineController == null ? null : onlineController.campaign();
                     if (campaign != null && campaign.getId().equals(token.getCampaignId())) {
                         var actor = campaign.actor(token.getActorId());
                         if (actor != null && campaign.player(actor.getOwnerId()) != null) {
                             clearSingleSelection();
-                            selectedTokenId = token.getId();
+                            state.setSelectedTokenId(token.getId());
                             openCharacterSheet(campaign, actor);
                             event.consume();
                             return;
@@ -4162,7 +4150,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     }
                 }
                 clearSingleSelection();
-                selectedTokenId = token.getId();
+                state.setSelectedTokenId(token.getId());
                 tokenDragBefore = cloneToken(token);
                 tokenDragFogBefore = token.getLight() == null && token.getEquipmentLight() == null ? null : editorHistory.snapshotFog();
                 tokenPressX = world.x();
@@ -4172,31 +4160,31 @@ public class DungeonMasterMapToolApplication extends Application {
                 rotatingToken = rotationHandle;
                 return;
             }
-            selectedTokenId = null;
+            state.setSelectedTokenId(null);
 
-            selectedLight = pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom()));
-            if (selectedLight != null) {
+            state.setSelectedLight(pickNearestLight(world.x(), world.y(), Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, camera.getZoom())));
+            if (state.getSelectedLight() != null) {
                 draggingLight = true;
-                dragOffsetX = world.x() - selectedLight.getX();
-                dragOffsetY = world.y() - selectedLight.getY();
-                startLightX = selectedLight.getX();
-                startLightY = selectedLight.getY();
+                dragOffsetX = world.x() - state.getSelectedLight().getX();
+                dragOffsetY = world.y() - state.getSelectedLight().getY();
+                startLightX = state.getSelectedLight().getX();
+                startLightY = state.getSelectedLight().getY();
                 lightDragFogBefore = editorHistory.snapshotFog();
-                selectedLayer = null;
-                selectedOverlayId = null;
-                selectedTextId = null;
+                state.setSelectedLayer(null);
+                state.setSelectedOverlayId(null);
+                state.setSelectedTextId(null);
                 return;
             }
 
             if (pressTextWithSelectTool(world.x(), world.y(), camera.getZoom(), event.getClickCount())) {
                 return;
             }
-            selectedTextId = null;
+            state.setSelectedTextId(null);
 
-            DmProject.OverlayShape handleOverlay = findOverlay(selectedOverlayId);
+            DmProject.OverlayShape handleOverlay = findOverlay(state.getSelectedOverlayId());
             if (isOnOverlayHandle(handleOverlay, world.x(), world.y(), camera.getZoom())) {
-                selectedLayer = null;
-                selectedLight = null;
+                state.setSelectedLayer(null);
+                state.setSelectedLight(null);
                 resizingOverlay = true;
                 overlayDragBefore = cloneOverlay(handleOverlay);
                 return;
@@ -4204,9 +4192,9 @@ public class DungeonMasterMapToolApplication extends Application {
 
             DmProject.OverlayShape hitOverlay = pickOverlay(world.x(), world.y(), camera.getZoom());
             if (hitOverlay != null) {
-                selectedOverlayId = hitOverlay.getId();
-                selectedLayer = null;
-                selectedLight = null;
+                state.setSelectedOverlayId(hitOverlay.getId());
+                state.setSelectedLayer(null);
+                state.setSelectedLight(null);
                 draggingOverlay = true;
                 overlayDragBefore = cloneOverlay(hitOverlay);
                 overlayLastX = world.x();
@@ -4214,27 +4202,27 @@ public class DungeonMasterMapToolApplication extends Application {
                 syncOverlayControls(hitOverlay);
                 return;
             }
-            selectedOverlayId = null;
+            state.setSelectedOverlayId(null);
 
-            selectedLayer = isImageLayerLocked() ? null : pickTopmostLayer(world.x(), world.y());
-            if (selectedLayer == null) {
+            state.setSelectedLayer(isImageLayerLocked() ? null : pickTopmostLayer(world.x(), world.y()));
+            if (state.getSelectedLayer() == null) {
                 return;
             }
-            selectedLight = null;
-            startLayerX = selectedLayer.getX();
-            startLayerY = selectedLayer.getY();
-            startLayerWidth = selectedLayer.getWidth();
-            startLayerHeight = selectedLayer.getHeight();
+            state.setSelectedLight(null);
+            startLayerX = state.getSelectedLayer().getX();
+            startLayerY = state.getSelectedLayer().getY();
+            startLayerWidth = state.getSelectedLayer().getWidth();
+            startLayerHeight = state.getSelectedLayer().getHeight();
 
-            double handleX = selectedLayer.getX() + selectedLayer.getWidth();
-            double handleY = selectedLayer.getY() + selectedLayer.getHeight();
+            double handleX = state.getSelectedLayer().getX() + state.getSelectedLayer().getWidth();
+            double handleY = state.getSelectedLayer().getY() + state.getSelectedLayer().getHeight();
             double handleDistance = distance(world.x(), world.y(), handleX, handleY);
             if (handleDistance < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, camera.getZoom())) {
                 resizingLayer = true;
             } else {
                 draggingLayer = true;
-                dragOffsetX = world.x() - selectedLayer.getX();
-                dragOffsetY = world.y() - selectedLayer.getY();
+                dragOffsetX = world.x() - state.getSelectedLayer().getX();
+                dragOffsetY = world.y() - state.getSelectedLayer().getY();
             }
         });
 
@@ -4253,7 +4241,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
             updateHover(event.getX(), event.getY());
-            DmProject.CameraState camera = project.getViews().getDmCamera();
+            DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
             CanvasMapRenderer.WorldPoint world = renderer.screenToWorld(
                     event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
 
@@ -4286,7 +4274,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (draggingGroup) {
-                if (groupKeys.stream().anyMatch(k -> k.startsWith("token:"))) {
+                if (state.getGroupKeys().stream().anyMatch(k -> k.startsWith("token:"))) {
                     double[] anchor = groupStartPositions.entrySet().stream()
                             .filter(entry -> entry.getKey().startsWith("token:")).findFirst().orElseThrow().getValue();
                     double dx = snapToken(anchor[0] + world.x() - groupPressX, event.isShiftDown()) - anchor[0];
@@ -4301,7 +4289,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (draggingToken || resizingToken || rotatingToken) {
-                DmProject.TokenInstance moving = findToken(selectedTokenId);
+                DmProject.TokenInstance moving = findToken(state.getSelectedTokenId());
                 if (moving != null && tokenDragBefore != null) {
                     if (draggingToken) {
                         moving.setX(snapToken(tokenDragBefore.getX() + world.x() - tokenPressX, event.isShiftDown()));
@@ -4316,17 +4304,17 @@ public class DungeonMasterMapToolApplication extends Application {
                     } else {
                         var local = dmmt.render.TokenGeometry.toLocal(moving, world.x(), world.y());
                         double radius = Math.max(Math.abs(local.getX()), Math.abs(local.getY()));
-                        moving.setSizeTiles(Math.max(.5, Math.round(radius * 4 / project.getMap().getGrid().getPixelsPerCell()) / 2.0));
+                        moving.setSizeTiles(Math.max(.5, Math.round(radius * 4 / state.getProject().getMap().getGrid().getPixelsPerCell()) / 2.0));
                     }
                 }
                 return;
             }
 
             if (fogDragging) {
-                FogMask mask = project.getFog().getMask();
+                FogMask mask = state.getProject().getFog().getMask();
                 fogCurrentWorldX = world.x();
                 fogCurrentWorldY = world.y();
-                if (mask != null && !activeTool.rect) {
+                if (mask != null && !state.getActiveTool().rect()) {
                     paintBrushSegment(mask, fogLastWorldX, fogLastWorldY, world.x(), world.y());
                 }
                 fogLastWorldX = world.x();
@@ -4340,7 +4328,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (draftWall != null) {
-                if (activeTool == EditorTool.WALL_DRAW) {
+                if (state.getActiveTool() == EditorTool.WALL_DRAW) {
                     return;
                 }
                 double[] p = snapWallPoint(world.x(), world.y(), event.isShiftDown());
@@ -4355,7 +4343,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (draggingText) {
-                DmProject.TextBox moving = findTextBox(selectedTextId);
+                DmProject.TextBox moving = findTextBox(state.getSelectedTextId());
                 if (moving != null) {
                     if (!same(world.x(), textLastX) || !same(world.y(), textLastY)) {
                         moving.setRoomLabelAnchored(false);
@@ -4369,7 +4357,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (resizingTextHandle >= 0) {
-                DmProject.TextBox resizing = findTextBox(selectedTextId);
+                DmProject.TextBox resizing = findTextBox(state.getSelectedTextId());
                 if (resizing != null && textDragBefore != null) {
                     resizeText(resizing, textDragBefore, resizingTextHandle, world.x(), world.y());
                 }
@@ -4377,7 +4365,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (draggingOverlay) {
-                DmProject.OverlayShape moving = findOverlay(selectedOverlayId);
+                DmProject.OverlayShape moving = findOverlay(state.getSelectedOverlayId());
                 if (moving != null) {
                     translateOverlay(moving, world.x() - overlayLastX, world.y() - overlayLastY);
                 }
@@ -4387,33 +4375,33 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (resizingOverlay) {
-                DmProject.OverlayShape resizing = findOverlay(selectedOverlayId);
+                DmProject.OverlayShape resizing = findOverlay(state.getSelectedOverlayId());
                 if (resizing != null && overlayDragBefore != null) {
                     resizeOverlay(resizing, overlayDragBefore, world.x(), world.y());
                 }
                 return;
             }
 
-            if (selectedLight != null && draggingLight) {
-                selectedLight.setX(world.x() - dragOffsetX);
-                selectedLight.setY(world.y() - dragOffsetY);
+            if (state.getSelectedLight() != null && draggingLight) {
+                state.getSelectedLight().setX(world.x() - dragOffsetX);
+                state.getSelectedLight().setY(world.y() - dragOffsetY);
                 return;
             }
 
-            if (selectedLayer == null) {
+            if (state.getSelectedLayer() == null) {
                 return;
             }
             if (draggingLayer) {
-                selectedLayer.setX(snapLayer(world.x() - dragOffsetX));
-                selectedLayer.setY(snapLayer(world.y() - dragOffsetY));
+                state.getSelectedLayer().setX(snapLayer(world.x() - dragOffsetX));
+                state.getSelectedLayer().setY(snapLayer(world.y() - dragOffsetY));
             } else if (resizingLayer) {
-                selectedLayer.setWidth(Math.max(16, snapLayer(world.x()) - selectedLayer.getX()));
-                selectedLayer.setHeight(Math.max(16, snapLayer(world.y()) - selectedLayer.getY()));
+                state.getSelectedLayer().setWidth(Math.max(16, snapLayer(world.x()) - state.getSelectedLayer().getX()));
+                state.getSelectedLayer().setHeight(Math.max(16, snapLayer(world.y()) - state.getSelectedLayer().getY()));
             }
         });
 
         dmCanvas.setOnMouseReleased(event -> {
-            if (activeTool == EditorTool.WALL_DRAW) {
+            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
                 updateHover(event.getX(), event.getY());
             }
             if (event.getButton() == MouseButton.PRIMARY) {
@@ -4427,7 +4415,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 rightClickCancelCandidate = false;
                 if (panningDmCamera && Math.hypot(event.getX() - rightPressScreenX, event.getY() - rightPressScreenY)
                         <= Tuning.RIGHT_CLICK_MAX_MOVE.get()) {
-                    DmProject.CameraState camera = project.getViews().getDmCamera();
+                    DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
                     camera.setX(startCameraX);
                     camera.setY(startCameraY);
                     panningDmCamera = false;
@@ -4446,7 +4434,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (panningDmCamera) {
-                DmProject.CameraState camera = project.getViews().getDmCamera();
+                DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
                 if (!same(startCameraX, camera.getX()) || !same(startCameraY, camera.getY())) {
                     double beforeX = startCameraX;
                     double beforeY = startCameraY;
@@ -4468,20 +4456,20 @@ public class DungeonMasterMapToolApplication extends Application {
 
             if (fogDragging) {
                 fogDragging = false;
-                FogMask mask = project.getFog().getMask();
+                FogMask mask = state.getProject().getFog().getMask();
                 if (mask != null && fogBeforeSnapshot != null) {
-                    if (activeTool.rect) {
+                    if (state.getActiveTool().rect()) {
                         mask.applyRect(
                                 Math.min(fogDragStartWorldX, fogCurrentWorldX),
                                 Math.min(fogDragStartWorldY, fogCurrentWorldY),
                                 Math.abs(fogCurrentWorldX - fogDragStartWorldX),
                                 Math.abs(fogCurrentWorldY - fogDragStartWorldY),
-                                activeTool.reveal);
+                                state.getActiveTool().reveal());
                     }
                     FogMask.Snapshot before = fogBeforeSnapshot;
                     FogMask.Snapshot after = mask.snapshot();
                     if (!before.sameBits(after)) {
-                        String label = activeTool.reveal ? "Reveal fog" : "Hide fog";
+                        String label = state.getActiveTool().reveal() ? "Reveal fog" : "Hide fog";
                         editorHistory.record(label, () -> editorHistory.restoreFog(after), () -> editorHistory.restoreFog(before));
                     }
                 }
@@ -4494,7 +4482,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draftWall != null && activeTool != EditorTool.WALL_DRAW) {
+            if (draftWall != null && state.getActiveTool() != EditorTool.WALL_DRAW) {
                 finishWallDraw();
                 return;
             }
@@ -4510,7 +4498,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (draggingText || resizingTextHandle >= 0) {
-                DmProject.TextBox changed = findTextBox(selectedTextId);
+                DmProject.TextBox changed = findTextBox(state.getSelectedTextId());
                 if (changed != null && textDragBefore != null && !textDragBefore.equals(changed)) {
                     recordTextChange(draggingText ? "Move text" : "Resize text", changed.getId(), textDragBefore, cloneText(changed));
                 }
@@ -4521,7 +4509,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (draggingOverlay) {
-                DmProject.OverlayShape moved = findOverlay(selectedOverlayId);
+                DmProject.OverlayShape moved = findOverlay(state.getSelectedOverlayId());
                 if (moved != null && overlayDragBefore != null
                         && (!same(moved.getX(), overlayDragBefore.getX()) || !same(moved.getY(), overlayDragBefore.getY())
                         || !moved.getPoints().equals(overlayDragBefore.getPoints()))) {
@@ -4533,7 +4521,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             if (resizingOverlay) {
-                DmProject.OverlayShape resized = findOverlay(selectedOverlayId);
+                DmProject.OverlayShape resized = findOverlay(state.getSelectedOverlayId());
                 if (resized != null && overlayDragBefore != null && !overlayDragBefore.equals(resized)) {
                     recordOverlayChange("Resize effect", resized.getId(), overlayDragBefore, cloneOverlay(resized));
                 }
@@ -4542,13 +4530,13 @@ public class DungeonMasterMapToolApplication extends Application {
                 return;
             }
 
-            if (draggingLight && selectedLight != null) {
-                if (!same(startLightX, selectedLight.getX()) || !same(startLightY, selectedLight.getY())) {
-                    String lightId = selectedLight.getId();
+            if (draggingLight && state.getSelectedLight() != null) {
+                if (!same(startLightX, state.getSelectedLight().getX()) || !same(startLightY, state.getSelectedLight().getY())) {
+                    String lightId = state.getSelectedLight().getId();
                     double beforeX = startLightX;
                     double beforeY = startLightY;
-                    double afterX = selectedLight.getX();
-                    double afterY = selectedLight.getY();
+                    double afterX = state.getSelectedLight().getX();
+                    double afterY = state.getSelectedLight().getY();
                     editorHistory.recordWithFog(
                             "Move light",
                             lightDragFogBefore,
@@ -4571,20 +4559,20 @@ public class DungeonMasterMapToolApplication extends Application {
                 lightDragFogBefore = null;
             }
 
-            if (selectedLayer != null && (draggingLayer || resizingLayer)) {
-                if (!same(startLayerX, selectedLayer.getX())
-                        || !same(startLayerY, selectedLayer.getY())
-                        || !same(startLayerWidth, selectedLayer.getWidth())
-                        || !same(startLayerHeight, selectedLayer.getHeight())) {
-                    String layerId = selectedLayer.getId();
+            if (state.getSelectedLayer() != null && (draggingLayer || resizingLayer)) {
+                if (!same(startLayerX, state.getSelectedLayer().getX())
+                        || !same(startLayerY, state.getSelectedLayer().getY())
+                        || !same(startLayerWidth, state.getSelectedLayer().getWidth())
+                        || !same(startLayerHeight, state.getSelectedLayer().getHeight())) {
+                    String layerId = state.getSelectedLayer().getId();
                     double beforeX = startLayerX;
                     double beforeY = startLayerY;
                     double beforeW = startLayerWidth;
                     double beforeH = startLayerHeight;
-                    double afterX = selectedLayer.getX();
-                    double afterY = selectedLayer.getY();
-                    double afterW = selectedLayer.getWidth();
-                    double afterH = selectedLayer.getHeight();
+                    double afterX = state.getSelectedLayer().getX();
+                    double afterY = state.getSelectedLayer().getY();
+                    double afterW = state.getSelectedLayer().getWidth();
+                    double afterH = state.getSelectedLayer().getHeight();
                     editorHistory.execute(
                             "Edit image layer",
                             () -> applyLayerBounds(layerId, afterX, afterY, afterW, afterH),
@@ -4847,8 +4835,8 @@ public class DungeonMasterMapToolApplication extends Application {
             remoteLaserTrail.add(new CanvasMapRenderer.LaserPoint(pointer.laser().x(), pointer.laser().y(), now));
         }
         for (var ping : pointer.pings()) {
-            if (project.getActivePings().size() >= 256) project.getActivePings().removeFirst();
-            project.getActivePings().add(DmProject.PingEvent.builder().x(ping.point().x()).y(ping.point().y())
+            if (state.getProject().getActivePings().size() >= 256) state.getProject().getActivePings().removeFirst();
+            state.getProject().getActivePings().add(DmProject.PingEvent.builder().x(ping.point().x()).y(ping.point().y())
                     .createdAtMillis(now).durationMillis(ping.remainingMillis()).build());
         }
         if (remoteLaserActive || !pointer.pings().isEmpty()) lastInputNanos = System.nanoTime();
@@ -4888,38 +4876,38 @@ public class DungeonMasterMapToolApplication extends Application {
         if (nudgeStartPositions != null && !nudgeStartPositions.keySet().equals(selectedMovementKeys())) {
             finishNudge();
         }
-        double playerZoomStep = project.getViews().getPlayerZoomStep();
+        double playerZoomStep = state.getProject().getViews().getPlayerZoomStep();
         renderer.setViewportZoom(formatPlayerZoom(playerZoomStep), Math.abs(playerZoomStep) > 1e-9);
-        renderer.renderBase(dmBaseCanvas.getGraphicsContext2D(), dmBaseState, project, projectFile,
-                dmCanvas.getWidth(), dmCanvas.getHeight(), project.getViews().getDmCamera());
-        renderer.renderFloorEffectsLayer(dmFloorEffectsCanvas.getGraphicsContext2D(), project, dmCanvas.getWidth(),
-                dmCanvas.getHeight(), project.getViews().getDmCamera(), false);
-        renderer.renderTokenLayer(dmTokenCanvas.getGraphicsContext2D(), dmTokenState, project,
-                dmCanvas.getWidth(), dmCanvas.getHeight(), project.getViews().getDmCamera(), false);
+        renderer.renderBase(dmBaseCanvas.getGraphicsContext2D(), dmBaseState, state.getProject(), state.getProjectFile(),
+                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
+        renderer.renderFloorEffectsLayer(dmFloorEffectsCanvas.getGraphicsContext2D(), state.getProject(), dmCanvas.getWidth(),
+                dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
+        renderer.renderTokenLayer(dmTokenCanvas.getGraphicsContext2D(), dmTokenState, state.getProject(),
+                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
         long section = FrameProfiler.start();
-        renderer.renderBrightCore(dmBrightCoreCanvas.getGraphicsContext2D(), project, dmCanvas.getWidth(),
-                dmCanvas.getHeight(), project.getViews().getDmCamera(), false);
+        renderer.renderBrightCore(dmBrightCoreCanvas.getGraphicsContext2D(), state.getProject(), dmCanvas.getWidth(),
+                dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
         FrameProfiler.lap("dm bright-core", section);
         section = FrameProfiler.start();
-        renderer.renderAmbientLight(dmAmbientCanvas.getGraphicsContext2D(), project, dmCanvas.getWidth(),
-                dmCanvas.getHeight(), project.getViews().getDmCamera(), false);
+        renderer.renderAmbientLight(dmAmbientCanvas.getGraphicsContext2D(), state.getProject(), dmCanvas.getWidth(),
+                dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
         FrameProfiler.lap("dm ambient/light-map", section);
         GraphicsContext gc = dmCanvas.getGraphicsContext2D();
-        renderer.renderEffectsLayer(gc, project, dmCanvas.getWidth(), dmCanvas.getHeight(),
-                project.getViews().getDmCamera(), false);
+        renderer.renderEffectsLayer(gc, state.getProject(), dmCanvas.getWidth(), dmCanvas.getHeight(),
+                state.getProject().getViews().getDmCamera(), false);
         section = FrameProfiler.start();
-        renderer.renderWeatherLayer(dmWeatherCanvas, dmLightningCanvas, project,
-                dmCanvas.getWidth(), dmCanvas.getHeight(), project.getViews().getDmCamera(), false);
+        renderer.renderWeatherLayer(dmWeatherCanvas, dmLightningCanvas, state.getProject(),
+                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
         FrameProfiler.lap("dm weather", section);
-        renderer.renderForegroundLayer(dmForegroundCanvas.getGraphicsContext2D(), project,
-                dmCanvas.getWidth(), dmCanvas.getHeight(), project.getViews().getDmCamera(), false);
+        renderer.renderForegroundLayer(dmForegroundCanvas.getGraphicsContext2D(), state.getProject(),
+                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
         section = FrameProfiler.start();
         renderer.renderFogMaskLayer(
                 dmFogMaskCanvas.getGraphicsContext2D(),
-                project,
+                state.getProject(),
                 dmFogMaskCanvas.getWidth(),
                 dmFogMaskCanvas.getHeight(),
-                project.getViews().getDmCamera(),
+                state.getProject().getViews().getDmCamera(),
                 false
         );
         FrameProfiler.lap("dm fog", section);
@@ -4935,29 +4923,29 @@ public class DungeonMasterMapToolApplication extends Application {
         dmHoverPending = false;
         pruneLaserTrail();
         long now = System.currentTimeMillis();
-        project.getActivePings().removeIf(p -> now - p.getCreatedAtMillis() > p.getDurationMillis());
+        state.getProject().getActivePings().removeIf(p -> now - p.getCreatedAtMillis() > p.getDurationMillis());
         String hoveredPortal = hoveredInteractableId();
         CanvasMapRenderer.WorldRect viewport = getPlayerViewportRect();
-        var camera = project.getViews().getDmCamera();
+        var camera = state.getProject().getViews().getDmCamera();
         // Store hashes, not mutable model objects, so in-place edits invalidate retained decorations.
-        List<?> key = java.util.Arrays.asList(dmFogCanvas, project, dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
-                camera.getX(), camera.getY(), camera.getZoom(), project.getMap().getGrid().getPixelsPerCell(),
-                project.getLighting().getLights().hashCode(), project.getInteractables().hashCode(),
-                renderer.isWallLayerVisible(), hoveredPortal, viewport, project.getViews().getPlayerZoomStep(),
-                selectedLight == null ? null : selectedLight.getId(),
-                java.util.Objects.hashCode(selectedLayer), isImageLayerLocked(),
-                java.util.Objects.hashCode(findOverlay(selectedOverlayId)),
-                java.util.Objects.hashCode(findTextBox(selectedTextId)), editingTextId, project.isTextLayerVisible(),
-                java.util.Objects.hashCode(findToken(selectedTokenId)), List.copyOf(groupKeys),
-                groupKeys.isEmpty() ? 0 : java.util.Objects.hash(project.getImageLayers(), project.getTextBoxes(),
-                        project.getOverlays(), project.getTokens()),
+        List<?> key = java.util.Arrays.asList(dmFogCanvas, state.getProject(), dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
+                camera.getX(), camera.getY(), camera.getZoom(), state.getProject().getMap().getGrid().getPixelsPerCell(),
+                state.getProject().getLighting().getLights().hashCode(), state.getProject().getInteractables().hashCode(),
+                renderer.isWallLayerVisible(), hoveredPortal, viewport, state.getProject().getViews().getPlayerZoomStep(),
+                state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
+                java.util.Objects.hashCode(state.getSelectedLayer()), isImageLayerLocked(),
+                java.util.Objects.hashCode(findOverlay(state.getSelectedOverlayId())),
+                java.util.Objects.hashCode(findTextBox(state.getSelectedTextId())), editingTextId, state.getProject().isTextLayerVisible(),
+                java.util.Objects.hashCode(findToken(state.getSelectedTokenId())), List.copyOf(state.getGroupKeys()),
+                state.getGroupKeys().isEmpty() ? 0 : java.util.Objects.hash(state.getProject().getImageLayers(), state.getProject().getTextBoxes(),
+                        state.getProject().getOverlays(), state.getProject().getTokens()),
                 Tuning.DOOR_OPEN_COLOR.get(), Tuning.DOOR_CLOSED_COLOR.get(),
                 Tuning.WINDOW_OPEN_COLOR.get(), Tuning.WINDOW_CLOSED_COLOR.get());
         var onlineMeasurements = onlineController == null || onlineController.server() == null
                 || !onlineController.server().isPublished(onlineController.mapKey())
                 ? java.util.List.<dmmt.online.OnlineMeasurement>of() : onlineController.server().measurements();
-        if (selectedMeasurementId != null && onlineMeasurements.stream().noneMatch(m -> m.id().equals(selectedMeasurementId))) {
-            selectedMeasurementId = null;
+        if (state.getSelectedMeasurementId() != null && onlineMeasurements.stream().noneMatch(m -> m.id().equals(state.getSelectedMeasurementId()))) {
+            state.setSelectedMeasurementId(null);
         }
         if (measureDraft != null) {
             var draftId = measureDraft.id();
@@ -4965,10 +4953,10 @@ public class DungeonMasterMapToolApplication extends Application {
             withDraft.add(measureDraft);
             onlineMeasurements = withDraft;
         }
-        key = java.util.Arrays.asList(key, onlineMeasurements, selectedMeasurementId);
-        boolean dynamic = activeTool != EditorTool.SELECT || resizingToken || rotatingToken || draftOverlay != null || draftWall != null
+        key = java.util.Arrays.asList(key, onlineMeasurements, state.getSelectedMeasurementId());
+        boolean dynamic = state.getActiveTool() != EditorTool.SELECT || resizingToken || rotatingToken || draftOverlay != null || draftWall != null
                 || draftText != null || fogDragging || marqueeActive || !laserTrail.isEmpty() || !remoteLaserTrail.isEmpty()
-                || !project.getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
+                || !state.getProject().getActivePings().isEmpty() || editorHistory.feedback().active(System.nanoTime());
         if (!dynamic && key.equals(dmOverlayKey)) {
             return;
         }
@@ -4976,13 +4964,13 @@ public class DungeonMasterMapToolApplication extends Application {
         dmOverlayRedraws++;
         GraphicsContext fogGc = dmFogCanvas.getGraphicsContext2D();
         renderer.renderFogOverlayLayer(
-                fogGc, project, dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
-                project.getViews().getDmCamera(), false,
+                fogGc, state.getProject(), dmFogCanvas.getWidth(), dmFogCanvas.getHeight(),
+                state.getProject().getViews().getDmCamera(), false,
                 viewport,
-                selectedLight == null ? null : selectedLight.getId(),
+                state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
                 hoveredPortal
         );
-        drawLaser(fogGc, dmFogCanvas, project.getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
+        drawLaser(fogGc, dmFogCanvas, state.getProject().getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
         drawSelectionHandle(fogGc);
         drawOverlaySelection(fogGc);
         drawTextSelection(fogGc);
@@ -4990,9 +4978,9 @@ public class DungeonMasterMapToolApplication extends Application {
         drawGroupSelection(fogGc);
         drawToolPreview(fogGc);
         dmmt.ui.OnlineMeasurementOverlay.draw(fogGc, onlineMeasurements, camera,
-                dmCanvas.getWidth(), dmCanvas.getHeight(), project.getMap().getGrid().getPixelsPerCell(), selectedMeasurementId);
+                dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getMap().getGrid().getPixelsPerCell(), state.getSelectedMeasurementId());
         editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
-                project.getViews().getDmCamera(), System.nanoTime());
+                state.getProject().getViews().getDmCamera(), System.nanoTime());
     }
 
     private void renderPlayer() {
@@ -5017,7 +5005,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         boolean frozen = frozenPlayerProject != null;
         playerBaseCanvas.setVisible(true);
-        DmProject shown = frozen ? frozenPlayerProject : project;
+        DmProject shown = frozen ? frozenPlayerProject : state.getProject();
         CanvasMapRenderer playerView = frozen ? playerRenderer : renderer;
         if (lastPlayerLayerRenderer != playerView) {
             playerView.invalidatePlayerLayerCaches();
@@ -5025,7 +5013,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         playerView.beginWeatherFrame();
         playerView.renderBase(playerBaseCanvas.getGraphicsContext2D(), playerBaseState, shown,
-                frozen ? frozenPlayerProjectFile : projectFile, playerCanvas.getWidth(), playerCanvas.getHeight(),
+                frozen ? frozenPlayerProjectFile : state.getProjectFile(), playerCanvas.getWidth(), playerCanvas.getHeight(),
                 getEffectivePlayerCamera(), showPlayerGrid
                         ? CanvasMapRenderer.GridMode.OVERLAY : CanvasMapRenderer.GridMode.HIDDEN);
         playerView.renderFloorEffectsLayer(playerFloorEffectsCanvas.getGraphicsContext2D(), shown,
@@ -5087,14 +5075,14 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void drawSelectionHandle(GraphicsContext gc) {
-        if (selectedLayer == null || isImageLayerLocked()) {
+        if (state.getSelectedLayer() == null || isImageLayerLocked()) {
             return;
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
-        double x = renderer.worldToScreenX(selectedLayer.getX(), dmCanvas.getWidth(), camera);
-        double y = renderer.worldToScreenY(selectedLayer.getY(), dmCanvas.getHeight(), camera);
-        double w = selectedLayer.getWidth() * camera.getZoom();
-        double h = selectedLayer.getHeight() * camera.getZoom();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
+        double x = renderer.worldToScreenX(state.getSelectedLayer().getX(), dmCanvas.getWidth(), camera);
+        double y = renderer.worldToScreenY(state.getSelectedLayer().getY(), dmCanvas.getHeight(), camera);
+        double w = state.getSelectedLayer().getWidth() * camera.getZoom();
+        double h = state.getSelectedLayer().getHeight() * camera.getZoom();
         gc.setStroke(Color.YELLOW);
         gc.setLineWidth(2);
         gc.strokeRect(x, y, w, h);
@@ -5138,11 +5126,11 @@ public class DungeonMasterMapToolApplication extends Application {
      * with content ask whether to save them into the library first.
      */
     private void leaveCurrentMap(Runnable next) {
-        if (projectFile != null) {
+        if (state.getProjectFile() != null) {
             saveCurrentThen(next);
             return;
         }
-        if (!hasContent(project)) {
+        if (!hasContent(state.getProject())) {
             next.run();
             return;
         }
@@ -5221,7 +5209,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         rememberImportDirectory(target.getParent());
         Path exportTarget = target;
-        Path openFile = projectFile;
+        Path openFile = state.getProjectFile();
         Path affected = openFile == null ? null : maps.stream()
                 .filter(map -> openFile.toAbsolutePath().normalize().startsWith(map.path().toAbsolutePath().normalize()))
                 .map(MapLibraryService.Entry::path).findFirst().orElse(null);
@@ -5273,7 +5261,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         MapLocationDialog.Selection target = selection.get();
         leaveCurrentMap(() -> {
-            if (ioBusy) {
+            if (state.isIoBusy()) {
                 status("Still working on the previous file operation.");
                 return;
             }
@@ -5436,11 +5424,11 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         if (apiActionRunning) {
             commitTextEdit();
-            if (projectFile == null && hasContent(project)) {
+            if (state.getProjectFile() == null && hasContent(state.getProject())) {
                 throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
             }
         }
-        if (projectFile == null && hasContent(project)) {
+        if (state.getProjectFile() == null && hasContent(state.getProject())) {
             switch (Dialogs.askSaveChanges(primaryStage, "Save the new map first?",
                     "This map has not been saved yet. Save it to your map library before opening another one?")) {
                 case SAVE -> saveNewMap(() -> switchToMap(file));
@@ -5451,7 +5439,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         switchToMap(file);
-        if (apiActionRunning && !ioBusy) {
+        if (apiActionRunning && !state.isIoBusy()) {
             throw new LocalApiServer.ApiException(500, "Map switch could not be started; see the DM status bar.");
         }
     }
@@ -5475,7 +5463,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             return;
         }
-        if (projectFile == null) {
+        if (state.getProjectFile() == null) {
             saveNewMap(null);
         } else {
             saveCurrentThen(null);
@@ -5521,15 +5509,15 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private java.util.concurrent.CompletableFuture<String> saveRemoteSnapshot(RemoteSaves.Request request) {
         var completion = new java.util.concurrent.CompletableFuture<String>();
-        if (ioBusy || stopping || remoteWorkspaceReplica != null) {
+        if (state.isIoBusy() || stopping || remoteWorkspaceReplica != null) {
             return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host cannot start a save now."));
         }
         SaveTarget existing = currentSaveTarget();
-        DmProject savedProject = project;
+        DmProject savedProject = state.getProject();
         long version = editorHistory.version();
         DmProject snapshot;
         try {
-            snapshot = projectService.copy(project);
+            snapshot = projectService.copy(state.getProject());
         } catch (IOException failure) {
             statusFailure("Save failed: " + failure.getMessage(), failure);
             return java.util.concurrent.CompletableFuture.failedFuture(failure);
@@ -5552,17 +5540,17 @@ public class DungeonMasterMapToolApplication extends Application {
             return destination;
         }, saved -> {
             try {
-                if (project == savedProject) {
-                    if (existing == null) projectFile = saved.file();
+                if (state.getProject() == savedProject) {
+                    if (existing == null) state.setProjectFile(saved.file());
                     for (var layer : snapshot.getImageLayers()) {
                         var live = findLayerById(layer.getId());
                         if (live != null && java.util.Objects.equals(live.getPath(), originalLayerPaths.get(layer.getId()))) {
                             live.setPath(layer.getPath());
                         }
                     }
-                    if (project.getMap() != null && snapshot.getMap() != null
-                            && java.util.Objects.equals(project.getMap().getImagePath(), originalMapPath)) {
-                        project.getMap().setImagePath(snapshot.getMap().getImagePath());
+                    if (state.getProject().getMap() != null && snapshot.getMap() != null
+                            && java.util.Objects.equals(state.getProject().getMap().getImagePath(), originalMapPath)) {
+                        state.getProject().getMap().setImagePath(snapshot.getMap().getImagePath());
                     }
                     requestRemoteWorkspaceCommit();
                     markSaved(snapshot, version);
@@ -5577,7 +5565,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     }
                 }
                 String message = "Saved " + saved.displayName() + " on host A."
-                        + (project == savedProject && editorHistory.version() != version ? " Newer edits remain unsaved." : "");
+                        + (state.getProject() == savedProject && editorHistory.version() != version ? " Newer edits remain unsaved." : "");
                 status(message);
                 completion.complete(message);
             } catch (RuntimeException failure) {
@@ -5592,11 +5580,11 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void saveCurrentThen(Runnable next) {
         SaveTarget target = currentSaveTarget();
-        DmProject savedProject = project;
+        DmProject savedProject = state.getProject();
         DmProject snapshot;
         long version = editorHistory.version();
         try {
-            snapshot = projectService.copy(project);
+            snapshot = projectService.copy(state.getProject());
         } catch (IOException ex) {
             statusFailure("Save failed: " + ex.getMessage(), ex);
             return;
@@ -5605,7 +5593,7 @@ public class DungeonMasterMapToolApplication extends Application {
             saveTo(target, snapshot);
             return target;
         }, saved -> {
-            if (project == savedProject) {
+            if (state.getProject() == savedProject) {
                 adoptCopiedAssetPaths(snapshot);
                 markSaved(snapshot, version);
             }
@@ -5625,7 +5613,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private SaveTarget currentSaveTarget() {
-        return projectFile == null ? null : new SaveTarget(projectFile, multiLevelFile, currentLevelId);
+        return state.getProjectFile() == null ? null : new SaveTarget(state.getProjectFile(), state.getMultiLevelFile(), state.getCurrentLevelId());
     }
 
     /** Blocking save (background thread); a level also stores the shared settings of its multilevel map. */
@@ -5644,11 +5632,11 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** The open map as the library knows it: the multilevel map's manifest, else the map file. */
     private Path openMapFile() {
-        return multiLevelFile != null ? multiLevelFile : projectFile;
+        return state.getMultiLevelFile() != null ? state.getMultiLevelFile() : state.getProjectFile();
     }
 
     private MultiLevelManifest.Level currentLevel() {
-        return multiLevelManifest == null ? null : multiLevelManifest.findLevel(currentLevelId);
+        return state.getMultiLevelManifest() == null ? null : state.getMultiLevelManifest().findLevel(state.getCurrentLevelId());
     }
 
     private String fingerprintOrNull(DmProject candidate) {
@@ -5662,7 +5650,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Records the just-saved state; edits made while the save ran keep the map dirty. */
     private void markSaved(DmProject snapshot, long versionAtSnapshot) {
         if (remoteMapsHost != null) remoteMapsHost.invalidate();
-        savedFingerprint = fingerprintOrNull(editorHistory.version() == versionAtSnapshot ? project : snapshot);
+        savedFingerprint = fingerprintOrNull(editorHistory.version() == versionAtSnapshot ? state.getProject() : snapshot);
     }
 
     private boolean autoSaveEnabled() {
@@ -5704,7 +5692,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void autoSaveTick() {
         long intervalNanos = autoSaveMinutes() * 60_000_000_000L;
         if (onlinePlayerMaps.values().stream().anyMatch(entry -> entry.dirty && entry.map.target() != null)
-                && !ioBusy && System.nanoTime() - lastOnlineMapSaveNanos >= intervalNanos) {
+                && !state.isIoBusy() && System.nanoTime() - lastOnlineMapSaveNanos >= intervalNanos) {
             lastOnlineMapSaveNanos = System.nanoTime();
             for (ParkedOnlineMap entry : List.copyOf(onlinePlayerMaps.values())) {
                 if (entry.map.target() == null) continue;
@@ -5724,7 +5712,7 @@ public class DungeonMasterMapToolApplication extends Application {
         return draggingToken || resizingToken || rotatingToken || draggingLayer || resizingLayer || draggingLight || fogDragging || draggingOverlay || resizingOverlay
                 || draggingText || resizingTextHandle >= 0 || draftText != null
                 || draggingPlayerViewport || panningDmCamera
-                || (draftWall != null && (activeTool != EditorTool.WALL_DRAW || canvasMouseDown))
+                || (draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
                 || draftOverlay != null;
     }
 
@@ -5749,10 +5737,10 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private boolean hasUnsavedChanges() {
-        if (projectFile == null || project == null) {
+        if (state.getProjectFile() == null || state.getProject() == null) {
             return false;
         }
-        String current = fingerprintOrNull(project);
+        String current = fingerprintOrNull(state.getProject());
         return current != null && !current.equals(savedFingerprint);
     }
 
@@ -5761,17 +5749,17 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteWorkspaceReplica != null) {
             return;
         }
-        if (!autoSaveEnabled() || projectFile == null || ioBusy || interactionInProgress()
+        if (!autoSaveEnabled() || state.getProjectFile() == null || state.isIoBusy() || interactionInProgress()
                 || nudgeStartPositions != null || !hasUnsavedChanges()) {
             return;
         }
         lastAutoSaveNanos = System.nanoTime();
         SaveTarget target = currentSaveTarget();
-        DmProject savedProject = project;
+        DmProject savedProject = state.getProject();
         long version = editorHistory.version();
         DmProject snapshot;
         try {
-            snapshot = projectService.copy(project);
+            snapshot = projectService.copy(state.getProject());
         } catch (IOException ex) {
             statusFailure("Auto-save failed: " + ex.getMessage(), ex);
             return;
@@ -5780,7 +5768,7 @@ public class DungeonMasterMapToolApplication extends Application {
             saveTo(target, snapshot);
             return target;
         }, saved -> {
-            if (project == savedProject) {
+            if (state.getProject() == savedProject) {
                 adoptCopiedAssetPaths(snapshot);
                 markSaved(snapshot, version);
             }
@@ -5794,11 +5782,11 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteWorkspaceReplica != null) {
             return;
         }
-        if (!autoSaveEnabled() || ioBusy || !hasUnsavedChanges()) {
+        if (!autoSaveEnabled() || state.isIoBusy() || !hasUnsavedChanges()) {
             return;
         }
         try {
-            saveTo(currentSaveTarget(), projectService.copy(project));
+            saveTo(currentSaveTarget(), projectService.copy(state.getProject()));
         } catch (IOException | RuntimeException ex) {
             statusFailure("Auto-save failed: " + ex.getMessage(), ex);
         }
@@ -5815,19 +5803,19 @@ public class DungeonMasterMapToolApplication extends Application {
         DmProject snapshot;
         try {
             target = mapLibrary.newMapFile(selection.get().folder(), selection.get().name());
-            snapshot = projectService.copy(project);
+            snapshot = projectService.copy(state.getProject());
         } catch (IOException ex) {
             Dialogs.error(primaryStage, "Could not save the map", ex.getMessage());
             return;
         }
-        DmProject savedProject = project;
+        DmProject savedProject = state.getProject();
         long version = editorHistory.version();
         runInBackground("Saving...", "Save failed: ", () -> {
             projectService.save(target, snapshot);
             return target;
         }, saved -> {
-            if (project == savedProject) {
-                projectFile = saved;
+            if (state.getProject() == savedProject) {
+                state.setProjectFile(saved);
                 adoptCopiedAssetPaths(snapshot);
                 markSaved(snapshot, version);
                 updateWindowTitle();
@@ -5855,17 +5843,17 @@ public class DungeonMasterMapToolApplication extends Application {
             status("Stop Online Play before changing the map library.");
             return;
         }
-        Path openFile = projectFile == null ? null : projectFile.toAbsolutePath().normalize();
-        Path openManifest = multiLevelFile == null ? null : multiLevelFile.toAbsolutePath().normalize();
+        Path openFile = state.getProjectFile() == null ? null : state.getProjectFile().toAbsolutePath().normalize();
+        Path openManifest = state.getMultiLevelFile() == null ? null : state.getMultiLevelFile().toAbsolutePath().normalize();
         SaveTarget saveTarget = currentSaveTarget();
         boolean touchesOpenMap = openFile != null && affectedPath != null
                 && openFile.startsWith(affectedPath.toAbsolutePath().normalize());
-        DmProject savedProject = project;
+        DmProject savedProject = state.getProject();
         long version = editorHistory.version();
         DmProject snapshot = null;
         if (touchesOpenMap) {
             try {
-                snapshot = projectService.copy(project);
+                snapshot = projectService.copy(state.getProject());
             } catch (IOException ex) {
                 statusFailure("Could not save the open map: " + ex.getMessage(), ex);
                 return;
@@ -5886,14 +5874,14 @@ public class DungeonMasterMapToolApplication extends Application {
             Path manifestMovedTo = touchesOpenMap && openManifest != null ? movedLocation(result, openManifest) : null;
             return new LibraryOutcome(result, movedTo, reloaded, manifestMovedTo);
         }, outcome -> {
-            if (touchesOpenMap && project == savedProject) {
+            if (touchesOpenMap && state.getProject() == savedProject) {
                 if (toSave != null) {
                     markSaved(toSave, version);
                 }
                 if (outcome.openMapMovedTo() != null) {
-                    projectFile = outcome.openMapMovedTo();
+                    state.setProjectFile(outcome.openMapMovedTo());
                     if (outcome.manifestMovedTo() != null) {
-                        multiLevelFile = outcome.manifestMovedTo();
+                        state.setMultiLevelFile(outcome.manifestMovedTo());
                     }
                     adoptCopiedAssetPaths(outcome.reloadedOpenMap());
                 } else if (!Files.exists(openFile)) {
@@ -5938,13 +5926,13 @@ public class DungeonMasterMapToolApplication extends Application {
     private void updateWindowTitle() {
         if (primaryStage != null) {
             String name;
-            if (projectFile == null) {
+            if (state.getProjectFile() == null) {
                 name = "Unsaved new map";
-            } else if (multiLevelFile != null) {
+            } else if (state.getMultiLevelFile() != null) {
                 MultiLevelManifest.Level level = currentLevel();
-                name = MapBrowser.displayName(multiLevelFile) + (level == null ? "" : " — " + level.getName());
+                name = MapBrowser.displayName(state.getMultiLevelFile()) + (level == null ? "" : " — " + level.getName());
             } else {
-                name = MapBrowser.displayName(projectFile);
+                name = MapBrowser.displayName(state.getProjectFile());
             }
             primaryStage.setTitle("Dungeon Master Map Tool — " + name);
         }
@@ -5962,7 +5950,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         }
         if (saved.getMap() != null && saved.getMap().getImagePath() != null) {
-            project.getMap().setImagePath(saved.getMap().getImagePath());
+            state.getProject().getMap().setImagePath(saved.getMap().getImagePath());
         }
         requestRemoteWorkspaceCommit();
     }
@@ -6010,24 +5998,24 @@ public class DungeonMasterMapToolApplication extends Application {
             status("Local workspace file operations are unavailable while controlling host A.");
             return;
         }
-        if (ioBusy) {
+        if (state.isIoBusy()) {
             status("Still working on the previous file operation.");
             return;
         }
-        ioBusy = true;
+        state.setIoBusy(true);
         updateOnlineMapControls();
         status(busyMessage);
         Thread thread = new Thread(() -> {
             try {
                 T result = work.run();
                 Platform.runLater(() -> {
-                    ioBusy = false;
+                    state.setIoBusy(false);
                     updateOnlineMapControls();
                     onSuccess.accept(result);
                 });
             } catch (IOException | RuntimeException ex) {
                 Platform.runLater(() -> {
-                    ioBusy = false;
+                    state.setIoBusy(false);
                     updateOnlineMapControls();
                     statusFailure(failurePrefix + ex.getMessage(), ex);
                     if (onFailure != null) {
@@ -6037,7 +6025,7 @@ public class DungeonMasterMapToolApplication extends Application {
             } catch (OutOfMemoryError ex) {
                 IOException failure = new IOException("Not enough memory to prepare the map.", ex);
                 Platform.runLater(() -> {
-                    ioBusy = false;
+                    state.setIoBusy(false);
                     updateOnlineMapControls();
                     statusFailure(failurePrefix + failure.getMessage(), failure);
                     if (onFailure != null) {
@@ -6073,14 +6061,14 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         Path imagePath = pendingImageAdds.removeFirst();
-        DmProject destination = project;
+        DmProject destination = state.getProject();
         long generation = imageAddGeneration;
         try {
             imageAddTask = WorkScheduler.shared().submit(WorkScheduler.Kind.IMAGE, true, () -> {
                 try {
                     int[] size = ImagePyramidBuilder.requireDimensions(imagePath);
                     Platform.runLater(() -> {
-                        if (generation == imageAddGeneration && project == destination) {
+                        if (generation == imageAddGeneration && state.getProject() == destination) {
                             imageAddTask = null;
                             applyImageLayer(imagePath, size);
                             startNextImageAdd();
@@ -6104,10 +6092,10 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void applyImageLayer(Path imagePath, int[] size) {
-        if (project == null) {
-            project = DmProject.builder().build();
+        if (state.getProject() == null) {
+            state.setProject(DmProject.builder().build());
         }
-        project.getMap().setSourceType("custom");
+        state.getProject().getMap().setSourceType("custom");
         if (isImageLayerLocked()) {
             setImageLayerLocked(false);
         }
@@ -6118,51 +6106,51 @@ public class DungeonMasterMapToolApplication extends Application {
                 .y(0)
                 .width(size[0])
                 .height(size[1])
-                .zIndex(project.getImageLayers().size())
+                .zIndex(state.getProject().getImageLayers().size())
                 .build();
-        project.getImageLayers().add(layer);
+        state.getProject().getImageLayers().add(layer);
         clearGroup();
-        selectedLayer = layer;
-        selectedLight = null;
+        state.setSelectedLayer(layer);
+        state.setSelectedLight(null);
         editorHistory.execute(
                 "Add image layer",
                 () -> {
                     if (findLayerById(layer.getId()) == null) {
-                        project.getImageLayers().add(cloneLayer(layer));
+                        state.getProject().getImageLayers().add(cloneLayer(layer));
                     }
                 },
-                () -> project.getImageLayers().removeIf(l -> l.getId().equals(layer.getId()))
+                () -> state.getProject().getImageLayers().removeIf(l -> l.getId().equals(layer.getId()))
         );
         status("Added image layer: " + imagePath.getFileName());
     }
 
     private void deleteSelectedLayer() {
-        DmProject.ImageLayer layer = findLayerById(selectedLayer == null ? null : selectedLayer.getId());
+        DmProject.ImageLayer layer = findLayerById(state.getSelectedLayer() == null ? null : state.getSelectedLayer().getId());
         if (layer == null) {
-            selectedLayer = null;
+            state.setSelectedLayer(null);
             return;
         }
         DmProject.ImageLayer backup = cloneLayer(layer);
         editorHistory.execute(
                 "Delete image layer",
                 () -> {
-                    project.getImageLayers().removeIf(l -> l.getId().equals(backup.getId()));
-                    if (selectedLayer != null && backup.getId().equals(selectedLayer.getId())) {
-                        selectedLayer = null;
+                    state.getProject().getImageLayers().removeIf(l -> l.getId().equals(backup.getId()));
+                    if (state.getSelectedLayer() != null && backup.getId().equals(state.getSelectedLayer().getId())) {
+                        state.setSelectedLayer(null);
                     }
                 },
                 () -> {
                     if (findLayerById(backup.getId()) == null) {
-                        project.getImageLayers().add(cloneLayer(backup));
+                        state.getProject().getImageLayers().add(cloneLayer(backup));
                     }
-                    selectedLayer = findLayerById(backup.getId());
+                    state.setSelectedLayer(findLayerById(backup.getId()));
                 }
         );
         status("Deleted image layer.");
     }
 
     private DmProject.ImageLayer pickTopmostLayer(double worldX, double worldY) {
-        return project.getImageLayers().stream()
+        return state.getProject().getImageLayers().stream()
                 .filter(layer -> contains(layer, worldX, worldY))
                 .max(Comparator.comparingInt(DmProject.ImageLayer::getZIndex))
                 .orElse(null);
@@ -6225,11 +6213,11 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Door/window whose icon badge (drawn at the middle of the door line) is under the given world point. */
     private DmProject.Interactable pickInteractableBadge(double worldX, double worldY) {
-        double zoom = Math.max(0.01, project.getViews().getDmCamera().getZoom());
+        double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
         double tolerance = (CanvasMapRenderer.INTERACTABLE_BADGE_RADIUS + 3) / zoom;
         DmProject.Interactable nearest = null;
         double best = tolerance;
-        for (DmProject.Interactable interactable : project.getInteractables()) {
+        for (DmProject.Interactable interactable : state.getProject().getInteractables()) {
             double d = distance(worldX, worldY,
                     (interactable.getX1() + interactable.getX2()) / 2.0,
                     (interactable.getY1() + interactable.getY2()) / 2.0);
@@ -6243,10 +6231,10 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Door/window whose line is within a few screen pixels of the given world point. */
     private DmProject.Interactable pickInteractableLine(double worldX, double worldY) {
-        double zoom = Math.max(0.01, project.getViews().getDmCamera().getZoom());
+        double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
         DmProject.Interactable nearest = null;
         double best = Tuning.WALL_PICK_RADIUS.get() / zoom;
-        for (DmProject.Interactable interactable : project.getInteractables()) {
+        for (DmProject.Interactable interactable : state.getProject().getInteractables()) {
             double d = pointToSegmentDistance(worldX, worldY, interactable.getX1(), interactable.getY1(), interactable.getX2(), interactable.getY2());
             if (d <= best) {
                 best = d;
@@ -6265,7 +6253,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (badge != null) {
             return badge;
         }
-        double zoom = Math.max(0.01, project.getViews().getDmCamera().getZoom());
+        double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
         if (pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / zoom) != null) {
             return null;
         }
@@ -6273,7 +6261,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private String hoveredInteractableId() {
-        if (!hoverInsideCanvas || pingArmed || laserToolActive || measureMode != null || activeTool != EditorTool.SELECT
+        if (!hoverInsideCanvas || pingArmed || laserToolActive || measureMode != null || state.getActiveTool() != EditorTool.SELECT
                 || panningDmCamera || draggingLight || draggingLayer || draggingOverlay || resizingOverlay || draggingPlayerViewport || resizingLayer) {
             return null;
         }
@@ -6315,8 +6303,8 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private javafx.geometry.Point2D playerViewportScrollVelocity() {
-        if (!draggingPlayerViewport || !playerOutputVisible() || activeTool != EditorTool.SELECT
-                || !Tuning.PLAYER_VIEWPORT_EDGE_SCROLL.get() || ioBusy
+        if (!draggingPlayerViewport || !playerOutputVisible() || state.getActiveTool() != EditorTool.SELECT
+                || !Tuning.PLAYER_VIEWPORT_EDGE_SCROLL.get() || state.isIoBusy()
                 || (primaryStage != null && !primaryStage.isFocused())) {
             return javafx.geometry.Point2D.ZERO;
         }
@@ -6350,7 +6338,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (velocity.magnitude() > 0) {
             if (viewportScrollNanos != 0) {
                 double seconds = (now - viewportScrollNanos) / 1_000_000_000.0;
-                var camera = project.getViews().getDmCamera();
+                var camera = state.getProject().getViews().getDmCamera();
                 camera.setX(camera.getX() + velocity.getX() * seconds / camera.getZoom());
                 camera.setY(camera.getY() + velocity.getY() * seconds / camera.getZoom());
             }
@@ -6368,7 +6356,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         updateHover(x, y);
-        var playerCamera = project.getViews().getPlayerCamera();
+        var playerCamera = state.getProject().getViews().getPlayerCamera();
         playerCamera.setX(hoverWorldX - viewportDragOffsetX + rect.width() / 2.0);
         playerCamera.setY(hoverWorldY - viewportDragOffsetY + rect.height() / 2.0);
     }
@@ -6379,7 +6367,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         draggingPlayerViewport = false;
-        var playerCamera = project.getViews().getPlayerCamera();
+        var playerCamera = state.getProject().getViews().getPlayerCamera();
         if (!same(startPlayerCameraX, playerCamera.getX()) || !same(startPlayerCameraY, playerCamera.getY())) {
             double beforeX = startPlayerCameraX;
             double beforeY = startPlayerCameraY;
@@ -6401,7 +6389,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
             if (output == null || !output.visible()) return null;
-            var camera = project.getViews().getPlayerCamera();
+            var camera = state.getProject().getViews().getPlayerCamera();
             double zoom = Math.max(camera.getZoom(), 0.01);
             return new CanvasMapRenderer.WorldRect(camera.getX() - output.width() / zoom / 2,
                     camera.getY() - output.height() / zoom / 2, output.width() / zoom, output.height() / zoom);
@@ -6409,7 +6397,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (playerCanvas == null || playerStage == null) {
             return null;
         }
-        DmProject.CameraState playerCamera = project.getViews().getPlayerCamera();
+        DmProject.CameraState playerCamera = state.getProject().getViews().getPlayerCamera();
         double worldWidth = playerCanvas.getWidth() / Math.max(playerCamera.getZoom(), 0.01);
         double worldHeight = playerCanvas.getHeight() / Math.max(playerCamera.getZoom(), 0.01);
         return new CanvasMapRenderer.WorldRect(
@@ -6425,7 +6413,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (!playerOutputVisible() || rect == null || dmCanvas == null) {
             return false;
         }
-        DmProject.CameraState dmCamera = project.getViews().getDmCamera();
+        DmProject.CameraState dmCamera = state.getProject().getViews().getDmCamera();
         double w = dmCanvas.getWidth();
         double h = dmCanvas.getHeight();
         return renderer.isOnViewportResetButton(rect,
@@ -6444,7 +6432,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (!playerOutputVisible() || rect == null || dmCanvas == null) {
             return false;
         }
-        DmProject.CameraState dmCamera = project.getViews().getDmCamera();
+        DmProject.CameraState dmCamera = state.getProject().getViews().getDmCamera();
         double w = dmCanvas.getWidth();
         double h = dmCanvas.getHeight();
         return renderer.isOnViewportTitleBar(rect,
@@ -6461,8 +6449,8 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remotePlayerHost != null && remoteWorkspaceHost.ready()) {
             remotePlayerHost.ping(new RemotePlayerSession.Point(worldX, worldY), Tuning.PING_DURATION_MS.get());
         }
-        if (project.getActivePings().size() >= 256) project.getActivePings().removeFirst();
-        project.getActivePings().add(DmProject.PingEvent.builder()
+        if (state.getProject().getActivePings().size() >= 256) state.getProject().getActivePings().removeFirst();
+        state.getProject().getActivePings().add(DmProject.PingEvent.builder()
                 .x(worldX)
                 .y(worldY)
                 .createdAtMillis(System.currentTimeMillis())
@@ -6512,7 +6500,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void updateHover(double screenX, double screenY) {
         CanvasMapRenderer.WorldPoint world = renderer.screenToWorld(
-                screenX, screenY, dmCanvas.getWidth(), dmCanvas.getHeight(), project.getViews().getDmCamera());
+                screenX, screenY, dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
         hoverInsideCanvas = true;
         geometryPreviewHover = screenX >= 0 && screenY >= 0
                 && screenX < dmCanvas.getWidth() && screenY < dmCanvas.getHeight();
@@ -6530,14 +6518,14 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private boolean isImageLayerLocked() {
-        return project != null && project.getMap().imageLayersLockedOrDefault();
+        return state.getProject() != null && state.getProject().getMap().imageLayersLockedOrDefault();
     }
 
     private void setImageLayerLocked(boolean locked) {
         finishNudge();
-        project.getMap().setImageLayersLocked(locked);
+        state.getProject().getMap().setImageLayersLocked(locked);
         if (locked) {
-            selectedLayer = null;
+            state.setSelectedLayer(null);
             draggingLayer = false;
             resizingLayer = false;
         }
@@ -6626,7 +6614,7 @@ public class DungeonMasterMapToolApplication extends Application {
         label.getStyleClass().add("image-unlock-banner-label");
         Button lockButton = new Button("Lock", Icons.icon(MaterialDesignL.LOCK_OUTLINE));
         lockButton.setOnAction(e -> {
-            if (project != null) {
+            if (state.getProject() != null) {
                 setImageLayerLocked(true);
             }
         });
@@ -6639,7 +6627,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void updateImageLockToggle() {
         if (imageUnlockBanner != null) {
-            imageUnlockBanner.setVisible(project != null && !isImageLayerLocked());
+            imageUnlockBanner.setVisible(state.getProject() != null && !isImageLayerLocked());
         }
         if (imageLockToggle == null) {
             return;
@@ -6702,43 +6690,43 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void setActiveTool(EditorTool tool) {
         finishTokenDrag();
-        selectedTokenId = null;
+        state.setSelectedTokenId(null);
         finishPlayerViewportDrag();
         hideBrushSizeLabel();
         commitTextEdit();
         clearGroup();
         if (draftText != null) {
             DmProject.TextBox abandoned = draftText;
-            project.getTextBoxes().remove(abandoned);
+            state.getProject().getTextBoxes().remove(abandoned);
         }
         draftText = null;
         draggingText = false;
         resizingTextHandle = -1;
-        activeTool = tool == null ? EditorTool.SELECT : tool;
-        if (activeTool.isAoeTool()) {
-            selectedOverlayId = null;
+        state.setActiveTool(tool == null ? EditorTool.SELECT : tool);
+        if (state.getActiveTool().isAoeTool()) {
+            state.setSelectedOverlayId(null);
             overlayColorPicker.setValue(Color.web(overlayColor));
         }
-        if (activeTool != EditorTool.SELECT) {
+        if (state.getActiveTool() != EditorTool.SELECT) {
             setMeasureMode(null);
         }
         roomPreview = null;
         geometryPreviewHover = false;
-        if (activeTool == EditorTool.TEXT || activeTool == EditorTool.ROOM_LABEL) {
-            if (!project.isTextLayerVisible()) {
+        if (state.getActiveTool() == EditorTool.TEXT || state.getActiveTool() == EditorTool.ROOM_LABEL) {
+            if (!state.getProject().isTextLayerVisible()) {
                 setTextLayerVisible(true);
             }
-            selectedTextId = null;
+            state.setSelectedTextId(null);
             loadTextSettingsIntoControls();
         }
-        if (activeTool.isWallTool() && !renderer.isWallLayerVisible()) {
+        if (state.getActiveTool().isWallTool() && !renderer.isWallLayerVisible()) {
             setWallLayerVisible(true);
         }
         fogDragging = false;
         fogBeforeSnapshot = null;
         draftOverlay = null;
         draftWall = null;
-        toolButtons.forEach((key, button) -> button.setSelected(key == activeTool));
+        toolButtons.forEach((key, button) -> button.setSelected(key == state.getActiveTool()));
         if (pingArmed) {
             setPingArmed(false);
         }
@@ -6747,7 +6735,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         updateToolChip();
         updateCanvasCursor();
-        switch (activeTool) {
+        switch (state.getActiveTool()) {
             case SELECT -> status("Select: click a door/window icon to open or close it; drag lights, layers and the player viewport. Right-click an element for options.");
             case REVEAL_BRUSH -> status("Reveal brush: paint to uncover the map.");
             case HIDE_BRUSH -> status("Hide brush: paint to cover the map with fog.");
@@ -6761,18 +6749,18 @@ public class DungeonMasterMapToolApplication extends Application {
             case AOE_LINE -> status("Line: drag to draw a straight line (brush size and color, no texture).");
             case TEXT -> status("Text box: drag to draw a box and type; click a text box to edit it.");
             case WALL_DRAW -> status("Wall: click points to draw connected walls; Esc or right-click ends the chain (half-tile snap; Shift for free placement).");
-            case DOOR_DRAW, WINDOW_DRAW -> status(activeTool.label + ": click a wall to place a one-tile " + activeTool.label.substring(5).toLowerCase(java.util.Locale.ROOT)
+            case DOOR_DRAW, WINDOW_DRAW -> status(state.getActiveTool().label() + ": click a wall to place a one-tile " + state.getActiveTool().label().substring(5).toLowerCase(java.util.Locale.ROOT)
                     + " there, or drag endpoints (half-tile snap; Shift for free placement without wall suggestion).");
             case ROOM_LABEL -> status("Room label: preview a room in blue; click and type its DM-only name.");
             case WALL_ERASE -> status("Erase walls: hover to highlight a wall, door or window; click to remove it (doors/windows become walls).");
             case LIGHT_ADD -> status("Add light: click the map where the torch should go.");
             case LIGHT_CANDLE, LIGHT_CAMPFIRE, LIGHT_MAGIC ->
-                    status(activeTool.label + ": click the map where the light should go.");
+                    status(state.getActiveTool().label() + ": click the map where the light should go.");
         }
     }
 
     private double brushRadiusWorld() {
-        return brushSize.get() * project.getMap().getGrid().getPixelsPerCell() / 2.0;
+        return brushSize.get() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
     }
 
     private void paintBrushSegment(FogMask mask, double fromX, double fromY, double toX, double toY) {
@@ -6782,12 +6770,12 @@ public class DungeonMasterMapToolApplication extends Application {
         int steps = Math.max(1, (int) Math.ceil(length / step));
         for (int i = 1; i <= steps; i++) {
             double t = (double) i / steps;
-            mask.applyCircle(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, radius, activeTool.reveal);
+            mask.applyCircle(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, radius, state.getActiveTool().reveal());
         }
     }
 
     private void fillFog(boolean reveal) {
-        FogMask mask = project.getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         if (mask == null) {
             return;
         }
@@ -6801,23 +6789,23 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void setFogEnabled(boolean enabled) {
-        project.getFog().setEnabled(enabled);
+        state.getProject().getFog().setEnabled(enabled);
         syncControlsFromProject();
     }
 
     private void setTimeOfDay(String presetName) {
-        project.getLighting().setTimeOfDayPreset(presetName);
+        state.getProject().getLighting().setTimeOfDayPreset(presetName);
         syncControlsFromProject();
     }
 
     private RoomFillService.Result roomAt(double worldX, double worldY) {
-        FogMask mask = project.getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         if (mask == null) {
             return null;
         }
-        long signature = RoomFillService.geometrySignature(mask, project.getWalls(), project.getInteractables());
+        long signature = RoomFillService.geometrySignature(mask, state.getProject().getWalls(), state.getProject().getInteractables());
         if (roomBarrier == null || signature != roomBarrierSignature) {
-            roomBarrier = RoomFillService.buildBarrier(mask, project.getWalls(), project.getInteractables());
+            roomBarrier = RoomFillService.buildBarrier(mask, state.getProject().getWalls(), state.getProject().getInteractables());
             roomBarrierSignature = signature;
             roomPreview = null;
         }
@@ -6835,11 +6823,11 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void revealRoomAt(double worldX, double worldY, boolean reveal) {
-        if (!project.getFog().isEnabled()) {
+        if (!state.getProject().getFog().isEnabled()) {
             status("Fog is off. Turn fog on to edit it.");
             return;
         }
-        FogMask mask = project.getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         RoomFillService.Result room = mask == null ? null : roomAt(worldX, worldY);
         if (room == null || room.isEmpty()) {
             status("Click inside a room, not on a wall.");
@@ -6858,18 +6846,18 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void drawRoomPreview(GraphicsContext gc) {
-        FogMask mask = project.getFog().getMask();
-        boolean labelPreview = activeTool == EditorTool.ROOM_LABEL;
+        FogMask mask = state.getProject().getFog().getMask();
+        boolean labelPreview = state.getActiveTool() == EditorTool.ROOM_LABEL;
         if (!hoverInsideCanvas || (labelPreview && !geometryPreviewHover) || mask == null
                 || editingTextId != null || pingArmed || laserToolActive
-                || panningDmCamera || (!labelPreview && !project.getFog().isEnabled())) {
+                || panningDmCamera || (!labelPreview && !state.getProject().getFog().isEnabled())) {
             return;
         }
         RoomFillService.Result room = roomAt(hoverWorldX, hoverWorldY);
         if (room == null || room.isEmpty()) {
             return;
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double w = dmFogCanvas.getWidth();
         double h = dmFogCanvas.getHeight();
         CanvasMapRenderer.WorldPoint topLeft = renderer.screenToWorld(0, 0, w, h, camera);
@@ -6908,10 +6896,10 @@ public class DungeonMasterMapToolApplication extends Application {
         if (!circle && !"rect".equals(shape.getType())) {
             return;
         }
-        DmProject.CameraState cam = project.getViews().getDmCamera();
+        DmProject.CameraState cam = state.getProject().getViews().getDmCamera();
         double w = dmFogCanvas.getWidth();
         double h = dmFogCanvas.getHeight();
-        double cell = project.getMap().getGrid().getPixelsPerCell();
+        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
         double cx;
         double cy;
         String text;
@@ -6950,19 +6938,19 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void drawToolPreview(GraphicsContext gc) {
         if (resizingToken) {
-            DmProject.TokenInstance token = findToken(selectedTokenId);
+            DmProject.TokenInstance token = findToken(state.getSelectedTokenId());
             if (token != null) {
-                DmProject.CameraState camera = project.getViews().getDmCamera();
+                DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
                 drawSizeLabel(gc, formatTiles(token.getSizeTiles()) + " tiles",
                         renderer.worldToScreenX(token.getX(), dmFogCanvas.getWidth(), camera),
                         renderer.worldToScreenY(token.getY(), dmFogCanvas.getHeight(), camera));
             }
         }
-        if (activeTool == EditorTool.ROOM_LABEL) {
+        if (state.getActiveTool() == EditorTool.ROOM_LABEL) {
             drawRoomPreview(gc);
             return;
         }
-        if (activeTool == EditorTool.WALL_ERASE) {
+        if (state.getActiveTool() == EditorTool.WALL_ERASE) {
             drawErasePreview(gc);
             return;
         }
@@ -6972,19 +6960,19 @@ public class DungeonMasterMapToolApplication extends Application {
         PortalSuggestion portalSuggestion = previewPortalSuggestion();
         if (portalSuggestion != null) {
             drawPortalSuggestion(gc, portalSuggestion);
-        } else if (draftWall != null && (activeTool != EditorTool.WALL_DRAW
+        } else if (draftWall != null && (state.getActiveTool() != EditorTool.WALL_DRAW
                 || (hoverInsideCanvas && geometryPreviewHover && !panningDmCamera && !pingArmed && !laserToolActive))) {
-            DmProject.CameraState wallCamera = project.getViews().getDmCamera();
+            DmProject.CameraState wallCamera = state.getProject().getViews().getDmCamera();
             double ww = dmFogCanvas.getWidth();
             double wh = dmFogCanvas.getHeight();
-            double[] endpoint = activeTool == EditorTool.WALL_DRAW
+            double[] endpoint = state.getActiveTool() == EditorTool.WALL_DRAW
                     ? snapWallPoint(hoverWorldX, hoverWorldY, roomHidePreview)
                     : new double[]{draftWall.getX2(), draftWall.getY2()};
             gc.setStroke(Color.web("#FFD24A"));
             gc.setLineWidth(3);
             gc.strokeLine(renderer.worldToScreenX(draftWall.getX1(), ww, wallCamera), renderer.worldToScreenY(draftWall.getY1(), wh, wallCamera),
                     renderer.worldToScreenX(endpoint[0], ww, wallCamera), renderer.worldToScreenY(endpoint[1], wh, wallCamera));
-            if (activeTool == EditorTool.WALL_DRAW) {
+            if (state.getActiveTool() == EditorTool.WALL_DRAW) {
                 gc.setFill(Color.web("#FFD24A"));
                 gc.fillOval(renderer.worldToScreenX(draftWall.getX1(), ww, wallCamera) - 4,
                         renderer.worldToScreenY(draftWall.getY1(), wh, wallCamera) - 4, 8, 8);
@@ -6992,8 +6980,8 @@ public class DungeonMasterMapToolApplication extends Application {
                         renderer.worldToScreenY(endpoint[1], wh, wallCamera) - 4, 8, 8);
             }
         }
-        if ((activeTool == EditorTool.AOE_BRUSH || activeTool == EditorTool.AOE_LINE) && hoverInsideCanvas) {
-            DmProject.CameraState brushCamera = project.getViews().getDmCamera();
+        if ((state.getActiveTool() == EditorTool.AOE_BRUSH || state.getActiveTool() == EditorTool.AOE_LINE) && hoverInsideCanvas) {
+            DmProject.CameraState brushCamera = state.getProject().getViews().getDmCamera();
             double bcx = renderer.worldToScreenX(hoverWorldX, dmFogCanvas.getWidth(), brushCamera);
             double bcy = renderer.worldToScreenY(hoverWorldY, dmFogCanvas.getHeight(), brushCamera);
             double br = brushRadiusWorld() * brushCamera.getZoom();
@@ -7004,21 +6992,21 @@ public class DungeonMasterMapToolApplication extends Application {
             gc.setLineDashes((double[]) null);
             return;
         }
-        if (!activeTool.isFogTool()) {
+        if (!state.getActiveTool().isFogTool()) {
             return;
         }
-        if (activeTool == EditorTool.REVEAL_ROOM) {
+        if (state.getActiveTool() == EditorTool.REVEAL_ROOM) {
             drawRoomPreview(gc);
             return;
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double w = dmFogCanvas.getWidth();
         double h = dmFogCanvas.getHeight();
-        Color stroke = activeTool.reveal ? Color.web("#7CFFB2") : Color.web("#FF8A7A");
+        Color stroke = state.getActiveTool().reveal() ? Color.web("#7CFFB2") : Color.web("#FF8A7A");
         gc.setStroke(stroke);
         gc.setLineWidth(1.5);
         gc.setLineDashes(6, 4);
-        if (activeTool.rect) {
+        if (state.getActiveTool().rect()) {
             if (fogDragging) {
                 double x1 = renderer.worldToScreenX(fogDragStartWorldX, w, camera);
                 double y1 = renderer.worldToScreenY(fogDragStartWorldY, h, camera);
@@ -7040,9 +7028,9 @@ public class DungeonMasterMapToolApplication extends Application {
     // ---- Project switching & control sync ----
 
     private OnlinePlayerMap currentOnlineMap() {
-        return new OnlinePlayerMap(project, currentSaveTarget(),
-                multiLevelManifest != null ? multiLevelManifest.getId() : project.getId(),
-                currentLevelId != null ? currentLevelId : project.getId(),
+        return new OnlinePlayerMap(state.getProject(), currentSaveTarget(),
+                state.getMultiLevelManifest() != null ? state.getMultiLevelManifest().getId() : state.getProject().getId(),
+                state.getCurrentLevelId() != null ? state.getCurrentLevelId() : state.getProject().getId(),
                 openMapFile() == null ? "Unsaved new map" : MapBrowser.displayName(openMapFile()),
                 currentLevel() == null ? null : currentLevel().getName(), showPlayerGrid);
     }
@@ -7190,8 +7178,8 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Pulls the given players (all when {@code null}) to the open map and level; others stay where they are. */
     private void pullOnlinePlayers(Set<String> selected) {
-        if (!onlineHosted() || project == null) return;
-        if (ioBusy) {
+        if (!onlineHosted() || state.getProject() == null) return;
+        if (state.isIoBusy()) {
             status("Wait for the current map operation before pulling players.");
             return;
         }
@@ -7242,7 +7230,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void showPullPlayersMenu() {
-        if (!onlineHosted() || ioBusy || project == null) return;
+        if (!onlineHosted() || state.isIoBusy() || state.getProject() == null) return;
         if (!canShowOnlineMapMenu(pullPlayersButton)) {
             pullOnlinePlayers();
             return;
@@ -7301,12 +7289,12 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void returnToOnlinePlayers() {
-        if (ioBusy || onlinePlayerMaps.isEmpty()) return;
+        if (state.isIoBusy() || onlinePlayerMaps.isEmpty()) return;
         returnToOnlinePlayers(onlinePlayerMaps.values().iterator().next());
     }
 
     private void returnToOnlinePlayers(ParkedOnlineMap entry) {
-        if (ioBusy || !onlinePlayerMaps.containsValue(entry)) return;
+        if (state.isIoBusy() || !onlinePlayerMaps.containsValue(entry)) return;
         SaveTarget target = entry.map.target();
         if (target == null) {
             leaveCurrentMap(() -> switchProject(entry.map.project(), null));
@@ -7316,7 +7304,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void showReturnToPlayersMenu() {
-        if (ioBusy || onlinePlayerMaps.isEmpty()) return;
+        if (state.isIoBusy() || onlinePlayerMaps.isEmpty()) return;
         if (onlinePlayerMaps.size() == 1 || !canShowOnlineMapMenu(returnToPlayersButton)) {
             returnToOnlinePlayers();
             return;
@@ -7337,8 +7325,8 @@ public class DungeonMasterMapToolApplication extends Application {
         boolean hosted = onlineHosted();
         onlineMapControls.setVisible(hosted);
         onlineMapControls.setManaged(hosted);
-        pullPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || ioBusy);
-        returnToPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || ioBusy);
+        pullPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || state.isIoBusy());
+        returnToPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || state.isIoBusy());
     }
 
     private HBox createOnlineMapControls() {
@@ -7361,7 +7349,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void prepareOnlineMapSwitch(DmProject next, Path file, LevelContext level) throws IOException {
-        if (onlineHosted() && project != null && next != project) {
+        if (onlineHosted() && state.getProject() != null && next != state.getProject()) {
             OnlinePlayerMap live = currentOnlineMap();
             String previousDefault = onlineDefaultMapKey;
             boolean parkedHere = false;
@@ -7391,14 +7379,14 @@ public class DungeonMasterMapToolApplication extends Application {
     private void switchProject(DmProject next, Path file, LevelContext level) {
         if (measureDraft != null) cancelMeasureDraft();
         measurementDrag = null;
-        selectedMeasurementId = null;
+        state.setSelectedMeasurementId(null);
         try {
             prepareOnlineMapSwitch(next, file, level);
         } catch (IOException ex) {
             reportOnlineMapFailure("Could not save the players' map", ex);
             throw new IllegalStateException("Could not save the players' map: " + ex.getMessage(), ex);
         }
-        if (onlineHosted() && project != null && next != project) {
+        if (onlineHosted() && state.getProject() != null && next != state.getProject()) {
             ParkedOnlineMap returning = parkedOnlineMap(file, level, next);
             if (returning != null) {
                 next = returning.map.project();
@@ -7424,36 +7412,36 @@ public class DungeonMasterMapToolApplication extends Application {
         if (frozenPlayerProject == null) {
             capturePlayerTransition();
         }
-        project = next;
+        state.setProject(next);
         if (onlinePanel != null && onlinePanel.selectedCampaign() != null) {
-            dmmt.online.ActorTokenArtwork.synchronize(project, onlinePanel.selectedCampaign(), onlineController.store());
+            dmmt.online.ActorTokenArtwork.synchronize(state.getProject(), onlinePanel.selectedCampaign(), onlineController.store());
         }
-        selectedTokenId = null;
+        state.setSelectedTokenId(null);
         tokenDragBefore = null;
         draggingToken = false;
         resizingToken = false;
         rotatingToken = false;
-        project.getViews().setPlayerFrozen(false);
-        projectFile = file;
-        multiLevelFile = level == null ? null : level.manifestFile();
-        multiLevelManifest = level == null ? null : level.manifest();
-        currentLevelId = level == null ? null : level.levelId();
+        state.getProject().getViews().setPlayerFrozen(false);
+        state.setProjectFile(file);
+        state.setMultiLevelFile(level == null ? null : level.manifestFile());
+        state.setMultiLevelManifest(level == null ? null : level.manifest());
+        state.setCurrentLevelId(level == null ? null : level.levelId());
         updateLevelSwitcher();
-        new FogService().ensureMask(project);
-        centerUnsetCameras(project);
+        new FogService().ensureMask(state.getProject());
+        centerUnsetCameras(state.getProject());
         lightingEngine.reset();
         roomBarrier = null;
         roomPreview = null;
         geometryPreviewHover = false;
         clearGroup();
-        selectedLayer = null;
-        selectedLight = null;
-        selectedOverlayId = null;
+        state.setSelectedLayer(null);
+        state.setSelectedLight(null);
+        state.setSelectedOverlayId(null);
         draftOverlay = null;
         draftWall = null;
         draggingOverlay = false;
         resizingOverlay = false;
-        selectedTextId = null;
+        state.setSelectedTextId(null);
         draftText = null;
         draggingText = false;
         resizingTextHandle = -1;
@@ -7461,9 +7449,9 @@ public class DungeonMasterMapToolApplication extends Application {
         editorHistory.clearStacks();
         editorHistory.bumpVersion();
         editorHistory.feedback().clear();
-        savedFingerprint = fingerprintOrNull(project);
+        savedFingerprint = fingerprintOrNull(state.getProject());
         syncControlsFromProject();
-        if (activeTool == EditorTool.TEXT) {
+        if (state.getActiveTool() == EditorTool.TEXT) {
             loadTextSettingsIntoControls();
         }
         if (mapBrowser != null) {
@@ -7475,7 +7463,7 @@ public class DungeonMasterMapToolApplication extends Application {
         scheduleAdjacentPrefetch();
         if (remoteWorkspaceHost != null) {
             receiveRemotePointer(RemotePlayerSession.Pointer.empty(null));
-            project.getViews().setPlayerFrozen(frozenPlayerProject != null);
+            state.getProject().getViews().setPlayerFrozen(frozenPlayerProject != null);
             remoteCommitPending = false;
             remoteWorkspaceHost.switchedContext();
             remoteViewStamp = remoteViewStamp();
@@ -7497,12 +7485,12 @@ public class DungeonMasterMapToolApplication extends Application {
             adjacentPrefetch.close();
             adjacentPrefetch = null;
         }
-        if (stopping || multiLevelFile == null || multiLevelManifest == null) {
+        if (stopping || state.getMultiLevelFile() == null || state.getMultiLevelManifest() == null) {
             return;
         }
-        Path manifestFile = multiLevelFile;
-        List<MultiLevelManifest.Level> levels = List.copyOf(multiLevelManifest.getLevels());
-        DmProject expectedProject = project;
+        Path manifestFile = state.getMultiLevelFile();
+        List<MultiLevelManifest.Level> levels = List.copyOf(state.getMultiLevelManifest().getLevels());
+        DmProject expectedProject = state.getProject();
         ImagePyramidStore.Viewport dm = imageViewport(dmBaseCanvas);
         ImagePyramidStore.Viewport player = imageViewport(playerBaseCanvas);
         adjacentPrefetch = new AdjacentLevelPrefetch<>((file, cancelled) -> {
@@ -7512,11 +7500,11 @@ public class DungeonMasterMapToolApplication extends Application {
             centerUnsetCameras(floor);
             return ImagePyramidStore.shared().prepareProject(floor, file, dm, player, true, cancelled);
         }, (file, failure) -> Platform.runLater(() -> {
-            if (generation == prefetchGeneration && project == expectedProject) {
+            if (generation == prefetchGeneration && state.getProject() == expectedProject) {
                 statusFailure("Could not prepare adjacent level " + MapBrowser.displayName(file) + ": " + failure.getMessage(), failure);
             }
         }));
-        adjacentPrefetch.update(AdjacentLevelPrefetch.adjacentFiles(multiLevelFile, multiLevelManifest, currentLevelId));
+        adjacentPrefetch.update(AdjacentLevelPrefetch.adjacentFiles(state.getMultiLevelFile(), state.getMultiLevelManifest(), state.getCurrentLevelId()));
     }
 
     /** Cameras still at the origin have never been positioned, so start them at the middle of the map. */
@@ -7536,12 +7524,12 @@ public class DungeonMasterMapToolApplication extends Application {
         syncingControls = true;
         try {
             if (fogToggleButton != null) {
-                fogToggleButton.setSelected(project.getFog().isEnabled());
+                fogToggleButton.setSelected(state.getProject().getFog().isEnabled());
             }
-            TimeOfDayPreset preset = TimeOfDayPreset.from(project.getLighting().getTimeOfDayPreset());
+            TimeOfDayPreset preset = TimeOfDayPreset.from(state.getProject().getLighting().getTimeOfDayPreset());
             timeButtons.forEach((key, button) -> button.setSelected(key == preset));
             if (ambientBrightnessSlider != null) {
-                double brightness = project.getLighting().ambientBrightnessFor(preset.name());
+                double brightness = state.getProject().getLighting().ambientBrightnessFor(preset.name());
                 ambientBrightnessCommitted = brightness;
                 ambientBrightnessSlider.setValue(brightness);
                 ambientBrightnessValue.setText(formatAmbientBrightness(brightness));
@@ -7549,11 +7537,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 ambientBrightnessSlider.setDisable(preset.darkness() <= 0);
             }
             if (playerZoomSlider != null) {
-                playerZoomSlider.setValue(project.getViews().getPlayerZoomStep());
+                playerZoomSlider.setValue(state.getProject().getViews().getPlayerZoomStep());
             }
             if (freezePlayerButton != null) {
                 freezePlayerButton.setSelected(remoteWorkspaceReplica == null
-                        ? frozenPlayerProject != null : project.getViews().isPlayerFrozen());
+                        ? frozenPlayerProject != null : state.getProject().getViews().isPlayerFrozen());
             }
             updateImageLockToggle();
             if (weatherBox != null) {
@@ -7570,19 +7558,19 @@ public class DungeonMasterMapToolApplication extends Application {
                 syncWeatherIndoorsToggle();
             }
             if (lightTintSlider != null) {
-                double tint = CanvasMapRenderer.clampLightTint(project.getLighting().getLightTint());
+                double tint = CanvasMapRenderer.clampLightTint(state.getProject().getLighting().getLightTint());
                 lightTintCommitted = tint;
                 lightTintSlider.setValue(tint);
                 lightTintValue.setText(Math.round(tint * 100) + "%");
             }
             if (brightCoreSlider != null) {
-                double core = CanvasMapRenderer.clampBrightCore(project.getLighting().getBrightCore());
+                double core = CanvasMapRenderer.clampBrightCore(state.getProject().getLighting().getBrightCore());
                 brightCoreCommitted = core;
                 brightCoreSlider.setValue(core);
                 brightCoreValue.setText(Math.round(core * 100) + "%");
             }
             if (textLayerToggle != null) {
-                textLayerToggle.setSelected(project.isTextLayerVisible());
+                textLayerToggle.setSelected(state.getProject().isTextLayerVisible());
             }
         } finally {
             syncingControls = false;
@@ -7595,7 +7583,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (!snapLayersToGrid) {
             return value;
         }
-        double step = project.getMap().getGrid().getPixelsPerCell() / 2.0;
+        double step = state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
         return Math.round(value / step) * step;
     }
 
@@ -7603,7 +7591,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (free) {
             return new double[]{worldX, worldY};
         }
-        double step = project.getMap().getGrid().getPixelsPerCell() / 2.0;
+        double step = state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
         return new double[]{Math.round(worldX / step) * step, Math.round(worldY / step) * step};
     }
 
@@ -7615,8 +7603,8 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             DmProject.WallSegment wall = DmProject.WallSegment.builder()
                     .x1(draftWall.getX1()).y1(draftWall.getY1()).x2(point[0]).y2(point[1]).build();
-            editorHistory.executeWithFog("Add wall", () -> project.getWalls().add(wall),
-                    () -> project.getWalls().remove(wall));
+            editorHistory.executeWithFog("Add wall", () -> state.getProject().getWalls().add(wall),
+                    () -> state.getProject().getWalls().remove(wall));
         }
         draftWall = DmProject.WallSegment.builder()
                 .x1(point[0]).y1(point[1]).x2(point[0]).y2(point[1]).build();
@@ -7627,22 +7615,22 @@ public class DungeonMasterMapToolApplication extends Application {
         PortalSuggestion suggestion = pressedPortalSuggestion;
         draftWall = null;
         pressedPortalSuggestion = null;
-        boolean portalTool = activeTool == EditorTool.DOOR_DRAW || activeTool == EditorTool.WINDOW_DRAW;
+        boolean portalTool = state.getActiveTool() == EditorTool.DOOR_DRAW || state.getActiveTool() == EditorTool.WINDOW_DRAW;
         if (distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
             if (portalTool && suggestion != null) {
-                placeSuggestedPortal(suggestion, activeTool == EditorTool.DOOR_DRAW ? "door" : "window");
+                placeSuggestedPortal(suggestion, state.getActiveTool() == EditorTool.DOOR_DRAW ? "door" : "window");
             }
             return;
         }
         if (portalTool) {
             DmProject.Interactable portal = DmProject.Interactable.builder()
                     .id("portal-" + UUID.randomUUID())
-                    .type(activeTool == EditorTool.DOOR_DRAW ? "door" : "window")
+                    .type(state.getActiveTool() == EditorTool.DOOR_DRAW ? "door" : "window")
                     .x1(wall.getX1()).y1(wall.getY1()).x2(wall.getX2()).y2(wall.getY2()).build();
-            editorHistory.executeWithFog("Add " + portal.getType(), () -> project.getInteractables().add(portal),
-                    () -> project.getInteractables().remove(portal));
+            editorHistory.executeWithFog("Add " + portal.getType(), () -> state.getProject().getInteractables().add(portal),
+                    () -> state.getProject().getInteractables().remove(portal));
         } else {
-            editorHistory.execute("Add wall", () -> project.getWalls().add(wall), () -> project.getWalls().remove(wall));
+            editorHistory.execute("Add wall", () -> state.getProject().getWalls().add(wall), () -> state.getProject().getWalls().remove(wall));
         }
     }
 
@@ -7654,14 +7642,14 @@ public class DungeonMasterMapToolApplication extends Application {
         if (!renderer.isWallLayerVisible()) {
             return null;
         }
-        double tile = project.getMap().getGrid().getPixelsPerCell();
+        double tile = state.getProject().getMap().getGrid().getPixelsPerCell();
         if (tile <= 0) {
             return null;
         }
         double tolerance = Tuning.WALL_PICK_RADIUS.get() / Math.max(0.01, zoom);
         DmProject.WallSegment nearest = null;
         double best = tolerance;
-        for (DmProject.WallSegment wall : project.getWalls()) {
+        for (DmProject.WallSegment wall : state.getProject().getWalls()) {
             if (distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
                 continue;
             }
@@ -7713,7 +7701,7 @@ public class DungeonMasterMapToolApplication extends Application {
         double ux = (base.getX2() - base.getX1()) / length;
         double uy = (base.getY2() - base.getY1()) / length;
         List<double[]> intervals = new ArrayList<>();
-        for (DmProject.WallSegment wall : project.getWalls()) {
+        for (DmProject.WallSegment wall : state.getProject().getWalls()) {
             double off1 = Math.abs((wall.getX1() - base.getX1()) * uy - (wall.getY1() - base.getY1()) * ux);
             double off2 = Math.abs((wall.getX2() - base.getX1()) * uy - (wall.getY2() - base.getY1()) * ux);
             if (off1 > eps || off2 > eps) {
@@ -7781,7 +7769,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 .id("portal-" + UUID.randomUUID())
                 .type(type)
                 .x1(suggestion.x1()).y1(suggestion.y1()).x2(suggestion.x2()).y2(suggestion.y2()).build();
-        List<DmProject.WallSegment> before = new ArrayList<>(project.getWalls());
+        List<DmProject.WallSegment> before = new ArrayList<>(state.getProject().getWalls());
         List<DmProject.WallSegment> after = new ArrayList<>();
         for (DmProject.WallSegment wall : before) {
             List<DmProject.WallSegment> pieces = cutWallAroundPortal(wall,
@@ -7793,18 +7781,18 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         }
         editorHistory.executeWithFog("Add " + type, () -> {
-            project.getWalls().clear();
-            project.getWalls().addAll(after);
-            project.getInteractables().add(portal);
+            state.getProject().getWalls().clear();
+            state.getProject().getWalls().addAll(after);
+            state.getProject().getInteractables().add(portal);
         }, () -> {
-            project.getInteractables().remove(portal);
-            project.getWalls().clear();
-            project.getWalls().addAll(before);
+            state.getProject().getInteractables().remove(portal);
+            state.getProject().getWalls().clear();
+            state.getProject().getWalls().addAll(before);
         });
     }
 
     private PortalSuggestion previewPortalSuggestion() {
-        if (activeTool != EditorTool.DOOR_DRAW && activeTool != EditorTool.WINDOW_DRAW) {
+        if (state.getActiveTool() != EditorTool.DOOR_DRAW && state.getActiveTool() != EditorTool.WINDOW_DRAW) {
             return null;
         }
         if (draftWall != null) {
@@ -7815,11 +7803,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 || panningDmCamera || pingArmed || laserToolActive) {
             return null;
         }
-        return suggestPortalOnWall(hoverWorldX, hoverWorldY, project.getViews().getDmCamera().getZoom());
+        return suggestPortalOnWall(hoverWorldX, hoverWorldY, state.getProject().getViews().getDmCamera().getZoom());
     }
 
     private void drawPortalSuggestion(GraphicsContext gc, PortalSuggestion suggestion) {
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double w = dmFogCanvas.getWidth();
         double h = dmFogCanvas.getHeight();
         double sx1 = renderer.worldToScreenX(suggestion.x1(), w, camera);
@@ -7851,7 +7839,7 @@ public class DungeonMasterMapToolApplication extends Application {
         double tolerance = Tuning.WALL_PICK_RADIUS.get() / Math.max(0.01, zoom);
         DmProject.WallSegment nearest = null;
         double best = tolerance;
-        for (DmProject.WallSegment wall : project.getWalls()) {
+        for (DmProject.WallSegment wall : state.getProject().getWalls()) {
             double d = distanceToSegment(worldX, worldY, wall);
             if (d <= best) {
                 best = d;
@@ -7875,25 +7863,25 @@ public class DungeonMasterMapToolApplication extends Application {
             deleteInteractable(target.portal());
         } else {
             DmProject.WallSegment wall = target.wall();
-            int index = project.getWalls().indexOf(wall);
-            editorHistory.executeWithFog("Erase wall", () -> project.getWalls().remove(wall),
-                    () -> project.getWalls().add(Math.min(index, project.getWalls().size()), wall));
+            int index = state.getProject().getWalls().indexOf(wall);
+            editorHistory.executeWithFog("Erase wall", () -> state.getProject().getWalls().remove(wall),
+                    () -> state.getProject().getWalls().add(Math.min(index, state.getProject().getWalls().size()), wall));
         }
     }
 
     private void deleteInteractable(DmProject.Interactable portal) {
-        int index = project.getInteractables().indexOf(portal);
+        int index = state.getProject().getInteractables().indexOf(portal);
         if (index < 0) {
             return;
         }
         DmProject.WallSegment wall = DmProject.WallSegment.builder()
                 .x1(portal.getX1()).y1(portal.getY1()).x2(portal.getX2()).y2(portal.getY2()).build();
         editorHistory.executeWithFog("Delete " + portal.getType(), () -> {
-            project.getInteractables().remove(portal);
-            project.getWalls().add(wall);
+            state.getProject().getInteractables().remove(portal);
+            state.getProject().getWalls().add(wall);
         }, () -> {
-            project.getWalls().removeIf(existing -> existing == wall);
-            project.getInteractables().add(Math.min(index, project.getInteractables().size()), portal);
+            state.getProject().getWalls().removeIf(existing -> existing == wall);
+            state.getProject().getInteractables().add(Math.min(index, state.getProject().getInteractables().size()), portal);
         });
     }
 
@@ -7902,7 +7890,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 || panningDmCamera || pingArmed || laserToolActive) {
             return;
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         EraseTarget target = pickEraseTarget(hoverWorldX, hoverWorldY, camera.getZoom());
         if (target == null) {
             return;
@@ -7999,7 +7987,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         double ppi = playerPixelsPerInch();
-        applyScaleTo(project.getViews().getPlayerCamera(), project, ppi);
+        applyScaleTo(state.getProject().getViews().getPlayerCamera(), state.getProject(), ppi);
         if (frozenPlayerProject != null && frozenPlayerCamera != null) {
             applyScaleTo(frozenPlayerCamera, frozenPlayerProject, ppi);
         }
@@ -8141,31 +8129,31 @@ public class DungeonMasterMapToolApplication extends Application {
         Path target = file.toAbsolutePath().normalize();
         boolean multiLevel = MultiLevelService.isMultiLevelFile(target);
         if (multiLevel) {
-            if (multiLevelFile != null && target.equals(multiLevelFile.toAbsolutePath().normalize())
-                    && (levelId == null || levelId.equals(currentLevelId))) {
+            if (state.getMultiLevelFile() != null && target.equals(state.getMultiLevelFile().toAbsolutePath().normalize())
+                    && (levelId == null || levelId.equals(state.getCurrentLevelId()))) {
                 status("That level is already open.");
                 return java.util.concurrent.CompletableFuture.completedFuture(null);
             }
-        } else if (projectFile != null && target.equals(projectFile.toAbsolutePath().normalize())) {
+        } else if (state.getProjectFile() != null && target.equals(state.getProjectFile().toAbsolutePath().normalize())) {
             status("That map is already open.");
             return java.util.concurrent.CompletableFuture.completedFuture(null);
         }
         SaveTarget current = currentSaveTarget();
         DmProject snapshot;
         try {
-            snapshot = current == null ? null : projectService.copy(project);
+            snapshot = current == null ? null : projectService.copy(state.getProject());
         } catch (IOException ex) {
             statusFailure("Could not switch map: " + ex.getMessage(), ex);
             return java.util.concurrent.CompletableFuture.failedFuture(ex);
         }
-        if (ioBusy) {
+        if (state.isIoBusy()) {
             status("Still working on the previous file operation.");
             updateLevelSwitcher();
             return java.util.concurrent.CompletableFuture.failedFuture(new IOException("The host is finishing another file operation."));
         }
-        boolean sameMultiLevel = multiLevel && multiLevelFile != null
-                && target.equals(multiLevelFile.toAbsolutePath().normalize());
-        MultiLevelManifest.Level wanted = sameMultiLevel ? multiLevelManifest.findLevel(levelId) : null;
+        boolean sameMultiLevel = multiLevel && state.getMultiLevelFile() != null
+                && target.equals(state.getMultiLevelFile().toAbsolutePath().normalize());
+        MultiLevelManifest.Level wanted = sameMultiLevel ? state.getMultiLevelManifest().findLevel(levelId) : null;
         ImagePyramidStore.PreparedImages prefetched = adjacentPrefetch != null && wanted != null
                 ? adjacentPrefetch.take(MultiLevelService.levelFile(target, wanted)) : null;
         prefetchGeneration++;
@@ -8219,7 +8207,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
                 completion.complete(null);
             } catch (IOException | RuntimeException failure) {
-                ParkedOnlineMap failedParked = parkedOnlineMap(project);
+                ParkedOnlineMap failedParked = parkedOnlineMap(state.getProject());
                 if (failedParked != null) onlinePlayerMaps.remove(failedParked.map.key());
                 completion.completeExceptionally(failure);
                 reportOnlineMapFailure("Could not display the map", failure);
@@ -8264,17 +8252,17 @@ public class DungeonMasterMapToolApplication extends Application {
             protected void updateItem(MultiLevelManifest.Level item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty || item == null ? null : item.getName());
-                if (empty || item == null || multiLevelFile == null) {
+                if (empty || item == null || state.getMultiLevelFile() == null) {
                     setTooltip(null);
                     return;
                 }
-                Image preview = levelPreviews.get(MultiLevelService.levelFile(multiLevelFile, item), () -> {
+                Image preview = levelPreviews.get(MultiLevelService.levelFile(state.getMultiLevelFile(), item), () -> {
                     if (getItem() == item) {
                         updateItem(item, false);
                     }
                 });
                 javafx.scene.control.Tooltip tooltip = MapBrowser.previewTooltip(item.getName()
-                        + (item.getId().equals(currentLevelId) ? " (open)" : ""), preview);
+                        + (item.getId().equals(state.getCurrentLevelId()) ? " (open)" : ""), preview);
                 tooltip.setShowDelay(javafx.util.Duration.millis(250));
                 setTooltip(tooltip);
             }
@@ -8288,7 +8276,7 @@ public class DungeonMasterMapToolApplication extends Application {
         });
         levelSelector.setOnAction(event -> {
             MultiLevelManifest.Level level = levelSelector.getValue();
-            if (!syncingLevelSelector && level != null && !level.getId().equals(currentLevelId)) {
+            if (!syncingLevelSelector && level != null && !level.getId().equals(state.getCurrentLevelId())) {
                 switchLevel(level.getId());
             }
         });
@@ -8300,8 +8288,8 @@ public class DungeonMasterMapToolApplication extends Application {
                         mapBrowser.remoteManageCurrentLevels();
                         return;
                     }
-                    if (multiLevelFile != null) {
-                        handleManageLevels(multiLevelFile);
+                    if (state.getMultiLevelFile() != null) {
+                        handleManageLevels(state.getMultiLevelFile());
                     }
                 });
         extraApiControls.put("levels.down", levelDownButton);
@@ -8341,9 +8329,9 @@ public class DungeonMasterMapToolApplication extends Application {
             levelPositionLabel.setText(index < 0 ? "" : (index + 1) + " / " + levels.size());
             return;
         }
-        List<MultiLevelManifest.Level> levels = multiLevelManifest == null ? List.of() : multiLevelManifest.getLevels();
-        levelSwitcher.setVisible(multiLevelFile != null && levels.size() >= 2);
-        int index = multiLevelManifest == null ? -1 : multiLevelManifest.indexOf(currentLevelId);
+        List<MultiLevelManifest.Level> levels = state.getMultiLevelManifest() == null ? List.of() : state.getMultiLevelManifest().getLevels();
+        levelSwitcher.setVisible(state.getMultiLevelFile() != null && levels.size() >= 2);
+        int index = state.getMultiLevelManifest() == null ? -1 : state.getMultiLevelManifest().indexOf(state.getCurrentLevelId());
         syncingLevelSelector = true;
         try {
             levelSelector.getItems().setAll(levels);
@@ -8370,11 +8358,11 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             return;
         }
-        if (multiLevelManifest == null) {
+        if (state.getMultiLevelManifest() == null) {
             return;
         }
-        List<MultiLevelManifest.Level> levels = multiLevelManifest.getLevels();
-        int index = multiLevelManifest.indexOf(currentLevelId) + delta;
+        List<MultiLevelManifest.Level> levels = state.getMultiLevelManifest().getLevels();
+        int index = state.getMultiLevelManifest().indexOf(state.getCurrentLevelId()) + delta;
         if (index < 0 || index >= levels.size()) {
             status(delta > 0 ? "This is the highest level." : "This is the lowest level.");
             return;
@@ -8387,11 +8375,11 @@ public class DungeonMasterMapToolApplication extends Application {
             mapBrowser.remoteOpenLevel(levelId);
             return;
         }
-        if (multiLevelFile == null) {
+        if (state.getMultiLevelFile() == null) {
             return;
         }
         commitTextEdit();
-        switchToMap(multiLevelFile, levelId);
+        switchToMap(state.getMultiLevelFile(), levelId);
     }
 
     private List<Path> pickDd2vttFiles(javafx.stage.Window owner) {
@@ -8560,11 +8548,11 @@ public class DungeonMasterMapToolApplication extends Application {
             Dialogs.error(primaryStage, "Could not read the multilevel map", ex.getMessage());
             return;
         }
-        boolean open = multiLevelFile != null
-                && multiLevelFile.toAbsolutePath().normalize().equals(manifestFile.toAbsolutePath().normalize());
+        boolean open = state.getMultiLevelFile() != null
+                && state.getMultiLevelFile().toAbsolutePath().normalize().equals(manifestFile.toAbsolutePath().normalize());
         List<LevelListDialog.Row> rows = new ArrayList<>();
         for (MultiLevelManifest.Level level : manifest.getLevels()) {
-            String detail = open && level.getId().equals(currentLevelId) ? "Open level" : null;
+            String detail = open && level.getId().equals(state.getCurrentLevelId()) ? "Open level" : null;
             rows.add(new LevelListDialog.Row(new MultiLevelService.Existing(level.getId()), level.getName(), detail,
                     MultiLevelService.suggestedMapName(manifestFile, level)));
         }
@@ -8657,19 +8645,19 @@ public class DungeonMasterMapToolApplication extends Application {
             status("Stop Online Play before changing multilevel maps.");
             return;
         }
-        if (ioBusy) {
+        if (state.isIoBusy()) {
             status("Still working on the previous file operation.");
             return;
         }
-        Path openFile = projectFile == null ? null : projectFile.toAbsolutePath().normalize();
-        Path openManifest = multiLevelFile == null ? null : multiLevelFile.toAbsolutePath().normalize();
+        Path openFile = state.getProjectFile() == null ? null : state.getProjectFile().toAbsolutePath().normalize();
+        Path openManifest = state.getMultiLevelFile() == null ? null : state.getMultiLevelFile().toAbsolutePath().normalize();
         SaveTarget saveTarget = currentSaveTarget();
-        DmProject savedProject = project;
+        DmProject savedProject = state.getProject();
         long version = editorHistory.version();
         DmProject snapshot = null;
         if (saveTarget != null && !openResult) {
             try {
-                snapshot = projectService.copy(project);
+                snapshot = projectService.copy(state.getProject());
             } catch (IOException ex) {
                 statusFailure("Could not save the open map: " + ex.getMessage(), ex);
                 return;
@@ -8723,7 +8711,7 @@ public class DungeonMasterMapToolApplication extends Application {
         }, outcome -> {
             try {
                 MultiLevelService.ApplyResult result = outcome.result();
-                if (toSave != null && project == savedProject) {
+                if (toSave != null && state.getProject() == savedProject) {
                     markSaved(toSave, version);
                 }
                 if (outcome.loaded() != null) {
@@ -8731,8 +8719,8 @@ public class DungeonMasterMapToolApplication extends Application {
                     switchProject(outcome.loaded().project(), outcome.loaded().file(), outcome.loaded().level());
                 } else if (outcome.fresh()) {
                     switchProject(freshProject(), null);
-                } else if (outcome.manifest() != null && project == savedProject) {
-                    multiLevelManifest = outcome.manifest();
+                } else if (outcome.manifest() != null && state.getProject() == savedProject) {
+                    state.setMultiLevelManifest(outcome.manifest());
                     updateLevelSwitcher();
                     updateWindowTitle();
                     mapBrowser.updateCurrentMap();
@@ -8814,7 +8802,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (id == null) {
             return null;
         }
-        return project.getOverlays().stream().filter(o -> id.equals(o.getId())).findFirst().orElse(null);
+        return state.getProject().getOverlays().stream().filter(o -> id.equals(o.getId())).findFirst().orElse(null);
     }
 
     private DmProject.OverlayShape cloneOverlay(DmProject.OverlayShape source) {
@@ -8846,7 +8834,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Sets the overlay to the given state, inserting it if missing, or removes it when state is null. */
     private void applyOverlayState(String id, DmProject.OverlayShape state) {
-        List<DmProject.OverlayShape> overlays = project.getOverlays();
+        List<DmProject.OverlayShape> overlays = this.state.getProject().getOverlays();
         int index = -1;
         for (int i = 0; i < overlays.size(); i++) {
             if (id.equals(overlays.get(i).getId())) {
@@ -8858,8 +8846,8 @@ public class DungeonMasterMapToolApplication extends Application {
             if (index >= 0) {
                 overlays.remove(index);
             }
-            if (id.equals(selectedOverlayId)) {
-                selectedOverlayId = null;
+            if (id.equals(this.state.getSelectedOverlayId())) {
+                this.state.setSelectedOverlayId(null);
             }
             return;
         }
@@ -8892,8 +8880,8 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void beginOverlayDraw(double worldX, double worldY) {
-        double pixelsPerCell = project.getMap().getGrid().getPixelsPerCell();
-        String type = switch (activeTool) {
+        double pixelsPerCell = state.getProject().getMap().getGrid().getPixelsPerCell();
+        String type = switch (state.getActiveTool()) {
             case AOE_CIRCLE -> "circle";
             case AOE_RECT -> "rect";
             case AOE_PEN -> "pen";
@@ -8925,8 +8913,8 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         overlayStartX = worldX;
         overlayStartY = worldY;
-        selectedOverlayId = null;
-        project.getOverlays().add(shape);
+        state.setSelectedOverlayId(null);
+        state.getProject().getOverlays().add(shape);
         draftOverlay = shape;
     }
 
@@ -8968,15 +8956,15 @@ public class DungeonMasterMapToolApplication extends Application {
             default -> false;
         };
         if (tooSmall) {
-            project.getOverlays().removeIf(o -> o.getId().equals(shape.getId()));
+            state.getProject().getOverlays().removeIf(o -> o.getId().equals(shape.getId()));
             return;
         }
-        selectedOverlayId = shape.getId();
+        state.setSelectedOverlayId(shape.getId());
         recordOverlayChange("Draw effect", shape.getId(), null, cloneOverlay(shape));
     }
 
     private DmProject.OverlayShape pickOverlay(double worldX, double worldY, double zoom) {
-        List<DmProject.OverlayShape> overlays = project.getOverlays();
+        List<DmProject.OverlayShape> overlays = state.getProject().getOverlays();
         double tolerance = Tuning.SHAPE_PICK_RADIUS.get() / Math.max(0.01, zoom);
         for (int i = overlays.size() - 1; i >= 0; i--) {
             DmProject.OverlayShape shape = overlays.get(i);
@@ -9104,8 +9092,8 @@ public class DungeonMasterMapToolApplication extends Application {
         boolean lightsSelected = !selectedLightIds().isEmpty();
         removeLightButton.setDisable(!lightsSelected);
         lightRevealButtons.forEach(button -> button.setDisable(!lightsSelected));
-        deleteEffectButton.setDisable(findOverlay(selectedOverlayId) == null);
-        DmProject.TextBox text = findTextBox(selectedTextId);
+        deleteEffectButton.setDisable(findOverlay(state.getSelectedOverlayId()) == null);
+        DmProject.TextBox text = findTextBox(state.getSelectedTextId());
         deleteTextButton.setDisable(text == null);
         textAutoSizeToggle.setDisable(text == null);
         boolean roomLabel = text != null && text.isRoomLabel();
@@ -9128,8 +9116,8 @@ public class DungeonMasterMapToolApplication extends Application {
         if (overlayTextureBox == null) {
             return;
         }
-        DmProject.OverlayShape selected = findOverlay(selectedOverlayId);
-        boolean pen = activeTool == EditorTool.AOE_PEN || activeTool == EditorTool.AOE_LINE
+        DmProject.OverlayShape selected = findOverlay(state.getSelectedOverlayId());
+        boolean pen = state.getActiveTool() == EditorTool.AOE_PEN || state.getActiveTool() == EditorTool.AOE_LINE
                 || selected != null && ("pen".equals(selected.getType()) || "line".equals(selected.getType()));
         overlayTextureBox.setDisable(pen);
         overlayBorderToggle.setDisable(pen);
@@ -9148,7 +9136,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void deleteSelectedOverlay() {
-        DmProject.OverlayShape shape = findOverlay(selectedOverlayId);
+        DmProject.OverlayShape shape = findOverlay(state.getSelectedOverlayId());
         if (shape == null) {
             return;
         }
@@ -9159,23 +9147,23 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void clearOverlays() {
-        if (project.getOverlays().isEmpty()) {
+        if (state.getProject().getOverlays().isEmpty()) {
             return;
         }
         List<DmProject.OverlayShape> backup = new java.util.ArrayList<>();
-        for (DmProject.OverlayShape shape : project.getOverlays()) {
+        for (DmProject.OverlayShape shape : state.getProject().getOverlays()) {
             backup.add(cloneOverlay(shape));
         }
         editorHistory.execute(
                 "Clear effects",
                 () -> {
-                    project.getOverlays().clear();
-                    selectedOverlayId = null;
+                    state.getProject().getOverlays().clear();
+                    state.setSelectedOverlayId(null);
                 },
                 () -> {
-                    project.getOverlays().clear();
+                    state.getProject().getOverlays().clear();
                     for (DmProject.OverlayShape shape : backup) {
-                        project.getOverlays().add(cloneOverlay(shape));
+                        state.getProject().getOverlays().add(cloneOverlay(shape));
                     }
                 }
         );
@@ -9204,11 +9192,11 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void drawOverlaySelection(GraphicsContext gc) {
-        DmProject.OverlayShape shape = findOverlay(selectedOverlayId);
+        DmProject.OverlayShape shape = findOverlay(state.getSelectedOverlayId());
         if (shape == null) {
             return;
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double w = dmFogCanvas.getWidth();
         double h = dmFogCanvas.getHeight();
         double zoom = camera.getZoom();
@@ -9317,7 +9305,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (id == null) {
             return null;
         }
-        return project.getTextBoxes().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
+        return state.getProject().getTextBoxes().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
     }
 
     private DmProject.TextBox cloneText(DmProject.TextBox source) {
@@ -9345,7 +9333,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Fits an auto-size box to its text; while editing, an empty box is sized for the typing font. */
     private void fitTextBox(DmProject.TextBox box) {
-        double cell = project.getMap().getGrid().getPixelsPerCell();
+        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
         int emptySize = editingTextId != null && editingTextId.equals(box.getId())
                 ? textEditor.typingSize() : textSizeSpinner.getValue();
         renderer.fitTextBox(box, Tuning.TEXT_AUTO_MAX_CELLS.get() * cell, emptySize);
@@ -9375,7 +9363,7 @@ public class DungeonMasterMapToolApplication extends Application {
             textEditor.hide();
             renderer.setEditingTextBoxId(null);
         }
-        List<DmProject.TextBox> boxes = project.getTextBoxes();
+        List<DmProject.TextBox> boxes = this.state.getProject().getTextBoxes();
         int index = -1;
         for (int i = 0; i < boxes.size(); i++) {
             if (id.equals(boxes.get(i).getId())) {
@@ -9387,8 +9375,8 @@ public class DungeonMasterMapToolApplication extends Application {
             if (index >= 0) {
                 boxes.remove(index);
             }
-            if (id.equals(selectedTextId)) {
-                selectedTextId = null;
+            if (id.equals(this.state.getSelectedTextId())) {
+                this.state.setSelectedTextId(null);
             }
             return;
         }
@@ -9426,10 +9414,10 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private DmProject.TextBox pickTextBox(double worldX, double worldY) {
-        if (!project.isTextLayerVisible()) {
+        if (!state.getProject().isTextLayerVisible()) {
             return null;
         }
-        List<DmProject.TextBox> boxes = project.getTextBoxes();
+        List<DmProject.TextBox> boxes = state.getProject().getTextBoxes();
         for (int i = boxes.size() - 1; i >= 0; i--) {
             DmProject.TextBox box = boxes.get(i);
             if (worldX >= box.getX() && worldX <= box.getX() + box.getWidth()
@@ -9525,10 +9513,10 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private boolean pressTextWithSelectTool(double worldX, double worldY, double zoom, int clickCount) {
-        if (!project.isTextLayerVisible()) {
+        if (!state.getProject().isTextLayerVisible()) {
             return false;
         }
-        DmProject.TextBox selected = findTextBox(selectedTextId);
+        DmProject.TextBox selected = findTextBox(state.getSelectedTextId());
         if (selected != null) {
             int handle = pickTextHandle(selected, worldX, worldY, zoom);
             if (handle >= 0) {
@@ -9541,10 +9529,10 @@ public class DungeonMasterMapToolApplication extends Application {
         if (hit == null) {
             return false;
         }
-        selectedTextId = hit.getId();
-        selectedOverlayId = null;
-        selectedLayer = null;
-        selectedLight = null;
+        state.setSelectedTextId(hit.getId());
+        state.setSelectedOverlayId(null);
+        state.setSelectedLayer(null);
+        state.setSelectedLight(null);
         syncTextControls(hit);
         if (clickCount >= 2) {
             beginTextEdit(hit, false);
@@ -9559,11 +9547,11 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void pressWithTextTool(double worldX, double worldY) {
         DmProject.TextBox hit = pickTextBox(worldX, worldY);
-        selectedOverlayId = null;
-        selectedLayer = null;
-        selectedLight = null;
+        state.setSelectedOverlayId(null);
+        state.setSelectedLayer(null);
+        state.setSelectedLight(null);
         if (hit != null) {
-            selectedTextId = hit.getId();
+            state.setSelectedTextId(hit.getId());
             syncTextControls(hit);
             beginTextEdit(hit, false);
             return;
@@ -9577,17 +9565,17 @@ public class DungeonMasterMapToolApplication extends Application {
                 .build();
         textStartX = worldX;
         textStartY = worldY;
-        project.getTextBoxes().add(box);
-        selectedTextId = box.getId();
+        state.getProject().getTextBoxes().add(box);
+        state.setSelectedTextId(box.getId());
         draftText = box;
     }
 
     private void placeRoomLabel(double worldX, double worldY) {
-        if (!project.isTextLayerVisible()) {
+        if (!state.getProject().isTextLayerVisible()) {
             setTextLayerVisible(true);
         }
         RoomFillService.Result room = roomAt(worldX, worldY);
-        FogMask mask = project.getFog().getMask();
+        FogMask mask = state.getProject().getFog().getMask();
         double[] position = mask == null ? new double[]{worldX, worldY}
                 : RoomFillService.labelPosition(mask, roomBarrier, room, worldX, worldY);
         DmProject.TextBox box = DmProject.TextBox.builder()
@@ -9596,11 +9584,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 .roomLabelAnchored(true).roomLabelCenterX(position[0]).roomLabelCenterY(position[1])
                 .backgroundColor(Tuning.ROOM_LABEL_BACKGROUND_COLOR.get())
                 .borderColor(Tuning.ROOM_LABEL_BORDER_COLOR.get()).build();
-        project.getTextBoxes().add(box);
-        selectedTextId = box.getId();
-        selectedOverlayId = null;
-        selectedLayer = null;
-        selectedLight = null;
+        state.getProject().getTextBoxes().add(box);
+        state.setSelectedTextId(box.getId());
+        state.setSelectedOverlayId(null);
+        state.setSelectedLayer(null);
+        state.setSelectedLight(null);
         syncTextControls(box);
         syncTextStyleControls(clampFontSize(Tuning.ROOM_LABEL_FONT_SIZE.get()), Tuning.ROOM_LABEL_TEXT_COLOR.get());
         beginTextEdit(box, true);
@@ -9618,7 +9606,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private void finishTextDraft() {
         DmProject.TextBox box = draftText;
         draftText = null;
-        double cell = project.getMap().getGrid().getPixelsPerCell();
+        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
         if (box.getWidth() < 30 && box.getHeight() < 30) {
             box.setX(textStartX);
             box.setY(textStartY);
@@ -9638,7 +9626,7 @@ public class DungeonMasterMapToolApplication extends Application {
         editingTextId = box.getId();
         editingTextIsNew = isNew;
         editingTextBefore = isNew ? null : cloneText(box);
-        selectedTextId = box.getId();
+        state.setSelectedTextId(box.getId());
         renderer.setEditingTextBoxId(box.getId());
         textEditor.setBoxColors(box.getBackgroundColor(), box.getBorderColor());
         int typingSize = isNew && box.isRoomLabel() ? Tuning.ROOM_LABEL_FONT_SIZE.get() : textSizeSpinner.getValue();
@@ -9685,8 +9673,8 @@ public class DungeonMasterMapToolApplication extends Application {
         box.setRuns(runs);
         if (isNew) {
             if (runs.isEmpty()) {
-                project.getTextBoxes().remove(box);
-                selectedTextId = null;
+                state.getProject().getTextBoxes().remove(box);
+                state.setSelectedTextId(null);
             } else {
                 recordTextChange("Add text", id, null, cloneText(box));
                 rememberTextSettings();
@@ -9707,7 +9695,7 @@ public class DungeonMasterMapToolApplication extends Application {
             renderer.setEditingTextBoxId(null);
             return;
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         textEditor.place(
                 renderer.worldToScreenX(box.getX(), dmCanvas.getWidth(), camera),
                 renderer.worldToScreenY(box.getY(), dmCanvas.getHeight(), camera),
@@ -9715,7 +9703,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void deleteSelectedText() {
-        DmProject.TextBox box = findTextBox(selectedTextId);
+        DmProject.TextBox box = findTextBox(state.getSelectedTextId());
         if (box == null) {
             return;
         }
@@ -9728,7 +9716,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void setTextLayerVisible(boolean visible) {
         commitTextEdit();
-        project.setTextLayerVisible(visible);
+        state.getProject().setTextLayerVisible(visible);
         if (textLayerToggle != null && textLayerToggle.isSelected() != visible) {
             syncingControls = true;
             try {
@@ -9738,10 +9726,10 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         }
         if (!visible) {
-            selectedTextId = null;
+            state.setSelectedTextId(null);
             draggingText = false;
             resizingTextHandle = -1;
-            if (activeTool == EditorTool.TEXT) {
+            if (state.getActiveTool() == EditorTool.TEXT) {
                 setActiveTool(EditorTool.SELECT);
             }
         }
@@ -9752,19 +9740,19 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Keys of the copyable items (lights, text boxes, effect shapes) in the current selection. */
     private java.util.List<String> copyableKeys() {
         pruneGroup();
-        java.util.List<String> keys = new java.util.ArrayList<>(groupKeys);
+        java.util.List<String> keys = new java.util.ArrayList<>(state.getGroupKeys());
         if (keys.isEmpty()) {
-            if (findToken(selectedTokenId) != null) {
-                keys.add(groupKey("token", selectedTokenId));
+            if (findToken(state.getSelectedTokenId()) != null) {
+                keys.add(groupKey("token", state.getSelectedTokenId()));
             }
-            if (selectedLight != null && findLightById(selectedLight.getId()) != null) {
-                keys.add(groupKey("light", selectedLight.getId()));
+            if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
+                keys.add(groupKey("light", state.getSelectedLight().getId()));
             }
-            if (findTextBox(selectedTextId) != null) {
-                keys.add(groupKey("text", selectedTextId));
+            if (findTextBox(state.getSelectedTextId()) != null) {
+                keys.add(groupKey("text", state.getSelectedTextId()));
             }
-            if (findOverlay(selectedOverlayId) != null) {
-                keys.add(groupKey("overlay", selectedOverlayId));
+            if (findOverlay(state.getSelectedOverlayId()) != null) {
+                keys.add(groupKey("overlay", state.getSelectedOverlayId()));
             }
         }
         keys.removeIf(key -> key.startsWith("layer:"));
@@ -9794,7 +9782,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
                 content.tokens.add(copy);
                 content.definitions.put(token.getDefinitionId(),
-                        dmmt.service.TokenLibraryService.copy(project.getTokenDefinitions().get(token.getDefinitionId())));
+                        dmmt.service.TokenLibraryService.copy(state.getProject().getTokenDefinitions().get(token.getDefinitionId())));
             } else if (key.startsWith("light:")) {
                 content.lights.add(cloneLight(findLightById(id)));
             } else if (key.startsWith("text:")) {
@@ -9832,10 +9820,10 @@ public class DungeonMasterMapToolApplication extends Application {
             return false;
         }
         commitTextEdit();
-        if (!content.texts.isEmpty() && !project.isTextLayerVisible()) {
+        if (!content.texts.isEmpty() && !state.getProject().isTextLayerVisible()) {
             setTextLayerVisible(true);
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double targetDx = (hoverInsideCanvas ? hoverWorldX : camera.getX()) - content.centerX;
         double targetDy = (hoverInsideCanvas ? hoverWorldY : camera.getY()) - content.centerY;
         double dx = content.tokens.isEmpty() ? targetDx : snapToken(targetDx, false);
@@ -9893,15 +9881,15 @@ public class DungeonMasterMapToolApplication extends Application {
 
         Runnable redo = () -> {
             content.definitions.forEach((id, definition) -> {
-                if (definition.getAdversary() == null) project.getTokenDefinitions().putIfAbsent(id,
+                if (definition.getAdversary() == null) state.getProject().getTokenDefinitions().putIfAbsent(id,
                         dmmt.service.TokenLibraryService.copy(definition));
             });
-            adversaryDefinitions.forEach((id, definition) -> project.getTokenDefinitions().put(id,
+            adversaryDefinitions.forEach((id, definition) -> state.getProject().getTokenDefinitions().put(id,
                     dmmt.service.TokenLibraryService.copy(definition)));
             tokens.forEach(token -> applyTokenState(token.getId(), token));
             for (DmProject.LightSource light : lights) {
                 if (findLightById(light.getId()) == null) {
-                    project.getLighting().getLights().add(cloneLight(light));
+                    state.getProject().getLighting().getLights().add(cloneLight(light));
                 }
             }
             overlays.forEach(shape -> applyOverlayState(shape.getId(), shape));
@@ -9909,7 +9897,7 @@ public class DungeonMasterMapToolApplication extends Application {
         };
         Runnable undo = () -> {
             tokens.forEach(token -> applyTokenState(token.getId(), null));
-            lights.forEach(light -> project.getLighting().getLights()
+            lights.forEach(light -> state.getProject().getLighting().getLights()
                     .removeIf(l -> light.getId().equals(l.getId())));
             overlays.forEach(shape -> applyOverlayState(shape.getId(), null));
             texts.forEach(box -> applyTextState(box.getId(), null));
@@ -9926,17 +9914,17 @@ public class DungeonMasterMapToolApplication extends Application {
         texts.forEach(t -> pasted.add(groupKey("text", t.getId())));
         if (pasted.size() == 1) {
             if (!tokens.isEmpty()) {
-                selectedTokenId = tokens.get(0).getId();
+                state.setSelectedTokenId(tokens.get(0).getId());
             } else if (!lights.isEmpty()) {
-                selectedLight = findLightById(lights.get(0).getId());
+                state.setSelectedLight(findLightById(lights.get(0).getId()));
             } else if (!overlays.isEmpty()) {
-                selectedOverlayId = overlays.get(0).getId();
+                state.setSelectedOverlayId(overlays.get(0).getId());
             } else {
-                selectedTextId = texts.get(0).getId();
-                syncTextControls(findTextBox(selectedTextId));
+                state.setSelectedTextId(texts.get(0).getId());
+                syncTextControls(findTextBox(state.getSelectedTextId()));
             }
         } else {
-            groupKeys.addAll(pasted);
+            state.getGroupKeys().addAll(pasted);
         }
         status("Pasted " + pasted.size() + (pasted.size() == 1 ? " item." : " items."));
         return true;
@@ -9951,7 +9939,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         commitTextEdit();
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double x = snapToken(hoverInsideCanvas ? hoverWorldX : camera.getX(), false);
         double y = snapToken(hoverInsideCanvas ? hoverWorldY : camera.getY(), false);
         String definitionId = "adversary:" + UUID.randomUUID();
@@ -9968,14 +9956,14 @@ public class DungeonMasterMapToolApplication extends Application {
                 .conditions(new java.util.ArrayList<>())
                 .build();
         editorHistory.execute("Paste adversary", () -> {
-            project.getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(definition));
+            state.getProject().getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(definition));
             applyTokenState(token.getId(), token);
         }, () -> {
             applyTokenState(token.getId(), null);
-            project.getTokenDefinitions().remove(definitionId);
+            state.getProject().getTokenDefinitions().remove(definitionId);
             parkedAdversaryDefinitions.remove(definitionId);
         });
-        selectedTokenId = token.getId();
+        state.setSelectedTokenId(token.getId());
         clearGroup();
         status("Pasted " + imported.adversary().getName() + ".");
         if (imported.imageUrl() != null && !imported.imageUrl().isBlank()) {
@@ -9997,7 +9985,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 Platform.runLater(() -> {
                     DmProject.TokenInstance current = findToken(token.getId());
                     DmProject.TokenDefinition currentDefinition = current == null ? null
-                            : project.getTokenDefinitions().get(current.getDefinitionId());
+                            : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
                     if (currentDefinition == null || !definitionId.equals(currentDefinition.getId())) return;
                     try {
                         dmmt.render.TokenArt.applySource(currentDefinition, dmmt.render.TokenArt.decode(image), image);
@@ -10039,7 +10027,7 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             textEditor.focus();
         } else {
-            executeTextChange("Change text size", selectedTextId,
+            executeTextChange("Change text size", state.getSelectedTextId(),
                     box -> box.getRuns().forEach(run -> run.setFontSize(size)));
         }
         rememberTextSettings();
@@ -10050,7 +10038,7 @@ public class DungeonMasterMapToolApplication extends Application {
             textEditor.applyTextColor(color);
             textEditor.focus();
         } else {
-            executeTextChange("Change text color", selectedTextId,
+            executeTextChange("Change text color", state.getSelectedTextId(),
                     box -> box.getRuns().forEach(run -> run.setColor(color)));
         }
         rememberTextSettings();
@@ -10066,7 +10054,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 textEditor.focus();
             }
         } else {
-            executeTextChange(label, selectedTextId, mutator);
+            executeTextChange(label, state.getSelectedTextId(), mutator);
         }
         rememberTextSettings();
     }
@@ -10082,12 +10070,12 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Stores the current text settings as this map's last used ones and as the global fallback. */
     private void rememberTextSettings() {
-        DmProject.TextBox selected = findTextBox(editingTextId != null ? editingTextId : selectedTextId);
+        DmProject.TextBox selected = findTextBox(editingTextId != null ? editingTextId : state.getSelectedTextId());
         if (selected != null && selected.isRoomLabel()) {
             return;
         }
         DmProject.TextSettings settings = currentTextSettings();
-        project.setLastTextSettings(settings);
+        state.getProject().setLastTextSettings(settings);
         preferences.putInt(PREF_TEXT_FONT_SIZE, settings.getFontSize());
         preferences.put(PREF_TEXT_COLOR, settings.getTextColor());
         preferences.put(PREF_TEXT_BACKGROUND, settings.getBackgroundColor());
@@ -10096,7 +10084,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** The map's own last used settings, or the globally last used ones when the map has none yet. */
     private void loadTextSettingsIntoControls() {
-        DmProject.TextSettings settings = project.getLastTextSettings();
+        DmProject.TextSettings settings = state.getProject().getLastTextSettings();
         if (settings == null) {
             settings = DmProject.TextSettings.builder()
                     .fontSize(preferences.getInt(PREF_TEXT_FONT_SIZE, DmProject.DEFAULT_TEXT_SIZE))
@@ -10146,11 +10134,11 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void drawTextSelection(GraphicsContext gc) {
-        DmProject.TextBox box = findTextBox(selectedTextId);
-        if (box == null || !project.isTextLayerVisible() || box.getId().equals(editingTextId)) {
+        DmProject.TextBox box = findTextBox(state.getSelectedTextId());
+        if (box == null || !state.getProject().isTextLayerVisible() || box.getId().equals(editingTextId)) {
             return;
         }
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double w = dmFogCanvas.getWidth();
         double h = dmFogCanvas.getHeight();
         double x = renderer.worldToScreenX(box.getX(), w, camera);
@@ -10179,8 +10167,8 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void tokenDefinitionChanged(DmProject.TokenDefinition definition) {
-        if (project.getTokenDefinitions().containsKey(definition.getId())) {
-            project.getTokenDefinitions().put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
+        if (state.getProject().getTokenDefinitions().containsKey(definition.getId())) {
+            state.getProject().getTokenDefinitions().put(definition.getId(), dmmt.service.TokenLibraryService.copy(definition));
             editorHistory.bumpVersion();
             requestRemoteWorkspaceCommit();
         }
@@ -10192,19 +10180,19 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private DmProject.TokenInstance findToken(String id) {
-        return id == null ? null : project.getTokens().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
+        return id == null ? null : state.getProject().getTokens().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
     }
 
     private boolean isAdversary(DmProject.TokenInstance token) {
         DmProject.TokenDefinition definition = token == null ? null
-                : project.getTokenDefinitions().get(token.getDefinitionId());
+                : state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         return definition != null && definition.getAdversary() != null;
     }
 
     private void openAdversaryStatblock(String id) {
         DmProject.TokenInstance token = findToken(id);
         DmProject.TokenDefinition definition = token == null ? null
-                : project.getTokenDefinitions().get(token.getDefinitionId());
+                : state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         if (definition == null || definition.getAdversary() == null) return;
         dmmt.ui.AdversaryStatblockWindow existing = adversaryWindows.get(id);
         if (existing != null && existing.isShowing()) {
@@ -10215,7 +10203,7 @@ public class DungeonMasterMapToolApplication extends Application {
         var window = new dmmt.ui.AdversaryStatblockWindow(primaryStage, () -> findToken(id),
                 () -> {
                     DmProject.TokenInstance current = findToken(id);
-                    return current == null ? null : project.getTokenDefinitions().get(current.getDefinitionId());
+                    return current == null ? null : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
                 },
                 (label, mutation) -> changeToken(id, label, mutation),
                 (label, expression, attack, experiences) -> {
@@ -10272,20 +10260,20 @@ public class DungeonMasterMapToolApplication extends Application {
 
                     private void applyTokenState(String id, DmProject.TokenInstance state) {
                         int index = -1;
-        for (int i = 0; i < project.getTokens().size(); i++) {
-            if (id.equals(project.getTokens().get(i).getId())) { index = i; break; }
+        for (int i = 0; i < this.state.getProject().getTokens().size(); i++) {
+            if (id.equals(this.state.getProject().getTokens().get(i).getId())) { index = i; break; }
         }
         if (state == null) {
            if (index >= 0) {
-               String definitionId = project.getTokens().remove(index).getDefinitionId();
+               String definitionId = this.state.getProject().getTokens().remove(index).getDefinitionId();
                dropUnusedAdversaryDefinition(definitionId);
            }
-           if (id.equals(selectedTokenId)) selectedTokenId = null;
+           if (id.equals(this.state.getSelectedTokenId())) this.state.setSelectedTokenId(null);
        } else {
            DmProject.TokenDefinition parked = parkedAdversaryDefinitions.remove(state.getDefinitionId());
-           if (parked != null) project.getTokenDefinitions().putIfAbsent(parked.getId(), parked);
-           if (index >= 0) project.getTokens().set(index, cloneToken(state));
-           else project.getTokens().add(cloneToken(state));
+           if (parked != null) this.state.getProject().getTokenDefinitions().putIfAbsent(parked.getId(), parked);
+           if (index >= 0) this.state.getProject().getTokens().set(index, cloneToken(state));
+           else this.state.getProject().getTokens().add(cloneToken(state));
        }
     }
 
@@ -10294,19 +10282,19 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Adversary definitions belong to a single token, so they are dropped from the project with it. */
     private void dropUnusedAdversaryDefinition(String definitionId) {
-       DmProject.TokenDefinition definition = project.getTokenDefinitions().get(definitionId);
+       DmProject.TokenDefinition definition = state.getProject().getTokenDefinitions().get(definitionId);
        if (definition == null || definition.getAdversary() == null
-               || project.getTokens().stream().anyMatch(t -> definitionId.equals(t.getDefinitionId()))) return;
-       parkedAdversaryDefinitions.put(definitionId, project.getTokenDefinitions().remove(definitionId));
+               || state.getProject().getTokens().stream().anyMatch(t -> definitionId.equals(t.getDefinitionId()))) return;
+       parkedAdversaryDefinitions.put(definitionId, state.getProject().getTokenDefinitions().remove(definitionId));
     }
 
     private double snapToken(double value, boolean free) {
-        double step = project.getMap().getGrid().getPixelsPerCell() / 2;
+        double step = state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         return free ? value : Math.round(value / step) * step;
     }
 
     private String tokenName(DmProject.TokenInstance token) {
-        DmProject.TokenDefinition definition = project.getTokenDefinitions().get(token.getDefinitionId());
+        DmProject.TokenDefinition definition = state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         return definition == null || definition.getName() == null ? token.getDefinitionId() : definition.getName();
     }
 
@@ -10316,7 +10304,7 @@ public class DungeonMasterMapToolApplication extends Application {
         DmProject.TokenDefinition placed = dmmt.service.TokenLibraryService.copy(definition);
         if (placed.getAdversary() != null)
             placed.setId("adversary:" + UUID.randomUUID());
-        project.getTokenDefinitions().put(placed.getId(), placed);
+        state.getProject().getTokenDefinitions().put(placed.getId(), placed);
         DmProject.TokenInstance token = DmProject.TokenInstance.builder().id(UUID.randomUUID().toString())
                 .definitionId(placed.getId()).x(snapToken(x, false)).y(snapToken(y, false))
                 .sizeTiles(placed.getSizeTiles())
@@ -10324,7 +10312,7 @@ public class DungeonMasterMapToolApplication extends Application {
                         : new dmmt.model.DaggerheartAdversary.CombatState(0, 0, 0, false)).build();
         editorHistory.execute("Place token", () -> applyTokenState(token.getId(), token),
                 () -> applyTokenState(token.getId(), null));
-        selectedTokenId = token.getId();
+        state.setSelectedTokenId(token.getId());
         dmCanvas.requestFocus();
         status("Placed " + definition.getName() + " (hidden from players). Drag to move; Shift moves freely.");
     }
@@ -10377,23 +10365,23 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private DmProject.TokenInstance pickToken(double x, double y) {
-        for (int i = project.getTokens().size() - 1; i >= 0; i--) {
-            DmProject.TokenInstance token = project.getTokens().get(i);
-            if (dmmt.render.TokenGeometry.contains(project, token, x, y)) return token;
+        for (int i = state.getProject().getTokens().size() - 1; i >= 0; i--) {
+            DmProject.TokenInstance token = state.getProject().getTokens().get(i);
+            if (dmmt.render.TokenGeometry.contains(state.getProject(), token, x, y)) return token;
         }
         return null;
     }
 
     private boolean onTokenHandle(DmProject.TokenInstance token, double x, double y, double zoom) {
         if (token == null) return false;
-        double r = token.getSizeTiles() * project.getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = dmmt.render.TokenGeometry.toWorld(token, r, r);
         return distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
 
     private boolean onTokenRotationHandle(DmProject.TokenInstance token, double x, double y, double zoom) {
         if (token == null) return false;
-        double r = token.getSizeTiles() * project.getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = dmmt.render.TokenGeometry.toWorld(token, 0, -r - 24 / Math.max(.01, zoom));
         return distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
@@ -10461,7 +10449,7 @@ public class DungeonMasterMapToolApplication extends Application {
             items.add(tokenConditionsMenu(token));
         }
         if (onlinePanel != null && token.getActorId() == null) {
-            String mapId = multiLevelManifest != null ? multiLevelManifest.getId() : project.getId();
+            String mapId = state.getMultiLevelManifest() != null ? state.getMultiLevelManifest().getId() : state.getProject().getId();
             items.add(onlinePanel.tokenControlMenu(mapId, token));
         }
         items.addAll(tokenLightMenuItems(token));
@@ -10506,7 +10494,7 @@ public class DungeonMasterMapToolApplication extends Application {
     /** Quick HP / Stress marking for an adversary token, so the statblock does not need to be open. */
     private MenuItem adversaryTrackMenu(DmProject.TokenInstance token, boolean hp) {
         String id = token.getId();
-        var adversary = project.getTokenDefinitions().get(token.getDefinitionId()).getAdversary();
+        var adversary = state.getProject().getTokenDefinitions().get(token.getDefinitionId()).getAdversary();
         int max = Math.max(0, hp ? adversary.getMaxHp() : adversary.getMaxStress());
         var state = token.getAdversaryState();
         int[] marked = {state == null ? 0 : hp ? state.getMarkedHp() : state.getMarkedStress()};
@@ -10552,7 +10540,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void editAdversaryToken(DmProject.TokenInstance token) {
-        DmProject.TokenDefinition current = project.getTokenDefinitions().get(token.getDefinitionId());
+        DmProject.TokenDefinition current = state.getProject().getTokenDefinitions().get(token.getDefinitionId());
         if (current == null) return;
         dmmt.ui.TokenEditor.show(primaryStage, current, null).ifPresent(edited -> {
             DmProject.TokenDefinition before = dmmt.service.TokenLibraryService.copy(current);
@@ -10561,10 +10549,10 @@ public class DungeonMasterMapToolApplication extends Application {
             after.setAdversary(before.getAdversary());
             String definitionId = before.getId();
             editorHistory.execute("Edit adversary token", () -> {
-                project.getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(after));
+                state.getProject().getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(after));
                 tokenDefinitionChanged(after);
             }, () -> {
-                project.getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(before));
+                state.getProject().getTokenDefinitions().put(definitionId, dmmt.service.TokenLibraryService.copy(before));
                 tokenDefinitionChanged(before);
             });
         });
@@ -10631,12 +10619,12 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void drawTokenSelection(GraphicsContext gc) {
-        DmProject.TokenInstance token = findToken(selectedTokenId);
+        DmProject.TokenInstance token = findToken(state.getSelectedTokenId());
         if (token == null) return;
-        var camera = project.getViews().getDmCamera();
+        var camera = state.getProject().getViews().getDmCamera();
         double x = renderer.worldToScreenX(token.getX(), dmCanvas.getWidth(), camera);
         double y = renderer.worldToScreenY(token.getY(), dmCanvas.getHeight(), camera);
-        double r = token.getSizeTiles() * project.getMap().getGrid().getPixelsPerCell() * camera.getZoom() / 2;
+        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() * camera.getZoom() / 2;
         gc.save();
         gc.translate(x, y);
         gc.rotate(token.getRotationDeg());
@@ -10667,7 +10655,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void clearGroup() {
         finishNudge();
-        groupKeys.clear();
+        state.getGroupKeys().clear();
         draggingGroup = false;
         marqueeActive = false;
         groupStartPositions = null;
@@ -10676,31 +10664,31 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void clearSingleSelection() {
         finishNudge();
-        selectedTokenId = null;
-        selectedLight = null;
-        selectedTextId = null;
-        selectedOverlayId = null;
-        selectedLayer = null;
+        state.setSelectedTokenId(null);
+        state.setSelectedLight(null);
+        state.setSelectedTextId(null);
+        state.setSelectedOverlayId(null);
+        state.setSelectedLayer(null);
     }
 
     /** Drops group members that no longer exist (deleted, undone, or image layers that got locked). */
     private void pruneGroup() {
-        groupKeys.removeIf(key -> groupBounds(key) == null);
+        state.getGroupKeys().removeIf(key -> groupBounds(key) == null);
     }
 
     private void seedGroupFromSingleSelection() {
-        if (findToken(selectedTokenId) != null) groupKeys.add(groupKey("token", selectedTokenId));
-        if (selectedLight != null && findLightById(selectedLight.getId()) != null) {
-            groupKeys.add(groupKey("light", selectedLight.getId()));
+        if (findToken(state.getSelectedTokenId()) != null) state.getGroupKeys().add(groupKey("token", state.getSelectedTokenId()));
+        if (state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
+            state.getGroupKeys().add(groupKey("light", state.getSelectedLight().getId()));
         }
-        if (findTextBox(selectedTextId) != null) {
-            groupKeys.add(groupKey("text", selectedTextId));
+        if (findTextBox(state.getSelectedTextId()) != null) {
+            state.getGroupKeys().add(groupKey("text", state.getSelectedTextId()));
         }
-        if (findOverlay(selectedOverlayId) != null) {
-            groupKeys.add(groupKey("overlay", selectedOverlayId));
+        if (findOverlay(state.getSelectedOverlayId()) != null) {
+            state.getGroupKeys().add(groupKey("overlay", state.getSelectedOverlayId()));
         }
-        if (selectedLayer != null && !isImageLayerLocked() && findLayerById(selectedLayer.getId()) != null) {
-            groupKeys.add(groupKey("layer", selectedLayer.getId()));
+        if (state.getSelectedLayer() != null && !isImageLayerLocked() && findLayerById(state.getSelectedLayer().getId()) != null) {
+            state.getGroupKeys().add(groupKey("layer", state.getSelectedLayer().getId()));
         }
     }
 
@@ -10725,18 +10713,18 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private boolean onSingleSelectionHandle(double worldX, double worldY, double zoom) {
-        if (onTokenHandle(findToken(selectedTokenId), worldX, worldY, zoom)
-                || onTokenRotationHandle(findToken(selectedTokenId), worldX, worldY, zoom)) return true;
-        DmProject.TextBox text = project.isTextLayerVisible() ? findTextBox(selectedTextId) : null;
+        if (onTokenHandle(findToken(state.getSelectedTokenId()), worldX, worldY, zoom)
+                || onTokenRotationHandle(findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return true;
+        DmProject.TextBox text = state.getProject().isTextLayerVisible() ? findTextBox(state.getSelectedTextId()) : null;
         if (text != null && pickTextHandle(text, worldX, worldY, zoom) >= 0) {
             return true;
         }
-        if (isOnOverlayHandle(findOverlay(selectedOverlayId), worldX, worldY, zoom)) {
+        if (isOnOverlayHandle(findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
             return true;
         }
-        return selectedLayer != null && !isImageLayerLocked()
-                && distance(worldX, worldY, selectedLayer.getX() + selectedLayer.getWidth(),
-                selectedLayer.getY() + selectedLayer.getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
+        return state.getSelectedLayer() != null && !isImageLayerLocked()
+                && distance(worldX, worldY, state.getSelectedLayer().getX() + state.getSelectedLayer().getWidth(),
+                state.getSelectedLayer().getY() + state.getSelectedLayer().getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
     }
 
     /** Handles Select-tool presses for group selection; returns true when the press was consumed. */
@@ -10747,25 +10735,25 @@ public class DungeonMasterMapToolApplication extends Application {
             if (hit == null) {
                 return true;
             }
-            if (groupKeys.isEmpty()) {
+            if (state.getGroupKeys().isEmpty()) {
                 seedGroupFromSingleSelection();
             }
-            if (!groupKeys.remove(hit)) {
-                groupKeys.add(hit);
+            if (!state.getGroupKeys().remove(hit)) {
+                state.getGroupKeys().add(hit);
             }
             clearSingleSelection();
-            status(groupKeys.size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
+            status(state.getGroupKeys().size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
             return true;
         }
-        if (!groupKeys.isEmpty()) {
-            if (hit != null && groupKeys.contains(hit)) {
+        if (!state.getGroupKeys().isEmpty()) {
+            if (hit != null && state.getGroupKeys().contains(hit)) {
                 draggingGroup = true;
                 groupLastX = worldX;
                 groupLastY = worldY;
                 groupPressX = worldX;
                 groupPressY = worldY;
                 groupStartPositions = captureGroupPositions();
-                groupFogBefore = movesFogLight(groupKeys) ? editorHistory.snapshotFog() : null;
+                groupFogBefore = movesFogLight(state.getGroupKeys()) ? editorHistory.snapshotFog() : null;
                 return true;
             }
             clearGroup();
@@ -10812,7 +10800,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private Map<String, double[]> captureGroupPositions() {
-        return capturePositions(groupKeys);
+        return capturePositions(state.getGroupKeys());
     }
 
     private Map<String, double[]> capturePositions(java.util.Set<String> keys) {
@@ -10827,7 +10815,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void moveGroupBy(double dx, double dy) {
-        for (String key : groupKeys) {
+        for (String key : state.getGroupKeys()) {
             double[] p = groupPosition(key);
             if (p != null) {
                 moveGroupItemTo(key, p[0] + dx, p[1] + dy);
@@ -10915,20 +10903,20 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private java.util.Set<String> selectedMovementKeys() {
-        java.util.Set<String> keys = new java.util.LinkedHashSet<>(groupKeys);
+        java.util.Set<String> keys = new java.util.LinkedHashSet<>(state.getGroupKeys());
         if (keys.isEmpty()) {
-            if (selectedTokenId != null) keys.add(groupKey("token", selectedTokenId));
-            if (selectedLight != null) {
-                keys.add(groupKey("light", selectedLight.getId()));
+            if (state.getSelectedTokenId() != null) keys.add(groupKey("token", state.getSelectedTokenId()));
+            if (state.getSelectedLight() != null) {
+                keys.add(groupKey("light", state.getSelectedLight().getId()));
             }
-            if (selectedTextId != null) {
-                keys.add(groupKey("text", selectedTextId));
+            if (state.getSelectedTextId() != null) {
+                keys.add(groupKey("text", state.getSelectedTextId()));
             }
-            if (selectedOverlayId != null) {
-                keys.add(groupKey("overlay", selectedOverlayId));
+            if (state.getSelectedOverlayId() != null) {
+                keys.add(groupKey("overlay", state.getSelectedOverlayId()));
             }
-            if (selectedLayer != null) {
-                keys.add(groupKey("layer", selectedLayer.getId()));
+            if (state.getSelectedLayer() != null) {
+                keys.add(groupKey("layer", state.getSelectedLayer().getId()));
             }
         }
         keys.removeIf(key -> groupBounds(key) == null);
@@ -10961,7 +10949,7 @@ public class DungeonMasterMapToolApplication extends Application {
             nudgeFogBefore = movesFogLight(keys) ? editorHistory.snapshotFog() : null;
         }
         nudgeArrowKeys.add(code);
-        double step = project.getMap().getGrid().getPixelsPerCell() * (event.isShiftDown() ? 1.0 : 0.1);
+        double step = state.getProject().getMap().getGrid().getPixelsPerCell() * (event.isShiftDown() ? 1.0 : 0.1);
         double dx = code == KeyCode.LEFT ? -step : code == KeyCode.RIGHT ? step : 0;
         double dy = code == KeyCode.UP ? -step : code == KeyCode.DOWN ? step : 0;
         for (String key : keys) {
@@ -10992,7 +10980,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void deleteGroup() {
         commitTextEdit();
-        java.util.List<String> keys = new java.util.ArrayList<>(groupKeys);
+        java.util.List<String> keys = new java.util.ArrayList<>(state.getGroupKeys());
         Map<String, Object> backups = new java.util.LinkedHashMap<>();
         for (String key : keys) {
             String id = keyId(key);
@@ -11014,13 +11002,13 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (key.startsWith("token:")) {
                     applyTokenState(id, null);
                 } else if (key.startsWith("light:")) {
-                    project.getLighting().getLights().removeIf(l -> id.equals(l.getId()));
+                    state.getProject().getLighting().getLights().removeIf(l -> id.equals(l.getId()));
                 } else if (key.startsWith("text:")) {
                     applyTextState(id, null);
                 } else if (key.startsWith("overlay:")) {
                     applyOverlayState(id, null);
                 } else {
-                    project.getImageLayers().removeIf(l -> id.equals(l.getId()));
+                    state.getProject().getImageLayers().removeIf(l -> id.equals(l.getId()));
                 }
             }
             clearGroup();
@@ -11034,18 +11022,18 @@ public class DungeonMasterMapToolApplication extends Application {
                     applyTokenState(id, (DmProject.TokenInstance) entry.getValue());
                 } else if (key.startsWith("light:")) {
                     if (findLightById(id) == null) {
-                        project.getLighting().getLights().add(cloneLight((DmProject.LightSource) entry.getValue()));
+                        state.getProject().getLighting().getLights().add(cloneLight((DmProject.LightSource) entry.getValue()));
                     }
                 } else if (key.startsWith("text:")) {
                     applyTextState(id, (DmProject.TextBox) entry.getValue());
                 } else if (key.startsWith("overlay:")) {
                     applyOverlayState(id, (DmProject.OverlayShape) entry.getValue());
                 } else if (findLayerById(id) == null) {
-                    project.getImageLayers().add(cloneLayer((DmProject.ImageLayer) entry.getValue()));
+                    state.getProject().getImageLayers().add(cloneLayer((DmProject.ImageLayer) entry.getValue()));
                 }
             }
-            groupKeys.clear();
-            groupKeys.addAll(keys);
+            state.getGroupKeys().clear();
+            state.getGroupKeys().addAll(keys);
         };
         int count = keys.size();
         editorHistory.executeWithFog("Delete selection", redo, undo);
@@ -11058,7 +11046,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (key.startsWith("token:")) {
             DmProject.TokenInstance token = findToken(id);
             if (token == null) return null;
-            double r = dmmt.render.TokenGeometry.halfExtent(project, token);
+            double r = dmmt.render.TokenGeometry.halfExtent(state.getProject(), token);
             return new double[]{token.getX() - r, token.getY() - r, token.getX() + r, token.getY() + r};
         }
         if (key.startsWith("light:")) {
@@ -11066,7 +11054,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return light == null ? null : new double[]{light.getX(), light.getY(), light.getX(), light.getY()};
         }
         if (key.startsWith("text:")) {
-            DmProject.TextBox box = project.isTextLayerVisible() ? findTextBox(id) : null;
+            DmProject.TextBox box = state.getProject().isTextLayerVisible() ? findTextBox(id) : null;
             return box == null ? null
                     : new double[]{box.getX(), box.getY(), box.getX() + box.getWidth(), box.getY() + box.getHeight()};
         }
@@ -11084,15 +11072,15 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void selectInMarquee() {
-        double zoom = Math.max(0.01, project.getViews().getDmCamera().getZoom());
+        double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
         if (Math.abs(marqueeCurrentX - marqueeStartX) < Tuning.MARQUEE_MIN_DRAG.get() / zoom
                 && Math.abs(marqueeCurrentY - marqueeStartY) < Tuning.MARQUEE_MIN_DRAG.get() / zoom) {
             return;
         }
-        groupKeys.clear();
-        groupKeys.addAll(keysInMarquee());
-        if (!groupKeys.isEmpty()) {
-            status(groupKeys.size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
+        state.getGroupKeys().clear();
+        state.getGroupKeys().addAll(keysInMarquee());
+        if (!state.getGroupKeys().isEmpty()) {
+            status(state.getGroupKeys().size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
         }
     }
 
@@ -11102,11 +11090,11 @@ public class DungeonMasterMapToolApplication extends Application {
         double minY = Math.min(marqueeStartY, marqueeCurrentY);
         double maxY = Math.max(marqueeStartY, marqueeCurrentY);
         java.util.List<String> candidates = new java.util.ArrayList<>();
-        project.getTokens().forEach(t -> candidates.add(groupKey("token", t.getId())));
-        project.getLighting().getLights().forEach(l -> candidates.add(groupKey("light", l.getId())));
-        project.getTextBoxes().forEach(t -> candidates.add(groupKey("text", t.getId())));
-        project.getOverlays().forEach(o -> candidates.add(groupKey("overlay", o.getId())));
-        project.getImageLayers().forEach(l -> candidates.add(groupKey("layer", l.getId())));
+        state.getProject().getTokens().forEach(t -> candidates.add(groupKey("token", t.getId())));
+        state.getProject().getLighting().getLights().forEach(l -> candidates.add(groupKey("light", l.getId())));
+        state.getProject().getTextBoxes().forEach(t -> candidates.add(groupKey("text", t.getId())));
+        state.getProject().getOverlays().forEach(o -> candidates.add(groupKey("overlay", o.getId())));
+        state.getProject().getImageLayers().forEach(l -> candidates.add(groupKey("layer", l.getId())));
         java.util.List<String> result = new java.util.ArrayList<>();
         for (String key : candidates) {
             double[] b = groupBounds(key);
@@ -11140,15 +11128,15 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void drawGroupSelection(GraphicsContext gc) {
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         double w = dmFogCanvas.getWidth();
         double h = dmFogCanvas.getHeight();
         double zoom = camera.getZoom();
         gc.setLineDashes(8, 6);
-        if (!groupKeys.isEmpty()) {
+        if (!state.getGroupKeys().isEmpty()) {
             gc.setStroke(Color.YELLOW);
             gc.setLineWidth(1.5);
-            for (String key : groupKeys) {
+            for (String key : state.getGroupKeys()) {
                 strokeGroupItem(gc, key, camera, w, h);
             }
         }
@@ -11218,7 +11206,7 @@ public class DungeonMasterMapToolApplication extends Application {
             revealMenu.getItems().add(item);
         }
 
-        double cell = project.getMap().getGrid().getPixelsPerCell();
+        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
         Menu rangeMenu = new Menu("Range (" + lightValue(light.getRange() / cell) + " tiles)");
         ToggleGroup rangeGroup = new ToggleGroup();
         for (double tiles : Tuning.lightMenuRanges()) {
@@ -11341,7 +11329,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (equipmentLightToken(id) != null) {
             try {
                 setCharacterLight(id, dmmt.online.Campaign.ActorLightSettings.from(after,
-                        project.getMap().getGrid().getPixelsPerCell()), label);
+                        state.getProject().getMap().getGrid().getPixelsPerCell()), label);
             } catch (IOException | IllegalArgumentException ex) {
                 Dialogs.error(primaryStage, "Could not change character light", ex.getMessage());
             }
@@ -11352,7 +11340,7 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private DmProject.TokenInstance equipmentLightToken(String lightId) {
-        return project == null ? null : project.getTokens().stream()
+        return state.getProject() == null ? null : state.getProject().getTokens().stream()
                 .filter(token -> token.getActorId() != null && token.getCampaignId() != null
                         && token.getEquipmentLight() != null && lightId.equals(token.getEquipmentLight().getId()))
                 .findFirst().orElse(null);
@@ -11368,7 +11356,7 @@ public class DungeonMasterMapToolApplication extends Application {
             var payload = mapper.createObjectNode().put("context", remoteWorkspaceReplica.accepted().contextId().toString())
                     .put("lightId", lightId);
             payload.set("before", mapper.valueToTree(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
-                    project.getMap().getGrid().getPixelsPerCell())));
+                    state.getProject().getMap().getGrid().getPixelsPerCell())));
             payload.set("after", mapper.valueToTree(settings));
             remoteOperationLink.command("actorLights", "update", payload).whenComplete((reply, failure) -> Platform.runLater(() -> {
                 if (failure != null) reportRemoteError(new IOException("Could not change character light.", failure));
@@ -11383,7 +11371,7 @@ public class DungeonMasterMapToolApplication extends Application {
         List<FogMask.Snapshot> playerBefore = new ArrayList<>();
         for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
             DmProject parked = entry.map.project();
-            if (parked == project || parked.getFog().getMask() == null) continue;
+            if (parked == state.getProject() || parked.getFog().getMask() == null) continue;
             players.add(parked);
             playerBefore.add(parked.getFog().getMask().snapshot());
         }
@@ -11443,13 +11431,13 @@ public class DungeonMasterMapToolApplication extends Application {
     private java.util.List<String> selectedLightIds() {
         pruneGroup();
         java.util.List<String> ids = new java.util.ArrayList<>();
-        for (String key : groupKeys) {
+        for (String key : state.getGroupKeys()) {
             if (key.startsWith("light:")) {
                 ids.add(keyId(key));
             }
         }
-        if (ids.isEmpty() && selectedLight != null && findLightById(selectedLight.getId()) != null) {
-            ids.add(selectedLight.getId());
+        if (ids.isEmpty() && state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
+            ids.add(state.getSelectedLight().getId());
         }
         return ids;
     }
@@ -11530,14 +11518,14 @@ public class DungeonMasterMapToolApplication extends Application {
         editorHistory.execute(
                 "Remove lights",
                 () -> {
-                    project.getLighting().getLights().removeIf(l -> ids.contains(l.getId()));
-                    groupKeys.removeIf(key -> key.startsWith("light:"));
-                    selectedLight = null;
+                    state.getProject().getLighting().getLights().removeIf(l -> ids.contains(l.getId()));
+                    state.getGroupKeys().removeIf(key -> key.startsWith("light:"));
+                    state.setSelectedLight(null);
                 },
                 () -> {
                     for (DmProject.LightSource backup : backups) {
                         if (findLightById(backup.getId()) == null) {
-                            project.getLighting().getLights().add(cloneLight(backup));
+                            state.getProject().getLighting().getLights().add(cloneLight(backup));
                         }
                     }
                 }
@@ -11554,14 +11542,14 @@ public class DungeonMasterMapToolApplication extends Application {
         editorHistory.execute(
                 "Remove light",
                 () -> {
-                    project.getLighting().getLights().removeIf(l -> l.getId().equals(id));
-                    if (selectedLight != null && id.equals(selectedLight.getId())) {
-                        selectedLight = null;
+                    state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(id));
+                    if (state.getSelectedLight() != null && id.equals(state.getSelectedLight().getId())) {
+                        state.setSelectedLight(null);
                     }
                 },
                 () -> {
                     if (findLightById(id) == null) {
-                        project.getLighting().getLights().add(cloneLight(backup));
+                        state.getProject().getLighting().getLights().add(cloneLight(backup));
                     }
                 }
         );
@@ -11725,7 +11713,7 @@ public class DungeonMasterMapToolApplication extends Application {
         String text;
         String tooltip;
         String stateClass;
-        if (frozenPlayerProject != null || remoteWorkspaceReplica != null && project.getViews().isPlayerFrozen()) {
+        if (frozenPlayerProject != null || remoteWorkspaceReplica != null && state.getProject().getViews().isPlayerFrozen()) {
             text = !playerOutputVisible() ? "Player view: Frozen (window off)" : "Player view: Frozen";
             tooltip = !playerOutputVisible()
                     ? "The player window is closed. Its frozen snapshot is retained for when it is reopened."
@@ -11754,14 +11742,14 @@ public class DungeonMasterMapToolApplication extends Application {
      */
     private void setPlayerFrozen(boolean frozen) {
         if (remoteWorkspaceReplica != null) {
-            project.getViews().setPlayerFrozen(frozen);
+            state.getProject().getViews().setPlayerFrozen(frozen);
             requestReplicaCommit("Change player freeze");
             return;
         }
         if (!frozen) {
             if (frozenPlayerProject != null && PlayerViewTransition.contentChanged(
                     frozenPlayerProject, frozenPlayerProjectFile, frozenPlayerCamera,
-                    project, projectFile, project.getViews().getPlayerCamera())) {
+                    state.getProject(), state.getProjectFile(), state.getProject().getViews().getPlayerCamera())) {
                 capturePlayerTransition();
             }
             LOG.info("Unfreezing player view.");
@@ -11770,24 +11758,24 @@ public class DungeonMasterMapToolApplication extends Application {
             frozenPlayerCamera = null;
             playerRenderer.setWeatherFrozen(false);
             playerLightingEngine.reset();
-            project.getViews().setPlayerFrozen(false);
+            state.getProject().getViews().setPlayerFrozen(false);
             requestRemoteWorkspaceCommit();
             updatePlayerOutputStatus();
             return;
         }
         LOG.info("Freezing player view.");
         try {
-            frozenPlayerProject = projectService.copy(project);
-            frozenPlayerProjectFile = projectFile;
-            frozenPlayerCamera = copyCamera(project.getViews().getPlayerCamera());
+            frozenPlayerProject = projectService.copy(state.getProject());
+            frozenPlayerProjectFile = state.getProjectFile();
+            frozenPlayerCamera = copyCamera(state.getProject().getViews().getPlayerCamera());
             playerRenderer.setWeatherFrozen(true);
             playerLightingEngine.reset();
-            project.getViews().setPlayerFrozen(true);
+            state.getProject().getViews().setPlayerFrozen(true);
             requestRemoteWorkspaceCommit();
             updatePlayerOutputStatus();
         } catch (IOException ex) {
             frozenPlayerProject = null;
-            project.getViews().setPlayerFrozen(false);
+            state.getProject().getViews().setPlayerFrozen(false);
             requestRemoteWorkspaceCommit();
             updatePlayerOutputStatus();
             statusFailure("Could not freeze player view: " + ex.getMessage(), ex);
@@ -11842,7 +11830,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 .id(id)
                 .x(x)
                 .y(y)
-                .range(project.getMap().getGrid().getPixelsPerCell() * preset.rangeTiles())
+                .range(state.getProject().getMap().getGrid().getPixelsPerCell() * preset.rangeTiles())
                 .color(preset.color())
                 .flicker(DmProject.Flicker.builder().enabled(preset.flicker())
                         .strength(preset.flickerStrength()).speed(preset.flickerSpeed()).build())
@@ -11855,12 +11843,12 @@ public class DungeonMasterMapToolApplication extends Application {
                 "Add light",
                 () -> {
                     if (findLightById(light.getId()) == null) {
-                        project.getLighting().getLights().add(cloneLight(light));
+                        state.getProject().getLighting().getLights().add(cloneLight(light));
                     }
-                    selectedLight = findLightById(light.getId());
-                    selectedLayer = null;
+                    state.setSelectedLight(findLightById(light.getId()));
+                    state.setSelectedLayer(null);
                 },
-                () -> project.getLighting().getLights().removeIf(l -> l.getId().equals(light.getId()))
+                () -> state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(light.getId()))
         );
     }
 
@@ -11895,7 +11883,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (stopping || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
                 || remoteHostingController != null && remoteHostingController.active()
                 || remoteConnectionController != null && remoteConnectionController.active()
-                || ioBusy || imageAddTask != null || !pendingImageAdds.isEmpty()) {
+                || state.isIoBusy() || imageAddTask != null || !pendingImageAdds.isEmpty()) {
             throw new IllegalStateException("Finish or stop the current workspace operation before connecting.");
         }
         finishNudge();
@@ -11908,14 +11896,14 @@ public class DungeonMasterMapToolApplication extends Application {
             if (stopping || retainedLocalWorkspace != null || remoteWorkspaceHost != null
                     || remoteHostingController != null && remoteHostingController.active()
                     || remoteConnectionController != null && remoteConnectionController.active()
-                    || ioBusy || imageAddTask != null || !pendingImageAdds.isEmpty()
+                    || state.isIoBusy() || imageAddTask != null || !pendingImageAdds.isEmpty()
                     || remoteWorkspaceGestureInProgress()) {
                 status("The local workspace is busy or its session role changed; remote connection was not started.");
                 return;
             }
-            DmProject expectedLocal = project;
+            DmProject expectedLocal = state.getProject();
             long expectedVersion = editorHistory.version();
-            String expectedFingerprint = fingerprintOrNull(project);
+            String expectedFingerprint = fingerprintOrNull(state.getProject());
             if (expectedFingerprint == null) {
                 status("Could not capture the local workspace before connecting; no connection was started.");
                 return;
@@ -11935,12 +11923,12 @@ public class DungeonMasterMapToolApplication extends Application {
                         }
                     }));
         };
-        if (projectFile == null && hasContent(project) || hasUnsavedChanges()) {
+        if (state.getProjectFile() == null && hasContent(state.getProject()) || hasUnsavedChanges()) {
             switch (Dialogs.askSaveChanges(primaryStage, "Save the local workspace before connecting?",
                     "Remote control uses the host's workspace. Your local workspace is retained for Disconnect. "
                             + "Save its current changes before connecting?")) {
                 case SAVE -> {
-                    if (projectFile == null) saveNewMap(connect);
+                    if (state.getProjectFile() == null) saveNewMap(connect);
                     else saveCurrentThen(connect);
                 }
                 case DISCARD -> connect.run();
@@ -11957,8 +11945,8 @@ public class DungeonMasterMapToolApplication extends Application {
                     public RemoteWorkspaceReplica open(RemoteWorkspaceReplica.Connection workspace,
                                                        RemoteSettingsLink.Connection settings, RemoteAssetStore store,
                                                        Path cache, java.util.concurrent.Executor worker) {
-                        if (project != remoteTransitionProject || editorHistory.version() != remoteTransitionVersion
-                                || !java.util.Objects.equals(remoteTransitionFingerprint, fingerprintOrNull(project))) {
+                        if (state.getProject() != remoteTransitionProject || editorHistory.version() != remoteTransitionVersion
+                                || !java.util.Objects.equals(remoteTransitionFingerprint, fingerprintOrNull(state.getProject()))) {
                             throw new RemoteConnectionController.LocalWorkspaceChangedException();
                         }
                         return beginRemoteReplica(workspace, settings, store, cache, worker);
@@ -12078,17 +12066,17 @@ public class DungeonMasterMapToolApplication extends Application {
         Path campaigns = AppSettings.resolveConfiguredFolder(preferences.getFile(), Tuning.ONLINE_CAMPAIGNS_DIR.get(),
                 "dmmap-campaigns");
         onlineController = new dmmt.online.OnlineSessionController(campaigns, new dmmt.online.OnlineSessionController.App() {
-            @Override public DmProject project() { return project; }
-            @Override public Path projectFile() { return projectFile; }
+            @Override public DmProject project() { return state.getProject(); }
+            @Override public Path projectFile() { return state.getProjectFile(); }
             @Override public String mapId() {
-                return multiLevelManifest != null ? multiLevelManifest.getId() : project.getId();
+                return state.getMultiLevelManifest() != null ? state.getMultiLevelManifest().getId() : state.getProject().getId();
             }
             @Override public String levelId() {
-                return multiLevelManifest != null && currentLevelId != null ? currentLevelId : project.getId();
+                return state.getMultiLevelManifest() != null && state.getCurrentLevelId() != null ? state.getCurrentLevelId() : state.getProject().getId();
             }
             @Override public boolean showGrid() { return showPlayerGrid; }
             @Override public String mapName() {
-                return projectFile == null ? "" : MapBrowser.displayName(multiLevelFile != null ? multiLevelFile : projectFile);
+                return state.getProjectFile() == null ? "" : MapBrowser.displayName(state.getMultiLevelFile() != null ? state.getMultiLevelFile() : state.getProjectFile());
             }
             @Override public dmmt.online.OnlineSessionController.PlayerMap playerMap() {
                 OnlinePlayerMap live = currentOnlineMap();
@@ -12139,7 +12127,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 return entry;
             }
             @Override public void applyPlayerMove(DmProject target, String tokenId, double x, double y) {
-                if (target == project) {
+                if (target == state.getProject()) {
                     applyMove(tokenId, x, y);
                 } else {
                     var token = requireParked(target).map.project().getTokens().stream()
@@ -12150,7 +12138,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
             @Override public void applyPlayerRotation(DmProject target, String tokenId, double rotationDeg) {
-                if (target == project) {
+                if (target == state.getProject()) {
                     applyRotation(tokenId, rotationDeg);
                 } else {
                     var token = requireParked(target).map.project().getTokens().stream()
@@ -12160,7 +12148,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
             @Override public void togglePlayerPortal(DmProject target, DmProject.Interactable portal) {
-                if (target == project) {
+                if (target == state.getProject()) {
                     togglePortal(portal);
                 } else {
                     requireParked(target);
@@ -12169,7 +12157,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
             @Override public void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
-                if (target == project) {
+                if (target == state.getProject()) {
                     applyOverlay(id, shape);
                 } else {
                     var overlays = requireParked(target).map.project().getOverlays();
@@ -12195,7 +12183,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
             @Override public void beforeStop() throws IOException {
-                if (ioBusy) throw new IOException("Wait for the current file operation.");
+                if (state.isIoBusy()) throw new IOException("Wait for the current file operation.");
                 try {
                     saveOnlinePlayerMap();
                 } catch (IOException | RuntimeException ex) {
@@ -12228,7 +12216,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (onlinePanel != null) onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);
             }
             @Override public void equipmentLightRevealChanged(DmProject changedProject, String lightId) {
-                if (changedProject == project) lightingEngine.invalidatePersistentReveal(lightId);
+                if (changedProject == state.getProject()) lightingEngine.invalidatePersistentReveal(lightId);
                 ParkedOnlineMap parked = parkedOnlineMap(changedProject);
                 if (parked != null) parked.lighting.invalidatePersistentReveal(lightId);
             }
@@ -12238,7 +12226,7 @@ public class DungeonMasterMapToolApplication extends Application {
         onlineController.setCompendiumDirectory(() -> dmmt.online.ShippedCatalogs.compendiumFolder(preferences.getFile(),
                 Tuning.ONLINE_DAGGERHEART_DIR.get()));
         try {
-            onlineController.refreshEquipmentLights(project);
+            onlineController.refreshEquipmentLights(state.getProject());
         } catch (IOException | IllegalArgumentException ex) {
             statusFailure("Could not refresh character lights: " + ex.getMessage(), ex);
         }
@@ -12256,13 +12244,13 @@ public class DungeonMasterMapToolApplication extends Application {
                 locateOrPlaceCampaignActor(campaign, actor);
             }
             @Override public void selectActorToken(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-                if (project == null || campaign == null || actor == null) return;
-                project.getTokens().stream()
+                if (state.getProject() == null || campaign == null || actor == null) return;
+                state.getProject().getTokens().stream()
                         .filter(token -> actor.getId().equals(token.getActorId())
                                 && campaign.getId().equals(token.getCampaignId()))
                         .findFirst().ifPresent(token -> {
                             clearSingleSelection();
-                            selectedTokenId = token.getId();
+                            state.setSelectedTokenId(token.getId());
                             renderDm();
                         });
             }
@@ -12270,11 +12258,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 openCharacterSheet(campaign, actor);
             }
             @Override public List<dmmt.ui.OnlinePlayPanel.MapAdversary> mapAdversaries() {
-                if (project == null) return List.of();
-                return project.getTokens().stream().filter(DungeonMasterMapToolApplication.this::isAdversary)
+                if (state.getProject() == null) return List.of();
+                return state.getProject().getTokens().stream().filter(DungeonMasterMapToolApplication.this::isAdversary)
                         .map(token -> {
                             DmProject.TokenDefinition definition =
-                                    project.getTokenDefinitions().get(token.getDefinitionId());
+                                    state.getProject().getTokenDefinitions().get(token.getDefinitionId());
                             dmmt.model.DaggerheartAdversary adversary = definition.getAdversary();
                             dmmt.model.DaggerheartAdversary.CombatState state = token.getAdversaryState();
                             return new dmmt.ui.OnlinePlayPanel.MapAdversary(token.getId(),
@@ -12292,12 +12280,12 @@ public class DungeonMasterMapToolApplication extends Application {
                 updateOnlineSidebarVisibility();
             }
             @Override public int foreignActorTokens(dmmt.online.Campaign campaign) {
-                return project == null ? 0 : (int) project.getTokens().stream()
+                return state.getProject() == null ? 0 : (int) state.getProject().getTokens().stream()
                         .filter(t -> isForeignActorToken(t, campaign)).count();
             }
             @Override public java.util.Set<String> actorsOnMap(dmmt.online.Campaign campaign) {
-                if (project == null || campaign == null) return java.util.Set.of();
-                return project.getTokens().stream()
+                if (state.getProject() == null || campaign == null) return java.util.Set.of();
+                return state.getProject().getTokens().stream()
                         .filter(t -> t.getActorId() != null && campaign.getId().equals(t.getCampaignId()))
                         .map(DmProject.TokenInstance::getActorId)
                         .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -12317,7 +12305,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (java.util.Objects.equals(colorCampaignId, id)) return;
                 colorCampaignId = id;
                 overlayColor = campaign == null ? Tuning.EFFECT_DEFAULT_COLOR.get() : campaign.getDmColor();
-                if (overlayColorPicker != null && selectedOverlayId == null) {
+                if (overlayColorPicker != null && state.getSelectedOverlayId() == null) {
                     overlayColorPicker.setValue(Color.web(overlayColor));
                 }
                 if (measureColorPicker != null) {
@@ -12344,20 +12332,20 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void placeCampaignActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-        if (project == null) return;
+        if (state.getProject() == null) return;
         var world = renderer.screenToWorld(dmCanvas.getWidth() / 2, dmCanvas.getHeight() / 2, dmCanvas.getWidth(),
-                dmCanvas.getHeight(), project.getViews().getDmCamera());
+                dmCanvas.getHeight(), state.getProject().getViews().getDmCamera());
         placeCampaignActor(campaign, actor, world.x(), world.y());
     }
 
     private void locateOrPlaceCampaignActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
-        if (project == null || campaign == null || actor == null) return;
-        DmProject.TokenInstance placed = project.getTokens().stream()
+        if (state.getProject() == null || campaign == null || actor == null) return;
+        DmProject.TokenInstance placed = state.getProject().getTokens().stream()
                 .filter(token -> actor.getId().equals(token.getActorId())
                         && campaign.getId().equals(token.getCampaignId()))
-                .filter(token -> token.getId().equals(selectedTokenId))
+                .filter(token -> token.getId().equals(state.getSelectedTokenId()))
                 .findFirst()
-                .orElseGet(() -> project.getTokens().stream()
+                .orElseGet(() -> state.getProject().getTokens().stream()
                         .filter(token -> actor.getId().equals(token.getActorId())
                                 && campaign.getId().equals(token.getCampaignId()))
                         .findFirst().orElse(null));
@@ -12367,10 +12355,10 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void focusTokenOnMap(String tokenId) {
         DmProject.TokenInstance token = findToken(tokenId);
-        if (token == null || project == null) return;
+        if (token == null || state.getProject() == null) return;
         clearSingleSelection();
-        selectedTokenId = token.getId();
-        DmProject.CameraState camera = project.getViews().getDmCamera();
+        state.setSelectedTokenId(token.getId());
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
         camera.setX(token.getX());
         camera.setY(token.getY());
         dmCanvas.requestFocus();
@@ -12380,7 +12368,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void placeCampaignActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor,
                                     double worldX, double worldY) {
-        if (project == null || campaign == null || actor == null) return;
+        if (state.getProject() == null || campaign == null || actor == null) return;
         refreshActorTokenResources(campaign);
         String definitionId = "actor:" + actor.getId();
         DmProject.TokenDefinition definition = DmProject.TokenDefinition.builder().id(definitionId)
@@ -12393,20 +12381,20 @@ public class DungeonMasterMapToolApplication extends Application {
             definition.setColor(actor.getTokenArtwork().getColor());
             definition.setBorder(false);
         }
-        project.getTokenDefinitions().put(definitionId, definition);
+        state.getProject().getTokenDefinitions().put(definitionId, definition);
         DmProject.TokenInstance token = DmProject.TokenInstance.builder().id(UUID.randomUUID().toString())
                 .definitionId(definitionId).x(snapToken(worldX, false)).y(snapToken(worldY, false))
                 .sizeTiles(definition.getSizeTiles())
                 .actorId(actor.getId()).campaignId(campaign.getId()).build();
         try {
-            onlineController.inheritActorConditions(campaign, token, project.getMap().getGrid().getPixelsPerCell());
+            onlineController.inheritActorConditions(campaign, token, state.getProject().getMap().getGrid().getPixelsPerCell());
         } catch (IOException | IllegalArgumentException ex) {
             status("Could not place actor: could not load character conditions or lights: " + ex.getMessage());
             return;
         }
         editorHistory.execute("Place actor", () -> applyTokenState(token.getId(), token),
                 () -> applyTokenState(token.getId(), null));
-        selectedTokenId = token.getId();
+        state.setSelectedTokenId(token.getId());
         status("Placed actor " + actor.getName() + " (hidden from players until revealed).");
     }
 
@@ -12426,15 +12414,15 @@ public class DungeonMasterMapToolApplication extends Application {
             renderer.setActorResources(null, Map.of());
             status("Could not load actor token HP and Stress: " + ex.getMessage());
         }
-        if (project != null && dmForegroundCanvas != null) {
-            renderer.renderForegroundLayer(dmForegroundCanvas.getGraphicsContext2D(), project,
-                    dmCanvas.getWidth(), dmCanvas.getHeight(), project.getViews().getDmCamera(), false);
+        if (state.getProject() != null && dmForegroundCanvas != null) {
+            renderer.renderForegroundLayer(dmForegroundCanvas.getGraphicsContext2D(), state.getProject(),
+                    dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getViews().getDmCamera(), false);
         }
     }
 
     private void removeForeignActorTokensOf(dmmt.online.Campaign campaign) {
-        if (project == null) return;
-        List<DmProject.TokenInstance> doomed = project.getTokens().stream()
+        if (state.getProject() == null) return;
+        List<DmProject.TokenInstance> doomed = state.getProject().getTokens().stream()
                 .filter(t -> isForeignActorToken(t, campaign)).map(DungeonMasterMapToolApplication::cloneToken).toList();
         if (doomed.isEmpty()) return;
         editorHistory.execute("Remove actor tokens of other campaigns",
@@ -12489,7 +12477,7 @@ public class DungeonMasterMapToolApplication extends Application {
                                                RemoteAssetStore store, Path cache,
                                                java.util.concurrent.Executor workerExecutor) {
         if (!Platform.isFxApplicationThread() || remoteWorkspaceReplica != null || remoteWorkspaceHost != null
-                || ioBusy || imageAddTask != null || !pendingImageAdds.isEmpty()) {
+                || state.isIoBusy() || imageAddTask != null || !pendingImageAdds.isEmpty()) {
             throw new IllegalStateException("Finish local file operations before entering remote control.");
         }
         finishNudge();
@@ -12498,10 +12486,10 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteWorkspaceGestureInProgress() || remoteModalShowing()) {
             throw new IllegalStateException("Finish the local edit and close its dialog before entering remote control.");
         }
-        retainedLocalWorkspace = new LocalWorkspace(project, projectFile, multiLevelFile, multiLevelManifest,
-                currentLevelId, editorHistory.undoEntries(), editorHistory.redoEntries(), editorHistory.version(), savedFingerprint,
-                activeTool, selectedTokenId, selectedLayer, selectedLight, selectedOverlayId, selectedTextId,
-                Set.copyOf(groupKeys), frozenPlayerProject, frozenPlayerProjectFile, frozenPlayerCamera,
+        retainedLocalWorkspace = new LocalWorkspace(state.getProject(), state.getProjectFile(), state.getMultiLevelFile(), state.getMultiLevelManifest(),
+                state.getCurrentLevelId(), editorHistory.undoEntries(), editorHistory.redoEntries(), editorHistory.version(), savedFingerprint,
+                state.getActiveTool(), state.getSelectedTokenId(), state.getSelectedLayer(), state.getSelectedLight(), state.getSelectedOverlayId(), state.getSelectedTextId(),
+                Set.copyOf(state.getGroupKeys()), frozenPlayerProject, frozenPlayerProjectFile, frozenPlayerCamera,
                 showScaleTestSquare, laserToolActive, pingArmed);
         closePlayerWindow();
         if (handoutWindow != null) {
@@ -12525,18 +12513,18 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         // Keep the original object exclusively in the retained local context, even before assets finish loading.
         try {
-            project = projectService.copy(project);
+            state.setProject(projectService.copy(state.getProject()));
             frozenPlayerProject = null;
             frozenPlayerProjectFile = null;
             frozenPlayerCamera = null;
-            projectFile = null;
-            multiLevelFile = null;
-            multiLevelManifest = null;
-            currentLevelId = null;
+            state.setProjectFile(null);
+            state.setMultiLevelFile(null);
+            state.setMultiLevelManifest(null);
+            state.setCurrentLevelId(null);
             editorHistory.clearStacks();
             remoteSettingsLink = new RemoteSettingsLink(preferences, settingsConnection,
                     this::refreshRemoteSettings, this::status, Platform::runLater);
-            remoteWorkspaceReplica = new RemoteWorkspaceReplica(settingsAwareConnection(connection), store, cache, () -> project,
+            remoteWorkspaceReplica = new RemoteWorkspaceReplica(settingsAwareConnection(connection), store, cache, () -> state.getProject(),
                     this::remoteWorkspaceGestureInProgress, this::cancelReplicaGesture,
                     this::displayRemoteReplica, this::status, Platform::runLater, workerExecutor);
             remoteWorkspaceReplica.setErrorHandler(this::reportRemoteError);
@@ -12654,30 +12642,30 @@ public class DungeonMasterMapToolApplication extends Application {
         cancelReplicaGesture();
         var local = retainedLocalWorkspace;
         retainedLocalWorkspace = null;
-        project = local.project();
+        state.setProject(local.project());
         frozenPlayerProject = local.frozenProject();
         frozenPlayerProjectFile = local.frozenFile();
         frozenPlayerCamera = local.frozenCamera();
         showScaleTestSquare = local.scaleTest();
-        projectFile = local.file();
-        multiLevelFile = local.manifestFile();
-        multiLevelManifest = local.manifest();
-        currentLevelId = local.levelId();
+        state.setProjectFile(local.file());
+        state.setMultiLevelFile(local.manifestFile());
+        state.setMultiLevelManifest(local.manifest());
+        state.setCurrentLevelId(local.levelId());
         editorHistory.restore(local.undo(), local.redo(), local.historyVersion());
         savedFingerprint = local.savedFingerprint();
-        activeTool = local.tool();
+        state.setActiveTool(local.tool());
         laserToolActive = local.laserTool();
         pingArmed = local.pingTool();
         if (laserToggle != null) laserToggle.setSelected(laserToolActive);
         if (pingToggle != null) pingToggle.setSelected(pingArmed);
         updateToolChip();
         updateCanvasCursor();
-        selectedTokenId = local.tokenId();
-        selectedLayer = local.layer();
-        selectedLight = local.light();
-        selectedOverlayId = local.overlayId();
-        selectedTextId = local.textId();
-        groupKeys.addAll(local.group());
+        state.setSelectedTokenId(local.tokenId());
+        state.setSelectedLayer(local.layer());
+        state.setSelectedLight(local.light());
+        state.setSelectedOverlayId(local.overlayId());
+        state.setSelectedTextId(local.textId());
+        state.getGroupKeys().addAll(local.group());
         remoteDisplayedContext = null;
         remoteEditLabel = null;
         remoteViewStamp = null;
@@ -12836,7 +12824,7 @@ public class DungeonMasterMapToolApplication extends Application {
         groupStartPositions = null;
         nudgeStartPositions = null;
         nudgeArrowKeys.clear();
-        groupKeys.clear();
+        state.getGroupKeys().clear();
         if (textEditor != null) {
             textEditor.hide();
         }
@@ -12877,32 +12865,34 @@ public class DungeonMasterMapToolApplication extends Application {
             boolean contextChanged = !shown.contextId().equals(remoteDisplayedContext);
             if (contextChanged) {
                 cancelReplicaGesture();
-                if (remoteDisplayedContext != null) rememberRemoteDmCamera(project);
-                project = shown.project();
-                restoreRemoteDmCamera(project);
+                if (remoteDisplayedContext != null) rememberRemoteDmCamera(state.getProject());
+                state.setProject(shown.project());
+                restoreRemoteDmCamera(state.getProject());
                 endRemoteMapBusy();
-                projectFile = null;
-                selectedTokenId = selectedOverlayId = selectedTextId = null;
-                selectedLayer = null;
-                selectedLight = null;
+                state.setProjectFile(null);
+                state.setSelectedTokenId(null);
+                state.setSelectedOverlayId(null);
+                state.setSelectedTextId(null);
+                state.setSelectedLayer(null);
+                state.setSelectedLight(null);
                 remoteDisplayedContext = shown.contextId();
                 lightingEngine.reset();
                 editorHistory.feedback().clear();
             } else {
-                var before = RemoteProjectDocument.capture(project).parts();
+                var before = RemoteProjectDocument.capture(state.getProject()).parts();
                 var after = RemoteProjectDocument.capture(shown.project()).parts();
                 Set<String> changed = new java.util.LinkedHashSet<>(before.keySet());
                 changed.addAll(after.keySet());
                 changed.removeIf(key -> java.util.Objects.equals(before.get(key), after.get(key)));
-                RemoteProjectChanges.apply(project, shown.project(), changed);
-                selectedLayer = selectedLayer == null ? null : findLayerById(selectedLayer.getId());
-                selectedLight = selectedLight == null ? null : findLightById(selectedLight.getId());
-                if (findToken(selectedTokenId) == null) selectedTokenId = null;
-                if (findTextBox(selectedTextId) == null) selectedTextId = null;
-                if (findOverlay(selectedOverlayId) == null) selectedOverlayId = null;
-                groupKeys.removeIf(key -> groupPosition(key) == null);
+                RemoteProjectChanges.apply(state.getProject(), shown.project(), changed);
+                state.setSelectedLayer(state.getSelectedLayer() == null ? null : findLayerById(state.getSelectedLayer().getId()));
+                state.setSelectedLight(state.getSelectedLight() == null ? null : findLightById(state.getSelectedLight().getId()));
+                if (findToken(state.getSelectedTokenId()) == null) state.setSelectedTokenId(null);
+                if (findTextBox(state.getSelectedTextId()) == null) state.setSelectedTextId(null);
+                if (findOverlay(state.getSelectedOverlayId()) == null) state.setSelectedOverlayId(null);
+                state.getGroupKeys().removeIf(key -> groupPosition(key) == null);
             }
-            lightingEngine.updateReplica(project);
+            lightingEngine.updateReplica(state.getProject());
             roomBarrier = null;
             roomPreview = null;
             renderer.invalidatePlayerLayerCaches();
@@ -12995,9 +12985,9 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void updateWorkspaceLighting() {
         if (remoteWorkspaceReplica == null) {
-            lightingEngine.update(project);
+            lightingEngine.update(state.getProject());
         } else {
-            lightingEngine.updateReplica(project);
+            lightingEngine.updateReplica(state.getProject());
         }
     }
 
@@ -13269,7 +13259,7 @@ public class DungeonMasterMapToolApplication extends Application {
         var completion = new java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
         try {
             if (stopping || remoteWorkspaceHost == null || !remoteWorkspaceHost.ready()
-                    || remoteWorkspaceGestureInProgress() || ioBusy || !pendingImageAdds.isEmpty() || imageAddTask != null) {
+                    || remoteWorkspaceGestureInProgress() || state.isIoBusy() || !pendingImageAdds.isEmpty() || imageAddTask != null) {
                 throw new IOException("A is finishing a local operation. Repeat the action after synchronization.");
             }
             var state = remoteWorkspaceHost.state();
@@ -13278,7 +13268,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 throw new IOException("A changed the workspace before this map action. Synchronize and repeat it.");
             }
             boolean leaving = Set.of("new", "open", "openLevel", "import", "importMultiLevel").contains(request.action());
-            if (leaving && projectFile == null && hasContent(project)
+            if (leaving && this.state.getProjectFile() == null && hasContent(this.state.getProject())
                     && !request.options().path("discardUnsaved").asBoolean(false)) {
                 throw new IOException("Save or explicitly discard the new host map before leaving it.");
             }
@@ -13296,16 +13286,16 @@ public class DungeonMasterMapToolApplication extends Application {
             var service = projectService;
             var files = new dmmt.remote.RemoteMapFiles(store, cache, library, service);
             var mapper = dmmt.service.JsonMappers.create();
-            Path oldFile = projectFile == null ? null : projectFile.toAbsolutePath().normalize();
-            Path oldManifest = multiLevelFile == null ? null : multiLevelFile.toAbsolutePath().normalize();
+            Path oldFile = this.state.getProjectFile() == null ? null : this.state.getProjectFile().toAbsolutePath().normalize();
+            Path oldManifest = this.state.getMultiLevelFile() == null ? null : this.state.getMultiLevelFile().toAbsolutePath().normalize();
             var selected = new ArrayList<>(request.entries());
             if (request.destination() != null && request.destination().isMap()) selected.add(request.destination());
             boolean touches = oldFile != null && selected.stream().anyMatch(entry ->
                     oldFile.startsWith(entry.path().toAbsolutePath().normalize()));
             SaveTarget saveTarget = currentSaveTarget();
-            DmProject live = project;
+            DmProject live = this.state.getProject();
             long version = editorHistory.version();
-            DmProject snapshot = saveTarget != null && (touches || leaving) ? service.copy(project) : null;
+            DmProject snapshot = saveTarget != null && (touches || leaving) ? service.copy(this.state.getProject()) : null;
             var dmViewport = imageViewport(dmBaseCanvas);
             var playerViewport = imageViewport(playerBaseCanvas);
             if (adjacentPrefetch != null && touches) {
@@ -13394,28 +13384,28 @@ public class DungeonMasterMapToolApplication extends Application {
                 return new RemoteLibraryOutcome(result, loaded, preserveHistory, deleted, manifest, tags, reply);
             }, outcome -> {
                 try {
-                    if (project == live && snapshot != null) {
+                    if (this.state.getProject() == live && snapshot != null) {
                         adoptCopiedAssetPaths(snapshot);
                         markSaved(snapshot, version);
                     }
                     if (outcome.loaded() != null) {
                         var loaded = outcome.loaded();
                         ImagePyramidStore.shared().adopt(loaded.images());
-                        if (outcome.preserveHistory() && project == live) {
-                            projectFile = loaded.file();
+                        if (outcome.preserveHistory() && this.state.getProject() == live) {
+                            this.state.setProjectFile(loaded.file());
                             if (oldManifest != null) {
                                 Path movedManifest = movedLocation(outcome.result(), oldManifest);
-                                if (movedManifest != null) multiLevelFile = movedManifest;
+                                if (movedManifest != null) this.state.setMultiLevelFile(movedManifest);
                             }
                             adoptCopiedAssetPaths(loaded.project());
                             requestRemoteWorkspaceCommit();
                         } else switchProject(loaded.project(), loaded.file(), loaded.level());
                     } else if (outcome.deleted()) switchProject(freshProject(), null);
-                    else if (project == live) {
-                        if (outcome.manifest() != null) multiLevelManifest = outcome.manifest();
+                    else if (this.state.getProject() == live) {
+                        if (outcome.manifest() != null) this.state.setMultiLevelManifest(outcome.manifest());
                         if (outcome.tags() != null) {
-                            project.getMap().setTags(new ArrayList<>(outcome.tags()));
-                            savedFingerprint = fingerprintOrNull(project);
+                            this.state.getProject().getMap().setTags(new ArrayList<>(outcome.tags()));
+                            savedFingerprint = fingerprintOrNull(this.state.getProject());
                             requestRemoteWorkspaceCommit();
                         }
                     }
@@ -13457,15 +13447,15 @@ public class DungeonMasterMapToolApplication extends Application {
         if (remoteWorkspaceGestureInProgress()) {
             throw new IllegalStateException("Finish the current edit before starting remote hosting.");
         }
-        lightingEngine.update(project);
-        project.getViews().setPlayerFrozen(frozenPlayerProject != null);
+        lightingEngine.update(state.getProject());
+        state.getProject().getViews().setPlayerFrozen(frozenPlayerProject != null);
         remoteViewStamp = remoteViewStamp();
         remoteCommitPending = false;
-        remoteWorkspaceHost = new RemoteWorkspaceHost(() -> project, () -> projectFile,
+        remoteWorkspaceHost = new RemoteWorkspaceHost(() -> state.getProject(), () -> state.getProjectFile(),
                 this::remoteProtectedTargets, this::applyRemoteWorkspaceCommit, store, cache,
                 Platform::runLater, workerExecutor, this::status, () -> {
                     flushRemoteWorkspaceCommit();
-                    return !remoteCommitPending && !ioBusy && !remoteModalShowing();
+                    return !remoteCommitPending && !state.isIoBusy() && !remoteModalShowing();
                 }, (before, after) -> new LightingEngine().completeCommittedEdit(before, after));
         remoteWorkspaceHost.configureHistory(() -> new RemoteWorkspaceAuthority.History(editorHistory.version(),
                 remoteHistoryEntry(editorHistory.peekUndo()), remoteHistoryEntry(editorHistory.peekRedo())), operation -> {
@@ -13495,7 +13485,7 @@ public class DungeonMasterMapToolApplication extends Application {
                         }
                     }
                     lastInputNanos = System.nanoTime();
-                }, () -> !stopping && !ioBusy && !remoteModalShowing() && !draggingPlayerViewport);
+                }, () -> !stopping && !state.isIoBusy() && !remoteModalShowing() && !draggingPlayerViewport);
         remoteWorkspaceHost.configurePlayer(remotePlayerHost);
         remoteHandoutHost = new RemoteHandoutSession(
                 () -> handoutWindow == null
@@ -13532,11 +13522,11 @@ public class DungeonMasterMapToolApplication extends Application {
                 () -> saveHost.state().contextId(), (lightId, expected, settings) -> {
                     finishNudge();
                     flushRemoteWorkspaceCommit();
-                    if (stopping || ioBusy || remoteCommitPending || remoteWorkspaceGestureInProgress() || remoteModalShowing())
+                    if (stopping || state.isIoBusy() || remoteCommitPending || remoteWorkspaceGestureInProgress() || remoteModalShowing())
                         throw new IOException("The host is finishing an edit; wait and reopen the token menu.");
                     var token = equipmentLightToken(lightId);
                     if (token == null || !expected.equals(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
-                            project.getMap().getGrid().getPixelsPerCell())))
+                            state.getProject().getMap().getGrid().getPixelsPerCell())))
                         throw new IOException("The character light changed; reopen the token menu.");
                     setCharacterLight(lightId, settings, "Change character light");
                 }));
@@ -13549,7 +13539,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 var value = dmmt.service.JsonMappers.create().createObjectNode();
                 value.put("context", state.contextId().toString()).put("revision", state.revision())
                         .put("historyVersion", editorHistory.version())
-                        .put("saved", projectFile != null).put("hasContent", hasContent(project));
+                        .put("saved", DungeonMasterMapToolApplication.this.state.getProjectFile() != null).put("hasContent", hasContent(DungeonMasterMapToolApplication.this.state.getProject()));
                 return java.util.concurrent.CompletableFuture.completedFuture(value);
             }
             @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> execute(
@@ -13559,20 +13549,20 @@ public class DungeonMasterMapToolApplication extends Application {
         });
         remoteMapsHost = new dmmt.remote.RemoteMaps(
                 () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, openMapFile(),
-                        projectFile == null ? "Unsaved new map" : currentSaveTarget().displayName(),
+                        state.getProjectFile() == null ? "Unsaved new map" : currentSaveTarget().displayName(),
                         saveHost.state().contextId()),
                 () -> new RecentMaps(preferences).snapshot(), store, workerExecutor, Platform::runLater,
                 request -> executeRemoteMapRequest(request, store, cache.resolve("map-files")));
         saveHost.operations().register("maps", remoteMapsHost);
         saveHost.configureSaves(new RemoteSaves(saveHost::state,
-                () -> new RemoteSaves.Target(projectFile != null,
-                        projectFile == null ? "New map" : currentSaveTarget().displayName(),
+                () -> new RemoteSaves.Target(state.getProjectFile() != null,
+                        state.getProjectFile() == null ? "New map" : currentSaveTarget().displayName(),
                         mapLibrary.getRoot().toString()),
                 () -> saveHost.ready() && !remoteWorkspaceGestureInProgress(),
                 this::saveRemoteSnapshot, Platform::runLater));
         saveHost.configureMaps(new dmmt.remote.RemoteMapCatalog(
                 () -> new dmmt.remote.RemoteMapCatalog.Source(mapLibrary, openMapFile(),
-                        projectFile == null ? "Unsaved new map" : currentSaveTarget().displayName(),
+                        state.getProjectFile() == null ? "Unsaved new map" : currentSaveTarget().displayName(),
                         saveHost.state().contextId()),
                 workerExecutor, Platform::runLater));
         return remoteWorkspaceHost;
@@ -13624,7 +13614,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 || remoteWorkspaceGestureInProgress()) {
             return;
         }
-        lightingEngine.update(project);
+        lightingEngine.update(state.getProject());
         remoteWorkspaceHost.committed();
         remoteCommitPending = false;
         remoteViewStamp = remoteViewStamp();
@@ -13645,9 +13635,9 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private RemoteViewStamp remoteViewStamp() {
-        var view = project.getViews();
+        var view = state.getProject().getViews();
         var camera = view.getPlayerCamera();
-        var mask = project.getFog().getMask();
+        var mask = state.getProject().getFog().getMask();
         return new RemoteViewStamp(mask, mask == null ? 0 : mask.getVersion(), camera.getX(), camera.getY(),
                 camera.getZoom(), view.getPlayerZoomStep(), remoteWorkspaceReplica == null
                 ? frozenPlayerProject != null : view.isPlayerFrozen());
@@ -13672,22 +13662,22 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private Set<String> remoteProtectedTargets() {
         Set<String> targets = new java.util.LinkedHashSet<>();
-        if ((draggingToken || resizingToken || rotatingToken) && selectedTokenId != null) {
-            targets.add("tokens:" + selectedTokenId);
+        if ((draggingToken || resizingToken || rotatingToken) && state.getSelectedTokenId() != null) {
+            targets.add("tokens:" + state.getSelectedTokenId());
         }
-        if ((draggingLayer || resizingLayer) && selectedLayer != null) {
-            targets.add("imageLayers:" + selectedLayer.getId());
+        if ((draggingLayer || resizingLayer) && state.getSelectedLayer() != null) {
+            targets.add("imageLayers:" + state.getSelectedLayer().getId());
         }
-        if (draggingLight && selectedLight != null) {
-            targets.add("lights:" + selectedLight.getId());
+        if (draggingLight && state.getSelectedLight() != null) {
+            targets.add("lights:" + state.getSelectedLight().getId());
             targets.add("fog:geometry");
         }
-        if ((draggingOverlay || resizingOverlay || overlayStyleBefore != null) && selectedOverlayId != null) {
-            targets.add("overlays:" + selectedOverlayId);
+        if ((draggingOverlay || resizingOverlay || overlayStyleBefore != null) && state.getSelectedOverlayId() != null) {
+            targets.add("overlays:" + state.getSelectedOverlayId());
             targets.add("fog:geometry");
         }
-        if ((draggingText || resizingTextHandle >= 0) && selectedTextId != null) {
-            targets.add("textBoxes:" + selectedTextId);
+        if ((draggingText || resizingTextHandle >= 0) && state.getSelectedTextId() != null) {
+            targets.add("textBoxes:" + state.getSelectedTextId());
         }
         if (editingTextId != null) {
             targets.add("textBoxes:" + editingTextId);
@@ -13762,13 +13752,13 @@ public class DungeonMasterMapToolApplication extends Application {
                 throw new IllegalArgumentException("Could not prepare the frozen player output.", failure);
             }
         }
-        RemoteProjectChanges.apply(project, state, targets);
+        RemoteProjectChanges.apply(this.state.getProject(), state, targets);
         if (freezeChanged) {
             if (freezeSnapshot == null) {
                 setPlayerFrozen(false);
             } else {
                 frozenPlayerProject = freezeSnapshot;
-                frozenPlayerProjectFile = projectFile;
+                frozenPlayerProjectFile = this.state.getProjectFile();
                 frozenPlayerCamera = copyCamera(state.getViews().getPlayerCamera());
                 playerRenderer.setWeatherFrozen(true);
                 playerLightingEngine.reset();
@@ -13776,22 +13766,22 @@ public class DungeonMasterMapToolApplication extends Application {
             }
         }
         if (targets.stream().anyMatch(target -> target.startsWith("fog:") || target.startsWith("fogBits:"))) {
-            lightingEngine.acceptCommittedState(project);
+            lightingEngine.acceptCommittedState(this.state.getProject());
         }
         roomBarrier = null;
         roomPreview = null;
-        selectedLayer = selectedLayer == null ? null : findLayerById(selectedLayer.getId());
-        selectedLight = selectedLight == null ? null : findLightById(selectedLight.getId());
-        if (findToken(selectedTokenId) == null) {
-            selectedTokenId = null;
+        this.state.setSelectedLayer(this.state.getSelectedLayer() == null ? null : findLayerById(this.state.getSelectedLayer().getId()));
+        this.state.setSelectedLight(this.state.getSelectedLight() == null ? null : findLightById(this.state.getSelectedLight().getId()));
+        if (findToken(this.state.getSelectedTokenId()) == null) {
+            this.state.setSelectedTokenId(null);
         }
-        if (findOverlay(selectedOverlayId) == null) {
-            selectedOverlayId = null;
+        if (findOverlay(this.state.getSelectedOverlayId()) == null) {
+            this.state.setSelectedOverlayId(null);
         }
-        if (findTextBox(selectedTextId) == null) {
-            selectedTextId = null;
+        if (findTextBox(this.state.getSelectedTextId()) == null) {
+            this.state.setSelectedTextId(null);
         }
-        groupKeys.removeIf(key -> groupPosition(key) == null);
+        this.state.getGroupKeys().removeIf(key -> groupPosition(key) == null);
         renderer.invalidatePlayerLayerCaches();
         playerRenderer.invalidatePlayerLayerCaches();
         if (remoteWorkspaceGestureInProgress()) {
@@ -13804,7 +13794,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Ends gestures that must not straddle an undo or redo step. */
     private void finishGesturesForHistory() {
-        if (activeTool == EditorTool.WALL_DRAW) {
+        if (state.getActiveTool() == EditorTool.WALL_DRAW) {
             draftWall = null;
         }
         finishNudge();
@@ -13831,14 +13821,14 @@ public class DungeonMasterMapToolApplication extends Application {
         if (id == null) {
             return null;
         }
-        return project.getImageLayers().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
+        return state.getProject().getImageLayers().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
     }
 
     private DmProject.LightSource findLightById(String id) {
         if (id == null) {
             return null;
         }
-        return project.getLighting().getLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
+        return state.getProject().getLighting().getLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
     }
 
     private DmProject.LightSource findAnyLightById(String id) {
@@ -13846,13 +13836,13 @@ public class DungeonMasterMapToolApplication extends Application {
         if (free != null || id == null) {
             return free;
         }
-        return project.effectiveLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
+        return state.getProject().effectiveLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
     }
 
     private DmProject.LightSource pickNearestLight(double x, double y, double maxDistance) {
         DmProject.LightSource nearest = null;
         double best = maxDistance;
-        for (DmProject.LightSource light : project.getLighting().getLights()) {
+        for (DmProject.LightSource light : state.getProject().getLighting().getLights()) {
             double d = distance(x, y, light.getX(), light.getY());
             if (d < best) {
                 best = d;
@@ -13871,11 +13861,11 @@ public class DungeonMasterMapToolApplication extends Application {
         layer.setY(y);
         layer.setWidth(width);
         layer.setHeight(height);
-        selectedLayer = layer;
+        state.setSelectedLayer(layer);
     }
 
     private void setInteractableState(String interactableId, String state) {
-        for (DmProject.Interactable interactable : project.getInteractables()) {
+        for (DmProject.Interactable interactable : this.state.getProject().getInteractables()) {
             if (interactableId.equals(interactable.getId())) {
                 interactable.setState(state);
                 return;
@@ -13922,7 +13912,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private DmProject.CameraState getEffectivePlayerCamera() {
         if (frozenPlayerProject == null || frozenPlayerCamera == null) {
-            return project.getViews().getPlayerCamera();
+            return state.getProject().getViews().getPlayerCamera();
         }
         return frozenPlayerCamera;
     }
@@ -13933,88 +13923,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 .y(source.getY())
                 .zoom(source.getZoom())
                 .build();
-    }
-
-    private enum EditorTool {
-        SELECT("Select & move", "click doors and windows, drag lights, effects, text boxes, image layers and the player viewport; right-click an element for its options; Alt + mouse wheel adjusts each selected light's radius by 1 tile",
-                MaterialDesignC.CURSOR_DEFAULT, false, false),
-        REVEAL_BRUSH("Reveal brush", "paint to remove fog", MaterialDesignE.ERASER, true, false),
-        HIDE_BRUSH("Fog brush", "paint fog back over the map", MaterialDesignB.BRUSH, false, false),
-        REVEAL_RECT("Reveal area", "drag a rectangle to remove fog", MaterialDesignS.SELECTION_DRAG, true, true),
-        HIDE_RECT("Fog area", "drag a rectangle to cover it with fog", MaterialDesignR.RECTANGLE, false, true),
-        REVEAL_ROOM("Reveal room", "click inside a room to reveal it up to its walls and doors; Shift+click covers it with fog again",
-                MaterialDesignD.DOOR_OPEN, true, false),
-        AOE_CIRCLE("Circle effect", "drag from the center outward to draw a round spell area",
-                MaterialDesignC.CIRCLE_OUTLINE, false, false),
-        AOE_RECT("Box effect", "drag corner to corner to draw a rectangular spell area",
-                MaterialDesignS.SQUARE_OUTLINE, false, true),
-        AOE_BRUSH("Freehand effect", "paint a free-form spell area with the brush", MaterialDesignB.BRUSH, false, false),
-        AOE_PEN("Pen", "draw a thin freehand line in the selected color (no texture, ignores brush size)",
-                MaterialDesignP.PEN, false, false),
-        AOE_LINE("Line", "drag to draw a straight line in the selected color and brush size (no texture)",
-                MaterialDesignV.VECTOR_LINE, false, false),
-        TEXT("Text box", "drag on the map to draw a text box and type; click a text box to edit it",
-                MaterialDesignT.TEXT_BOX_OUTLINE, false, false),
-        WALL_DRAW("Draw walls", "click points to draw connected walls; Esc or right-click ends the chain; half-tile snap, Shift for free placement",
-                MaterialDesignW.WALL, false, false),
-        DOOR_DRAW("Draw door", "click a wall to place a one-tile door there (splits the wall), or drag to draw a door; snaps to half tiles, hold Shift for free placement",
-                MaterialDesignD.DOOR_CLOSED, false, false),
-        WINDOW_DRAW("Draw window", "click a wall to place a one-tile window there (splits the wall), or drag to draw a window; snaps to half tiles, hold Shift for free placement",
-                MaterialDesignW.WINDOW_CLOSED, false, false),
-        ROOM_LABEL("Room label", "hover to preview a room in blue; click to place and edit its permanently DM-only name",
-                MaterialDesignT.TEXT_BOX_OUTLINE, false, false),
-        WALL_ERASE("Erase walls", "hover to highlight a wall, door or window; click to remove it (a removed door or window becomes a wall)", MaterialDesignE.ERASER_VARIANT, false, false),
-        LIGHT_ADD("Add light", "click the map to place a torch", MaterialDesignL.LIGHTBULB_ON, false, false),
-        LIGHT_CANDLE("Candle", "click the map to place a candle", MaterialDesignC.CANDLE, false, false),
-        LIGHT_CAMPFIRE("Campfire", "click the map to place a campfire", MaterialDesignC.CAMPFIRE, false, false),
-        LIGHT_MAGIC("Magic light", "click the map to place a magical light", MaterialDesignA.AUTO_FIX, false, false);
-
-        private final String label;
-        private final String description;
-        private final Ikon icon;
-        private final boolean reveal;
-        private final boolean rect;
-
-        EditorTool(String label, String description, Ikon icon, boolean reveal, boolean rect) {
-            this.label = label;
-            this.description = description;
-            this.icon = icon;
-            this.reveal = reveal;
-            this.rect = rect;
-        }
-
-        String description() {
-            return description + (supportsBrushSize() ? "; Alt + mouse wheel over the map adjusts brush size" : "");
-        }
-
-        boolean supportsBrushSize() {
-            return this == REVEAL_BRUSH || this == HIDE_BRUSH || this == AOE_BRUSH || this == AOE_LINE;
-        }
-
-        boolean isAoeTool() {
-            return this == AOE_CIRCLE || this == AOE_RECT || this == AOE_BRUSH || this == AOE_PEN || this == AOE_LINE;
-        }
-
-        boolean isWallTool() {
-            return isSegmentDrawTool() || this == WALL_ERASE;
-        }
-
-        boolean isSegmentDrawTool() {
-            return this == WALL_DRAW || this == DOOR_DRAW || this == WINDOW_DRAW;
-        }
-
-        boolean isLightTool() {
-            return isLightPlaceTool();
-        }
-
-        boolean isLightPlaceTool() {
-            return this == LIGHT_ADD || this == LIGHT_CANDLE
-                    || this == LIGHT_CAMPFIRE || this == LIGHT_MAGIC;
-        }
-
-        boolean isFogTool() {
-            return this != SELECT && this != TEXT && this != ROOM_LABEL && !isAoeTool() && !isWallTool() && !isLightTool();
-        }
     }
 
 }

@@ -75,9 +75,9 @@ class MapBuildingToolsTest {
                 var playerToken = DmProject.TokenInstance.builder().id("players").definitionId("image")
                         .campaignId(campaign.getId()).actorId("actor").build();
                 players.getTokens().add(playerToken);
-                set(f.app, "project", players);
+                f.app.state.setProject(players);
                 var playerMap = invoke(f.app, "currentOnlineMap");
-                set(f.app, "project", f.project);
+                f.app.state.setProject(f.project);
                 var parkedType = Class.forName("dmmt.DungeonMasterMapToolApplication$ParkedOnlineMap");
                 var parkedConstructor = parkedType.getDeclaredConstructor(playerMap.getClass());
                 parkedConstructor.setAccessible(true);
@@ -234,9 +234,7 @@ class MapBuildingToolsTest {
                 }
                 dmmt.render.PerformanceMode.setEnabled(false);
                 for (String enumName : java.util.List.of("REVEAL_BRUSH", "WALL_DRAW", "WALL_ERASE")) {
-                    Object value = java.util.Arrays.stream(get(f.app, "activeTool").getClass().getEnumConstants())
-                            .filter(candidate -> candidate.toString().equals(enumName)).findFirst().orElseThrow();
-                    set(f.app, "activeTool", value);
+                    f.app.state.setActiveTool(dmmt.app.editor.EditorTool.valueOf(enumName));
                     set(f.app, "lastInputNanos", 0L);
                     f.move(50, 50);
                     assertEquals(60, invoke(f.app, "renderFps", System.nanoTime(), false, false));
@@ -307,7 +305,7 @@ class MapBuildingToolsTest {
             var token = DmProject.TokenInstance.builder().id("hero").definitionId("hero")
                     .x(160).y(120).sizeTiles(.5).playerVisible(true).build();
             f.project.getTokens().add(token);
-            set(f.app, "selectedTokenId", token.getId());
+            f.app.state.setSelectedTokenId(token.getId());
             invoke(f.app, "renderDmPointerOverlay");
             long count = (long) get(f.app, "dmOverlayRedraws");
             invoke(f.app, "renderDmPointerOverlay");
@@ -315,11 +313,11 @@ class MapBuildingToolsTest {
             token.setX(170);
             invoke(f.app, "renderDmPointerOverlay");
             assertEquals(++count, get(f.app, "dmOverlayRedraws"));
-            set(f.app, "selectedTokenId", null);
+            f.app.state.setSelectedTokenId(null);
             invoke(f.app, "renderDmPointerOverlay");
             assertEquals(++count, get(f.app, "dmOverlayRedraws"), "Clearing selection removes its handles");
             @SuppressWarnings("unchecked")
-            Set<String> group = (Set<String>) get(f.app, "groupKeys");
+            Set<String> group = (Set<String>) f.app.state.getGroupKeys();
             group.add("token:hero");
             invoke(f.app, "renderDmPointerOverlay");
             assertEquals(++count, get(f.app, "dmOverlayRedraws"));
@@ -424,12 +422,12 @@ class MapBuildingToolsTest {
         java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean(true);
         while (busy.get() && System.nanoTime() < deadline) {
             Thread.sleep(20);
-            onFx(() -> busy.set((boolean) get(reference.get().app, "ioBusy")));
+            onFx(() -> busy.set((boolean) reference.get().app.state.isIoBusy()));
         }
         onFx(() -> {
             Fixture f = reference.get();
             assertFalse(busy.get(), "Preparation must settle");
-            assertSame(f.project, get(f.app, "project"));
+            assertSame(f.project, f.app.state.getProject());
             assertSame(frozen, get(f.app, "frozenPlayerProject"));
             assertTrue(((javafx.scene.control.Label) get(f.app, "statusLabel")).getText().contains("Could not switch map"));
             assertFalse(((javafx.scene.layout.StackPane) get(f.app, "loadingOverlay")).isVisible());
@@ -494,7 +492,7 @@ class MapBuildingToolsTest {
             assertNotNull(get(f.app, "draftWall"), "leaving the canvas preserves the anchor");
             f.move(150, 150);
             f.click(150, 150, MouseButton.SECONDARY, false);
-            assertEquals("SELECT", get(f.app, "activeTool").toString());
+            assertEquals("SELECT", f.app.state.getActiveTool().toString());
             assertNull(get(f.app, "draftWall"));
             assertEquals(1, f.project.getWalls().size());
             for (String tool : new String[]{"building.drawDoor", "tools.ping", "tools.select"}) {
@@ -572,7 +570,7 @@ class MapBuildingToolsTest {
                     MouseEvent.MOUSE_DRAGGED, 250, 150, MouseButton.SECONDARY, false));
             f.canvas.getOnMouseReleased().handle(f.mouse(
                     MouseEvent.MOUSE_RELEASED, 250, 150, MouseButton.SECONDARY, false));
-            assertEquals("WALL_DRAW", get(f.app, "activeTool").toString());
+            assertEquals("WALL_DRAW", f.app.state.getActiveTool().toString());
             assertTrue(f.project.getWalls().isEmpty());
             f.click(250, 150, MouseButton.PRIMARY, true);
             DmProject.WallSegment wall = f.project.getWalls().getFirst();
@@ -816,7 +814,7 @@ class MapBuildingToolsTest {
                     .roomLabel(true).playerVisible(true).autoSize(true)
                     .runs(java.util.List.of(DmProject.TextRun.builder().text("Library").build())).build();
             f.project.getTextBoxes().add(box);
-            set(f.app, "selectedTextId", box.getId());
+            f.app.state.setSelectedTextId(box.getId());
             invoke(f.app, "syncTextControls", box);
             assertFalse(box.isPlayerVisible(), "roomLabel wins even over malformed saved playerVisible=true");
             invoke(f.app, "executeTextChange", "Move room name", "name",
@@ -1469,7 +1467,7 @@ class MapBuildingToolsTest {
             DmProject.TextBox box = createNamedLabel(f, 100, 100);
             f.api.execute("tools.select", Map.of());
             @SuppressWarnings("unchecked")
-            Set<String> keys = (Set<String>) get(f.app, "groupKeys");
+            Set<String> keys = (Set<String>) f.app.state.getGroupKeys();
             keys.add("text:" + box.getId());
             f.project.getTextBoxes().add(DmProject.TextBox.builder().id("other").x(200).y(150).width(80).height(40).build());
             keys.add("text:other");
@@ -1487,7 +1485,7 @@ class MapBuildingToolsTest {
             assertFalse(box.isRoomLabelAnchored());
             f.api.execute("tools.undo", Map.of());
             invoke(f.app, "clearGroup");
-            set(f.app, "selectedTextId", box.getId());
+            f.app.state.setSelectedTextId(box.getId());
             f.canvas.requestFocus();
             for (javafx.scene.input.KeyCode code : new javafx.scene.input.KeyCode[]{
                     javafx.scene.input.KeyCode.RIGHT, javafx.scene.input.KeyCode.LEFT}) {
@@ -1522,7 +1520,7 @@ class MapBuildingToolsTest {
             rotated.getRuns().getFirst().setText("Longer rotated room name");
             ((CanvasMapRenderer) get(f.app, "renderer")).fitTextBox(rotated, 1200, 18);
             assertCentered(rotated, 190, 30);
-            set(f.app, "selectedTextId", label.getId());
+            f.app.state.setSelectedTextId(label.getId());
             assertTrue((boolean) invoke(f.app, "copySelection"));
             invoke(f.app, "pasteSelection");
             DmProject.TextBox pasted = f.project.getTextBoxes().getLast();
@@ -1617,7 +1615,7 @@ class MapBuildingToolsTest {
             project.getFog().setMask(new FogMask(0, 0, 10, 30, 30));
             project.getViews().getDmCamera().setX(200);
             project.getViews().getDmCamera().setY(150);
-            set(app, "project", project);
+            app.state.setProject(project);
             Canvas canvas = new Canvas(400, 300);
             set(app, "dmCanvas", canvas);
             for (String field : new String[]{"dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",

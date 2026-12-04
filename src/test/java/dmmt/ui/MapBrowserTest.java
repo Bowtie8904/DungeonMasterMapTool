@@ -1079,17 +1079,17 @@ class MapBrowserTest {
                 MultiLevelManifest levels = library.multiLevels().loadManifest(manifest);
                 MultiLevelManifest.Level level = levels.getLevels().get(1);
                 openFile = MultiLevelService.levelFile(manifest, level);
-                field(app, "multiLevelFile", manifest);
-                field(app, "multiLevelManifest", levels);
-                field(app, "currentLevelId", level.getId());
+                field(state(app), "multiLevelFile", manifest);
+                field(state(app), "multiLevelManifest", levels);
+                field(state(app), "currentLevelId", level.getId());
             } else {
                 manifest = null;
                 openFile = roof;
             }
             live = projects.load(openFile);
             live.getWalls().add(DmProject.WallSegment.builder().x1(42).build());
-            field(app, "project", live);
-            field(app, "projectFile", openFile);
+            field(state(app), "project", live);
+            field(state(app), "projectFile", openFile);
             field(app, "mapLibrary", library);
             field(app, "statusLabel", status);
             Method createHost = DungeonMasterMapToolApplication.class.getDeclaredMethod("createBrowserHost");
@@ -1099,6 +1099,12 @@ class MapBrowserTest {
             field(app, "mapBrowser", browser);
             entry = library.scan().children().getFirst();
         }
+    }
+
+    private static Object state(Object app) throws Exception {
+        Field field = app.getClass().getDeclaredField("state");
+        field.setAccessible(true);
+        return field.get(app);
     }
 
     private static void field(Object instance, String name, Object value) throws Exception {

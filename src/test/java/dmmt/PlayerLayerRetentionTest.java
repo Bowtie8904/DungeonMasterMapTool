@@ -44,7 +44,7 @@ class PlayerLayerRetentionTest {
             project.getTokenDefinitions().put("hero", DmProject.TokenDefinition.builder().id("hero").name("Hero").build());
             project.getTokens().add(DmProject.TokenInstance.builder().id("instance").definitionId("hero")
                     .x(64).y(48).playerVisible(true).build());
-            set(app, "project", project);
+            app.state.setProject(project);
             ((LightingEngine) get(app, "lightingEngine")).update(project);
             Stage stage = new Stage();
             StackPane root = new StackPane();

@@ -74,15 +74,15 @@ class LocalApiRoutingTest {
         assertThrows(LocalApiServer.ApiException.class,
                 () -> request(app, "/api/maps/" + id + "/switch", Map.of("level", "0")));
         FxApiDispatcher.call(() -> {
-            DmProject project = (DmProject) get(app, "project");
+            DmProject project = app.state.getProject();
             project.getOverlays().add(DmProject.OverlayShape.builder().id("unsaved").build());
             return null;
         });
         assertThrows(LocalApiServer.ApiException.class,
                 () -> request(app, "/api/maps/" + id + "/switch", Map.of()));
-        assertNull(get(app, "projectFile"));
+        assertNull(app.state.getProjectFile());
         FxApiDispatcher.call(() -> {
-            set(app, "ioBusy", true);
+            app.state.setIoBusy(true);
             return null;
         });
         assertThrows(LocalApiServer.ApiException.class, () -> request(app, "/api/maps", Map.of()));
@@ -103,7 +103,7 @@ class LocalApiRoutingTest {
             api.add("maps.previous", browser.previousMapButton());
             set(app, "mapBrowser", browser);
             set(app, "controlApi", api);
-            ((DmProject) get(app, "project")).getOverlays()
+            (app.state.getProject()).getOverlays()
                     .add(DmProject.OverlayShape.builder().id("unsaved").build());
             return null;
         });
@@ -115,10 +115,10 @@ class LocalApiRoutingTest {
                 () -> request(app, "/api/controls/maps/previous", Map.of()));
         assertEquals(409, unsaved.status());
         assertTrue(unsaved.getMessage().contains("Save the new map"));
-        assertNull(get(app, "projectFile"));
+        assertNull(app.state.getProjectFile());
         assertEquals(false, get(app, "apiActionRunning"));
         FxApiDispatcher.call(() -> {
-            set(app, "ioBusy", true);
+            app.state.setIoBusy(true);
             return null;
         });
         assertEquals(409, assertThrows(LocalApiServer.ApiException.class,
@@ -172,7 +172,7 @@ class LocalApiRoutingTest {
                 var service = new ProjectService();
                 service.save(temp.resolve("maps").resolve("Test.dmmap"), DmProject.builder().build());
                 set(app, "mapLibrary", new MapLibraryService(temp.resolve("maps"), service));
-                set(app, "project", DmProject.builder().build());
+                app.state.setProject(DmProject.builder().build());
                 return app;
             } finally {
                 if (previous == null) {
@@ -424,7 +424,7 @@ class LocalApiRoutingTest {
         assertEquals("", state.get("id"));
         Path map = temp.resolve("maps").resolve("Test.dmmap");
         FxApiDispatcher.call(() -> {
-            set(app, "projectFile", map);
+            app.state.setProjectFile(map);
             return null;
         });
         var maps = (List<?>) request(app, "/api/maps", Map.of());

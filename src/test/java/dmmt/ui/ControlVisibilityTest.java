@@ -85,10 +85,8 @@ class ControlVisibilityTest {
             try {
                 new AppSettings(dir.resolve("panel.ini")).setHiddenControls(Set.of("lighting.candle", "player.diagonal"));
                 DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
-                Field projectField = app.getClass().getDeclaredField("project");
-                projectField.setAccessible(true);
                 DmProject project = DmProject.builder().build();
-                projectField.set(app, project);
+                ((dmmt.app.editor.EditorState) field(app, "state")).setProject(project);
                 Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
                 create.setAccessible(true);
                 create.invoke(app, new Stage());
@@ -106,7 +104,7 @@ class ControlVisibilityTest {
                 assertFalse(diagonal.isManaged());
                 assertTrue(tile.isManaged());
                 double before = zoom.getValue();
-                Object activeTool = field(app, "activeTool");
+                Object activeTool = field(field(app, "state"), "activeTool");
                 String projectBefore = project.toString();
                 settings.setHiddenControls(Set.of("player.diagonal", "player.zoom", "lighting.candle",
                         "fog.brushSize", "effects.brushSize"));
@@ -119,7 +117,7 @@ class ControlVisibilityTest {
                 assertTrue(tile.getParent().isManaged());
                 assertFalse(zoom.getParent().isManaged());
                 assertEquals(before, zoom.getValue());
-                assertSame(activeTool, field(app, "activeTool"));
+                assertSame(activeTool, field(field(app, "state"), "activeTool"));
                 assertEquals(projectBefore, project.toString());
                 for (String id : expected) {
                     settings.setHiddenControls(Set.of(id));
