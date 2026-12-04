@@ -63,9 +63,16 @@ classes, subclasses, ancestries, communities and transformations, the `spells[]`
 and weapons. A new part starts with an empty name and text that the checks require the GM to write. Characters link a learned
 feature by `CatalogFiles.featureId` (its `_catalogFeatureId`, else entry ID, position and name), and saved sheets store it as a
 reference the host must find to open the sheet. So a new feature gets its own `_catalogFeatureId` (`randomId()`), and before a saved
-feature without one is renamed or moved the editor writes its current identity into `_catalogFeatureId`. A saved feature cannot be
-removed in the editor (a sheet whose learned feature is gone does not open); one added since the last save can. Removing a spell or
-an equipment feature asks first: characters' copies follow the catalog unless they were changed by hand.
+feature without one is renamed or moved the editor writes its current identity into `_catalogFeatureId`. Any feature can be
+removed after a confirmation that names it; for a saved one it says that characters who have it lose it, with its uses and other
+saved state, the next time their sheet loads (one added since the last save: no character has it yet). On load the host drops a
+learned row whose entry no longer has its feature (`SheetReferences.resolve` for compact references, `CatalogSheets.refresh` for
+rows stored whole) with what is keyed to it (`RemovedFeatures`: `automationState.sources` under its instance key and below,
+`usage` under `feat:<name>` and `resources` under `<name>/` when no other row has the name; effects it applied run out), logs
+it once and whispers the owner `notice.featureRemoved` once per host run; the stored file converges on the next save. A reference
+whose whole catalog entry is gone still refuses the sheet ("restore the catalog entry"). The v2 data migration's
+`resolveReferences` does the same. Removing a spell or an equipment feature asks first: characters' copies follow the catalog
+unless they were changed by hand.
 
 ### Formulas as menus (`web/src/entry-editor/expressions.ts`)
 

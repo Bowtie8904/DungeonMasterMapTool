@@ -4,10 +4,11 @@
 // Characters link a learned class or heritage feature by its identity (CatalogFiles.featureId): its `_catalogFeatureId` when it has
 // one, else a hash of the entry id, its position and its name. A saved character sheet stores such a feature as a reference to that
 // identity (SheetReferences), so a feature whose position or name changes without a `_catalogFeatureId` would no longer be found
-// and the character's sheet would not open. Before a saved feature is renamed or moved, the editor writes down its current identity
-// as its `_catalogFeatureId` (the field the host already honours), so every character keeps it. A feature that was saved cannot be
-// removed here: the host refuses to open a sheet whose learned feature is gone. One added since the last save can, since no
-// character has it yet. A new feature gets its own `_catalogFeatureId` (`randomId`) right away. Spells and an equipment feature are copied whole onto the sheet: removing one only
+// and characters would lose it. Before a saved feature is renamed or moved, the editor writes down its current identity
+// as its `_catalogFeatureId` (the field the host already honours), so every character keeps it. A saved feature can be removed
+// after a confirmation that says what characters lose: the host drops a learned feature whose entry no longer has it, with its
+// uses and saved state, the next time the sheet loads (RemovedFeatures). One added since the last save is removed with a lighter
+// note, since no character has it yet. A new feature gets its own `_catalogFeatureId` (`randomId`) right away. Spells and an equipment feature are copied whole onto the sheet: removing one only
 // changes the copies that still match the catalog.
 
 import { isObject } from '../automation-v2/diagnostics';
@@ -105,12 +106,16 @@ export function keepIdentity(model: EntryModel, index: number): void {
 /** The parts the GM added in this editing session (until they are saved). */
 const added = new WeakSet<object>();
 
-/** Whether a part may be removed: a spell always, a feature only while no character can have it (added since the last save). */
+/** Whether a part may be removed: any spell or feature. */
 export function removable(model: EntryModel, list: PartList, index: number): boolean {
-  if (list === 'spells') return true;
-  const feature = model.get(`/${list}/${index}`);
+  return isObject(model.get(`/${list}/${index}`));
+}
+
+/** Whether characters can have this feature: it was in the entry as loaded or last saved (not added since). */
+export function savedFeature(model: EntryModel, index: number): boolean {
+  const feature = model.get(`/features/${index}`);
   if (!isObject(feature)) return false;
-  return added.has(feature) && !savedIdentities(model).has(featureIdentity(model.original.id, feature, index));
+  return !added.has(feature) || savedIdentities(model).has(featureIdentity(model.original.id, feature, index));
 }
 
 /**

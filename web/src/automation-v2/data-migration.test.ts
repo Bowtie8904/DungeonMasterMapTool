@@ -17,7 +17,7 @@ import { holdBackRuleReason } from './hold-back';
 import { replaceAutomationTexts } from './automation-text';
 import { combine, readCategoryFolder, splitSingleFile } from './catalog-folders';
 import { convertV1EffectInstance, MANUAL_OVERRIDE_SOURCE } from './convert-v1';
-import { differences, featureId, main, migrate, observe, planMigration, restore, type Finding, type MigrationOptions } from './data-migration';
+import { differences, featureId, main, migrate, observe, planMigration, resolveReferences, restore, type Finding, type MigrationOptions } from './data-migration';
 import type { Automation } from './v1-types';
 
 // Task Q3: the one-time migration of a user's saved data folder to v2 (data-migration.ts). The fixture is a realistic data folder:
@@ -462,6 +462,32 @@ describe('the migration', () => {
     const blocked = migrate(f.options);
     expect(blocked.blockers.join(' | ')).toMatch(/unfinished sheet transaction/);
     expect(blocked.written).toEqual([]);
+  });
+
+  it('resolves a sheet whose learned feature the GM removed without it, as the host does, and still refuses a missing entry', () => {
+    const classes = { name: 'classes.json', path: '', text: '', category: 'classes', json: { category: 'classes', entries: [
+      { id: 'bard', name: 'Bard', kind: 'class', features: [{ name: 'Song', text: 'Sing.', _catalogFeatureId: 'song-id' }] }] } };
+    const link = (featureId: string) => ({ category: 'classes', id: 'bard', featureId, values: {}, _storedFields: ['text'] });
+    const sheet: Record<string, any> = {
+      usage: { 'feat:Gift': { used: 1, per: 'rest' }, 'feat:Gift:roll': { used: 1, per: 'rest' }, 'feat:Song': { used: 1, per: 'rest' } },
+      resources: { 'Gift/notes': 2, 'Song/notes': 1 },
+      automationState: { version: 1, sources: { 'feat-1': { source: { kind: 'feature', name: 'Gift' } },
+        'feat-1/training:x': { source: { kind: 'training', name: 'X' } }, 'feat-2': { source: { kind: 'feature', name: 'Song' } } } },
+      features: [{ name: 'Gift', instanceId: 'feat-1', catalog: link('gift-id') }, { name: 'Song', instanceId: 'feat-2', catalog: link('song-id') }],
+      heritage: [], loadout: [], vault: [],
+    };
+    const missing = structuredClone(sheet);
+    expect(resolveReferences(sheet, [classes])).toEqual(['Gift']);
+    expect(sheet.features.map((row: { name: string }) => row.name)).toEqual(['Song']);
+    expect(sheet.features[0].text).toBe('Sing.');
+    expect(Object.keys(sheet.usage)).toEqual(['feat:Song']);
+    expect(Object.keys(sheet.resources)).toEqual(['Song/notes']);
+    expect(Object.keys(sheet.automationState.sources)).toEqual(['feat-2']);
+    // The whole entry missing still refuses, and changes nothing.
+    const before = JSON.stringify(missing);
+    expect(() => resolveReferences(missing, [{ ...classes, json: { category: 'classes', entries: [] } }]))
+      .toThrow(/Missing catalog reference classes\/bard/);
+    expect(JSON.stringify(missing)).toBe(before);
   });
 
   it('blocks when no characters are found, or a campaign has sheets but no campaign.json', () => {

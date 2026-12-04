@@ -408,6 +408,7 @@
   "mancer.companion.identityProblem": "Give your companion a name and animal type.",
   "mancer.companion.identityTitle": "Meet your companion",
   "notice.couldNotUse": "Could not use {label}: {error}",
+  "notice.featureRemoved": "{character} no longer has {feature}: the GM removed it from {entry}. Its uses and anything else saved for it are gone too.",
   "notice.notAvailableNow": "{label} is not available right now.",
   "option.note.automatic": "applied automatically",
   "option.note.consumes": "uses up 1 {item} ({qty} left)",

@@ -687,7 +687,7 @@ export const PART_WORDS = {
   removeNew: 'It was added since the last save, so no character has it yet.',
   removeSpell: 'Characters who have this grimoire lose the spell from their card the next time their sheet loads. A character whose spells were changed by hand keeps their own list.',
   removeSingle: 'Characters who carry this {kind} lose the feature from their copy the next time their sheet loads. A character whose copy of the feature was changed by hand keeps it.',
-  removeHeld: 'A saved feature cannot be removed here: characters who learned it could no longer open their sheet. Renaming and moving it is safe; characters keep it.',
+  removeSaved: 'Characters who have “{name}” lose it the next time their sheet loads, together with its uses and anything else saved for it. Their player gets a note in chat. Renaming or moving it instead is safe: characters keep it.',
   nameMissing: 'Write the name players see.',
   textMissing: 'Write the text players see.',
 } as const;

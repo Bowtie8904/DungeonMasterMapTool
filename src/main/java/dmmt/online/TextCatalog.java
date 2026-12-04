@@ -446,6 +446,7 @@ public final class TextCatalog {
             Map.entry("mancer.companion.identityProblem", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("mancer.companion.identityTitle", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("notice.couldNotUse", new Spec(Kind.TEMPLATE, List.of("label", "error"))),
+            Map.entry("notice.featureRemoved", new Spec(Kind.TEMPLATE, List.of("character", "feature", "entry"))),
             Map.entry("notice.notAvailableNow", new Spec(Kind.TEMPLATE, List.of("label"))),
             Map.entry("option.note.automatic", new Spec(Kind.TEMPLATE, List.of())),
             Map.entry("option.note.consumes", new Spec(Kind.TEMPLATE, List.of("item", "qty"))),

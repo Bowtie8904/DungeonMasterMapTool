@@ -18,6 +18,14 @@ final class CatalogSheets {
     }
 
     static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous) {
+        refresh(sheet, files, previous, new java.util.ArrayList<>());
+    }
+
+    /**
+     * {@link #refresh(ObjectNode, List, JsonNode)}; a learned feature whose catalog entry no longer has it leaves the character
+     * ({@link RemovedFeatures}) and is added to {@code removed}.
+     */
+    static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous, List<RemovedFeatures.Removed> removed) {
         // Task TX4: rows are matched and renamed by their origins; rows stored before have theirs read from their source text.
         FeatureOrigins.fillLegacy(sheet);
         for (ObjectNode file : files) {
@@ -36,9 +44,15 @@ final class CatalogSheets {
                 }
                 case "domain-cards" -> equipment(sheet, file, "loadout", "vault");
                 case "classes", "ancestries", "communities", "transformations" -> {
-                    for (String list : List.of("features", "heritage"))
+                    for (String list : List.of("features", "heritage")) {
+                        java.util.Map<ObjectNode, JsonNode> gone = new java.util.LinkedHashMap<>();
                         for (JsonNode feature : sheet.path(list))
-                            if (feature instanceof ObjectNode row) refreshFeature(sheet, row, file);
+                            if (feature instanceof ObjectNode row) {
+                                JsonNode entry = refreshFeature(sheet, row, file);
+                                if (entry != null) gone.put(row, entry);
+                            }
+                        for (var drop : gone.entrySet()) removed.add(RemovedFeatures.drop(sheet, list, drop.getKey(), drop.getValue()));
+                    }
                     if (!"ancestries".equals(category)) syncLearnedBlocks(sheet, file);
                 }
                 default -> { }
@@ -221,7 +235,8 @@ final class CatalogSheets {
         return values;
     }
 
-    private static void refreshFeature(ObjectNode sheet, ObjectNode row, ObjectNode file) {
+    /** Refreshes a feature or heritage row; returns its catalog entry when that entry no longer has the row's feature. */
+    private static JsonNode refreshFeature(ObjectNode sheet, ObjectNode row, ObjectNode file) {
         String category = file.path("category").asText();
         for (JsonNode entry : file.path("entries")) {
             JsonNode original = entry.has("_editorOriginal") ? entry.get("_editorOriginal") : entry;
@@ -251,7 +266,7 @@ final class CatalogSheets {
                 ObjectNode values = row.objectNode(); copy(entry, values, "name", "text", "automation");
                 ObjectNode baseline = row.objectNode(); copy(original, baseline, "name", "text", "automation");
                 merge(sheet, row, values, baseline, category, entry.path("id").asText());
-                return;
+                return null;
             }
             int index = 0;
             for (JsonNode feature : entry.path("features")) {
@@ -271,13 +286,12 @@ final class CatalogSheets {
                 ObjectNode baseline = row.objectNode(); copy(old.isObject() ? old : feature, baseline, "name", "text", "automation");
                 merge(sheet, row, values, baseline, category, entry.path("id").asText());
                 ((ObjectNode) row.get("catalog")).put("featureId", CatalogFiles.featureId(entry, feature, "features", index - 1));
-                return;
+                return null;
             }
-            if (linked && (link.has("featureId") || link.has("feature"))) {
-                // A removed learned block must not continue executing its old catalog mechanics.
-                row.remove("automation");
-            }
+            // The GM removed this learned feature from its entry: the character loses it with its saved state.
+            if (linked && (link.has("featureId") || link.has("feature"))) return entry;
         }
+        return null;
     }
 
     /** Catalog categories whose rules are shared content that saved rows follow on every load (persist.ts refresh). */

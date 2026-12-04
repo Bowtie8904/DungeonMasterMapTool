@@ -350,7 +350,8 @@ final class HostCatalog {
             refresh(sheet, null);
         }
 
-        void refresh(ObjectNode sheet, JsonNode previous) throws IOException {
+        /** Resolves and refreshes the sheet's catalog rows; returns the learned features it lost because the GM removed them. */
+        List<RemovedFeatures.Removed> refresh(ObjectNode sheet, JsonNode previous) throws IOException {
             List<ObjectNode> files = new ArrayList<>();
             for (String category : CatalogFiles.CATEGORIES) {
                 String name = category + ".json";
@@ -361,8 +362,9 @@ final class HostCatalog {
                     throw new CatalogFiles.Rejected(413, CatalogFiles.tooLarge(name));
                 files.add(CatalogFiles.requireEnvelope(name, document.file));
             }
-            SheetReferences.resolve(sheet, files);
-            CatalogSheets.refresh(sheet, files, previous);
+            List<RemovedFeatures.Removed> removed = new ArrayList<>(SheetReferences.resolve(sheet, files));
+            CatalogSheets.refresh(sheet, files, previous, removed);
+            return removed;
         }
 
         /**

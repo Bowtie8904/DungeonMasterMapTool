@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -96,18 +97,93 @@ class SheetReferencesTest {
     }
 
     @Test
-    void missingOrRemovedLearnedFeatureIsReportedWithoutChangingStoredSheet() throws Exception {
+    void missingCatalogEntryIsReportedWithoutChangingStoredSheet() throws Exception {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"features":[{"name":"Gift","source":"Class feature - Bard","catalog":{"category":"classes",
                  "id":"bard","featureId":"missing","values":{},"_storedFields":["text"]}}]}
                 """);
         ObjectNode classes = (ObjectNode) MAPPER.readTree("""
-                {"category":"classes","entries":[{"id":"bard","features":[]}]}
+                {"category":"classes","entries":[{"id":"other","features":[]}]}
                 """);
         String before = sheet.toString();
         var error = assertThrows(SheetReferences.MissingReference.class,
                 () -> SheetReferences.resolve(sheet, List.of(classes)));
         assertTrue(error.getMessage().contains("classes/bard"));
         assertEquals(before, sheet.toString());
+        // No catalog folder at all: the entry cannot be found either.
+        assertThrows(SheetReferences.MissingReference.class, () -> SheetReferences.resolve(sheet, List.of()));
+        assertEquals(before, sheet.toString());
+    }
+
+    @Test
+    void removedLearnedFeatureLeavesTheCharacterWithItsSavedState() throws Exception {
+        // Saved with two learned features of the Bard; the GM then removed "Gift" from the entry in the catalog editor.
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"className":"Bard","hp":{"on":2,"slots":6},
+                 "usage":{"feat:Gift":{"used":1,"per":"rest"},"feat:Gift:roll":{"used":1,"per":"rest"},"feat:Song":{"used":1,"per":"rest"}},
+                 "resources":{"Gift/notes":2,"Song/notes":1},
+                 "automationState":{"version":1,"sources":{"feat-1":{"source":{"kind":"feature","name":"Gift"}},
+                   "feat-1/training:x":{"source":{"kind":"training","name":"X"}},
+                   "feat-2":{"source":{"kind":"feature","name":"Song"}}}},
+                 "features":[
+                  {"name":"Gift","instanceId":"feat-1","source":"Class feature - Bard","catalog":{"category":"classes",
+                   "id":"bard","featureId":"gift-id","values":{},"_storedFields":["text"]}},
+                  {"name":"Song","instanceId":"feat-2","source":"Class feature - Bard","catalog":{"category":"classes",
+                   "id":"bard","featureId":"song-id","values":{},"_storedFields":["text"]}},
+                  {"name":"Custom","source":"Custom","text":"Keep custom"}],
+                 "heritage":[],"loadout":[],"vault":[]}
+                """);
+        ObjectNode classes = (ObjectNode) MAPPER.readTree("""
+                {"category":"classes","entries":[{"id":"bard","name":"Bard","kind":"class","features":[
+                 {"name":"Song","text":"Sing.","_catalogFeatureId":"song-id"}]}]}
+                """);
+        var removed = SheetReferences.resolve(sheet, List.of(classes));
+        assertEquals(1, removed.size());
+        assertEquals("Gift", removed.get(0).feature());
+        assertEquals("Bard", removed.get(0).entryName());
+        assertEquals(List.of("Song", "Custom"), names(sheet));
+        assertEquals("Sing.", sheet.path("features").get(0).path("text").asText());
+        assertFalse(sheet.path("usage").has("feat:Gift"));
+        assertFalse(sheet.path("usage").has("feat:Gift:roll"));
+        assertTrue(sheet.path("usage").has("feat:Song"));
+        assertFalse(sheet.path("resources").has("Gift/notes"));
+        assertTrue(sheet.path("resources").has("Song/notes"));
+        JsonNode sources = sheet.path("automationState").path("sources");
+        assertFalse(sources.has("feat-1"));
+        assertFalse(sources.has("feat-1/training:x"));
+        assertTrue(sources.has("feat-2"));
+        assertEquals(2, sheet.path("hp").path("on").asInt());
+        // The catalog refresh that follows keeps the rest as it is and finds nothing more to remove.
+        List<RemovedFeatures.Removed> more = new java.util.ArrayList<>();
+        CatalogSheets.refresh(sheet, List.of(classes), null, more);
+        assertEquals(List.of(), more);
+        assertEquals(List.of("Song", "Custom"), names(sheet));
+    }
+
+    @Test
+    void removedLearnedFeatureStoredInFullLeavesTheCharacterOnRefresh() throws Exception {
+        // A learned row whose text was changed by hand is stored whole (no compact reference): the refresh drops it too.
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"usage":{"feat:Gift":{"used":1,"per":"rest"}},
+                 "features":[{"name":"Gift","instanceId":"feat-1","text":"My words","source":"Class feature - Bard",
+                   "origin":{"kind":"class","name":"Bard"},
+                   "catalog":{"category":"classes","id":"bard","featureId":"gift-id","values":{"name":"Gift","text":"Rules"}}}],
+                 "heritage":[]}
+                """);
+        ObjectNode classes = (ObjectNode) MAPPER.readTree("""
+                {"category":"classes","entries":[{"id":"bard","name":"Bard","kind":"class","features":[]}]}
+                """);
+        assertEquals(List.of(), SheetReferences.resolve(sheet, List.of(classes)));
+        List<RemovedFeatures.Removed> removed = new java.util.ArrayList<>();
+        CatalogSheets.refresh(sheet, List.of(classes), null, removed);
+        assertEquals(1, removed.size());
+        assertEquals(List.of(), names(sheet));
+        assertFalse(sheet.path("usage").has("feat:Gift"));
+    }
+
+    private static List<String> names(ObjectNode sheet) {
+        List<String> out = new java.util.ArrayList<>();
+        sheet.path("features").forEach(row -> out.add(row.path("name").asText()));
+        return out;
     }
 }

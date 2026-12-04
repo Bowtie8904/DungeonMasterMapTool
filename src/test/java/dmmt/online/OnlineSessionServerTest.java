@@ -1443,6 +1443,20 @@ class OnlineSessionServerTest {
         var second = patchSheet(cookie, "reference", patch, current.path("version").asText());
         assertEquals(200, second.statusCode(), second.body());
         assertEquals(409, patchSheet(cookie, "reference", patch, current.path("version").asText()).statusCode());
+        // The GM removes the learned feature from the entry (here: replaced by another one): the sheet still opens without it,
+        // and the player is told once in a whisper.
+        String kept = Files.readString(bard);
+        Files.writeString(bard, kept.replace("\"Check\"", "\"Other\""));
+        for (int read = 0; read < 2; read++) {
+            var withoutFeature = sheetRead(cookie, "reference");
+            assertEquals(200, withoutFeature.statusCode(), withoutFeature.body());
+            JsonNode sheet = MAPPER.readTree(withoutFeature.body()).path("sheet");
+            assertEquals(0, sheet.path("features").size(), sheet.toString());
+            assertEquals("Second save", sheet.path("notes").asText());
+        }
+        assertEquals(1, store.historyTail(campaign.getId(), 10).stream()
+                .filter(entry -> entry.path("text").asText().startsWith("Hero no longer has Check: the GM removed it from Bard.")).count());
+        Files.writeString(bard, kept);
         Files.delete(bard);
         var missing = sheetRead(cookie, "reference");
         assertEquals(500, missing.statusCode());

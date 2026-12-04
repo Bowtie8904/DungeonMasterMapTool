@@ -140,37 +140,52 @@ describe('entry parts in Basics', () => {
       expect(validateEntry(category, model.entry)).toEqual([]);
       expect(errors(model)).toEqual([]);
 
-      // Saved parts: a spell can be removed (after asking), a saved feature cannot.
+      // Saved parts can be removed too, after a confirmation that names them and, for a feature, says what characters lose.
       root = draw(model);
+      const first = String(names(model.entry, key)[0]);
+      await byFocus(root, `/${key}/0#remove`)!.click();
+      await settle();
+      const confirm = openDialog(body(), `Remove “${first}”?`)!;
       if (key === 'features') {
-        expect(byFocus(root, `/${key}/0#remove`)).toBeUndefined();
-        expect(root.text()).toContain('A saved feature cannot be removed here');
-      } else {
-        const first = String(names(model.entry, key)[0]);
-        await byFocus(root, `/${key}/0#remove`)!.click();
-        await settle();
-        await openDialog(body(), `Remove “${first}”?`)!.buttons('Keep it')[0].click();
-        await settle();
-        expect(names(model.entry, key)).toContain(first);
-        await byFocus(draw(model), `/${key}/0#remove`)!.click();
-        await settle();
-        await openDialog(body(), `Remove “${first}”?`)!.buttons('Remove it')[0].click();
-        await settle();
-        expect(names(model.entry, key)).not.toContain(first);
-        expect(validateEntry(category, model.entry)).toEqual([]);
-      }
+        expect(confirm.text()).toContain(`Characters who have “${first}” lose it the next time their sheet loads`);
+        expect(confirm.text()).toContain('its uses and anything else saved for it');
+      } else expect(confirm.text()).toContain('lose the spell from their card');
+      await confirm.buttons('Keep it')[0].click();
+      await settle();
+      expect(names(model.entry, key)).toContain(first);
+      const kept = parts(model.entry, key).slice(1).map((part, i) => featureIdentity(model.entry.id, part, i + 1));
+      await byFocus(draw(model), `/${key}/0#remove`)!.click();
+      await settle();
+      await openDialog(body(), `Remove “${first}”?`)!.buttons('Remove it')[0].click();
+      await settle();
+      expect(names(model.entry, key)).not.toContain(first);
+      expect(names(model.entry, key)).toHaveLength(n - 1);
+      expect(validateEntry(category, model.entry)).toEqual([]);
+      expect(errors(model)).toEqual([]);
+      // The saved features after it keep the identity characters link them by.
+      if (key === 'features') parts(model.entry, key).forEach((part, i) => expect(featureIdentity(model.entry.id, part, i)).toBe(kept[i]));
     });
   }
 
-  it('lets a feature added and saved no longer be removed', async () => {
+  it('warns about characters once a feature added has been saved', async () => {
     const loaded = sample('ancestries', atLeast('features', 2));
     const model = new EntryModel('ancestries', String(loaded.id), 'r', loaded);
     await draw(model).buttons('+ Add a feature')[0].click();
     model.set('/features/2/name', 'New');
     model.set('/features/2/text', 'Text.');
-    expect(byFocus(draw(model), '/features/2#remove')).toBeDefined();
+    const consequence = async () => {
+      await byFocus(draw(model), '/features/2#remove')!.click();
+      await settle();
+      const dialog = openDialog(body(), 'Remove “New”?')!;
+      const text = dialog.text();
+      await dialog.buttons('Keep it')[0].click();
+      await settle();
+      return text;
+    };
+    expect(await consequence()).toContain('no character has it yet');
     model.saved(model.toSave(), 'r2');
-    expect(byFocus(draw(model), '/features/2#remove')).toBeUndefined();
+    expect(await consequence()).toContain('Characters who have “New” lose it the next time their sheet loads');
+    expect(names(model.entry, 'features')).toContain('New');
   });
 
   it('gives a new subclass or class feature its kind, and a class feature a Hope or class choice', async () => {
