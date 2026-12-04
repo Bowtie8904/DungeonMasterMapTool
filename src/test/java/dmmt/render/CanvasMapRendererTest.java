@@ -100,10 +100,7 @@ class CanvasMapRendererTest {
                 var fresh = new CanvasMapRenderer(engine);
                 Canvas expectedCanvas = new Canvas(320, 240);
                 fresh.renderFogMaskLayer(expectedCanvas.getGraphicsContext2D(), project, 320, 240, camera, true);
-                var targetField = CanvasMapRenderer.class.getDeclaredField("fogTarget");
-                targetField.setAccessible(true);
-                org.junit.jupiter.api.Assertions.assertArrayEquals((float[]) targetField.get(fresh),
-                        (float[]) targetField.get(renderer), 1e-6f);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(fresh.fogPass.fogTarget, renderer.fogPass.fogTarget, 1e-6f);
                 var expected = transparentSnapshot(expectedCanvas).getPixelReader();
                 for (int y = 0; y < 240; y++) {
                     for (int x = 0; x < 320; x++) {
