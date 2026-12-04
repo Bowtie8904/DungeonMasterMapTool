@@ -1,5 +1,6 @@
 // Guided wizards: the Character Mancer (creation) and the Level-up guide. One decision per step, remembered on the sheet.
 
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { signed } from '../core/util/format';
 import { el } from '../core/dom';
 import { noticeDialog } from '../dialogs';
@@ -477,11 +478,11 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     if (data.transformations.length) {
       list.push({
         key: 'transformation', title: sharedText('mancer.step.transformation.title'), hint: sharedText('mancer.step.transformation.hint'),
-        problem: () => ch.transformation === 'Shapeshifter' && !ancestryFeatureChoices(data.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature) ? sharedText('mancer.step.transformation.problem') : null,
+        problem: () => transformationKeepsOneAncestryFeature(data.transformations, ch.transformation) && !ancestryFeatureChoices(data.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature) ? sharedText('mancer.step.transformation.problem') : null,
         side: () => transformationSide(data, ch.transformation ?? ''),
         render: (body, _t, redraw) => {
           body.append(transformationPicker(data, ch.transformation ?? '', (n) => { ch.transformation = n || undefined; redraw(); }));
-          if (ch.transformation === 'Shapeshifter') {
+          if (transformationKeepsOneAncestryFeature(data.transformations, ch.transformation)) {
             const choice = { ancestry: ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry, feature: ch.ancestryFeature ?? '' };
             body.append(ancestryPicker(data.ancestries, choice, () => { ch.ancestryFeature = choice.feature; redraw(); }));
           }
@@ -711,11 +712,11 @@ export async function openTransformation(host: HTMLElement, c: CharacterSheet, o
     host, heading: sharedText('mancer.transformation.heading'), finishLabel: sharedText('mancer.transformation.apply'),
     steps: () => [{
       key: 'transformation', title: sharedText('mancer.transformation.title'), hint: sharedText('mancer.transformation.hint'),
-      problem: () => chosen === 'Shapeshifter' && !ancestryFeatureChoices(data.ancestries, c.ancestry).some((f) => f.name === ancestry.feature) ? sharedText('mancer.step.transformation.problem') : null,
+      problem: () => transformationKeepsOneAncestryFeature(data.transformations, chosen) && !ancestryFeatureChoices(data.ancestries, c.ancestry).some((f) => f.name === ancestry.feature) ? sharedText('mancer.step.transformation.problem') : null,
       side: () => transformationSide(data, chosen),
       render: (body, _t, redraw) => {
         body.append(transformationPicker(data, chosen, (n) => { chosen = n; redraw(); }));
-        if (chosen === 'Shapeshifter') body.append(ancestryPicker(data.ancestries, ancestry, redraw));
+        if (transformationKeepsOneAncestryFeature(data.transformations, chosen)) body.append(ancestryPicker(data.ancestries, ancestry, redraw));
       },
     }],
     onFinish: () => { setTransformation(data, c, chosen, ancestry.feature); onDone(); },

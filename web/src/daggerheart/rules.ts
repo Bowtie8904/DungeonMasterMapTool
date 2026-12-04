@@ -1,6 +1,7 @@
 // Character creation and level-up rules (Daggerheart SRD 1.0). Pure functions over the compendium data and the sheet,
 // so the Character Mancer and the Level-up guide stay thin and the rules can be unit-tested without a DOM.
 
+import { keepsOneAncestryFeature, transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import {
   Advancement, AdvancementType, CharacterSheet, CreationChoices, Feature, LevelUpRecord, TRAIT_ORDER, TraitName, emptyCharacter, tierOf,
 } from './data';
@@ -45,7 +46,7 @@ const TRANSFORMATION_SOURCE = 'Transformation - ';
 /** Gives the character one transformation (or none for ''); a character can only have one, so any previous one is replaced. Its features are always active and are not domain cards. */
 export function setTransformation(d: RulesData, c: CharacterSheet, name: string, ancestryFeature = c.ancestryFeature): void {
   const entry = name ? d.transformations.find((e) => e.name === name) : undefined;
-  const single = entry?.features?.some((f) => replacesAncestry(f.automation));
+  const single = keepsOneAncestryFeature(entry);
   if (single && !ancestryFeatureChoices(d.ancestries, c.ancestry).some((f) => f.name === ancestryFeature)) throw new Error('Choose the ancestry feature to retain.');
   if (single || c.ancestryFeature) replaceAncestry(d.ancestries, c, c.ancestry, single ? ancestryFeature : undefined);
   if (c.transformation !== entry?.name) {
@@ -64,13 +65,7 @@ export function setTransformation(d: RulesData, c: CharacterSheet, name: string,
   if (c.mancer?.choices) c.mancer.choices.transformation = entry?.name;
 }
 
-/**
- * Whether a source's automation replaces the character's ancestry keeping one feature: a v2 `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start.
- */
-export function replacesAncestry(automation: Automation | undefined): boolean {
-  const v2 = (automation as { rules?: unknown } | undefined)?.rules;
-  return Array.isArray(v2) && JSON.stringify(v2).includes('"type":"replaceAncestry"');
-}
+export { replacesAncestry } from './ancestry-swap';
 
 export function ancestryFeatureChoices(entries: CompendiumEntry[], ancestry: string): Feature[] {
   const names = ancestry.split(' / ');
@@ -151,12 +146,12 @@ function creationEntries(d: RulesData, ch: CreationChoices): CompendiumEntry[] {
 }
 
 function wholeAncestry(d: RulesData, ch: CreationChoices): CompendiumEntry | undefined {
-  if (ch.transformation === 'Shapeshifter') return undefined;
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation)) return undefined;
   return !ch.ancestry2 || ch.ancestry2 === ch.ancestry ? d.ancestries.find((e) => e.name === ch.ancestry) : undefined;
 }
 
 function ancestryFeatures(d: RulesData, ch: CreationChoices) {
-  if (ch.transformation === 'Shapeshifter') return ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).filter((f) => f.name === ch.ancestryFeature);
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation)) return ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).filter((f) => f.name === ch.ancestryFeature);
   const first = d.ancestries.find((e) => e.name === ch.ancestry);
   const second = d.ancestries.find((e) => e.name === (ch.ancestry2 || ch.ancestry));
   return [first?.features?.[0], second?.features?.[1]];
@@ -290,7 +285,7 @@ export function creationProblems(d: RulesData, ch: CreationChoices): string[] {
   const stances = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [];
   if (stances.length) p.push(...stanceProblems(stances, ch.stances ?? [], 2, 1));
   if (!ch.ancestry || !ch.community) p.push('Choose an ancestry and a community.');
-  if (ch.transformation === 'Shapeshifter' && !ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature)) p.push('Choose the ancestry feature to retain.');
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation) && !ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature)) p.push('Choose the ancestry feature to retain.');
   if (!traitsValid(ch.traits)) p.push('Assign +2, +1, +1, 0, 0 and -1 to your six traits.');
   const primary = d.weapons.find((e) => e.name === ch.primary);
   const unarmed = creationUnarmedWeapon(d, ch);
@@ -326,7 +321,7 @@ function markSpellcast(c: CharacterSheet, trait?: string): void {
 export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: CharacterSheet): CharacterSheet {
   const itemProblems = creationItemProblems(d, ch);
   if (itemProblems.length) throw new Error(itemProblems.join(' '));
-  if (ch.transformation === 'Shapeshifter' && !ancestryFeatures(d, ch).length) throw new Error('Choose the ancestry feature to retain.');
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation) && !ancestryFeatures(d, ch).length) throw new Error('Choose the ancestry feature to retain.');
   const cardProblems = creationCardProblems(d, ch);
   if (!prev?.testingCharacter && cardProblems.length) throw new Error(cardProblems.join(' '));
   const experienceSelectionProblems = creationExperienceProblems(d, ch);

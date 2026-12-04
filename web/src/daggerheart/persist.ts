@@ -1,5 +1,6 @@
 // Loads and saves a character sheet on the host (one JSON file per actor).
 
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { featureOrigin } from './feature-origin';
 import { isObject } from '../core/util/json';
 import { acceptSheetVersion, getSheet, InventoryConflict, saveSheet, sheetVersion, useFeature, type CommittedSheetState, type FeatureRequest } from '../api';
@@ -158,7 +159,7 @@ export async function loadCharacter(actorId: string, actorName: string, onWarnin
     else {
       const data = await loadRulesData();
       const build = c.testingBuild ?? defaultTestingBuild(data);
-      if (build.transformation !== 'Shapeshifter' || build.ancestryFeature) applyTestingBuild(data, c, build);
+      if (!transformationKeepsOneAncestryFeature(data.transformations, build.transformation) || build.ancestryFeature) applyTestingBuild(data, c, build);
     }
   } else if (res.sheet) {
     try { await refreshCharacterAutomation(c); }

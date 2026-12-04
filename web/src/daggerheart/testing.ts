@@ -1,3 +1,4 @@
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { CharacterSheet, TestingBuild, TestingStage } from './data';
 import { cardFrom, CompendiumEntry } from './compendium';
 import { syncDerived } from './engine';
@@ -37,7 +38,7 @@ export function testingBuildProblems(d: RulesData, b: TestingBuild): string[] {
   }
   if (!b.ancestry || !d.communities.some((e) => e.name === b.community)) problems.push('Choose an ancestry and community.');
   if (b.transformation && !d.transformations.some((e) => e.name === b.transformation)) problems.push('Choose a valid transformation.');
-  if (b.transformation === 'Shapeshifter' && !ancestryFeatureChoices(d.ancestries, b.ancestry2 && b.ancestry2 !== b.ancestry ? `${b.ancestry} / ${b.ancestry2}` : b.ancestry).some((f) => f.name === b.ancestryFeature)) problems.push('Choose the ancestry feature to retain.');
+  if (transformationKeepsOneAncestryFeature(d.transformations, b.transformation) && !ancestryFeatureChoices(d.ancestries, b.ancestry2 && b.ancestry2 !== b.ancestry ? `${b.ancestry} / ${b.ancestry2}` : b.ancestry).some((f) => f.name === b.ancestryFeature)) problems.push('Choose the ancestry feature to retain.');
   return problems;
 }
 
