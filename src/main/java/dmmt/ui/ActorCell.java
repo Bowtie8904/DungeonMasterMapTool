@@ -15,8 +15,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeCell;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -66,6 +68,35 @@ final class ActorCell extends TreeCell<ActorItem> {
     ActorCell(PartyDock dock) {
         this.dock = dock;
         getStyleClass().add("party-cell");
+        layoutRow();
+        hoverActions = buildHoverActions();
+        root = new StackPane(row, hoverActions);
+        StackPane.setAlignment(hoverActions, Pos.TOP_RIGHT);
+        root.setMinWidth(0);
+        root.prefWidthProperty().bind(widthProperty().subtract(indent));
+        root.maxWidthProperty().bind(root.prefWidthProperty());
+
+        setOnDragDetected(this::startDrag);
+        setOnDragOver(e -> {
+            if (acceptsDrop(e.getDragboard())) e.acceptTransferModes(TransferMode.MOVE);
+            e.consume();
+        });
+        setOnDragEntered(e -> pseudoClassStateChanged(DROP_TARGET,
+                getItem() != null && acceptsDrop(e.getDragboard())));
+        setOnDragExited(e -> pseudoClassStateChanged(DROP_TARGET, false));
+        setOnDragDropped(this::drop);
+        setOnMouseClicked(e -> {
+            if (e.getButton() != MouseButton.PRIMARY || getItem() == null || getItem().actor() == null) return;
+            Campaign campaign = dock.campaigns.get();
+            if (campaign != null) dock.actions.selectActorToken(campaign, getItem().actor());
+            if (e.getClickCount() == 2) {
+                dock.actions.openSheet(campaign, getItem().actor());
+                e.consume();
+            }
+        });
+    }
+
+    private void layoutRow() {
         name.getStyleClass().add("party-name");
         name.setMinWidth(0);
         name.setMaxWidth(Double.MAX_VALUE);
@@ -80,7 +111,10 @@ final class ActorCell extends TreeCell<ActorItem> {
         text.setMinWidth(0);
         HBox.setHgrow(text, Priority.ALWAYS);
         row.setAlignment(Pos.CENTER_LEFT);
+    }
 
+    /** The locate and sheet buttons shown over an actor row while it is hovered. */
+    private HBox buildHoverActions() {
         Button place = Icons.button(MaterialDesignM.MAP_MARKER_RADIUS_OUTLINE, "Locate or place actor", () -> {
             if (getItem() != null && getItem().actor() != null) {
                 dock.actions.locateOrPlaceActor(dock.campaigns.get(), getItem().actor());
@@ -93,73 +127,56 @@ final class ActorCell extends TreeCell<ActorItem> {
         });
         place.getStyleClass().addAll("party-row-button", "party-row-place");
         sheet.getStyleClass().add("party-row-button");
-        hoverActions = new HBox(2, place, sheet);
-        hoverActions.setAlignment(Pos.CENTER_RIGHT);
-        hoverActions.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        hoverActions.visibleProperty().bind(hoverProperty().and(actorRow));
-        root = new StackPane(row, hoverActions);
-        StackPane.setAlignment(hoverActions, Pos.TOP_RIGHT);
-        root.setMinWidth(0);
-        root.prefWidthProperty().bind(widthProperty().subtract(indent));
-        root.maxWidthProperty().bind(root.prefWidthProperty());
+        HBox actions = new HBox(2, place, sheet);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        actions.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        actions.visibleProperty().bind(hoverProperty().and(actorRow));
+        return actions;
+    }
 
-        setOnDragDetected(e -> {
-            ActorItem item = getItem();
-            if (item == null || dock.campaigns.get() == null) return;
-            ClipboardContent content = new ClipboardContent();
-            Dragboard board;
-            if (item.actor() != null) {
-                board = startDragAndDrop(TransferMode.COPY_OR_MOVE);
-                content.put(OnlinePlayPanel.ACTOR, item.actor().getId());
-                SnapshotParameters params = new SnapshotParameters();
-                params.setFill(Color.TRANSPARENT);
-                board.setDragView(avatar.snapshot(params, null), AVATAR / 2, AVATAR / 2);
-            } else {
-                board = startDragAndDrop(TransferMode.MOVE);
-                content.put(ACTOR_FOLDER, item.folder());
-            }
-            board.setContent(content);
-            e.consume();
-        });
-        setOnDragOver(e -> {
-            if (acceptsDrop(e.getDragboard())) e.acceptTransferModes(TransferMode.MOVE);
-            e.consume();
-        });
-        setOnDragEntered(e -> pseudoClassStateChanged(DROP_TARGET,
-                getItem() != null && acceptsDrop(e.getDragboard())));
-        setOnDragExited(e -> pseudoClassStateChanged(DROP_TARGET, false));
-        setOnDragDropped(e -> {
-            boolean done = false;
-            if (acceptsDrop(e.getDragboard())) {
-                Campaign current = dock.campaigns.get();
-                String target = targetFolder();
-                Dragboard board = e.getDragboard();
-                if (board.hasContent(OnlinePlayPanel.ACTOR)) {
-                    Campaign.Actor actor = current.actor((String) board.getContent(OnlinePlayPanel.ACTOR));
-                    if (actor != null) {
-                        dock.treeMenu.moveActor(actor, target);
-                        done = true;
-                    }
-                } else if (board.hasContent(ACTOR_FOLDER)) {
-                    String folder = (String) board.getContent(ACTOR_FOLDER);
-                    dock.treeMenu.moveFolder(folder, OnlinePlayPanel.join(target, new ActorItem(folder, null).name()));
-                    if (!target.isEmpty()) dock.collapsedFolders.remove(target);
-                    dock.persist();
+    /** Drags an actor (onto the map or into a folder) or a folder (into another folder). */
+    private void startDrag(MouseEvent e) {
+        ActorItem item = getItem();
+        if (item == null || dock.campaigns.get() == null) return;
+        ClipboardContent content = new ClipboardContent();
+        Dragboard board;
+        if (item.actor() != null) {
+            board = startDragAndDrop(TransferMode.COPY_OR_MOVE);
+            content.put(OnlinePlayPanel.ACTOR, item.actor().getId());
+            SnapshotParameters params = new SnapshotParameters();
+            params.setFill(Color.TRANSPARENT);
+            board.setDragView(avatar.snapshot(params, null), AVATAR / 2, AVATAR / 2);
+        } else {
+            board = startDragAndDrop(TransferMode.MOVE);
+            content.put(ACTOR_FOLDER, item.folder());
+        }
+        board.setContent(content);
+        e.consume();
+    }
+
+    /** Moves the dropped actor or folder into the folder of this row. */
+    private void drop(DragEvent e) {
+        boolean done = false;
+        if (acceptsDrop(e.getDragboard())) {
+            Campaign current = dock.campaigns.get();
+            String target = targetFolder();
+            Dragboard board = e.getDragboard();
+            if (board.hasContent(OnlinePlayPanel.ACTOR)) {
+                Campaign.Actor actor = current.actor((String) board.getContent(OnlinePlayPanel.ACTOR));
+                if (actor != null) {
+                    dock.treeMenu.moveActor(actor, target);
                     done = true;
                 }
+            } else if (board.hasContent(ACTOR_FOLDER)) {
+                String folder = (String) board.getContent(ACTOR_FOLDER);
+                dock.treeMenu.moveFolder(folder, OnlinePlayPanel.join(target, new ActorItem(folder, null).name()));
+                if (!target.isEmpty()) dock.collapsedFolders.remove(target);
+                dock.persist();
+                done = true;
             }
-            e.setDropCompleted(done);
-            e.consume();
-        });
-        setOnMouseClicked(e -> {
-            if (e.getButton() != MouseButton.PRIMARY || getItem() == null || getItem().actor() == null) return;
-            Campaign campaign = dock.campaigns.get();
-            if (campaign != null) dock.actions.selectActorToken(campaign, getItem().actor());
-            if (e.getClickCount() == 2) {
-                dock.actions.openSheet(campaign, getItem().actor());
-                e.consume();
-            }
-        });
+        }
+        e.setDropCompleted(done);
+        e.consume();
     }
 
     private Label tag(String text) {
