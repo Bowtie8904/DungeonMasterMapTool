@@ -37,6 +37,25 @@ const DM_ROLLS = ['action', 'reaction', 'attack', 'spellcast', ...DAMAGE_TAGS, .
 /** Task Q3: effect-instance data (provenance and the Manual override's recorded deltas); see convertV1EffectInstance. */
 const INSTANCE_FIELDS = ['manualChanges', 'sourceActorId', 'sourceKey', 'unloadedWeapon'] as const;
 
+/**
+ * Task TX3c: the Elemental Aura: Earth party grant v1's host built in code (DruidEffects.earthGrant) and its effects-list reason,
+ * now declared by the Earth aura effect (`Effect.partyGrant`): an optional +1 on Strength rolls in the selection group
+ * `earth-aura`, so several auras never stack. A generator default (the converter writes it), never read at runtime.
+ */
+const PRE_TX3C_EARTH_GRANT: NonNullable<Effect['partyGrant']> = {
+  effect: {
+    key: 'Elemental Aura: Earth - Strength', name: 'Elemental Aura: Earth - Strength', kind: 'buff', duration: 'manual', stacking: 'replaceKey',
+    text: 'Select +1 Strength only while within Close range of the druid. Multiple Earth auras do not stack.',
+    automation: { rules: [{ id: 'option-strength', label: 'Earth aura: +1 Strength (within Close range)',
+      trigger: { type: 'roll', phase: 'before', on: 'trait:Strength', activation: 'optional', audience: 'self', scope: 'any' },
+      steps: [{ type: 'rollModifier', value: 1 }], description: 'Select only while within Close range of the granting druid.',
+      presentation: { mergeRollModifier: true, optionId: 'strength', selectionGroup: 'earth-aura' },
+      texts: { name: 'Elemental Aura: Earth - Strength', option: 'Earth aura: +1 Strength (within Close range)',
+        applied: 'Elemental Aura: Earth - Strength - Earth aura: +1 Strength (within Close range)' } }] },
+  },
+  dismiss: 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.',
+};
+
 /** Task I7: the effect v1's host stores for every `menacingReach` action (resolveWarlockAction names it so). */
 const MENACING_REACH = 'Menacing Reach';
 
@@ -5347,6 +5366,9 @@ class SourceConverter {
     const channel = `hasEffectTag(${JSON.stringify(`channel:${element}`)})`;
     effect.while = formula(effect.while === undefined ? channel
       : `(${typeof effect.while === 'object' ? effect.while.expr : String(effect.while)}) && ${channel}`);
+    // Task TX3c: v1's host gave the party its Earth aura bonus in code (DruidEffects.earthGrant, while a druid held both the Earth
+    // aura and the Earth channel); the aura effect now declares that grant, with the texts the host wrote.
+    if (aura && element === 'Earth') effect.partyGrant = structuredClone(PRE_TX3C_EARTH_GRANT);
     return { id: aura ? 'aura-benefit' : 'channel-benefit',
       trigger: { type: 'watch', condition: formula(aura ? `hasEffectTag("aura") && ${channel}` : channel), edge: 'enter' },
       steps: [{ type: 'applyEffect', effect }] };

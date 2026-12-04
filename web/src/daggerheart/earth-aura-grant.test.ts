@@ -1,11 +1,11 @@
-// Task M2: the host's Earth aura grant (DruidEffects.earthGrant) is a v2 effect instance: an optional +1 on Strength rolls in the
-// selection group `earth-aura`. The browser reads it as an ordinary v2 source (no v1 roll option is interpreted any more).
+// Task M2: the host's Earth aura grant (task TX3c: PartyGrants' copy of the aura effect's partyGrant) is a v2 effect instance: an
+// optional +1 on Strength rolls in the selection group `earth-aura`. The browser reads it as an ordinary v2 source (no v1 roll option is interpreted any more).
 import { describe, expect, it } from 'vitest';
 import { sheetSources } from '../automation-v2/dispatch';
 import { emptyCharacter } from './data';
 import { syncDerived, type ActiveEffect } from './engine';
 
-/** The instance DruidEffects.earthGrant("druid") writes (DruidEffectsTest checks the host side). */
+/** The instance PartyGrants writes for the druid's aura (DruidEffectsTest checks the host side). */
 const GRANT = {
   id: 'earth-aura-druid', key: 'Elemental Aura: Earth - Strength', name: 'Elemental Aura: Earth - Strength', kind: 'buff',
   stacking: 'replaceKey', text: 'Select +1 Strength only while within Close range of the druid. Multiple Earth auras do not stack.',
@@ -16,7 +16,8 @@ const GRANT = {
     // Task TX3a: the row's name and text and the applied label, as they were shown.
     texts: { name: 'Elemental Aura: Earth - Strength', option: 'Earth aura: +1 Strength (within Close range)',
       applied: 'Elemental Aura: Earth - Strength - Earth aura: +1 Strength (within Close range)' } }] },
-  until: 'manual', source: 'Elemental Aura: Earth', sourceActorId: 'druid', earthAuraGrant: true,
+  until: 'manual', source: 'Elemental Aura: Earth', sourceActorId: 'druid', partyGrantFrom: 'druid:Elemental Aura: Earth',
+  partyGrantDismiss: 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.',
 };
 
 describe('the Earth aura grant (task M2)', () => {

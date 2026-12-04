@@ -273,6 +273,13 @@ export interface Effect {
    */
   linked?: EffectLink;
   /**
+   * Task TX3c, a party grant (the Elemental Aura: Earth bonus, v1's host-built `DruidEffects` grant): while the holder carries this
+   * effect, the host gives every party character (the holder included) one copy of `effect` per holder, which they cannot remove
+   * (the effects list shows `dismiss` as the reason); it ends with this effect. Unlike `linked`, a copy is given again whenever it
+   * is missing and names this effect's source, not its source instance. The granted effect cannot grant another.
+   */
+  partyGrant?: { effect: Effect; dismiss: string };
+  /**
    * Task J5 (v1 `EffectDef.lockedHp`): the Hit Points this effect keeps marked (a whole number from 1 to 1000, or an expression
    * evaluated as the effect is applied). Together with permanently marked HP they are the floor every clear of HP stops at (the
    * healing floor), and the sheet does not let the holder dismiss the effect. Only with `duration: "rest"`: the next rest

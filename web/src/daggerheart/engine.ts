@@ -75,8 +75,17 @@ export interface ActiveEffect extends EffectDef {
   params?: Record<string, number | boolean | string>;
   hpMaintenance?: number;
   onlineCondition?: { tokenId?: string; id: string; iconId?: string };
-  /** The marker the host writes on its v2 Earth aura grant (DruidEffects.grant): the grant ends with the granting druid's aura. */
+  /**
+   * The marker of a copy the host gave before task TX3c (DruidEffects.earthGrant); the host replaces such a copy with a
+   * `partyGrant` copy on its next synchronization. Read only so a stored one stays unremovable until then.
+   */
   earthAuraGrant?: boolean;
+  /**
+   * Task TX3c: a party grant's copy (`Effect.partyGrant`, PartyGrants.java): the grant it follows (`<holder id>:<grant key>`) and
+   * the reason it cannot be removed, which the effects list shows. It ends with the holder's granting effect.
+   */
+  partyGrantFrom?: string;
+  partyGrantDismiss?: string;
   /**
    * Task I5: the reversal records of the permanent HP/Stress slot grants (`grant.record`) the host committed onto this permanent
    * effect: `slots` added and how much the track's `total` rose. Removing the effect in sheet edit mode reverses them.

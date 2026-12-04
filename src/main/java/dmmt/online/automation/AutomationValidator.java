@@ -1158,13 +1158,30 @@ final class AutomationValidator {
             JsonNode linked = effect.get("linked").get("effect");
             if (present(linked, "linked"))
                 throw reject(path + "/linked/effect/linked", "context", "A linked effect cannot grant another");
+            if (present(linked, "partyGrant"))
+                throw reject(path + "/linked/effect/partyGrant", "context", "A linked effect cannot grant another");
             if (present(linked, "bindings"))
                 throw reject(path + "/linked/effect/bindings", "context", "The host gives a linked effect without evaluating bindings");
             if (present(linked, "lockedHp") && linked.get("lockedHp").isObject())
                 throw reject(path + "/linked/effect/lockedHp", "context", "The host gives a linked effect without evaluating an expression");
             effect(linked, path + "/linked/effect", context);
         }
+        // Task TX3c: the host gives a party grant's effect as it is stored (no bindings or expressions), one level only.
+        if (Js.truthy(effect.get("partyGrant"))) {
+            JsonNode granted = effect.get("partyGrant").get("effect");
+            for (String field : List.of("linked", "partyGrant"))
+                if (Js.truthy(granted.get(field)))
+                    throw reject(path + "/partyGrant/effect/" + field, "context", PARTY_GRANT_NESTED);
+            if (present(granted, "bindings"))
+                throw reject(path + "/partyGrant/effect/bindings", "context", "The host gives a granted effect without evaluating bindings");
+            if (present(granted, "lockedHp") && granted.get("lockedHp").isObject())
+                throw reject(path + "/partyGrant/effect/lockedHp", "context", "The host gives a granted effect without evaluating an expression");
+            effect(granted, path + "/partyGrant/effect", context);
+        }
     }
+
+    /** Task TX3c: a party grant's effect cannot grant another (identical in validate.ts). */
+    static final String PARTY_GRANT_NESTED = "A granted effect cannot grant another";
 
     private ValueType value(JsonNode value, String path, Context context, ValueType expected) {
         ValueType target = expected instanceof OptionalType optional ? optional.inner() : expected;

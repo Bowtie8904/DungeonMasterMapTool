@@ -133,7 +133,9 @@ export const DEATH_MOVE_ACTION_CONTEXT = 'A death-move action (move) must be dir
 export const LIFE_WARD_CONTEXT = 'A lifeWard death move is declared by an effect, every other death-move kind by a source';
 /** Task Z1: an itemHolder link names the item its effect follows, and only it does. */
 export const LINKED_ITEM_CONTEXT = 'A link to the item holder names its item (item), and only such a link does';
-export const DEATH_MOVE_SHAPE = 'deathMove needs a kind (a death-move declaration) or a move (a death-move action)';
+/** Task TX3c: a party grant's effect cannot grant another (identical in the host's AutomationValidator). */
+export const PARTY_GRANT_NESTED = 'A granted effect cannot grant another';
+export const DEATH_MOVE_SHAPE ='deathMove needs a kind (a death-move declaration) or a move (a death-move action)';
 export const DEATH_MOVE_FIELDS = 'A death-move action (move) has no kind, moves, bonus, counter or texts';
 export const EXPIRY_CONTEXT = 'An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, '
   + 'stress, hope, armor or a resource of the source, and report steps without values';
@@ -1024,9 +1026,19 @@ class Validator {
         reject(`${path}/linked/${effect.linked.item === undefined ? 'to' : 'item'}`, 'context', LINKED_ITEM_CONTEXT);
       const linked = effect.linked.effect;
       if (linked.linked) reject(`${path}/linked/effect/linked`, 'context', 'A linked effect cannot grant another');
+      if (linked.partyGrant) reject(`${path}/linked/effect/partyGrant`, 'context', 'A linked effect cannot grant another');
       if (linked.bindings !== undefined) reject(`${path}/linked/effect/bindings`, 'context', 'The host gives a linked effect without evaluating bindings');
       if (typeof linked.lockedHp === 'object') reject(`${path}/linked/effect/lockedHp`, 'context', 'The host gives a linked effect without evaluating an expression');
       this.effect(linked, `${path}/linked/effect`, context);
+    }
+    // Task TX3c: the host gives a party grant's effect as it is stored (no bindings or expressions), one level only.
+    if (effect.partyGrant) {
+      const granted = effect.partyGrant.effect;
+      for (const field of ['linked', 'partyGrant'] as const)
+        if (granted[field]) reject(`${path}/partyGrant/effect/${field}`, 'context', PARTY_GRANT_NESTED);
+      if (granted.bindings !== undefined) reject(`${path}/partyGrant/effect/bindings`, 'context', 'The host gives a granted effect without evaluating bindings');
+      if (typeof granted.lockedHp === 'object') reject(`${path}/partyGrant/effect/lockedHp`, 'context', 'The host gives a granted effect without evaluating an expression');
+      this.effect(granted, `${path}/partyGrant/effect`, context);
     }
   }
 

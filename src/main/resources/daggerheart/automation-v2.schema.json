@@ -337,6 +337,11 @@
             }
           }
         },
+        "partyGrant": {
+          "description": "Task TX3c: while the holder carries this effect, the host gives every party character (the holder included) one copy of effect per holder, which they cannot remove (dismiss says why); it ends with this effect.",
+          "type": "object", "required": ["effect", "dismiss"], "additionalProperties": false,
+          "properties": { "effect": { "$ref": "#/$defs/effect" }, "dismiss": { "$ref": "#/$defs/label" } }
+        },
         "lockedHp": { "$ref": "#/$defs/positiveInteger" },
         "weapon": { "$ref": "#/$defs/effectWeapon" },
         "features": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/effectFeature" } },

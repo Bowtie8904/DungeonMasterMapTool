@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -14,32 +15,52 @@ import static org.junit.jupiter.api.Assertions.*;
 class DruidEffectsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    /** Task TX3c: the Earth aura effect the catalog's aura benefit applies, with its party grant (the aura's held instance). */
+    private static ObjectNode earthAura(String id) throws Exception {
+        JsonNode entry = MAPPER.readTree(java.nio.file.Path.of("dmmap-daggerheart", "classes", "druid-warden-of-the-elements-specialization.json").toFile());
+        for (JsonNode feature : entry.path("features"))
+            if (feature.path("automation").toString().contains("partyGrant")) {
+                ObjectNode definition = (ObjectNode) feature.path("automation").path("rules").get(0).path("steps").get(0).path("effect").deepCopy();
+                definition.put("id", id).put("until", definition.path("duration").asText()).put("source", feature.path("name").asText());
+                definition.remove("duration");
+                return definition;
+            }
+        throw new AssertionError("No party grant in the catalog");
+    }
+
     @Test
     void earthOptionsReachAllCharactersRemainOptionalAndEndWithSourceAura() throws Exception {
-        ObjectNode druid = (ObjectNode) MAPPER.readTree("""
-                {"effects":[{"name":"Channeling: Earth"},{"name":"Elemental Aura: Earth","requiresEffect":"Channeling: Earth"}]}
-                """);
+        ObjectNode druid = MAPPER.createObjectNode();
+        druid.putArray("effects").add(earthAura("aura-1"));
         ObjectNode ally = MAPPER.createObjectNode();
         ObjectNode offline = MAPPER.createObjectNode();
         Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         sheets.put("druid", druid); sheets.put("ally", ally); sheets.put("offline", offline);
-        DruidEffects.synchronizeEarth(sheets);
+        PartyGrants.synchronize(sheets);
         for (ObjectNode sheet : sheets.values()) {
             var grant = java.util.stream.StreamSupport.stream(sheet.path("effects").spliterator(), false)
-                    .filter(e -> e.path("earthAuraGrant").asBoolean()).findFirst().orElseThrow();
-            // Task M2: a v2 instance whose optional before-roll rule adds +1 to Strength rolls.
+                    .filter(e -> e.has(PartyGrants.FROM)).findFirst().orElseThrow();
+            // Task M2: a v2 instance whose optional before-roll rule adds +1 to Strength rolls; task TX3c: from the aura's data.
             var rule = grant.path("automation").path("rules").get(0);
             assertEquals(1, rule.path("steps").get(0).path("value").asInt());
             assertEquals("optional", rule.path("trigger").path("activation").asText());
             assertEquals("trait:Strength", rule.path("trigger").path("on").asText());
-            assertFalse(grant.has("rollOptions"));
-            assertFalse(grant.has("modifiers"));
+            assertEquals("Elemental Aura: Earth - Strength", grant.path("name").asText());
+            assertEquals("Elemental Aura: Earth", grant.path("source").asText());
+            assertEquals("druid", grant.path("sourceActorId").asText());
+            assertEquals("manual", grant.path("until").asText());
+            assertFalse(grant.has("duration"));
+            assertTrue(grant.path(PartyGrants.DISMISS).asText().startsWith("Ends automatically"));
         }
-        DruidEffects.synchronizeEarth(sheets);
+        PartyGrants.synchronize(sheets);
         assertEquals(1, ally.path("effects").size());
-        // The channel ends, and the aura with it (the v2 aura's `while`; v1's requiresEffect is read by no live path, task M2c).
+        // A copy the owner lost is given again while the grant is held.
+        ally.withArray("effects").removeAll();
+        PartyGrants.synchronize(sheets);
+        assertEquals(1, ally.path("effects").size());
+        // The aura ends (its while condition, with the channel): every copy ends with it.
         druid.withArray("effects").removeAll();
-        DruidEffects.synchronizeEarth(sheets);
+        PartyGrants.synchronize(sheets);
         assertEquals(0, druid.path("effects").size());
         assertEquals(0, ally.path("effects").size());
         assertEquals(0, offline.path("effects").size());
@@ -47,16 +68,41 @@ class DruidEffectsTest {
 
     @Test
     void onlyTheEndingCastersGrantIsRemoved() throws Exception {
-        ObjectNode first = (ObjectNode) MAPPER.readTree("""
-                {"effects":[{"name":"Channeling: Earth"},{"name":"Elemental Aura: Earth","requiresEffect":"Channeling: Earth"}]}
-                """);
+        ObjectNode first = MAPPER.createObjectNode();
+        first.putArray("effects").add(earthAura("aura-1"));
         ObjectNode second = first.deepCopy();
         Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("first", first, "second", second));
-        DruidEffects.synchronizeEarth(sheets);
+        PartyGrants.synchronize(sheets);
         first.withArray("effects").removeAll();
-        DruidEffects.synchronizeEarth(sheets);
+        PartyGrants.synchronize(sheets);
         assertEquals(1, first.path("effects").size());
         assertEquals("second", first.path("effects").get(0).path("sourceActorId").asText());
+    }
+
+    /** Task TX3c: no effect is found by its name: a held effect named like the aura grants nothing without its partyGrant. */
+    @Test
+    void namesGrantNothingAndPreTx3cCopiesAreReplacedFromData() throws Exception {
+        ObjectNode druid = (ObjectNode) MAPPER.readTree("""
+                {"effects":[{"name":"Channeling: Earth"},{"name":"Elemental Aura: Earth"}]}
+                """);
+        ObjectNode ally = (ObjectNode) MAPPER.readTree("""
+                {"effects":[{"id":"earth-aura-druid","name":"Elemental Aura: Earth - Strength","sourceActorId":"druid","earthAuraGrant":true}]}
+                """);
+        Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("druid", druid, "ally", ally));
+        PartyGrants.synchronize(sheets);
+        assertEquals(0, ally.path("effects").size());
+        assertEquals(2, druid.path("effects").size());
+        // An aura applied before its definition declared the grant takes it from the catalog copy on hydration.
+        ObjectNode stored = earthAura("aura-1");
+        JsonNode grant = stored.remove("partyGrant");
+        druid.withArray("effects").removeAll().add(stored);
+        ObjectNode catalog = MAPPER.createObjectNode();
+        catalog.putArray("rules").addObject().putArray("steps").addObject().put("type", "applyEffect")
+                .set("effect", earthAura("definition").put("duration", "rest"));
+        PartyGrants.migrateStored(druid, name -> "Elemental Aura: Earth".equals(name) ? catalog : null);
+        assertEquals(grant, druid.path("effects").get(0).path("partyGrant"));
+        PartyGrants.synchronize(sheets);
+        assertEquals(1, ally.path("effects").size());
     }
 
     @Test

@@ -782,6 +782,8 @@ public final class OnlineSessionServer {
         HostCatalog.Snapshot snapshot = catalogs();
         snapshot.refresh(sheet, previous);
         preferCatalogCopies(sheet, snapshot);
+        // Task TX3c: an effect applied before its definition declared its party grant takes it from the catalog copy.
+        PartyGrants.migrateStored(sheet, snapshot::automation);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
                 if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())
@@ -4996,7 +4998,9 @@ public final class OnlineSessionServer {
         Set<String> disabledAppliers = new java.util.HashSet<>();
         for (Campaign.Actor actor : campaign.getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
         LinkedGrants.reconcileSourceEffects(party, disabledAppliers);
-        DruidEffects.synchronizeEarth(party);
+        party.values().forEach(DruidEffects::normalize);
+        // Task TX3c: party grants (the Elemental Aura: Earth bonus) are the held effects' partyGrant data.
+        PartyGrants.synchronize(party);
         Map<String, ObjectNode> warriors = new java.util.LinkedHashMap<>(party);
         for (Campaign.Actor actor : campaign.getActors())
             if (!actor.isDisabled() && !warriors.containsKey(actor.getId()) && store.loadSheet(campaign.getId(), actor.getId()) != null)

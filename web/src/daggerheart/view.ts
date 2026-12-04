@@ -1664,12 +1664,14 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       // A v1 Vitality effect and (task I5) any v2 permanent effect are removed only in edit mode, which reverses their grants.
       const vitality = isVitalityEffect(e) || isPermanentEffect(e);
       const weaponBuff = e.id === GENERATED_WEAPON_EFFECT;
-      dismiss.disabled = !!e.dmManaged || !!e.lockedHp || !!e.earthAuraGrant || weaponBuff || (manual || vitality) && !canEdit();
+      const partyGrant = !!e.partyGrantFrom || !!e.earthAuraGrant;
+      dismiss.disabled = !!e.dmManaged || !!e.lockedHp || partyGrant || weaponBuff || (manual || vitality) && !canEdit();
       if (e.dmManaged) dismiss.title = 'Only the DM can remove this effect.';
       if (weaponBuff) dismiss.title = `Ends when ${e.source ?? 'the generated weapon'} is no longer your only active weapon.`;
       if (manual && !canEdit()) dismiss.title = 'Enable edit mode to remove the manual adjustments.';
       if (vitality && !canEdit()) dismiss.title = `Enable edit mode to remove ${e.name} and reverse its benefits.`;
-      if (e.earthAuraGrant) dismiss.title = 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.';
+      // Task TX3c: a party grant's copy says why by its grant's `dismiss` text.
+      if (e.partyGrantDismiss) dismiss.title = e.partyGrantDismiss;
       if (e.lockedHp) dismiss.title = 'This HP lock ends only when you rest.';
       dismiss.addEventListener('click', () => {
         if (e.dmManaged || weaponBuff || (manual || vitality) && !canEdit()) return;
