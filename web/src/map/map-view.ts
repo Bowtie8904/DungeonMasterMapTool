@@ -4,7 +4,7 @@ import { FogState, FogVisibilityArea } from '../fogstate';
 import { TokenMotion } from '../motion';
 import { stopAtObstacle } from '../movement';
 import { LIGHT_FALLOFF_STOPS, lightActive, lightFalloff, lightMapScaleFor, rasterLightTint, rasterShapeGlow, TintEnvironment, TintScratch } from '../lighting';
-import { Door, GameState, IndoorData, Measurement, Overlay, TextBoxState, Token } from '../protocol';
+import { Door, GameState, IndoorData, Measurement, Overlay, Token } from '../protocol';
 import { DrawMode, DrawingStyle, MapTool, drawingBounds, drawingHit, drawingId, measurementBounds, measurementHit, measurementLabel, measurementPath, ownsDrawing, resizeDrawing, translateDrawing } from '../tools';
 import {
   blockingSegments,
@@ -16,13 +16,18 @@ import {
   Polygon,
 } from '../vision';
 import { applyWeatherConfig, drawWeather, flashStyle, lightningFlash, weatherIndoors, weatherKind } from '../weather';
-import { conditionIconId, conditionIconUrl } from '../conditions';
-import { drawTokenResources, type TokenResources } from '../token-resources';
+import type { TokenResources } from '../token-resources';
 import { isAnyKey, isKey, keyOf } from '../keys';
 import { Camera, Viewport } from './camera';
-import { cssColor, parseCssColor, shade, withAlpha, withAlphaValue } from './colors';
+import { parseCssColor, withAlpha } from './colors';
 import { ImageCache } from './image-cache';
+import { drawDoorBadge } from './layers/doors';
+import { drawFog } from './layers/fog';
+import { drawGrid } from './layers/grid';
 import { MapImageLayer } from './layers/map-images';
+import { drawPings } from './layers/pings';
+import { drawTexts } from './layers/texts';
+import { drawOwnTokenResources, drawTokens, drawTokenSelection } from './layers/tokens';
 
 const AMBIENT_SIGHT_TILES = 40;
 const MIN_FRAME_MS = 33;
@@ -1035,7 +1040,7 @@ export class MapView {
     this.mapImages.draw(ctx, s);
 
     this.textureActive = this.animatedTextures && (s.overlays ?? []).some((o) => o.tile && (o.layers ?? []).some((l) => l[0] !== 0 || l[1] !== 0 || l[4] > 0));
-    if (s.view?.showGrid === true) this.drawGrid(ctx, ppc, s.view?.gridOpacity ?? 0.08);
+    if (s.view?.showGrid === true) drawGrid(ctx, this.viewport, ppc, s.view?.gridOpacity ?? 0.08);
     if (s.view?.fogEnabled === false || !this.fog.grid) this.drawDoors(ctx, s);
     this.drawFloorOverlays(ctx, s);
     this.drawTokens(ctx, s, ppc);
@@ -1098,20 +1103,6 @@ export class MapView {
     ctx.restore();
   }
 
-  private drawOwnTokenResources(ctx: CanvasRenderingContext2D, s: GameState): void {
-    if (!this.showResources || this.resources.size === 0) return;
-    for (const t of s.tokens) {
-      const values = t.actorId ? this.resources.get(t.actorId) : undefined;
-      if (!values || !this.isMine(t)) continue;
-      const pos = this.shown.get(t.id) ?? t;
-      ctx.save();
-      ctx.translate(pos.x, pos.y);
-      ctx.scale(1 / this.cam.scale, 1 / this.cam.scale);
-      drawTokenResources(ctx, values, t.sizeTiles * s.grid.pixelsPerCell * this.cam.scale);
-      ctx.restore();
-    }
-  }
-
   private drawToolAnnotations(ctx: CanvasRenderingContext2D, s: GameState): void {
     ctx.save();
     this.viewport.world(ctx);
@@ -1132,10 +1123,12 @@ export class MapView {
     }
     for (const t of s.tokens) {
       if (this.selectedTokens.has(t.id) && this.isMine(t)) {
-        this.drawTokenSelection(ctx, t, s.grid.pixelsPerCell, !this.paused);
+        drawTokenSelection(ctx, t, s.grid.pixelsPerCell, !this.paused, this.cam.scale, this.rotation);
       }
     }
-    this.drawOwnTokenResources(ctx, s);
+    if (this.showResources && this.resources.size > 0) {
+      drawOwnTokenResources(ctx, s, this.resources, { shown: this.shown, scale: this.cam.scale, isMine: (t) => this.isMine(t) });
+    }
     if (this.marquee) {
       const { start, end } = this.marquee;
       ctx.fillStyle = '#80d8ff18'; ctx.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
@@ -1145,7 +1138,7 @@ export class MapView {
       const g = this.group, dx = g.end.x - g.start.x, dy = g.end.y - g.start.y;
       for (const o of g.shapes) this.drawOverlay(ctx, translateDrawing(o, dx, dy), s.grid.pixelsPerCell);
       for (const t of g.tokens) {
-        this.drawTokenSelection(ctx, { ...t, ...this.movementPosition(t, t.x + dx, t.y + dy) }, s.grid.pixelsPerCell, false);
+        drawTokenSelection(ctx, { ...t, ...this.movementPosition(t, t.x + dx, t.y + dy) }, s.grid.pixelsPerCell, false, this.cam.scale, this.rotation);
       }
       for (const m of g.measures) {
         measurementPath(ctx, { ...m, x1: m.x1 + dx, y1: m.y1 + dy, x2: m.x2 + dx, y2: m.y2 + dy }); ctx.stroke();
@@ -1277,26 +1270,6 @@ export class MapView {
     c.restore();
   }
 
-  private drawGrid(ctx: CanvasRenderingContext2D, ppc: number, opacity: number): void {
-    if (ppc * this.cam.scale < 8) return;
-    const x0 = -this.cam.x / this.cam.scale;
-    const y0 = -this.cam.y / this.cam.scale;
-    const x1 = x0 + this.viewport.width / this.cam.scale;
-    const y1 = y0 + this.viewport.height / this.cam.scale;
-    ctx.strokeStyle = `rgba(255,255,255,${opacity})`;
-    ctx.lineWidth = 1 / this.cam.scale;
-    ctx.beginPath();
-    for (let x = Math.floor(x0 / ppc) * ppc; x <= x1; x += ppc) {
-      ctx.moveTo(x, y0);
-      ctx.lineTo(x, y1);
-    }
-    for (let y = Math.floor(y0 / ppc) * ppc; y <= y1; y += ppc) {
-      ctx.moveTo(x0, y);
-      ctx.lineTo(x1, y);
-    }
-    ctx.stroke();
-  }
-
   private drawDoors(ctx: CanvasRenderingContext2D, s: GameState): void {
     for (const d of s.doors) {
       if (!this.portalVisible(d, s)) continue;
@@ -1310,152 +1283,14 @@ export class MapView {
     return this.fog.hasUncoveredCircle((d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, 12 / this.cam.scale);
   }
 
-  private drawTokenSelection(ctx: CanvasRenderingContext2D, t: Token, ppc: number, handle: boolean): void {
-    const r = t.sizeTiles * ppc / 2;
-    const angle = this.rotation?.tokenId === t.id ? this.rotation.angle : t.rotationDeg ?? 0;
-    ctx.save();
-    ctx.translate(t.x, t.y); ctx.rotate(angle * Math.PI / 180);
-    ctx.strokeStyle = '#eeeeee'; ctx.lineWidth = 1.5 / this.cam.scale;
-    ctx.setLineDash([5 / this.cam.scale, 4 / this.cam.scale]);
-    ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.setLineDash([]);
-    if (handle) {
-      const y = -r - 24 / this.cam.scale;
-      ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, y); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, y, 5 / this.cam.scale, 0, Math.PI * 2);
-      ctx.fillStyle = '#eeeeee'; ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  /** Screen-sized door/window badge: closed shows a shut panel, open shows an ajar one. */
   private drawBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string, window: boolean, open: boolean): void {
-    const k = 1 / this.cam.scale;
-    const r = 11 * k;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(k, k);
-    ctx.beginPath();
-    ctx.arc(0, 0, 11, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(26,26,31,0.88)';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.lineJoin = 'round';
-    if (window) {
-      ctx.strokeRect(-5, -5, 10, 10);
-      ctx.beginPath();
-      if (open) {
-        ctx.moveTo(-5, -5);
-        ctx.lineTo(-8, -2);
-        ctx.lineTo(-8, 8);
-        ctx.lineTo(-5, 5);
-      } else {
-        ctx.moveTo(0, -5);
-        ctx.lineTo(0, 5);
-        ctx.moveTo(-5, 0);
-        ctx.lineTo(5, 0);
-      }
-      ctx.stroke();
-    } else if (open) {
-      ctx.strokeRect(-5, -6, 10, 12);
-      ctx.beginPath();
-      ctx.moveTo(-5, -6);
-      ctx.lineTo(3, -4);
-      ctx.lineTo(3, 8);
-      ctx.lineTo(-5, 6);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      ctx.strokeRect(-5, -6, 10, 12);
-      ctx.beginPath();
-      ctx.arc(2, 1, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    void r;
+    drawDoorBadge(ctx, this.cam.scale, cx, cy, color, window, open);
   }
 
   private drawTokens(ctx: CanvasRenderingContext2D, s: GameState, ppc: number): void {
-    const fogOn = this.fog.grid !== null && this.state?.view?.fogEnabled !== false;
-    for (const t of s.tokens) {
-      const mine = this.isMine(t);
-      if (!mine && fogOn && !this.fog.isVisibleOrRevealed(t.x, t.y)) continue;
-      const pos = this.shown.get(t.id) ?? t;
-      const diameter = t.sizeTiles * ppc;
-      const r = diameter / 2;
-      const color = t.color ?? '#5599CC';
-      const square = t.shape === 'square';
-      const border = t.border !== false;
-      ctx.save();
-      ctx.translate(pos.x, pos.y);
-      const rotation = this.rotation?.tokenId === t.id ? this.rotation.angle : t.rotationDeg ?? 0;
-      ctx.rotate(rotation * Math.PI / 180);
-      ctx.beginPath();
-      if (square) ctx.rect(-r, -r, diameter, diameter);
-      else ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.save();
-      ctx.clip();
-      if (border) {
-        ctx.fillStyle = shade(color, 0.49);
-        ctx.fillRect(-r, -r, diameter, diameter);
-      }
-      const img = t.image ? this.images.image(t.image) : null;
-      if (img && img.complete && img.naturalWidth > 0) {
-        // The token image is already the stored crop; the desktop draws it whole into the token box.
-        ctx.drawImage(img, -r, -r, diameter, diameter);
-      } else if (!t.image) {
-        ctx.fillStyle = shade(color, 1 / 0.7);
-        ctx.beginPath();
-        ctx.ellipse(0, -diameter * 0.16, diameter * 0.14, diameter * 0.14, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(0, diameter * 0.305, diameter * 0.31, diameter * 0.275, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-      if (border) {
-        ctx.lineWidth = Math.max(2, diameter * 0.055);
-        ctx.strokeStyle = color;
-        if (square) ctx.strokeRect(-r + 1, -r + 1, diameter - 2, diameter - 2);
-        else {
-          ctx.beginPath();
-          ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-      if (t.defeated) {
-        const half = diameter * 0.4;
-        ctx.save();
-        ctx.translate(pos.x, pos.y);
-        ctx.lineCap = 'round';
-        for (const [width, style] of [[Math.max(3, diameter * 0.12), 'rgba(0,0,0,0.75)'], [Math.max(2, diameter * 0.07), '#e53935']] as const) {
-          ctx.lineWidth = width;
-          ctx.strokeStyle = style;
-          ctx.beginPath();
-          ctx.moveTo(-half, -half);
-          ctx.lineTo(half, half);
-          ctx.moveTo(-half, half);
-          ctx.lineTo(half, -half);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      const conditions = t.conditions ?? [];
-      const badge = 18 / this.cam.scale;
-      conditions.slice(0, 5).forEach((condition, index) => {
-        const x = pos.x + r - badge / 2;
-        const y = pos.y - r + badge / 2 + index * badge * 0.9;
-        const image = this.images.image(conditionIconUrl(conditionIconId(condition.type, condition.iconId)));
-        if (image.complete && image.naturalWidth > 0) {
-          ctx.drawImage(image, x - badge / 2, y - badge / 2, badge, badge);
-        }
-      });
-    }
+    drawTokens(ctx, s, ppc, { images: this.images, fog: this.fog, shown: this.shown, rotation: this.rotation,
+      fogOn: this.fog.grid !== null && this.state?.view?.fogEnabled !== false, scale: this.cam.scale,
+      isMine: (t) => this.isMine(t) });
   }
   private flickerOf(s: GameState, l: { id: string; flicker?: { strength: number; speed: number } }): number {
     if (!l.flicker || s.lighting.flicker === false || !this.flickerEnabled) return 0;
@@ -1747,67 +1582,7 @@ export class MapView {
   }
 
   private drawTexts(ctx: CanvasRenderingContext2D, s: GameState): void {
-    for (const box of s.texts ?? []) this.drawText(ctx, box);
-  }
-
-  private drawText(ctx: CanvasRenderingContext2D, box: TextBoxState): void {
-    const pad = 12;
-    const lineW = box.border && withAlphaValue(box.border) > 0 ? 6 : 0;
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(box.x + lineW / 2, box.y + lineW / 2, box.width - lineW, box.height - lineW, 12);
-    if (withAlphaValue(box.background) > 0) {
-      ctx.fillStyle = cssColor(box.background);
-      ctx.fill();
-    }
-    if (lineW > 0) {
-      ctx.lineWidth = lineW;
-      ctx.strokeStyle = cssColor(box.border);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.rect(box.x, box.y, box.width, box.height);
-    ctx.clip();
-    ctx.textBaseline = 'alphabetic';
-    // Lay the runs out line by line, wrapping on spaces within the inner width.
-    const inner = box.width - pad * 2;
-    const lines: Array<{ parts: Array<{ text: string; size: number; color: string; w: number }>; h: number }> = [];
-    let cur = { parts: [] as Array<{ text: string; size: number; color: string; w: number }>, h: 0 };
-    let x = 0;
-    const flush = (): void => {
-      lines.push(cur);
-      cur = { parts: [], h: 0 };
-      x = 0;
-    };
-    for (const run of box.runs) {
-      ctx.font = `${run.size}px sans-serif`;
-      const paragraphs = run.text.split('\n');
-      paragraphs.forEach((para, pi) => {
-        if (pi > 0) flush();
-        for (const word of para.split(/(?<= )/)) {
-          const w = ctx.measureText(word).width;
-          if (x + w > inner && x > 0) flush();
-          cur.parts.push({ text: word, size: run.size, color: run.color, w });
-          cur.h = Math.max(cur.h, run.size * 1.2);
-          x += w;
-        }
-      });
-    }
-    flush();
-    const total = lines.reduce((a, l) => a + (l.h || 0), 0);
-    let y = box.y + pad + Math.max(0, (box.height - pad * 2 - total) / 2);
-    for (const line of lines) {
-      let px = box.x + pad;
-      const h = line.h || 0;
-      for (const p of line.parts) {
-        ctx.font = `${p.size}px sans-serif`;
-        ctx.fillStyle = cssColor(p.color);
-        ctx.fillText(p.text, px, y + h * 0.8);
-        px += p.w;
-      }
-      y += h;
-    }
-    ctx.restore();
+    drawTexts(ctx, s);
   }
 
   private indoorMaps(ind: IndoorData, darkness: number, tint: number[]): { ambient: HTMLCanvasElement; inside: HTMLCanvasElement; flags: Uint8Array } {
@@ -2075,56 +1850,10 @@ export class MapView {
   }
 
   private drawPings(ctx: CanvasRenderingContext2D, s: GameState): void {
-    const now = this.serverNow();
-    const cfg = s.view?.ping;
-    this.pingActive = false;
-    if (!cfg) return;
-    for (const p of s.pings ?? []) {
-      const progress = (now - p.startMs) / p.durationMs;
-      if (progress < 0 || progress >= 1) continue;
-      this.pingActive = true;
-      const x = this.cam.x + p.x * this.cam.scale;
-      const y = this.cam.y + p.y * this.cam.scale;
-      const radius = cfg.startRadius + cfg.grow * progress;
-      ctx.save();
-      this.viewport.screen(ctx);
-      ctx.strokeStyle = withAlpha(cfg.color, 1 - progress);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = withAlpha(cfg.color, (1 - progress) * 0.7);
-      ctx.beginPath();
-      ctx.arc(x, y, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    this.pingActive = drawPings(ctx, s, this.viewport, this.serverNow());
   }
 
   private drawFog(ctx: CanvasRenderingContext2D, s: GameState): void {
-    const grid = this.fog.grid;
-    const v = s.view;
-    if (v?.fogEnabled === false) return;
-    const soft = v?.fogSoftness ?? 0;
-    const bmp = this.fog.bitmap({
-      softCells: grid && soft > 0 ? (soft * s.grid.pixelsPerCell * 0.5) / grid.cellSize : 0,
-      fade: v?.fogFade ? { reveal: v.fogRevealSeconds ?? 0.5, hide: v.fogHideSeconds ?? 0.5 } : undefined,
-      nowMs: performance.now(),
-      visibilityAreas: this.fogVisibilityAreas,
-    });
-    if (!grid || !bmp) return;
-    ctx.save();
-    this.viewport.world(ctx);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bmp, grid.originX, grid.originY, grid.cols * grid.cellSize, grid.rows * grid.cellSize);
-    // outside the fog grid nothing is known
-    const big = 1e7;
-    ctx.beginPath();
-    ctx.rect(-big, -big, big * 2, big * 2);
-    ctx.rect(grid.originX, grid.originY, grid.cols * grid.cellSize, grid.rows * grid.cellSize);
-    ctx.fillStyle = '#000';
-    ctx.fill('evenodd');
-    ctx.restore();
+    drawFog(ctx, s, this.viewport, this.fog, this.fogVisibilityAreas);
   }
 }
