@@ -109,7 +109,6 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
     - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)\
   3. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
     - Class <dmmt.remote.RemoteAudio$Client> implements interface <dmmt.audio.AudioRemoteBackend> in (RemoteAudio.java:0)\
@@ -169,7 +168,6 @@ Cycle detected: Slice audio -> \
     - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
     - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)\
   3. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
@@ -289,7 +287,6 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.IndoorLighting.lightActive(dmmt.lighting.TimeOfDayPreset, double, double)> calls method <dmmt.render.PerformanceMode.indoorDarkness()> in (IndoorLighting.java:60)\
     - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.render.PerformanceMode.daylightThroughOpenings()> in (IndoorLighting.java:71)\
   2. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   3. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
@@ -439,7 +436,6 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
     - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)\
   3. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
@@ -539,7 +535,6 @@ Cycle detected: Slice online -> \
     - Method <dmmt.online.AssetRegistry.registerPyramid(java.nio.file.Path, dmmt.render.ImagePyramidBuilder$Meta)> calls method <dmmt.render.ImagePyramidBuilder$Meta.height()> in (AssetRegistry.java:127)\
     (46 further dependencies have been omitted...)\
   2. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   3. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
@@ -633,7 +628,6 @@ Cycle detected: Slice online -> \
     - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
     - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)\
   3. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)\
   4. Dependencies of Slice remote\
     - Method <dmmt.remote.RemoteActorLights$Editor.set(java.lang.String, dmmt.online.Campaign$ActorLightSettings, dmmt.online.Campaign$ActorLightSettings)> has parameter of type <dmmt.online.Campaign$ActorLightSettings> in (RemoteActorLights.java:0)\
@@ -643,11 +637,10 @@ Cycle detected: Slice remote -> \
                 Slice render -> \
                 Slice remote\
   1. Dependencies of Slice remote\
-    - Method <dmmt.remote.RemoteTokens.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> calls method <dmmt.render.TokenArt.cacheRemoteImage(java.lang.String, javafx.scene.image.Image)> in (RemoteTokens.java:268)\
-    - Method <dmmt.remote.RemoteTokens$Prepared.acceptArtwork()> calls method <dmmt.render.TokenArt.registerRemoteImage(java.lang.String)> in (RemoteTokens.java:442)\
-    - Method <dmmt.remote.RemoteTokens$Prepared.acceptArtwork()> references method <dmmt.render.TokenArt.cacheRemoteImage(java.lang.String, javafx.scene.image.Image)> in (RemoteTokens.java:443)\
+    - Method <dmmt.remote.RemoteTokens.execute(java.lang.String, com.fasterxml.jackson.databind.JsonNode)> calls method <dmmt.render.TokenArt.cacheRemoteImage(java.lang.String, javafx.scene.image.Image)> in (RemoteTokens.java:269)\
+    - Method <dmmt.remote.RemoteTokens$Prepared.acceptArtwork()> calls method <dmmt.render.TokenArt.registerRemoteImage(java.lang.String)> in (RemoteTokens.java:443)\
+    - Method <dmmt.remote.RemoteTokens$Prepared.acceptArtwork()> references method <dmmt.render.TokenArt.cacheRemoteImage(java.lang.String, javafx.scene.image.Image)> in (RemoteTokens.java:444)\
   2. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)
 Cycle detected: Slice remote -> \
                 Slice service -> \
@@ -683,7 +676,6 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
     - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)\
   3. Dependencies of Slice render\
-    - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)
 Cycle detected: Slice render -> \
                 Slice service -> \

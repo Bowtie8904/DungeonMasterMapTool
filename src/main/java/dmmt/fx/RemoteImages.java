@@ -1,6 +1,7 @@
-package dmmt.remote;
+package dmmt.fx;
 
 import dmmt.log.Log;
+import dmmt.remote.RemoteHandouts;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;

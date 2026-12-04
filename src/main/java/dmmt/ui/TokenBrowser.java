@@ -4,7 +4,7 @@ import dmmt.fx.Icons;
 import dmmt.log.Log;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.render.TokenArt;
-import dmmt.remote.RemoteImages;
+import dmmt.fx.RemoteImages;
 import dmmt.remote.RemoteOperations;
 import dmmt.remote.RemoteTokens;
 import dmmt.service.TokenLibraryService;

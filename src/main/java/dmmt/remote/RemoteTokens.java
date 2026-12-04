@@ -3,6 +3,7 @@ package dmmt.remote;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.fx.RemoteImages;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject.TokenShape;
 import dmmt.render.TokenArt;

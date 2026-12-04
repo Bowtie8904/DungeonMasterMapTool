@@ -360,7 +360,7 @@ final class RemoteLibrarySource implements LibrarySource {
                 return (Image)null;
             try
             {
-                return dmmt.remote.RemoteImages.read(path, true, 256);
+                return dmmt.fx.RemoteImages.read(path, true, 256);
             }
             catch (IOException failure)
             {

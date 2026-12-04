@@ -5,7 +5,7 @@ import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject.TokenShape;
 import dmmt.render.TokenArt;
 import dmmt.service.TokenLibraryService;
-import dmmt.remote.RemoteImages;
+import dmmt.fx.RemoteImages;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.scene.SnapshotParameters;

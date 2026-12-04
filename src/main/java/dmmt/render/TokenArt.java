@@ -1,8 +1,8 @@
 package dmmt.render;
 
+import dmmt.fx.RemoteImages;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject.TokenShape;
-import dmmt.remote.RemoteImages;
 import dmmt.remote.RemoteTokens;
 import dmmt.service.TokenAssets;
 import javafx.scene.canvas.GraphicsContext;
