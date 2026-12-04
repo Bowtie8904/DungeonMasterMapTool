@@ -442,6 +442,7 @@ public final class OnlineSessionServer {
                 try {
                     onMessage(ctx, ctx.message());
                 } catch (Exception e) {
+                    LOG.log(java.util.logging.Level.WARNING, "WebSocket message failed: " + e, e);
                     sendTo(ctx, error("Request failed"));
                 } finally {
                     sheetOperation.remove();
@@ -509,8 +510,9 @@ public final class OnlineSessionServer {
                 for (Client client : new ArrayList<>(clients.values())) {
                     try {
                         closeAfterFlush(client.ctx, 1001, "Session ended");
-                    } catch (RuntimeException ignored) {
-                        // already closed
+                    } catch (RuntimeException e) {
+                        // Already closed.
+                        LOG.log(java.util.logging.Level.FINE, "Could not close a player connection", e);
                     }
                 }
                 clients.clear();
@@ -519,8 +521,9 @@ public final class OnlineSessionServer {
                     try {
                         sendTo(chat.ctx(), "{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
                         closeAfterFlush(chat.ctx(), 1001, "Session ended");
-                    } catch (RuntimeException ignored) {
-                        // already closed
+                    } catch (RuntimeException e) {
+                        // Already closed.
+                        LOG.log(java.util.logging.Level.FINE, "Could not close a DM chat connection", e);
                     }
                 }
                 dmChatClients.clear();
@@ -880,7 +883,8 @@ public final class OnlineSessionServer {
                     broadcast(MAPPER.createObjectNode().put("type", "handoutShow").put("id", entry.id)
                             .put("name", entry.name).toString());
                 }
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                LOG.log(java.util.logging.Level.WARNING, "Could not show handout " + showId, e);
             }
         }
     }
@@ -888,7 +892,8 @@ public final class OnlineSessionServer {
     private void sendHandouts(CampaignHandouts library, Client client) {
         try {
             sendTo(client.ctx, handoutsJson(library.listFor(client.playerId)));
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOG.log(java.util.logging.Level.WARNING, "Could not list the handouts of player " + client.playerId, e);
         }
     }
 
@@ -1821,8 +1826,9 @@ public final class OnlineSessionServer {
             try {
                 ObjectNode category = catalogs.summary(name);
                 if (category != null) categories.add(category);
-            } catch (IOException ignored) {
+            } catch (IOException e) {
                 // A malformed homebrew file is skipped, never served from a stale revision.
+                LOG.log(java.util.logging.Level.WARNING, "Skipping compendium category " + name + ": " + e.getMessage(), e);
             }
         }
         ObjectNode body = MAPPER.createObjectNode();
@@ -2207,8 +2213,9 @@ public final class OnlineSessionServer {
         ObjectNode notification = MAPPER.createObjectNode().put("type", "sheetChanged").put("actorId", actorId);
         try {
             notification.put("version", sheetVersion(store.loadSheet(campaign.getId(), actorId), actor));
-        } catch (IOException ignored) {
-            // Legacy notifications remain useful when a version cannot be read.
+        } catch (IOException e) {
+            // A notification without a version still tells clients to reload the sheet.
+            LOG.log(java.util.logging.Level.WARNING, "Could not read the sheet version of " + actorId, e);
         }
         String message = notification.toString();
         for (Client client : clients.values())
@@ -4834,7 +4841,7 @@ public final class OnlineSessionServer {
                 return level == 1 ? 1 : level <= 4 ? 2 : level <= 7 ? 3 : 4;
             }
             try { return Integer.parseInt(text); }
-            catch (NumberFormatException ignored) { }
+            catch (NumberFormatException notANumber) { /* refused below */ }
         }
         throw new IllegalArgumentException("This feature uses a value the host cannot apply.");
     }
@@ -7461,8 +7468,9 @@ public final class OnlineSessionServer {
         }
         try {
             store.mergeFog(c.getId(), client.playerId, mapId, levelId, cells);
-        } catch (IOException ignored) {
-            // memory is best effort; the client keeps its own copy for the session
+        } catch (IOException e) {
+            // Fog memory is best effort; the client keeps its own copy for the session.
+            LOG.log(java.util.logging.Level.WARNING, "Could not store the fog memory of player " + client.playerId, e);
         }
     }
 
@@ -7510,7 +7518,9 @@ public final class OnlineSessionServer {
         if (outbox == null) {
             try {
                 ctx.send(json);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                // The connection is closing; its own close handler cleans up.
+                LOG.log(java.util.logging.Level.FINE, "Could not send to a closing connection", e);
             }
             return;
         }
@@ -7551,8 +7561,9 @@ public final class OnlineSessionServer {
             public void close(int code, String reason) {
                 try {
                     ctx.closeSession(code, reason);
-                } catch (RuntimeException ignored) {
-                    // already closed
+                } catch (RuntimeException e) {
+                    // Already closed.
+                    LOG.log(java.util.logging.Level.FINE, "Could not close a connection", e);
                 }
             }
         }, executor, OUTBOX_MAX_MESSAGES, OUTBOX_MAX_BYTES, () -> resyncSnapshot(id)));

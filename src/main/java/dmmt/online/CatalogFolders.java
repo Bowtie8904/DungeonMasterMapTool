@@ -337,8 +337,9 @@ final class CatalogFolders {
         if (!Files.exists(path)) return;
         try (var files = Files.walk(path)) {
             for (Path item : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(item);
-        } catch (IOException ignored) {
+        } catch (IOException e) {
             // A leftover hidden staging folder is never read as a category.
+            LOG.log(java.util.logging.Level.FINE, "Could not delete " + path, e);
         }
     }
 }

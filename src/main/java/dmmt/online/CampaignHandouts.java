@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dmmt.log.Log;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
@@ -31,6 +32,7 @@ import java.util.function.Consumer;
  * files the DM granted to them (or to everyone); all changes are made by the DM.
  */
 public final class CampaignHandouts {
+    private static final Log LOG = Log.of(CampaignHandouts.class);
     public static final int MAX_IMAGE_BYTES = 25 * 1024 * 1024;
     public static final int MAX_FOLDER_DEPTH = 12;
     public static final int MAX_FILES = 2000;
@@ -189,8 +191,9 @@ public final class CampaignHandouts {
         for (Consumer<String> listener : listeners) {
             try {
                 listener.accept(showId);
-            } catch (RuntimeException ignored) {
-                // a failing listener must not undo a change that is already saved
+            } catch (RuntimeException e) {
+                // A failing listener must not undo a change that is already saved.
+                LOG.warn("A handout listener failed", e);
             }
         }
     }

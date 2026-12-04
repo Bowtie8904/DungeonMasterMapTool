@@ -189,10 +189,10 @@ public final class ImagePyramidStore
                     Files.move(legacy, dir);
                     meta = ImagePyramidBuilder.readMeta(dir);
                 }
-                catch (IOException ignored)
+                catch (IOException e)
                 {
                     // Another instance may have migrated it; rebuilding is safe.
-                    LOG.debug("Could not migrate legacy image cache {}", legacy, ignored);
+                    LOG.debug("Could not migrate legacy image cache {}", legacy, e);
                     meta = ImagePyramidBuilder.readMeta(dir);
                 }
             }
@@ -346,9 +346,10 @@ public final class ImagePyramidStore
         {
             Files.setLastModifiedTime(dir.resolve(ImagePyramidBuilder.META_FILE), FileTime.from(Instant.now()));
         }
-        catch (IOException ignored)
+        catch (IOException e)
         {
             // Only used for pruning.
+            LOG.debug("Could not touch image cache {}", dir, e);
         }
     }
 
@@ -372,15 +373,15 @@ public final class ImagePyramidStore
                         deleteQuietly(dir);
                     }
                 }
-                catch (IOException ignored)
+                catch (IOException e)
                 {
-                    // Best effort.
+                    LOG.debug("Could not check image cache {} for pruning", dir, e);
                 }
             });
         }
-        catch (IOException ignored)
+        catch (IOException e)
         {
-            // Best effort.
+            LOG.debug("Could not list image caches in {} for pruning", cacheRoot, e);
         }
     }
 
@@ -397,15 +398,15 @@ public final class ImagePyramidStore
                 {
                     Files.deleteIfExists(p);
                 }
-                catch (IOException ignored)
+                catch (IOException e)
                 {
-                    // Best effort.
+                    LOG.debug("Could not delete {}", p, e);
                 }
             });
         }
-        catch (IOException ignored)
+        catch (IOException e)
         {
-            // Best effort.
+            LOG.debug("Could not delete image cache {}", dir, e);
         }
     }
 

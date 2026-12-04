@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dmmt.log.Log;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -30,6 +31,7 @@ import java.util.stream.Stream;
  * {@code history.jsonl} and {@code artwork/<sha256>.png}.
  */
 public final class CampaignStore {
+    private static final Log LOG = Log.of(CampaignStore.class);
     public record Summary(String id, String name, String system, int players, int actors) {
     }
 
@@ -82,13 +84,13 @@ public final class CampaignStore {
                         result.add(new Summary(campaign.getId(), campaign.getName(),
                                 campaign.getSystem() == null ? Campaign.DEFAULT_SYSTEM : campaign.getSystem(),
                                 campaign.getPlayers().size(), campaign.getActors().size()));
-                    } catch (IOException ignored) {
-                        // unreadable campaign folders are skipped
+                    } catch (IOException e) {
+                        LOG.warn("Skipping unreadable campaign {}", file, e);
                     }
                 }
             }
-        } catch (IOException ignored) {
-            // empty list
+        } catch (IOException e) {
+            LOG.warn("Could not list the campaigns in {}", root, e);
         }
         result.sort(Comparator.comparing(s -> s.name() == null ? "" : s.name().toLowerCase(Locale.ROOT)));
         return result;
@@ -176,8 +178,8 @@ public final class CampaignStore {
     public synchronized void appendHistory(String campaignId, ObjectNode entry) {
         try {
             appendHistoryChecked(campaignId, entry);
-        } catch (IOException ignored) {
-            // history is best effort
+        } catch (IOException e) {
+            LOG.warn("Could not append to the chat history of campaign {}", campaignId, e);
         }
     }
 
@@ -197,8 +199,8 @@ public final class CampaignStore {
         try {
             recoverSheetTransfer(campaignId);
             return historyIndex(campaignId).tail(limit);
-        } catch (IOException ignored) {
-            // empty history
+        } catch (IOException e) {
+            LOG.warn("Could not read the chat history of campaign {}", campaignId, e);
         }
         return new ArrayList<>();
     }
@@ -208,7 +210,8 @@ public final class CampaignStore {
         try {
             recoverSheetTransfer(campaignId);
             return historyIndex(campaignId).entry(id, timestamp);
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOG.warn("Could not read the chat history of campaign {}", campaignId, e);
             return null;
         }
     }
@@ -218,7 +221,8 @@ public final class CampaignStore {
         try {
             recoverSheetTransfer(campaignId);
             return historyIndex(campaignId).card(cardId);
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOG.warn("Could not read the chat history of campaign {}", campaignId, e);
             return null;
         }
     }
