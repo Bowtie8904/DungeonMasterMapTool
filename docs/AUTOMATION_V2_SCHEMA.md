@@ -3704,8 +3704,7 @@ ignored and stay on `engine.ts`. `sheetContext`, `v2Actions` and `runSheetRule` 
 context from the sheet and run a rule without modifying it; Fear and other actors must be supplied by
 the caller.
 
-`passiveStatValues` (task O1) folds v2 passive operations into the browser's derived values. The v1
-engine's `statTotal`/`statSources` iterate the same active sources as for v1 modifiers (equipped armor
+Passive operations fold into the browser's derived values: the engine's `statTotal`/`statSources` iterate the same active sources as for v1 modifiers (equipped armor
 and weapons, features including companion and effect features, heritage, loadout and borrowed cards,
 inventory with quantity, and active effects) and add each v2 source's passive `modify` steps and
 source-lifetime `grant` steps. `grant` of `hp`/`stress` folds into the HP/Stress slot capacity
