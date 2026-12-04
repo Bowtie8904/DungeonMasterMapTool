@@ -79,7 +79,7 @@ class AutomationBatchClaimTransfersTest {
 
     @Test
     void theClaimantStagedItFromTheInvitationSoAStaleSnapshotStillAppliesToTheLiveSheet() {
-        // The caster marked 1 Stress and spent 1 Hope since the report: the live values decide, as v1's claim reads the caster's sheet.
+        // The caster marked 1 Stress and spent 1 Hope since the report: the live values of the caster's sheet decide.
         Map<String, ObjectNode> sheets = sheets(3, 0);
         apply(claim(TRANSFER), sheets);
         assertEquals(5, sheets.get("caster").path("stress").path("on").asInt());
@@ -91,7 +91,7 @@ class AutomationBatchClaimTransfersTest {
         Map<String, ObjectNode> capped = sheets(4, 5);
         apply(claim(TRANSFER), capped);
         assertEquals(6, capped.get("caster").path("hope").path("on").asInt());
-        // v1 refuses an amount above the caster's free Stress slots; the claimant has paid for all of it, so nothing is capped.
+        // An amount above the caster's free Stress slots is refused; the claimant has paid for all of it, so nothing is capped.
         Map<String, ObjectNode> full = sheets(5, 1);
         AutomationBatch.Rejection refused = assertThrows(AutomationBatch.Rejection.class, () -> apply(claim(TRANSFER), full));
         assertEquals(409, refused.status());

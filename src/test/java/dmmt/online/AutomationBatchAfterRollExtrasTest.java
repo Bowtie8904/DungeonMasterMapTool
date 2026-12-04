@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static dmmt.testkit.Json.obj;
 
 /**
- * The after-roll extra Duality die (v1 extraHopeDie), the report follow-up the host attaches as actionFollowUp (v1
- * followUpAction and chatDamage), and the option tag the host keeps on a roll option's breakdown entry (v1 expendOn).
+ * The after-roll extra Duality die, the report follow-up the host attaches as actionFollowUp, and the option tag the host
+ * keeps on a roll option's breakdown entry.
  */
 class AutomationBatchAfterRollExtrasTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -34,32 +34,6 @@ class AutomationBatchAfterRollExtrasTest {
                  "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[%d],"total":%d},
                               {"label":"Fear die","expression":"1d12","rolls":[6],"total":6},
                               {"label":"Modifier","expression":"2","rolls":[],"total":2}]}""".formatted(hope, hope + 8, hope > 6 ? "hope" : "fear", hope, hope));
-    }
-
-    /** v1's applyExtraHopeDie, the reference the batch's extra die is compared with. */
-    private static void legacyExtraHopeDie(ObjectNode roll, String label, Random random, List<String> lines) {
-        ArrayNode values = roll.withArray("rolls");
-        int sides = roll.path("expression").asText().startsWith("1d20+") ? 20 : 12;
-        int previous = values.get(0).asInt();
-        int extra = DiceRoller.roll("1d" + sides, MAX_DICE, random).total();
-        if (extra > previous) {
-            int delta = extra - previous;
-            values.set(0, MAPPER.getNodeFactory().numberNode(extra));
-            roll.put("total", Math.addExact(roll.path("total").asInt(), delta));
-            for (JsonNode raw : roll.path("breakdown")) {
-                if (raw instanceof ObjectNode detail && detail.path("rolls").size() > 0) {
-                    ((ArrayNode) detail.path("rolls")).set(0, MAPPER.getNodeFactory().numberNode(extra));
-                    detail.put("total", detail.path("total").asInt() + delta);
-                    detail.withArray("notes").addObject().put("label", label)
-                            .put("impact", "Extra Hope die " + extra + " replaced Hope die " + previous);
-                    break;
-                }
-            }
-            int fear = values.get(1).asInt();
-            if (extra == fear) roll.remove("outcome");
-            else roll.put("outcome", extra > fear ? "hope" : "fear");
-            lines.add(label + ": extra Hope die " + extra + " beats " + previous + ". Hope die is now " + extra + ".");
-        } else lines.add(label + ": extra Hope die " + extra + " does not beat " + previous + ". Hope die stays " + previous + ".");
     }
 
     private static final String AFTER = "{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"any\",\"activation\":\"automatic\"}";
@@ -94,24 +68,42 @@ class AutomationBatchAfterRollExtrasTest {
                 (card, spell) -> false, key -> "f1".equals(key) ? rules : null);
     }
 
+    /** One extra Hope die case: the Hope die (the Fear die is a 6), the seed and the d12 it rolls, the outcome if it is higher. */
+    private record ExtraDie(int hope, long seed, int extra, String outcome) { }
+
+    /**
+     * An extra Hope die replaces a lower Hope die (with a note on the breakdown entry), raises the total by the difference and
+     * decides the outcome against the Fear die; a die that is not higher leaves the roll as it was.
+     */
     @Test
-    void theExtraHopeDieMatchesV1sHostOnTheHopeDie() {
-        for (int hope : List.of(2, 6, 11)) for (long seed = 0; seed < 12; seed++) {
-            ObjectNode v1 = dualityRoll(hope);
-            List<String> v1Lines = new ArrayList<>();
-            legacyExtraHopeDie(v1, "Hallowed Hope", new Random(seed), v1Lines);
-            ObjectNode shared = dualityRoll(hope);
+    void theExtraHopeDieReplacesOnlyALowerHopeDie() {
+        for (ExtraDie c : List.of(new ExtraDie(2, 1, 10, "hope"), new ExtraDie(2, 3, 3, "fear"), new ExtraDie(6, 6, 8, "hope"),
+                new ExtraDie(11, 5, 12, "hope"), new ExtraDie(2, 9, 2, null), new ExtraDie(11, 1, 10, null))) {
+            String name = c.hope() + "/" + c.seed();
+            ObjectNode expected = dualityRoll(c.hope());
+            String line;
+            if (c.outcome() != null) {
+                expected.putArray("rolls").add(c.extra()).add(6);
+                expected.put("total", c.extra() + 8).put("outcome", c.outcome());
+                ObjectNode hopeDie = (ObjectNode) expected.path("breakdown").get(0);
+                hopeDie.putArray("rolls").add(c.extra());
+                hopeDie.put("total", c.extra());
+                hopeDie.putArray("notes").addObject().put("label", "Hallowed Hope")
+                        .put("impact", "Extra Hope die " + c.extra() + " replaced Hope die " + c.hope());
+                line = "Hallowed Hope: extra Hope die " + c.extra() + " beats " + c.hope() + ". Hope die is now " + c.extra() + ".";
+            } else line = "Hallowed Hope: extra Hope die " + c.extra() + " does not beat " + c.hope() + ". Hope die stays " + c.hope() + ".";
+            ObjectNode shared = dualityRoll(c.hope());
             List<String> sharedLines = new ArrayList<>();
-            PostedRollEdits.extraDualityDie(shared, "hope", "Hallowed Hope", MAX_DICE, new Random(seed), sharedLines);
-            assertEquals(v1, shared, hope + "/" + seed);
-            assertEquals(v1Lines, sharedLines);
-            AutomationBatch.Result v2 = apply(request("extra", dualityRoll(hope), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"extraDie\",\"die\":\"hope\"}"),
-                    dualityRoll(hope), rules("[{\"id\":\"extra\",\"label\":\"Hallowed Hope\",\"trigger\":" + AFTER
-                            + ",\"steps\":[{\"type\":\"dualityDice\",\"operation\":\"extraDie\",\"die\":\"hope\"}]}]"), seed);
-            ObjectNode posted = v2.postedRoll().deepCopy();
+            PostedRollEdits.extraDualityDie(shared, "hope", "Hallowed Hope", MAX_DICE, new Random(c.seed()), sharedLines);
+            assertEquals(expected, shared, name);
+            assertEquals(List.of(line), sharedLines, name);
+            AutomationBatch.Result batch = apply(request("extra", dualityRoll(c.hope()), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"extraDie\",\"die\":\"hope\"}"),
+                    dualityRoll(c.hope()), rules("[{\"id\":\"extra\",\"label\":\"Hallowed Hope\",\"trigger\":" + AFTER
+                            + ",\"steps\":[{\"type\":\"dualityDice\",\"operation\":\"extraDie\",\"die\":\"hope\"}]}]"), c.seed());
+            ObjectNode posted = batch.postedRoll().deepCopy();
             posted.remove("featureUses");
-            assertEquals(v1, posted);
-            assertEquals(v1Lines, v2.reports());
+            assertEquals(expected, posted, name);
+            assertEquals(List.of(line), batch.reports(), name);
         }
     }
 
@@ -178,16 +170,16 @@ class AutomationBatchAfterRollExtrasTest {
     }
 
     @Test
-    void theHostAttachesTheFollowUpOfTheRuleItRanAsV1sActionFollowUp() {
+    void theHostAttachesTheFollowUpOfTheRuleItRanAsActionFollowUp() {
         SourceAutomation.V2 rules = rules(FOLLOW_UP_RULES);
         AutomationBatch.Result result = apply(followUpRequest("use", "delve"), null, rules, 1);
-        // v1: actionFollowUp {name: source name, id: action ID, label: follow-up label}; v2 adds the source key and rule it runs.
+        // actionFollowUp: the source name, the follow-up's action ID and label, the source key and the rule it runs.
         assertEquals(obj("{\"name\":\"Hallowed Hope\",\"id\":\"delve\",\"label\":\"Thought Delver: deeper thoughts Spellcast\",\"source\":\"f1\",\"rule\":\"delve\"}"),
                 result.messages().getFirst().followUp());
         // A rule that does not declare the follow-up, or a follow-up that is not a chat action, is refused.
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> apply(followUpRequest("plain", "delve"), null, rules, 1)).status());
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> apply(followUpRequest("use", "plain"), null, rules, 1)).status());
-        // Without a v2 source the host cannot resolve it.
+        // Without an automation source the host cannot resolve it.
         Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
         sheets.put("hero", sheet());
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(followUpRequest("use", "delve"), "hero", sheets, 0,
@@ -198,7 +190,7 @@ class AutomationBatchAfterRollExtrasTest {
         assertNull(apply(plain, null, rules, 1).messages().getFirst().followUp());
     }
 
-    /** The posted roll of an expend-parity.json case, as v1's host stores it. */
+    /** The posted roll of an expend-parity.json case, as the host stores it. */
     static ObjectNode expendRoll(JsonNode item, String label) {
         ObjectNode roll = MAPPER.createObjectNode().put("kind", "duality");
         ArrayNode breakdown = roll.putArray("breakdown");
@@ -210,7 +202,7 @@ class AutomationBatchAfterRollExtrasTest {
     }
 
     @Test
-    void v1sExpendCheckMatchesTheSharedExpendCases() throws Exception {
+    void theExpendCheckMatchesTheSharedExpendCases() throws Exception {
         JsonNode fixture = MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/expend-parity.json"));
         String label = fixture.path("label").asText();
         for (JsonNode item : fixture.path("cases"))

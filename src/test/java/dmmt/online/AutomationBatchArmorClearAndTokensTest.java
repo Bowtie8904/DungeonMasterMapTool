@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The batches the v2 runtime builds for Reservoir Plate, Hideous Retribution and Unleash Chaos, pinned by the browser test {@code z4-remaining.test.ts}
- * in {@code z4-batches.json}, apply on the host and leave the sheet as v1 did: a v2 action's Armor clear gains the live Reservoir
- * Plate's Overflowing Hope (v1's {@code armorOverflowHope} on every Armor clear), Hideous Retribution's damage rule marks its
+ * The batches the browser runtime builds for Reservoir Plate, Hideous Retribution and Unleash Chaos, pinned by the browser test {@code z4-remaining.test.ts}
+ * in {@code z4-batches.json}, apply on the host and leave the sheet as each scenario's {@code expected} says: an action's Armor clear
+ * gains the live Reservoir Plate's Overflowing Hope (on every Armor clear), Hideous Retribution's damage rule marks its
  * Stress, and Unleash Chaos's cast spends its tokens with the roll that records them ({@code v2record:tokens:<n>}). The host's own Armor clears read the armor's armor.cleared rule through {@link ArmorFeatureRules#armorClearedSteps}.
  */
 class AutomationBatchArmorClearAndTokensTest {
@@ -42,7 +42,7 @@ class AutomationBatchArmorClearAndTokensTest {
     }
 
     @Test
-    void batchesOfTheV2RuntimeLeaveTheSheetAsV1Did() throws Exception {
+    void batchesLeaveTheSheetAsExpected() throws Exception {
         JsonNode scenarios = scenarios();
         assertEquals(4, scenarios.size());
         for (JsonNode scenario : scenarios) {
@@ -53,7 +53,7 @@ class AutomationBatchArmorClearAndTokensTest {
             if (expected.has("hope")) assertEquals(expected.path("hope").asInt(), sheet.path("hope").path("on").asInt(), name + ": Hope");
             if (expected.has("armor")) assertEquals(expected.path("armor").asInt(), sheet.path("armorTrack").path("on").asInt(), name + ": Armor");
             if (expected.has("stress")) assertEquals(expected.path("stress").asInt(), sheet.path("stress").path("on").asInt(), name + ": Stress");
-            // Unleash Chaos: v1's host paid cost {chaos: amount} when it posted the cast; the v2 cast spends the shared pool.
+            // Unleash Chaos: the cast spends the shared pool.
             if (expected.has("pool"))
                 assertEquals(expected.path("value").asInt(), sheet.path("resources").path(expected.path("pool").asText()).asInt(), name + ": pool");
         }
@@ -76,8 +76,8 @@ class AutomationBatchArmorClearAndTokensTest {
 
     /**
      * A workflow clearing ANOTHER character's Armor (a target action) runs that character's armor.cleared rule on the host, in the
-     * same batch: the browser stages only the acting character's (it holds no other character's sources). v1 applied the target's
-     * overflowHope on every Armor clear too (OnlineSessionServer.applyFeatureSteps).
+     * same batch: the browser stages only the acting character's (it holds no other character's sources). The target's armor rule
+     * applies on every Armor clear, whoever clears it.
      */
     @Test
     void aTargetAlliesArmorClearRunsTheAlliesArmorRuleOnTheHost() throws Exception {
@@ -116,7 +116,7 @@ class AutomationBatchArmorClearAndTokensTest {
     }
 
     @Test
-    void theHostsArmorClearsReadTheLiveArmorsRuleLikeV1sOverflowHope() throws Exception {
+    void theHostsArmorClearsReadTheLiveArmorsOverflowRule() throws Exception {
         JsonNode reservoir = null;
         for (JsonNode entry : LiveCatalogs.read("armor").path("entries"))
             if ("reservoir-plate".equals(entry.path("id").asText())) reservoir = entry;
@@ -133,7 +133,7 @@ class AutomationBatchArmorClearAndTokensTest {
                     List<String> lines = new ArrayList<>();
                     for (JsonNode step : ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, 0, Set.of()))
                         lines.add(ArmorFeatureRules.applyLiteralTrackChange(sheet, step, ArmorFeatureRules.reportLabel(sheet)));
-                    // v1 (OnlineSessionServer.armorOverflowHope): overflowHope 1 when the clear asked for more than it cleared.
+                    // Overflowing: 1 Hope when the clear asked for more than it cleared.
                     int gained = requested > cleared ? Math.min(1, 6 - hope) : 0;
                     assertEquals(hope + gained, sheet.path("hope").path("on").asInt(), hope + "/" + requested + "/" + cleared);
                     assertEquals(requested > cleared ? List.of("Overflowing: gained " + gained + " Hope.") : List.of(), lines);

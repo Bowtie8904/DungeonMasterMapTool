@@ -16,11 +16,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The batches the v2 runtime builds for a converted Summoner summon ({@code summonEntities}: the Stress cost as the summoning
+ * The batches the browser runtime builds for a Summoner summon ({@code summonEntities}: the Stress cost as the summoning
  * feature's run, then each circle's gain, and the Divine Manifestation's extra Hope dice, as the run of the feature that counts those
  * Entities), pinned by the browser test {@code j0-entities.test.ts} in {@code j0-summon-batches.json}, apply on the host and leave the
- * sheet as v1's {@code summonEntities} (engine.ts, which the browser test runs) left it. v1 summons ran only in the browser, so the
- * host has no v1 summon path to compare; the fixture's {@code expected} is that v1 result for the same choices.
+ * sheet as each scenario's {@code expected} says for the same choices.
  */
 class AutomationBatchSummonTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -38,7 +37,7 @@ class AutomationBatchSummonTest {
     }
 
     @Test
-    void batchesOfTheV2RuntimeLeaveTheSheetAsV1sSummonDid() throws Exception {
+    void batchesLeaveTheSheetAsExpected() throws Exception {
         int count = MAPPER.readTree(FIXTURE.toFile()).size();
         assertEquals(3, count);
         for (int i = 0; i < count; i++) {
