@@ -151,18 +151,28 @@ These rules apply to all new and changed code. Existing code is brought in line 
 
 ### Add a server message type
 
-1. Add the variant to `ServerMessage` in `web/src/protocol.ts` (and the Java side that sends it).
-2. `npx tsc --noEmit` now fails in `web/src/app/app.ts`: `MessageHandlers` needs a handler for every message type.
+1. Add a record to the sealed `ServerMessage` interface in `dmmt.online.protocol`: its `type()`, its fields in the order they
+   are sent (`@JsonPropertyOrder` when `type` is not first), `@JsonInclude(NON_NULL)` on a field that is left out when
+   absent, and a `JsonNode` for an opaque part (a sheet, map state, a stored chat entry). The service sends it with
+   `SessionService.messageJson`, or `messageTree` when it extends, stores or hands the message to the desktop host; it never
+   builds a message `ObjectNode` by hand.
+2. Add a sample to `ServerMessageContractTest.samples()` and rewrite the shared fixture
+   `src/test/resources/protocol/server-messages.json` with `mvn test -Dtest=ServerMessageContractTest -Dprotocol.update=true`.
+3. Add the variant to `ServerMessage` in `web/src/protocol.ts` (or to `DmServerMessage` in `web/src/dm-chat.ts` for the DM
+   chat page) and its type to `PLAYER_TYPES` or `DM_CHAT_TYPES` in `web/src/protocol-contract.test.ts`. That test fails
+   while the fixture and the browser's message types differ.
+4. `npx tsc --noEmit` now fails in `web/src/app/app.ts`: `MessageHandlers` needs a handler for every message type.
    Add the handler to the module in `web/src/app/handlers/` that serves the feature (`session`, `map`, `chat`, `sheet`),
    or start a new module there and spread it into `App.handlers`. A message the player page does not act on gets
    `ignoreMessage`, with a comment saying why.
-3. A handler reaches the page only through its module's host interface (`MapHandlersHost`, ...); add what it needs there
+5. A handler reaches the page only through its module's host interface (`MapHandlersHost`, ...); add what it needs there
    and on the part of `web/src/app` that owns it.
-4. State the handler keeps per connection belongs in `SheetSession` (`web/src/core/session.ts`), not in a module-level
+6. State the handler keeps per connection belongs in `SheetSession` (`web/src/core/session.ts`), not in a module-level
    variable.
-5. Test the handler through `routeMessage` with a small host, like `app/token-moves.test.ts`.
+7. Test the handler through `routeMessage` with a small host, like `app/token-moves.test.ts`.
 
-Removing a message type is the reverse: delete the variant and its one handler line.
+Removing a message type is the reverse: delete the record and its sample, rewrite the fixture, and delete the variant, its
+contract-test entry and its one handler line.
 
 ### Add a step type
 
