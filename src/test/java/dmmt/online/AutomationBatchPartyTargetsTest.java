@@ -94,7 +94,7 @@ class AutomationBatchPartyTargetsTest {
         }
     }
 
-    /** Resurrection's v2 move marks only the card; the host still keeps it vaulted against a stale save (v1 resurrectionVaulted). */
+    /** Resurrection's locked move marks only the card (vaultLocked); the host keeps it vaulted against a stale save. */
     @Test
     void aPermanentlyVaultedCardStaysVaultedAgainstAStaleSave() throws Exception {
         JsonNode scenario = scenario("Resurrection vaults its card on a 3");
