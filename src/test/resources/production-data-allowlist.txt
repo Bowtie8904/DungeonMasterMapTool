@@ -34,7 +34,6 @@ CharacterSheetRulesParityTest
 CharacterSheetRulesTest
 ChatCardsTest
 CompanionLifecycleTest
-CompendiumWindowTest
 CopycatCardsTest
 DeathMoveSourcesTest
 DeathMovesTest
@@ -54,7 +53,6 @@ HostEffectLifecycleTest
 HostSheetDataErrorsTest
 HostWeaponRulesTest
 IAmTheWeaponHostTest
-ItemArtworkTest
 LastLightEngineAndClaimLimitsTest
 MitigationRulesTest
 OffLoadoutPoolsTest

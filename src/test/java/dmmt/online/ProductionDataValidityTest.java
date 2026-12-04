@@ -13,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -100,6 +102,29 @@ class ProductionDataValidityTest {
             }
         }
         assertEquals(List.of(), differing);
+    }
+
+    /**
+     * The application bundles exactly the item icons the catalogs reference (an entry's {@code image} or that of its
+     * {@code _editorOriginal} snapshot): every reference resolves to a bundled icon, and no bundled icon is unreferenced.
+     */
+    @Test
+    void theBundledItemIconsAreExactlyTheReferencedOnes() throws Exception {
+        Set<String> referenced = new TreeSet<>();
+        for (String category : CatalogFiles.CATEGORIES)
+            for (JsonNode entry : CatalogFiles.read(PRODUCTION, category).file().path("entries"))
+                for (JsonNode image : List.of(entry.path("image"), entry.path(CatalogFiles.EDITOR_ORIGINAL).path("image")))
+                    if (!image.asText().isEmpty()) referenced.add(image.asText());
+        Set<String> bundled = new TreeSet<>();
+        Path root = Path.of("web", "public");
+        try (var files = Files.walk(root.resolve("item-icons"))) {
+            files.filter(path -> path.toString().endsWith(".svg"))
+                    .forEach(path -> bundled.add("/" + root.relativize(path).toString().replace('\\', '/')));
+        }
+        List<String> missing = referenced.stream().filter(image -> !bundled.contains(image) || ItemArtwork.resource(image) == null).toList();
+        assertEquals(List.of(), missing, "referenced by a catalog entry but not bundled");
+        List<String> unreferenced = bundled.stream().filter(image -> !referenced.contains(image)).toList();
+        assertEquals(List.of(), unreferenced, "bundled but referenced by no catalog entry: bundle only the icons the catalogs use");
     }
 
     @Test
